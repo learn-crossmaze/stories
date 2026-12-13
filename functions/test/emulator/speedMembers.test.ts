@@ -246,6 +246,9 @@ describe('selling a plan and taking the counter payment in one step', () => {
     const counts = await written();
     expect(await sell(m, { method: 'OFFLINE_UPI', amountMinor: PRICE, reference: 'UPI12345' }, lib, requestId)).toEqual(a);
     expect(await sell(m, cash(PRICE), lib, requestId)).toEqual(a);
+    // Another member is another sale, not a retry of this one.
+    const other = await register('Ravi');
+    expect(await failure(sell(other, cash(PRICE + DEPOSIT), lib, requestId))).toBe('REQUEST_ID_REUSED');
     expect(await written()).toEqual(counts);
     expect((await all('payments')).map((p) => p.get('reference')).sort()).toEqual(['UPI1234', null].sort());
   });

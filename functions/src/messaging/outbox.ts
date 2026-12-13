@@ -176,12 +176,13 @@ const STATUS_RANK: Record<string, number> = { sent: 1, delivered: 2, read: 3, fa
  * GET answers Meta's verification with the branch's verify token; POST
  * records delivery updates (delivered, read, failed) on the message log and
  * honours STOP replies by switching WhatsApp off for that number's members.
- * When the branch saved its app secret, the X-Hub-Signature-256 header must match.
+ * A POST must carry an X-Hub-Signature-256 made with the branch's app secret;
+ * without a saved secret nothing is accepted (anyone could post a STOP or a status).
  */
 export async function handleWebhook(req: Request, res: { status: (n: number) => { send: (b?: unknown) => void } }) {
   const orgId = String(req.query.o ?? '');
   const branchId = String(req.query.b ?? '');
-  if (!orgId || !branchId) return res.status(400).send('missing branch');
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(orgId) || !/^[A-Za-z0-9_-]{1,64}$/.test(branchId)) return res.status(400).send('missing branch');
   let conn;
   try {
     conn = await loadConnection(orgId, branchId, { requireEnabled: false });
@@ -192,12 +193,16 @@ export async function handleWebhook(req: Request, res: { status: (n: number) => 
     const ok = req.query['hub.mode'] === 'subscribe' && safeEqual(String(req.query['hub.verify_token'] ?? ''), conn.verifyToken);
     return ok ? res.status(200).send(String(req.query['hub.challenge'] ?? '')) : res.status(403).send('bad verify token');
   }
+  if (req.method !== 'POST') return res.status(405).send('GET or POST only');
   const signature = req.headers['x-hub-signature-256'];
-  if (conn.appSecret && !verifyMetaSignature(req.rawBody, Array.isArray(signature) ? signature[0] : signature, conn.appSecret)) {
+  if (!conn.appSecret) {
+    logger.warn('whatsapp webhook: refused, no app secret saved for this branch', { orgId, branchId });
+    return res.status(401).send('no app secret');
+  }
+  if (!verifyMetaSignature(req.rawBody, Array.isArray(signature) ? signature[0] : signature, conn.appSecret)) {
     logger.warn('whatsapp webhook: bad signature', { orgId, branchId });
     return res.status(401).send('bad signature');
   }
-  if (!conn.appSecret) logger.warn('whatsapp webhook: accepted without a signature check (no app secret saved for this branch)', { orgId, branchId });
 
   type Value = {
     event?: string;

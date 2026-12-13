@@ -1,7 +1,7 @@
 import type { Transaction } from 'firebase-admin/firestore';
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildClaims } from '../../src/core/claims.js';
+import { buildClaims, lostAccess } from '../../src/core/claims.js';
 import { Actor, coversBranch, grantableBy, permissionsOf, rolesGrant } from '../../src/core/rbac.js';
 import type { Membership } from '../../src/core/rbac.js';
 import { PERMISSION_CODES } from '../../src/generated/rbac.js';
@@ -114,5 +114,19 @@ describe('the membership the command pipeline has already read', () => {
     a.clearPrime();
     expect(await a.can('loans.issue', 'orgA', undefined, tx)).toBe(false); // read again through the transaction
     expect(get).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('lostAccess', () => {
+  const c = (o: Record<string, { b: string[]; p: string }>, sa = false) => ({ v: 1, sa, o: Object.fromEntries(Object.entries(o).map(([k, x]) => [k, { r: [], ...x }])) });
+  it('is true only when a permission, branch, organization or Super Admin is taken away', () => {
+    const before = c({ o1: { b: ['b1', 'b2'], p: '0a0b' } });
+    expect(lostAccess(undefined, c({}))).toBe(false); // a first sync
+    expect(lostAccess(before, c({ o1: { b: ['b1', 'b2'], p: '0a0b0c' }, o2: { b: ['*'], p: '0a' } }))).toBe(false);
+    expect(lostAccess(before, c({ o1: { b: ['*'], p: '0a0b' } }))).toBe(false);
+    expect(lostAccess(before, c({ o1: { b: ['b1'], p: '0a0b' } }))).toBe(true);
+    expect(lostAccess(before, c({ o1: { b: ['b1', 'b2'], p: '0b' } }))).toBe(true);
+    expect(lostAccess(before, c({}))).toBe(true);
+    expect(lostAccess(c({}, true), c({}))).toBe(true);
   });
 });

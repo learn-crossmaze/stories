@@ -13,6 +13,10 @@ what it checks before asking).
   been with the member. (Tested: no loan field matches due/fine/overdue.)
 - **Active subscription required to borrow, exchange or reserve** — checked against the clock inside the
   transaction, not the hourly sweep. **Returns are always allowed**, even after expiry.
+- **Home branch only (D11).** A member borrows, exchanges and reserves at their home branch: `circulation-issue`,
+  `circulation-exchange`, `reservations-place`, `me-reserve`, `deliveries-create` and the books a delivery takes out
+  are refused at any other branch with `failed-precondition` / **`NOT_HOME_BRANCH`** ("… is a member of another
+  branch, and borrows and reserves there only."). Returns are taken at any branch.
 
 ## Copy state machine
 
@@ -162,4 +166,4 @@ which then sees ISSUED and fails with "not available". Tested.
   50 copies for a branch are split into several transfers). Copies held for members waiting at the sending
   branch are left out, and a refusal (`COPY_NOT_AVAILABLE`) is shown for that branch only. Receiving at the
   destination is unchanged. See [LIBRARY.md](LIBRARY.md) (Receive books).
-- All steps audited. Cross-branch *member* borrowing is a later phase.
+- All steps audited. Cross-branch *member* borrowing is a later phase (the server refuses it today: `NOT_HOME_BRANCH`).

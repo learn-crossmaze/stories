@@ -292,4 +292,20 @@ describe('sending', () => {
     await connect();
     expect((await webhook('GET', null, { 'hub.mode': 'subscribe', 'hub.verify_token': '', 'hub.challenge': '42' })).status).toBe(403);
   });
+
+  it('needs the app secret: saving refuses without one, and the webhook refuses unsigned updates', async () => {
+    fakeMeta();
+    expect(await failure(connect({ appSecret: '' }))).toBe('INVALID_INPUT');
+    await connect();
+    await connect({ appSecret: '' }); // blank keeps the saved one
+    const privateDoc = db.doc(`orgs/${org}/branches/${central}/private/whatsapp`);
+    expect((await privateDoc.get()).get('appSecret')).toBe(CONN.appSecret);
+    // A branch saved before the secret was required: POSTs are refused, Meta's GET check still works.
+    await privateDoc.update({ appSecret: null });
+    const stop = { entry: [{ changes: [{ value: { messages: [{ from: '919876543210', text: { body: 'STOP' } }] } }] }] };
+    expect((await webhook('POST', stop)).status).toBe(401);
+    const token = (await privateDoc.get()).get('verifyToken');
+    expect((await webhook('GET', null, { 'hub.mode': 'subscribe', 'hub.verify_token': token, 'hub.challenge': '7' })).status).toBe(200);
+    expect((await webhook('POST', stop, { b: '../x' })).status).toBe(400);
+  });
 });

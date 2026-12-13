@@ -47,13 +47,13 @@ const createReq = (channel: 'LINK' | 'QR', requestId: string = randomUUID(), by 
     online.createRequest, by, { orgId: org, subscriptionId, channel, requestId }, null,
   );
 
-function webhook(body: unknown, secret = KEY.webhookSecret) {
+function webhook(body: unknown, secret = KEY.webhookSecret, branchId = central) {
   const raw = Buffer.from(JSON.stringify(body));
   const out = { status: 0, body: '' };
   const res = { status: (n: number) => ({ send: (b: string) => void Object.assign(out, { status: n, body: b }) }) };
   const signature = createHmac('sha256', secret).update(raw).digest('hex');
   return online
-    .handleWebhook({ method: 'POST', query: { o: org, b: central }, headers: { 'x-razorpay-signature': signature }, rawBody: raw } as never, res)
+    .handleWebhook({ method: 'POST', query: { o: org, b: branchId }, headers: { 'x-razorpay-signature': signature }, rawBody: raw } as never, res)
     .then(() => out);
 }
 const paidLink = (amount: number, id = 'plink_1') => ({
@@ -148,6 +148,28 @@ describe('collecting a subscription payment online', () => {
     expect(payments.docs.map((d) => [d.get('method'), d.get('reference'), d.get('amountMinor')])).toEqual([['ONLINE_LINK', 'pay_9', due]]);
     expect((await db.doc(`orgs/${org}/depositAccounts/${memberId}`).get()).get('balanceMinor')).toBe(100000);
     expect((await db.doc(`orgs/${org}/paymentRequests/plink_1`).get()).get('status')).toBe('PAID');
+  });
+
+  it("acts only on the payments and refunds of the branch whose secret signed the call", async () => {
+    await gateway();
+    const north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
+    await call(online.setGateway, sa, { orgId: org, branchId: north, enabled: true, ...KEY, webhookSecret: 'whsec-north', notifySms: true, notifyEmail: true });
+    fakeRazorpay({ ...link, 'POST /payments/pay_9/refund': (body) => ({ json: { id: 'rfnd_n', amount: body.amount, status: 'pending' } }) });
+    await createReq('LINK');
+    expect((await webhook(paidLink(due), 'whsec-north', north)).body).toBe('WRONG_BRANCH');
+    expect((await db.doc(`orgs/${org}/subscriptions/${subscriptionId}`).get()).get('status')).toBe('PENDING_PAYMENT');
+    expect((await db.collection(`orgs/${org}/payments`).get()).size).toBe(0);
+    await webhook(paidLink(due));
+    const paymentId = (await db.collection(`orgs/${org}/payments`).where('memberId', '==', memberId).get()).docs[0].id;
+
+    const r = await call<{ refundId: string; status: string }>(refunds.refundPayment, lib, { orgId: org, paymentId, method: 'RAZORPAY', amountMinor: 10000, reason: 'Member moved away', requestId: randomUUID() }, null);
+    expect(r.status).toBe('PENDING');
+    const processed = (refundId: string) => ({ event: 'refund.processed', payload: { refund: { entity: { id: 'rfnd_n', amount: 10000, status: 'processed', notes: { refundId } } } } });
+    expect((await webhook(processed(r.refundId), 'whsec-north', north)).body).toBe('unknown refund');
+    expect((await webhook(processed(paymentId))).body).toBe('unknown refund'); // not a refund
+    expect((await db.doc(`orgs/${org}/payments/${r.refundId}`).get()).get('status')).toBe('PENDING');
+    expect((await webhook(processed(r.refundId))).body).toBe('ok');
+    expect((await db.doc(`orgs/${org}/payments/${r.refundId}`).get()).get('status')).toBe('SUCCESS');
   });
 
   it('flags a payment it cannot apply instead of activating', async () => {
@@ -348,6 +370,16 @@ describe('refunds', () => {
     expect((await db.doc(`orgs/${org}/payments/${paymentId}`).get()).get('refundedMinor')).toBe(20000);
   });
 
+  it('a request id reused for another payment is refused, not answered with the first refund', async () => {
+    const { paymentId } = await onlinePayment({ 'POST /payments/pay_9/refund': processed });
+    const requestId = randomUUID();
+    await refundOf(paymentId, { method: 'RAZORPAY', amountMinor: 20000 }, lib, requestId);
+    expect(await failure(refundOf('otherPayment1', { method: 'RAZORPAY', amountMinor: 20000 }, lib, requestId))).toBe('REQUEST_ID_REUSED');
+    const stranger = await createUser('someone@stories.test');
+    expect(await failure(refundOf(paymentId, { method: 'RAZORPAY', amountMinor: 20000 }, stranger, requestId))).toBe('FORBIDDEN');
+    expect((await refundOf(paymentId, { method: 'RAZORPAY', amountMinor: 20000 }, lib, requestId)).status).toBe('SUCCESS');
+  });
+
   it('a pending refund confirmed later is recorded with an audit entry', async () => {
     const { paymentId } = await onlinePayment({ 'POST /payments/pay_9/refund': (body) => ({ json: { id: 'rfnd_p', amount: body.amount, status: 'pending' } }) });
     const r = await refundOf(paymentId, { method: 'RAZORPAY', amountMinor: 10000 });
@@ -406,6 +438,39 @@ describe('payment requests and cancelled subscriptions', () => {
     expect(calls.some((c) => c.path === '/payment_links/plink_1/cancel')).toBe(true);
     expect((await webhook(paidLink(due))).body).toBe('NEEDS_ATTENTION');
     expect((await db.doc(`orgs/${org}/members/${memberId}`).get()).get('activeSubscriptionId') ?? null).toBe(null);
+  });
+
+  it('a counter payment closes the open link and QR code, so the member cannot pay twice', async () => {
+    await gateway();
+    const calls = fakeRazorpay({
+      ...link,
+      'POST /payments/qr_codes': () => ({ json: { id: 'qr_1', image_url: 'https://rzp.io/qr/1.png', status: 'active' } }),
+      'POST /payment_links/plink_1/cancel': () => ({ json: { id: 'plink_1', status: 'cancelled' } }),
+      'POST /payments/qr_codes/qr_1/close': () => ({ json: { id: 'qr_1', status: 'closed' } }),
+    });
+    await createReq('LINK');
+    await createReq('QR');
+    const r = await call<Record<string, unknown>>(subs.recordOfflinePayment, lib, { orgId: org, subscriptionId, method: 'OFFLINE_CASH', amountMinor: due });
+    expect(r.cancelledRequestIds).toEqual(expect.arrayContaining(['plink_1', 'qr_1']));
+    expect((await db.doc(`orgs/${org}/subscriptions/${subscriptionId}`).get()).get('status')).toBe('ACTIVE');
+    for (const id of ['plink_1', 'qr_1']) expect((await db.doc(`orgs/${org}/paymentRequests/${id}`).get()).get('status')).toBe('CANCELLED');
+    expect(calls.some((c) => c.path === '/payment_links/plink_1/cancel') && calls.some((c) => c.path === '/payments/qr_codes/qr_1/close')).toBe(true);
+    // A payment that still arrives is flagged for finance, never applied twice.
+    expect((await webhook(paidLink(due))).body).toBe('NEEDS_ATTENTION');
+  });
+
+  it('paying one request online closes the subscription\'s other open one', async () => {
+    await gateway();
+    const calls = fakeRazorpay({
+      ...link,
+      'POST /payments/qr_codes': () => ({ json: { id: 'qr_1', image_url: 'https://rzp.io/qr/1.png', status: 'active' } }),
+      'POST /payments/qr_codes/qr_1/close': () => ({ json: { id: 'qr_1', status: 'closed' } }),
+    });
+    await createReq('LINK');
+    await createReq('QR');
+    expect((await webhook(paidLink(due))).body).toBe('ok');
+    expect((await db.doc(`orgs/${org}/paymentRequests/qr_1`).get()).get('status')).toBe('CANCELLED');
+    expect(calls.some((c) => c.path === '/payments/qr_codes/qr_1/close')).toBe(true);
   });
 
   it('a counter payment for a suspended member is refused', async () => {

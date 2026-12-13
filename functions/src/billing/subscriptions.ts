@@ -172,6 +172,10 @@ export const create = command('subscriptions-create', staffCreateSchema, ({ inpu
     },
     payment,
   ),
+  null,
+  // The sale dialog keeps one requestId while it is open, so a lost answer is not taken twice even after the
+  // method or reference (or the amount, re-read) was corrected: only another plan or member is another sale.
+  { replayKey: ({ payment, ...sale }) => ({ ...sale, paid: !!payment }) },
 );
 
 /** What upgrading the member's current plan would cost today, for every eligible plan (D7). */
@@ -250,9 +254,13 @@ export const recordOfflinePayment = command(
     const stale = upgradeProblem(s.subSnap, s.term?.snap.id ?? null);
     if (stale) throw errors.conflict('UPGRADE_STALE', stale);
     if (input.amountMinor !== s.due.totalMinor) throw exactly(s.due.totalMinor);
+    // A link or QR code still open for it would let the member pay a second time.
+    const open = await readOpenRequests(tx, input.orgId, [input.subscriptionId]);
     const r = writeSettlement(tx, s, { method: input.method, reference: input.reference || null }, { uid: actor.uid, email: actor.email }, requestId);
-    return { paymentId: r.paymentId, startAt: r.start.toISOString(), endAt: r.end.toISOString() };
+    markRequestsCancelled(tx, open, actor.uid, 'Paid at the counter');
+    return { paymentId: r.paymentId, startAt: r.start.toISOString(), endAt: r.end.toISOString(), cancelledRequestIds: open.map((d) => d.id) };
   },
+  afterCancel,
 );
 
 /** Everything settling a subscription needs to read (call before any writes in the transaction). */

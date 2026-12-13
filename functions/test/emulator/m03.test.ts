@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { auth, db } from '../../src/core/firebase.js';
 import * as branches from '../../src/organization/branches.js';
@@ -125,6 +125,7 @@ describe('staff roles', () => {
   let central: string;
   let north: string;
   let bm: TestUser;
+  afterEach(() => vi.restoreAllMocks());
 
   beforeEach(async () => {
     central = await newBranch(sa, corp, 'CEN');
@@ -163,6 +164,18 @@ describe('staff roles', () => {
 
   it('requires the person to have signed up', async () => {
     expect(await failure(call(staff.setRoles, sa, { orgId: corp, email: 'nobody@stories.test', roles: ['EMPLOYEE'], branchIds: [central] }))).toBe('USER_NOT_FOUND');
+  });
+
+  it('signs a person out (refresh tokens revoked) when their access shrinks, not when it grows', async () => {
+    const revoked = vi.spyOn(auth, 'revokeRefreshTokens');
+    await grant(sa, corp, bm, ['SENIOR_LIBRARIAN', 'EMPLOYEE'], [central, north]);
+    expect(revoked).not.toHaveBeenCalled();
+    await grant(sa, corp, bm, ['SENIOR_LIBRARIAN', 'EMPLOYEE'], [central]);
+    expect(revoked).toHaveBeenCalledTimes(1);
+    await grant(sa, corp, bm, ['EMPLOYEE'], [central]);
+    expect(revoked).toHaveBeenCalledTimes(2);
+    await call(staff.revoke, sa, { orgId: corp, uid: bm.uid, reason: 'Left the company' });
+    expect(revoked.mock.calls).toEqual([[bm.uid], [bm.uid], [bm.uid]]);
   });
 
   it('revokes roles and clears claims, keeping history', async () => {

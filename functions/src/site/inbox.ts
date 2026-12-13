@@ -55,11 +55,17 @@ const RESUME_TYPES = [
 
 /** The visitor's address, hashed with the day so nothing that identifies them is kept. */
 function visitorKey(req: Pick<Request, 'headers' | 'ip'>, scope: string) {
+  // Behind Hosting the left-most X-Forwarded-For entry is the visitor; which later hop is trustworthy isn't
+  // documented, and guessing wrong would put every visitor under one limit. A caller who forges this entry to
+  // dodge the limit is stopped by the site-wide cap instead (SITE_SUBMIT_PER_HOUR).
   const ip = String(req.headers['x-forwarded-for'] ?? req.ip ?? 'unknown').split(',')[0].trim();
   return createHash('sha256').update(`${scope}|${ip}|${new Date().toISOString().slice(0, 10)}`).digest('hex').slice(0, 40);
 }
 
-/** At most `max` per visitor per hour. */
+/** All website forms together, per hour: real enquiries are a few a day, so this only bounds a flood (and the résumé uploads it would bring) from callers who vary their claimed address. */
+const SITE_SUBMIT_PER_HOUR = 60;
+
+/** At most `max` per key per hour. */
 async function withinLimit(key: string, max: number) {
   const ref = db.doc(`siteRate/${key}`);
   return db.runTransaction(async (tx) => {
@@ -95,6 +101,10 @@ export async function handleSubmit(req: Request, res: Res) {
   // A robot filled in the hidden field: thank it and keep nothing.
   if (body.website) return res.status(200).json({ ok: true });
   if (!(await withinLimit(visitorKey(req, 'submit'), 8))) return res.status(429).json({ ok: false, error: 'Too many messages from here. Please call us instead.' });
+  if (!(await withinLimit('submit-all', SITE_SUBMIT_PER_HOUR))) {
+    logger.warn('site submit: site-wide hourly cap reached', { cap: SITE_SUBMIT_PER_HOUR });
+    return res.status(429).json({ ok: false, error: 'We are receiving a lot of messages right now. Please call us instead.' });
+  }
 
   const ref = db.collection('siteSubmissions').doc();
   let resume: { path: string; name: string; type: string } | null = null;
@@ -134,13 +144,24 @@ export async function handleSubmit(req: Request, res: Res) {
   return res.status(200).json({ ok: true });
 }
 
-async function findBranch(branchId: string) {
-  const orgs = await db.collection('orgs').where('status', '==', 'ACTIVE').get();
-  for (const o of orgs.docs) {
-    const b = await db.doc(`orgs/${o.id}/branches/${branchId}`).get();
-    if (b.exists && b.get('status') === 'ACTIVE') return { id: b.id, orgId: o.id, name: String(b.get('name') ?? '') };
-  }
-  return null;
+type FoundBranch = { id: string; orgId: string; name: string };
+/** Branches found lately (the website offers only a handful): most enquiries then need no reads at all. */
+const branchCache = new Map<string, { branch: FoundBranch; at: number }>();
+const BRANCH_CACHE_MS = 5 * 60_000;
+
+/** The website sends only the branch id: the organization is found by reading that id under each active one, in one round trip. */
+async function findBranch(branchId: string): Promise<FoundBranch | null> {
+  const cached = branchCache.get(branchId);
+  if (cached && Date.now() - cached.at < BRANCH_CACHE_MS) return cached.branch;
+  const orgs = await db.collection('orgs').where('status', '==', 'ACTIVE').select().get();
+  if (orgs.empty) return null;
+  const found = (await db.getAll(...orgs.docs.map((o) => db.doc(`orgs/${o.id}/branches/${branchId}`)))).find((b) => b.exists && b.get('status') === 'ACTIVE');
+  if (!found) return null;
+  const branch = { id: found.id, orgId: found.ref.parent.parent!.id, name: String(found.get('name') ?? '') };
+  // Only branches that exist are kept (unknown ids are the caller's to choose), so the map stays small.
+  if (branchCache.size > 500) branchCache.clear();
+  branchCache.set(branchId, { branch, at: Date.now() });
+  return branch;
 }
 
 /** Tells the people on Connections → Enquiry alerts (and the branch's managers, for a branch's enquiry). */

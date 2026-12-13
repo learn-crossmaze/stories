@@ -4,7 +4,7 @@ import { logger } from 'firebase-functions';
 import { PERMISSION_CODES, ROLES } from '../generated/rbac.js';
 import { errors } from './errors.js';
 import { auth, db } from './firebase.js';
-import { type Membership, permissionsOf, type UserProfile } from './rbac.js';
+import { ALL_BRANCHES, type Membership, permissionsOf, type UserProfile } from './rbac.js';
 import { sweep } from './sweep.js';
 
 /** Compact token claims (docs/RBAC.md §4). Short codes keep us under the 1000-byte limit. */
@@ -27,6 +27,24 @@ export function buildClaims(version: number, profile: Pick<UserProfile, 'platfor
     }
   }
   return { v: version, sa: active && (profile?.platformRoles ?? []).includes('SUPER_ADMIN'), o };
+}
+
+/**
+ * Whether `after` takes away anything `before` gave: Super Admin, an organization, a permission, or a branch
+ * (a move to all branches takes none away).
+ */
+export function lostAccess(before: Partial<StoriesClaims> | null | undefined, after: StoriesClaims): boolean {
+  if (!before) return false;
+  if (before.sa && !after.sa) return true;
+  const codes = (p: string | undefined) => (p ?? '').match(/../g) ?? [];
+  for (const [orgId, was] of Object.entries(before.o ?? {})) {
+    const now = after.o[orgId];
+    if (!now) return true;
+    const kept = new Set(codes(now.p));
+    if (codes(was.p).some((c) => !kept.has(c))) return true;
+    if (!now.b.includes(ALL_BRANCHES) && (was.b ?? []).some((b) => !now.b.includes(b))) return true;
+  }
+  return false;
 }
 
 const MAX_CLAIMS_BYTES = 1000;
@@ -59,6 +77,12 @@ export async function assertClaimsFit(tx: Transaction, uid: string, profile: Pic
  * users/{uid}.claimsVersion (the web app watches it and refreshes its token),
  * and repeats if another sync raced ahead. Clears `claimsStale` only once the
  * token holds the latest version. Safe to call any number of times.
+ *
+ * When the new claims take access away, the user's refresh tokens are revoked
+ * first: a client that ignores claimsVersion can't keep minting tokens, and
+ * the ID token it holds lapses within the hour (docs/RBAC.md §4). Revoking
+ * before the claims change means a sync cut off in between revokes again on
+ * the retry, instead of finding nothing left to take away.
  */
 export async function syncClaims(uid: string): Promise<StoriesClaims> {
   const userRef = db.doc(`users/${uid}`);
@@ -72,6 +96,11 @@ export async function syncClaims(uid: string): Promise<StoriesClaims> {
       tx.set(userRef, { claimsVersion: version }, { merge: true });
       return { claims, version };
     });
+    const current = (await auth.getUser(uid)).customClaims as Partial<StoriesClaims> | undefined;
+    if (lostAccess(current, claims)) {
+      await auth.revokeRefreshTokens(uid);
+      logger.info('claims: access reduced, refresh tokens revoked', { uid });
+    }
     await auth.setCustomUserClaims(uid, claims);
     // If a concurrent sync committed a newer version after ours, its claims may
     // have been overwritten by ours; loop to re-apply the latest state.

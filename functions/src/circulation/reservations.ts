@@ -14,6 +14,7 @@ import { memberRef } from '../members/members.js';
 import type { Member } from '../members/model.js';
 import { assertActiveTerm, currentTerm } from '../billing/term.js';
 import { allocate, copyOf, makeAvailable, nextWaiting, readCirculationConfig } from './allocation.js';
+import { requireHomeBranch } from './circulation.js';
 
 /**
  * Reserves a title for a member at a branch. If a copy is on the shelf it is
@@ -56,6 +57,7 @@ export async function placeReservation(
     // The permission check is listed first: a caller with no right to this member is refused for that alone.
     const [, current] = await inOrder([authorize(member), currentTerm(tx, input.orgId, member)]);
     if (!branch.exists || branch.get('status') !== 'ACTIVE') throw errors.notFound('Branch');
+    requireHomeBranch(member, input.branchId);
     const term = assertActiveTerm(member, current);
     if (!book.exists || book.get('status') !== 'ACTIVE') throw errors.notFound('Active catalogue title');
     if (!existing.empty) throw errors.conflict('ALREADY_RESERVED', `${member.fullName} already has a reservation for this title.`);

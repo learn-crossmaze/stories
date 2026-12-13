@@ -62,7 +62,9 @@ Amounts are integers in **paise**; currency INR.
   while the link was being made, the new link is recorded CANCELLED and cancelled at Razorpay.
 - The dialog watches the request live. **The browser is never trusted to report success:** the payment is applied
   only from Razorpay's signed webhook (HMAC-SHA256 of the raw body with the branch's webhook secret) or from
-  a status check (`payments-checkRequest`), which asks Razorpay's API directly.
+  a status check (`payments-checkRequest`), which asks Razorpay's API directly. A webhook acts only on that
+  branch's payment requests and refunds: one of another branch is ignored (`WRONG_BRANCH` / `unknown refund`,
+  logged), so one branch's secret can never settle another branch's money.
 - **The dialog checks by itself** while a request is open, so the counter does not wait for the webhook (served by
   a function of its own that is usually asleep, and sometimes late or not set up): first about 4 seconds after the
   request is shown, then every 3 seconds for a minute, every 6 seconds up to 2 minutes, then no more
@@ -87,6 +89,10 @@ Amounts are integers in **paise**; currency INR.
   payment), mark the subscription's open requests CANCELLED in the same transaction and then cancel them at Razorpay
   (best effort; a failure is logged and saved on the request as `gatewayCancelError`). A payment that still arrives
   on one is flagged `NEEDS_ATTENTION`, never applied.
+- **Paying cancels the other links.** A counter payment (`payments-recordOffline`) marks the subscription's open
+  links and QR codes CANCELLED in its transaction and cancels them at Razorpay after the commit (its result lists
+  them as `cancelledRequestIds`); a payment applied online does the same for the subscription's other open
+  request. A member who still pays one is flagged `NEEDS_ATTENTION`, never charged twice.
 - A counter payment (`payments-recordOffline`) is refused while the membership is suspended or closed, or the
   deposit is being settled (`CANNOT_ACTIVATE`).
 
@@ -137,7 +143,8 @@ again (`REFUND_UNCONFIRMED`).
 Razorpay directly, and also finds a refund whose answer was never saved (by its receipt, the refund's id). A
 PROCESSING refund Razorpay has no record of is marked FAILED only once it is 10 minutes old. A refund's id is
 `rf_<requestId>`, claimed in the reserving transaction, so a retried or concurrent request (same `requestId`)
-returns the first refund and never refunds twice. Every step, including PENDING → SUCCESS, is in the audit log.
+returns the first refund and never refunds twice. The same `requestId` for another payment is refused
+(`REQUEST_ID_REUSED`), and a replay is answered only to someone who may refund at that branch. Every step, including PENDING → SUCCESS, is in the audit log.
 
 ## Later
 

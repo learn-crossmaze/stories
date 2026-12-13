@@ -69,7 +69,10 @@ export function fill(html: string, page: Page) {
   ]
     .filter(Boolean)
     .join('\n    ');
-  return html.replace('<!--ssr:head-->', head).replace('<!--ssr:main-->', page.main);
+  // A page with its own picture replaces the site's default social card (the shared head's og:image and its size
+  // and alt), so a shared link shows one picture, not two.
+  const base = page.image ? html.replace(/^[ \t]*<meta property="og:image(?::width|:height|:alt)?"[^>]*>\r?\n?/gm, '') : html;
+  return base.replace('<!--ssr:head-->', head).replace('<!--ssr:main-->', page.main);
 }
 
 // ------------------------------------------------------------------ pages

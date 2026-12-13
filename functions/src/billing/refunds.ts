@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { money } from '../catalogue/model.js';
 import { recordAudit } from '../core/audit.js';
 import { query, requestIdSchema } from '../core/callable.js';
-import { errors } from '../core/errors.js';
+import { AppError, errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { id, reason } from '../core/schemas.js';
 import { balanceOf, depositRef, postLedger } from './ledger.js';
@@ -116,8 +116,15 @@ export const refundPayment = query('payments-refund', refundSchema, async ({ act
   // 1. Reserve: checks, the refund record (claimed by its requestId-based id), and the amount counted against the payment.
   const reserved = await db.runTransaction(async (tx) => {
     const prior = await tx.get(refundRef);
-    // A retried (or concurrent) request answers with the first refund instead of refunding twice.
-    if (prior.exists) return { replay: prior };
+    // A retried (or concurrent) request answers with the first refund instead of refunding twice; the same
+    // requestId for another payment is a mistake, not a retry. Still only for someone who may refund there.
+    if (prior.exists) {
+      if (prior.get('refundOf') !== input.paymentId) {
+        throw new AppError('invalid-argument', 'REQUEST_ID_REUSED', 'This refund was already sent for another payment. Close this window and start again.');
+      }
+      await actor.require('payments.refund', input.orgId, prior.get('branchId'), tx);
+      return { replay: prior };
+    }
     const pay = await tx.get(payRef);
     if (!pay.exists) throw errors.notFound('Payment');
     const branchId = pay.get('branchId') as string;
@@ -358,14 +365,17 @@ export const checkRefund = query('payments-checkRefund', z.strictObject({ orgId:
   return describe(await ref.get());
 });
 
-/** Webhook events `refund.processed` and `refund.failed` (see online.ts handleWebhook). */
-export async function handleRefundEvent(orgId: string, refund: RazorpayRefund & { notes?: Record<string, string> }) {
+/**
+ * Webhook events `refund.processed` and `refund.failed` (see online.ts handleWebhook). Only a refund of the
+ * branch whose webhook secret verified the call: the notes are the caller's word, not proof.
+ */
+export async function handleRefundEvent(orgId: string, branchId: string, refund: RazorpayRefund & { notes?: Record<string, string> }) {
   const refundId = refund.notes?.refundId;
-  const found = refundId
+  const found = refundId && /^[A-Za-z0-9_-]{1,128}$/.test(refundId)
     ? await db.doc(`orgs/${orgId}/payments/${refundId}`).get()
     : (await db.collection(`orgs/${orgId}/payments`).where('gateway.refundId', '==', refund.id).limit(1).get()).docs[0];
-  if (!found?.exists) {
-    logger.warn('razorpayWebhook: refund not found', { orgId, gatewayRefundId: refund.id });
+  if (!found?.exists || found.get('purpose') !== 'REFUND' || found.get('branchId') !== branchId) {
+    logger.warn('razorpayWebhook: refund not found', { orgId, branchId, gatewayRefundId: refund.id });
     return 'unknown refund';
   }
   await applyRefundStatus(orgId, found.id, refund, 'webhook');

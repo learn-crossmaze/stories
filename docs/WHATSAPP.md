@@ -65,9 +65,9 @@ The token on the API Setup page expires after 24 hours. Use a **System User** to
    - **Permissions:** tick **`whatsapp_business_messaging`** and **`whatsapp_business_management`**.
 4. Copy the token now; Meta shows it only once. Keep it like a password.
 
-### Step 6. Copy the app secret (recommended)
+### Step 6. Copy the app secret (required)
 **developers.facebook.com → your app → App settings → Basic → App secret → Show.** Stories uses it to check that
-delivery updates really come from Meta.
+delivery updates really come from Meta; without it the connection is not saved and the webhook refuses every update.
 
 ### Step 7. Add a payment method
 **WhatsApp Manager → Overview → Add payment method.** Meta charges per message for business-initiated *utility*
@@ -90,7 +90,7 @@ ready, switch the app to **Live**: in the app dashboard, toggle *App mode*. This
    - **WhatsApp Business Account ID** (Step 4);
    - **Permanent access token** (Step 5). It is write-only: Stories never shows it again, and you can leave it empty
      later to keep it;
-   - **App secret** (Step 6), optional but recommended;
+   - **App secret** (Step 6), required. Write-only like the token: leave it empty later to keep the saved one;
    - **Language of the messages**: English (`en`) by default, or Hindi, Tamil, and so on.
 3. Click **Save and check with Meta**. Stories asks Meta about the number and shows *Connected: <name> · <number>*.
    A wrong value shows Meta's reason, for example *"Meta rejected the access token"*.
@@ -112,7 +112,7 @@ ready, switch the app to **Live**: in the app dashboard, toggle *App mode*. This
    must be deployed first, or Meta's *Verify and save* fails.
 
 **Other branches:**
-- **Same number:** enter the same three values.
+- **Same number:** enter the same four values (the two IDs, the token and the app secret).
 - **Own number:** enter that number's Phone number ID. The WABA ID and token are the same if it's in the same WABA.
 - **Different business:** use that business's own values.
 
@@ -276,7 +276,8 @@ links them.
   `firebase/firestore.indexes.json`) clears old ones.
 - **Webhook:** `whatsappWebhook?o=<orgId>&b=<branchId>`.
   - GET answers Meta's verification with the branch's verify token.
-  - POST checks `X-Hub-Signature-256` against the app secret (when saved), records status updates by `wamid`, and
+  - POST checks `X-Hub-Signature-256` against the app secret and answers 401 when it doesn't match or no secret is
+    saved (`whatsapp-saveConnection` requires one). It records status updates by `wamid`, and
     sets `whatsappOptOut` on members whose number replied STOP.
 - **Callables (admin router):** `whatsapp-overview`, `-saveConnection`, `-saveTemplate`, `-addTemplates`,
   `-switchTemplates`, `-removeTemplate`, `-submitTemplate`, `-syncTemplates`, `-sendTest` and `-log`, all requiring

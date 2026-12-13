@@ -5,7 +5,7 @@ import * as plans from '../../src/billing/plans.js';
 import { db } from '../../src/core/firebase.js';
 import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
-import { handleSitePublic, publicSnapshot } from '../../src/site/public.js';
+import { clearPublicCache, handleSitePublic, publicSnapshot } from '../../src/site/public.js';
 import { readShowcase, refreshShowcaseIfStale } from '../../src/site/showcase.js';
 import { address, call, contact, createUser, resetEmulators, type TestUser } from './helpers.js';
 
@@ -63,11 +63,21 @@ describe('public website data', () => {
       const res = { status: (n: number) => ((r.code = n), res), set: (k: string, v: string) => ((r.headers[k] = v), res), json: (b: unknown) => void (r.body = b), send: (b?: unknown) => void (r.body = b) };
       return { r, res };
     };
+    clearPublicCache();
     const get = reply();
     await handleSitePublic({ method: 'GET' } as never, get.res);
     expect(get.r.code).toBe(200);
     expect(get.r.headers['Cache-Control']).toBe('public, max-age=60, s-maxage=300');
     expect((get.r.body as { branches: unknown[] }).branches).toHaveLength(1);
+    // A CDN miss within the minute is answered from this instance's copy, without reading everything again.
+    await db.collection('books').add({ title: 'Gitanjali', status: 'ACTIVE' });
+    const again = reply();
+    await handleSitePublic({ method: 'GET' } as never, again.res);
+    expect(again.r.body).toBe(get.r.body);
+    clearPublicCache();
+    const fresh = reply();
+    await handleSitePublic({ method: 'GET' } as never, fresh.res);
+    expect((fresh.r.body as { titles: number }).titles).toBe((get.r.body as { titles: number }).titles + 1);
     const post = reply();
     await handleSitePublic({ method: 'POST' } as never, post.res);
     expect(post.r.code).toBe(405);

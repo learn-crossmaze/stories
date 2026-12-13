@@ -9,7 +9,7 @@ import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { id } from '../core/schemas.js';
 import { handleRefundEvent } from './refunds.js';
-import { cancelAtGateway, closeAtRazorpay, requestRef } from './requests.js';
+import { cancelAtGateway, closeAtRazorpay, markRequestsCancelled, readOpenRequests, requestRef } from './requests.js';
 import { readSettlement, settlementProblem, writeSettlement } from './subscriptions.js';
 import { upgradeProblem } from './upgrade.js';
 import { queueWhatsApp, rupeesText } from '../messaging/whatsapp.js';
@@ -316,13 +316,19 @@ export interface GatewayPayment {
  * check; safe to run more than once). Activates the subscription exactly
  * like a counter payment. Money that can't be applied — the subscription was
  * cancelled or already paid, or the amount differs — is still recorded and
- * flagged for finance to refund or apply by hand.
+ * flagged for finance to refund or apply by hand. `branchId` is the branch
+ * whose webhook secret verified the call: a request of another branch is
+ * refused (one branch's secret must not settle another branch's payments).
  */
-export async function applyGatewayPayment(orgId: string, gatewayId: string, paid: GatewayPayment, source: 'webhook' | 'check') {
-  return db.runTransaction(async (tx) => {
+export async function applyGatewayPayment(orgId: string, gatewayId: string, paid: GatewayPayment, source: 'webhook' | 'check', branchId?: string) {
+  const result: { applied: boolean; reason?: string; problem?: string; paymentId?: string; cancelledRequestIds?: string[] } = await db.runTransaction(async (tx) => {
     const ref = requestRef(orgId, gatewayId);
     const req = await tx.get(ref);
     if (!req.exists) return { applied: false, reason: 'UNKNOWN_REQUEST' };
+    if (source === 'webhook' && req.get('branchId') !== branchId) {
+      logger.warn('razorpayWebhook: payment request of another branch', { orgId, branchId, gatewayId, requestBranchId: req.get('branchId') });
+      return { applied: false, reason: 'WRONG_BRANCH' };
+    }
     if (req.get('status') === 'PAID') return { applied: false, reason: 'ALREADY_PAID' };
     const s = await readSettlement(tx, orgId, req.get('subscriptionId'));
     const system = { uid: `razorpay:${source}`, email: null };
@@ -352,14 +358,20 @@ export async function applyGatewayPayment(orgId: string, gatewayId: string, paid
       });
       return { applied: false, reason: 'NEEDS_ATTENTION', problem };
     }
+    // The subscription's other open link or QR code would take a second payment.
+    const others = (await readOpenRequests(tx, orgId, [s.subscriptionId])).filter((d) => d.id !== gatewayId);
     const r = writeSettlement(tx, s, {
       method,
       reference: paid.paymentId,
       gateway: { provider: 'razorpay', requestId: gatewayId, paymentId: paid.paymentId, channel },
     }, system, undefined);
     tx.update(ref, { status: 'PAID', paidAt: FieldValue.serverTimestamp(), paymentId: r.paymentId, gatewayPaymentId: paid.paymentId, paidWith: paid.method });
-    return { applied: true, paymentId: r.paymentId };
+    markRequestsCancelled(tx, others, system.uid, 'Paid through another request');
+    return { applied: true, paymentId: r.paymentId, cancelledRequestIds: others.map((d) => d.id) };
   });
+  if (result.cancelledRequestIds?.length) await cancelAtGateway(orgId, result.cancelledRequestIds);
+  const { cancelledRequestIds: _c, ...shown } = result;
+  return shown;
 }
 
 /** Captured payment for a request, straight from Razorpay (null if not paid yet). */
@@ -488,14 +500,14 @@ export async function handleWebhook(req: Pick<Request, 'query' | 'headers' | 'ra
   if (body.event === 'refund.processed' || body.event === 'refund.failed') {
     const refund = body.payload?.refund?.entity;
     if (!refund?.id) return res.status(200).send('ignored');
-    const result = await handleRefundEvent(orgId, refund);
+    const result = await handleRefundEvent(orgId, branchId, refund);
     logger.info('razorpayWebhook refund', { orgId, branchId, gatewayRefundId: refund.id, status: refund.status, result });
     return res.status(200).send(result);
   }
   const gatewayId = body.event === 'payment_link.paid' ? body.payload?.payment_link?.entity?.id : body.event === 'qr_code.credited' ? body.payload?.qr_code?.entity?.id : undefined;
   const payment = body.payload?.payment?.entity;
   if (!gatewayId || !payment?.id || payment.status !== 'captured') return res.status(200).send('ignored');
-  const result = await applyGatewayPayment(orgId, gatewayId, { paymentId: payment.id, amountMinor: payment.amount ?? 0, method: payment.method ?? null }, 'webhook');
+  const result = await applyGatewayPayment(orgId, gatewayId, { paymentId: payment.id, amountMinor: payment.amount ?? 0, method: payment.method ?? null }, 'webhook', branchId);
   logger.info('razorpayWebhook', { orgId, branchId, gatewayId, ...result });
   return res.status(200).send(result.reason ?? 'ok');
 }

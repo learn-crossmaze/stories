@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { type CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
@@ -45,6 +47,12 @@ export interface CommandOptions<I, P> {
    * once the change committed, even if `after` then fails.
    */
   discard?: (prepared: P) => Promise<void>;
+  /**
+   * The part of the input that makes a request the same request (default: all of it). A replay whose key differs
+   * from the stored one is refused (`REQUEST_ID_REUSED`). Narrow it only where a dialog keeps one requestId on
+   * purpose while some details may still be corrected (see subscriptions-create).
+   */
+  replayKey?: (input: I) => unknown;
 }
 
 /**
@@ -96,6 +104,18 @@ interface LogContext {
   requestId?: string;
   phase?: 'prepare' | 'handler' | 'after';
 }
+
+/** JSON with object keys sorted, so the same input always gives the same text. */
+function stableJson(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
+    return `{${Object.keys(v).sort().filter((k) => (v as Record<string, unknown>)[k] !== undefined).map((k) => `${JSON.stringify(k)}:${stableJson((v as Record<string, unknown>)[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(v) ?? 'null';
+}
+
+/** What a command's idempotency record keeps of its (validated) input: enough to tell a replay from a reused requestId. */
+export const inputHash = (input: unknown) => createHash('sha256').update(stableJson(input)).digest('hex');
 
 const orgOf = (data: unknown) => (data && typeof data === 'object' ? (data as { orgId?: unknown }).orgId : undefined);
 const describe = (e: unknown) => (e instanceof Error ? { message: e.message, stack: e.stack } : { message: String(e) });
@@ -190,6 +210,7 @@ export function command<S extends z.ZodObject, R, P = unknown>(
       });
       loading.catch(() => {});
       const idemRef = db.doc(`idempotency/${name}:${uid}:${requestId}`);
+      const hash = inputHash(options.replayKey ? options.replayKey(input) : input);
       const orgId = orgIdOf(input);
       const memRef = orgId ? membershipRef(uid, orgId) : null;
 
@@ -217,12 +238,20 @@ export function command<S extends z.ZodObject, R, P = unknown>(
             const [[prior, membership], loaded] = await Promise.all([tx.getAll(idemRef, ...(memRef ? [memRef] : [])), loading]);
             actor = loaded;
             ctx ??= { actor, input, requestId };
-            if (prior.exists) return { result: prior.get('result') as R, replayed: true, afterPending: prior.get('afterPending') === true };
+            if (prior.exists) {
+              // A replay is the same request again. Records from before inputHash existed have none, and replay as before.
+              const stored = prior.get('inputHash') as string | undefined;
+              if (stored && stored !== hash) {
+                throw new AppError('invalid-argument', 'REQUEST_ID_REUSED', 'This request was already sent with different details. Close this window and start again.');
+              }
+              return { result: prior.get('result') as R, replayed: true, afterPending: prior.get('afterPending') === true };
+            }
             if (orgId && membership) actor.prime(tx, orgId, membership);
             const result = await handler(ctx, tx);
             tx.create(idemRef, {
               fn: name,
               uid,
+              inputHash: hash,
               result: result ?? null,
               ...(after ? { afterPending: true } : {}),
               createdAt: FieldValue.serverTimestamp(),

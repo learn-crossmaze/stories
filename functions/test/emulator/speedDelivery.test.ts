@@ -89,7 +89,9 @@ describe('the board and its counts', () => {
     const [waiting, out, done, backA, backB, dropped] = people;
     const [bOut, bDone, bBackA, bBackB] = [await acquire('Angry River'), await acquire('The Night Train'), await acquire('Cherry Tree'), await acquire('Rusty Runs Away')];
     const [dWaiting, dOut, dDone, dBackA, dBackB, dDropped] = [await request(waiting), await request(out), await request(done), await request(backA), await request(backB), await request(dropped)];
-    const dNorth = await request((await register('Kiran Das')).memberId, { branchId: north }, sa);
+    // A member of North (D11: a delivery comes from the member's home branch).
+    const kiran = await call<{ memberId: string }>(members.register, sa, { orgId: org, homeBranchId: north, fullName: 'Kiran Das', dob: '1990-05-01', phone: '9812300077', address });
+    const dNorth = await request(kiran.memberId, { branchId: north }, sa);
 
     // The morning run: several visits dispatched at the same moment, each its own command.
     await Promise.all([send(dOut, [bOut]), send(dDone, [bDone]), send(dBackA, [bBackA]), send(dBackB, [bBackB])]);

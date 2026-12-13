@@ -86,6 +86,13 @@ describe('website: blog posts', () => {
     expect(html).toContain('<title>Ten books for rainy days · Stories for All</title>');
     expect(html).toContain('<link rel="canonical" href="https://storiesforall.in/blog/ten-books-for-rainy-days" />');
     expect(html).toContain('"@type":"BlogPosting"');
+    // The site's default social card gives way to the page's own picture, so a shared link shows one.
+    const template = '<head>\n    <meta property="og:image" content="https://storiesforall.in/og-image.png" />\n    <meta property="og:image:width" content="1200" />\n<!--ssr:head--></head><main><!--ssr:main--></main>';
+    const withImage = fill(template, { ...page, image: 'https://example.com/cover.jpg' });
+    expect(withImage.match(/property="og:image"/g)).toHaveLength(1);
+    expect(withImage).toContain('content="https://example.com/cover.jpg"');
+    expect(withImage).not.toContain('og:image:width');
+    expect(fill(template, { ...page, image: undefined })).toContain('og-image.png');
     expect((await resolvePage('/blog', new URLSearchParams())).main).toContain('href="/blog/ten-books-for-rainy-days"');
     expect((await resolvePage('/blog', new URLSearchParams({ tag: 'rainy days' }))).main).toContain('Ten books for rainy days');
     expect(await sitemapXml()).toContain('<loc>https://storiesforall.in/blog/ten-books-for-rainy-days</loc>');
@@ -201,6 +208,14 @@ describe('website: enquiries, calls, jobs, testimonials, sections', () => {
     expect((await call<{ counts: { newSubmissions: number } }>(site.overview, otherBm, {}, null)).counts.newSubmissions).toBe(0);
     await call(inbox.markHandled, bm, { id: all.docs[0].id, handled: true });
     expect((await call<{ counts: { newSubmissions: number } }>(site.overview, editor, {}, null)).counts.newSubmissions).toBe(0);
+  });
+
+  it('turns enquiries away once the whole website reached its hourly cap, whatever address the caller claims', async () => {
+    await db.doc('siteRate/submit-all').set({ start: Date.now(), count: 60 });
+    const { r, res } = reply();
+    await handleSitePublic(post('/api/submit', { form: 'CONTACT', name: 'Asha Rao', phone: '+91 72599 21508' }, '203.0.113.99'), res as never);
+    expect(r.code).toBe(429);
+    expect((await db.collection('siteSubmissions').get()).size).toBe(0);
   });
 
   it('keeps job applications with their CV private, and lists the jobs on Careers', async () => {

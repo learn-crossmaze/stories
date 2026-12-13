@@ -612,6 +612,27 @@ describe('member self-service', () => {
     expect(await failure(call(me.reserve, stranger, { orgId: org, memberId: kid, bookId, branchId: central }))).toBe('FORBIDDEN');
     expect((await call<Overview>(me.overview, stranger, {}, null)).memberships).toEqual([]);
   });
+
+  it('a corrected email unlinks the account the old one reached, audits the change, and links the right account', async () => {
+    const m = await register('Meera Rao', { email: 'meeera@stories.test' });
+    const typo = await createUser('meeera@stories.test');
+    await call(me.overview, typo, {}, null);
+    expect((await get(`members/${m}`)).accountHolderUid).toBe(typo.uid);
+    const base = { orgId: org, memberId: m, fullName: 'Meera Rao', dob: '1990-05-01', phone: (await get(`members/${m}`)).phone };
+
+    // Only the case changed: the same account, still linked.
+    await call(members.update, lib, { ...base, email: 'Meeera@Stories.test' });
+    expect((await get(`members/${m}`)).accountHolderUid).toBe(typo.uid);
+
+    await call(members.update, lib, { ...base, email: 'meera@stories.test' });
+    expect((await get(`members/${m}`)).accountHolderUid).toBe(null);
+    const log = await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'member.update').get();
+    const last = log.docs.map((d) => d.data()).find((d) => d.after.email === 'meera@stories.test')!;
+    expect(last).toMatchObject({ before: { email: 'Meeera@Stories.test', accountHolderUid: typo.uid }, after: { accountHolderUid: null } });
+    expect((await call<Overview>(me.overview, typo, {}, null)).memberships).toEqual([]);
+    const meera = await createUser('meera@stories.test');
+    expect((await call<Overview>(me.overview, meera, {}, null)).linked).toBe(1);
+  });
 });
 
 describe('member list', () => {
@@ -637,6 +658,25 @@ describe('M1.5 circulation', () => {
     const results = await Promise.allSettled([issue(a, [code], lib), issue(b, [code], lib2)]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect((await db.collection(`orgs/${org}/loans`).get()).size).toBe(1);
+  });
+
+  it('lends and reserves only at the member’s home branch (D11); a return is taken at any branch', async () => {
+    const m = await register('Asha');
+    await subscribe(m);
+    const [home] = await acquire(bookId, 1);
+    const [away, away2] = await acquire(bookId, 2, north);
+    expect(await failure(call(circ.issue, lib, { orgId: org, branchId: north, memberId: m, barcodes: [away] }))).toBe('NOT_HOME_BRANCH');
+    expect(await failure(call(res.place, lib, { orgId: org, memberId: m, bookId, branchId: north }))).toBe('NOT_HOME_BRANCH');
+    const parent = await register('Meera Rao', { email: 'meera@stories.test' });
+    await subscribe(parent);
+    const meera = await createUser('meera@stories.test');
+    await call(me.overview, meera, {}, null);
+    expect(await failure(call(me.reserve, meera, { orgId: org, memberId: parent, bookId, branchId: north }))).toBe('NOT_HOME_BRANCH');
+
+    await issue(m, [home]);
+    expect(await failure(call(circ.exchange, lib, { orgId: org, branchId: north, memberId: m, returnBarcodes: [home], issueBarcodes: [away2] }))).toBe('NOT_HOME_BRANCH');
+    await call(circ.returnCopies, lib, { orgId: org, branchId: north, barcodes: [home] });
+    expect((await get(`members/${m}`)).activeLoanCount).toBe(0);
   });
 
   it('enforces the simultaneous limit; a return frees exactly one slot', async () => {
@@ -896,9 +936,14 @@ describe('Aadhaar numbers', () => {
 
     const outsider = await createUser('outsider@stories.test');
     expect(await failure(call(members.revealAadhaar, outsider, { orgId: org, memberId: asha }))).toBe('FORBIDDEN');
-    expect(await call(members.revealAadhaar, lib, { orgId: org, memberId: asha })).toEqual({ aadhaar: '499118665246' });
+    const requestId = randomUUID();
+    expect(await call(members.revealAadhaar, lib, { orgId: org, memberId: asha }, requestId)).toEqual({ aadhaar: '499118665246' });
     const log = await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'member.revealAadhaar').get();
-    expect(log.size).toBe(1);
+    expect(log.docs.map((d) => d.get('requestId'))).toEqual([requestId]);
+    // Nothing keeps the number for replays: no idempotency record, and the same requestId is checked afresh.
+    expect((await db.collection('idempotency').where('fn', '==', 'members-revealAadhaar').get()).size).toBe(0);
+    expect(await failure(call(members.revealAadhaar, outsider, { orgId: org, memberId: asha }, requestId))).toBe('FORBIDDEN');
+    expect(await call(members.revealAadhaar, lib, { orgId: org, memberId: asha }, null)).toEqual({ aadhaar: '499118665246' });
   });
 });
 

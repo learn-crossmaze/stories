@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { cancelAtGateway, markRequestsCancelled, readOpenRequests } from '../billing/requests.js';
 import { searchTokens } from '../catalogue/search.js';
 import { aadhaarInput, aadhaarKey } from '../core/aadhaar.js';
-import { recordAudit } from '../core/audit.js';
-import { command, query } from '../core/callable.js';
+import { recordAudit, recordAuditNow } from '../core/audit.js';
+import { command, query, requestIdSchema } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { branchPatterns, existingCodes, reserveCodes } from '../core/numbering.js';
@@ -208,6 +208,13 @@ export const update = command(
     if (member.status === 'CLOSED') throw errors.conflict('MEMBER_CLOSED', 'This membership is closed.');
     const person = await checkPerson(tx, input.orgId, input, input.memberId);
     const aadhaar = await planAadhaar(tx, input.orgId, input.memberId, input.aadhaar, false);
+    // The email decides which account the membership is linked to (me-overview links by it). When it changes, an
+    // account linked through the old one (perhaps a typo that reached someone else) loses access, unless its own
+    // sign-in email is the new one; the right account is linked again when it next signs in.
+    const emailLower = input.email ? input.email.toLowerCase() : null;
+    const emailChanged = (member.emailLower ?? member.email?.toLowerCase() ?? null) !== emailLower;
+    const holder = emailChanged && member.accountHolderUid ? await tx.get(db.doc(`users/${member.accountHolderUid}`)) : null;
+    const unlink = !!holder && (!emailLower || String(holder.get('email') ?? '').toLowerCase() !== emailLower);
 
     aadhaar?.(actor.uid);
     if (member.phone && member.phone !== person.phone) tx.delete(db.doc(`orgs/${input.orgId}/phoneIndex/${member.phone}`));
@@ -220,10 +227,11 @@ export const update = command(
       phone: person.phone,
       email: input.email || null,
       // Lower-case copy: members sign in to the app with this email (me-overview links by it).
-      emailLower: input.email ? input.email.toLowerCase() : null,
+      emailLower,
       address: input.address,
       guardian: person.guardian,
       searchTokens: memberTokens(input.fullName, member.code, person.phone),
+      ...(unlink ? { accountHolderUid: null } : {}),
       ...(input.aadhaar ? { aadhaarLast4: input.aadhaar.slice(-4) } : {}),
       ...(input.whatsappOptOut !== undefined ? { whatsappOptOut: input.whatsappOptOut } : {}),
     };
@@ -234,23 +242,35 @@ export const update = command(
     tx.update(snap.ref, { ...changes, ...(moved ? { deliveryAddress: FieldValue.delete() } : {}), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'member.update', entityType: 'member', entityId: input.memberId, branchId: member.homeBranchId, memberId: input.memberId,
-      before: { fullName: member.fullName, phone: member.phone, guardian: member.guardian?.memberId ?? null },
-      after: { fullName: changes.fullName, phone: changes.phone, guardian: changes.guardian?.memberId ?? null, ...(input.aadhaar ? { aadhaarLast4: input.aadhaar.slice(-4) } : {}) },
+      before: {
+        fullName: member.fullName, phone: member.phone, email: member.email ?? null, guardian: member.guardian?.memberId ?? null,
+        ...(unlink ? { accountHolderUid: member.accountHolderUid } : {}),
+      },
+      after: {
+        fullName: changes.fullName, phone: changes.phone, email: changes.email, guardian: changes.guardian?.memberId ?? null,
+        ...(input.aadhaar ? { aadhaarLast4: input.aadhaar.slice(-4) } : {}), ...(unlink ? { accountHolderUid: null } : {}),
+      },
     });
     return { memberId: input.memberId };
   },
 );
 
-/** Shows a member's full Aadhaar number to staff who manage members at the branch, and records that they did. */
-export const revealAadhaar = command(
+/**
+ * Shows a member's full Aadhaar number to staff who manage members at the branch, and records that they did.
+ * A query, not a command: a command's result is kept for replays, which would keep the number too (and hand it
+ * back without a fresh permission check). `requestId` is still accepted, as the web sends one, and only audited.
+ */
+export const revealAadhaar = query(
   'members-revealAadhaar',
-  z.strictObject({ orgId: id, memberId: id }),
-  async ({ actor, input, requestId }, tx) => {
-    const { member } = await loadMember(tx, input.orgId, input.memberId);
-    await actor.require('members.manage', input.orgId, member.homeBranchId, tx);
-    const doc = await tx.get(aadhaarRef(input.orgId, input.memberId));
+  z.strictObject({ orgId: id, memberId: id, requestId: requestIdSchema.optional() }),
+  async ({ actor, input }) => {
+    const { member, doc } = await db.runTransaction(async (tx) => {
+      const { member } = await loadMember(tx, input.orgId, input.memberId);
+      await actor.require('members.manage', input.orgId, member.homeBranchId, tx);
+      return { member, doc: await tx.get(aadhaarRef(input.orgId, input.memberId)) };
+    });
     if (!doc.exists) throw errors.notFound('Aadhaar number');
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    await recordAuditNow({ actorUid: actor.uid, actorEmail: actor.email, requestId: input.requestId }, input.orgId, {
       action: 'member.revealAadhaar', entityType: 'member', entityId: input.memberId, branchId: member.homeBranchId, memberId: input.memberId,
     });
     return { aadhaar: doc.get('number') as string };

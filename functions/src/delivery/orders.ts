@@ -2,7 +2,7 @@ import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 import { currentTerm } from '../billing/term.js';
-import { checkLimit, readBorrower, readIssue, type ReturnItem, returnItem, writeIssue, writeReturns } from '../circulation/circulation.js';
+import { checkLimit, readBorrower, readIssue, requireHomeBranch, type ReturnItem, returnItem, writeIssue, writeReturns } from '../circulation/circulation.js';
 import { recordAudit } from '../core/audit.js';
 import { type CallContext, command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
@@ -104,6 +104,8 @@ export async function createDelivery(
   if (!memberSnap.exists) throw errors.notFound('Member');
   const member = memberSnap.data() as Member;
   await authorize(member);
+  // The books are issued at this branch when the visit goes out (D11).
+  requireHomeBranch(member, input.branchId);
   if (member.status !== 'ACTIVE') throw errors.conflict('MEMBER_INACTIVE', `This membership is ${member.status.toLowerCase()}.`);
   if (!open.empty) throw errors.conflict('DELIVERY_OPEN', `${member.fullName} already has a home delivery booked. Change or cancel that one first.`);
   if (s.pincodes.length && !s.pincodes.includes(input.address.postalCode)) {
@@ -249,7 +251,7 @@ export const dispatch = command(
     const readBooks = async () => {
       if (!sends(d.kind)) return null;
       const [{ member, term }, plan, collecting] = await inOrder([
-        readBorrower(tx, input.orgId, d.memberId),
+        readBorrower(tx, input.orgId, d.memberId, d.branchId),
         readIssue(tx, input.orgId, d.branchId, d.memberId, input.barcodes),
         readAll(tx, d.kind === 'EXCHANGE' ? d.collectLoanIds.map((l) => db.doc(`orgs/${input.orgId}/loans/${l}`)) : []),
       ]);

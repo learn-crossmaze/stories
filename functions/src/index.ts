@@ -24,8 +24,16 @@ import { handleSitePublic } from './site/public.js';
 
 setGlobalOptions({ region: REGION, maxInstances: 5 });
 
+// Each function scales on its own, up to its own cap, and they all draw on one regional Cloud Run CPU quota.
+// The public website and the webhooks take traffic nobody here controls (crawlers, a campaign, a burst of
+// retries), so their caps keep a spike's cost and share of that quota small and leave room for `api`, which
+// staff need. Webhooks are light and retried by their senders when refused; the site functions sit behind
+// the CDN and serve a cached snapshot, so a few instances absorb a lot.
+const WEBHOOK = { region: REGION, maxInstances: 3 };
+const SITE = { region: REGION, maxInstances: 5 };
+
 /** Every action of every domain. 512MiB because one instance now holds all of them (the default 256MiB is tight). */
-export const api = router(API_ROUTES, { memory: '512MiB' });
+export const api = router(API_ROUTES, { memory: '512MiB', maxInstances: 10 });
 
 // The seven routers the app called before `api`. Kept for one release, serving exactly what they always served, so
 // browser tabs still open on the older app and a web build that is ahead of or behind the backend keep working
@@ -46,19 +54,19 @@ export const circulation = router(ROUTES.circulation);
 export const hr = router(ROUTES.hr);
 
 /** Razorpay webhook (payment_link.paid, qr_code.credited); URL per branch: …/razorpayWebhook?o=<orgId>&b=<branchId>. */
-export const razorpayWebhook = onRequest({ region: REGION }, (req, res) => handleRazorpayWebhook(req, res).then(() => undefined));
+export const razorpayWebhook = onRequest(WEBHOOK, (req, res) => handleRazorpayWebhook(req, res).then(() => undefined));
 
 /** WhatsApp (Meta) webhook: delivery updates and STOP replies; URL per branch: …/whatsappWebhook?o=<orgId>&b=<branchId>. */
-export const whatsappWebhook = onRequest({ region: REGION }, (req, res) => handleWhatsAppWebhook(req, res).then(() => undefined));
+export const whatsappWebhook = onRequest(WEBHOOK, (req, res) => handleWhatsAppWebhook(req, res).then(() => undefined));
 
 /** Courier status updates for home delivery (Porter…); URL per branch: …/deliveryWebhook?o=<orgId>&b=<branchId>&t=<token>. */
-export const deliveryWebhook = onRequest({ region: REGION }, (req, res) => handleDeliveryWebhook(req, res).then(() => undefined));
+export const deliveryWebhook = onRequest(WEBHOOK, (req, res) => handleDeliveryWebhook(req, res).then(() => undefined));
 
 /** Public website data (apps/site): branches, plans and prices; served as /api/public on the website through a Hosting rewrite. */
-export const sitePublic = onRequest({ region: REGION }, (req, res) => handleSitePublic(req, res));
+export const sitePublic = onRequest(SITE, (req, res) => handleSitePublic(req, res));
 
 /** The website's server-rendered pages (blog, branch pages, About, previews): /blog/**, /branches/*, /about, /preview/** through Hosting rewrites. */
-export const sitePages = onRequest({ region: REGION }, (req, res) => handleSitePages(req, res));
+export const sitePages = onRequest(SITE, (req, res) => handleSitePages(req, res));
 
 /** Sends each queued WhatsApp message (orgs/{o}/whatsappOutbox). */
 export const whatsapp = { send: sendWhatsApp };

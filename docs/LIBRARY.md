@@ -332,6 +332,8 @@ everything has loaded; if a part fails, a note says the list may be incomplete, 
 Members sign in with the email the branch recorded on their membership (verified: Google sign-in, or the
 verification link for email/password accounts). On the first visit `me-overview` links every unclaimed member record
 with that email to the account (`members.accountHolderUid`, audited; matched case-insensitively via `emailLower`).
+When staff change a linked member's email (`members-update`, audited with the email before and after), the link
+is cleared unless the linked account signs in with the new email; the account that does is linked on its next visit.
 A guardian's account also sees the children whose `guardian.memberId` is theirs, with a switcher between them.
 
 **Self sign-up.** Anyone signed in with a verified email but no membership sees **Become a member** (on every member

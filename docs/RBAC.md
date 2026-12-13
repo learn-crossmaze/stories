@@ -91,6 +91,15 @@ user above a configurable threshold (Master control → Library rules). Same pat
   Short role codes keep claims under the 1000-byte limit. `v` is a claims version; on change the sync also writes
   `users/{uid}.claimsVersion`, which the app watches to force an ID-token refresh (so revocation applies within
   seconds, and Functions double-check the authoritative doc for sensitive operations like payroll/refunds).
+
+  **When access shrinks** (staff revoked or offboarded, a role, permission or branch taken away, a role of the
+  organization's own narrowed, Super Admin removed), `syncClaims` also revokes the person's refresh tokens
+  (`lostAccess` in `core/claims.ts`), before it writes the new claims: they are signed out everywhere and cannot mint
+  another token. **Residual window:** Firestore Security Rules do not check revocation, so an ID token already issued
+  keeps its old claims until it expires, **at most 1 hour**, for a client that ignores `claimsVersion` (the app
+  refreshes at once). Callables are not affected: they check the membership documents, never the token's claims.
+  Closing the window entirely would need rules that compare `request.auth.token.auth_time` with a revocation time
+  stored per user; not done in the MVP.
 - **Members need no claims.** Member access is ownership-based: `members/{id}.accountHolderUid == auth.uid`, or an
   active guardianship for a child member.
 

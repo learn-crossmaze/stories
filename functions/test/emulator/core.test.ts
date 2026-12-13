@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { FieldValue } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -127,6 +128,24 @@ describe('command pipeline: the caller and their membership', () => {
     await db.doc(`users/${lib.uid}`).update({ status: 'DISABLED' });
     expect(await failure(call(once, lib, { orgId: ORG }, requestId))).toBe('USER_INACTIVE');
     expect(await failure(call(once, lib, { orgId: ORG }))).toBe('USER_INACTIVE');
+    expect(runs).toBe(1);
+  });
+
+  it('refuses a requestId sent again with other input; records from before the input was kept still replay', async () => {
+    let runs = 0;
+    const touch = command('test-input', z.strictObject({ n: z.number(), note: z.string().default('') }), async ({ input }, tx) => {
+      runs += 1;
+      tx.set(db.doc('tests/input'), { n: input.n });
+      return { n: input.n };
+    });
+    const requestId = randomUUID();
+    expect(await call(touch, sa, { n: 1 }, requestId)).toEqual({ n: 1 });
+    expect(await call(touch, sa, { note: '', n: 1 }, requestId)).toEqual({ n: 1 }); // the same input, keys in another order
+    expect(await failure(call(touch, sa, { n: 2 }, requestId))).toBe('REQUEST_ID_REUSED');
+    expect(runs).toBe(1);
+    const idem = db.doc(`idempotency/test-input:${sa.uid}:${requestId}`);
+    await idem.update({ inputHash: FieldValue.delete() });
+    expect(await call(touch, sa, { n: 2 }, requestId)).toEqual({ n: 1 });
     expect(runs).toBe(1);
   });
 

@@ -51,9 +51,20 @@ function once(seen: Set<string>, snap: DocumentSnapshot) {
   seen.add(snap.id);
 }
 
-/** The member and the term they borrow under; throws the reason borrowing is blocked, if any. */
-export async function readBorrower(tx: Transaction, orgId: string, memberId: string): Promise<{ member: Member; term: Term }> {
+/** BUSINESS_RULES D11: in the MVP a member borrows and reserves at their home branch only (returns go anywhere). */
+export function requireHomeBranch(member: Pick<Member, 'homeBranchId' | 'fullName'>, branchId: string) {
+  if (member.homeBranchId !== branchId) {
+    throw errors.conflict('NOT_HOME_BRANCH', `${member.fullName} is a member of another branch, and borrows and reserves there only.`);
+  }
+}
+
+/**
+ * The member and the term they borrow under at `branchId`; throws the reason borrowing is blocked, if any
+ * (another branch than theirs, then the membership and plan).
+ */
+export async function readBorrower(tx: Transaction, orgId: string, memberId: string, branchId: string): Promise<{ member: Member; term: Term }> {
   const { member } = await loadMember(tx, orgId, memberId);
+  requireHomeBranch(member, branchId);
   return { member, term: await requireActiveTerm(tx, orgId, member) };
 }
 
@@ -217,7 +228,7 @@ export const issue = command(
     // Read together; a refusal is reported in the order listed (permission, then the member, then the books).
     const [, { member, term }, plan] = await inOrder([
       actor.require('loans.issue', input.orgId, input.branchId, tx),
-      readBorrower(tx, input.orgId, input.memberId),
+      readBorrower(tx, input.orgId, input.memberId, input.branchId),
       readIssue(tx, input.orgId, input.branchId, input.memberId, input.barcodes),
     ]);
     checkLimit(member, term, 0, plan);
@@ -270,7 +281,7 @@ export const exchange = command(
     // Read together; a refusal is reported in the order listed (permission, the member, the books back, the books out).
     const [, { member, term }, returns, plan] = await inOrder([
       actor.require('exchanges.process', input.orgId, input.branchId, tx),
-      readBorrower(tx, input.orgId, input.memberId),
+      readBorrower(tx, input.orgId, input.memberId, input.branchId),
       readReturns(tx, input.orgId, input.returnBarcodes, input.memberId),
       readIssue(tx, input.orgId, input.branchId, input.memberId, input.issueBarcodes),
     ]);

@@ -87,7 +87,7 @@ export const overview = query('whatsapp-overview', z.strictObject(branchInput), 
 /**
  * Saves the branch's connection: Phone number ID, WhatsApp Business Account ID
  * and a permanent access token (write-only: leave blank to keep the saved one),
- * plus the app secret for verifying webhooks. The values are checked with Meta
+ * plus the app secret for verifying webhooks (required; also write-only). The values are checked with Meta
  * first; the number's display name and phone are stored for the page.
  */
 /** What Meta confirmed before the save (saveConnection's prepare step). */
@@ -153,6 +153,8 @@ export const saveConnection = command(
       const accessToken = input.accessToken || ((secret.get('accessToken') as string | undefined) ?? '');
       if (!accessToken) throw errors.invalid('Paste the permanent access token (System User token) from Meta Business Settings.');
       const appSecret = input.appSecret || ((secret.get('appSecret') as string | undefined) ?? '');
+      // The webhook refuses every delivery update without it.
+      if (!appSecret) throw errors.invalid('Paste the app secret (your Meta app → App settings → Basic → App secret).');
       try {
         const number = await graph<{ display_phone_number?: string; verified_name?: string }>(accessToken, 'GET', `/${input.phoneNumberId}?fields=display_phone_number,verified_name`);
         // Templates are managed through the business account: check the token can use it and the number belongs to it.
