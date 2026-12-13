@@ -300,7 +300,7 @@ function ApproveDialog({
   const [note, setNote] = useState('');
   const { busy, error, submit } = useSubmit(() => onConfirm(note.trim()));
   return (
-    <Dialog title={title} onClose={onClose} narrow>
+    <Dialog title={title} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         {children}
         <TextField label={noteLabel} value={note} onChange={setNote} />

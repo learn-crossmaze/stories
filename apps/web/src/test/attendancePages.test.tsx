@@ -110,7 +110,8 @@ async function openBoard() {
   return userEvent.setup();
 }
 const goTo = async (date: string) => {
-  fireEvent.change(screen.getByLabelText(ht.day), { target: { value: date } });
+  // The date field (the Day tab's panel is called "Day" too).
+  fireEvent.change(screen.getByLabelText(ht.day, { selector: 'input' }), { target: { value: date } });
   await waitFor(() => expect(world.reads.day.at(-1)).toBe(date));
   await waitFor(() => expect(screen.getByRole('table')).not.toHaveAttribute('aria-busy'));
 };

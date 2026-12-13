@@ -54,7 +54,7 @@ function TypeDialog({
     onClose();
   });
   return (
-    <Dialog title={type ? ht.documentTypeEdit : ht.documentTypeNew} onClose={onClose}>
+    <Dialog title={type ? ht.documentTypeEdit : ht.documentTypeNew} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <div className="form-grid">
           <TextField label={ht.documentTypeName} value={name} onChange={setName} error={touched ? errors.name : undefined} />

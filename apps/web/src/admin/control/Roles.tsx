@@ -94,7 +94,7 @@ function RoleEditor({ orgId, draft: start, title, holders, onClose, onSaved }: {
     onClose();
   });
   return (
-    <Dialog title={title} onClose={onClose}>
+    <Dialog title={title} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         {holders > 0 && <Notice tone="warn">{ct.heldBy(holders)}</Notice>}
         <TextField label={ct.name} value={d.name} onChange={(name) => set({ name })} hint={ct.nameHint} error={touched ? errors.name : undefined} />
@@ -355,7 +355,7 @@ export function RolesPage() {
         </Dialog>
       )}
       {deleting && (
-        <Dialog title={ct.deleteTitle(deleting.name)} onClose={() => setDeleting(null)} narrow>
+        <Dialog title={ct.deleteTitle(deleting.name)} onClose={() => setDeleting(null)} narrow busy={del.busy}>
           <form onSubmit={del.submit}>
             <p>{ct.deleteBody}</p>
             <FormError error={del.error} />

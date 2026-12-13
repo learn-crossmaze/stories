@@ -86,7 +86,7 @@ function UploadDialog({
     onClose();
   });
   return (
-    <Dialog title={`${ht.uploadDocument} · ${employee.fullName}`} onClose={onClose}>
+    <Dialog title={`${ht.uploadDocument} · ${employee.fullName}`} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <div className="form-grid">
           <SelectField label={ht.documentType} value={typeId} onChange={setTypeId} options={types.map((x) => ({ value: x.id, label: x.name }))} />
@@ -274,12 +274,7 @@ export function DocumentReviewDialog({
 
   return (
     // Escape and a click outside wait for a decision on its way, as the Close button does: its answer still belongs to this sitting.
-    <Dialog
-      title={ht.reviewTitle}
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-    >
+    <Dialog title={ht.reviewTitle} onClose={onClose} busy={busy}>
       <div className="doc-review">
         {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
         <p

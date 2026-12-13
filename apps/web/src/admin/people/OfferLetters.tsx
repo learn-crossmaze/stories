@@ -117,7 +117,7 @@ export function OfferDialog({ orgId, employee, candidates, onClose, onReleased }
   };
 
   return (
-    <Dialog title={current ? ht.offerFor(current.fullName) : ht.offerNew} onClose={onClose}>
+    <Dialog title={current ? ht.offerFor(current.fullName) : ht.offerNew} onClose={onClose} busy={busy !== null}>
       <form
         onSubmit={(ev) => {
           ev.preventDefault();
@@ -263,7 +263,7 @@ export function IssueLetterDialog({ orgId, employee, candidates, onClose, onIssu
   };
   const fromRecord = ht.letterBlankHint;
   return (
-    <Dialog title={current ? ht.letterFor(current.fullName) : ht.letterIssue} onClose={onClose}>
+    <Dialog title={current ? ht.letterFor(current.fullName) : ht.letterIssue} onClose={onClose} busy={busy !== null}>
       <form
         onSubmit={(ev) => {
           ev.preventDefault();

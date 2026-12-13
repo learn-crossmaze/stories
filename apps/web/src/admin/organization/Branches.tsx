@@ -74,7 +74,7 @@ function BranchDialog({ orgId, branch, onClose, onSaved }: { orgId: string; bran
   });
 
   return (
-    <Dialog title={branch ? t.branchEdit : t.branchNew} onClose={onClose}>
+    <Dialog title={branch ? t.branchEdit : t.branchNew} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate className="form-grid">
         <TextField label={t.branchCode} value={f.code} onChange={set('code')} hint={branch ? undefined : t.branchCodeHint} error={err('code')} disabled={!!branch} />
         <TextField label={t.branchName} value={f.name} onChange={set('name')} error={err('name')} />

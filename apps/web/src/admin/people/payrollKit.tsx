@@ -9,7 +9,7 @@ import { rupees } from '../../shared/format';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { ht } from '../../strings/hr';
-import { Dialog, DialogActions, FormError, TextField, useAction, useSubmit } from '../components/Dialog';
+import { Dialog, DialogActions, FormError, TextField, useAction, useBusyReport, useSubmit } from '../components/Dialog';
 import { Badge, makeStatusBadge, SkeletonRows } from '../../shared/ui';
 
 export const RunBadge = makeStatusBadge<string>({ NONE: 'muted', DRAFT: 'info', SUBMITTED: 'warn', APPROVED: 'ok' }, ht.runStatus);
@@ -96,7 +96,7 @@ export function SalaryDialog({ orgId, employee, latest, onClose, onDone }: { org
     onClose();
   });
   return (
-    <Dialog title={ht.salaryTitle(employee.fullName)} onClose={onClose}>
+    <Dialog title={ht.salaryTitle(employee.fullName)} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <TextField label={ht.salaryFrom} hint={ht.salaryFromHint} type="month" value={from} onChange={setFrom} error={touched ? errors.from : undefined} />
         <LineRows legend={ht.salaryComponents} hint={ht.salaryComponentsHint} rows={rows} onChange={setRows} withCode addLabel={ht.addComponent} touched={touched} />
@@ -138,12 +138,22 @@ export function InputsDialog({ orgId, employee, month, onClose, onDone }: { orgI
     const [now, last] = await Promise.all([getInputs(orgId, employee.id, month).catch(() => null), getInputs(orgId, employee.id, before).catch(() => null)]);
     return { now, copiedTds: !now && last && last.tds > 0 ? last.tds : null };
   }, [orgId, employee.id, month]);
+  const [saving, setSaving] = useState(false);
   return (
-    <Dialog title={ht.inputsTitle(employee.fullName, monthName(month))} onClose={onClose}>
+    <Dialog title={ht.inputsTitle(employee.fullName, monthName(month))} onClose={onClose} busy={saving}>
       {current.loading ? (
         <SkeletonRows rows={3} />
       ) : (
-        <InputsForm orgId={orgId} employee={employee} month={month} initial={current.data?.now ?? null} copied={current.data?.copiedTds ? { tds: current.data.copiedTds, from: before } : null} onClose={onClose} onDone={onDone} />
+        <InputsForm
+          orgId={orgId}
+          employee={employee}
+          month={month}
+          initial={current.data?.now ?? null}
+          copied={current.data?.copiedTds ? { tds: current.data.copiedTds, from: before } : null}
+          onClose={onClose}
+          onDone={onDone}
+          onBusyChange={setSaving}
+        />
       )}
     </Dialog>
   );
@@ -157,6 +167,7 @@ function InputsForm({
   copied,
   onClose,
   onDone,
+  onBusyChange,
 }: {
   orgId: string;
   employee: { id: string; fullName: string };
@@ -165,6 +176,7 @@ function InputsForm({
   copied: { tds: number; from: string } | null;
   onClose: () => void;
   onDone: () => void;
+  onBusyChange: (busy: boolean) => void;
 }) {
   const [tds, setTds] = useState(String(initial?.tds ?? copied?.tds ?? 0));
   const [earn, setEarn] = useState(toRows(initial?.otherEarnings ?? []));
@@ -180,6 +192,7 @@ function InputsForm({
     onDone();
     onClose();
   });
+  useBusyReport(busy, onBusyChange);
   return (
     <form ref={form} onSubmit={submit} noValidate>
       <p className="muted small">{ht.inputsHint}</p>

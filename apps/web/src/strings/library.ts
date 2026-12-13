@@ -767,4 +767,9 @@ export const lt = {
   camFailed: "The camera couldn't be started.",
   camHintIsbn: 'Hold the ISBN barcode on the back cover inside the frame, 15–25 cm from the camera so it looks sharp. For several copies of one book, type the number under Copies.',
   camNotIsbn: 'That barcode is not an ISBN. Scan the one on the back cover that starts with 978 or 979.',
+
+  // Desk: copies found at this branch only, returns from anywhere, the inspection list a page at a time.
+  copyNotHere: 'No copy with that code at this branch.',
+  returnIssuedAt: (branch: string) => `issued at ${branch}`,
+  inspectShowing: (shown: number, total: number) => `Showing ${shown} of ${total}.`,
 };

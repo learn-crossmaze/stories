@@ -50,7 +50,7 @@ function LeaveTypeDialog({ orgId, type, onClose, onSaved }: { orgId: string; typ
   });
   const e = (k: keyof typeof errors) => (touched ? errors[k] : undefined);
   return (
-    <Dialog title={type ? ht.leaveTypeEdit : ht.leaveTypeNew} onClose={onClose}>
+    <Dialog title={type ? ht.leaveTypeEdit : ht.leaveTypeNew} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <div className="form-grid">
           <TextField label={ht.leaveTypeName} value={f.name} onChange={set('name')} error={e('name')} />

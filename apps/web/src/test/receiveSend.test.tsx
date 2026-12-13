@@ -53,7 +53,18 @@ vi.mock('../admin/Workspace', () => ({
   }),
 }));
 const reads = vi.hoisted(() => ({ listLocations: vi.fn(), getCopy: vi.fn() }));
-vi.mock('../data/inventory', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/inventory')>()), ...reads }));
+// The batched read answers each copy as `getCopy` finds it, and only those at the branch asked for.
+const getCopies = vi.hoisted(() =>
+  vi.fn(async (org: string, ids: string[], branchId?: string) => {
+    const found = new Map<string, { currentBranchId: string }>();
+    for (const id of ids) {
+      const c = (await reads.getCopy(org, id)) as { currentBranchId: string } | null;
+      if (c && (!branchId || c.currentBranchId === branchId)) found.set(id, c);
+    }
+    return found;
+  }),
+);
+vi.mock('../data/inventory', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/inventory')>()), ...reads, getCopies }));
 vi.mock('../data/bulkBooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/bulkBooks')>()),
   // Every ISBN is a title already in the catalogue.

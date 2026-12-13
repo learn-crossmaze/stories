@@ -14,6 +14,13 @@ export const MAX_ENTRIES = 100;
 
 const kept = new Map<string, Kept>();
 let owner: string | null = null;
+/** Other memories of the same kind (reads shared by several pages), emptied whenever this one is. */
+const alsoForget = new Set<() => void>();
+
+/** Empties `forget` too whenever what is kept here is dropped (a new person, or the console left). */
+export function forgetWith(forget: () => void): void {
+  alsoForget.add(forget);
+}
 
 /** The answer kept for `key`, if it is recent enough to show. */
 export function get<T>(key: string): { data: T } | undefined {
@@ -42,6 +49,7 @@ export function remove(key: string): void {
 
 export function clear(): void {
   kept.clear();
+  alsoForget.forEach((forget) => forget());
 }
 
 /**
@@ -51,5 +59,5 @@ export function clear(): void {
 export function keepFor(who: string | null): void {
   if (who === owner) return;
   owner = who;
-  kept.clear();
+  clear();
 }

@@ -24,7 +24,7 @@ function DesignationDialog({ orgId, designation, onClose, onSaved }: { orgId: st
     onClose();
   });
   return (
-    <Dialog title={designation ? t.rename : ht.designationNew} onClose={onClose} narrow>
+    <Dialog title={designation ? t.rename : ht.designationNew} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <TextField label={ht.designationName} value={name} onChange={setName} error={touched ? nameError : undefined} />
         <FormError error={error} />

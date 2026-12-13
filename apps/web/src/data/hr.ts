@@ -1,6 +1,8 @@
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, type QueryConstraint, where } from 'firebase/firestore';
 
-import { db, toDate } from './common';
+import { forgetWith } from '../shared/asyncCache';
+import { afterCommand } from './api';
+import { db, scoped, toDate } from './common';
 
 /** Employee lifecycle (docs/HRMS.md §2). */
 export const EMPLOYEE_STATUSES = ['DRAFT', 'ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING', 'OFFBOARDED'] as const;
@@ -103,15 +105,46 @@ export interface ChecklistTemplateItem {
 }
 
 
+/** The most employees the directory reads. */
+export const DIRECTORY_LIMIT = 1000;
+
+async function readDirectory(orgId: string, scope: string[] | 'ALL'): Promise<Employee[]> {
+  const filters: QueryConstraint[] = scoped('branchId', scope);
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/employees`), ...filters, limit(DIRECTORY_LIMIT)));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Employee).sort((a, b) => a.fullName.localeCompare(b.fullName));
+}
+
+/** How long one read of the directory serves the pages that ask for it. */
+const DIRECTORY_MS = 60_000;
+const directories = new Map<string, { at: number; read: Promise<Employee[]> }>();
+
 /**
  * The directory. Branch-scoped viewers must filter to their own branches (the
  * security rules only allow that query shape); sorted by name here.
+ *
+ * Up to a thousand records, wanted by most HR pages (People, Attendance, Leave, the overview, letters) and by
+ * Staff: pages that ask within a minute of each other share one read. A failed read is not kept, and every
+ * change made from this tab (any command) or a new person signing in (shared/asyncCache.ts) forgets it, so a
+ * page that reloads after saving reads afresh. Each caller gets its own list to sort or filter.
  */
-export async function listEmployees(orgId: string, scope: string[] | 'ALL'): Promise<Employee[]> {
-  const filters: QueryConstraint[] = scope === 'ALL' ? [] : [where('branchId', 'in', scope.slice(0, 30))];
-  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/employees`), ...filters, limit(1000)));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Employee).sort((a, b) => a.fullName.localeCompare(b.fullName));
+export function listEmployees(orgId: string, scope: string[] | 'ALL'): Promise<Employee[]> {
+  const key = `${orgId}|${scope === 'ALL' ? '*' : [...scope].sort().join(',')}`;
+  const kept = directories.get(key);
+  if (kept && Date.now() - kept.at < DIRECTORY_MS) return kept.read.then((list) => [...list]);
+  const read = readDirectory(orgId, scope);
+  directories.set(key, { at: Date.now(), read });
+  read.catch(() => {
+    if (directories.get(key)?.read === read) directories.delete(key);
+  });
+  return read.then((list) => [...list]);
 }
+
+/** Forgets the directory, so the next `listEmployees` reads it afresh. */
+export function forgetEmployees(): void {
+  directories.clear();
+}
+afterCommand(forgetEmployees);
+forgetWith(forgetEmployees);
 
 export async function getEmployee(orgId: string, employeeId: string): Promise<Employee | null> {
   const snap = await getDoc(doc(db(), `orgs/${orgId}/employees/${employeeId}`));

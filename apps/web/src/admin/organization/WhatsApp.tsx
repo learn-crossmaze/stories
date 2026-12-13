@@ -226,7 +226,7 @@ function TemplateDialog({ orgId, branchId, event, connected, onClose, onSaved }:
     }, key);
   };
   return (
-    <Dialog title={wt.editTitle(event.label)} onClose={onClose}>
+    <Dialog title={wt.editTitle(event.label)} onClose={onClose} busy={locked}>
       <form onSubmit={save.submit} noValidate>
         <p className="muted small">
           {wt.audience[event.audience]} · <strong>{wt.when}:</strong> {event.when}
@@ -367,7 +367,7 @@ function AddDialog({
       onClose();
     }, key);
   return (
-    <Dialog title={wt.addTitle} onClose={onClose}>
+    <Dialog title={wt.addTitle} onClose={onClose} busy={busy !== null}>
       {left.length === 0 ? (
         <p className="muted">{wt.allAdded}</p>
       ) : (

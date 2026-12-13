@@ -1,5 +1,5 @@
 // People → Attendance: the day board, month summaries with finalization, and corrections.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -17,7 +17,7 @@ import { type AsyncState, useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { ht } from '../../strings/hr';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, useSubmit } from '../components/Dialog';
-import { Notice, Tabs } from '../components/kit';
+import { Notice, TabPanel, Tabs } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 import { AdjustDialog, AdjustManyDialog, DayBadge, DayFlags, ShiftDialog, type ShiftHours, useCorrectionDecision } from './attendanceKit';
 import { DecideButtons, DecisionNotices, useHidden, useTicks } from './decisions';
@@ -383,7 +383,7 @@ function MonthView({ orgId, scope, corrections, onLook, goToCorrections }: { org
         </>
       )}
       {confirming && (
-        <Dialog title={ht.finalizeTitle(month, whereLabel)} onClose={() => setConfirming(false)} narrow>
+        <Dialog title={ht.finalizeTitle(month, whereLabel)} onClose={() => setConfirming(false)} narrow busy={fin.busy}>
           <form onSubmit={fin.submit} noValidate>
             <p className="muted">{ht.finalizeBody}</p>
             <FormError error={fin.error} />
@@ -514,6 +514,7 @@ export function AttendancePage() {
   const { org } = useWorkspace();
   const scope = org ? branchScope(claims, org.id) : 'ALL';
   const [tab, setTab] = useState<Tab>('day');
+  const tabsId = useId();
   // One read of the corrections that wait: for the tab's count, the Corrections tab and the Month tab's reminder.
   const list = useAsync(() => (org ? pendingCorrections(org.id, scope) : Promise.resolve([])), [org?.id, JSON.stringify(scope)]);
   // A decided correction leaves the list at once; the list is read again once nothing is on its way.
@@ -532,6 +533,7 @@ export function AttendancePage() {
         <p className="muted">{ht.attendanceIntro}</p>
       </header>
       <Tabs
+        idBase={tabsId}
         value={tab}
         onChange={pick}
         tabs={[
@@ -541,9 +543,11 @@ export function AttendancePage() {
           { value: 'corrections' as const, label: ht.tabCorrections, count: list.loading ? undefined : shown?.filter((c) => c.employeeUid !== user?.uid).length },
         ]}
       />
-      {tab === 'day' && <DayBoard orgId={org.id} scope={scope} />}
-      {tab === 'month' && <MonthView orgId={org.id} scope={scope} corrections={list.error ? undefined : shown} onLook={list.reload} goToCorrections={() => pick('corrections')} />}
-      {tab === 'corrections' && <CorrectionsView orgId={org.id} scope={scope} list={list} rows={shown ?? []} decision={decision} />}
+      <TabPanel idBase={tabsId} value={tab}>
+        {tab === 'day' && <DayBoard orgId={org.id} scope={scope} />}
+        {tab === 'month' && <MonthView orgId={org.id} scope={scope} corrections={list.error ? undefined : shown} onLook={list.reload} goToCorrections={() => pick('corrections')} />}
+        {tab === 'corrections' && <CorrectionsView orgId={org.id} scope={scope} list={list} rows={shown ?? []} decision={decision} />}
+      </TabPanel>
     </>
   );
 }

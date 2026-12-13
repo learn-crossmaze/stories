@@ -53,7 +53,7 @@ function ShiftDialog({ orgId, shift, onClose, onSaved }: { orgId: string; shift?
   });
   const e = (k: keyof typeof errors) => (touched ? errors[k] : undefined);
   return (
-    <Dialog title={shift ? ht.shiftEdit : ht.shiftNew} onClose={onClose}>
+    <Dialog title={shift ? ht.shiftEdit : ht.shiftNew} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <div className="form-grid">
           <TextField label={ht.shiftName} value={f.name} onChange={set('name')} error={e('name')} />
@@ -167,7 +167,7 @@ function HolidayDialog({ orgId, onClose, onSaved }: { orgId: string; onClose: ()
     onClose();
   });
   return (
-    <Dialog title={ht.holidayNew} onClose={onClose} narrow>
+    <Dialog title={ht.holidayNew} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <TextField label={ht.holidayDate} type="date" value={date} onChange={setDate} error={touched ? errors.date : undefined} />
         <TextField label={ht.holidayName} value={name} onChange={setName} error={touched ? errors.name : undefined} />

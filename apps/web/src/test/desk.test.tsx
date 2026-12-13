@@ -28,6 +28,8 @@ const world = vi.hoisted(() => ({
   subs: [] as unknown[] | Error,
   copies: {} as Record<string, unknown>,
   inspection: [] as unknown[],
+  /** Copies at other branches, by the code scanned (what copies-locate finds anywhere in the organization). */
+  elsewhere: {} as Record<string, unknown>,
   /** Lookups wait for this: a test holds it to scan faster than the lookups answer. */
   gate: Promise.resolve(),
 }));
@@ -37,6 +39,8 @@ const reads = vi.hoisted(() => ({
   findCopy: vi.fn(),
   getCopy: vi.fn(),
   listCopies: vi.fn(),
+  copyCount: vi.fn(),
+  locateCopy: vi.fn(),
   getMember: vi.fn(),
   searchMembers: vi.fn(),
   memberSubscriptions: vi.fn(),
@@ -61,7 +65,7 @@ vi.mock('../admin/Workspace', () => ({
     branchesLoading: false,
   }),
 }));
-vi.mock('../data/inventory', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/inventory')>()), findCopy: reads.findCopy, getCopy: reads.getCopy, listCopies: reads.listCopies }));
+vi.mock('../data/inventory', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/inventory')>()), findCopy: reads.findCopy, getCopy: reads.getCopy, listCopies: reads.listCopies, copyCount: reads.copyCount, locateCopy: reads.locateCopy }));
 vi.mock('../data/members', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/members')>()), searchMembers: reads.searchMembers, getMember: reads.getMember }));
 vi.mock('../data/circulation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/circulation')>()),
@@ -69,7 +73,7 @@ vi.mock('../data/circulation', async (importOriginal) => ({
     await world.loansGate;
     return world.loans;
   },
-  memberReservations: async () => world.holds,
+  memberHolds: async () => world.holds,
 }));
 vi.mock('../data/billing', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/billing')>()),
@@ -155,6 +159,7 @@ beforeEach(() => {
   world.subs = [sub()];
   world.copies = {};
   world.inspection = [];
+  world.elsewhere = {};
   world.gate = Promise.resolve();
   for (const read of Object.values(reads)) read.mockReset();
   reads.findCopy.mockImplementation(async (_org: string, _branch: string, code: string) => {
@@ -163,6 +168,8 @@ beforeEach(() => {
   });
   reads.getCopy.mockImplementation(async (_org: string, id: string) => Object.values(world.copies as Record<string, Copy>).find((c) => c.id === id) ?? null);
   reads.listCopies.mockImplementation(async () => ({ items: world.inspection, last: null }));
+  reads.copyCount.mockImplementation(async () => world.inspection.length);
+  reads.locateCopy.mockImplementation(async (_org: string, code: string) => world.elsewhere[code.trim().toUpperCase()] ?? null);
   reads.searchMembers.mockImplementation(async () => world.members);
   reads.getMember.mockImplementation(async (_org: string, id: string) => (world.members as Member[]).find((m) => m.id === id) ?? null);
   reads.listPlans.mockImplementation(async () => [plan]);
@@ -269,12 +276,14 @@ describe('member desk', () => {
     expect(confirm).toBeInTheDocument();
     expect(screen.getAllByText('Book 3')).toHaveLength(1);
     expect(screen.getByText(`C-3: ${lt.alreadyStaged}`)).toBeInTheDocument();
-    expect(screen.getByText(`NOPE: ${lt.copyNotFound}`)).toBeInTheDocument();
+    // Books go out from this branch only: the message says so, and nothing is asked of the other branches.
+    expect(screen.getByText(`NOPE: ${lt.copyNotHere}`)).toBeInTheDocument();
+    expect(reads.locateCopy).not.toHaveBeenCalled();
     expect(screen.getByText(`C-5: ${lt.notOnShelf('Damaged')}`)).toBeInTheDocument();
     expect(box).toHaveValue('');
 
     await user.click(screen.getByRole('button', { name: t.scanClearFailed }));
-    expect(screen.queryByText(`NOPE: ${lt.copyNotFound}`)).toBeNull();
+    expect(screen.queryByText(`NOPE: ${lt.copyNotHere}`)).toBeNull();
     await user.click(screen.getByRole('button', { name: lt.pressEnter(lt.issueN(2)) }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toMatchObject({ action: 'circulation-issue', barcodes: ['C-4', 'C-3'] });
@@ -589,11 +598,11 @@ describe('inspection', () => {
     expect(await screen.findByText(lt.inspectSkipped('C-3'), { exact: false })).toHaveTextContent(lt.inspectPassed(1));
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ action: 'copies-inspectMany', orgId: 'o1', branchId: 'b1', copyIds: ['cp1', 'cp3'] });
-    // The handled rows are gone and the list was read again behind them; the unticked book is still waiting.
+    // The handled rows are gone, without reading the list again; the unticked book is still waiting.
     expect(screen.queryByText('Book 1')).toBeNull();
     expect(screen.queryByText('Book 3')).toBeNull();
     expect(screen.getByText('Book 2')).toBeInTheDocument();
-    await waitFor(() => expect(reads.listCopies).toHaveBeenCalledTimes(2));
+    expect(reads.listCopies).toHaveBeenCalledTimes(1);
 
     // A damaged book is still recorded on its own.
     world.respond = () => {
@@ -630,5 +639,128 @@ describe('inspection', () => {
     expect(await screen.findByText(lt.inspectPassed(2))).toBeInTheDocument();
     expect(calls.map((c) => c.copyIds)).toEqual([['cp1', 'cp2', 'cp3'], ['cp1', 'cp3']]);
     expect(await screen.findByText(lt.noInspections)).toBeInTheDocument();
+  });
+});
+
+describe('quick return from another branch', () => {
+  it('takes back a book issued at another branch, sent with the code scanned, and says where it was issued', async () => {
+    const user = userEvent.setup();
+    world.elsewhere['N-1'] = { copyId: 'cpn1', code: 'N-1', bookId: 'bkn', bookTitle: 'Far book', status: 'ISSUED', currentBranchId: 'b2', currentBranchName: 'North', owningBranchName: 'North', canOpen: false };
+    world.elsewhere['N-2'] = { copyId: 'cpn2', code: 'N-2', bookId: 'bkn', bookTitle: 'Shelved far', status: 'AVAILABLE', currentBranchId: 'b2', currentBranchName: 'North', owningBranchName: 'North', canOpen: false };
+    shelve(copy(1, { status: 'ISSUED' }));
+    open();
+    await user.click(await screen.findByRole('tab', { name: lt.deskModeReturn }));
+    const box = await screen.findByLabelText(lt.scanToReturn);
+    for (const code of ['C-1', 'n-1', 'N-2', 'NOPE']) scan(box, code);
+    const confirm = await screen.findByRole('button', { name: lt.pressEnter(lt.returnN(2)) });
+    // Looked for elsewhere only when this branch has no such copy.
+    expect(reads.locateCopy.mock.calls.map((c) => c[1])).toEqual(['N-1', 'N-2', 'NOPE']);
+    expect(screen.getByText(lt.returnIssuedAt('North'), { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(`N-2: ${lt.copyElsewhere('N-2', 'Shelved far', 'North', 'Available')}`)).toBeInTheDocument();
+    expect(screen.getByText(`NOPE: ${lt.copyNotFound}`)).toBeInTheDocument();
+
+    await user.click(confirm);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ action: 'circulation-return', branchId: 'b1', barcodes: ['C-1', 'N-1'] });
+    expect(await screen.findByText(lt.returned(2))).toBeInTheDocument();
+  });
+
+  it('says "no connection" for a scan that could not reach the database, not "not found"', async () => {
+    const { ApiError } = await import('../data/api');
+    reads.findCopy.mockRejectedValue(new ApiError(t.errorNetwork, 'NETWORK'));
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole('tab', { name: lt.deskModeReturn }));
+    scan(await screen.findByLabelText(lt.scanToReturn), 'C-1');
+    expect(await screen.findByText(`C-1: ${t.errorNetwork}`)).toBeInTheDocument();
+    expect(screen.queryByText(`C-1: ${lt.copyNotFound}`)).toBeNull();
+    expect(reads.locateCopy).not.toHaveBeenCalled();
+  });
+});
+
+describe('desk tabs', () => {
+  it('keeps the books scanned in one tab while another is open, with the tab in the address', async () => {
+    const user = userEvent.setup();
+    shelve(copy(1, { status: 'ISSUED' }), copy(2));
+    open();
+    await user.click(await screen.findByRole('tab', { name: lt.deskModeReturn }));
+    expect(screen.getByTestId('where')).toHaveTextContent(`${paths.adminDesk}?mode=return`);
+    const returns = await screen.findByLabelText(lt.scanToReturn);
+    // A click sends the keyboard on to the tab's scan box.
+    expect(returns).toHaveFocus();
+    scan(returns, 'C-1');
+    await screen.findByRole('button', { name: lt.pressEnter(lt.returnN(1)) });
+
+    // To the member desk: a member is opened and a book staged there too.
+    await user.click(screen.getByRole('tab', { name: lt.deskModeMember }));
+    expect(screen.getByTestId('where')).toHaveTextContent(new RegExp(`${paths.adminDesk}$`));
+    scan(await screen.findByLabelText(lt.findMember), 'MEM-0001');
+    scan(await screen.findByLabelText(lt.scanToIssue), 'C-2');
+    await screen.findByRole('button', { name: lt.pressEnter(lt.issueN(1)) });
+
+    // Back and forth: both lists are as they were left.
+    await user.click(screen.getByRole('tab', { name: lt.deskModeReturn }));
+    expect(screen.getByLabelText(lt.scanToReturn)).toHaveFocus();
+    expect(screen.getByLabelText(lt.scanToReturn)).toHaveFocus();
+    await user.click(screen.getByRole('tab', { name: lt.deskModeMember }));
+    expect(screen.getByRole('button', { name: lt.pressEnter(lt.issueN(1)) })).toBeInTheDocument();
+    expect(screen.getByLabelText(lt.scanToIssue)).toHaveFocus();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('opens at the tab the address names, and moves between tabs with the arrow keys, Home and End', async () => {
+    const user = userEvent.setup();
+    world.inspection = [copy(1, { status: 'UNDER_INSPECTION' })];
+    open(`${paths.adminDesk}?mode=inspect`);
+    const inspect = await screen.findByRole('tab', { name: lt.deskModeInspect });
+    expect(inspect).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByText('Book 1')).toBeInTheDocument();
+    // One tab stop: the selected tab, which names the panel it shows.
+    expect(screen.getAllByRole('tab').map((tab) => tab.tabIndex)).toEqual([-1, -1, 0]);
+    const panel = screen.getByRole('tabpanel', { name: lt.deskModeInspect });
+    expect(inspect).toHaveAttribute('aria-controls', panel.id);
+
+    inspect.focus();
+    await user.keyboard('{ArrowRight}');
+    const member = screen.getByRole('tab', { name: lt.deskModeMember });
+    expect(member).toHaveFocus();
+    expect(member).toHaveAttribute('aria-selected', 'true');
+    // Reached with the keys, the keyboard stays on the tabs.
+    expect(await screen.findByLabelText(lt.findMember)).not.toHaveFocus();
+    await user.keyboard('{End}');
+    expect(inspect).toHaveFocus();
+    await user.keyboard('{Home}{ArrowLeft}');
+    expect(inspect).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(screen.getByRole('tab', { name: lt.deskModeReturn })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('where')).toHaveTextContent('?mode=return');
+    // The inspection list was read once, and kept.
+    expect(reads.listCopies).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('inspection list', () => {
+  it('shows how many wait in all, loads more, and takes decided books off without reading again', async () => {
+    const user = userEvent.setup();
+    const all = Array.from({ length: 70 }, (_, i) => copy(i + 1, { status: 'UNDER_INSPECTION' }));
+    world.inspection = all;
+    const cursor = { at: 50 };
+    reads.listCopies.mockImplementation(async (_o: string, _b: string, _s: string, after?: unknown) => (after === cursor ? { items: all.slice(50) } : { items: all.slice(0, 50), cursor }));
+    open(`${paths.adminDesk}?mode=inspect`);
+    expect(await screen.findByText(lt.inspectShowing(50, 70))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: lt.passN(50) })).toBeInTheDocument();
+
+    world.respond = () => ({ copyId: 'cp1' });
+    await user.click(screen.getAllByRole('button', { name: lt.passInspection })[0]);
+    await waitFor(() => expect(screen.queryByText('Book 1')).toBeNull());
+    expect(screen.getByText(lt.inspectShowing(49, 69))).toBeInTheDocument();
+    expect(reads.listCopies).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: t.loadMore }));
+    expect(await screen.findByText('Book 70')).toBeInTheDocument();
+    expect(screen.queryByText(lt.inspectShowing(69, 69))).toBeNull();
+    expect(screen.queryByRole('button', { name: t.loadMore })).toBeNull();
+    expect(screen.queryByText('Book 1')).toBeNull();
+    expect(reads.listCopies).toHaveBeenCalledTimes(2);
   });
 });

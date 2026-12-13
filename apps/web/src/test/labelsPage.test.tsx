@@ -9,7 +9,7 @@ import { lt } from '../strings/library';
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: true, o: {} } }) }));
 vi.mock('../admin/Workspace', () => ({ useWorkspace: () => ({ org: { id: 'o1' }, branch: { id: 'b1', name: 'Central' }, branchName: (id: string) => id }) }));
-const reads = vi.hoisted(() => ({ getCopy: vi.fn(), listLocations: vi.fn(), copiesReceivedBetween: vi.fn() }));
+const reads = vi.hoisted(() => ({ getCopy: vi.fn(), getCopies: vi.fn(), listLocations: vi.fn(), copiesReceivedBetween: vi.fn() }));
 vi.mock('../data/inventory', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/inventory')>()),
   ...reads,
@@ -37,6 +37,22 @@ beforeEach(() => {
   // The A4 sheet, which most of these cases look at (a thermal size is the default).
   localStorage.setItem('stories.labelFormat', '"a4"');
   reads.getCopy.mockReset().mockImplementation(async (_org: string, id: string) => ({ id, barcode: `READ-${id}`, bookTitle: `Read ${id}` }));
+  // The batched read, as the database answers it: each copy as `getCopy` finds it; a refusal fails the read only
+  // when nothing at all could be read.
+  reads.getCopies.mockReset().mockImplementation(async (org: string, ids: string[]) => {
+    const found = new Map<string, unknown>();
+    let refused: unknown;
+    for (const id of ids) {
+      try {
+        const c: unknown = await reads.getCopy(org, id);
+        if (c) found.set(id, c);
+      } catch (e) {
+        refused ??= e;
+      }
+    }
+    if (!found.size && refused) throw refused;
+    return found;
+  });
   reads.listLocations.mockReset().mockResolvedValue([
     { id: 'A', code: 'FIC-1', label: 'Fiction', kind: 'SHELF', status: 'ACTIVE' },
     { id: 'B', code: 'KID-1', label: 'Children', kind: 'SHELF', status: 'ACTIVE' },
@@ -122,13 +138,15 @@ describe('Labels', () => {
     expect(sheet(view)[129]).toHaveTextContent('Book 130');
     expect(screen.getByText(lt.labelsCount(130, 6), { exact: false })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: lt.print })).toBeEnabled();
-    expect(reads.getCopy).not.toHaveBeenCalled();
+    expect(reads.getCopies).not.toHaveBeenCalled();
   });
 
   it('reads the copies named in the address when nothing was handed over (a new tab, a pasted link)', async () => {
     const view = open('/ops/labels?copies=c1,c2,c3');
     expect(await screen.findByText(lt.labelsCount(3, 1), { exact: false })).toBeInTheDocument();
-    expect(reads.getCopy.mock.calls.map((c) => c[1])).toEqual(['c1', 'c2', 'c3']);
+    // One batched read for the lot, not a read per copy (org-wide staff: no branch filter).
+    expect(reads.getCopies).toHaveBeenCalledTimes(1);
+    expect(reads.getCopies).toHaveBeenCalledWith('o1', ['c1', 'c2', 'c3'], undefined);
     // The label holds the copy's own barcode.
     expect(sheet(view).map((l) => l.textContent)).toEqual([expect.stringContaining('READ-c1'), expect.stringContaining('READ-c2'), expect.stringContaining('READ-c3')]);
   });
@@ -136,7 +154,7 @@ describe('Labels', () => {
   it('ignores a handed list that is not labels', async () => {
     open({ pathname: '/ops/labels', search: '?copies=c1', state: { labels: [{ barcode: 7 }] } });
     expect(await screen.findByText(lt.labelsCount(1, 1), { exact: false })).toBeInTheDocument();
-    expect(reads.getCopy).toHaveBeenCalledTimes(1);
+    expect(reads.getCopies).toHaveBeenCalledTimes(1);
   });
 
   it('prints the copies it can read and says how many are left out', async () => {
@@ -167,6 +185,6 @@ describe('Labels', () => {
     await userEvent.click(await screen.findByRole('link', { name: lt.shelfLabels }));
     expect(sheet(view).map((l) => l.textContent)).toEqual([expect.stringContaining('FIC-1'), expect.stringContaining('KID-1')]);
     expect(sheet(view)[0]).toHaveTextContent('Fiction');
-    expect(reads.getCopy).not.toHaveBeenCalled();
+    expect(reads.getCopies).not.toHaveBeenCalled();
   });
 });

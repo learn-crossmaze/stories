@@ -2,7 +2,7 @@
 import { collection, doc, getDoc, getDocs, limit, query, type QueryConstraint, where } from 'firebase/firestore';
 
 import { call, command } from './api';
-import { db, toDate } from './common';
+import { db, scoped, toDate } from './common';
 
 export interface LeaveType {
   id: string;
@@ -81,7 +81,7 @@ export interface LedgerEntry {
   at: Date | null;
 }
 
-const branchFilter = (scope: string[] | 'ALL'): QueryConstraint[] => (scope === 'ALL' ? [] : [where('branchId', 'in', scope.slice(0, 30))]);
+const branchFilter = (scope: string[] | 'ALL'): QueryConstraint[] => scoped('branchId', scope);
 const toRequest = (id: string, d: Record<string, unknown>) => ({ ...d, id }) as LeaveRequest;
 
 /** Days left of a type: credited + adjusted − used − pending − carried into the next year. */

@@ -5,12 +5,12 @@ import { Link } from 'react-router';
 
 import { ApiError, errorText } from '../../data/api';
 import { assignCopies, type SendPlan, sendToBranch, transferLoads } from '../../data/bulkBooks';
-import { getCopy } from '../../data/inventory';
+import { getCopies } from '../../data/inventory';
 import { TableWrap } from '../../shared/ui';
 import { t } from '../../strings';
 import { lt } from '../../strings/library';
 import { Notice } from '../components/kit';
-import { labelsLink } from '../inventory/Inventory';
+import { labelsLink } from '../components/labelsLink';
 
 /** A copy received on this page. Its label carries its code (copies-receive makes the barcode from it). */
 export interface ReceivedCopy {
@@ -100,9 +100,10 @@ export function SendToBranches({
 
   /** Reads the copies and marks those that can't be sent (not on this branch's shelf any more); returns how many. */
   const readStatus = async (which: ReceivedCopy[]): Promise<number> => {
-    const read = await Promise.all(which.map((c) => getCopy(orgId, c.id)));
+    // Thirty to a read, and only the copies at this branch: one not among them has left the shelf here.
+    const read = await getCopies(orgId, which.map((c) => c.id), branchId);
     const asked = new Set(which.map((c) => c.id));
-    const off = new Set(which.filter((_, i) => read[i]?.status !== 'AVAILABLE' || read[i]?.currentBranchId !== branchId).map((c) => c.id));
+    const off = new Set(which.filter((c) => read.get(c.id)?.status !== 'AVAILABLE' || read.get(c.id)?.currentBranchId !== branchId).map((c) => c.id));
     update((all) => all.map((c) => (asked.has(c.id) ? { ...c, unsure: false, kept: c.kept || off.has(c.id) } : c)));
     return off.size;
   };

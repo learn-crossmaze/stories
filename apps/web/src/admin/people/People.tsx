@@ -10,7 +10,7 @@ import { todayIST } from '../../shared/dates';
 import { useAsync } from '../../shared/useAsync';
 import { paths } from '../../paths';
 import { t } from '../../strings';
-import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
+import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { ht } from '../../strings/hr';
 import { Notice } from '../components/kit';
@@ -19,11 +19,9 @@ import { grantableRoles } from '../grants';
 import { RolesDialog } from '../organization/Staff';
 import { useWorkspace } from '../Workspace';
 import { EmployeeAvatar } from './EmployeePhoto';
+import { EmployeeStatusBadge } from '../components/statusBadges';
 
-export const EmployeeStatusBadge = makeStatusBadge<string>(
-  { DRAFT: 'muted', ONBOARDING: 'info', ACTIVE: 'ok', NOTICE_PERIOD: 'warn', OFFBOARDING: 'warn', OFFBOARDED: 'muted' },
-  ht.status,
-);
+export { EmployeeStatusBadge } from '../components/statusBadges';
 
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
@@ -151,12 +149,7 @@ export function EmployeeDialog({
 
   return (
     // Escape and a click outside wait for a save on its way, as the buttons do: the person being added is still said here.
-    <Dialog
-      title={employee ? ht.editDetails : ht.addEmployee}
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-    >
+    <Dialog title={employee ? ht.editDetails : ht.addEmployee} onClose={onClose} busy={busy}>
       <form
         ref={form}
         onSubmit={(e) => {

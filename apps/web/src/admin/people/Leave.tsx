@@ -1,5 +1,5 @@
 // People → Leave: requests to decide, who is away, and balances with accrual.
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -14,7 +14,7 @@ import { type AsyncState, useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { ht } from '../../strings/hr';
 import { Dialog, DialogActions, FormError, TextField, useSubmit } from '../components/Dialog';
-import { Notice, Tabs } from '../components/kit';
+import { Notice, TabPanel, Tabs } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 import { DecideButtons, DecisionNotices, useHidden, useTicks } from './decisions';
 import { AdjustBalanceDialog, ApplyLeaveDialog, CancelLeaveDialog, RequestTable, useLeaveDecision } from './leaveKit';
@@ -137,7 +137,7 @@ function AccrualDialog({ orgId, onClose, onDone }: { orgId: string; onClose: () 
     onClose();
   });
   return (
-    <Dialog title={ht.accrualTitle} onClose={onClose} narrow>
+    <Dialog title={ht.accrualTitle} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <p className="muted">{ht.accrualBody}</p>
         <TextField label={ht.monthLabel} type="month" value={month} onChange={setMonth} />
@@ -271,6 +271,7 @@ export function LeavePage() {
   const { org } = useWorkspace();
   const scope = org ? branchScope(claims, org.id) : 'ALL';
   const [tab, setTab] = useState<Tab>('requests');
+  const tabsId = useId();
   // One read of what waits, for the tab's count and for the Requests tab.
   const list = useAsync(() => (org ? pendingLeave(org.id, scope) : Promise.resolve([])), [org?.id, JSON.stringify(scope)]);
   // A decided request leaves the list at once; the list is read again once nothing is on its way.
@@ -289,6 +290,7 @@ export function LeavePage() {
         <p className="muted">{ht.leaveIntro}</p>
       </header>
       <Tabs
+        idBase={tabsId}
         value={tab}
         onChange={pick}
         tabs={[
@@ -297,9 +299,11 @@ export function LeavePage() {
           { value: 'balances' as const, label: ht.tabBalances },
         ]}
       />
-      {tab === 'requests' && <RequestsView orgId={org.id} scope={scope} list={list} rows={shown ?? []} decision={decision} />}
-      {tab === 'away' && <AwayView orgId={org.id} scope={scope} />}
-      {tab === 'balances' && <BalancesView orgId={org.id} scope={scope} onRecorded={list.reload} />}
+      <TabPanel idBase={tabsId} value={tab}>
+        {tab === 'requests' && <RequestsView orgId={org.id} scope={scope} list={list} rows={shown ?? []} decision={decision} />}
+        {tab === 'away' && <AwayView orgId={org.id} scope={scope} />}
+        {tab === 'balances' && <BalancesView orgId={org.id} scope={scope} onRecorded={list.reload} />}
+      </TabPanel>
     </>
   );
 }

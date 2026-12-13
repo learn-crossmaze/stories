@@ -6,7 +6,7 @@ import { fetchFile, openFile, toBase64 } from './files';
 import { addDays, todayIST } from '../shared/dates';
 import { shrinkToJpeg } from '../shared/image';
 import { ht } from '../strings/hr';
-import { db, toDate } from './common';
+import { db, scoped, toDate } from './common';
 
 export const DOCUMENT_CATEGORIES = ['IDENTITY', 'ADDRESS', 'STATUTORY', 'CONTRACT', 'EDUCATION', 'EMPLOYMENT', 'OTHER'] as const;
 export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
@@ -99,7 +99,7 @@ const queueQuery = (orgId: string, scope: string[] | 'ALL', constraints: QueryCo
   query(
     collectionGroup(db(), 'documents'),
     where('orgId', '==', orgId),
-    ...(scope === 'ALL' ? [] : [where('branchId', 'in', scope.slice(0, 30))]),
+    ...scoped('branchId', scope),
     ...constraints,
     limit(200),
   );

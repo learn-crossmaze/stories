@@ -2,7 +2,7 @@
 import { collection, doc, getDoc, getDocs, limit, query, type QueryConstraint, where } from 'firebase/firestore';
 
 import { call, command } from './api';
-import { db, toDate } from './common';
+import { db, scoped, toDate } from './common';
 
 export type Weekday = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
 export const WEEKDAYS: Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
@@ -101,7 +101,7 @@ export interface MonthLock {
 }
 
 const toRecord = (id: string, d: Record<string, unknown>) => ({ ...d, id, checkIn: toDate(d.checkIn), checkOut: toDate(d.checkOut) }) as AttendanceRecord;
-const branchFilter = (scope: string[] | 'ALL'): QueryConstraint[] => (scope === 'ALL' ? [] : [where('branchId', 'in', scope.slice(0, 30))]);
+const branchFilter = (scope: string[] | 'ALL'): QueryConstraint[] => scoped('branchId', scope);
 const toCorrection = (id: string, d: Record<string, unknown>) => ({ ...d, id, requestedAt: toDate(d.requestedAt) }) as Correction;
 
 export const previousMonth = (m: string) => {

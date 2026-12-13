@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { memberLoans, memberReservations } from '../../data/circulation';
+import { memberHolds, memberLoans } from '../../data/circulation';
 import {
   bookCourier,
   cancelDelivery,
@@ -32,8 +32,8 @@ import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { dt } from '../../strings/delivery';
 import { lt } from '../../strings/library';
-import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
-import { NeedBranch, Notice, ScanInput, Tabs } from '../components/kit';
+import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useAction, useBusyReport, useSubmit } from '../components/Dialog';
+import { NeedBranch, Notice, ScanInput, TabPanel, Tabs } from '../components/kit';
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { useWorkspace } from '../Workspace';
@@ -165,12 +165,13 @@ function NewDeliveryDialog({
   const [matches, setMatches] = useState<Member[] | null>(null);
   const [member, setMember] = useState<Member | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   // The server refuses a second open visit anyway (DELIVERY_OPEN); this only saves filling in the form to find out.
   const booked = member ? open.find((d) => d.memberId === member.id) : undefined;
   const extras = useAsync(async () => {
     if (!member || booked) return null;
-    const [loans, holds] = await Promise.all([memberLoans(orgId, member.id, scope, true), memberReservations(orgId, member.id, scope)]);
-    return { loans, holds: holds.filter((r) => r.status === 'ALLOCATED' && r.branchId === branchId) };
+    const [loans, holds] = await Promise.all([memberLoans(orgId, member.id, scope, true), memberHolds(orgId, member.id, scope)]);
+    return { loans, holds: holds.filter((r) => r.branchId === branchId) };
   }, [orgId, member?.id]);
   const lookup = async (q: string) => {
     setMsg(null);
@@ -181,7 +182,7 @@ function NewDeliveryDialog({
     if (!found.length) setMsg(lt.membersEmpty);
   };
   return (
-    <Dialog title={dt.newDelivery} onClose={onClose}>
+    <Dialog title={dt.newDelivery} onClose={onClose} busy={saving}>
       {!member ? (
         <>
           {/* Takes focus each time it appears: "Choose another member" removes the button that had it. */}
@@ -260,6 +261,7 @@ function NewDeliveryDialog({
             }}
             submitLabel={dt.newDelivery}
             onCancel={onClose}
+            onBusyChange={setSaving}
             onSubmit={async (r) => {
               await createDelivery(orgId, r);
               onSaved();
@@ -387,7 +389,7 @@ function DispatchDialog({
     onClose();
   });
   return (
-    <Dialog title={dt.dispatchTitle(delivery.memberName)} onClose={onClose}>
+    <Dialog title={dt.dispatchTitle(delivery.memberName)} onClose={onClose} busy={busy}>
       <p className="small">
         {dt.kind[delivery.kind]} · {day(delivery.date)}
         {delivery.slot && `, ${delivery.slot}`} · {oneLine(delivery.address)}
@@ -499,9 +501,10 @@ type ReportProps = { orgId: string; delivery: Delivery; onClose: () => void; onS
 
 /** How the visit went: by the rider at the door, or by the branch for them. */
 export function ReportDialog({ loans, ...props }: ReportProps & { loans: MemberLoan[] }) {
+  const [saving, setSaving] = useState(false);
   return (
-    <Dialog title={dt.reportTitle(props.delivery.memberName)} onClose={props.onClose}>
-      <ReportForm {...props} loans={loans} />
+    <Dialog title={dt.reportTitle(props.delivery.memberName)} onClose={props.onClose} busy={saving}>
+      <ReportForm {...props} loans={loans} onBusyChange={setSaving} />
     </Dialog>
   );
 }
@@ -512,9 +515,16 @@ export function ReportDialog({ loans, ...props }: ReportProps & { loans: MemberL
  */
 function BoardReportDialog(props: ReportProps) {
   const loans = useAsync(() => getDelivery(props.orgId, props.delivery.id).then((r) => r.memberLoans), [props.orgId, props.delivery.id]);
+  const [saving, setSaving] = useState(false);
   return (
-    <Dialog title={dt.reportTitle(props.delivery.memberName)} onClose={props.onClose}>
-      <ReportForm {...props} loans={loans.loading ? null : (loans.data ?? null)} loansError={loans.loading ? null : loans.error} onRetryLoans={loans.reload} />
+    <Dialog title={dt.reportTitle(props.delivery.memberName)} onClose={props.onClose} busy={saving}>
+      <ReportForm
+        {...props}
+        loans={loans.loading ? null : (loans.data ?? null)}
+        loansError={loans.loading ? null : loans.error}
+        onRetryLoans={loans.reload}
+        onBusyChange={setSaving}
+      />
     </Dialog>
   );
 }
@@ -528,7 +538,8 @@ function ReportForm({
   onRetryLoans,
   onClose,
   onSaved,
-}: ReportProps & { loans: MemberLoan[] | null; loansError?: string | null; onRetryLoans?: () => void }) {
+  onBusyChange,
+}: ReportProps & { loans: MemberLoan[] | null; loansError?: string | null; onRetryLoans?: () => void; onBusyChange: (busy: boolean) => void }) {
   const [outcome, setOutcome] = useState<'DELIVERED' | 'FAILED'>('DELIVERED');
   const [handedTo, setHandedTo] = useState('');
   const [collected, setCollected] = useState<string[]>(delivery.collectLoanIds);
@@ -553,6 +564,7 @@ function ReportForm({
     onSaved();
     onClose();
   });
+  useBusyReport(busy, onBusyChange);
   return (
     <form onSubmit={submit} noValidate>
       <fieldset className="checklist">
@@ -639,7 +651,7 @@ function FeeDialog({ orgId, delivery, onClose, onSaved }: { orgId: string; deliv
     onClose();
   });
   return (
-    <Dialog title={`${dt.feeTitle} · ${money(delivery.fee.amountMinor)}`} onClose={onClose} narrow>
+    <Dialog title={`${dt.feeTitle} · ${money(delivery.fee.amountMinor)}`} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <SelectField
           label={dt.feeMethod}
@@ -776,6 +788,7 @@ function Board({ orgId, branchId }: { orgId: string; branchId: string }) {
   // The tab named in the address (the dashboard's "bags to receive" link); otherwise chosen once, when the list
   // first arrives, and kept: the board must not jump tabs when the last waiting visit is dispatched.
   const [picked, setPicked] = useState<BoardTab | null>(() => tabFrom(params.get('tab')));
+  const tabsId = useId();
   const [open, setOpen] = useState<Open>(null);
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
@@ -861,6 +874,7 @@ function Board({ orgId, branchId }: { orgId: string; branchId: string }) {
       {!v.settings.enabled && <Notice tone="warn">{dt.settingsIntro}</Notice>}
       <div className="page-header-row">
         <Tabs
+          idBase={tabsId}
           value={tab}
           onChange={setPicked}
           tabs={BOARD_TABS.map((x) => ({
@@ -873,132 +887,134 @@ function Board({ orgId, branchId }: { orgId: string; branchId: string }) {
           {dt.newDelivery}
         </button>
       </div>
-      {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
-      {refreshError && <Notice tone="error">{refreshError}</Notice>}
-      {joinable.length > 0 && rider && (
-        <section className="card dl-run" aria-label={dt.runTitle}>
-          <p className="muted small">{dt.runHint}</p>
-          <div className="row">
-            <SelectField label={dt.runRider} value={rider.uid} onChange={setRunRider} disabled={run.busy} options={v.riders.map((r) => ({ value: r.uid, label: r.name }))} />
-            <button type="button" className="btn btn-filled" disabled={run.busy || chosen.length === 0} onClick={() => setConfirming(true)}>
-              {dt.runSend(chosen.length, rider.name)}
-            </button>
-          </div>
-        </section>
-      )}
-      {groups.some((g) => g.bags.length > 1) && (
-        <div className="row">
-          {groups
-            .filter((g) => g.bags.length > 1)
-            .map((g) => (
-              <button key={g.key} type="button" className="btn btn-outlined" onClick={() => setBags({ carrier: carrierName(g), bags: g.bags })}>
-                {dt.receiveAll(g.bags.length, carrierName(g))}
+      <TabPanel idBase={tabsId} value={tab}>
+        {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
+        {refreshError && <Notice tone="error">{refreshError}</Notice>}
+        {joinable.length > 0 && rider && (
+          <section className="card dl-run" aria-label={dt.runTitle}>
+            <p className="muted small">{dt.runHint}</p>
+            <div className="row">
+              <SelectField label={dt.runRider} value={rider.uid} onChange={setRunRider} disabled={run.busy} options={v.riders.map((r) => ({ value: r.uid, label: r.name }))} />
+              <button type="button" className="btn btn-filled" disabled={run.busy || chosen.length === 0} onClick={() => setConfirming(true)}>
+                {dt.runSend(chosen.length, rider.name)}
               </button>
-            ))}
-        </div>
-      )}
-      {showClosed && !closedRows ? (
-        // The rest of the board stays while the closed visits are read.
-        closed.error && !closed.loading ? (
-          <ErrorState message={closed.error} onRetry={closed.reload} />
-        ) : (
-          <SkeletonRows rows={3} />
-        )
-      ) : rows.length === 0 ? (
-        <EmptyState icon="truck" title={dt.empty[tab]} message="" />
-      ) : (
-        <ul className="dl-list">
-          {rows.map((d) => (
-            <DeliveryCard
-              key={d.id}
-              orgId={orgId}
-              branchId={branchId}
-              d={d}
-              onAct={setOpen}
-              onChanged={changed}
-              problem={d.status === 'REQUESTED' ? problems[d.id] : undefined}
-              locked={run.busy}
-              tick={joinable.includes(d) ? { on: ticked.includes(d.id), set: (on) => setTicked((x) => (on ? [...x.filter((id) => id !== d.id), d.id] : x.filter((id) => id !== d.id))) } : undefined}
-            />
-          ))}
-        </ul>
-      )}
-      {adding && <NewDeliveryDialog orgId={orgId} branchId={branchId} view={v} open={all.open} onClose={() => setAdding(false)} onSaved={changed} />}
-      {open?.kind === 'dispatch' && (
-        <DispatchDialog
-          orgId={orgId}
-          delivery={open.d}
-          view={v}
-          last={last}
-          onClose={() => setOpen(null)}
-          onSaved={changed}
-          onDispatched={(used) => remembered(withDispatch(last, used))}
-        />
-      )}
-      {/* A plain delivery collects nothing: its report needs no read at all. */}
-      {open?.kind === 'report' &&
-        (open.d.kind === 'DELIVER' ? (
-          <ReportDialog orgId={orgId} delivery={open.d} loans={[]} onClose={() => setOpen(null)} onSaved={changed} />
-        ) : (
-          <BoardReportDialog orgId={orgId} delivery={open.d} onClose={() => setOpen(null)} onSaved={changed} />
-        ))}
-      {open?.kind === 'fee' && <FeeDialog orgId={orgId} delivery={open.d} onClose={() => setOpen(null)} onSaved={changed} />}
-      {open?.kind === 'cancel' && (
-        <ConfirmWithReason
-          title={dt.cancel}
-          body={dt.cancelBody}
-          confirmLabel={dt.cancel}
-          onClose={() => setOpen(null)}
-          onConfirm={async (reason) => {
-            await cancelDelivery(orgId, open.d.id, reason);
-            setOpen(null);
-            changed();
-          }}
-        />
-      )}
-      {open?.kind === 'receive' && (
-        <ReceiveDialog
-          orgId={orgId}
-          delivery={open.d}
-          onClose={() => setOpen(null)}
-          onDone={(n) => {
-            setNotice({ tone: 'ok', text: dt.received(n) });
-            changed();
-          }}
-        />
-      )}
-      {confirming && rider && (
-        <Dialog title={dt.runConfirmTitle(chosen.length, rider.name)} onClose={() => !run.busy && setConfirming(false)} narrow>
-          <form
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              void sendTicked();
-            }}
-          >
-            <p className="muted">{dt.runConfirmBody}</p>
-            <ul className="desk-list">
-              {chosen.map((d) => (
-                <li key={d.id}>
-                  {d.memberName} <span className="muted small">{dt.kind[d.kind]}</span>
-                </li>
+            </div>
+          </section>
+        )}
+        {groups.some((g) => g.bags.length > 1) && (
+          <div className="row">
+            {groups
+              .filter((g) => g.bags.length > 1)
+              .map((g) => (
+                <button key={g.key} type="button" className="btn btn-outlined" onClick={() => setBags({ carrier: carrierName(g), bags: g.bags })}>
+                  {dt.receiveAll(g.bags.length, carrierName(g))}
+                </button>
               ))}
-            </ul>
-            <FormError error={run.error} />
-            <DialogActions busy={run.busy} disabled={!chosen.length} submitLabel={dt.runConfirm(chosen.length)} onCancel={() => setConfirming(false)} />
-          </form>
-        </Dialog>
-      )}
-      {bags && (
-        <ReceiveAllDialog
-          orgId={orgId}
-          carrier={bags.carrier}
-          bags={bags.bags}
-          onClose={() => setBags(null)}
-          onSettled={changed}
-          onDone={(n, books) => setNotice({ tone: 'ok', text: dt.receivedBags(n, books) })}
-        />
-      )}
+          </div>
+        )}
+        {showClosed && !closedRows ? (
+          // The rest of the board stays while the closed visits are read.
+          closed.error && !closed.loading ? (
+            <ErrorState message={closed.error} onRetry={closed.reload} />
+          ) : (
+            <SkeletonRows rows={3} />
+          )
+        ) : rows.length === 0 ? (
+          <EmptyState icon="truck" title={dt.empty[tab]} message="" />
+        ) : (
+          <ul className="dl-list">
+            {rows.map((d) => (
+              <DeliveryCard
+                key={d.id}
+                orgId={orgId}
+                branchId={branchId}
+                d={d}
+                onAct={setOpen}
+                onChanged={changed}
+                problem={d.status === 'REQUESTED' ? problems[d.id] : undefined}
+                locked={run.busy}
+                tick={joinable.includes(d) ? { on: ticked.includes(d.id), set: (on) => setTicked((x) => (on ? [...x.filter((id) => id !== d.id), d.id] : x.filter((id) => id !== d.id))) } : undefined}
+              />
+            ))}
+          </ul>
+        )}
+        {adding && <NewDeliveryDialog orgId={orgId} branchId={branchId} view={v} open={all.open} onClose={() => setAdding(false)} onSaved={changed} />}
+        {open?.kind === 'dispatch' && (
+          <DispatchDialog
+            orgId={orgId}
+            delivery={open.d}
+            view={v}
+            last={last}
+            onClose={() => setOpen(null)}
+            onSaved={changed}
+            onDispatched={(used) => remembered(withDispatch(last, used))}
+          />
+        )}
+        {/* A plain delivery collects nothing: its report needs no read at all. */}
+        {open?.kind === 'report' &&
+          (open.d.kind === 'DELIVER' ? (
+            <ReportDialog orgId={orgId} delivery={open.d} loans={[]} onClose={() => setOpen(null)} onSaved={changed} />
+          ) : (
+            <BoardReportDialog orgId={orgId} delivery={open.d} onClose={() => setOpen(null)} onSaved={changed} />
+          ))}
+        {open?.kind === 'fee' && <FeeDialog orgId={orgId} delivery={open.d} onClose={() => setOpen(null)} onSaved={changed} />}
+        {open?.kind === 'cancel' && (
+          <ConfirmWithReason
+            title={dt.cancel}
+            body={dt.cancelBody}
+            confirmLabel={dt.cancel}
+            onClose={() => setOpen(null)}
+            onConfirm={async (reason) => {
+              await cancelDelivery(orgId, open.d.id, reason);
+              setOpen(null);
+              changed();
+            }}
+          />
+        )}
+        {open?.kind === 'receive' && (
+          <ReceiveDialog
+            orgId={orgId}
+            delivery={open.d}
+            onClose={() => setOpen(null)}
+            onDone={(n) => {
+              setNotice({ tone: 'ok', text: dt.received(n) });
+              changed();
+            }}
+          />
+        )}
+        {confirming && rider && (
+          <Dialog title={dt.runConfirmTitle(chosen.length, rider.name)} onClose={() => !run.busy && setConfirming(false)} narrow busy={run.busy}>
+            <form
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                void sendTicked();
+              }}
+            >
+              <p className="muted">{dt.runConfirmBody}</p>
+              <ul className="desk-list">
+                {chosen.map((d) => (
+                  <li key={d.id}>
+                    {d.memberName} <span className="muted small">{dt.kind[d.kind]}</span>
+                  </li>
+                ))}
+              </ul>
+              <FormError error={run.error} />
+              <DialogActions busy={run.busy} disabled={!chosen.length} submitLabel={dt.runConfirm(chosen.length)} onCancel={() => setConfirming(false)} />
+            </form>
+          </Dialog>
+        )}
+        {bags && (
+          <ReceiveAllDialog
+            orgId={orgId}
+            carrier={bags.carrier}
+            bags={bags.bags}
+            onClose={() => setBags(null)}
+            onSettled={changed}
+            onDone={(n, books) => setNotice({ tone: 'ok', text: dt.receivedBags(n, books) })}
+          />
+        )}
+      </TabPanel>
     </>
   );
 }
@@ -1011,7 +1027,7 @@ function ReceiveDialog({ orgId, delivery, onClose, onDone }: { orgId: string; de
     onClose();
   });
   return (
-    <Dialog title={`${dt.receive} · ${delivery.memberName}`} onClose={onClose} narrow>
+    <Dialog title={`${dt.receive} · ${delivery.memberName}`} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <p>{dt.receiveConfirm(items.length)}</p>
         <ul className="desk-list">
@@ -1077,7 +1093,7 @@ function ReceiveAllDialog({
     onClose();
   };
   return (
-    <Dialog title={dt.receiveAllTitle(carrier)} onClose={close}>
+    <Dialog title={dt.receiveAllTitle(carrier)} onClose={close} busy={busy}>
       <form onSubmit={submit} noValidate>
         {done.bags > 0 && <Notice tone="ok">{dt.receivedBags(done.bags, done.books)}</Notice>}
         {left.some((b) => problems[b.id]) ? <Notice tone="error">{dt.bagsFailed}</Notice> : <p className="muted">{dt.receiveAllIntro}</p>}

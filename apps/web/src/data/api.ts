@@ -216,6 +216,16 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const keyOf = (name: string, data: Record<string, unknown>) =>
   `${name}:${JSON.stringify(data, (_k, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v))}`;
 
+const changed = new Set<(action: string) => void>();
+
+/**
+ * Calls `listener` after every command that went through: what a page keeps from an earlier read (a directory
+ * shared by several pages, say) may be out of date from then on.
+ */
+export function afterCommand(listener: (action: string) => void): void {
+  changed.add(listener);
+}
+
 /**
  * Calls a mutating Cloud Function (a "command") exactly once, even when the
  * network or the backend fails part-way:
@@ -233,6 +243,7 @@ export async function command<R = unknown>(name: string, data: Record<string, un
     try {
       const result = await callAction<R>(services().fns, name, { ...data, requestId: id });
       if (key) unsettled.delete(key);
+      changed.forEach((listener) => listener(name));
       return result;
     } catch (e) {
       const retryable = isRetryable(e);

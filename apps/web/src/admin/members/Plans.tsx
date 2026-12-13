@@ -87,7 +87,7 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
   });
   const err = (k: keyof typeof errors) => (touched ? errors[k] : undefined);
   return (
-    <Dialog title={plan ? lt.editPlan : lt.newPlan} onClose={onClose}>
+    <Dialog title={plan ? lt.editPlan : lt.newPlan} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate className="form-grid">
         <TextField label={lt.planName} hint={lt.planNameHint} value={f.name} onChange={set('name')} error={err('name')} />
         <TextField label={lt.maxBooks} type="number" value={f.maxBooks} onChange={set('maxBooks')} error={err('maxBooks')} />

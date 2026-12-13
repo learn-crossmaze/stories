@@ -19,7 +19,8 @@ import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
 import { ReserveDialog } from '../members/memberDialogs';
 import { BookDialog, useCanAddBooks, useCanDeleteBooks, useCanEditCatalogue } from './Catalogue';
-import { CopyStatusBadge, labelsLink } from '../inventory/Inventory';
+import { labelsLink } from '../components/labelsLink';
+import { CopyStatusBadge } from '../components/statusBadges';
 
 function AcquireDialog({ orgId, branchId, book, onClose, onDone }: { orgId: string; branchId: string; book: Book; onClose: () => void; onDone: (n: number) => void }) {
   const locations = useAsync(() => listLocations(orgId, branchId), [orgId, branchId]);
@@ -41,7 +42,7 @@ function AcquireDialog({ orgId, branchId, book, onClose, onDone }: { orgId: stri
     onClose();
   });
   return (
-    <Dialog title={`${lt.addCopies} — ${book.title}`} onClose={onClose}>
+    <Dialog title={`${lt.addCopies} — ${book.title}`} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate className="form-grid">
         <TextField label={lt.quantity} type="number" value={f.quantity} onChange={set('quantity')} error={touched ? errors.quantity : undefined} />
         <TextField label={lt.cost} value={f.cost} onChange={set('cost')} error={touched ? errors.cost : undefined} />

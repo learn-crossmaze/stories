@@ -416,6 +416,11 @@ export const t = {
   verifyResend: 'Send the link again',
   verifySent: 'Verification email sent.',
   verifyDone: "I've verified it",
+
+  // Staff console: the connection, long pick lists, the staff directory's links to employee records.
+  offlineBanner: "No connection. Scans and searches can't reach the library's records until it's back.",
+  pickShowing: (shown: number, total: number) => `Showing ${shown} of ${total}. Type to narrow the list.`,
+  staffRecordsFailed: "The employee records couldn't be read, so names don't link to them.",
 } as const;
 
 export const authErrorMessage: Record<AuthFailureCode, string> = {

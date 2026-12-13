@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore';
 
 import type { Permission, Role } from '../generated/rbac';
-import { toDate } from './common';
+import { scoped, toDate } from './common';
 import type { DeliverySettings } from './delivery';
 import { services } from './services';
 import type { WhatsAppSettings } from './whatsapp';
@@ -136,7 +136,7 @@ export async function listDepartments(orgId: string): Promise<Department[]> {
  */
 export async function listStaff(orgId: string, scope: string[] | 'ALL'): Promise<StaffMembership[]> {
   const filters: QueryConstraint[] = [where('orgId', '==', orgId)];
-  if (scope !== 'ALL') filters.push(where('branchIds', 'array-contains-any', scope.slice(0, 10)));
+  filters.push(...scoped('branchIds', scope, 'array-contains-any'));
   const snap = await getDocs(query(collectionGroup(services().db, 'memberships'), ...filters, limit(300)));
   return snap.docs.map((d) => d.data() as StaffMembership).sort((a, b) => (a.displayName ?? a.email ?? '').localeCompare(b.displayName ?? b.email ?? ''));
 }
@@ -170,7 +170,7 @@ export async function listAudit(
 ): Promise<{ entries: AuditEntry[]; cursor?: DocumentSnapshot }> {
   const filters: QueryConstraint[] = [];
   if (only.entityId) filters.push(where('entityId', '==', only.entityId));
-  if (scope !== 'ALL') filters.push(where('branchId', 'in', scope.slice(0, 10)));
+  filters.push(...scoped('branchId', scope));
   filters.push(orderBy('at', 'desc'), limit(AUDIT_PAGE_SIZE));
   if (after) filters.push(startAfter(after));
   const snap = await getDocs(query(collection(services().db, `orgs/${orgId}/auditLogs`), ...filters));
@@ -187,7 +187,7 @@ export async function listAudit(
  */
 export async function memberAudit(orgId: string, memberId: string, scope: string[] | 'ALL'): Promise<AuditEntry[]> {
   const col = collection(services().db, `orgs/${orgId}/auditLogs`);
-  const branch: QueryConstraint[] = scope === 'ALL' ? [] : [where('branchId', 'in', scope.slice(0, 10))];
+  const branch = scoped('branchId', scope);
   const [tagged, direct] = await Promise.all(
     (['memberId', 'entityId'] as const).map((field) => getDocs(query(col, where(field, '==', memberId), ...branch, orderBy('at', 'desc'), limit(100)))),
   );

@@ -52,7 +52,7 @@ export function PersonalDialog({
     onClose();
   });
   return (
-    <Dialog title={ht.editPersonal} onClose={onClose}>
+    <Dialog title={ht.editPersonal} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <div className="form-grid">
           <TextField label={ht.dob} type="date" value={f.dob} onChange={set('dob')} />
@@ -123,7 +123,7 @@ export function BankDialog({
     onClose();
   });
   return (
-    <Dialog title={profile.bank ? ht.bankEdit : ht.bankAdd} onClose={onClose} narrow>
+    <Dialog title={profile.bank ? ht.bankEdit : ht.bankAdd} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <TextField label={ht.accountHolder} value={accountHolder} onChange={setHolder} error={touched ? errors.accountHolder : undefined} />
         <TextField label={ht.accountNumber} value={accountNumber} onChange={setNumber} autoComplete="off" error={touched ? errors.accountNumber : undefined} />
@@ -181,7 +181,7 @@ export function TransitionDialog({
     onClose();
   });
   return (
-    <Dialog title={`${ht.steps[step]} · ${employee.fullName}`} onClose={onClose} narrow>
+    <Dialog title={`${ht.steps[step]} · ${employee.fullName}`} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <p className="muted">{ht.stepHelp[step]}</p>
         {dateLabel && <TextField label={dateLabel} type="date" value={date} onChange={setDate} error={touched ? errors.date : undefined} />}

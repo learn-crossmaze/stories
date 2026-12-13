@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -17,7 +17,7 @@ import { paths } from '../../paths';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, SkeletonRows, StatusBadge } from '../../shared/ui';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, MultiPick, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
-import { BookCover, Tabs } from '../components/kit';
+import { BookCover, TabPanel, Tabs } from '../components/kit';
 import { BookLookup, type Candidate } from './BookLookup';
 import { lt } from '../../strings/library';
 import { BookNumbering } from '../organization/NumberingDialogs';
@@ -252,7 +252,7 @@ export function BookDialog({ book, onClose, onSaved }: { book?: Book; onClose: (
 
   const opts = (items: RefItem[] | undefined) => (items ?? []).filter((i) => i.status === 'ACTIVE').map((i) => ({ value: i.id, label: i.name }));
   return (
-    <Dialog title={book ? lt.editBook : lt.newBook} onClose={onClose}>
+    <Dialog title={book ? lt.editBook : lt.newBook} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate className="form-grid">
         {!book && <BookLookup onPick={applyLookup} pristine={pristine} />}
         {lookupCover && (
@@ -384,6 +384,7 @@ type RefKind = 'authors' | 'publishers' | 'categories';
 
 function RefDataDialog({ onClose }: { onClose: () => void }) {
   const [kind, setKind] = useState<RefKind>('authors');
+  const tabsId = useId();
   const items = useAsync(() => listRefs(kind), [kind]);
   const [name, setName] = useState('');
   const [renaming, setRenaming] = useState<RefItem | null>(null);
@@ -395,8 +396,9 @@ function RefDataDialog({ onClose }: { onClose: () => void }) {
     items.reload();
   });
   return (
-    <Dialog title={lt.referenceData} onClose={onClose}>
+    <Dialog title={lt.referenceData} onClose={onClose} busy={add.busy}>
       <Tabs
+        idBase={tabsId}
         tabs={[
           { value: 'authors', label: lt.authorsTab },
           { value: 'publishers', label: lt.publishersTab },
@@ -405,56 +407,58 @@ function RefDataDialog({ onClose }: { onClose: () => void }) {
         value={kind}
         onChange={setKind}
       />
-      <form onSubmit={add.submit} className="inline-form">
-        <TextField label={lt.refName} value={name} onChange={setName} />
-        <button type="submit" className="btn btn-filled" disabled={add.busy || name.trim().length < 2}>
-          {lt.addNew}
-        </button>
-      </form>
-      <FormError error={add.error} />
-      {items.loading ? (
-        <SkeletonRows rows={3} />
-      ) : !items.data?.length ? (
-        <p className="muted">{lt.refEmpty}</p>
-      ) : (
-        <ul className="plain-list">
-          {items.data.map((i) => (
-            <li key={i.id}>
-              <span>{i.name}</span>
-              <StatusBadge status={i.status} />
-              {i.status === 'ACTIVE' && (
-                <span className="cell-actions">
-                  <button type="button" className="btn btn-text" onClick={() => setRenaming(i)}>
-                    {t.rename}
-                  </button>
-                  <button type="button" className="btn btn-text" onClick={() => setArchiving(i)}>
-                    {t.archive}
-                  </button>
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="dialog-actions">
-        <button type="button" className="btn btn-text" onClick={onClose}>
-          {t.close}
-        </button>
-      </div>
-      {renaming && <RenameDialog kind={kind} item={renaming} onClose={() => setRenaming(null)} onSaved={items.reload} />}
-      {archiving && (
-        <ConfirmWithReason
-          title={`${t.archive} ${archiving.name}?`}
-          body=""
-          confirmLabel={t.archive}
-          onClose={() => setArchiving(null)}
-          onConfirm={async (reason) => {
-            await command(`${kind}-archive`, { id: archiving.id, reason });
-            items.reload();
-            setArchiving(null);
-          }}
-        />
-      )}
+      <TabPanel idBase={tabsId} value={kind}>
+        <form onSubmit={add.submit} className="inline-form">
+          <TextField label={lt.refName} value={name} onChange={setName} />
+          <button type="submit" className="btn btn-filled" disabled={add.busy || name.trim().length < 2}>
+            {lt.addNew}
+          </button>
+        </form>
+        <FormError error={add.error} />
+        {items.loading ? (
+          <SkeletonRows rows={3} />
+        ) : !items.data?.length ? (
+          <p className="muted">{lt.refEmpty}</p>
+        ) : (
+          <ul className="plain-list">
+            {items.data.map((i) => (
+              <li key={i.id}>
+                <span>{i.name}</span>
+                <StatusBadge status={i.status} />
+                {i.status === 'ACTIVE' && (
+                  <span className="cell-actions">
+                    <button type="button" className="btn btn-text" onClick={() => setRenaming(i)}>
+                      {t.rename}
+                    </button>
+                    <button type="button" className="btn btn-text" onClick={() => setArchiving(i)}>
+                      {t.archive}
+                    </button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="dialog-actions">
+          <button type="button" className="btn btn-text" onClick={onClose}>
+            {t.close}
+          </button>
+        </div>
+        {renaming && <RenameDialog kind={kind} item={renaming} onClose={() => setRenaming(null)} onSaved={items.reload} />}
+        {archiving && (
+          <ConfirmWithReason
+            title={`${t.archive} ${archiving.name}?`}
+            body=""
+            confirmLabel={t.archive}
+            onClose={() => setArchiving(null)}
+            onConfirm={async (reason) => {
+              await command(`${kind}-archive`, { id: archiving.id, reason });
+              items.reload();
+              setArchiving(null);
+            }}
+          />
+        )}
+      </TabPanel>
     </Dialog>
   );
 }
@@ -467,7 +471,7 @@ function RenameDialog({ kind, item, onClose, onSaved }: { kind: RefKind; item: R
     onClose();
   });
   return (
-    <Dialog title={t.rename} onClose={onClose} narrow>
+    <Dialog title={t.rename} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <TextField label={lt.refName} value={name} onChange={setName} />
         <FormError error={error} />

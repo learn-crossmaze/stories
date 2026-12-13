@@ -68,7 +68,7 @@ export function PaymentGatewayDialog({ orgId, branch, onClose, onSaved }: { orgI
   const live = f.keyId.startsWith('rzp_live_');
 
   return (
-    <Dialog title={lt.pgTitle(branch.name)} onClose={onClose}>
+    <Dialog title={lt.pgTitle(branch.name)} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate className="form-grid">
         <p className="span-2 muted">{lt.pgIntro}</p>
         <label className="check span-2">
@@ -292,7 +292,7 @@ export function CollectOnlineDialog({
 
   const sentTo = req ? [req.sentTo.sms, req.sentTo.email].filter(Boolean).join(' and ') : '';
   return (
-    <Dialog title={`${lt.olTitle} · ${money(amountMinor)}`} onClose={onClose}>
+    <Dialog title={`${lt.olTitle} · ${money(amountMinor)}`} onClose={onClose} busy={!!busy}>
       {!req ? (
         <div className="collect-options">
           <button type="button" className="collect-option" disabled={!!busy || (!member.phone && !member.email)} onClick={() => void create('LINK')}>

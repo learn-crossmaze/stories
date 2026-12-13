@@ -46,7 +46,7 @@ function TemplateDialog({ orgId, draft, defaults, published, onClose, onSaved }:
     }, what);
   };
   return (
-    <Dialog title={f.templateId ? ht.tplEdit : ht.tplNew} onClose={onClose}>
+    <Dialog title={f.templateId ? ht.tplEdit : ht.tplNew} onClose={onClose} busy={busy !== null}>
       <form
         onSubmit={(ev) => {
           ev.preventDefault();

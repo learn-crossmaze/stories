@@ -15,7 +15,7 @@ import {
 } from 'firebase/firestore';
 
 import { call } from './api';
-import { AgeGroup, db, Page, page, withId } from './common';
+import { AgeGroup, db, fromServer, Page, page, withId } from './common';
 import type { DeliveryAddress } from './delivery';
 
 export interface Member {
@@ -121,7 +121,7 @@ export async function searchMembers(orgId: string, branchId: string, q: string):
     if (known) return known;
     const rows = getDocs(
       query(collection(db(), `orgs/${orgId}/members`), where('homeBranchId', '==', branchId), where('searchTokens', 'array-contains', word), limit(SEARCH_LIMIT)),
-    ).then((snap) => snap.docs.map((d) => withId<Member>(d)));
+    ).then((snap) => fromServer(snap).docs.map((d) => withId<Member>(d)));
     asked.set(word, rows);
     return rows;
   };
@@ -214,7 +214,7 @@ export async function indexMemberList(orgId: string, branchId: string): Promise<
 }
 
 export async function getMember(orgId: string, memberId: string): Promise<Member | null> {
-  const s = await getDoc(doc(db(), `orgs/${orgId}/members/${memberId}`));
+  const s = fromServer(await getDoc(doc(db(), `orgs/${orgId}/members/${memberId}`)));
   return s.exists() ? withId<Member>(s) : null;
 }
 

@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAuth } from '../auth/AuthContext';
 import { branchScope, type StoriesClaims } from '../auth/claims';
@@ -88,39 +88,56 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     writeStored(storageKey(uid), org.id);
   }, [org, orgId, uid]);
 
-  const setOrgId = (id: string) => {
-    setOrgIdState(id);
-    setBranchPick(null);
-    writeStored(storageKey(uid), id);
-  };
+  const setOrgId = useCallback(
+    (id: string) => {
+      setOrgIdState(id);
+      setBranchPick(null);
+      writeStored(storageKey(uid), id);
+    },
+    [uid],
+  );
 
   const branchList = mine ? branches.data!.rows : NO_BRANCHES;
-  const scope = org ? branchScope(claims, org.id) : [];
-  const myBranches = branchList.filter((b) => b.status === 'ACTIVE' && (scope === 'ALL' || scope.includes(b.id)));
+  // The scope as a plain value: branchScope gives a new list on every call.
+  const scopeKey = org ? JSON.stringify(branchScope(claims, org.id)) : '[]';
+  const myBranches = useMemo(() => {
+    const scope = JSON.parse(scopeKey) as string[] | 'ALL';
+    return branchList.filter((b) => b.status === 'ACTIVE' && (scope === 'ALL' || scope.includes(b.id)));
+  }, [branchList, scopeKey]);
   const branchKey = `stories.branch.${uid}.${org?.id ?? ''}`;
   const pickedId = branchPick ?? readStored(branchKey);
   const branch = myBranches.find((b) => b.id === pickedId) ?? myBranches[0] ?? null;
-  const setBranchId = (id: string) => {
-    setBranchPick(id);
-    writeStored(branchKey, id);
-  };
-  const value: Workspace = {
-    orgs: list,
-    orgsLoading: orgs.loading,
-    orgsError: orgs.error,
-    reloadOrgs: orgs.reload,
-    org,
-    setOrgId,
-    branches: branchList,
-    // True until the resolved organization's own branches are in (or their read failed): never false in between.
-    branchesLoading: org ? branches.loading || (!mine && !failed) : orgs.loading,
-    branchesError: failed,
-    reloadBranches: branches.reload,
-    branchName: (id) => (id === '*' ? '*' : (branchList.find((b) => b.id === id)?.name ?? id)),
-    myBranches,
-    branch,
-    setBranchId,
-  };
+  const setBranchId = useCallback(
+    (id: string) => {
+      setBranchPick(id);
+      writeStored(branchKey, id);
+    },
+    [branchKey],
+  );
+  const branchName = useCallback((id: string) => (id === '*' ? '*' : (branchList.find((b) => b.id === id)?.name ?? id)), [branchList]);
+  // One value for as long as nothing in it changes: every page and the menu read this context, and a new object on
+  // each render here would draw them all again.
+  const branchesLoading = org ? branches.loading || (!mine && !failed) : orgs.loading;
+  const value = useMemo<Workspace>(
+    () => ({
+      orgs: list,
+      orgsLoading: orgs.loading,
+      orgsError: orgs.error,
+      reloadOrgs: orgs.reload,
+      org,
+      setOrgId,
+      branches: branchList,
+      // True until the resolved organization's own branches are in (or their read failed): never false in between.
+      branchesLoading,
+      branchesError: failed,
+      reloadBranches: branches.reload,
+      branchName,
+      myBranches,
+      branch,
+      setBranchId,
+    }),
+    [list, orgs.loading, orgs.error, orgs.reload, org, setOrgId, branchList, branchesLoading, failed, branches.reload, branchName, myBranches, branch, setBranchId],
+  );
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }
 

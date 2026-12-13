@@ -10,14 +10,18 @@ import { reportError } from './reportError';
  * Accessible modal: labelled, Escape closes, focus moves in, stays in (Tab wraps) and returns on close.
  * Focus starts on the first control, or on the one marked `data-autofocus` (a scan field, say).
  * Forms get room for two columns; `narrow` suits a short confirmation or a single field.
+ * While `busy` (a save under way) neither Escape nor a click outside closes it: what was sent would carry on
+ * with nobody to see how it ended. Its own buttons are the caller's to hold back (DialogActions does).
  */
-export function Dialog({ title, onClose, children, narrow }: { title: string; onClose: () => void; children: ReactNode; narrow?: boolean }) {
+export function Dialog({ title, onClose, children, narrow, busy }: { title: string; onClose: () => void; children: ReactNode; narrow?: boolean; busy?: boolean }) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
   // The latest onClose, so the effect below runs once: callers pass a new function on every render, and
   // re-running it would send focus back to the first control while someone is typing or scanning.
   const close = useRef(onClose);
   close.current = onClose;
+  const saving = useRef(busy);
+  saving.current = busy;
   // Read while rendering, before a field inside can focus itself: this is where focus returns on close.
   const [previous] = useState(() => document.activeElement as HTMLElement | null);
   useEffect(() => {
@@ -29,7 +33,7 @@ export function Dialog({ title, onClose, children, narrow }: { title: string; on
     const back = usable(previous) ? previous : usable(active) && !box?.contains(active) ? active : null;
     (box?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)') ?? box?.querySelector<HTMLElement>('input, select, textarea, button'))?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close.current();
+      if (e.key === 'Escape' && !saving.current) close.current();
       // Keep Tab inside the dialog while it is open.
       if (e.key !== 'Tab' || !ref.current) return;
       const items = [...ref.current.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
@@ -53,13 +57,26 @@ export function Dialog({ title, onClose, children, narrow }: { title: string; on
     };
   }, [previous]);
   return (
-    <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={narrow ? 'dialog dialog-narrow' : 'dialog'} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref}>
+    <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+      <div className={narrow ? 'dialog dialog-narrow' : 'dialog'} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={busy || undefined} ref={ref}>
         <h2 id={titleId}>{title}</h2>
         {children}
       </div>
     </div>
   );
+}
+
+/**
+ * For a form that is a component of its own inside a Dialog: tells the dialog (`onBusyChange`) while the form is
+ * saving, so that the dialog can hold Escape and a click outside (its `busy`).
+ */
+export function useBusyReport(busy: boolean, onBusyChange?: (busy: boolean) => void) {
+  const report = useRef(onBusyChange);
+  report.current = onBusyChange;
+  useEffect(() => {
+    report.current?.(busy);
+  }, [busy]);
+  useEffect(() => () => report.current?.(false), []);
 }
 
 /** A failure the user should see; anything that isn't the server's answer is also reported. */

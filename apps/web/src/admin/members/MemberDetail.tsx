@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -13,7 +13,7 @@ import { paths } from '../../paths';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, SkeletonRows, StatusBadge } from '../../shared/ui';
 import { ConfirmWithReason, Dialog } from '../components/Dialog';
-import { Notice, Tabs } from '../components/kit';
+import { Notice, TabPanel, Tabs } from '../components/kit';
 import { lt } from '../../strings/library';
 import { IdCardPanel } from '../../shared/IdCard';
 import { useWorkspace } from '../Workspace';
@@ -40,6 +40,7 @@ export function MemberDetailPage() {
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [tab, setTab] = useState<'overview' | 'history' | 'audit'>('overview');
+  const tabsId = useId();
   // Bumped after every change: the sections re-read their data in the background.
   const [reloadKey, setReloadKey] = useState(0);
   // Arriving from "Register member": the plan chooser opens by itself, once, for that member only
@@ -142,6 +143,8 @@ export function MemberDetailPage() {
       {member.error && <Notice tone="error">{member.error}</Notice>}
 
       <Tabs
+
+        idBase={tabsId}
         value={tab}
         onChange={setTab}
         tabs={[
@@ -150,104 +153,106 @@ export function MemberDetailPage() {
           ...(perm('audit.view') ? [{ value: 'audit' as const, label: lt.tabAudit }] : []),
         ]}
       />
+<TabPanel idBase={tabsId} value={tab}>
 
-      {tab === 'overview' && (
-        <>
-          <div className="panels">
-            <SubscriptionCard
+        {tab === 'overview' && (
+          <>
+            <div className="panels">
+              <SubscriptionCard
+                orgId={orgId}
+                m={m}
+                subs={subs}
+                perm={perm}
+                canCollectOnline={!!branches.find((x) => x.id === b)?.payments?.razorpay?.enabled}
+                onChanged={refresh}
+                onNotice={setNotice}
+                autoOpen={autoSubscribeFor === m.id}
+                onAutoOpened={() => setAutoSubscribeFor(null)}
+              />
+              {perm('deposits.view') && <DepositCard orgId={orgId} memberId={m.id} scope={scope} perm={perm} reloadKey={reloadKey} onChanged={refresh} />}
+            </div>
+            <CurrentLoans orgId={orgId} memberId={m.id} scope={scope} reloadKey={reloadKey} onChanged={refresh} />
+            <MemberReservations
               orgId={orgId}
-              m={m}
-              subs={subs}
-              perm={perm}
-              canCollectOnline={!!branches.find((x) => x.id === b)?.payments?.razorpay?.enabled}
+              member={m}
+              branchId={b}
+              scope={scope}
+              canPlace={perm('reservations.manage') && !!current}
+              reloadKey={reloadKey}
               onChanged={refresh}
               onNotice={setNotice}
-              autoOpen={autoSubscribeFor === m.id}
-              onAutoOpened={() => setAutoSubscribeFor(null)}
             />
-            {perm('deposits.view') && <DepositCard orgId={orgId} memberId={m.id} scope={scope} perm={perm} reloadKey={reloadKey} onChanged={refresh} />}
-          </div>
-          <CurrentLoans orgId={orgId} memberId={m.id} scope={scope} reloadKey={reloadKey} onChanged={refresh} />
-          <MemberReservations
-            orgId={orgId}
-            member={m}
-            branchId={b}
-            scope={scope}
-            canPlace={perm('reservations.manage') && !!current}
-            reloadKey={reloadKey}
-            onChanged={refresh}
-            onNotice={setNotice}
-          />
-        </>
-      )}
+          </>
+        )}
 
-      {tab === 'history' && (
-        <>
-          <section className="section">
-            <h2>{lt.subscriptionHistory}</h2>
-            <SubscriptionHistory subs={allSubs} loading={subs.loading} error={subs.data ? null : subs.error} onRetry={subs.reload} />
-          </section>
-          {perm('payments.view') && (
+        {tab === 'history' && (
+          <>
             <section className="section">
-              <h2>{lt.paymentHistory}</h2>
-              <PaymentHistory
-                orgId={orgId}
-                memberId={m.id}
-                memberName={m.fullName}
-                scope={scope}
-                reloadKey={reloadKey}
-                canRefund={perm('payments.refund')}
-                onChanged={() => setReloadKey((k) => k + 1)}
-              />
+              <h2>{lt.subscriptionHistory}</h2>
+              <SubscriptionHistory subs={allSubs} loading={subs.loading} error={subs.data ? null : subs.error} onRetry={subs.reload} />
             </section>
-          )}
+            {perm('payments.view') && (
+              <section className="section">
+                <h2>{lt.paymentHistory}</h2>
+                <PaymentHistory
+                  orgId={orgId}
+                  memberId={m.id}
+                  memberName={m.fullName}
+                  scope={scope}
+                  reloadKey={reloadKey}
+                  canRefund={perm('payments.refund')}
+                  onChanged={() => setReloadKey((k) => k + 1)}
+                />
+              </section>
+            )}
+            <section className="section">
+              <h2>{lt.loanHistory}</h2>
+              <PastLoans orgId={orgId} memberId={m.id} scope={scope} reloadKey={reloadKey} />
+            </section>
+          </>
+        )}
+
+        {tab === 'audit' && perm('audit.view') && (
           <section className="section">
-            <h2>{lt.loanHistory}</h2>
-            <PastLoans orgId={orgId} memberId={m.id} scope={scope} reloadKey={reloadKey} />
+            <MemberAudit orgId={orgId} memberId={m.id} scope={scope} branchName={branchName} reloadKey={reloadKey} />
           </section>
-        </>
-      )}
+        )}
 
-      {tab === 'audit' && perm('audit.view') && (
-        <section className="section">
-          <MemberAudit orgId={orgId} memberId={m.id} scope={scope} branchName={branchName} reloadKey={reloadKey} />
-        </section>
-      )}
-
-      {dialog === 'idCard' && (
-        <Dialog title={t.idCardTitle} onClose={() => setDialog(null)} narrow>
-          <IdCardPanel
-            info={{
-              orgName: org?.name ?? '',
-              branchName: branchName(m.homeBranchId),
-              branchPhone: branches.find((x) => x.id === m.homeBranchId)?.contact.phone ?? null,
-              fullName: m.fullName,
-              code: m.code,
-              validUntil: current ? (toDate(current.endAt)?.toISOString() ?? null) : null,
-              guardianName: m.guardian?.name ?? null,
+        {dialog === 'idCard' && (
+          <Dialog title={t.idCardTitle} onClose={() => setDialog(null)} narrow>
+            <IdCardPanel
+              info={{
+                orgName: org?.name ?? '',
+                branchName: branchName(m.homeBranchId),
+                branchPhone: branches.find((x) => x.id === m.homeBranchId)?.contact.phone ?? null,
+                fullName: m.fullName,
+                code: m.code,
+                validUntil: current ? (toDate(current.endAt)?.toISOString() ?? null) : null,
+                guardianName: m.guardian?.name ?? null,
+              }}
+            />
+          </Dialog>
+        )}
+        {dialog === 'edit' && <MemberDialog orgId={orgId} branchId={b} member={m} onClose={() => setDialog(null)} onSaved={() => member.reload()} />}
+        {(dialog === 'suspend' || dialog === 'reactivate' || dialog === 'close') && (
+          <ConfirmWithReason
+            title={lt.statusTitle(dialog === 'suspend' ? lt.suspend : dialog === 'reactivate' ? lt.reactivate : lt.closeMembership)}
+            body=""
+            confirmLabel={dialog === 'suspend' ? lt.suspend : dialog === 'reactivate' ? lt.reactivate : lt.closeMembership}
+            onClose={() => setDialog(null)}
+            onConfirm={async (reason) => {
+              await command('members-setStatus', {
+                orgId,
+                memberId: m.id,
+                status: dialog === 'suspend' ? 'SUSPENDED' : dialog === 'reactivate' ? 'ACTIVE' : 'CLOSED',
+                reason,
+              });
+              member.reload();
+              setDialog(null);
             }}
           />
-        </Dialog>
-      )}
-      {dialog === 'edit' && <MemberDialog orgId={orgId} branchId={b} member={m} onClose={() => setDialog(null)} onSaved={() => member.reload()} />}
-      {(dialog === 'suspend' || dialog === 'reactivate' || dialog === 'close') && (
-        <ConfirmWithReason
-          title={lt.statusTitle(dialog === 'suspend' ? lt.suspend : dialog === 'reactivate' ? lt.reactivate : lt.closeMembership)}
-          body=""
-          confirmLabel={dialog === 'suspend' ? lt.suspend : dialog === 'reactivate' ? lt.reactivate : lt.closeMembership}
-          onClose={() => setDialog(null)}
-          onConfirm={async (reason) => {
-            await command('members-setStatus', {
-              orgId,
-              memberId: m.id,
-              status: dialog === 'suspend' ? 'SUSPENDED' : dialog === 'reactivate' ? 'ACTIVE' : 'CLOSED',
-              reason,
-            });
-            member.reload();
-            setDialog(null);
-          }}
-        />
-      )}
+        )}
+</TabPanel>
     </>
   );
 }

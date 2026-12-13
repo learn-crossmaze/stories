@@ -1,5 +1,5 @@
 // Payments & refunds (Operations → Members): payments received at the branch, refunds through Razorpay or at the counter.
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -14,7 +14,7 @@ import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { lt } from '../../strings/library';
 import { Dialog, DialogActions, FormError, SelectField, TextField } from '../components/Dialog';
-import { NeedBranch, Notice, Tabs } from '../components/kit';
+import { NeedBranch, Notice, TabPanel, Tabs } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 
 /** "UPI", "Razorpay link"… */
@@ -75,7 +75,7 @@ export function RefundDialog({ orgId, payment, memberName, onClose, onDone }: { 
   };
 
   return (
-    <Dialog title={lt.refundTitle} onClose={onClose}>
+    <Dialog title={lt.refundTitle} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <dl className="facts">
           <dt>{lt.memberCol}</dt>
@@ -138,6 +138,7 @@ function BranchPayments({ orgId, branchId }: { orgId: string; branchId: string }
   const { claims } = useAuth();
   const canRefund = can(claims, 'payments.refund', orgId, branchId);
   const [view, setView] = useState<PaymentView>('RECEIVED');
+  const tabsId = useId();
   const list = useAsync(() => branchPayments(orgId, branchId, view), [orgId, branchId, view]);
   const attention = useAsync(() => branchPayments(orgId, branchId, 'ATTENTION'), [orgId, branchId]);
   const [refunding, setRefunding] = useState<Payment | null>(null);
@@ -168,6 +169,7 @@ function BranchPayments({ orgId, branchId }: { orgId: string; branchId: string }
   return (
     <>
       <Tabs
+        idBase={tabsId}
         value={view}
         onChange={(v) => {
           setView(v);
@@ -179,131 +181,133 @@ function BranchPayments({ orgId, branchId }: { orgId: string; branchId: string }
           { value: 'REFUNDS', label: lt.paymentsRefunds },
         ]}
       />
-      {notice && <Notice tone="ok">{notice}</Notice>}
-      <FormError error={error} />
-      {view === 'ATTENTION' && <p className="muted small">{lt.paymentsAttentionHint}</p>}
-      {list.loading ? (
-        <SkeletonRows rows={5} />
-      ) : list.error ? (
-        <ErrorState message={list.error} onRetry={list.reload} />
-      ) : !rows.length ? (
-        <EmptyState icon="payments" title={view === 'REFUNDS' ? lt.refundsEmpty : view === 'ATTENTION' ? lt.attentionEmpty : lt.paymentsEmpty} message="" />
-      ) : view === 'REFUNDS' ? (
-        <TableWrap>
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">{lt.date}</th>
-                <th scope="col">{lt.memberCol}</th>
-                <th scope="col">{lt.amountCol}</th>
-                <th scope="col">{lt.method}</th>
-                <th scope="col">{lt.status}</th>
-                <th scope="col">{lt.refundReason}</th>
-                <th scope="col">
-                  <span className="sr-only">{lt.actionsCol}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((p) => (
-                <tr key={p.id}>
-                  <td className="nowrap">{when(p.at)}</td>
-                  <td>
-                    <Link to={paths.adminMember(p.memberId)}>{p.memberName ?? p.memberCode}</Link>
-                    <div className="muted small mono">{p.memberCode}</div>
-                  </td>
-                  <td className="nowrap">
-                    {money(p.amountMinor)}
-                    {(p.depositMinor ?? 0) > 0 && <div className="muted small">{lt.refundInclDeposit(money(p.depositMinor ?? 0))}</div>}
-                  </td>
-                  <td>
-                    {methodLabel(p.method)}
-                    {p.reference && <div className="muted small mono">{p.reference}</div>}
-                  </td>
-                  <td>
-                    <RefundBadge status={p.status} />
-                    {(p.failure || p.note) && <div className="muted small">{p.failure || p.note}</div>}
-                  </td>
-                  <td>
-                    {p.reason}
-                    {p.recordedByEmail && <div className="muted small">{p.recordedByEmail}</div>}
-                  </td>
-                  <td className="cell-actions">
-                    {p.method === 'RAZORPAY' && ['PROCESSING', 'PENDING'].includes(p.status) && (
-                      <button type="button" className="btn btn-text" disabled={checking === p.id} onClick={() => void check(p)}>
-                        {checking === p.id ? t.loading : lt.refundCheck}
-                      </button>
-                    )}
-                  </td>
+      <TabPanel idBase={tabsId} value={view}>
+        {notice && <Notice tone="ok">{notice}</Notice>}
+        <FormError error={error} />
+        {view === 'ATTENTION' && <p className="muted small">{lt.paymentsAttentionHint}</p>}
+        {list.loading ? (
+          <SkeletonRows rows={5} />
+        ) : list.error ? (
+          <ErrorState message={list.error} onRetry={list.reload} />
+        ) : !rows.length ? (
+          <EmptyState icon="payments" title={view === 'REFUNDS' ? lt.refundsEmpty : view === 'ATTENTION' ? lt.attentionEmpty : lt.paymentsEmpty} message="" />
+        ) : view === 'REFUNDS' ? (
+          <TableWrap>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">{lt.date}</th>
+                  <th scope="col">{lt.memberCol}</th>
+                  <th scope="col">{lt.amountCol}</th>
+                  <th scope="col">{lt.method}</th>
+                  <th scope="col">{lt.status}</th>
+                  <th scope="col">{lt.refundReason}</th>
+                  <th scope="col">
+                    <span className="sr-only">{lt.actionsCol}</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableWrap>
-      ) : (
-        <TableWrap>
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">{lt.date}</th>
-                <th scope="col">{lt.memberCol}</th>
-                <th scope="col">{lt.paidFor}</th>
-                <th scope="col">{lt.method}</th>
-                <th scope="col">{lt.amountCol}</th>
-                <th scope="col">
-                  <span className="sr-only">{lt.actionsCol}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((p) => {
-                const left = refundable(p);
-                const refunded = p.refundedMinor ?? 0;
-                return (
+              </thead>
+              <tbody>
+                {rows.map((p) => (
                   <tr key={p.id}>
                     <td className="nowrap">{when(p.at)}</td>
                     <td>
-                      <Link to={paths.adminMember(p.memberId)} className="mono">
-                        {p.memberCode}
-                      </Link>
+                      <Link to={paths.adminMember(p.memberId)}>{p.memberName ?? p.memberCode}</Link>
+                      <div className="muted small mono">{p.memberCode}</div>
                     </td>
-                    <td>
-                      {p.lines.map((l) => label(l.type)).join(' + ')}
-                      {p.status === 'NEEDS_ATTENTION' && <div className="muted small">{p.note}</div>}
+                    <td className="nowrap">
+                      {money(p.amountMinor)}
+                      {(p.depositMinor ?? 0) > 0 && <div className="muted small">{lt.refundInclDeposit(money(p.depositMinor ?? 0))}</div>}
                     </td>
                     <td>
                       {methodLabel(p.method)}
                       {p.reference && <div className="muted small mono">{p.reference}</div>}
                     </td>
-                    <td className="nowrap">
-                      {money(p.amountMinor)}
-                      {refunded > 0 && <div className="muted small">{left > 0 ? lt.refundedPart(money(refunded)) : lt.refundedAll}</div>}
+                    <td>
+                      <RefundBadge status={p.status} />
+                      {(p.failure || p.note) && <div className="muted small">{p.failure || p.note}</div>}
+                    </td>
+                    <td>
+                      {p.reason}
+                      {p.recordedByEmail && <div className="muted small">{p.recordedByEmail}</div>}
                     </td>
                     <td className="cell-actions">
-                      {canRefund && left > 0 && (
-                        <button type="button" className="btn btn-outlined" onClick={() => setRefunding(p)}>
-                          {lt.refundAction}
+                      {p.method === 'RAZORPAY' && ['PROCESSING', 'PENDING'].includes(p.status) && (
+                        <button type="button" className="btn btn-text" disabled={checking === p.id} onClick={() => void check(p)}>
+                          {checking === p.id ? t.loading : lt.refundCheck}
                         </button>
                       )}
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </TableWrap>
-      )}
-      {refunding && (
-        <RefundDialog
-          orgId={orgId}
-          payment={refunding}
-          onClose={() => setRefunding(null)}
-          onDone={(msg) => {
-            setNotice(msg);
-            reload();
-          }}
-        />
-      )}
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        ) : (
+          <TableWrap>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">{lt.date}</th>
+                  <th scope="col">{lt.memberCol}</th>
+                  <th scope="col">{lt.paidFor}</th>
+                  <th scope="col">{lt.method}</th>
+                  <th scope="col">{lt.amountCol}</th>
+                  <th scope="col">
+                    <span className="sr-only">{lt.actionsCol}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((p) => {
+                  const left = refundable(p);
+                  const refunded = p.refundedMinor ?? 0;
+                  return (
+                    <tr key={p.id}>
+                      <td className="nowrap">{when(p.at)}</td>
+                      <td>
+                        <Link to={paths.adminMember(p.memberId)} className="mono">
+                          {p.memberCode}
+                        </Link>
+                      </td>
+                      <td>
+                        {p.lines.map((l) => label(l.type)).join(' + ')}
+                        {p.status === 'NEEDS_ATTENTION' && <div className="muted small">{p.note}</div>}
+                      </td>
+                      <td>
+                        {methodLabel(p.method)}
+                        {p.reference && <div className="muted small mono">{p.reference}</div>}
+                      </td>
+                      <td className="nowrap">
+                        {money(p.amountMinor)}
+                        {refunded > 0 && <div className="muted small">{left > 0 ? lt.refundedPart(money(refunded)) : lt.refundedAll}</div>}
+                      </td>
+                      <td className="cell-actions">
+                        {canRefund && left > 0 && (
+                          <button type="button" className="btn btn-outlined" onClick={() => setRefunding(p)}>
+                            {lt.refundAction}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </TableWrap>
+        )}
+        {refunding && (
+          <RefundDialog
+            orgId={orgId}
+            payment={refunding}
+            onClose={() => setRefunding(null)}
+            onDone={(msg) => {
+              setNotice(msg);
+              reload();
+            }}
+          />
+        )}
+      </TabPanel>
     </>
   );
 }

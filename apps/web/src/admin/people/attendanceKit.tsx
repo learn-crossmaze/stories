@@ -93,7 +93,7 @@ export function AdjustDialog({
     onClose();
   });
   return (
-    <Dialog title={ht.adjustTitle(employee.fullName, date)} onClose={onClose} narrow>
+    <Dialog title={ht.adjustTitle(employee.fullName, date)} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <p className="muted small">{ht.adjustHint}</p>
         <div className="form-grid">
@@ -200,7 +200,7 @@ export function AdjustManyDialog({
     if (!Object.keys(failed).length) onClose();
   });
   return (
-    <Dialog title={ht.adjustManyTitle(people.length, date)} onClose={onClose}>
+    <Dialog title={ht.adjustManyTitle(people.length, date)} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <p className="muted small">{ht.adjustManyHint}</p>
         <ul className="plain-list">
@@ -247,7 +247,7 @@ export function ShiftDialog({ orgId, employee, shifts, onClose, onDone }: { orgI
     onClose();
   });
   return (
-    <Dialog title={ht.setShiftTitle(employee.fullName)} onClose={onClose} narrow>
+    <Dialog title={ht.setShiftTitle(employee.fullName)} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <SelectField
           label={ht.setShift}
@@ -300,7 +300,7 @@ export function CorrectionRequestDialog({ orgId, defaultDate, onClose, onDone }:
     onClose();
   });
   return (
-    <Dialog title={ht.correctionTitle} onClose={onClose} narrow>
+    <Dialog title={ht.correctionTitle} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <TextField label={ht.correctionDate} type="date" value={date} onChange={setDate} error={touched ? errors.date : undefined} />
         <div className="form-grid">

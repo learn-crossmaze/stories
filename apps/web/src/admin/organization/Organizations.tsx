@@ -22,7 +22,7 @@ function OrgDialog({ org, onClose, onSaved }: { org?: Org; onClose: () => void; 
     onClose();
   });
   return (
-    <Dialog title={org ? org.name : t.orgNew} onClose={onClose}>
+    <Dialog title={org ? org.name : t.orgNew} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <TextField label={t.orgName} value={name} onChange={setName} error={touched ? nameError : undefined} />
         <SelectField

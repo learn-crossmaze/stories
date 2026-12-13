@@ -179,6 +179,33 @@ describe('Members page', () => {
     expect(world.searches.filter((q) => q === 'zoya')).toHaveLength(1);
     expect(router.state.location.pathname).toBe(paths.adminMembers);
   });
+
+  it('keeps the search and the filters in the address, so Back from a member finds the list as it was left', async () => {
+    const user = userEvent.setup();
+    world.members = [...(world.members as Member[]), { ...member('m4', 'Asha Sharma', 'CEN-M000200'), status: 'SUSPENDED' }];
+    const router = open();
+    const box = await screen.findByRole('searchbox', { name: lt.searchMembers });
+    await user.type(box, 'sharma');
+    await user.selectOptions(screen.getByRole('combobox', { name: lt.status }), 'SUSPENDED');
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${lt.subNone}`) }));
+    await waitFor(() => expect(router.state.location.search).toContain('q=sharma'));
+    const search = new URLSearchParams(router.state.location.search);
+    expect(Object.fromEntries(search)).toEqual({ q: 'sharma', status: 'SUSPENDED', renewal: 'NONE' });
+    await user.click(await screen.findByRole('link', { name: 'Asha Sharma' }));
+    expect(await screen.findByRole('heading', { name: 'Opened m4' })).toBeInTheDocument();
+
+    await router.navigate(-1);
+    expect(await screen.findByRole('searchbox', { name: lt.searchMembers })).toHaveValue('sharma');
+    expect(screen.getByRole('combobox', { name: lt.status })).toHaveValue('SUSPENDED');
+    expect(screen.getByRole('button', { name: new RegExp(`^${lt.subNone}`) })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('link', { name: 'Asha Sharma' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Priya Sharma' })).toBeNull();
+
+    // Clearing empties the address too.
+    await user.click(screen.getByRole('button', { name: lt.clearFilters }));
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    expect(await screen.findByRole('link', { name: 'Zoya Khan' })).toBeInTheDocument();
+  });
 });
 
 describe('after registering a member', () => {

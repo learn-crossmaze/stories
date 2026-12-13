@@ -2,6 +2,7 @@
 import { collection, getDocs, limit, orderBy, query, type QueryConstraint, where } from 'firebase/firestore';
 
 import { command } from './api';
+import { scoped } from './common';
 import { openFile } from './files';
 import type { EmploymentType } from './hr';
 import { services } from './services';
@@ -90,7 +91,7 @@ export async function listEmployeeOffers(orgId: string, employeeId: string, bran
 
 /** Recent letters across the caller's branches ('ALL' for org-wide staff), newest first. */
 export async function listOffers(orgId: string, scope: string[] | 'ALL'): Promise<OfferLetter[]> {
-  const filters: QueryConstraint[] = scope === 'ALL' ? [] : [where('branchId', 'in', scope.slice(0, 30))];
+  const filters: QueryConstraint[] = scoped('branchId', scope);
   const snap = await getDocs(query(col(orgId), ...filters, orderBy('releasedAt', 'desc'), limit(200)));
   return snap.docs.map(asOffer);
 }

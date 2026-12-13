@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-import { DialogActions, FormError, useSubmit } from './Dialog';
+import { DialogActions, FormError, useBusyReport, useSubmit } from './Dialog';
 import { SelectField, TextArea, TextField } from './fields';
 import type { DeliveryAddress, DeliveryKind, RequestInput } from '../data/delivery';
 import { istDate } from '../data/delivery';
@@ -50,6 +50,7 @@ export function DeliveryRequestForm({
   submitLabel,
   onSubmit,
   onCancel,
+  onBusyChange,
 }: {
   branchId: string;
   memberId: string;
@@ -57,6 +58,8 @@ export function DeliveryRequestForm({
   submitLabel: string;
   onSubmit: (r: RequestInput) => Promise<void>;
   onCancel: () => void;
+  /** Told while the request is being sent (for the dialog around the form, see useBusyReport). */
+  onBusyChange?: (busy: boolean) => void;
 }) {
   // A pickup with nothing to collect is refused, so it starts with every book out ticked (staff untick what stays).
   const everyLoan = () => choices.loans.slice(0, MAX_COLLECT).map((l) => l.id);
@@ -105,6 +108,7 @@ export function DeliveryRequestForm({
       collectLoanIds: collects ? collect : [],
     });
   });
+  useBusyReport(busy, onBusyChange);
   return (
     <form onSubmit={submit} noValidate>
       <SelectField label={dt.kindLabel} value={kind} onChange={setKind} options={(['DELIVER', 'PICKUP', 'EXCHANGE'] as const).map((k) => ({ value: k, label: dt.kind[k] }))} />

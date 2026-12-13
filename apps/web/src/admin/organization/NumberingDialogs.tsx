@@ -66,7 +66,7 @@ export function HeadOfficeNumberingDialog({ org, onClose, onSaved }: { org: Org;
     onClose();
   });
   return (
-    <Dialog title={lt.hoNumberingTitle} onClose={onClose}>
+    <Dialog title={lt.hoNumberingTitle} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate className="form-grid">
         <p className="span-2 muted">{lt.hoNumberingIntro}</p>
         <TextField label={lt.hoCode} hint={lt.hoCodeHint} value={code} onChange={setCode} error={touched ? codeError : undefined} />
@@ -97,7 +97,7 @@ export function BranchNumberingDialog({ orgId, branch, onClose, onSaved }: { org
     onClose();
   });
   return (
-    <Dialog title={lt.numberingTitle(branch.name)} onClose={onClose}>
+    <Dialog title={lt.numberingTitle(branch.name)} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate className="form-grid">
         <p className="span-2 muted">{lt.numberingIntro}</p>
         {BRANCH_KINDS.map((k) => (
@@ -126,7 +126,7 @@ export function BookNumberingDialog({ current, onClose, onSaved }: { current: st
     onClose();
   });
   return (
-    <Dialog title={lt.numberingBookTitle} onClose={onClose}>
+    <Dialog title={lt.numberingBookTitle} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <p className="muted">{lt.numberingBookIntro}</p>
         <PatternInput kind="book" value={value} onChange={setValue} touched={touched} />

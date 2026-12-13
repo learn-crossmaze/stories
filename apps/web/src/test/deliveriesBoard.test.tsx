@@ -28,9 +28,9 @@ vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: true, o: {} } }) }));
 vi.mock('../admin/Workspace', () => ({ useWorkspace: () => ({ org: { id: 'o1' }, branch: { id: 'b1', name: 'Central' }, branchesLoading: false }) }));
 const memberLoans = vi.fn(async () => [] as unknown[]);
-const memberReservations = vi.fn(async () => [] as unknown[]);
+const memberHolds = vi.fn(async () => [] as unknown[]);
 let people: Member[] = [];
-vi.mock('../data/circulation', () => ({ memberLoans: () => memberLoans(), memberReservations: () => memberReservations() }));
+vi.mock('../data/circulation', () => ({ memberLoans: () => memberLoans(), memberHolds: () => memberHolds() }));
 vi.mock('../data/members', () => ({ searchMembers: async () => people }));
 
 const { DeliveriesPage } = await import('../admin/circulation/Deliveries');
@@ -91,7 +91,7 @@ beforeEach(() => {
   closed = [];
   people = [];
   memberLoans.mockClear();
-  memberReservations.mockClear();
+  memberHolds.mockClear();
   localStorage.clear();
 });
 
@@ -390,7 +390,7 @@ describe('booking a visit', () => {
     await user.type(dialog().getByLabelText(lt.findMember), 'M1{Enter}');
     expect(await dialog().findByText(dt.alreadyBooked('Asha Rao', dt.kind.PICKUP, '13 Nov 2026'), { exact: false })).toBeInTheDocument();
     expect(memberLoans).not.toHaveBeenCalled();
-    expect(memberReservations).not.toHaveBeenCalled();
+    expect(memberHolds).not.toHaveBeenCalled();
 
     people = [member('m2', 'Dev Menon', { deliveryAddress: { ...home, line1: '7 New Road', landmark: 'Blue gate', postalCode: '560045', geo: { lat: 12.9, lng: 77.6 } } })];
     await user.click(dialog().getByRole('button', { name: dt.chooseAnother }));
@@ -403,6 +403,6 @@ describe('booking a visit', () => {
     // The branch's PIN codes are checked as the form opens.
     expect(dialog().getByLabelText(dt.address.postalCode)).toHaveAccessibleDescription(dt.address.pinOutside('560045'));
     expect(memberLoans).toHaveBeenCalledTimes(1);
-    expect(memberReservations).toHaveBeenCalledTimes(1);
+    expect(memberHolds).toHaveBeenCalledTimes(1);
   });
 });

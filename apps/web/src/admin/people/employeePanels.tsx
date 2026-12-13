@@ -318,7 +318,7 @@ export function AccessPanel({ org, employee, onChanged }: { org: Org; employee: 
         </>
       )}
       {linking && (
-        <Dialog title={ht.linkAccount} onClose={() => setLinking(false)} narrow>
+        <Dialog title={ht.linkAccount} onClose={() => setLinking(false)} narrow busy={link.busy}>
           <form onSubmit={link.submit} noValidate>
             <TextField label={ht.linkEmail} type="email" value={email} onChange={setEmail} hint={ht.linkHint} />
             <FormError error={link.error} />

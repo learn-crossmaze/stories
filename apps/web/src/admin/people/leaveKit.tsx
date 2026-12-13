@@ -84,7 +84,7 @@ export function ApplyLeaveDialog({
   const e = (k: keyof typeof errors) => (touched ? errors[k] : undefined);
   const left = type && !type.unlimited && balance?.year === from.slice(0, 4) ? available(balance.types[type.id]) : null;
   return (
-    <Dialog title={employee ? ht.applyLeaveFor(employee.fullName) : ht.applyLeave} onClose={onClose} narrow>
+    <Dialog title={employee ? ht.applyLeaveFor(employee.fullName) : ht.applyLeave} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <SelectField
           label={ht.leaveType}
@@ -147,7 +147,7 @@ export function CancelLeaveDialog({ orgId, request, own, onClose, onDone }: { or
     onClose();
   });
   return (
-    <Dialog title={ht.cancelLeaveTitle} onClose={onClose} narrow>
+    <Dialog title={ht.cancelLeaveTitle} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <p>
           {request.typeName} · {ht.leaveDates(request.from, request.to)} · {daysLabel(request.days)}
@@ -293,7 +293,7 @@ export function AdjustBalanceDialog({ orgId, employee, types, year, onClose, onD
     onClose();
   });
   return (
-    <Dialog title={ht.adjustBalanceTitle(employee.fullName)} onClose={onClose} narrow>
+    <Dialog title={ht.adjustBalanceTitle(employee.fullName)} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <p className="muted small">{ht.adjustDaysHint}</p>
         <div className="form-grid">

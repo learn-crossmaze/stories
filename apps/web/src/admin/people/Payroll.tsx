@@ -277,7 +277,7 @@ function ApproveDialog({ orgId, month, branchId, employees, net, onClose, onDone
     onClose();
   });
   return (
-    <Dialog title={ht.approveRunTitle(monthName(month))} onClose={onClose} narrow>
+    <Dialog title={ht.approveRunTitle(monthName(month))} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <p>{ht.approveRunBody(employees, rupees(net))}</p>
         <FormError error={error} />

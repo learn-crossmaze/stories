@@ -3,7 +3,7 @@ import { collection, doc, getDoc, getDocs, limit, query, type QueryConstraint, w
 
 import { call, command } from './api';
 import { downloadFile } from './files';
-import { db, toDate } from './common';
+import { db, scoped, toDate } from './common';
 
 export interface Component {
   code: string;
@@ -100,7 +100,7 @@ export interface Payslip {
   published: boolean;
 }
 
-const branchFilter = (scope: string[] | 'ALL'): QueryConstraint[] => (scope === 'ALL' ? [] : [where('branchId', 'in', scope.slice(0, 30))]);
+const branchFilter = (scope: string[] | 'ALL'): QueryConstraint[] => scoped('branchId', scope);
 export const runId = (month: string, branchId: string | null) => `${month}_${branchId ?? 'HO'}`;
 
 export async function listSettings(orgId: string): Promise<StatutorySettings[]> {

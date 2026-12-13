@@ -78,7 +78,7 @@ export function RolesDialog({
   });
 
   return (
-    <Dialog title={title ?? (member ? t.staffEditRoles : t.staffAdd)} onClose={onClose}>
+    <Dialog title={title ?? (member ? t.staffEditRoles : t.staffAdd)} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         {intro && <p className="muted">{intro}</p>}
         <TextField label={t.staffEmail} type="email" value={email} onChange={setEmail} hint={member ? undefined : t.staffEmailHint} error={touched ? errors.email : undefined} disabled={!!member || !!presetEmail} />
@@ -148,7 +148,8 @@ export function StaffPage() {
   const staff = useAsync(() => (org ? listStaff(org.id, scope) : Promise.resolve([])), [org?.id, JSON.stringify(scope)]);
   // People are added and managed from their employee record; this page reviews who can sign in.
   const records = useAsync(
-    async () => (org && can(claims, 'employees.view', org.id) ? new Map((await listEmployees(org.id, scope).catch(() => [])).filter((e) => e.uid).map((e) => [e.uid!, e.id])) : new Map<string, string>()),
+    // A failed read is said (below the heading), not passed off as nobody having a record.
+    async () => (org && can(claims, 'employees.view', org.id) ? new Map((await listEmployees(org.id, scope)).filter((e) => e.uid).map((e) => [e.uid!, e.id])) : new Map<string, string>()),
     [org?.id, JSON.stringify(scope)],
   );
   const [editing, setEditing] = useState<StaffMembership | null>(null);
@@ -167,6 +168,14 @@ export function StaffPage() {
           )}
         </p>
       </header>
+      {records.error && (
+        <p className="notice notice-warn" role="status">
+          {t.staffRecordsFailed}{' '}
+          <button type="button" className="btn btn-text" onClick={records.reload}>
+            {t.retry}
+          </button>
+        </p>
+      )}
       {staff.loading ? (
         <SkeletonRows />
       ) : staff.error ? (

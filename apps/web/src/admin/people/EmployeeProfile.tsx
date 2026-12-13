@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -11,7 +11,7 @@ import { paths } from '../../paths';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { ht } from '../../strings/hr';
-import { Notice, Tabs } from '../components/kit';
+import { Notice, TabPanel, Tabs } from '../components/kit';
 import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
 import { EmployeeAttendancePanel } from './EmployeeAttendance';
@@ -19,7 +19,8 @@ import { EmployeeLeavePanel } from './EmployeeLeave';
 import { EmployeeSalaryPanel } from './EmployeeSalary';
 import { EmployeeDocumentsPanel } from './EmployeeDocuments';
 import { EmployeeOffersPanel } from './OfferLetters';
-import { EmployeeDialog, EmployeeStatusBadge } from './People';
+import { EmployeeDialog } from './People';
+import { EmployeeStatusBadge } from '../components/statusBadges';
 import { PersonalDialog, TransitionDialog } from './employeeDialogs';
 import { AccessPanel, BankPanel, Checklist, Fact } from './employeePanels';
 import { call } from '../../data/api';
@@ -50,6 +51,7 @@ export function EmployeeProfilePage() {
   // ?tab=access (from Staff access) opens a tab directly.
   const [search] = useSearchParams();
   const [tab, setTab] = useState<Tab>((search.get('tab') as Tab | null) ?? 'overview');
+  const tabsId = useId();
   const [dialog, setDialog] = useState<'edit' | 'personal' | Transition | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // Checklist ticks still on their way: a status change pressed now would not see them yet.
@@ -112,6 +114,8 @@ export function EmployeeProfilePage() {
       )}
 
       <Tabs
+
+        idBase={tabsId}
         value={tab}
         onChange={setTab}
         tabs={[
@@ -128,192 +132,194 @@ export function EmployeeProfilePage() {
           { value: 'access' as const, label: ht.tabAccess },
         ]}
       />
+<TabPanel idBase={tabsId} value={tab}>
 
-      {tab === 'overview' && (
-        <div className="panels">
+        {tab === 'overview' && (
+          <div className="panels">
+            <section className="card">
+              <h2>{ht.job}</h2>
+              <dl className="facts">
+                <Fact label={ht.designation} value={e.designationName} />
+                <Fact label={ht.department} value={e.departmentName} />
+                <Fact label={ht.branch} value={e.branchId ? branchName(e.branchId) : ht.headOffice} />
+                <Fact label={ht.manager} value={e.managerId ? <Link to={paths.adminEmployee(e.managerId)}>{e.managerName}</Link> : null} />
+                <Fact label={ht.employmentTypeLabel} value={ht.employmentType[e.employmentType]} />
+                <Fact label={ht.joiningDate} value={e.joiningDate} />
+              </dl>
+            </section>
+            <section className="card">
+              <h2>{ht.contact}</h2>
+              <dl className="facts">
+                <Fact label={ht.workEmail} value={e.email} />
+                <Fact label={ht.phone} value={e.phone} />
+                <Fact label={lt.employeeId} value={<span className="mono">{e.code}</span>} />
+              </dl>
+            </section>
+          </div>
+        )}
+
+        {tab === 'personal' && (
           <section className="card">
-            <h2>{ht.job}</h2>
-            <dl className="facts">
-              <Fact label={ht.designation} value={e.designationName} />
-              <Fact label={ht.department} value={e.departmentName} />
-              <Fact label={ht.branch} value={e.branchId ? branchName(e.branchId) : ht.headOffice} />
-              <Fact label={ht.manager} value={e.managerId ? <Link to={paths.adminEmployee(e.managerId)}>{e.managerName}</Link> : null} />
-              <Fact label={ht.employmentTypeLabel} value={ht.employmentType[e.employmentType]} />
-              <Fact label={ht.joiningDate} value={e.joiningDate} />
-            </dl>
-          </section>
-          <section className="card">
-            <h2>{ht.contact}</h2>
-            <dl className="facts">
-              <Fact label={ht.workEmail} value={e.email} />
-              <Fact label={ht.phone} value={e.phone} />
-              <Fact label={lt.employeeId} value={<span className="mono">{e.code}</span>} />
-            </dl>
-          </section>
-        </div>
-      )}
-
-      {tab === 'personal' && (
-        <section className="card">
-          <h2>{ht.personalTitle}</h2>
-          {profile.loading ? (
-            <SkeletonRows rows={3} />
-          ) : profile.error ? (
-            <ErrorState message={profile.error} onRetry={profile.reload} />
-          ) : (
-            <dl className="facts">
-              <Fact label={ht.dob} value={p.dob ? day(new Date(p.dob)) : null} />
-              <Fact label={ht.gender} value={p.gender ? ht.genders[p.gender] : null} />
-              <Fact label={ht.bloodGroup} value={p.bloodGroup} />
-              <Fact label={ht.personalEmail} value={p.personalEmail} />
-              <Fact label={ht.personalPhone} value={p.personalPhone} />
-              <Fact label={ht.currentAddress} value={p.currentAddress} />
-              <Fact label={ht.permanentAddress} value={p.permanentAddress} />
-              <Fact
-                label={ht.emergency}
-                value={p.emergencyName ? `${p.emergencyName}${p.emergencyRelation ? ` (${p.emergencyRelation})` : ''} · ${p.emergencyPhone ?? ''}` : null}
-              />
-              <Fact label={ht.pan} value={p.pan && <span className="mono">{p.pan}</span>} />
-              <Fact
-                label={ht.aadhaar}
-                value={
-                  p.aadhaarLast4 && (
-                    <AadhaarValue
-                      last4={p.aadhaarLast4}
-                      reveal={canPrivate ? () => call<{ aadhaar: string }>('employees-revealAadhaar', { orgId, employeeId: e.id }).then((r) => r.aadhaar) : undefined}
-                    />
-                  )
-                }
-              />
-              <Fact label={ht.uan} value={p.uan && <span className="mono">{p.uan}</span>} />
-              <Fact label={ht.esiNumber} value={p.esiNumber && <span className="mono">{p.esiNumber}</span>} />
-            </dl>
-          )}
-          {canPrivate && e.status !== 'OFFBOARDED' && (
-            <div className="row">
-              <button type="button" className="btn btn-outlined" onClick={() => setDialog('personal')}>
-                {ht.editPersonal}
-              </button>
-            </div>
-          )}
-        </section>
-      )}
-
-      {tab === 'offers' && <EmployeeOffersPanel orgId={orgId} employee={e} />}
-
-      {tab === 'documents' && <EmployeeDocumentsPanel orgId={orgId} employee={e} canManage={canManageDocs} canVerify={canVerifyDocs} onChanged={employee.reload} />}
-
-      {tab === 'attendance' && <EmployeeAttendancePanel orgId={orgId} employee={e} canManage={canManageAttendance} onChanged={employee.reload} />}
-
-      {tab === 'leave' && <EmployeeLeavePanel orgId={orgId} employee={e} canApprove={perm('leave.approve')} canAdjust={perm('leave.adjust')} />}
-
-      {tab === 'salary' && (
-        <EmployeeSalaryPanel orgId={orgId} employee={e} canView={perm('salary.view')} canEdit={perm('salary.edit')} canSeePayslips={perm('payslips.viewAll')} />
-      )}
-
-      {tab === 'bank' && canBank && <BankPanel orgId={orgId} employee={e} profile={p} canEdit={e.status !== 'OFFBOARDED'} onSaved={refresh} />}
-
-      {tab === 'lifecycle' && (
-        <>
-          <section className="card">
-            <h2>
-              {ht.colStatus}: <EmployeeStatusBadge status={e.status} />
-            </h2>
-            {canLifecycle ? (
-              <div className="row">
-                {NEXT_STEPS[e.status].map((step, i) => (
-                  <button
-                    key={step}
-                    type="button"
-                    className={`btn ${i === 0 ? 'btn-filled' : 'btn-outlined'}`}
-                    onClick={() => setDialog(step)}
-                    disabled={ticking || (e.uid === user?.uid && !claims.sa)}
-                  >
-                    {ht.steps[step]}
-                  </button>
-                ))}
-              </div>
+            <h2>{ht.personalTitle}</h2>
+            {profile.loading ? (
+              <SkeletonRows rows={3} />
+            ) : profile.error ? (
+              <ErrorState message={profile.error} onRetry={profile.reload} />
             ) : (
-              <p className="muted">{ht.noLifecycleAccess}</p>
+              <dl className="facts">
+                <Fact label={ht.dob} value={p.dob ? day(new Date(p.dob)) : null} />
+                <Fact label={ht.gender} value={p.gender ? ht.genders[p.gender] : null} />
+                <Fact label={ht.bloodGroup} value={p.bloodGroup} />
+                <Fact label={ht.personalEmail} value={p.personalEmail} />
+                <Fact label={ht.personalPhone} value={p.personalPhone} />
+                <Fact label={ht.currentAddress} value={p.currentAddress} />
+                <Fact label={ht.permanentAddress} value={p.permanentAddress} />
+                <Fact
+                  label={ht.emergency}
+                  value={p.emergencyName ? `${p.emergencyName}${p.emergencyRelation ? ` (${p.emergencyRelation})` : ''} · ${p.emergencyPhone ?? ''}` : null}
+                />
+                <Fact label={ht.pan} value={p.pan && <span className="mono">{p.pan}</span>} />
+                <Fact
+                  label={ht.aadhaar}
+                  value={
+                    p.aadhaarLast4 && (
+                      <AadhaarValue
+                        last4={p.aadhaarLast4}
+                        reveal={canPrivate ? () => call<{ aadhaar: string }>('employees-revealAadhaar', { orgId, employeeId: e.id }).then((r) => r.aadhaar) : undefined}
+                      />
+                    )
+                  }
+                />
+                <Fact label={ht.uan} value={p.uan && <span className="mono">{p.uan}</span>} />
+                <Fact label={ht.esiNumber} value={p.esiNumber && <span className="mono">{p.esiNumber}</span>} />
+              </dl>
+            )}
+            {canPrivate && e.status !== 'OFFBOARDED' && (
+              <div className="row">
+                <button type="button" className="btn btn-outlined" onClick={() => setDialog('personal')}>
+                  {ht.editPersonal}
+                </button>
+              </div>
             )}
           </section>
-          {openList ? (
-            <Checklist key={e.id} orgId={orgId} employee={e} list={openList} editable={canLifecycle} onChanged={employee.reload} onSaving={setTicking} />
-          ) : (
-            <>
-              <p className="muted">{ht.checklistClosed}</p>
-              {e.onboarding && e.status !== 'DRAFT' && <Checklist orgId={orgId} employee={e} list="onboarding" editable={false} onChanged={employee.reload} />}
-              {e.offboarding && <Checklist orgId={orgId} employee={e} list="offboarding" editable={false} onChanged={employee.reload} />}
-            </>
-          )}
-        </>
-      )}
+        )}
 
-      {tab === 'history' &&
-        (history.loading ? (
-          <SkeletonRows />
-        ) : history.error ? (
-          <ErrorState message={history.error} onRetry={history.reload} />
-        ) : !history.data?.length ? (
-          <EmptyState icon="history" title={ht.historyEmpty} message="" />
-        ) : (
-          <ol className="timeline">
-            {history.data.map((h) => (
-              <li key={h.id}>
-                <strong>{ht.historyType[h.type] ?? h.type}</strong> <span className="muted small">{ht.effective(h.effectiveDate)}</span>
-                <div className="small">
-                  {Object.entries(h.changes).map(([k, v]) => (
-                    <div key={k}>
-                      {ht.field[k] ?? k}: {k === 'branchId' ? (v.from ? branchName(String(v.from)) : ht.headOffice) : show(v.from)} →{' '}
-                      {k === 'branchId' ? (v.to ? branchName(String(v.to)) : ht.headOffice) : show(v.to)}
-                    </div>
+        {tab === 'offers' && <EmployeeOffersPanel orgId={orgId} employee={e} />}
+
+        {tab === 'documents' && <EmployeeDocumentsPanel orgId={orgId} employee={e} canManage={canManageDocs} canVerify={canVerifyDocs} onChanged={employee.reload} />}
+
+        {tab === 'attendance' && <EmployeeAttendancePanel orgId={orgId} employee={e} canManage={canManageAttendance} onChanged={employee.reload} />}
+
+        {tab === 'leave' && <EmployeeLeavePanel orgId={orgId} employee={e} canApprove={perm('leave.approve')} canAdjust={perm('leave.adjust')} />}
+
+        {tab === 'salary' && (
+          <EmployeeSalaryPanel orgId={orgId} employee={e} canView={perm('salary.view')} canEdit={perm('salary.edit')} canSeePayslips={perm('payslips.viewAll')} />
+        )}
+
+        {tab === 'bank' && canBank && <BankPanel orgId={orgId} employee={e} profile={p} canEdit={e.status !== 'OFFBOARDED'} onSaved={refresh} />}
+
+        {tab === 'lifecycle' && (
+          <>
+            <section className="card">
+              <h2>
+                {ht.colStatus}: <EmployeeStatusBadge status={e.status} />
+              </h2>
+              {canLifecycle ? (
+                <div className="row">
+                  {NEXT_STEPS[e.status].map((step, i) => (
+                    <button
+                      key={step}
+                      type="button"
+                      className={`btn ${i === 0 ? 'btn-filled' : 'btn-outlined'}`}
+                      onClick={() => setDialog(step)}
+                      disabled={ticking || (e.uid === user?.uid && !claims.sa)}
+                    >
+                      {ht.steps[step]}
+                    </button>
                   ))}
                 </div>
-                {h.note && <p className="small">{h.note}</p>}
-                <p className="muted small">
-                  {h.byEmail ?? ''} · {h.at ? when(h.at) : ''}
-                </p>
-              </li>
-            ))}
-          </ol>
-        ))}
+              ) : (
+                <p className="muted">{ht.noLifecycleAccess}</p>
+              )}
+            </section>
+            {openList ? (
+              <Checklist key={e.id} orgId={orgId} employee={e} list={openList} editable={canLifecycle} onChanged={employee.reload} onSaving={setTicking} />
+            ) : (
+              <>
+                <p className="muted">{ht.checklistClosed}</p>
+                {e.onboarding && e.status !== 'DRAFT' && <Checklist orgId={orgId} employee={e} list="onboarding" editable={false} onChanged={employee.reload} />}
+                {e.offboarding && <Checklist orgId={orgId} employee={e} list="offboarding" editable={false} onChanged={employee.reload} />}
+              </>
+            )}
+          </>
+        )}
 
-      {tab === 'access' && (
-        <AccessPanel
-          org={org}
-          employee={e}
-          onChanged={() => {
-            employee.reload();
-            history.reload();
-          }}
-        />
-      )}
+        {tab === 'history' &&
+          (history.loading ? (
+            <SkeletonRows />
+          ) : history.error ? (
+            <ErrorState message={history.error} onRetry={history.reload} />
+          ) : !history.data?.length ? (
+            <EmptyState icon="history" title={ht.historyEmpty} message="" />
+          ) : (
+            <ol className="timeline">
+              {history.data.map((h) => (
+                <li key={h.id}>
+                  <strong>{ht.historyType[h.type] ?? h.type}</strong> <span className="muted small">{ht.effective(h.effectiveDate)}</span>
+                  <div className="small">
+                    {Object.entries(h.changes).map(([k, v]) => (
+                      <div key={k}>
+                        {ht.field[k] ?? k}: {k === 'branchId' ? (v.from ? branchName(String(v.from)) : ht.headOffice) : show(v.from)} →{' '}
+                        {k === 'branchId' ? (v.to ? branchName(String(v.to)) : ht.headOffice) : show(v.to)}
+                      </div>
+                    ))}
+                  </div>
+                  {h.note && <p className="small">{h.note}</p>}
+                  <p className="muted small">
+                    {h.byEmail ?? ''} · {h.at ? when(h.at) : ''}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          ))}
 
-      {dialog === 'edit' && (
-        <EmployeeDialog
-          org={org}
-          employee={e}
-          onClose={() => setDialog(null)}
-          onSaved={() => {
-            employee.reload();
-            history.reload();
-          }}
-        />
-      )}
-      {dialog === 'personal' && <PersonalDialog orgId={orgId} employee={e} profile={p} onClose={() => setDialog(null)} onSaved={profile.reload} />}
-      {dialog && dialog !== 'edit' && dialog !== 'personal' && (
-        <TransitionDialog
-          orgId={orgId}
-          employee={e}
-          step={dialog}
-          onClose={() => setDialog(null)}
-          onDone={() => {
-            setNotice(`${ht.steps[dialog]} ✓`);
-            employee.reload();
-            history.reload();
-          }}
-        />
-      )}
+        {tab === 'access' && (
+          <AccessPanel
+            org={org}
+            employee={e}
+            onChanged={() => {
+              employee.reload();
+              history.reload();
+            }}
+          />
+        )}
+
+        {dialog === 'edit' && (
+          <EmployeeDialog
+            org={org}
+            employee={e}
+            onClose={() => setDialog(null)}
+            onSaved={() => {
+              employee.reload();
+              history.reload();
+            }}
+          />
+        )}
+        {dialog === 'personal' && <PersonalDialog orgId={orgId} employee={e} profile={p} onClose={() => setDialog(null)} onSaved={profile.reload} />}
+        {dialog && dialog !== 'edit' && dialog !== 'personal' && (
+          <TransitionDialog
+            orgId={orgId}
+            employee={e}
+            step={dialog}
+            onClose={() => setDialog(null)}
+            onDone={() => {
+              setNotice(`${ht.steps[dialog]} ✓`);
+              employee.reload();
+              history.reload();
+            }}
+          />
+        )}
+</TabPanel>
     </>
   );
 }

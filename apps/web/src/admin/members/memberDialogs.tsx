@@ -32,7 +32,7 @@ export function PaymentDialog({ orgId, sub, onClose, onDone }: { orgId: string; 
     onClose();
   });
   return (
-    <Dialog title={lt.recordPayment} onClose={onClose}>
+    <Dialog title={lt.recordPayment} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         {sub.kind === 'UPGRADE' && sub.upgrade ? (
           <PendingUpgrade upgrade={sub.upgrade} planName={planWithOption(sub.planSnapshot)} amountDue={sub.amountDue} />
@@ -64,7 +64,7 @@ export function UpgradeDialog({ orgId, member, onClose, onCreated }: { orgId: st
   const quote = useAsync(() => upgradeQuote(orgId, member.id), [orgId, member.id]);
   const action = useAction();
   return (
-    <Dialog title={lt.upgradeTitle(member.fullName)} onClose={onClose}>
+    <Dialog title={lt.upgradeTitle(member.fullName)} onClose={onClose} busy={action.busy}>
       <p className="muted">{t.upIntro}</p>
       {quote.loading ? (
         <SkeletonRows rows={3} />
@@ -175,7 +175,7 @@ export function SubscribeDialog({
     });
 
   return (
-    <Dialog title={renewing ? lt.renew : lt.subscribe} onClose={onClose}>
+    <Dialog title={renewing ? lt.renew : lt.subscribe} onClose={onClose} busy={action.busy}>
       <form
         noValidate
         onSubmit={(e) => {
@@ -303,7 +303,7 @@ export function AdjustmentDialog({ orgId, memberId, onClose, onDone }: { orgId: 
     onClose();
   });
   return (
-    <Dialog title={lt.proposeAdjustment} onClose={onClose}>
+    <Dialog title={lt.proposeAdjustment} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <SelectField
           label="Type"
@@ -355,7 +355,7 @@ export function RefundDialog({
     onClose();
   });
   return (
-    <Dialog title={lt.refund} onClose={onClose}>
+    <Dialog title={lt.refund} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <p>{lt.refundBody(money(balance))}</p>
         <SelectField
@@ -425,7 +425,7 @@ export function ReserveDialog({
     form.current?.querySelector<HTMLElement>(member && book ? 'button[type="submit"]' : 'input[type="search"]')?.focus();
   }, [member, book, placed.length]);
   return (
-    <Dialog title={member ? lt.reserveTitleFor(member.fullName) : lt.placeReservation} onClose={onClose}>
+    <Dialog title={member ? lt.reserveTitleFor(member.fullName) : lt.placeReservation} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate ref={form}>
         {!member ? (
           <MemberPicker orgId={orgId} branchId={branchId} label={lt.reserveFor} onPick={setMember} />

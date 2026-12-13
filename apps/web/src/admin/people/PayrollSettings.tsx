@@ -50,7 +50,7 @@ function SettingsDialog({ orgId, current, onClose, onSaved }: { orgId: string; c
     </label>
   );
   return (
-    <Dialog title={ht.settingsTitle} onClose={onClose}>
+    <Dialog title={ht.settingsTitle} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <TextField label={ht.salaryFrom} type="month" value={from} onChange={setFrom} error={touched && !/^\d{4}-\d{2}$/.test(from) ? t.required : undefined} />
         <fieldset className="choices">

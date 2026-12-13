@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -95,7 +95,7 @@ export function MemberDialog({ orgId, branchId, member, onClose, onSaved }: { or
   });
   const err = (k: keyof typeof errors) => (touched ? errors[k] : undefined);
   return (
-    <Dialog title={member ? t.edit : lt.registerMember} onClose={onClose}>
+    <Dialog title={member ? t.edit : lt.registerMember} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate className="form-grid">
         <div className="span-2">
           <TextField label={lt.fullName} value={f.fullName} onChange={set('fullName')} error={err('fullName')} autoComplete="off" />
@@ -139,6 +139,7 @@ export function MemberDialog({ orgId, branchId, member, onClose, onSaved }: { or
 }
 
 const RENEWAL_FILTERS: RenewalFilter[] = ['ACTIVE', 'DUE', 'EXPIRED', 'NONE'];
+const MEMBER_STATUSES = ['ACTIVE', 'SUSPENDED', 'CLOSED'] as const;
 /** Branches whose older members were filled in (or are being) since the app was opened: asked once, not on every visit. */
 const listIndexed = new Set<string>();
 const RENEWAL_TONE: Record<Exclude<RenewalFilter, ''>, Tone> = { ACTIVE: 'ok', DUE: 'warn', EXPIRED: 'danger', NONE: 'muted' };
@@ -163,16 +164,39 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
   const { claims } = useAuth();
   const navigate = useNavigate();
   const { branch } = useWorkspace();
-  const [q, setQ] = useState('');
+  // The search and the filters are kept in the address (?q=&status=&audience=&renewal=), so Back from a member
+  // finds the list as it was left; the dashboard links here with ?renewal=DUE (etc.).
+  const [params, setParams] = useSearchParams();
+  const [q, setQ] = useState(() => params.get('q') ?? '');
   const debounced = useDebounced(q);
-  // The dashboard links here with ?renewal=DUE (etc.).
-  const [params] = useSearchParams();
-  const [filters, setFilters] = useState<MemberFilters>(() => ({ status: '', audience: '', renewal: RENEWAL_FILTERS.find((r) => r === params.get('renewal')) ?? '' }));
+  const status = MEMBER_STATUSES.find((v) => v === params.get('status')) ?? '';
+  const audience = AGE_GROUPS.find((v) => v === params.get('audience')) ?? '';
+  const renewal = RENEWAL_FILTERS.find((v) => v === params.get('renewal')) ?? '';
+  const filters = useMemo<MemberFilters>(() => ({ status, audience, renewal }), [status, audience, renewal]);
+  // Each change replaces the address rather than adding to the history: Back leaves the list, not a letter or a filter.
+  const setParam = (key: string, value: string) =>
+    setParams(
+      (now) => {
+        const next = new URLSearchParams(now);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+  // What is typed goes into the address once it has settled.
+  const paramsNow = useRef(params);
+  paramsNow.current = params;
+  useEffect(() => {
+    const typed = debounced.trim() ? debounced : '';
+    if ((paramsNow.current.get('q') ?? '') !== typed) setParam('q', typed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debounced]);
   const [registering, setRegistering] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const manage = can(claims, 'members.manage', orgId, branchId);
   const searching = debounced.trim().length >= 2;
-  const set = <K extends keyof MemberFilters>(k: K) => (v: MemberFilters[K]) => setFilters((f) => ({ ...f, [k]: v }));
+  const set = <K extends keyof MemberFilters>(k: K) => (v: MemberFilters[K]) => setParam(k, v);
 
   // Members registered before the list kept the plan and renewal date on the member are missing from the
   // subscription chips until both are filled in: once per branch, behind the list, which shows at once and is
@@ -280,7 +304,7 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
       <div className="toolbar">
         <select value={filters.status} onChange={(e) => set('status')(e.target.value as MemberFilters['status'])} aria-label={lt.status}>
           <option value="">{lt.allStatuses}</option>
-          {(['ACTIVE', 'SUSPENDED', 'CLOSED'] as const).map((st) => (
+          {MEMBER_STATUSES.map((st) => (
             <option key={st} value={st}>
               {label(st)}
             </option>
@@ -300,7 +324,14 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
             className="btn btn-text"
             onClick={() => {
               setQ('');
-              setFilters({ status: '', audience: '', renewal: '' });
+              setParams(
+                (now) => {
+                  const next = new URLSearchParams(now);
+                  for (const key of ['q', 'status', 'audience', 'renewal']) next.delete(key);
+                  return next;
+                },
+                { replace: true },
+              );
             }}
           >
             {lt.clearFilters}
