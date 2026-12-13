@@ -101,6 +101,8 @@ export function useBulkRows({ canAdd, receiving, defaults, onNotice }: { canAdd:
   const enqueue = usePool();
 
   // After every render: a field that is not there yet, or is held while a save runs, is focused once it can be.
+  // No dependency list on purpose; it can't loop, because it sets focusKey only from a number back to null.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (focusKey === null) return;
     const el = inputs.current.get(focusKey);

@@ -22,12 +22,16 @@
     "deploy:backend": "firebase deploy --only firestore,functions,storage --project stories-for-all",
     "deploy:site": "npm run build:site && firebase deploy --only hosting:site --project stories-for-all",
     "publish:all": "node tools/publish.mjs",
-    "dev:member": "npm run dev:member -w apps/web"
+    "dev:member": "npm run dev:member -w apps/web",
+    "lint": "eslint ."
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "firebase": "^12.19.0",
     "firebase-tools": "^15.31.0",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^5.0.2"
   }
 }

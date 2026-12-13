@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - name: Generated RBAC files are up to date
         run: node tools/rbac/generate.mjs --check
+      - name: Lint (React hooks rules, no explicit any)
+        run: npm run lint
       - run: npm run test:web
       - run: npm run build -w apps/web -- --mode emulator
       - name: Public website (apps/site)

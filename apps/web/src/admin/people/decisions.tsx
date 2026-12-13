@@ -65,14 +65,15 @@ export function useDecisions<T extends { id: string }>(send: (row: T, decision: 
     };
   }, []);
 
-  const start = (row: T) => {
+  // Stable (refs and state setters only), so the callbacks below never hold an old copy.
+  const start = useCallback((row: T) => {
     if (flying.current.has(row.id)) return false;
     flying.current.add(row.id);
     setBusyIds(new Set(flying.current));
     setFailed(({ [row.id]: _retried, ...rest }) => rest);
     return true;
-  };
-  const end = (row: T, failure: unknown) => {
+  }, []);
+  const end = useCallback((row: T, failure: unknown) => {
     flying.current.delete(row.id);
     if (!live.current) return;
     setBusyIds(new Set(flying.current));
@@ -86,13 +87,13 @@ export function useDecisions<T extends { id: string }>(send: (row: T, decision: 
       decidedSinceIdle.current = false;
       latest.current.onIdle?.();
     }
-  };
+  }, []);
 
   const approveMany = useCallback(async (rows: T[]) => {
     const mine = rows.filter(start);
     if (mine.length) setElsewhere([]);
     await runEach(mine, AT_ONCE, (row) => latest.current.send(row, 'APPROVE'), end);
-  }, []);
+  }, [start, end]);
   const approve = useCallback((row: T) => approveMany([row]), [approveMany]);
 
   /** For the reject dialog: resolves when the row is rejected (or was decided elsewhere); a refusal is thrown for the dialog to show. */
