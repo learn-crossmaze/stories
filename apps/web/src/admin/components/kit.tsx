@@ -360,11 +360,13 @@ export function NeedBranch({ children }: { children: (branchId: string) => React
   return <>{children(branch.id)}</>;
 }
 
-export function Stat({ value, label, to }: { value: number | string; label: string; to?: string }) {
+/** A figure as LITMUS's tiles: what it counts on top, the number, and an optional note under it. */
+export function Stat({ value, label, to, note, tone }: { value: number | string; label: string; to?: string; note?: ReactNode; tone?: 'good' | 'warn' | 'bad' | 'muted' }) {
   const body = (
     <>
-      <span className="stat-value">{value}</span>
       <span className="stat-label">{label}</span>
+      <span className="stat-value">{value}</span>
+      {note && <span className={`stat-note${tone ? ` stat-note-${tone}` : ''}`}>{note}</span>}
     </>
   );
   return to ? (

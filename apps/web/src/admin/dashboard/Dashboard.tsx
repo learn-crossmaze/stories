@@ -15,11 +15,12 @@ import { ht } from '../../strings/hr';
 import { useAsync } from '../../shared/useAsync';
 import { paths } from '../../paths';
 import { t } from '../../strings';
-import { Icon, SkeletonRows } from '../../shared/ui';
+import { Icon, type IconName, SkeletonRows } from '../../shared/ui';
 import { Stat } from '../components/kit';
 import { ct } from '../../strings/control';
 import { lt } from '../../strings/library';
 import { useWaiting, waiting } from '../attention';
+import { visibleNav } from '../nav';
 import { useWorkspace } from '../Workspace';
 import { useTeamPaths } from '../view';
 import { useMyOnboarding } from '../people/OnboardingReminder';
@@ -33,6 +34,56 @@ const today = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric'
 interface Todo {
   label: string;
   to: string;
+  icon: IconName;
+  /** How many wait (none for a one-off step, which shows as "To do"). */
+  n?: number;
+}
+
+/** One line of "Your day": an icon in a soft square, what waits, when, how many, and a chevron (as LITMUS's). */
+function DayLine({ todo }: { todo: Todo }) {
+  const now = todo.n !== undefined;
+  return (
+    <li>
+      <Link to={todo.to} className={`dash-line${now ? ' today' : ''}`}>
+        <span className="dash-line-icon" aria-hidden="true">
+          <Icon name={todo.icon} />
+        </span>
+        <span className="dash-line-title">{todo.label}</span>
+        <span className="dash-line-when" aria-hidden="true">
+          {now ? t.dashWhenToday : t.dashWhenToDo}
+        </span>
+        {now && (
+          <span className="dash-pill" aria-hidden="true">
+            {todo.n}
+          </span>
+        )}
+        <span className="dash-chevron" aria-hidden="true">
+          <Icon name="chevronRight" />
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** A side card's figures: what each counts and its number, each opening its page. */
+function Figures({ id, title, rows }: { id: string; title: string; rows: { label: string; value: number; to: string }[] }) {
+  return (
+    <section className="card dash-card" aria-labelledby={id}>
+      <div className="dash-card-head">
+        <h2 id={id}>{title}</h2>
+      </div>
+      <ul className="dash-figures">
+        {rows.map((r) => (
+          <li key={r.label}>
+            <Link to={r.to}>
+              <span>{r.label}</span>
+              <strong>{r.value}</strong>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 /**
@@ -103,7 +154,7 @@ export function DashboardPage() {
 
   const onboarding = useMyOnboarding();
   // What waits under Master control, as the menu loaded it (the same answer, so the two always agree).
-  const { setup } = useWaiting();
+  const { setup, total } = useWaiting();
 
   if (orgsLoading || branchesLoading) return <SkeletonRows rows={3} />;
 
@@ -118,60 +169,101 @@ export function DashboardPage() {
   const shownBranches = org && branchScope(claims, org.id) === 'ALL' ? activeBranches : myBranches;
   const activeStaff = staff.data?.filter((m) => m.status === 'ACTIVE') ?? null;
   const todos: Todo[] = [];
-  if (user && !user.emailVerified) todos.push({ label: t.todoVerifyEmail, to: paths.setup });
-  if (onboarding.data?.missing.length) todos.push({ label: ht.obTodo(onboarding.data.missing.length), to: paths.adminMyOnboarding });
-  if (claims.sa && orgs.length === 0) todos.push({ label: t.todoCreateOrg, to: paths.adminOrgs });
+  if (user && !user.emailVerified) todos.push({ label: t.todoVerifyEmail, to: paths.setup, icon: 'alert' });
+  if (onboarding.data?.missing.length) todos.push({ label: ht.obTodo(onboarding.data.missing.length), to: paths.adminMyOnboarding, icon: 'person' });
+  if (claims.sa && orgs.length === 0) todos.push({ label: t.todoCreateOrg, to: paths.adminOrgs, icon: 'building' });
   if (org && can(claims, 'branches.manage', org.id) && activeBranches.length === 0) {
-    todos.push({ label: t.todoCreateBranch, to: paths.adminBranches });
+    todos.push({ label: t.todoCreateBranch, to: paths.adminBranches, icon: 'store' });
   }
   if (org && can(claims, 'staff.manageRoles', org.id) && activeStaff && activeStaff.length <= 1) {
-    todos.push({ label: t.todoAddStaff, to: paths.adminStaff });
+    todos.push({ label: t.todoAddStaff, to: paths.adminStaff, icon: 'key' });
   }
   const c = counts.data;
-  if (c?.inspection) todos.push({ label: `${c.inspection} ${lt.awaitingInspection.toLowerCase()}`, to: paths.adminDesk });
-  if (unshelved.data) todos.push({ label: lt.todoUnshelved(unshelved.data), to: paths.adminShelve });
-  if (c?.incoming) todos.push({ label: `${c.incoming} ${lt.incomingTransfers.toLowerCase()}`, to: paths.adminTransfers });
-  if (deliveries.data?.requested) todos.push({ label: dt.todoDispatch(deliveries.data.requested), to: paths.opsDeliveries });
-  if (deliveries.data?.returning) todos.push({ label: dt.todoReceive(deliveries.data.returning), to: `${paths.opsDeliveries}?tab=RETURNING` });
+  if (c?.inspection) todos.push({ label: `${c.inspection} ${lt.awaitingInspection.toLowerCase()}`, to: paths.adminDesk, icon: 'scan', n: c.inspection });
+  if (unshelved.data) todos.push({ label: lt.todoUnshelved(unshelved.data), to: paths.adminShelve, icon: 'shelves', n: unshelved.data });
+  if (c?.incoming) todos.push({ label: `${c.incoming} ${lt.incomingTransfers.toLowerCase()}`, to: paths.adminTransfers, icon: 'truck', n: c.incoming });
+  if (deliveries.data?.requested) todos.push({ label: dt.todoDispatch(deliveries.data.requested), to: paths.opsDeliveries, icon: 'parcel', n: deliveries.data.requested });
+  if (deliveries.data?.returning) todos.push({ label: dt.todoReceive(deliveries.data.returning), to: `${paths.opsDeliveries}?tab=RETURNING`, icon: 'parcel', n: deliveries.data.returning });
   const d = docs.data;
-  if (d?.pending.length) todos.push({ label: ht.todoDocsPending(d.pending.length), to: paths.adminDocuments });
-  if (d?.expired.length) todos.push({ label: ht.todoDocsExpired(d.expired.length), to: paths.adminDocuments });
-  if (d?.expiring.length) todos.push({ label: ht.todoDocsExpiring(d.expiring.length), to: paths.adminDocuments });
-  if (att.data?.corrections) todos.push({ label: ht.todoCorrections(att.data.corrections), to: team.attendance });
-  if (att.data?.payroll) todos.push({ label: ht.todoPayroll(att.data.payroll), to: paths.adminPayroll });
-  if (att.data?.leave) todos.push({ label: ht.todoLeave(att.data.leave), to: team.leave });
-  if (att.data?.unfinalized) todos.push({ label: ht.todoFinalize(previousMonth(monthIST())), to: team.attendance });
-  if (c?.approvals) todos.push({ label: `${c.approvals} ${lt.approvalsPending.toLowerCase()}`, to: paths.adminDeposits });
+  if (d?.pending.length) todos.push({ label: ht.todoDocsPending(d.pending.length), to: paths.adminDocuments, icon: 'folder', n: d.pending.length });
+  if (d?.expired.length) todos.push({ label: ht.todoDocsExpired(d.expired.length), to: paths.adminDocuments, icon: 'alert', n: d.expired.length });
+  if (d?.expiring.length) todos.push({ label: ht.todoDocsExpiring(d.expiring.length), to: paths.adminDocuments, icon: 'folder', n: d.expiring.length });
+  if (att.data?.corrections) todos.push({ label: ht.todoCorrections(att.data.corrections), to: team.attendance, icon: 'clock', n: att.data.corrections });
+  if (att.data?.payroll) todos.push({ label: ht.todoPayroll(att.data.payroll), to: paths.adminPayroll, icon: 'payments', n: att.data.payroll });
+  if (att.data?.leave) todos.push({ label: ht.todoLeave(att.data.leave), to: team.leave, icon: 'calendar', n: att.data.leave });
+  if (att.data?.unfinalized) todos.push({ label: ht.todoFinalize(previousMonth(monthIST())), to: team.attendance, icon: 'clock' });
+  if (c?.approvals) todos.push({ label: `${c.approvals} ${lt.approvalsPending.toLowerCase()}`, to: paths.adminDeposits, icon: 'wallet', n: c.approvals });
   const mc = members.data;
-  if (mc?.DUE) todos.push({ label: t.todoRenewals(mc.DUE, RENEWAL_DUE_DAYS), to: membersWith('DUE') });
+  if (mc?.DUE) todos.push({ label: t.todoRenewals(mc.DUE, RENEWAL_DUE_DAYS), to: membersWith('DUE'), icon: 'card', n: mc.DUE });
   // Master control: only what is missing or broken there, in the menu's order.
-  for (const year of setup?.holidayYears ?? []) todos.push({ label: ct.todoHolidays(year), to: paths.adminSettingsSchedule });
-  if (setup?.noLeaveType) todos.push({ label: ct.todoLeaveTypes, to: paths.adminSettingsLeave });
-  if (setup?.letterDrafts) todos.push({ label: ct.todoLetterDrafts(setup.letterDrafts), to: paths.adminSettingsLetters });
-  if (setup?.payrollUnconfirmed) todos.push({ label: ct.todoPayrollSettings, to: paths.adminSettingsPayroll });
-  if (setup?.whatsapp) todos.push({ label: ct.todoWhatsApp(setup.whatsapp), to: paths.adminSettingsWhatsApp });
-  if (setup?.courierTests) todos.push({ label: ct.todoCourierTest(setup.courierTests), to: paths.adminSettingsDelivery });
-  if (setup?.noAlertRecipients) todos.push({ label: ct.todoAlerts, to: paths.adminWebsiteConnections });
+  for (const year of setup?.holidayYears ?? []) todos.push({ label: ct.todoHolidays(year), to: paths.adminSettingsSchedule, icon: 'calendar' });
+  if (setup?.noLeaveType) todos.push({ label: ct.todoLeaveTypes, to: paths.adminSettingsLeave, icon: 'calendar' });
+  if (setup?.letterDrafts) todos.push({ label: ct.todoLetterDrafts(setup.letterDrafts), to: paths.adminSettingsLetters, icon: 'folder' });
+  if (setup?.payrollUnconfirmed) todos.push({ label: ct.todoPayrollSettings, to: paths.adminSettingsPayroll, icon: 'payments' });
+  if (setup?.whatsapp) todos.push({ label: ct.todoWhatsApp(setup.whatsapp), to: paths.adminSettingsWhatsApp, icon: 'chat' });
+  if (setup?.courierTests) todos.push({ label: ct.todoCourierTest(setup.courierTests), to: paths.adminSettingsDelivery, icon: 'parcel' });
+  if (setup?.noAlertRecipients) todos.push({ label: ct.todoAlerts, to: paths.adminWebsiteConnections, icon: 'bell' });
 
   const firstName = (user?.displayName ?? '').split(' ')[0];
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t.goodMorning : hour < 17 ? t.goodAfternoon : t.goodEvening;
   const orgWide = !!org && branchScope(claims, org.id) === 'ALL';
+  const where = branch?.name ?? org?.name;
+
+  // Quick actions (as LITMUS's): the most used pages this person's menu has, the main one last.
+  const menu = visibleNav(claims, org?.id ?? null);
+  const inMenu = (to: string) => menu.some((i) => i.to === to);
+  const actions = [
+    { to: paths.adminDesk, label: t.dashActDesk },
+    { to: paths.adminMembers, label: t.dashActMembers },
+    { to: paths.adminBooksBulk, label: t.dashActReceive },
+    { to: paths.adminPeople, label: t.dashActPeople },
+  ].filter((a) => inMenu(a.to));
+  const shown = actions.length >= 3 ? actions.slice(0, 3) : [...actions, { to: paths.adminMyLeave, label: t.dashActLeave }];
+  const [main, ...others] = shown;
+
+  const tiles = [
+    c && { label: lt.issuedToday, value: c.issuedToday, to: paths.adminDesk, note: t.dashExchanges(c.exchangesToday), tone: 'muted' as const },
+    c && { label: lt.holdsReady, value: c.holds, to: paths.adminReservations, note: t.dashHoldsWaiting(c.waiting), tone: c.waiting ? ('warn' as const) : ('muted' as const) },
+    mc && { label: t.dashActiveMembers, value: mc.ACTIVE, to: membersWith('ACTIVE'), note: t.dashDue(mc.DUE, RENEWAL_DUE_DAYS), tone: mc.DUE ? ('warn' as const) : ('good' as const) },
+    catalogue.data && { label: t.dashboardTitles, value: catalogue.data.titles, to: paths.adminBooks, note: t.dashAddedMonth(catalogue.data.addedThisMonth), tone: 'good' as const },
+    !c && org && (orgWide || activeStaff) && { label: t.navBranches, value: shownBranches.length, to: paths.adminBranches },
+    !c && activeStaff && { label: t.dashboardStaffWithAccess, value: activeStaff.length, to: paths.adminStaff },
+  ].filter((x) => !!x);
 
   return (
-    <>
-      <header className="page-header">
-        <h1>{t.navDashboard}</h1>
-        <p className="muted">
-          {firstName ? `${greeting}, ${firstName}` : greeting} · {today.format(new Date())}
-        </p>
+    <div className="dash">
+      <header className="dash-welcome">
+        <div>
+          <p className="dash-eyebrow">{[where, today.format(new Date())].filter(Boolean).join(' · ')}</p>
+          <h1>{firstName ? `${greeting}, ${firstName}` : greeting}</h1>
+          <p className="lede">{t.dashWaiting(total)}</p>
+        </div>
+        <nav className="dash-actions" aria-label={t.dashQuickActions}>
+          {others.map((a) => (
+            <Link key={a.to} className="btn btn-outlined" to={a.to}>
+              {a.label}
+            </Link>
+          ))}
+          <Link className="btn btn-filled" to={main.to}>
+            {main.label}
+          </Link>
+        </nav>
       </header>
 
-      <CheckInCard compact />
+      {tiles.length > 0 && (
+        <div className="stats dash-stats">
+          {tiles.map((tile) => (
+            <Stat key={tile.label} {...tile} />
+          ))}
+        </div>
+      )}
 
-      <section className="section" aria-labelledby="dash-attention">
-        <h2 id="dash-attention">{t.dashboardAttention}</h2>
-        <div className="card">
+      <div className="dash-columns">
+        <section className="card dash-card dash-main" aria-labelledby="dash-attention">
+          <div className="dash-card-head">
+            <h2 id="dash-attention">{t.dashYourDay}</h2>
+          </div>
           {failed && (
             <p className="notice notice-warn" role="alert">
               {t.dashboardPartial}{' '}
@@ -187,66 +279,62 @@ export function DashboardPage() {
               <Icon name="check" /> {t.dashboardAllClear}
             </p>
           ) : (
-            <ul className="todo-list">
+            <ul className="todo-list dash-lines">
               {todos.map((todo) => (
-                <li key={todo.label}>
-                  <Link to={todo.to}>
-                    <Icon name="alert" />
-                    <span>{todo.label}</span>
-                  </Link>
-                </li>
+                <DayLine key={todo.label} todo={todo} />
               ))}
             </ul>
           )}
+        </section>
+
+        <div className="dash-side">
+          <CheckInCard compact />
+          {c && branch && (
+            <Figures
+              id="dash-today"
+              title={t.dashboardToday(branch.name)}
+              rows={[
+                { label: lt.exchangesToday, value: c.exchangesToday, to: paths.adminDesk },
+                { label: lt.waitingReservations, value: c.waiting, to: paths.adminReservations },
+                { label: lt.awaitingInspection, value: c.inspection, to: paths.adminDesk },
+                ...(unshelved.data != null ? [{ label: lt.unshelved, value: unshelved.data, to: paths.adminShelve }] : []),
+                { label: lt.incomingTransfers, value: c.incoming, to: paths.adminTransfers },
+              ]}
+            />
+          )}
+          {mc && branch && (
+            <Figures
+              id="dash-members"
+              title={t.dashboardMembers(branch.name)}
+              rows={[
+                { label: lt.subDue(RENEWAL_DUE_DAYS), value: mc.DUE, to: membersWith('DUE') },
+                { label: lt.subExpired, value: mc.EXPIRED, to: membersWith('EXPIRED') },
+                { label: lt.allMembers, value: mc.ALL, to: paths.adminMembers },
+              ]}
+            />
+          )}
+          {catalogue.data && (
+            <Figures
+              id="dash-catalogue"
+              title={t.navCatalogue}
+              rows={[
+                { label: t.dashboardTitles, value: catalogue.data.titles, to: paths.adminBooks },
+                { label: t.dashboardAddedThisMonth, value: catalogue.data.addedThisMonth, to: paths.adminBooks },
+              ]}
+            />
+          )}
+          {org && (orgWide || activeStaff) && (
+            <Figures
+              id="dash-org"
+              title={org.name}
+              rows={[
+                { label: t.navBranches, value: shownBranches.length, to: paths.adminBranches },
+                ...(activeStaff ? [{ label: t.dashboardStaffWithAccess, value: activeStaff.length, to: paths.adminStaff }] : []),
+              ]}
+            />
+          )}
         </div>
-      </section>
-
-      {c && branch && (
-        <section className="section" aria-labelledby="dash-today">
-          <h2 id="dash-today">{t.dashboardToday(branch.name)}</h2>
-          <div className="stats">
-            <Stat value={c.issuedToday} label={lt.issuedToday} to={paths.adminDesk} />
-            <Stat value={c.exchangesToday} label={lt.exchangesToday} to={paths.adminDesk} />
-            <Stat value={c.holds} label={lt.holdsReady} to={paths.adminReservations} />
-            <Stat value={c.waiting} label={lt.waitingReservations} to={paths.adminReservations} />
-            <Stat value={c.inspection} label={lt.awaitingInspection} to={paths.adminDesk} />
-            {unshelved.data != null && <Stat value={unshelved.data} label={lt.unshelved} to={paths.adminShelve} />}
-            <Stat value={c.incoming} label={lt.incomingTransfers} to={paths.adminTransfers} />
-          </div>
-        </section>
-      )}
-
-      {mc && branch && (
-        <section className="section" aria-labelledby="dash-members">
-          <h2 id="dash-members">{t.dashboardMembers(branch.name)}</h2>
-          <div className="stats">
-            <Stat value={mc.ACTIVE} label={lt.subActive} to={membersWith('ACTIVE')} />
-            <Stat value={mc.DUE} label={lt.subDue(RENEWAL_DUE_DAYS)} to={membersWith('DUE')} />
-            <Stat value={mc.EXPIRED} label={lt.subExpired} to={membersWith('EXPIRED')} />
-            <Stat value={mc.ALL} label={lt.allMembers} to={paths.adminMembers} />
-          </div>
-        </section>
-      )}
-
-      {catalogue.data && (
-        <section className="section" aria-labelledby="dash-catalogue">
-          <h2 id="dash-catalogue">{t.navCatalogue}</h2>
-          <div className="stats">
-            <Stat value={catalogue.data.titles} label={t.dashboardTitles} to={paths.adminBooks} />
-            <Stat value={catalogue.data.addedThisMonth} label={t.dashboardAddedThisMonth} to={paths.adminBooks} />
-          </div>
-        </section>
-      )}
-
-      {org && (orgWide || activeStaff) && (
-        <section className="section" aria-labelledby="dash-org">
-          <h2 id="dash-org">{org.name}</h2>
-          <div className="stats">
-            <Stat value={shownBranches.length} label={t.navBranches} to={paths.adminBranches} />
-            {activeStaff && <Stat value={activeStaff.length} label={t.dashboardStaffWithAccess} to={paths.adminStaff} />}
-          </div>
-        </section>
-      )}
-    </>
+      </div>
+    </div>
   );
 }

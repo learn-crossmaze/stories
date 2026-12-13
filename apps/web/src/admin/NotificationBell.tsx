@@ -51,7 +51,7 @@ export function NotificationBell() {
       <button
         ref={button}
         type="button"
-        className="btn btn-text btn-icon bell-button"
+        className="icon-button bell-button"
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={ht.notificationsLabel(unread.length)}

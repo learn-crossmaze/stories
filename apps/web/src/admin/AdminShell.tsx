@@ -27,15 +27,15 @@ const PublishButton = lazy(() => import('./website/Overview').then((m) => ({ def
 
 const MAIN_ID = 'main';
 
-/** Where the user is working: organization and branch, each switchable when there is a choice. */
+/** Where the user is working: organization and branch, each switchable when there is a choice (LITMUS's contexts). */
 function WorkspaceBar() {
   const { orgs, org, setOrgId, myBranches, branch, setBranchId } = useWorkspace();
   return (
     <div className="workspace" aria-label={t.workspace} role="group">
       {orgs.length > 1 ? (
-        <label className="workspace-field">
+        <label className="workspace-field workspace-org">
           <span className="workspace-label">{t.organization}</span>
-          <select value={org?.id ?? ''} onChange={(e) => setOrgId(e.target.value)}>
+          <select className="workspace-switch" value={org?.id ?? ''} onChange={(e) => setOrgId(e.target.value)}>
             {orgs.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.name}
@@ -45,7 +45,7 @@ function WorkspaceBar() {
         </label>
       ) : (
         org && (
-          <span className="workspace-field">
+          <span className="workspace-field workspace-org">
             <span className="workspace-label">{t.organization}</span>
             <span className="workspace-value">{org.name}</span>
           </span>
@@ -54,7 +54,7 @@ function WorkspaceBar() {
       {myBranches.length > 1 ? (
         <label className="workspace-field">
           <span className="workspace-label">{t.branch}</span>
-          <select value={branch?.id ?? ''} onChange={(e) => setBranchId(e.target.value)}>
+          <select className="workspace-switch" value={branch?.id ?? ''} onChange={(e) => setBranchId(e.target.value)}>
             {myBranches.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
@@ -128,7 +128,9 @@ function AccountMenu() {
           <span className="account-name">{name}</span>
           <span className="account-roles">{roles.join(' · ')}</span>
         </span>
-        <Icon name="expand" />
+        <span className="account-caret">
+          <Icon name="expand" />
+        </span>
       </button>
       {open && (
         <div className="account-menu" id={menuId}>
@@ -151,6 +153,16 @@ function AccountMenu() {
 }
 
 const OPEN_KEY = 'stories.menu.open';
+/** "Hide the menu" on computers, remembered on this device (as in LITMUS). */
+const HIDDEN_KEY = 'stories.menu.hidden';
+
+function readHidden(): boolean {
+  try {
+    return localStorage.getItem(HIDDEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function readOpen(): Record<string, boolean> {
   try {
@@ -199,7 +211,7 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
             <li key={e.to}>
               <Link to={e.to} className={itemClass(e.to)} aria-current={e.to === activeTo ? 'page' : undefined}>
                 <Icon name={e.icon} />
-                <span>{e.label}</span>
+                <span className="nav-label">{e.label}</span>
                 <NavCount n={counts[e.to]} />
               </Link>
             </li>
@@ -218,7 +230,7 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
               onClick={() => setOpen((o) => ({ ...o, [e.id]: !isOpen }))}
             >
               <Icon name={e.icon} />
-              <span>{e.label}</span>
+              <span className="nav-label">{e.label}</span>
               {/* A closed group shows what waits in it, so nothing hides (as in LITMUS). */}
               {!isOpen && <NavCount n={groupTotal} />}
               <span className="nav-caret" aria-hidden="true">
@@ -229,7 +241,8 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
               {e.items.map((i) => (
                 <li key={i.to}>
                   <Link to={i.to} className={itemClass(i.to, ' nav-sub-item')} aria-current={i.to === activeTo ? 'page' : undefined}>
-                    <span>{i.label}</span>
+                    <Icon name={i.icon} />
+                    <span className="nav-label">{i.label}</span>
                     <NavCount n={counts[i.to]} />
                   </Link>
                 </li>
@@ -247,6 +260,10 @@ function Shell() {
   const { org } = useWorkspace();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuHidden, setMenuHidden] = useState(readHidden);
+  // Refresh: what pages kept is dropped and the page is drawn afresh, so it reads everything again.
+  const [freshness, setFreshness] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLElement>(null);
   useRouteFocus(MAIN_ID, t.staffConsole);
@@ -266,6 +283,23 @@ function Shell() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [menuOpen]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(HIDDEN_KEY, menuHidden ? '1' : '0');
+    } catch {
+      // Private mode: the choice lasts until the page is reloaded.
+    }
+  }, [menuHidden]);
+  useEffect(() => {
+    if (!refreshing) return;
+    const done = window.setTimeout(() => setRefreshing(false), 700);
+    return () => window.clearTimeout(done);
+  }, [refreshing]);
+  const refresh = () => {
+    dropKept();
+    setFreshness((n) => n + 1);
+    setRefreshing(true);
+  };
 
   const entries = visibleMenu(claims, org?.id ?? null);
   const attention = useAttention();
@@ -275,19 +309,25 @@ function Shell() {
     return () => setWaitingInTitle(0);
   }, [attention.total]);
   const home = staffHome(claims);
+  const initial = t.appTitle.charAt(0);
   return (
     <AttentionProvider value={attention}>
-      <div className={`admin${menuOpen ? ' admin-menu-open' : ''}`}>
+      <div className={`admin${menuOpen ? ' admin-menu-open' : ''}${menuHidden ? ' admin-menu-hidden' : ''}`}>
         <a className="skip-link" href={`#${MAIN_ID}`}>
           {t.skipToContent}
         </a>
         <aside className="admin-nav" id="admin-menu" ref={drawer} aria-label={t.staffConsole}>
           <div className="admin-nav-top">
             <Link to={home} className="admin-brand">
-              <Icon name="book" />
-              <span>{t.appTitle}</span>
+              <span className="admin-brand-mark" aria-hidden="true">
+                {initial}
+              </span>
+              <span className="admin-brand-text">
+                <strong>{t.appTitle}</strong>
+                {org && <small>{org.name}</small>}
+              </span>
             </Link>
-            <button type="button" className="btn btn-text btn-icon admin-menu-close" onClick={() => setMenuOpen(false)} aria-label={t.closeMenu}>
+            <button type="button" className="icon-button admin-menu-close" onClick={() => setMenuOpen(false)} aria-label={t.closeMenu}>
               <Icon name="close" />
             </button>
           </div>
@@ -299,35 +339,58 @@ function Shell() {
         <div className="admin-body">
           <header className="admin-header">
             <button
+              type="button"
+              className="icon-button admin-menu-toggle"
+              aria-controls="admin-menu"
+              aria-expanded={!menuHidden}
+              aria-label={menuHidden ? t.showMenu : t.hideMenu}
+              title={menuHidden ? t.showMenu : t.hideMenu}
+              onClick={() => setMenuHidden((h) => !h)}
+            >
+              <Icon name={menuHidden ? 'menuShow' : 'menuHide'} />
+            </button>
+            <button
               ref={menuButton}
               type="button"
-              className="btn btn-text btn-icon admin-menu-button"
+              className="icon-button with-count admin-menu-button"
               aria-expanded={menuOpen}
               aria-controls="admin-menu"
-              aria-label={t.openMenu}
+              aria-label={attention.total ? `${t.openMenu}${t.waitingForYou(attention.total)}` : t.openMenu}
               onClick={() => setMenuOpen(true)}
             >
               <Icon name="menu" />
+              {attention.total > 0 && (
+                <span className="nav-count" aria-hidden="true">
+                  {attention.total > 99 ? '99+' : attention.total}
+                </span>
+              )}
             </button>
-            <Link to={home} className="admin-brand admin-brand-compact">
-              <Icon name="book" />
-              <span>{t.appTitle}</span>
-            </Link>
             <WorkspaceBar />
-            {pathname.startsWith(paths.web) && (
-              <Suspense fallback={null}>
-                <PublishButton />
-              </Suspense>
-            )}
-            <QuickFind />
-            <NotificationBell />
-            <AccountMenu />
+            <div className="admin-header-end">
+              {pathname.startsWith(paths.web) && (
+                <Suspense fallback={null}>
+                  <PublishButton />
+                </Suspense>
+              )}
+              <QuickFind />
+              <button
+                type="button"
+                className={`icon-button refresh-button${refreshing ? ' spinning' : ''}`}
+                aria-label={t.refreshPage}
+                title={t.refreshPage}
+                onClick={refresh}
+              >
+                <Icon name="refresh" />
+              </button>
+              <NotificationBell />
+              <AccountMenu />
+            </div>
           </header>
           <main className="admin-main" id={MAIN_ID} tabIndex={-1}>
             <OfflineBanner />
             <OnboardingReminder />
             <Suspense fallback={<SkeletonRows />}>
-              <Outlet />
+              <Outlet key={freshness} />
             </Suspense>
           </main>
         </div>

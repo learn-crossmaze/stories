@@ -61,6 +61,8 @@ const show = () =>
     </MemoryRouter>,
   );
 const todos = () => screen.getAllByRole('link').filter((a) => a.closest('.todo-list'));
+// Each line's words (its "To do" or "Today" and count beside them are only visual).
+const lineText = (a: HTMLElement) => a.querySelector('.dash-line-title')?.textContent;
 
 beforeEach(() => {
   read.branch.mockResolvedValue({ inspection: 0, incoming: 0, approvals: 0 });
@@ -87,7 +89,7 @@ describe('Dashboard: what needs your attention', () => {
       [ct.todoCourierTest(1), paths.adminSettingsDelivery],
       [ct.todoAlerts, paths.adminWebsiteConnections],
     ];
-    expect(todos().map((a) => [a.textContent, a.getAttribute('href')])).toEqual(expected);
+    expect(todos().map((a) => [lineText(a), a.getAttribute('href')])).toEqual(expected);
     // The menu and the list agree: a page has a count exactly when the list has a line for it.
     const counted = Object.keys(attentionFrom({ setup })).sort();
     expect([...new Set(expected.map(([, to]) => to))].sort()).toEqual(counted);

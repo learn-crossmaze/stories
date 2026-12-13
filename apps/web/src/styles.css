@@ -82,7 +82,7 @@ body { zoom: var(--ui-scale, 1); }
 :root[data-density='compact'] .field input, :root[data-density='compact'] .field select, :root[data-density='compact'] .field textarea { min-height: 38px; }
 :root[data-density='compact'] .toolbar select, :root[data-density='compact'] .search { min-height: 38px; }
 :root[data-density='compact'] .table td, :root[data-density='compact'] .table th { padding: 7px 12px; }
-:root[data-density='compact'] .admin-nav-item { min-height: 36px; }
+:root[data-density='compact'] .admin-nav-item { padding-block: 6px; }
 :root[data-density='compact'] .dialog form, :root[data-density='compact'] .dialog .form-grid { gap: 10px; }
 
 * { box-sizing: border-box; }
@@ -218,73 +218,134 @@ h2 { font-size: 22px; line-height: 1.25; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skeleton-row { animation: none; } }
 
-/* ------------------------------------------------------------ console layout (desktop first) */
-.admin { min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0, 1fr); }
-.admin-nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 20px 12px 24px; background: var(--surface-dim); border-right: 1px solid var(--outline); }
-.admin-nav-top { display: flex; align-items: center; justify-content: space-between; }
-.admin-nav nav { display: flex; flex-direction: column; gap: 6px; }
-.admin-nav-group { display: flex; flex-direction: column; gap: 2px; }
-.admin-brand { display: flex; align-items: center; gap: 10px; padding: 4px 12px 16px; color: var(--primary); font: 700 22px/1 var(--font-display); text-decoration: none; }
-.admin-brand-compact, .admin-menu-button, .admin-menu-close, .admin-scrim { display: none; }
-/* A row whose heading is visually hidden keeps its action on the right. */
-.page-header-row > .sr-only:first-child + * { margin-left: auto; }
+/* ------------------------------------------------------------ console layout (as LITMUS: menu, top bar, page furniture)
+   LITMUS's layout, spacing and shapes in Stories' own colours: its --accent is our --primary, --accent-soft our
+   --primary-container, --sidebar our --surface-dim, --card our --surface-raised, --line-strong our --outline.
+   Everything here is under .admin, the staff console's root: the member area shares this file. */
+.admin {
+  --l-line: color-mix(in srgb, var(--outline) 55%, var(--surface-raised));
+  --l-line-strong: var(--outline);
+  --l-tint: color-mix(in srgb, var(--surface-dim) 60%, var(--surface-raised));
+  --l-hover: color-mix(in srgb, var(--primary-container) 55%, transparent);
+  --l-shadow: 0 1px 2px rgb(40 32 16 / 4%), 0 4px 16px rgb(40 32 16 / 4%);
+  --l-radius: calc(var(--radius-lg) - 2px);
+  --l-radius-sm: calc(var(--radius-md) - 2px);
+  --l-radius-md: calc(var(--radius-md) + 2px);
+  --l-warn: #8a5a00;
+  --l-warn-soft: #fdf0d5;
+  --l-danger-soft: color-mix(in srgb, var(--danger) 12%, var(--surface-raised));
+  --l-ok-soft: color-mix(in srgb, var(--success) 14%, var(--surface-raised));
+  --l-neutral-soft: color-mix(in srgb, var(--surface-dim) 80%, var(--surface-raised));
+  --l-pill: 999px;
+  min-height: 100vh; display: grid; grid-template-columns: 285px minmax(0, 1fr);
+}
+/* Square corners (Appearance) square the pills too. */
+:root[data-corners='square'] .admin { --l-pill: var(--radius-md); }
+@media (prefers-color-scheme: dark) { :root:not([data-scheme]) .admin { --l-shadow: none; --l-warn: #f0b95a; --l-warn-soft: #3d3013; } }
+:root[data-scheme='dark'] .admin { --l-shadow: none; --l-warn: #f0b95a; --l-warn-soft: #3d3013; }
+.admin .icon { width: 20px; height: 20px; }
+
+/* The menu: sticky, full height, a thin scrollbar seen only while the pointer is over it. */
+.admin-nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: transparent transparent; display: flex; flex-direction: column; padding: 19px 9px 26px 13px; background: var(--surface-dim); border-right: 1px solid var(--l-line); }
+.admin-nav:hover, .admin-nav:focus-within { scrollbar-color: var(--outline) transparent; }
+.admin-nav-top { display: flex; align-items: center; justify-content: space-between; margin: 0 6px 19px; }
+.admin-brand { display: flex; align-items: center; gap: 11px; min-width: 0; color: var(--primary); text-decoration: none; }
+.admin-brand-mark { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border: 2px solid var(--primary); border-radius: var(--l-radius-sm); font: 700 17px/1 var(--font-display); }
+.admin-brand-text { display: flex; flex-direction: column; min-width: 0; }
+.admin-brand-text strong { font: 700 24px/1.1 var(--font-display); letter-spacing: .02em; }
+.admin-brand-text small { color: var(--on-surface-muted); font-size: 11.5px; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admin .admin-menu-button, .admin .admin-menu-close, .admin-scrim { display: none; }
+.admin-nav nav { display: flex; flex-direction: column; }
 .admin-nav-list, .nav-sub { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.nav-group-toggle { width: 100%; border: 0; background: none; font: inherit; cursor: pointer; text-align: left; }
-.nav-group-toggle .nav-caret { margin-left: auto; display: inline-flex; transition: transform .15s; }
-.nav-group-toggle[aria-expanded='true'] .nav-caret { transform: rotate(180deg); }
-.nav-group-toggle.has-active { color: var(--on-surface); font-weight: 600; }
-.nav-sub { margin: 2px 0 6px 22px; padding-left: 12px; border-left: 1px solid var(--outline); }
-.nav-sub[hidden] { display: none; }
-.nav-sub-item { min-height: 40px; font-size: 14.5px; }
-.admin-nav-item { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: var(--radius-md); color: var(--on-surface-muted); text-decoration: none; font-weight: 500; font-size: 15px; }
-.admin-nav-item:hover { background: var(--surface-raised); color: var(--on-surface); }
+.admin-nav-item { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 8px 11px; border-radius: var(--l-radius-md); color: var(--on-surface); text-decoration: none; font: 500 14.25px/1.3 var(--font-text); }
+.admin-nav-item .icon { color: var(--on-surface-muted); }
+.admin-nav-item:hover { background: var(--l-hover); }
 .admin-nav-item.active { background: var(--primary-container); color: var(--on-primary-container); font-weight: 600; }
+.admin-nav-item.active .icon { color: var(--on-primary-container); }
+.nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-group-toggle { border: 0; background: none; cursor: pointer; text-align: left; font-weight: 600; margin-top: 5px; }
+.nav-group-toggle .nav-caret { display: inline-flex; color: var(--on-surface-muted); transition: transform .15s ease; }
+.nav-group-toggle .nav-caret .icon { width: 18px; height: 18px; }
+.nav-group-toggle[aria-expanded='false'] .nav-caret { transform: rotate(-90deg); }
+.nav-sub { margin: 1px 0 4px 18px; padding-left: 7px; border-left: 1px solid var(--outline); gap: 1px; }
+.nav-sub[hidden] { display: none; }
+.nav-sub-item { padding: 7px 9px; font-size: 13.8px; }
+.nav-sub-item .icon { width: 17px; height: 17px; }
+.admin .nav-count { margin-left: auto; flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--primary); color: var(--on-primary); font: 700 11px/1 var(--font-text); font-variant-numeric: tabular-nums; }
+
 .admin-body { min-width: 0; display: flex; flex-direction: column; }
-.admin-header { display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 8px 32px; border-bottom: 1px solid var(--outline); background: var(--surface); position: sticky; top: 0; z-index: 5; }
-.admin-main { padding: 0 32px 48px; max-width: 1200px; width: 100%; }
+/* The top bar: hide/show the menu, where you work, then find, refresh, the bell and your account. */
+.admin-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 30px; min-height: 64px; padding: 12px 38px; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--l-line); }
+.admin-menu-toggle { margin-right: -12px; }
+.admin-header-end { margin-left: auto; flex: none; display: flex; align-items: center; gap: 12px; }
+.icon-button { position: relative; display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--on-surface); cursor: pointer; }
+.icon-button:hover { background: var(--primary-container); color: var(--on-primary-container); }
+.icon-button .icon { width: 20px; height: 20px; }
+.icon-button.with-count .nav-count, .bell-count { position: absolute; top: -3px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 10.5px; box-shadow: 0 0 0 2px var(--surface); }
+.refresh-button.spinning .icon { animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Workspace (organization · branch): an eyebrow over each value, as LITMUS's contexts. */
+.workspace { display: flex; align-items: center; gap: 30px; min-width: 0; }
+.workspace-field { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.workspace-label { font-size: 10.8px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--on-surface-muted); }
+.workspace-value { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.workspace-switch { appearance: none; field-sizing: content; min-width: 7rem; max-width: 18rem; padding: 1px 24px 1px 0; border: 0; border-radius: var(--l-radius-sm); background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 3px center; color: var(--on-surface); font: 600 15.5px/1.3 var(--font-text); cursor: pointer; }
+
+/* Account chip */
+.account { position: relative; }
+.account-button { display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 4px; border: 0; border-radius: 999px; background: none; color: var(--on-surface); font: inherit; cursor: pointer; text-align: left; }
+.account-button:hover, .account-button[aria-expanded='true'] { background: var(--primary-container); }
+.account-button .avatar { width: 39px; height: 39px; font-size: 14px; font-weight: 700; background: var(--primary-container); color: var(--on-primary-container); }
+.account-button:hover .avatar, .account-button[aria-expanded='true'] .avatar { background: var(--surface-raised); }
+.account-text { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.account-name { font-weight: 600; font-size: 14.5px; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account-roles { font-size: 12px; color: var(--on-surface-muted); max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account-caret { display: inline-flex; color: var(--on-surface-muted); }
+.account-caret .icon { width: 18px; height: 18px; }
+.account-menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 240px; display: flex; flex-direction: column; padding: 6px; background: var(--surface-raised); border: 1px solid var(--l-line); border-radius: var(--l-radius-md); box-shadow: 0 12px 32px rgb(20 16 8 / 14%); z-index: 10; }
+.account-menu a, .account-menu button { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border: 0; border-radius: var(--l-radius-sm); background: none; color: var(--on-surface); font: 500 14.5px var(--font-text); text-decoration: none; cursor: pointer; text-align: left; }
+.account-menu a:hover, .account-menu button:hover { background: var(--l-hover); }
+.account-menu .icon { color: var(--on-surface-muted); width: 18px; height: 18px; }
+
+.admin-main { padding: 34px 38px 60px; max-width: 1400px; width: 100%; }
 .admin-main:focus { outline: none; }
 main h1[tabindex='-1']:focus { outline: none; }
-
-/* Workspace (organization · branch) */
-.workspace { display: flex; align-items: center; gap: 20px; min-width: 0; flex-wrap: wrap; }
-.workspace-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.workspace-label { font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--on-surface-muted); }
-.workspace-value { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.workspace select { min-height: 36px; max-width: 240px; padding: 0 10px; border-radius: var(--radius-md); border: 1px solid var(--outline); background: var(--surface-raised); color: var(--on-surface); font: inherit; font-weight: 600; }
-
-/* Account menu */
-.account { position: relative; margin-left: auto; }
-.account-button { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 8px 4px 4px; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--on-surface); font: inherit; cursor: pointer; text-align: left; }
-.account-button:hover { background: var(--surface-dim); }
-.account-button[aria-expanded='true'] { border-color: var(--outline); background: var(--surface-raised); }
-.avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-weight: 700; font-size: 14px; flex: none; }
-.account-text { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
-.account-name { font-weight: 600; font-size: 14px; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.account-roles { font-size: 12px; color: var(--on-surface-muted); max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.account-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 220px; display: flex; flex-direction: column; padding: 6px; background: var(--surface-raised); border: 1px solid var(--outline); border-radius: var(--radius-md); box-shadow: 0 8px 24px rgb(0 0 0 / .14); z-index: 10; }
-.account-menu a, .account-menu button { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--on-surface); font: inherit; font-size: 15px; text-decoration: none; cursor: pointer; text-align: left; }
-.account-menu a:hover, .account-menu button:hover { background: var(--surface-dim); }
 
 /* Skip link: first thing a keyboard user reaches */
 .skip-link { position: absolute; left: 12px; top: -80px; z-index: 100; padding: 12px 16px; border-radius: var(--radius-md); background: var(--primary); color: var(--on-primary); font-weight: 600; text-decoration: none; }
 .skip-link:focus { top: 12px; }
 
-/* Phones and small tablets: the menu is a drawer behind a Menu button */
+/* "Hide the menu": on computers the page then takes the whole width (phones open the menu over the page). */
+@media (min-width: 901px) {
+  .admin-menu-hidden { grid-template-columns: minmax(0, 1fr); }
+  .admin-menu-hidden .admin-nav { display: none; }
+}
+/* Phones and small tablets: the menu is a drawer behind a Menu button (with the total waiting on it). */
 @media (max-width: 900px) {
   .admin { grid-template-columns: minmax(0, 1fr); }
-  .admin-nav { position: fixed; inset: 0 auto 0 0; width: min(300px, 86vw); height: 100vh; z-index: 30; transform: translateX(-105%); transition: transform .2s ease; visibility: hidden; box-shadow: 0 0 32px rgb(0 0 0 / .2); }
+  .admin-nav { position: fixed; inset: 0 auto 0 0; width: min(20rem, 85vw); height: 100vh; z-index: 30; transform: translateX(-105%); transition: transform .2s ease; visibility: hidden; box-shadow: 0 0 32px rgb(0 0 0 / .2); }
   .admin-menu-open .admin-nav { transform: none; visibility: visible; }
-  .admin-menu-open .admin-scrim { display: block; position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .4); }
-  .admin-menu-close, .admin-menu-button { display: inline-flex; align-items: center; }
-  .admin-brand-compact { display: flex; padding: 0; font-size: 20px; }
-  .admin-header { padding: 8px 12px; gap: 8px; flex-wrap: wrap; }
-  .workspace { order: 5; width: 100%; gap: 16px; padding: 4px 4px 2px; }
-  .account-text { display: none; }
-  .account-button { padding: 4px; }
-  .admin-main { padding: 0 16px 48px; }
+  .admin-menu-open .admin-scrim { display: block; position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / 30%); }
+  .admin-menu-toggle { display: none; }
+  .admin .admin-menu-close, .admin .admin-menu-button { display: inline-grid; }
+  .admin-header { gap: 14px; padding: 10px 14px; }
+  .admin-header-end { gap: 4px; }
+  .workspace { gap: 16px; }
+  .account-text, .account-caret { display: none; }
+  .account-button { padding: 2px; }
+  .admin-main { padding: 22px 16px 48px; }
 }
-@media (prefers-reduced-motion: reduce) { .admin-nav { transition: none; } }
+@media (max-width: 640px) {
+  .workspace-org { display: none; }
+  .workspace-switch, .workspace-value { font-size: 15px; max-width: 46vw; }
+}
+@media (prefers-reduced-motion: reduce) { .admin-nav { transition: none; } .refresh-button.spinning .icon { animation: none; } }
+
+/* Page furniture: a serif title with a muted line under it, the page's main actions on the right of the same row. */
 .page-header-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+/* A row whose heading is visually hidden keeps its action on the right. */
+.page-header-row > .sr-only:first-child + * { margin-left: auto; }
 
 /* ------------------------------------------------------------ tables */
 .table-wrap { position: relative; overflow-x: auto; border: 1px solid var(--outline); border-radius: var(--radius-lg); background: var(--surface-raised); }
@@ -299,10 +360,28 @@ main h1[tabindex='-1']:focus { outline: none; }
 .load-more { margin: 16px auto 0; display: flex; }
 
 /* ------------------------------------------------------------ dialogs & forms */
-.dialog-backdrop { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; background: rgb(18 24 27 / .45); }
-.dialog { width: min(800px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; background: var(--surface); border-radius: var(--radius-lg); padding: 24px; box-shadow: 0 20px 60px rgb(0 0 0 / .25); }
-.dialog h2 { margin-bottom: 16px; }
+/* The dialog (as LITMUS's modal): a header with a large serif title and a round close button, a body that scrolls,
+   and the actions held at the foot on a tinted bar. Staff console and member area alike. */
+.dialog-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 32px 16px; background: rgb(23 28 27 / 38%); backdrop-filter: blur(3px); animation: dialog-fade .12s ease-out; }
+.dialog { --dialog-pad: 30px; --dialog-line: color-mix(in srgb, var(--outline) 55%, var(--surface-raised)); display: flex; flex-direction: column; width: min(800px, 100%); min-width: 0; max-height: calc(100dvh - 64px); overflow: hidden; background: var(--surface); border: 1px solid var(--dialog-line); border-radius: calc(var(--radius-lg) + 2px); box-shadow: 0 24px 64px rgb(20 16 8 / 22%); animation: dialog-rise .16s ease-out; }
+.dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px var(--dialog-pad) 15px; border-bottom: 1px solid var(--dialog-line); }
+.dialog-titles { min-width: 0; }
+.dialog-head h2 { margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.dialog-subtitle { margin: 5px 0 0; color: var(--on-surface-muted); }
+.dialog-close { display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid var(--outline); border-radius: 999px; background: none; color: var(--on-surface); cursor: pointer; }
+.dialog-close:hover:not(:disabled) { background: var(--primary-container); color: var(--on-primary-container); }
+.dialog-close:disabled { opacity: .45; cursor: default; }
+.dialog-close .icon { width: 20px; height: 20px; }
+.dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 20px var(--dialog-pad) 22px; background: var(--surface-raised); }
+.dialog-body h2 { margin-bottom: 16px; }
 .dialog form { display: flex; flex-direction: column; gap: 14px; }
+/* The actions at the end of the body: a tinted foot that stays in view while the body scrolls. */
+.dialog-body > .dialog-actions:last-child, .dialog-body > :last-child > .dialog-actions:last-child { position: sticky; bottom: -22px; z-index: 1; margin: 6px calc(-1 * var(--dialog-pad)) -22px; padding: 15px var(--dialog-pad) 19px; border-top: 1px solid var(--dialog-line); background: color-mix(in srgb, var(--surface-dim) 55%, var(--surface)); }
+.dialog-actions .btn { min-width: 112px; }
+@keyframes dialog-fade { from { opacity: 0; } }
+@keyframes dialog-rise { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .dialog, .dialog-backdrop { animation: none; } }
+@media (max-width: 600px) { .dialog { --dialog-pad: 18px; } .dialog-backdrop { padding: 16px 10px; } .dialog-head h2 { font-size: 23px; } .dialog-actions .btn { min-width: 0; } }
 .dialog-narrow { width: min(560px, 100%); }
 .dialog .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 /* Fields shrink to their column: a long option (e.g. a publisher's full name) must not widen the form. */
@@ -312,7 +391,7 @@ main h1[tabindex='-1']:focus { outline: none; }
 .dialog select, .dialog input, .dialog textarea { max-width: 100%; min-width: 0; }
 .dialog .span-2 { grid-column: 1 / -1; }
 @media (max-width: 600px) { .dialog .form-grid { grid-template-columns: 1fr; } }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 4px; }
 .choices, .hours { border: 1px solid var(--outline); border-radius: var(--radius-md); padding: 12px 16px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .choices legend, .hours legend { font-size: 14px; font-weight: 600; padding: 0 4px; }
 .check { display: flex; align-items: center; gap: 10px; font-size: 15px; min-height: 32px; }
@@ -715,13 +794,14 @@ main h1[tabindex='-1']:focus { outline: none; }
 .run-summary { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: baseline; }
 .run-summary dt { font-size: 13px; color: var(--on-surface-muted); }
 .run-summary dd { margin: 0; font-weight: 600; font-size: 18px; }
-.bell { position: relative; margin-left: auto; }
-.bell + .account { margin-left: 4px; }
-/* Find box (admin/QuickFind.tsx): a header button, icon only on phones, that opens a dialog with one field. */
-.quick-find { margin-left: auto; gap: 8px; }
-.quick-find + .bell { margin-left: 0; }
-.quick-find kbd { font: 500 12px/1.4 var(--font-text); padding: 1px 6px; border: 1px solid var(--outline); border-radius: 6px; color: var(--on-surface-muted); }
-@media (max-width: 900px) { .quick-find-text, .quick-find kbd { display: none; } }
+.bell { position: relative; }
+/* Find box (admin/QuickFind.tsx): a pill in the top bar, a round icon button on phones, that opens a dialog with one field. */
+.quick-find { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 8px 0 12px; border: 1px solid var(--l-line); border-radius: var(--l-pill); background: var(--surface-raised); color: var(--on-surface-muted); font: 500 14px var(--font-text); cursor: pointer; }
+.quick-find:hover { border-color: var(--primary); color: var(--on-surface); }
+.quick-find .icon { width: 18px; height: 18px; }
+.quick-find-text { min-width: 4.5rem; text-align: left; }
+.quick-find kbd { white-space: nowrap; font: 500 11.5px/1.4 var(--font-text); padding: 1px 7px; border: 1px solid var(--l-line); border-radius: 999px; background: var(--surface-dim); color: var(--on-surface-muted); }
+@media (max-width: 900px) { .quick-find-text, .quick-find kbd { display: none; } .quick-find { width: 38px; padding: 0; justify-content: center; border: 0; background: none; color: var(--on-surface); } }
 .find-status { margin: 14px 0 0; font-size: 14px; color: var(--on-surface-muted); }
 .find-status:empty { display: none; }
 .find-group h3 { margin: 14px 0 4px; font-size: 13px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--on-surface-muted); }
@@ -731,8 +811,7 @@ main h1[tabindex='-1']:focus { outline: none; }
 .find-list .muted { margin: 0; }
 /* "Nothing found yet" with a Keep looking button under it (Catalogue, Explore). */
 .empty-state:has(+ .load-more) { margin-bottom: 0; }
-.bell-button { position: relative; }
-.bell-count { position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.bell-count { border-radius: 999px; background: var(--primary); color: var(--on-primary); font-weight: 700; line-height: 18px; text-align: center; }
 .bell-panel { position: absolute; right: 0; top: calc(100% + 6px); width: min(380px, calc(100vw - 32px)); max-height: 70vh; overflow: auto; background: var(--surface-raised); border: 1px solid var(--outline); border-radius: var(--radius-md); box-shadow: 0 8px 24px rgb(0 0 0 / .14); z-index: 10; }
 @media (max-width: 600px) { .bell-panel { position: fixed; left: 16px; right: 16px; top: 64px; width: auto; } }
 .bell-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 6px 16px; border-bottom: 1px solid var(--outline); }
@@ -865,9 +944,6 @@ main h1[tabindex='-1']:focus { outline: none; }
 .field-label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
 .wa-reason { color: var(--on-surface); font-weight: 400; }
 
-/* What waits for you, beside a menu page or on a closed group (as in LITMUS). */
-.nav-count { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--primary); color: var(--on-primary); font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.nav-group-toggle .nav-count { margin-right: 6px; }
 
 /* Master control → Roles: the role editor's permissions, area by area. */
 .h-section { font-size: 18px; margin: 24px 0 10px; }
@@ -889,3 +965,160 @@ main h1[tabindex='-1']:focus { outline: none; }
 .doc-review-file iframe { width: 100%; height: min(70vh, 720px); border: 0; display: block; }
 .doc-review-facts { display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 760px) { .doc-review-body { grid-template-columns: 1fr; } }
+
+/* ------------------------------------------------------------ staff console furniture, as LITMUS (under .admin only)
+   Buttons are pills; fields have LITMUS's padding and corners; tables sit in a rounded card with small uppercase
+   headings on a tinted row; tabs are underlined; cards, tiles and notices have LITMUS's corners, padding and shadow. */
+.admin h1 { font-size: clamp(28px, 2.6vw, 37px); line-height: 1.2; letter-spacing: -.01em; }
+.admin h2 { letter-spacing: -.01em; }
+.admin .page-header { padding: 0 0 20px; }
+.admin .page-header > .muted, .admin .page-header-row .muted, .admin .lede { margin: 6px 0 0; font-size: 16px; color: var(--on-surface-muted); max-width: 75ch; }
+.admin .page-header-row { align-items: flex-end; gap: 15px 22px; }
+.admin .page-header-row > div:first-child:not(:last-child) { flex: 1 1 22rem; min-width: 0; }
+.admin .page-header-row > :is(h1, h2):first-child { flex: 1 1 10rem; min-width: 0; }
+.admin .page-header-row > .row, .admin .page-header-row > div:last-child:not(:first-child) { gap: 11px; align-items: center; }
+.admin .breadcrumb { margin: 0 0 6px; }
+.admin .breadcrumb + .page-header { padding-top: 0; }
+.admin .section { margin-top: 30px; }
+.admin .section > h2, .admin .h-section { font-size: 23px; margin: 0 0 14px; }
+
+/* Buttons: pills. Filled is the main action; outlined is LITMUS's "secondary" (a card with a line); text is its link button. */
+.admin .btn { min-height: 40px; padding: 0 18px; border-radius: var(--l-pill); font: 600 14.5px/1.2 var(--font-text); letter-spacing: 0; white-space: nowrap; }
+.admin .btn .icon { width: 18px; height: 18px; }
+.admin .btn-filled:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 86%, #000); }
+.admin .btn-outlined { background: var(--surface-raised); border-color: var(--outline); color: var(--on-surface); }
+.admin .btn-outlined:hover:not(:disabled) { background: var(--primary-container); color: var(--on-primary-container); }
+.admin .btn-text { padding: 0 10px; border-radius: var(--l-radius-sm); color: var(--primary); }
+.admin .btn-text:hover:not(:disabled) { background: var(--primary-container); }
+.admin .btn-text.danger { color: var(--danger); }
+.admin .btn-danger { background: var(--l-danger-soft); color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+.admin .btn-danger:hover:not(:disabled) { background: var(--danger); color: var(--surface-raised); }
+.admin .btn-icon { padding-inline: 10px; }
+.admin .btn-lg { min-height: 48px; padding: 0 28px; font-size: 15.5px; }
+.admin .btn-inline { min-height: 0; padding: 0 6px; font-size: inherit; }
+.admin .cell-actions .btn { min-height: 34px; padding: 0 12px; }
+.admin .link { font-weight: 600; text-decoration: none; }
+.admin .link:hover { text-decoration: underline; }
+
+/* Fields: labels above, LITMUS's padding and corners. */
+.admin .field, .admin .scan, .admin .field-label { font-size: 13.2px; font-weight: 600; }
+.admin .field { gap: 5px; }
+.admin :is(.field input, .field select, .field textarea, .toolbar select, .search, .field-inline input, .field-inline select, .pick-filter input, .picker input, .checklist-editor input[type='text'], .inline-form input) {
+  min-height: 41px; padding: 0 12px; border: 1px solid var(--outline); border-radius: var(--l-radius-sm); background: var(--surface-raised); color: var(--on-surface); font: 400 15px/1.3 var(--font-text);
+}
+.admin .field textarea { padding: 9px 12px; }
+.admin .field select, .admin .toolbar select { padding-right: 8px; }
+.admin .scan-row { border-radius: var(--l-radius-sm); min-height: 41px; }
+.admin .scan-row input { min-height: 41px; font-size: 15px; }
+.admin .scan-row .btn { min-height: 32px; padding: 0 12px; }
+.admin .field-hint { font-size: 13px; font-weight: 400; }
+.admin .check { font-size: 14.5px; font-weight: 500; }
+.admin fieldset.choices, .admin fieldset.hours { border-color: var(--l-line); border-radius: var(--l-radius-sm); }
+/* A row of filters (LITMUS's toolbar): fields side by side with their labels above, buttons at the end. */
+.admin .toolbar { gap: 15px; align-items: flex-end; margin: 8px 0 16px; }
+.admin .toolbar .field { min-width: min(12rem, 100%); }
+.admin .toolbar .search { min-width: min(16rem, 100%); }
+.admin .filter-chips { gap: 9px; margin: 0 0 15px; }
+.admin .chip { border-radius: var(--l-pill); padding: 7px 15px; border-color: var(--outline); font-size: 14.25px; font-weight: 500; }
+.admin .chip:hover { border-color: var(--primary); }
+.admin .chip[aria-pressed='true'] { border-color: var(--primary); }
+.admin .chip-count { font-weight: 600; opacity: .85; }
+
+/* Tables: in a rounded card, small uppercase headings on a tinted row, roomy cells, a soft hover. */
+.admin .table-wrap { border: 1px solid var(--l-line); border-radius: var(--l-radius); background: var(--surface-raised); box-shadow: var(--l-shadow); }
+.admin .table { font-size: 14.5px; }
+.admin .table th { padding: 13px 16px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--on-surface-muted); background: var(--l-tint); border-bottom: 1px solid var(--l-line); }
+.admin .table td { padding: 13px 16px; border-bottom: 1px solid var(--l-line); vertical-align: middle; }
+.admin .table tbody tr:last-child td { border-bottom: 0; }
+.admin .table tbody tr:hover td { background: color-mix(in srgb, var(--primary-container) 30%, transparent); }
+.admin .table tr.row-selected td { background: var(--primary-container); }
+.admin .table td a:not(.btn) { font-weight: 600; text-decoration: none; }
+.admin .table td a:not(.btn):hover { text-decoration: underline; text-underline-offset: 3px; }
+.admin .table-wrap .table.compact th, .admin .table-wrap .table.compact td { padding: 9px 16px; }
+.admin .table td .muted, .admin .table td .small { font-size: 13px; }
+
+/* Tabs: underlined, the one showing in the accent with a bar under it. */
+.admin .tabs { gap: 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0 0 0 22px; margin-bottom: 18px; border-bottom: 1px solid var(--l-line); }
+.admin .dialog .tabs { padding-left: 0; }
+.admin .tab { margin-bottom: -1px; padding: 9px 15px; border-radius: 10px 10px 0 0; border-bottom: 2px solid transparent; font: 600 14.25px/1.3 var(--font-text); color: var(--on-surface-muted); white-space: nowrap; }
+.admin .tab:hover { background: var(--primary-container); color: var(--on-surface); }
+.admin .tab:focus-visible { outline-offset: -2px; }
+.admin .tab-active, .admin .tab-active:hover { color: var(--primary); border-bottom-color: var(--primary); }
+.admin .tab-active:hover { background: var(--primary-container); }
+.admin .tab-count { background: var(--l-neutral-soft); font-weight: 700; color: var(--on-surface-muted); }
+
+/* Cards, tiles, notices and empty states: LITMUS's corners, padding and shadow. */
+.admin .card { border-color: var(--l-line); border-radius: var(--l-radius); box-shadow: var(--l-shadow); padding: 22px 26px; }
+.admin .card h2 { font-size: 20px; }
+.admin .panels, .admin .overview-grid, .admin .hub-grid { gap: 17px; }
+.admin .stats { grid-template-columns: repeat(auto-fill, minmax(min(200px, 42vw), 1fr)); gap: 14px; }
+.admin .stat { gap: 3px; padding: 17px 20px; border-color: var(--l-line); border-radius: var(--l-radius); box-shadow: var(--l-shadow); color: var(--on-surface); }
+.admin .stat-label { order: 0; font-size: 13px; font-weight: 500; color: var(--on-surface-muted); }
+.admin .stat-value { font: 600 32px/1.15 var(--font-display); }
+.admin .stat-note { font-size: 13px; font-weight: 600; color: var(--on-surface-muted); }
+.admin .stat-note-good { color: var(--success); }
+.admin .stat-note-warn { color: var(--l-warn); }
+.admin .stat-note-bad { color: var(--danger); }
+.admin .stat-link:hover { border-color: var(--primary); }
+.admin .notice { padding: 12px 16px; border-radius: var(--l-radius-sm); border: 1px solid transparent; font-size: 14.5px; }
+.admin .notice-ok { background: var(--l-ok-soft); color: var(--on-surface); border-color: color-mix(in srgb, var(--success) 25%, transparent); }
+.admin .notice-warn { background: var(--l-warn-soft); color: var(--on-surface); border-color: color-mix(in srgb, var(--l-warn) 25%, transparent); }
+.admin .notice-error { background: var(--l-danger-soft); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 25%, transparent); }
+.admin .ob-banner { border-radius: var(--l-radius-sm); padding: 9px 9px 9px 16px; }
+.admin .empty-state { padding: 34px 24px; margin: 24px auto; max-width: 520px; }
+.admin .empty-icon { width: 60px; height: 60px; border-radius: var(--l-radius-md); background: var(--primary-container); color: var(--on-primary-container); }
+.admin .empty-icon .icon { width: 28px; height: 28px; }
+.admin .empty-icon-danger { background: var(--l-danger-soft); color: var(--danger); }
+.admin .empty-state h1, .admin .empty-state h2 { font-size: 23px; }
+.admin .badge { padding: 2px 9px; border-color: transparent; background: var(--l-neutral-soft); font-size: 12px; }
+.admin .badge-ok { background: var(--l-ok-soft); }
+.admin .badge-warn { background: var(--l-warn-soft); color: var(--l-warn); }
+.admin .badge-info { background: color-mix(in srgb, #2f6690 12%, var(--surface-raised)); }
+.admin .badge-danger { background: var(--l-danger-soft); }
+.admin .badge-muted { background: var(--l-neutral-soft); }
+.admin .plain-list li, .admin .desk-list li, .admin .doc-required li, .admin .holiday-list li { border-color: var(--l-line); }
+.admin .checkin-card { margin-top: 0; }
+.admin .bell-panel { border-color: var(--l-line); border-radius: var(--l-radius-md); box-shadow: 0 12px 32px rgb(20 16 8 / 14%); }
+
+/* The Dashboard (LITMUS's): welcome and quick actions, headline tiles, then "Your day" beside the day's cards. */
+.dash { display: flex; flex-direction: column; gap: 19px; }
+.dash .card { margin: 0; }
+.dash-welcome { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 15px 22px; }
+.dash-welcome h1 { margin: 3px 0 5px; font: 600 clamp(29px, 1.4rem + 1.6vw, 38px) / 1.1 var(--font-display); }
+.dash-welcome .lede { margin: 0; }
+.dash-eyebrow { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--primary); }
+.dash-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.admin .dash-actions .btn { min-height: 41px; padding: 0 16px; }
+.admin .dash-stats { margin: 0; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.dash-columns { display: flex; flex-wrap: wrap; gap: 17px; align-items: flex-start; }
+.dash-main { flex: 2 1 32rem; min-width: 0; }
+.dash-side { flex: 1 1 19rem; min-width: 0; display: flex; flex-direction: column; gap: 17px; }
+.dash-side:empty { display: none; }
+.dash-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 11px; margin-bottom: 11px; }
+.admin .dash-card-head h2 { margin: 0; font-size: 19px; }
+.dash-lines { margin: 0 -9px; gap: 2px; }
+.admin .todo-list .dash-line { --tone: var(--on-surface-muted); --tone-soft: var(--l-neutral-soft); display: flex; align-items: center; gap: 13px; min-height: 0; padding: 9px; border-radius: var(--l-radius-sm); color: var(--on-surface); text-decoration: none; font-weight: 400; }
+.admin .todo-list .dash-line.today { --tone: var(--l-warn); --tone-soft: var(--l-warn-soft); }
+.admin .todo-list .dash-line:hover { background: var(--surface-dim); }
+.dash-line-icon { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--tone-soft); color: var(--tone); }
+.admin .dash-line-icon .icon { width: 18px; height: 18px; color: inherit; }
+.dash-line-title { flex: 1; min-width: 0; font-weight: 600; }
+.dash-line-when { flex: none; font-size: 11.7px; font-weight: 600; color: var(--tone); }
+.dash-pill { flex: none; min-width: 26px; height: 24px; padding: 0 8px; border-radius: 999px; display: grid; place-items: center; font-weight: 700; font-size: 12.3px; background: var(--tone-soft); color: var(--tone); }
+.dash-chevron { flex: none; display: inline-flex; color: var(--on-surface-muted); }
+.admin .dash-chevron .icon { width: 18px; height: 18px; color: inherit; }
+.dash-figures { list-style: none; margin: 0 -9px; padding: 0; display: flex; flex-direction: column; }
+.dash-figures a { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 9px; border-radius: var(--l-radius-sm); color: var(--on-surface); text-decoration: none; font-size: 14.5px; }
+.dash-figures a:hover { background: var(--surface-dim); }
+.dash-figures strong { font: 600 19px/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.admin .dash .checkin-card { flex-direction: column; align-items: stretch; gap: 12px; }
+.admin .dash .checkin-card .row { gap: 9px; }
+@media (max-width: 900px) {
+  .admin .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+  .admin .dash .stat { padding: 14px 16px; }
+  .admin .dash .stat-value { font-size: 28px; }
+  .admin .card { padding: 18px 18px; }
+}
+/* A filter's label above its field (LITMUS's toolbar), not beside it. */
+.admin .field-inline:not(:has(input[type='checkbox'], input[type='radio'])) { flex-direction: column; align-items: stretch; gap: 5px; font-size: 13.2px; font-weight: 600; }
+.admin .row:has(> .field-inline) { align-items: flex-end; }
