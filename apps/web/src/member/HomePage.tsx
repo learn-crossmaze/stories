@@ -5,8 +5,9 @@ import { currentTerm, type Membership, pendingSubscription } from '../data/me';
 import { day, money, relativeDays, when } from '../shared/format';
 import { paths } from '../paths';
 import { t } from '../strings';
+import { mt } from '../strings/member';
 import { Icon } from '../shared/ui';
-import { days, Page, WithMembership, PlanBadge, LoanList } from './common';
+import { days, Page, WithMembership, PlanBadge, LoanList, reservationAllowance } from './common';
 
 // Member home: current plan, books at home, reservations.
 export function HomePage() {
@@ -26,6 +27,7 @@ function HomeBody({ m }: { m: Membership }) {
   const borrowed = m.loans.filter((l) => l.status === 'ACTIVE');
   const left = days(m.member.renewalDueAt);
   const max = term?.planSnapshot.maxSimultaneousBooks ?? 0;
+  const reservations = reservationAllowance(m);
   return (
     <>
       <section className="card member-card">
@@ -45,9 +47,16 @@ function HomeBody({ m }: { m: Membership }) {
           <dd>{m.member.renewalDueAt ? `${day(m.member.renewalDueAt)} (${relativeDays(m.member.renewalDueAt)})` : '—'}</dd>
           <dt>{t.meBooksOut}</dt>
           <dd>{term ? t.meBooksOfMax(borrowed.length + m.member.allocatedCount, max) : borrowed.length}</dd>
+          {term && (
+            <>
+              <dt>{mt.reservationsLabel}</dt>
+              <dd>{t.meBooksOfMax(reservations.used, reservations.max)}</dd>
+            </>
+          )}
           <dt>{t.meDeposit}</dt>
           <dd>{m.deposit ? money(m.deposit.balanceMinor) : '—'}</dd>
         </dl>
+        {term && reservations.blocked && <p className="muted small">{reservations.blocked}</p>}
       </section>
 
       <ul className="todo-list">

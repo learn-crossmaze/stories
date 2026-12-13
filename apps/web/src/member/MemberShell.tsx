@@ -9,21 +9,22 @@ import { Icon, type IconName, SkeletonRows } from '../shared/ui';
 import { useRouteFocus } from '../shared/useRouteFocus';
 import { useWarmBackend } from '../shared/useWarmBackend';
 import { t } from '../strings';
+import { mt } from '../strings/member';
 import { MemberDataProvider } from './memberData';
+import { clearCards } from './offlineCard';
 
 const MAIN_ID = 'main';
 
-const destinations: [string, IconName, string][] = [
-  [paths.home, 'home', t.memberAreaAccount],
-  [paths.explore, 'explore', t.navExplore],
-  [paths.myBooks, 'book', t.navMyBooks],
-  [paths.membership, 'card', t.navMembership],
-  [paths.profile, 'person', t.navProfile],
+/** Each account page: where, its icon, its name, and the short name the phone tab bar shows. */
+const destinations: [string, IconName, string, string][] = [
+  [paths.home, 'home', t.memberAreaAccount, mt.tabHome],
+  [paths.explore, 'explore', t.navExplore, mt.tabExplore],
+  [paths.myBooks, 'book', t.navMyBooks, mt.tabMyBooks],
+  [paths.membership, 'card', t.navMembership, mt.tabMembership],
+  [paths.profile, 'person', t.navProfile, mt.tabProfile],
 ];
 
-/** The public website the member area is part of (same site: the member area is served at /account). */
-const SITE = env.memberUrl.replace(/\/account$/, '');
-const site = (path: string) => `${SITE}${path}`;
+/** The member area is part of the website (served at /account on the same site), so its links are relative. */
 
 type SiteTheme = 'candy' | 'library';
 const THEME_KEY = 'stories.siteTheme';
@@ -42,11 +43,11 @@ function ThemeSwitch() {
     setTheme(next);
   };
   return (
-    <div className="m-theme-switch" role="group" aria-label="Website look">
-      <span>Look:</span>
+    <div className="m-theme-switch" role="group" aria-label={mt.lookGroup}>
+      <span>{mt.look}</span>
       {(['candy', 'library'] as const).map((k) => (
         <button key={k} type="button" aria-pressed={theme === k} onClick={() => choose(k)}>
-          {k === 'candy' ? 'Candy' : 'Reading room'}
+          {k === 'candy' ? mt.lookCandy : mt.lookLibrary}
         </button>
       ))}
     </div>
@@ -55,12 +56,17 @@ function ThemeSwitch() {
 
 /**
  * The member area's frame, in the website's look: the website header (with its main pages), the account's own
- * tabs, and the website footer. Staff see a link to their console.
+ * tabs, and the website footer. Staff see a link to their console. On phones the tabs are a bar fixed at the bottom
+ * of the screen and the header scrolls away (memberTheme.css).
  */
 export function MemberShell() {
   const { claims, repo } = useAuth();
   useRouteFocus(MAIN_ID, t.memberAreaAccount);
   useWarmBackend();
+  const signOut = () => {
+    clearCards();
+    void repo.signOut();
+  };
   return (
     <div className="m-site">
       <a className="skip-link" href={`#${MAIN_ID}`}>
@@ -68,17 +74,17 @@ export function MemberShell() {
       </a>
       <header className="m-header">
         <div className="m-wrap m-header-row">
-          <a className="m-brand" href={site('/')} aria-label="Stories for All, website home">
+          <a className="m-brand" href="/" aria-label={mt.siteHomeLabel}>
             <img src="/account/icon-192.png" alt="" width="30" height="30" />
             <span className="m-wordmark">
               Stories <em>for all</em>
             </span>
           </a>
           <nav className="m-site-links" aria-label={t.memberAreaWebsite}>
-            <a href={site('/books')}>Books</a>
-            <a href={site('/plans')}>Plans</a>
-            <a href={site('/branches')}>Branches</a>
-            <a href={site('/how-it-works')}>How it works</a>
+            <a href="/books">{mt.siteBooks}</a>
+            <a href="/plans">{mt.sitePlans}</a>
+            <a href="/branches">{mt.siteBranches}</a>
+            <a href="/how-it-works">{mt.siteHowItWorks}</a>
           </nav>
           <div className="m-header-actions">
             {isStaff(claims) && (
@@ -86,17 +92,18 @@ export function MemberShell() {
                 <Icon name="console" /> {t.staffConsole}
               </a>
             )}
-            <button type="button" className="m-btn m-btn-text" onClick={() => repo.signOut()}>
+            <button type="button" className="m-btn m-btn-text" onClick={signOut}>
               {t.signOut}
             </button>
           </div>
         </div>
         <nav className="m-tabs" aria-label={t.mainMenu}>
           <div className="m-wrap m-tabs-row">
-            {destinations.map(([to, icon, label]) => (
-              <NavLink key={to} to={to} end className="m-tab">
+            {destinations.map(([to, icon, label, short]) => (
+              <NavLink key={to} to={to} end className="m-tab" aria-label={label}>
                 <Icon name={icon} />
-                <span>{label}</span>
+                <span className="m-tab-long">{label}</span>
+                <span className="m-tab-short">{short}</span>
               </NavLink>
             ))}
           </div>
@@ -115,23 +122,23 @@ export function MemberShell() {
             <p className="m-wordmark">
               Stories <em>for all</em>
             </p>
-            <p className="m-footer-muted">Every book begins a new story.</p>
+            <p className="m-footer-muted">{mt.footerTagline}</p>
           </div>
-          <nav aria-label="Library">
-            <h2>Library</h2>
-            <a href={site('/books')}>Trending and new books</a>
-            <a href={site('/plans')}>Plans and prices</a>
-            <a href={site('/branches')}>Branches and hours</a>
+          <nav aria-label={mt.footerLibrary}>
+            <h2>{mt.footerLibrary}</h2>
+            <a href="/books">{mt.footerBooks}</a>
+            <a href="/plans">{mt.footerPlans}</a>
+            <a href="/branches">{mt.footerBranches}</a>
           </nav>
-          <nav aria-label="Stories">
-            <h2>Stories</h2>
-            <a href={site('/how-it-works')}>How it works</a>
-            <a href={site('/franchise')}>Open a franchise</a>
-            <a href={site('/contact')}>Contact</a>
+          <nav aria-label={mt.footerStories}>
+            <h2>{mt.footerStories}</h2>
+            <a href="/how-it-works">{mt.siteHowItWorks}</a>
+            <a href="/franchise">{mt.footerFranchise}</a>
+            <a href="/contact">{mt.footerContact}</a>
           </nav>
         </div>
         <div className="m-wrap m-legal">
-          <p>© {new Date().getFullYear()} Stories for All · storiesforall.in</p>
+          <p>{mt.footerLegal(new Date().getFullYear())}</p>
           <ThemeSwitch />
         </div>
       </footer>

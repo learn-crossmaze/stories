@@ -6,6 +6,7 @@
     <meta name="description" content="Find a Stories library branch near you: address, opening hours, phone and whether it delivers books to your home." />
     <link rel="canonical" href="https://storiesforall.in/branches" />
     <meta property="og:title" content="Branches and opening hours · Stories for All" />
+    <meta property="og:description" content="Find a Stories library branch near you: address, opening hours, phone and whether it delivers books to your home." />
     <meta property="og:url" content="https://storiesforall.in/branches" />
   </head>
   <body>
@@ -20,7 +21,14 @@
       <section>
         <div class="wrap">
           <h2 class="visually-hidden">Our branches</h2>
-          <div data-live="branches" data-what="branches"><p class="muted">Loading branches…</p></div>
+          <div data-live="branches" data-what="branches" data-jsonld="branches">
+            <!-- Shown until the branch list loads (and to anyone or anything that doesn't run scripts). -->
+            <div class="prose">
+              <p><strong>Stories for All libraries</strong> are neighbourhood branches where children, teens and grown-ups borrow and exchange books. Each branch lists its address, opening hours and weekly day off, its phone and WhatsApp, and whether it delivers books to your home.</p>
+              <p class="muted" aria-live="polite">Loading branches…</p>
+              <noscript><p>The branch list needs JavaScript to show here. See <a href="/contact">Contact</a>, or <a href="/account/sign-in?create=1">become a member online</a> and pick your branch.</p></noscript>
+            </div>
+          </div>
         </div>
       </section>
     </main>

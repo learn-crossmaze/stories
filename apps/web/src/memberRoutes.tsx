@@ -2,7 +2,6 @@ import { lazy } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { useAuth } from './auth/AuthContext';
-import { env } from './config/env';
 import { MemberShell } from './member/MemberShell';
 import { SignInPage } from './public/SignIn';
 import { memberRedirect, paths } from './paths';
@@ -31,7 +30,8 @@ export const memberRoutes = [
     element: <MemberGate />,
     errorElement: <RouteError />,
     children: [
-      { path: paths.signIn, element: <SignInPage staff={false} websiteUrl={env.memberUrl.replace(/\/account$/, '') || '/'} /> },
+      // The website is the same site (the member area is served at /account): its home is "/".
+      { path: paths.signIn, element: <SignInPage staff={false} websiteUrl="/" /> },
       {
         element: <MemberShell />,
         children: [

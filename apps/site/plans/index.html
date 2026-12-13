@@ -6,6 +6,7 @@
     <meta name="description" content="Stories membership plans: how many books you hold at a time, monthly to yearly prices, home delivery and the refundable deposit." />
     <link rel="canonical" href="https://storiesforall.in/plans" />
     <meta property="og:title" content="Plans and prices · Stories for All" />
+    <meta property="og:description" content="Stories membership plans: how many books you hold at a time, monthly to yearly prices, home delivery and the refundable deposit." />
     <meta property="og:url" content="https://storiesforall.in/plans" />
   </head>
   <body>
@@ -20,7 +21,15 @@
       <section>
         <div class="wrap">
           <h2 class="visually-hidden">Our plans</h2>
-          <div data-live="plans" data-what="plans"><p class="muted">Loading plans…</p></div>
+          <div data-live="plans" data-what="plans" data-jsonld="plans">
+            <!-- Shown until today's plans and prices load (and to anyone or anything that doesn't run scripts). -->
+            <div class="prose">
+              <p><strong>Our plans differ in how many books you hold at a time.</strong> Every plan has unlimited exchanges, no due dates and no late fines.</p>
+              <p>Pay monthly, or for 3, 6 or 12 months at a lower monthly price where a plan offers it. Each plan has a refundable deposit, and some include home delivery.</p>
+              <p class="muted" aria-live="polite">Loading today's prices…</p>
+              <noscript><p>Today's prices need JavaScript to show here. Call or visit <a href="/branches">your nearest branch</a> for them, or <a href="/account/sign-in?create=1">become a member online</a> and choose a plan.</p></noscript>
+            </div>
+          </div>
         </div>
       </section>
       <section class="band band-mint">

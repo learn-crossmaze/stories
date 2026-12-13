@@ -80,10 +80,11 @@ Later deploys need only `git pull` and `npm run deploy:backend`: the functions p
 installs any new function dependencies before building.
 
 The first deploy enables the Cloud Functions, Cloud Build, Artifact Registry and Cloud Run APIs (a few minutes).
-Scheduled functions also enable Cloud Scheduler. The backend deploys as **19 services** (`maxInstances: 5` each),
-well inside the project's Cloud Run CPU quota: `api`, which serves every action of the app (512 MiB); the 7 older
-routers (`admin`, `catalogue`, `inventory`, `members`, `billing`, `circulation`, `hr`), kept for one release so
-that open browser tabs and a web build that goes out before or after the backend keep working (remove them from
+Scheduled functions also enable Cloud Scheduler. The backend deploys as **19 services** (`maxInstances: 5` each,
+except `api` with 10 and the three webhooks with 3, so traffic on the public website or a burst of webhook calls
+cannot take the CPU quota the staff app needs), well inside the project's Cloud Run CPU quota: `api`, which serves
+every action of the app (512 MiB); the 7 older routers (`admin`, `catalogue`, `inventory`, `members`, `billing`,
+`circulation`, `hr`), kept for one release so that open browser tabs and a web build that goes out before or after the backend keep working (remove them from
 `functions/src/index.ts` in a later release; the deploy then asks to delete them, and 12 services remain);
 3 webhooks (`razorpayWebhook`, `whatsappWebhook`, `deliveryWebhook`), the public website's
 data endpoint `sitePublic` and its server-rendered pages `sitePages` (blog, branch pages, About, sitemap), the `whatsapp-send`
@@ -141,3 +142,41 @@ Also set a **budget alert** (Billing → Budgets) if not done yet.
 
 Enable Firestore **point-in-time recovery** (Firestore → Disaster recovery) before real member data is entered.
 Scheduled exports are a later hardening step.
+
+## Content Security Policy (report-only for now)
+
+`firebase.json` sends a `Content-Security-Policy-Report-Only` header on both Hosting targets: the website (`site`,
+one policy for the pages and a wider one for the member area at `/account`, which signs in and talks to Firebase)
+and the staff app (`app`). Report-only means the browser **blocks nothing**: it only reports what the policy
+would have blocked. Hosting applies matching header rules in order, so the `/account{,/**}` rule (after `**`)
+replaces the site-wide values for the member area. `apps/site/src/test/hosting.test.ts` checks the policies.
+
+What the policies allow, and why:
+
+| Directive | Allows | For |
+|---|---|---|
+| `script-src` | `'self'`, one `sha256-…` per inline script; apps also `apis.google.com` and reCAPTCHA | The theme/appearance script in each page's head; Google sign-in; App Check if turned on |
+| `connect-src` | site: `'self'` only. Apps: Identity Toolkit, Secure Token, Firestore, `*.cloudfunctions.net`, Firebase Storage, App Check; staff also `ifsc.razorpay.com` | `/api/public`; Firebase; the bank-branch lookup |
+| `frame-src` | site: Google Maps embeds. Apps: `stories-by-crossmaze.firebaseapp.com` (sign-in), reCAPTCHA; staff also Firebase Storage (document previews) | |
+| `img-src` | `'self' data: blob: https:` | Book covers come from Google Books, Open Library (and archive.org) and Firebase Storage |
+| `style-src` | `'self' 'unsafe-inline'` | A few inline `style` attributes (and React styles); inline styles can't run code |
+| `font-src` | `'self' data:` | Poppins and Nunito are self-hosted (`@fontsource`) |
+| `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` | | No framing (as `X-Frame-Options: DENY`), no plugins |
+
+JSON-LD (`<script type="application/ld+json">`) is data, not code, so it needs no hash.
+
+**If you change an inline `<script>`** (in `apps/site/src/partials/head.html`, `apps/web/member.html` or
+`apps/web/index.html`) or the `VITE_SITE_THEME` it contains, its hash changes: `npm run test:site` fails and prints
+the new value; put it in `firebase.json`. If the Firebase project or auth domain changes, update the
+`firebaseapp.com` host too.
+
+**Checking for violations:** open the site, the member area (sign in, pay, reserve, book a delivery, show the ID
+card) and the staff console with the browser's developer tools open (Console). Each would-be block shows as
+`[Report Only] Refused to load … because it violates the following Content Security Policy directive: …`. The
+Network tab shows the request it was about. Nothing is sent anywhere: there's no `report-uri` endpoint yet.
+
+**When to enforce:** after at least a couple of weeks live with no reports on a full walk-through of every page
+(Chrome and Safari, phone and desktop, both looks, signed in and out). Then rename the header key to
+`Content-Security-Policy` in `firebase.json` (one target at a time, the website first), deploy, and walk through
+again. Anything new that loads from another site (an analytics script, a payment widget, an embed) must be added
+to the policy before it ships.

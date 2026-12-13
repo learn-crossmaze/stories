@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { errorText } from '../data/api';
+import { ApiError, errorText } from '../data/api';
 import { DURATION_LABELS, type Duration, label, PER_PERIOD, planWithOption } from '../data/common';
 import {
   cancelUnpaid,
@@ -20,19 +20,16 @@ import { PendingUpgrade, UpgradeChooser } from '../shared/Upgrade';
 import { day, money } from '../shared/format';
 import { Badge, TableWrap } from '../shared/ui';
 import { t } from '../strings';
+import { mt } from '../strings/member';
 import { AddChild } from './JoinMembership';
 import { useMemberData } from './memberData';
 import { Page, WithMembership, PlanBadge } from './common';
 
 // Plan, renewal, online payment and payment history.
-const METHOD_LABELS: Record<string, string> = {
-  OFFLINE_CASH: 'Cash at the branch',
-  OFFLINE_UPI: 'UPI at the branch',
-  OFFLINE_CARD: 'Card at the branch',
-  OFFLINE_BANK_TRANSFER: 'Bank transfer',
-  ONLINE_LINK: 'Online (payment link)',
-  ONLINE_UPI_QR: 'Online (UPI QR)',
-};
+
+/** The newest payment page still open for this membership (to go back to it after leaving it). */
+const openPaymentUrl = (m: Membership) =>
+  [...m.paymentRequests].filter((r) => r.url && Date.parse(r.expiresAt) > Date.now()).sort((a, b) => b.expiresAt.localeCompare(a.expiresAt))[0]?.url ?? null;
 
 /** Upgrade mid-term: the credit for the days left and the price of each bigger plan today. */
 function UpgradeSection({ m, busy, onUpgrade }: { m: Membership; busy: boolean; onUpgrade: Parameters<typeof UpgradeChooser>[0]['onUpgrade'] }) {
@@ -79,40 +76,60 @@ function MembershipBody({ m }: { m: Membership }) {
       setBusy(null);
     }
   };
+  // Online payment. The payment page's address arrives after a server call, and a browser (phones especially)
+  // blocks a new tab opened then, as it's no longer the member's own tap. So the member gets a link to tap instead,
+  // which always opens. Razorpay doesn't send them back here: they return to this tab themselves, and we check.
+  const [payUrl, setPayUrl] = useState<string | null>(null);
+  const shownUrl = payUrl ?? openPaymentUrl(m);
   const pay = (subscriptionId: string) =>
-    act(
-      'pay',
-      async () => {
-        const r = await startOnlinePayment(m, subscriptionId);
-        if (r.url) window.open(r.url, '_blank', 'noopener');
-      },
-      t.mePayOpened,
-    );
+    act('pay', async () => {
+      const r = await startOnlinePayment(m, subscriptionId);
+      if (!r.url) throw new ApiError(mt.payNoLink, 'NO_PAYMENT_LINK');
+      setPayUrl(r.url);
+      setMsg({ tone: 'ok', text: mt.payReady });
+    });
   const check = async (subscriptionId: string) => {
     setBusy('check');
     setMsg(null);
     try {
       const r = await checkOnlinePayment(m, subscriptionId);
       setMsg(r.paid ? { tone: 'ok', text: t.mePaid } : { tone: 'error', text: t.meNotPaidYet });
-      if (r.paid) overview.reload();
+      if (r.paid) {
+        setPayUrl(null);
+        overview.reload();
+      }
     } catch (e) {
       setMsg({ tone: 'error', text: errorText(e) });
     } finally {
       setBusy(null);
     }
   };
-  // Coming back to the tab after paying: check once automatically.
+  // Back from the payment page (this tab shown again, or the page opened afresh): check quietly, once each time.
+  const hasRequest = !!payUrl || m.paymentRequests.length > 0;
   useEffect(() => {
-    if (!pending || !m.paymentRequests.length) return;
-    const onFocus = () =>
+    if (!pending || !hasRequest) return;
+    const quietCheck = () =>
       void checkOnlinePayment(m, pending.id).then(
-        (r) => r.paid && overview.reload(),
+        (r) => {
+          if (!r.paid) return;
+          setPayUrl(null);
+          setMsg({ tone: 'ok', text: t.mePaid });
+          overview.reload();
+        },
         () => undefined,
       );
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    const onVisible = () => document.visibilityState === 'visible' && quietCheck();
+    quietCheck();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', quietCheck);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', quietCheck);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending?.id, m.paymentRequests.length]);
+  }, [pending?.id, hasRequest]);
+  // The plan picked on the website is scrolled into view once, not on every render.
+  const revealed = useRef(false);
 
   return (
     <>
@@ -164,10 +181,16 @@ function MembershipBody({ m }: { m: Membership }) {
           <div className="row">
             {m.branch.onlinePayments ? (
               <>
-                <button type="button" className="btn btn-filled" disabled={busy !== null} onClick={() => void pay(pending.id)}>
-                  {busy === 'pay' ? t.saving : t.mePayOnline}
-                </button>
-                {!!m.paymentRequests.length && (
+                {shownUrl ? (
+                  <a className="btn btn-filled" href={shownUrl} target="_blank" rel="noopener noreferrer">
+                    {payUrl ? mt.payOpen : mt.payOpenAgain} <span className="sr-only">{mt.payOpensNewTab}</span>
+                  </a>
+                ) : (
+                  <button type="button" className="btn btn-filled" disabled={busy !== null} onClick={() => void pay(pending.id)}>
+                    {busy === 'pay' ? mt.payPreparing : t.mePayOnline}
+                  </button>
+                )}
+                {hasRequest && (
                   <button type="button" className="btn btn-outlined" disabled={busy !== null} onClick={() => void check(pending.id)}>
                     {busy === 'check' ? t.saving : t.meIHavePaid}
                   </button>
@@ -200,6 +223,7 @@ function MembershipBody({ m }: { m: Membership }) {
                   plan={p}
                   picked={p.id === picked}
                   initialDuration={p.id === picked ? pickedDuration : null}
+                  revealed={revealed}
                   busy={busy === p.id}
                   disabled={busy !== null || m.member.status !== 'ACTIVE'}
                   onChoose={(duration) => void act(p.id, () => subscribeToPlan(m, p.id, duration))}
@@ -231,7 +255,7 @@ function MembershipBody({ m }: { m: Membership }) {
                   <tr key={p.id}>
                     <td className="nowrap">{day(p.at)}</td>
                     <td>{p.lines.map((l) => label(l.type)).join(' + ')}</td>
-                    <td>{METHOD_LABELS[p.method] ?? label(p.method)}</td>
+                    <td>{mt.methods[p.method] ?? label(p.method)}</td>
                     <td className="nowrap">
                       {p.direction === 'OUT' ? '−' : ''}
                       {money(p.amountMinor)}
@@ -294,6 +318,7 @@ function PlanCard({
   plan,
   picked = false,
   initialDuration = null,
+  revealed,
   busy,
   disabled,
   onChoose,
@@ -301,6 +326,8 @@ function PlanCard({
   plan: MyPlan;
   picked?: boolean;
   initialDuration?: Duration | null;
+  /** Set once the picked plan has been scrolled into view, so it happens once per visit to the page. */
+  revealed: RefObject<boolean>;
   busy: boolean;
   disabled: boolean;
   onChoose: (duration: Duration) => void;
@@ -309,10 +336,16 @@ function PlanCard({
     plan.options.some((o) => o.duration === initialDuration) ? initialDuration! : (plan.options[0]?.duration ?? 'MONTHLY'),
   );
   const chosen = plan.options.find((o) => o.duration === pick) ?? plan.options[0];
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!picked || revealed.current) return;
+    revealed.current = true;
+    ref.current?.scrollIntoView?.({ block: 'center' });
+  }, [picked, revealed]);
   return (
     <li
+      ref={ref}
       className={picked ? 'plan-card is-picked' : 'plan-card'}
-      ref={picked ? (el) => el?.scrollIntoView({ block: 'center' }) : undefined}
       aria-label={picked ? `${plan.name}, ${t.mePickedOnWebsite}` : undefined}
     >
       {picked && <span className="picked-note small">{t.mePickedOnWebsite}</span>}

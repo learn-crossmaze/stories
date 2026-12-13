@@ -94,6 +94,26 @@ body { background: var(--m-flow); background-color: var(--surface); }
 .m-tab svg { width: 19px; height: 19px; }
 .m-tab:hover { color: var(--on-surface); background: var(--primary-container); }
 .m-tab.active { color: #fff; background: var(--m-magenta); box-shadow: 0 6px 14px rgb(163 18 122 / 25%); }
+.m-tab-short { display: none; }
+
+/* Phones: the header scrolls away with the page, and the account tabs are a bar fixed at the bottom of the screen
+   (icon over a short name), clear of the home indicator and rounded corners (safe-area insets; member.html asks for
+   viewport-fit=cover). */
+@media (max-width: 719px) {
+  /* No backdrop filter here: it would make the header the fixed tab bar's containing block. */
+  .m-header { position: relative; top: 0; backdrop-filter: none; }
+  .m-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; border-top: 1px solid var(--m-glass-edge); background: var(--surface); box-shadow: 0 -6px 20px rgb(0 0 0 / 10%); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .m-tabs-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 6px max(6px, env(safe-area-inset-left, 0px)) 6px max(6px, env(safe-area-inset-right, 0px)); overflow: visible; }
+  .m-tab { flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: 52px; padding: 4px 2px; border-radius: 16px; font-size: 0.7rem; letter-spacing: -0.01em; text-align: center; }
+  .m-tab svg { width: 22px; height: 22px; }
+  .m-tab-long { display: none; }
+  .m-tab-short { display: inline; }
+  .m-tab.active { box-shadow: none; }
+  /* Room under the page and the footer for the bar. */
+  .m-site { padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
+  .m-header-row { min-height: 54px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .m-main { padding-top: 20px; }
+}
 
 .m-main { flex: 1; padding-top: 32px; padding-bottom: 56px; outline: none; }
 .m-main h1 { font-family: var(--font-display); background: var(--m-heading); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; }

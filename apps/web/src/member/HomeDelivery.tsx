@@ -4,11 +4,12 @@ import { Link } from 'react-router';
 import { cancelMyDelivery, type Delivery, OPEN, requestDelivery } from '../data/delivery';
 import type { Membership } from '../data/me';
 import { paths } from '../paths';
-import { useAction } from '../shared/Dialog';
 import { DeliveryRequestForm } from '../shared/DeliveryRequestForm';
 import { day, money } from '../shared/format';
 import { Badge } from '../shared/ui';
 import { dt } from '../strings/delivery';
+import { mt } from '../strings/member';
+import { ConfirmDialog } from './common';
 import { useMemberData } from './memberData';
 
 // My Books → Home delivery: book a delivery, pickup or exchange from the home
@@ -20,7 +21,7 @@ const live = (s: Membership['subscriptions'][number]) =>
 
 function Current({ m, d }: { m: Membership; d: Delivery }) {
   const { overview } = useMemberData();
-  const action = useAction();
+  const [confirming, setConfirming] = useState(false);
   const track = d.provider?.trackingUrl ?? d.courier?.trackingUrl ?? null;
   return (
     <div className="card">
@@ -48,25 +49,22 @@ function Current({ m, d }: { m: Membership; d: Delivery }) {
         </p>
       )}
       {d.fee.status === 'DUE' && <p className="muted small">{dt.feeToCollect(money(d.fee.amountMinor))}</p>}
-      {action.error && (
-        <p className="form-error" role="alert">
-          {action.error}
-        </p>
-      )}
       {d.status === 'REQUESTED' && (
-        <button
-          type="button"
-          className="btn btn-text danger"
-          disabled={action.busy}
-          onClick={() =>
-            void action.run(async () => {
-              await cancelMyDelivery(m.orgId, d.id);
-              overview.reload();
-            })
-          }
-        >
+        <button type="button" className="btn btn-text danger" onClick={() => setConfirming(true)}>
           {dt.cancel}
         </button>
+      )}
+      {confirming && (
+        <ConfirmDialog
+          title={mt.cancelDeliveryTitle}
+          body={mt.cancelDeliveryBody(dt.kind[d.kind], day(d.date))}
+          confirmLabel={mt.cancelDeliveryYes}
+          onConfirm={async () => {
+            await cancelMyDelivery(m.orgId, d.id);
+            overview.reload();
+          }}
+          onClose={() => setConfirming(false)}
+        />
       )}
     </div>
   );

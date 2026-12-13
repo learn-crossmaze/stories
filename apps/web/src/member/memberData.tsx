@@ -1,7 +1,9 @@
-import { createContext, type ReactNode, useContext, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 
+import { useAuth } from '../auth/AuthContext';
 import { type Membership, loadOverview, type Overview } from '../data/me';
 import { type AsyncState, useAsync } from '../shared/useAsync';
+import { cardInfo, saveCards } from './offlineCard';
 
 interface MemberData {
   overview: AsyncState<Overview>;
@@ -11,14 +13,20 @@ interface MemberData {
 }
 
 const Ctx = createContext<MemberData | null>(null);
-const KEY = 'stories.member.selected';
+/** The membership a guardian last switched to, for this browser tab. */
+export const SELECTED_KEY = 'stories.member.selected';
 
 /** Loads the signed-in person's memberships once for all member pages. */
 export function MemberDataProvider({ children }: { children: ReactNode }) {
   const overview = useAsync(async () => loadOverview(), []);
+  const uid = useAuth().user?.uid;
+  // Each successful load keeps the ID cards on this device, for Profile to show offline.
+  useEffect(() => {
+    if (uid && overview.data?.memberships.length) saveCards(uid, overview.data.memberships.map(cardInfo));
+  }, [uid, overview.data]);
   const [selected, setSelected] = useState<string | null>(() => {
     try {
-      return sessionStorage.getItem(KEY);
+      return sessionStorage.getItem(SELECTED_KEY);
     } catch {
       return null;
     }
@@ -29,7 +37,7 @@ export function MemberDataProvider({ children }: { children: ReactNode }) {
   const select = (memberId: string) => {
     setSelected(memberId);
     try {
-      sessionStorage.setItem(KEY, memberId);
+      sessionStorage.setItem(SELECTED_KEY, memberId);
     } catch {
       /* not remembered */
     }

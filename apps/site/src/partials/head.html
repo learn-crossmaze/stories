@@ -14,7 +14,12 @@
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <meta property="og:site_name" content="Stories for All" />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://storiesforall.in/icon-512.png" />
+    <!-- The picture a shared link shows (1200 × 630). Pages written by the server add their own og:image after this one when they have one. -->
+    <meta property="og:image" content="https://storiesforall.in/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Stories for All: every book begins a new story. A subscription library for every age." />
+    <meta name="twitter:card" content="summary_large_image" />
     <!-- The page's live data (plans, branches, offers), asked for while the script below is still on its way.
          It must match the request in src/data.ts (loadSnapshot) exactly, or the data would be fetched twice. -->
     <link rel="preload" href="/api/public" as="fetch" crossorigin="anonymous" vite-ignore />

@@ -10,6 +10,7 @@ import { greetingDaysOn } from './greetings/today';
 import { applySections } from './sections';
 import { wireForms } from './forms';
 import { wireTaps } from './taps';
+import { branchesJsonLd, plansJsonLd, setJsonLd } from './structured';
 import {
   ageShelves, contactLine, testimonialsHtml, bookDialog, branchesSection, contactsSection, esc, faqsHtml, findBook, genreChips, plansSection, postsStrip, promoBar, promoHome,
   promoPopup, promotionsFor, shelf, type ShelfKind, socialLinks, statsLine,
@@ -292,6 +293,11 @@ async function fill() {
       wirePeriods(el);
     }
     hideDeadJumps();
+    // Plans and Branches describe themselves to search engines too (schema.org Offer / Library).
+    for (const el of document.querySelectorAll<HTMLElement>('[data-jsonld]:not(script)')) {
+      const kind = el.dataset.jsonld!;
+      setJsonLd(kind, kind === 'plans' ? plansJsonLd(snapshot) : kind === 'branches' ? branchesJsonLd(snapshot) : null);
+    }
     if (!extrasShown) {
       extrasShown = true;
       applyWebsiteSettings(snapshot);

@@ -11,11 +11,13 @@ import { useAsync } from '../shared/useAsync';
 import { useDebounced } from '../shared/useDebounced';
 import { usePagedQuery } from '../shared/usePagedQuery';
 import { t } from '../strings';
+import { mt } from '../strings/member';
 import { EmptyState, ErrorState, SkeletonRows } from '../shared/ui';
 import { useMemberData } from './memberData';
-import { Page, WithMembership } from './common';
+import { Page, ReservationCount, reservationAllowance, WithMembership } from './common';
 
-// Browse the catalogue and reserve a title at the member's branch.
+// Browse the catalogue and reserve a title at the member's home branch (business rule D11: members reserve and
+// borrow at their home branch; other branches' shelves are shown for information).
 interface Availability {
   branches: { branchId: string; branchName: string; available: number; total: number }[];
 }
@@ -43,6 +45,7 @@ function ExploreBody({ m }: { m: Membership }) {
         <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.meSearchBooks} aria-label={t.meSearchBooks} />
       </div>
       {m.member.audience !== 'ADULTS' && <p className="muted small">{t.meShowingFor(label(m.member.audience))}</p>}
+      <ReservationCount m={m} />
       {list.error && !books.length ? (
         <ErrorState message={list.error} onRetry={list.reload} />
       ) : list.loading && !books.length && !list.hasMore ? (
@@ -86,22 +89,28 @@ function ExploreBody({ m }: { m: Membership }) {
   );
 }
 
-/** Synopsis, where copies are and a Reserve button (at the home branch or one that has it). */
+/**
+ * Synopsis, where copies are, and Reserve (or Join the queue) at the member's home branch. Other branches are
+ * information only: the server refuses a reservation anywhere else, and its message is shown if it does.
+ */
 function BookPanel({ m, book, onReserved }: { m: Membership; book: Book; onReserved: () => void }) {
   const avail = useAsync(() => call<Availability>('copies-availability', { orgId: m.orgId, bookId: book.id }), [m.orgId, book.id]);
   const action = useAction();
   const [reserved, setReserved] = useState<string | null>(null);
   const already = m.reservations.some((r) => r.bookId === book.id && (r.status === 'WAITING' || r.status === 'ALLOCATED'));
-  const branches = avail.data ? [...avail.data.branches].sort((a, b) => Number(b.branchId === m.branch.id) - Number(a.branchId === m.branch.id)) : [];
-  if (avail.data && !branches.some((b) => b.branchId === m.branch.id))
-    branches.unshift({ branchId: m.branch.id, branchName: m.branch.name, available: 0, total: 0 });
-  const reserve = (branchId: string) => {
+  const { blocked } = reservationAllowance(m);
+  const home = m.branch.id;
+  const branches = avail.data ? [...avail.data.branches].sort((a, b) => Number(b.branchId === home) - Number(a.branchId === home)) : [];
+  if (avail.data && !branches.some((b) => b.branchId === home)) branches.unshift({ branchId: home, branchName: m.branch.name, available: 0, total: 0 });
+  const reserve = async () => {
     setReserved(null);
-    return action.run(async () => {
-      const r = await reserveBook(m, book.id, branchId);
+    const ok = await action.run(async () => {
+      const r = await reserveBook(m, book.id, home);
       setReserved(r.status === 'ALLOCATED' ? t.meReservedHeld : t.meReservedWaiting);
-      onReserved();
-    }, branchId);
+    }, home);
+    // Either way the counts may have moved (a refusal can mean the limit was reached in another tab).
+    onReserved();
+    return ok;
   };
   return (
     <div className="book-panel">
@@ -117,28 +126,29 @@ function BookPanel({ m, book, onReserved }: { m: Membership; book: Book; onReser
           </button>
         </p>
       ) : (
-        <ul className="plain-list">
-          {branches.map((b) => (
-            <li key={b.branchId}>
-              <span>
-                <strong>{b.branchName}</strong>{' '}
-                <span className={b.available ? 'ok small' : 'muted small'}>{b.total ? t.meOnShelf(b.available, b.total) : t.meNotStocked}</span>
-              </span>
-              {already ? (
-                <span className="muted small">{t.meAlreadyReserved}</span>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-outlined"
-                  disabled={action.busy || m.member.status !== 'ACTIVE'}
-                  onClick={() => void reserve(b.branchId)}
-                >
-                  {action.pending === b.branchId ? t.saving : b.available ? t.meReserveHere : t.meJoinQueue}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="plain-list">
+            {branches.map((b) => (
+              <li key={b.branchId}>
+                <span>
+                  <strong>{b.branchName}</strong>{' '}
+                  <span className="muted small">· {b.branchId === home ? mt.reserveHomeBranch : mt.reserveOtherBranch}</span>
+                  <br />
+                  <span className={b.available ? 'ok small' : 'muted small'}>{b.total ? t.meOnShelf(b.available, b.total) : b.branchId === home ? t.meNotStocked : mt.notStockedThere}</span>
+                </span>
+                {b.branchId !== home ? null : already ? (
+                  <span className="muted small">{t.meAlreadyReserved}</span>
+                ) : (
+                  <button type="button" className="btn btn-outlined" disabled={action.busy || !!blocked} onClick={() => void reserve()}>
+                    {action.pending === home ? t.saving : b.available ? t.meReserveHere : t.meJoinQueue}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {branches.length > 1 && <p className="muted small">{mt.reserveHomeOnly(m.branch.name)}</p>}
+          {!already && blocked && <p className="muted small">{blocked}</p>}
+        </>
       )}
       {reserved && (
         <p className="form-notice" role="status">

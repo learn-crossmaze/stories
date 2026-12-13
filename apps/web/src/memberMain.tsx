@@ -24,6 +24,14 @@ applyAppearance(loadAppearance());
 window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', () => applyAppearance(loadAppearance()));
 
 export const MEMBER_BASE = '/account';
+
+// Installable and usable offline (the app shell, and the ID card on Profile): the service worker is in production
+// builds only (src/member/sw.js), so development always runs fresh code.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${MEMBER_BASE}/sw.js`, { scope: `${MEMBER_BASE}/` }).catch(() => undefined); // Not offered (private window, old browser): the site works as before.
+  });
+}
 const root = createRoot(document.getElementById('root')!);
 
 try {
