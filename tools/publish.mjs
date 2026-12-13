@@ -14,6 +14,7 @@
 //   --dry-run       show the steps without doing them
 //   --no-pull       deploy this copy as it is, without git pull
 //   --no-install    skip npm ci (faster when nothing changed in package-lock.json)
+//   --skip-ci-check deploy even if GitHub's tests for this commit haven't passed (or can't be checked)
 // Works the same in PowerShell, cmd, macOS and Linux.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -25,7 +26,7 @@ const WEBSITE = 'https://storiesforall-website.web.app';
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
 const dryRun = flag('dry-run');
-const unknown = args.filter((a) => !['--dry-run', '--no-pull', '--no-install'].includes(a));
+const unknown = args.filter((a) => !['--dry-run', '--no-pull', '--no-install', '--skip-ci-check'].includes(a));
 
 const started = Date.now();
 const colour = (code, s) => (process.stdout.isTTY ? `\x1b[${code}m${s}\x1b[0m` : s);
@@ -34,7 +35,7 @@ function fail(message) {
   console.error(`\n${colour('1;31', '✖ Stopped:')} ${message}`);
   process.exit(1);
 }
-if (unknown.length) fail(`unknown option ${unknown.join(' ')} (use --dry-run, --no-pull or --no-install).`);
+if (unknown.length) fail(`unknown option ${unknown.join(' ')} (use --dry-run, --no-pull, --no-install or --skip-ci-check).`);
 
 /** Runs a command in the repository, showing its output; stops if it fails. */
 function run(command, { env = {}, what = command } = {}) {
@@ -61,6 +62,26 @@ if (!flag('no-pull')) {
   run('git pull --ff-only origin main', { what: 'Getting the latest code (git pull)' });
 }
 console.log(`Deploying ${output('git log -1 --format="%h %s"')}`);
+
+// The backend should only go out once GitHub's tests passed for this exact commit (the Deploy workflow runs
+// them as its "ci" jobs). Needs the GitHub CLI (`gh`, signed in); without it this is a warning, not a stop.
+if (flag('skip-ci-check')) console.log(colour('33', 'Not checking GitHub’s tests (--skip-ci-check).'));
+else if (!dryRun) {
+  const sha = output('git rev-parse HEAD');
+  const runs = output(`gh run list --commit ${sha} --workflow Deploy --limit 1 --json databaseId,status`);
+  if (!runs) {
+    console.log(colour('33', 'Couldn’t ask GitHub whether the tests passed (is the GitHub CLI `gh` installed and signed in?). Going on.'));
+  } else {
+    const [latest] = JSON.parse(runs);
+    if (!latest) fail('GitHub has no Deploy run for this commit yet: wait for it to start, then run again (or add --skip-ci-check).');
+    const jobs = JSON.parse(output(`gh run view ${latest.databaseId} --json jobs`) || '{"jobs":[]}').jobs.filter((j) => /^ci \//.test(j.name));
+    const unfinished = jobs.filter((j) => j.status !== 'completed');
+    const failed = jobs.filter((j) => j.status === 'completed' && j.conclusion !== 'success');
+    if (!jobs.length || unfinished.length) fail('GitHub is still testing this commit: wait for the tests in Actions → Deploy, then run again.');
+    if (failed.length) fail(`GitHub’s tests failed for this commit (${failed.map((j) => j.name).join(', ')}): fix them before deploying the backend.`);
+    console.log('GitHub’s tests passed for this commit.');
+  }
+}
 
 // ------------------------------------------------------------------ 2. install
 if (flag('no-install')) step(2, 'Installing: skipped (--no-install)');

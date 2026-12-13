@@ -22,6 +22,12 @@ permissions:
 jobs:
   ci:
     uses: ./.github/workflows/ci.yml
+    # ci.yml's PR preview job asks for these; it never runs on a push, but a called workflow may not ask for more
+    # than its caller grants.
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
 
   backend:
     name: Backend (functions, Firestore rules/indexes/TTL, Storage rules)
@@ -30,8 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -74,13 +80,23 @@ jobs:
       contents: read
       checks: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci && npm run build
-      - uses: FirebaseExtended/action-hosting-deploy@v0
+      - name: Warn when the backend changed but was not deployed
+        if: needs.backend.result == 'skipped' && github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git fetch --quiet --depth=1 origin "$BEFORE" 2>/dev/null || exit 0
+          changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- functions firebase firebase.json | head -20)
+          if [ -n "$changed" ]; then
+            echo "::warning title=Backend not deployed::This push changed the backend, which GitHub does not deploy (DEPLOY_BACKEND is not 'true'). Until someone runs 'npm run publish:all', the new pages may say 'the server is out of date'. Changed: $(echo $changed | tr '\n' ' ')"
+          fi
+      - uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0.11.0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_STORIES_BY_CROSSMAZE }}
@@ -101,13 +117,23 @@ jobs:
       contents: read
       checks: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci && npm run build:site
-      - uses: FirebaseExtended/action-hosting-deploy@v0
+      - name: Warn when the backend changed but was not deployed
+        if: needs.backend.result == 'skipped' && github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git fetch --quiet --depth=1 origin "$BEFORE" 2>/dev/null || exit 0
+          changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- functions firebase firebase.json | head -20)
+          if [ -n "$changed" ]; then
+            echo "::warning title=Backend not deployed::This push changed the backend, which GitHub does not deploy (DEPLOY_BACKEND is not 'true'). Until someone runs 'npm run publish:all', the new pages may say 'the server is out of date'. Changed: $(echo $changed | tr '\n' ' ')"
+          fi
+      - uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0.11.0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_STORIES_BY_CROSSMAZE }}
