@@ -1,4 +1,13 @@
 import type { RouteLimit } from '../core/limits.js';
+import type { Actor } from '../core/rbac.js';
+
+/**
+ * Whether the caller signed in with an email address they have verified: self sign-up (me-join) refuses anyone else
+ * before it looks at anything (EMAIL_NOT_VERIFIED).
+ */
+export function hasVerifiedEmail<A extends Pick<Actor, 'email' | 'emailVerified'>>(actor: A): actor is A & { readonly email: string } {
+  return !!actor.email && actor.emailVerified;
+}
 
 /**
  * Hourly limits on member self-service (docs/API.md, "Limits"). Sign-up is open, so anyone with an account can call
@@ -10,9 +19,11 @@ export const ME_LIMITS = {
   joinOptions: { perUser: 60 },
   /**
    * Sign-up answers whether a mobile or Aadhaar number is already registered (DUPLICATE_PHONE / DUPLICATE_AADHAAR):
-   * the library-wide cap keeps many new accounts from asking that of number after number.
+   * the library-wide cap keeps many new accounts from asking that of number after number. It counts only callers with
+   * a verified email, the only ones who can get that far: accounts cost nothing to make, inboxes do, and a cap that
+   * throwaway accounts could fill would close sign-up at the library for everyone without protecting a number.
    */
-  join: { perUser: 10, perOrg: 300 },
+  join: { perUser: 10, perOrg: 300, orgCounts: hasVerifiedEmail },
   addChild: { perUser: 10 },
   subscribe: { perUser: 30 },
   upgradeQuote: { perUser: 30 },
@@ -28,5 +39,8 @@ export const ME_LIMITS = {
   cancelDelivery: { perUser: 20 },
 } as const satisfies Record<string, RouteLimit>;
 
-/** Children a member may add in the member area (`me-addChild`); staff can register more at the branch. */
-export const MAX_CHILDREN_PER_MEMBER = 8;
+/**
+ * Open children one account may have in the member area (`me-addChild`), across every library it belongs to (one own
+ * membership each), however they were added; staff can register more at the branch.
+ */
+export const MAX_CHILDREN_PER_ACCOUNT = 8;

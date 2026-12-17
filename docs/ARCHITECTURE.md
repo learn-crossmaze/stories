@@ -378,7 +378,8 @@ so it undoes nothing the handler already did (see Fail closed below).
   (`functions/test/emulator/routesClosed.test.ts`); it cannot see calls to other services.
 - **Hourly limits:** an action may declare how often one caller (and, optionally, everyone within one organization)
   may call it per clock hour (`limit` on `command` / `query`; `core/limits.ts`). Every try counts, refused ones too,
-  in a transaction of its own before the handler; once a limit is used up the call is refused with
+  in a transaction of its own before the handler (a cap the organization shares counts only active callers the action
+  names, so throwaway accounts can't fill it); once a limit is used up the call is refused with
   `resource-exhausted`/`RATE_LIMITED` and nothing is written. The member self-service actions have them, as do the
   website's public forms and taps (docs/API.md, Limits; docs/SITE.md).
 - **Idempotency:** each command takes a client-generated `requestId`; the transaction creates

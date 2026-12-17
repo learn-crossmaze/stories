@@ -4,6 +4,7 @@ import { Timestamp, type Transaction } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 
 import { db } from './firebase.js';
+import type { Actor } from './rbac.js';
 
 /**
  * Hourly limits on how often something may happen: one counter document per key and clock hour (UTC),
@@ -95,8 +96,17 @@ export async function take(limits: readonly Limit[]): Promise<Limit | null> {
 export interface RouteLimit {
   /** Tries by one caller (their uid). */
   perUser: number;
-  /** Tries by everyone together within the organization the input names (`orgId`). */
+  /**
+   * Tries by everyone together within the organization the input names (`orgId`). Being shared, it is counted only
+   * for a caller who got in (an active account, so the pipeline waits for their profile first) and whom `orgCounts`
+   * counts: anyone else could use it up for the whole organization without learning anything from the action.
+   */
   perOrg?: number;
+  /**
+   * Which callers' tries count toward `perOrg` (default: every caller who got in). Leave out those the action refuses
+   * before it can tell them anything the cap is there to protect (e.g. sign-up refuses an unverified email first).
+   */
+  orgCounts?: (actor: Actor) => boolean;
 }
 
 /** The counters a call of `action` is counted in. */

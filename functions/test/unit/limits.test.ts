@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { command, query } from '../../src/core/callable.js';
 import { counterRef, readLimits, routeLimits } from '../../src/core/limits.js';
+import { hasVerifiedEmail } from '../../src/members/limits.js';
 
 const AT = Date.parse('2026-12-17T09:59:59.999Z');
 
@@ -59,11 +60,19 @@ describe('hourly limits (core/limits.ts)', () => {
     expect(written).toEqual({});
   });
 
+  it('counts sign-up tries toward the library-wide cap only for a verified email', () => {
+    expect(hasVerifiedEmail({ email: 'asha@stories.test', emailVerified: true })).toBe(true);
+    expect(hasVerifiedEmail({ email: 'asha@stories.test', emailVerified: false })).toBe(false);
+    expect(hasVerifiedEmail({ email: null, emailVerified: true })).toBe(false);
+  });
+
   it('refuses a limit that could never be counted, when the action is defined', () => {
     const noOrg = z.strictObject({ memberId: z.string() });
     expect(() => command('test-noOrg', noOrg, async () => null, null, { limit: { perUser: 5, perOrg: 50 } })).toThrow('orgId');
     expect(() => query('test-zero', noOrg, async () => null, { limit: { perUser: 0 } })).toThrow('above 0');
     expect(() => query('test-half', noOrg, async () => null, { limit: { perUser: 2.5 } })).toThrow('above 0');
+    // Who counts toward an organization-wide limit means nothing without one.
+    expect(() => command('test-orgCounts', z.strictObject({ orgId: z.string() }), async () => null, null, { limit: { perUser: 5, orgCounts: () => true } })).toThrow('perOrg');
     expect(() => command('test-org', z.strictObject({ orgId: z.string() }), async () => null, null, { limit: { perUser: 5, perOrg: 50 } })).not.toThrow();
   });
 });

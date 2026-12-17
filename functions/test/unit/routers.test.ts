@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { actionInfo } from '../../src/core/callable.js';
 import { ENFORCE_APP_CHECK, REGION } from '../../src/core/firebase.js';
 import { router } from '../../src/core/router.js';
+import { hasVerifiedEmail } from '../../src/members/limits.js';
 import { API_ROUTES, merge, ROUTES } from '../../src/routes.js';
 
 /** The options each callable was declared with (the real `onCall` still does the work). */
@@ -80,7 +81,8 @@ describe('routers', () => {
     expect(limits).toEqual({
       'me-overview': { perUser: 240 },
       'me-joinOptions': { perUser: 60 },
-      'me-join': { perUser: 10, perOrg: 300 },
+      // The library-wide cap counts only callers with a verified email (the only ones sign-up answers about numbers).
+      'me-join': { perUser: 10, perOrg: 300, orgCounts: hasVerifiedEmail },
       'me-addChild': { perUser: 10 },
       'me-subscribe': { perUser: 30 },
       'me-upgradeQuote': { perUser: 30 },

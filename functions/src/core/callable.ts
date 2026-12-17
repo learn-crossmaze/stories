@@ -44,9 +44,10 @@ export interface Access {
   open?: string;
   /**
    * How often a caller may make this call per clock hour, and optionally everyone together within the input's
-   * organization (core/limits.ts). Every try counts, refused ones too, before the handler runs; once a limit is used
-   * up the call is refused (`resource-exhausted`/`RATE_LIMITED`) and nothing is written, but a retry of a command that
-   * already went through still gets its answer.
+   * organization (core/limits.ts; the organization-wide one counts only some callers, see `RouteLimit.perOrg`).
+   * Every try counts, refused ones too, before the handler runs; once a limit is used up the call is refused
+   * (`resource-exhausted`/`RATE_LIMITED`) and nothing is written, but a retry of a command that already went through
+   * still gets its answer.
    */
   limit?: RouteLimit;
 }
@@ -79,6 +80,7 @@ function describeAction<F extends object>(fn: F, info: ActionInfo, access: Acces
     if (limit.perOrg !== undefined && !(info.input instanceof z.ZodObject && 'orgId' in info.input.shape)) {
       throw new Error(`${info.name}: an organization-wide limit needs an orgId in the input.`);
     }
+    if (limit.orgCounts && limit.perOrg === undefined) throw new Error(`${info.name}: orgCounts says who counts toward perOrg, which is not set.`);
   }
   ACTIONS.set(fn, { ...info, ...(access.open !== undefined ? { open: access.open } : {}), ...(limit ? { limit } : {}) });
   return fn;
@@ -87,9 +89,20 @@ function describeAction<F extends object>(fn: F, info: ActionInfo, access: Acces
 /**
  * Counts this try against the action's hourly limits (none: nothing to do). Resolves to the limit that was already
  * used up, in which case nothing was counted and the call must be refused, or null.
+ *
+ * A limit per caller is counted at once, while the caller loads. An organization-wide one waits for the caller
+ * (`admitted`, their profile load): it is counted only for an active account that `RouteLimit.orgCounts` counts, as
+ * anyone else could use up a cap the whole organization shares at no cost. That wait costs such an action one round
+ * trip; a caller it refuses (a disabled account) is counted nowhere.
  */
-async function takeTry(name: string, limit: RouteLimit | undefined, uid: string, orgId: string | undefined): Promise<Limit | null> {
-  return limit ? take(routeLimits(name, limit, uid, orgId)) : null;
+async function takeTry(name: string, limit: RouteLimit | undefined, uid: string, orgId: string | undefined, admitted: Promise<Actor>): Promise<Limit | null> {
+  if (!limit) return null;
+  let counted = limit;
+  if (limit.perOrg !== undefined) {
+    const actor = await admitted;
+    if (limit.orgCounts && !limit.orgCounts(actor)) counted = { perUser: limit.perUser };
+  }
+  return take(routeLimits(name, counted, uid, orgId));
 }
 
 /**
@@ -225,8 +238,9 @@ function fail(e: unknown, log: LogContext): never {
 /**
  * Read-only or naturally idempotent callable: signed in → validate → load the
  * caller (and, when the input names an organization, their membership of it in
- * the same round trip; with a `limit`, the try is counted meanwhile, and the
- * call refused if the limit was used up) → handler → the handler must have
+ * the same round trip; with a `limit`, the try is counted meanwhile, or once
+ * the caller loaded for an organization-wide one, and the call is refused if
+ * the limit was used up) → handler → the handler must have
  * decided who may call it (`requireDecision`), or its answer is withheld. That
  * comes after the handler, so it undoes nothing: a query that writes or changes
  * something elsewhere calls `actor.assertDecided()` before the first such step.
@@ -243,8 +257,9 @@ export function query<S extends z.ZodType, R>(
       if (!req.auth) throw errors.unauthenticated();
       const input = parse(schema, req.data);
       const orgId = orgIdOf(input);
-      // The try is counted while the caller loads, and before the handler does any work.
-      const [actor, full] = await Promise.all([loadActor(req, orgId), takeTry(name, access.limit, req.auth.uid, orgId)]);
+      // The try is counted while the caller loads (an organization-wide limit: once they have), before the handler runs.
+      const loading = loadActor(req, orgId);
+      const [actor, full] = await Promise.all([loading, takeTry(name, access.limit, req.auth.uid, orgId, loading)]);
       if (full) throw errors.rateLimited();
       const result = await handler({ actor, input });
       requireDecision(actor, access.open);
@@ -272,8 +287,9 @@ export function query<S extends z.ZodType, R>(
  * handed to the actor for this attempt (`Actor.prime`), which is what the
  * handler's `actor.require(perm, input.orgId, branchId, tx)` then uses. An
  * action with a `limit` counts the try in a transaction of its own, alongside
- * that read; a new request (not a replay) is refused before the handler when
- * the limit was already used up.
+ * that read (an organization-wide limit waits for the profile, see `takeTry`);
+ * a new request (not a replay) is refused before the handler when the limit
+ * was already used up.
  *
  * `after` runs post-commit side effects (claims sync, notifications, calls to
  * other services). It must be idempotent: until it succeeds, the stored record
@@ -302,9 +318,9 @@ export function command<S extends z.ZodObject, R, P = unknown>(
       // awaits it, so it gets a no-op catch here; everyone who needs the actor still awaits `loading` and is refused.
       // A profile read that fails is wrapped (so is a failed count of the try, below): left as it is, a "try again"
       // database error would make the transaction below retry, each attempt awaiting this same failed step. It is
-      // unwrapped again where the error is reported.
+      // unwrapped again where the error is reported, so it is wrapped once even when the count failed on the profile.
       const early = (e: unknown) => {
-        throw e instanceof AppError ? e : new EarlyStepFailure(e);
+        throw e instanceof AppError || e instanceof EarlyStepFailure ? e : new EarlyStepFailure(e);
       };
       const loading = loadActor(req).catch(early);
       loading.catch(() => {});
@@ -314,7 +330,7 @@ export function command<S extends z.ZodObject, R, P = unknown>(
       const memRef = orgId ? membershipRef(uid, orgId) : null;
       // The try is counted (in a transaction of its own, so a refusal by the handler can't undo it) alongside the
       // reads below; what it found is looked at only once this is known not to be a replay.
-      const taking = takeTry(name, options.limit, uid, orgId).catch(early);
+      const taking = takeTry(name, options.limit, uid, orgId, loading).catch(early);
       taking.catch(() => {});
 
       let ctx: CallContext<z.infer<S>, P> | undefined;

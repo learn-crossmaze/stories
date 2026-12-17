@@ -24,7 +24,7 @@ actions are rejected (`not-found`, "Unknown action.").
 | Kind | Helper | Pipeline |
 |---|---|---|
 | **Command** (changes data) | `command(name, schema, handler, after?, { prepare?, open?, limit? })` | signed in → zod validation (strict: unknown fields rejected) → with a `limit`, the try is counted (see Limits below) → optional `prepare` (network calls, outside the transaction; skipped on a replay; must decide who is asking, see below) → **one Firestore transaction**: idempotency lookup, read together with the caller's membership of `input.orgId`, while their profile loads (a disabled account is refused, also on a replay) → handler (permission check via `actor.require`, business rules, writes, `recordAudit`) → **the handler must have decided who may call it**, else the transaction is abandoned → store result under `idempotency/{name}:{uid}:{requestId}` → commit → `after` side effects (e.g. claims sync) |
-| **Query / idempotent op** | `query(name, schema, handler, { open?, limit? })` | signed in → validation → load the caller (with their membership of `input.orgId`, in the same read; with a `limit`, the try is counted meanwhile) → handler → **the handler must have decided who may call it**, else its answer is withheld (what it already did stays done: a query that writes or changes something elsewhere calls `actor.assertDecided()` before that step, see below) |
+| **Query / idempotent op** | `query(name, schema, handler, { open?, limit? })` | signed in → validation → load the caller (with their membership of `input.orgId`, in the same read; with a `limit`, the try is counted meanwhile, or once they loaded for an organization-wide one) → handler → **the handler must have decided who may call it**, else its answer is withheld (what it already did stays done: a query that writes or changes something elsewhere calls `actor.assertDecided()` before that step, see below) |
 
 - **`requestId`** (UUID, required on commands): the web client generates one per user action (`data/api.ts`
   `command()`); a retry with the same id returns the stored result instead of repeating the change. Records expire
@@ -82,7 +82,9 @@ Domain failures throw `AppError(code, reason, message)`: `message` is written fo
 machine code (`FORBIDDEN`, `INVALID_INPUT`, `NOT_FOUND`, `BRANCH_CODE_TAKEN`, `USER_NOT_FOUND`,
 `EMAIL_NOT_VERIFIED`, `ALREADY_BOOTSTRAPPED`, …). Firestore contention or overload returns `aborted`/`BUSY`
 (retryable). An hourly limit used up returns `resource-exhausted`/`RATE_LIMITED`, "Too many tries. Please wait a
-while and try again." (not retried by the web; see Limits). Unexpected errors are logged server-side and returned
+while and try again." (not retried by the web; see Limits). The web shows that message only when the error carries
+the server's reason: the same code without one is the platform shedding load (a 429, "resource-exhausted"), shown as
+the generic message. Unexpected errors are logged server-side and returned
 as a generic "Something went wrong" — internals never reach the client. An action whose handler checked nothing returns the same generic message with the reason
 `NO_ACCESS_CHECK` (a bug in that action; its log line says `refused, the handler made no permission or ownership
 check`, with `security: true`).
@@ -90,15 +92,15 @@ check`, with `security: true`).
 ## Limits
 
 Sign-up is open, so anyone with an account can call the member self-service actions. Each of them has an hourly limit
-per caller (their uid), declared on the action (`limit: { perUser, perOrg? }` on `command` / `query`, the values in
-`functions/src/members/limits.ts`, `ME_LIMITS`), and sign-up also one per library for everyone together:
+per caller (their uid), declared on the action (`limit: { perUser, perOrg?, orgCounts? }` on `command` / `query`, the
+values in `functions/src/members/limits.ts`, `ME_LIMITS`), and sign-up also one per library for everyone together:
 
 | Action | Tries per caller per hour | Also |
 |---|---|---|
 | `me-overview` | 240 | |
 | `me-joinOptions` | 60 | |
-| `me-join` | 10 | 300 per hour per library (`orgId`), all callers together |
-| `me-addChild` | 10 | at most 8 children per membership (`TOO_MANY_CHILDREN`; closed ones don't count; staff can register more) |
+| `me-join` | 10 | 300 per hour per library (`orgId`), all callers with a verified email together |
+| `me-addChild` | 10 | at most 8 open children per account, across every library it belongs to, however they were added (`TOO_MANY_CHILDREN`; closed ones don't count; staff can register more) |
 | `me-subscribe`, `me-upgradeQuote`, `me-upgrade`, `me-cancelPending` | 30 each | |
 | `me-pay` | 20 | each opens (or reuses) a Razorpay payment page |
 | `me-checkPayment` | 60 | each asks Razorpay |
@@ -113,7 +115,8 @@ per caller (their uid), declared on the action (`limit: { perUser, perOrg? }` on
   answers `DUPLICATE_PHONE` / `DUPLICATE_AADHAAR`, so the library-wide cap stops many new accounts from testing
   number after number). Being its own transaction, a burst of calls at the same moment can't slip past a counter
   they all read before any had written. The count runs alongside the caller's profile load (and, for a command, the
-  idempotency read), so it adds about one round trip.
+  idempotency read), so it adds about one round trip; an organization-wide limit waits for the profile (below), one
+  round trip more.
 - **Once a limit is used up** the call is refused before its handler (`resource-exhausted`/`RATE_LIMITED`) and
   nothing is written, not even to the counters. A retry of a command that already went through (same `requestId`)
   still gets its stored answer; it counts as a try while there is room.
@@ -121,6 +124,13 @@ per caller (their uid), declared on the action (`limit: { perUser, perOrg? }` on
   the library. The library-wide cap is shared: when it is reached, self sign-up at that library pauses for everyone
   until the hour turns (staff can still register people at the branch). A log line (`hourly limit reached: <key>`,
   warning) marks each counter the moment it fills.
+- **A shared cap counts only callers who could learn something**: an organization-wide limit is counted once the
+  caller's profile has loaded (a disabled account is refused and counted nowhere), and only for callers its
+  `orgCounts` names. For `me-join` that is a verified sign-in email, the first thing sign-up checks: accounts cost
+  nothing to make, so a cap that unverified ones could fill would close sign-up at a library for everyone without
+  protecting a single number. Their tries still count against themselves, and once the library's cap is reached they
+  are still told to verify their email. A verified account already in the library counts too: it could as well use
+  its tries on numbers that are registered, so leaving it out would not make the cap harder to fill.
 - The website's public forms and taps have their own hourly limits on the same counters (docs/SITE.md).
 
 ## Logs

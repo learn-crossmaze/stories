@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { db } from '../../src/core/firebase.js';
-import { MAX_CHILDREN_PER_MEMBER, ME_LIMITS } from '../../src/members/limits.js';
+import { MAX_CHILDREN_PER_ACCOUNT, ME_LIMITS } from '../../src/members/limits.js';
 import * as me from '../../src/members/me.js';
 import * as members from '../../src/members/members.js';
 import * as branches from '../../src/organization/branches.js';
@@ -21,8 +21,8 @@ const perUser = (action: string, u: TestUser) => `${action}:uid:${u.uid}`;
 const membersOf = async (o: string) => (await db.collection(`orgs/${o}/members`).get()).size;
 const join = (u: TestUser, phone: string, o = org, branchId = central) =>
   call<{ memberId: string }>(me.join, u, { orgId: o, branchId, fullName: `${u.email.split('@')[0]} Reader`, dob: '1990-01-01', phone });
-const addChild = (u: TestUser, guardianMemberId: string, fullName: string, requestId: string = randomUUID()) =>
-  call<{ memberId: string }>(me.addChild, u, { orgId: org, guardianMemberId, fullName, dob: '2017-06-01', relationship: 'Mother' }, requestId);
+const addChild = (u: TestUser, guardianMemberId: string, fullName: string, requestId: string = randomUUID(), o = org) =>
+  call<{ memberId: string }>(me.addChild, u, { orgId: o, guardianMemberId, fullName, dob: '2017-06-01', relationship: 'Mother' }, requestId);
 
 beforeEach(async () => {
   await resetEmulators();
@@ -103,6 +103,29 @@ describe('hourly limits on member self-service', () => {
     expect(await tries(`me-join:org:${otherOrg}`)).toBe(1);
   });
 
+  it('leaves out of the library-wide count anyone sign-up refuses before it looks at a number', async () => {
+    await awayFromTheHour();
+    const library = await tries(`me-join:org:${org}`);
+    // An account that hasn't verified its email (free to make, no inbox needed) is told to verify first: its tries
+    // count against itself only, so throwaway accounts can't close sign-up at the library for everyone.
+    const unverified = await createUser('unverified@stories.test', { verified: false });
+    for (let n = 0; n < ME_LIMITS.join.perUser; n++) expect(await failure(join(unverified, '9811100001'))).toBe('EMAIL_NOT_VERIFIED');
+    expect(await tries(perUser('me-join', unverified))).toBe(ME_LIMITS.join.perUser);
+    expect(await failure(join(unverified, '9811100001'))).toBe('RATE_LIMITED');
+    expect(await tries(`me-join:org:${org}`)).toBe(library);
+    // A disabled account is refused before anything is counted.
+    const disabled = await createUser('disabled@stories.test');
+    await db.doc(`users/${disabled.uid}`).update({ status: 'DISABLED' });
+    expect(await failure(join(disabled, '9811100011'))).toBe('USER_INACTIVE');
+    expect(await tries(perUser('me-join', disabled))).toBe(0);
+    expect(await tries(`me-join:org:${org}`)).toBe(library);
+    // So once the cap is used up, they are still told what to do, while a verified newcomer waits for the hour.
+    await useUp(`me-join:org:${org}`, ME_LIMITS.join.perOrg!);
+    const another = await createUser('another@stories.test', { verified: false });
+    expect(await failure(join(another, '9811100012'))).toBe('EMAIL_NOT_VERIFIED');
+    expect(await failure(join(await createUser('newcomer@stories.test'), '9811100013'))).toBe('RATE_LIMITED');
+  });
+
   it('still answers a retry of a request that went through, once the limit is used up', async () => {
     const requestId = randomUUID();
     const first = await addChild(asha, ashaId, 'Ishaan Rao', requestId);
@@ -111,21 +134,32 @@ describe('hourly limits on member self-service', () => {
     expect(await failure(addChild(asha, ashaId, 'Kabir Rao'))).toBe('RATE_LIMITED');
   });
 
-  it(`lets a member add up to ${MAX_CHILDREN_PER_MEMBER} children; closed ones don't count`, async () => {
+  it(`caps one account at ${MAX_CHILDREN_PER_ACCOUNT} open children across every library it belongs to`, async () => {
     await awayFromTheHour();
+    // Children the branch registered count as much as those Asha added herself.
     const kids: string[] = [];
-    for (let n = 1; n <= MAX_CHILDREN_PER_MEMBER; n++) kids.push((await addChild(asha, ashaId, `Child Number ${n}`)).memberId);
+    const byBranch = MAX_CHILDREN_PER_ACCOUNT - 3;
+    for (let n = 1; n <= byBranch; n++) {
+      const child = { orgId: org, homeBranchId: central, fullName: `Child Number ${n}`, dob: '2016-03-03', guardianMemberId: ashaId, guardianRelationship: 'Mother' };
+      kids.push((await call<{ memberId: string }>(members.register, lib, child)).memberId);
+    }
+    for (let n = byBranch + 1; n <= MAX_CHILDREN_PER_ACCOUNT; n++) kids.push((await addChild(asha, ashaId, `Child Number ${n}`)).memberId);
     const before = await membersOf(org);
     await expect(addChild(asha, ashaId, 'One Too Many')).rejects.toMatchObject({
       details: { reason: 'TOO_MANY_CHILDREN' },
-      message: `You can add up to ${MAX_CHILDREN_PER_MEMBER} children here. To add more, please ask at your branch.`,
+      message: `You can add up to ${MAX_CHILDREN_PER_ACCOUNT} children to your account. To add more, please ask at your branch.`,
     });
     expect(await membersOf(org)).toBe(before);
-    // Another member's children are theirs: Ravi can still add his.
+    // Joining another library opens no more places: the cap is the account's, not each membership's.
+    const elsewhere = (await join(asha, '9811100021', otherOrg, otherBranch)).memberId;
+    expect(await failure(addChild(asha, elsewhere, 'One Too Many', randomUUID(), otherOrg))).toBe('TOO_MANY_CHILDREN');
+    expect(await membersOf(otherOrg)).toBe(1);
+    // Another account's children are theirs: Ravi can still add his.
     await addChild(ravi, raviId, 'Kavya Kumar');
-    // A child whose membership was closed frees a place.
+    // A child whose membership was closed frees a place, which the account can use in either library.
     await db.doc(`orgs/${org}/members/${kids[0]}`).update({ status: 'CLOSED' });
-    await addChild(asha, ashaId, 'Child Number 9');
-    expect(await tries(perUser('me-addChild', asha))).toBe(MAX_CHILDREN_PER_MEMBER + 2);
+    await addChild(asha, elsewhere, 'Child Number 9', randomUUID(), otherOrg);
+    expect(await failure(addChild(asha, ashaId, 'Child Number 10'))).toBe('TOO_MANY_CHILDREN');
+    expect(await tries(perUser('me-addChild', asha))).toBe(3 + 4);
   });
 });

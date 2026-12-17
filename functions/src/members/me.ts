@@ -8,7 +8,7 @@ import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { cancelReservation, placeReservation } from '../circulation/reservations.js';
-import { MAX_CHILDREN_PER_MEMBER, ME_LIMITS } from './limits.js';
+import { hasVerifiedEmail, MAX_CHILDREN_PER_ACCOUNT, ME_LIMITS } from './limits.js';
 import { ADULT_AGE, ageOn, type Member } from './model.js';
 import { createMember, profile } from './members.js';
 import { requestOnlinePayment, settleOpenRequests } from '../billing/online.js';
@@ -215,7 +215,8 @@ export const join = command(
   'me-join',
   z.strictObject({ orgId: id, branchId: id, fullName: profile.fullName, dob: profile.dob, phone: z.string().trim().min(8).max(20), address: profile.address, aadhaar: profile.aadhaar }),
   async ({ actor, input, requestId }, tx) => {
-    if (!actor.email || !actor.emailVerified) throw errors.conflict('EMAIL_NOT_VERIFIED', 'Verify your email address first (check your inbox for the link), then sign up.');
+    // The same test decides whether this try counted toward the library-wide cap (ME_LIMITS.join.orgCounts).
+    if (!hasVerifiedEmail(actor)) throw errors.conflict('EMAIL_NOT_VERIFIED', 'Verify your email address first (check your inbox for the link), then sign up.');
     const org = await tx.get(db.doc(`orgs/${input.orgId}`));
     if (!org.exists || org.get('status') !== 'ACTIVE') throw errors.notFound('Library');
     const email = actor.email.toLowerCase();
@@ -243,8 +244,31 @@ export const join = command(
 );
 
 /**
+ * How many open children (closed memberships not counted) an account is guardian of, through its own memberships in
+ * every library, however they were added. Read in the caller's transaction, before it writes.
+ */
+async function openChildrenOf(tx: Transaction, uid: string): Promise<number> {
+  const own = await tx.get(db.collectionGroup('members').where('accountHolderUid', '==', uid).select());
+  const byOrg = new Map<string, string[]>();
+  for (const d of own.docs) {
+    const orgId = d.ref.parent.parent!.id;
+    byOrg.set(orgId, [...(byOrg.get(orgId) ?? []), d.id]);
+  }
+  // A guardian is a member of the child's own library, so each library is asked about its own members (`in` takes
+  // up to 30 values; an account has one own membership in most libraries).
+  const asks = [...byOrg].flatMap(([orgId, ids]) =>
+    Array.from({ length: Math.ceil(ids.length / 30) }, (_, i) =>
+      tx.get(db.collection(`orgs/${orgId}/members`).where('guardian.memberId', 'in', ids.slice(i * 30, i * 30 + 30)).select('status')),
+    ),
+  );
+  const found = await Promise.all(asks);
+  return found.reduce((n, s) => n + s.docs.filter((c) => c.get('status') !== 'CLOSED').length, 0);
+}
+
+/**
  * A member adds their child (under 18) as a member of the same branch, with themselves as guardian: up to
- * MAX_CHILDREN_PER_MEMBER children in all (closed memberships not counted); staff can register more at the branch.
+ * MAX_CHILDREN_PER_ACCOUNT open children per account, across every library it belongs to (joining another library
+ * opens no more places); staff can register more at the branch.
  */
 export const addChild = command(
   'me-addChild',
@@ -255,10 +279,8 @@ export const addChild = command(
     actor.recordDecision();
     if (guardian.get('status') !== 'ACTIVE') throw errors.conflict('MEMBER_INACTIVE', 'Your membership is not active.');
     if (ageOn(input.dob, new Date()) >= ADULT_AGE) throw errors.invalid('Adults sign up for their own membership with their own email.');
-    // Every child this member is guardian of, however they were added (a family has a few).
-    const children = await tx.get(db.collection(`orgs/${input.orgId}/members`).where('guardian.memberId', '==', guardian.id).select('status'));
-    if (children.docs.filter((c) => c.get('status') !== 'CLOSED').length >= MAX_CHILDREN_PER_MEMBER) {
-      throw errors.conflict('TOO_MANY_CHILDREN', `You can add up to ${MAX_CHILDREN_PER_MEMBER} children here. To add more, please ask at your branch.`);
+    if ((await openChildrenOf(tx, actor.uid)) >= MAX_CHILDREN_PER_ACCOUNT) {
+      throw errors.conflict('TOO_MANY_CHILDREN', `You can add up to ${MAX_CHILDREN_PER_ACCOUNT} children to your account. To add more, please ask at your branch.`);
     }
     return createMember(
       tx,
