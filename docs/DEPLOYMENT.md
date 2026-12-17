@@ -148,11 +148,15 @@ Also set a **budget alert** (Billing → Budgets) if not done yet.
   where the browser offers it (Chrome, Edge, Android); on an iPhone or iPad it shows Safari's steps (Share → Add to
   Home Screen). The member area has the same button in its header (`docs/SITE.md`).
 - **Which build is running:** `apps/web/buildStamp.ts` records the commit (`STORIES_COMMIT` if set, else git, else
-  `GITHUB_SHA`, else none: "local build") and the build time. The app shows it in the account menu; Super Admins
-  see it in full on **Master control → Versions**, with every release from `apps/web/src/admin/changelog.ts`.
-- **A release while a tab is open:** each build writes `/version.json` (the same stamp). Open tabs read it every
-  ten minutes and when they come back into view, and show *A new version is ready* with Reload. Nothing reloads by
-  itself, except a page whose code is gone (`shared/staleChunks.ts`).
+  `GITHUB_SHA`, else none: "local build") and the build time, and names the app with an id: a hash of the built
+  files' names (each carries a hash of its content) and the offline page. All three go into a
+  `<meta name="stories-build">` tag in `index.html` and into `/version.json`, never into the JavaScript, so building
+  the same app again (a push that changed only the backend or the docs) keeps every file's name: open tabs keep
+  loading their pages and the service worker keeps its caches. The app shows the version in the account menu; Super
+  Admins see it in full on **Master control → Versions**, with every release from `apps/web/src/admin/changelog.ts`.
+- **A release while a tab is open:** open tabs read `/version.json` every ten minutes and when they come back into
+  view, and show *A new version is ready* with Reload when its id differs from their own (a new commit with the same
+  app offers nothing). Nothing reloads by itself, except a page whose code is gone (`shared/staleChunks.ts`).
 - `firebase.json` serves `/sw.js`, `/version.json`, `/offline.html` and the manifest with `Cache-Control: no-cache`;
   the policy below already allows the worker (`worker-src 'self'`) and the version file (`connect-src 'self'`).
 - **With each release people will notice,** add its lines to `apps/web/src/admin/changelog.ts` (plain words, who it

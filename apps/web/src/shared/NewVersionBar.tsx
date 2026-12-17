@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { t } from '../strings';
-import { type BuildStamp, differentBuild } from './buildInfo';
+import { type BuildInfo, differentBuild } from './buildInfo';
 import { type NewVersionOptions, useNewVersion } from './newVersion';
 import { Icon } from './ui';
 
@@ -15,7 +15,7 @@ export const page = { reload: () => window.location.reload() };
  */
 export function NewVersionBar(options: NewVersionOptions) {
   const newer = useNewVersion(options);
-  const [later, setLater] = useState<BuildStamp | null>(null);
+  const [later, setLater] = useState<BuildInfo | null>(null);
   const show = !!newer && (!later || differentBuild(later, newer));
   return (
     <div className="update-bar-region" role="status">

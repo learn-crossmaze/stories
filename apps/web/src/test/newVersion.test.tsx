@@ -8,8 +8,8 @@ import { t } from '../strings';
 // A release published while a tab is open: the page asks for /version.json every ten minutes and when it comes back
 // into view, and offers "A new version is ready" with Reload. It never reloads by itself.
 
-const mine = { commit: 'a'.repeat(40), builtAt: '2026-12-17T08:00:00.000Z' };
-const next = { commit: 'b'.repeat(40), builtAt: '2026-12-17T12:00:00.000Z' };
+const mine = { id: '111111111111', commit: 'a'.repeat(40), builtAt: '2026-12-17T08:00:00.000Z' };
+const next = { id: '222222222222', commit: 'b'.repeat(40), builtAt: '2026-12-17T12:00:00.000Z' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 let published: unknown = mine;
@@ -59,6 +59,9 @@ describe('the published build', () => {
     expect(await publishedBuild(async () => json({}, 404))).toBeNull();
     expect(await publishedBuild(async () => new Response('<!doctype html><title>Stories</title>'))).toBeNull();
     expect(await publishedBuild(async () => json({ commit: 'x' }))).toBeNull();
+    expect(await publishedBuild(async () => json({ id: '', commit: 'x', builtAt: next.builtAt }))).toBeNull();
+    // A build that couldn't say its commit or time is still a build.
+    expect(await publishedBuild(async () => json({ id: next.id }))).toEqual({ id: next.id, commit: '', builtAt: '' });
   });
 });
 
@@ -115,9 +118,20 @@ describe('A new version is ready', () => {
     expect(bar()).toBeNull();
     await later(CHECK_EVERY_MS);
     expect(bar()).toBeNull();
-    published = { ...next, builtAt: '2026-12-17T16:00:00.000Z' };
+    published = { ...next, commit: 'c'.repeat(40), builtAt: '2026-12-17T16:00:00.000Z' };
+    await later(CHECK_EVERY_MS);
+    expect(bar()).toBeNull(); // Published again with the same app: still nothing new.
+    published = { id: '333333333333', commit: 'd'.repeat(40), builtAt: '2026-12-17T18:00:00.000Z' };
     await later(CHECK_EVERY_MS);
     expect(bar()).toBeInTheDocument();
+  });
+
+  it('stays quiet when a release changed nothing in the app (only the backend or the docs)', async () => {
+    mount();
+    published = { ...mine, commit: 'b'.repeat(40), builtAt: '2026-12-17T12:00:00.000Z' };
+    await later(CHECK_EVERY_MS);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(bar()).toBeNull();
   });
 
   it('goes away when the release is taken back, and stays quiet when the server cannot say', async () => {

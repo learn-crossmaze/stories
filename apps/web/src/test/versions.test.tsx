@@ -14,6 +14,10 @@ vi.mock('../data/notifications', async (importOriginal) => ({
   watchNotifications: () => () => undefined,
 }));
 
+// This page's build, as index.html names it (staffBuildFiles in buildStamp.ts), before the app reads it.
+const SHA = '4926e8c17869c0169d22ddc84fe41f2da85d1069';
+document.head.insertAdjacentHTML('beforeend', `<meta name="stories-build" content="0123456789ab" data-commit="${SHA}" data-built-at="2026-12-17T08:30:00.000Z">`);
+
 const { RELEASES, releasesByDay } = await import('../admin/changelog');
 const { audienceName, VersionsPage } = await import('../admin/control/Versions');
 const { visibleNav } = await import('../admin/nav');
@@ -93,8 +97,9 @@ describe('the Versions page', () => {
     );
     expect(screen.getByRole('heading', { level: 1, name: ct.versionsTitle })).toBeInTheDocument();
     const now = screen.getByRole('region', { name: ct.thisBuild });
-    expect(within(now).getByText(versionOf())).toBeInTheDocument();
-    expect(within(now).getByText(build.commit || t.localBuild)).toBeInTheDocument();
+    expect(build).toEqual({ id: '0123456789ab', commit: SHA, builtAt: '2026-12-17T08:30:00.000Z' });
+    expect(within(now).getByText(versionOf())).toHaveTextContent('2026.12.17 · 4926e8c');
+    expect(within(now).getByText(SHA)).toBeInTheDocument();
 
     const days = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     expect(days).toEqual(['17 December 2026', '13 December 2026']);

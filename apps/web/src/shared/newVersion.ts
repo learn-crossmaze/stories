@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 
-import { build, type BuildStamp, differentBuild } from './buildInfo';
+import { build, type BuildInfo, differentBuild } from './buildInfo';
 
-// A release published while a tab is open: every build writes /version.json (vite.config.ts), and the open page asks
-// for it now and then. When it names another build, the page offers to reload (NewVersionBar). Pages whose code
-// already went missing still reload by themselves (staleChunks.ts).
+// A release published while a tab is open: every build writes /version.json (staffBuildFiles in buildStamp.ts), and
+// the open page asks for it now and then. When it names another app (another id: a release that didn't change the app
+// keeps its id), the page offers to reload (NewVersionBar). Pages whose code already went missing still reload by
+// themselves (staleChunks.ts).
 
 /** How often an open tab asks (it also asks when it comes back into view). */
 export const CHECK_EVERY_MS = 10 * 60_000;
@@ -15,14 +16,15 @@ export const VERSION_URL = '/version.json';
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 /** The build the server publishes now, or null when it can't tell (offline, no file, something else answered). */
-export async function publishedBuild(fetcher: Fetch = (url, init) => fetch(url, init), url = VERSION_URL): Promise<BuildStamp | null> {
+export async function publishedBuild(fetcher: Fetch = (url, init) => fetch(url, init), url = VERSION_URL): Promise<BuildInfo | null> {
   try {
     const response = await fetcher(url, { cache: 'no-store', headers: { Accept: 'application/json' } });
     if (!response.ok) return null;
     const data: unknown = await response.json();
     if (!data || typeof data !== 'object') return null;
-    const { commit, builtAt } = data as Record<string, unknown>;
-    return typeof commit === 'string' && typeof builtAt === 'string' && builtAt ? { commit, builtAt } : null;
+    const { id, commit, builtAt } = data as Record<string, unknown>;
+    if (typeof id !== 'string' || !id) return null;
+    return { id, commit: typeof commit === 'string' ? commit : '', builtAt: typeof builtAt === 'string' ? builtAt : '' };
   } catch {
     return null;
   }
@@ -30,7 +32,7 @@ export async function publishedBuild(fetcher: Fetch = (url, init) => fetch(url, 
 
 export interface NewVersionOptions {
   /** This page's build. */
-  mine?: BuildStamp;
+  mine?: BuildInfo;
   /** Production builds only by default: a development server has no version file. */
   enabled?: boolean;
   fetcher?: Fetch;
@@ -41,8 +43,8 @@ export interface NewVersionOptions {
  * The newer build the server publishes, once it does (null until then): asked every ten minutes while the tab is in
  * view, and when it comes back into view (at most once a minute).
  */
-export function useNewVersion({ mine = build, enabled = import.meta.env.PROD, fetcher, every = CHECK_EVERY_MS }: NewVersionOptions = {}): BuildStamp | null {
-  const [newer, setNewer] = useState<BuildStamp | null>(null);
+export function useNewVersion({ mine = build, enabled = import.meta.env.PROD, fetcher, every = CHECK_EVERY_MS }: NewVersionOptions = {}): BuildInfo | null {
+  const [newer, setNewer] = useState<BuildInfo | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let stopped = false;

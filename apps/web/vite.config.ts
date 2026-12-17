@@ -19,11 +19,10 @@ export default defineConfig(({ command, mode }) => {
       );
     }
   }
-  // One stamp for the whole build: the app's copy and /version.json must match.
-  const stamp = buildStamp();
   return {
-    plugins: [react(), staffBuildFiles(stamp)],
-    define: { __STORIES_BUILD__: JSON.stringify(stamp) },
+    // The build's commit and time go into index.html and /version.json, never into the JavaScript (buildStamp.ts):
+    // building the same code again keeps every file's name, so open tabs and the service worker's caches carry on.
+    plugins: [react(), staffBuildFiles(buildStamp())],
     server: { port: 8081 },
     build: {
       // Source maps for reading error reports' stack traces, without the browser loading them
