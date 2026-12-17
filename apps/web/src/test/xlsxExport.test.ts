@@ -96,6 +96,21 @@ describe('export helpers', () => {
     expect(exact).toEqual({ items: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], capped: false });
   });
 
+  it('goes on past a page whose rows were all left out after reading, until a page has no cursor', async () => {
+    // Read 4 at a time, with 4 to 7 left out after reading: the second page comes back empty, with a cursor.
+    const all = Array.from({ length: 14 }, (_, i) => i);
+    const dropped = new Set([4, 5, 6, 7]);
+    const reads: (number | undefined)[] = [];
+    const fetchPage = async (after: number | undefined, size: number) => {
+      reads.push(after);
+      const start = after ?? 0;
+      const read = all.slice(start, start + size);
+      return { items: read.filter((n) => !dropped.has(n)), cursor: read.length === size ? start + size : undefined };
+    };
+    expect(await collectPages(fetchPage, 100, 4)).toEqual({ items: [0, 1, 2, 3, 8, 9, 10, 11, 12, 13], capped: false });
+    expect(reads).toEqual([undefined, 4, 8, 12]);
+  });
+
   it('names files by what, where and today, and writes dates and money the way spreadsheets sort and add them', () => {
     expect(exportName('members', 'Koramangala (HSR) Branch')).toBe(`members-koramangala-hsr-branch-${todayIST()}`);
     expect(exportName('attendance', '2026-11', 'Head office')).toBe(`attendance-2026-11-head-office-${todayIST()}`);

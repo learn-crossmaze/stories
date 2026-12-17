@@ -26,7 +26,7 @@ vi.mock('firebase/functions', () => ({
 }));
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 
-const { FileViewer, FileViewerHost, FREE_AFTER_MS, kindOf } = await import('../shared/FileViewer');
+const { FileViewer, FileViewerHost, FREE_AFTER_MS, kindOf, SETTLE_MS } = await import('../shared/FileViewer');
 const { fileViewerMounted, showFiles, viewFiles } = await import('../shared/fileView');
 const { openFile } = await import('../data/files');
 const { resetBackendState } = await import('../data/api');
@@ -121,6 +121,36 @@ describe('the file viewer', () => {
 
     await user.click(screen.getByRole('button', { name: t.closeDialog }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('fetches only the file stepped to, not every one passed over on the way (a held arrow key, quick clicks on Next)', async () => {
+    const user = userEvent.setup();
+    const five = [...three(), item('d', 'Offer · Meera Iyer', () => fetched('offer-d.pdf', 'application/pdf', 'blob:test/d')), item('e', 'Payslip · Ravi Kumar', () => fetched('payslip-e.pdf', 'application/pdf', 'blob:test/e'))];
+    render(<FileViewer items={five} start={0} onClose={() => undefined} />);
+    // The one it opened on, at once.
+    expect(await screen.findByTitle(ft.pdfFrame('Payslip · Asha Rao'))).toBeInTheDocument();
+    expect(loads).toEqual({ a: 1 });
+
+    // A held key: the repeats step on before the files passed over are fetched.
+    const next = screen.getByRole('button', { name: ft.nextFile });
+    fireEvent.keyDown(next, { key: 'ArrowRight' });
+    fireEvent.keyDown(next, { key: 'ArrowRight', repeat: true });
+    fireEvent.keyDown(next, { key: 'ArrowRight', repeat: true });
+    expect(screen.getByRole('dialog', { name: 'Offer · Meera Iyer' })).toBeInTheDocument();
+    expect(await screen.findByTitle(ft.pdfFrame('Offer · Meera Iyer'))).toBeInTheDocument();
+    expect(loads).toEqual({ a: 1, d: 1 });
+
+    // Quick clicks: only where they stop. Back over one already fetched shows it at once, with no new fetch.
+    await user.click(next);
+    await user.click(next);
+    expect(await screen.findByTitle(ft.pdfFrame('Payslip · Asha Rao'))).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, SETTLE_MS * 2));
+    expect(loads).toEqual({ a: 1, d: 1 });
+    await user.click(screen.getByRole('button', { name: ft.previousFile }));
+    await user.click(screen.getByRole('button', { name: ft.previousFile }));
+    expect(await screen.findByTitle(ft.pdfFrame('Offer · Meera Iyer'))).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, SETTLE_MS * 2));
+    expect(loads).toEqual({ a: 1, d: 1 });
   });
 
   it('zooms and turns a picture, with the buttons and the + and − keys', async () => {

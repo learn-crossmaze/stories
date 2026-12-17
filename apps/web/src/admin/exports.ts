@@ -6,14 +6,15 @@ import { todayIST } from '../shared/dates';
 import { asDate } from '../shared/format';
 import type { PageOf } from '../shared/usePagedQuery';
 
-/** The most rows an export reads from a paged list (members, copies). */
+/** The most rows an export reads from a paged list (members, payments, copies). */
 export const EXPORT_CAP = 5000;
 /** Rows read at a time while exporting (the lists on screen read 50). */
 export const EXPORT_PAGE = 500;
 
 /**
  * Every page of a list, up to `cap` rows. `fetchPage` is asked for `size` rows after the cursor; one row more than the
- * cap is asked for, so `capped` says for sure whether rows were left out.
+ * cap is asked for, so `capped` says for sure whether rows were left out. A page may hold fewer rows than asked, even
+ * none (rows read and then left out, as money paid back on Payments → Received): only a page without a cursor ends it.
  */
 export async function collectPages<T, C = DocumentSnapshot>(
   fetchPage: (after: C | undefined, size: number) => Promise<PageOf<T, C>>,
@@ -26,7 +27,7 @@ export async function collectPages<T, C = DocumentSnapshot>(
     const page = await fetchPage(after, Math.min(pageSize, cap + 1 - items.length));
     items.push(...page.items);
     if (items.length > cap) return { items: items.slice(0, cap), capped: true };
-    if (page.cursor === undefined || page.cursor === null || !page.items.length) return { items, capped: false };
+    if (page.cursor === undefined || page.cursor === null) return { items, capped: false };
     after = page.cursor;
   }
 }

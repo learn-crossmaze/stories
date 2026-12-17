@@ -12,7 +12,8 @@ export interface ViewItem {
   name: string;
   /**
    * Fetches the file. Called once per file the viewer shows (each call can be an opening on the server's record),
-   * and only when it is shown: stepping through a list fetches as it goes. The viewer frees the address when done.
+   * and only when it is shown: stepping through a list fetches as it goes, skipping files passed over quickly. The
+   * viewer frees the address when done.
    */
   load: () => Promise<FetchedFile>;
 }

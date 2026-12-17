@@ -241,6 +241,11 @@ Physical copies live under the owning organization: `orgs/{o}/copies/{copyId}` w
   answered), so its shelves and book load alongside. Its *Record condition* and *Inspect* dialogs start from the
   copy's condition (*Repaired* from Good), and *Move* starts on the copy's shelf and saves only a real move. The
   action buttons wait for the page's own read, so a dialog never starts from the copy that was carried there.
+- **Export** (Excel or CSV) on Inventory: every copy at the branch with the status picked (read again 500 at a time,
+  up to 5,000, saying so when there are more), or the copies a title search found; on a title's page, that title's
+  copies at the branch. Columns: copy code, barcode, title, status, condition, shelf (by its code; *Not on a shelf*
+  for an available copy without one) and loans. Files are named `copies-<branch>[-<status>]-<date>` and
+  `copies-<branch>-<title>-<date>`.
 - **Labels:** the console prints A4 sheets (3 × 8). Stories prints **QR codes only** (no 1-D barcodes): each label
   has the QR code of the copy code with the copy code and the book title (small type) beside it; the copy page shows
   the same QR tag, and member ID cards carry a QR code of the member code. Older labels with Code 128 bars and books'
@@ -301,6 +306,12 @@ due" count alone, with the same bounds as the chip, for the menu. Members regist
 fields get them filled once per branch by `members-indexList` (flagged by `memberListIndexedAt` on the branch): the
 Members page asks for it behind the list, which shows at once, and reads the list and its counts again only when
 something was filled in. The search box has the keyboard on arrival.
+
+**Export** (Members page, Excel or CSV): every member the filters and chips match at the branch, not only the 50 on
+screen: the list is read again 500 at a time, up to 5,000 members; past that the first 5,000 are saved and the page
+says there are more and to narrow the filters. A search exports its matches. Columns: member code, name, age group,
+guardian, mobile, plan, renewal date, subscription, books out and status. The file is named
+`members-<branch>-<date>` (India date). The button is on the list itself, so only people who see the list have it.
 
 ## Transfers
 

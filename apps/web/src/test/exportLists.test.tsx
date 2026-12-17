@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EXPORT_CAP } from '../admin/exports';
@@ -21,12 +21,16 @@ const world = vi.hoisted(() => ({
   memberReads: [] as { filters: unknown; size: number; after: number }[],
   searches: [] as string[],
   payments: { RECEIVED: [], ATTENTION: [], REFUNDS: [] } as Record<string, unknown[]>,
+  /** Every payment of a tab as Firestore holds them (Received also holds the refunds paid out, read and then left out). */
+  paymentsStored: { RECEIVED: [], ATTENTION: [], REFUNDS: [] } as Record<string, unknown[]>,
+  paymentReads: [] as { view: string; size: number; after: number }[],
+  titleCopies: [] as unknown[],
   copies: [] as unknown[],
   copyReads: [] as { status: string; size: number }[],
   locations: [] as unknown[],
 }));
 
-vi.mock('firebase/functions', () => ({ httpsCallable: () => async () => ({ data: {} }) }));
+vi.mock('firebase/functions', () => ({ httpsCallable: () => async (d: { action: string }) => ({ data: d.action === 'copies-availability' ? { branches: [] } : {} }) }));
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: true, o: {} }, user: { uid: 'me' } }) }));
 vi.mock('../admin/Workspace', () => ({
@@ -63,7 +67,16 @@ vi.mock('../data/members', async (importOriginal) => {
 vi.mock('../data/billing', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/billing')>()),
   branchPayments: async (_o: string, _b: string, view: string) => world.payments[view],
+  branchPaymentsPage: async (_o: string, _b: string, view: string, after?: Cursor, size = 50) => {
+    world.paymentReads.push({ view, size, after: after?.at ?? 0 });
+    const read = paged(world.paymentsStored[view] as Payment[], after, size);
+    return view === 'RECEIVED' ? { ...read, items: read.items.filter((p) => p.direction === 'IN') } : read;
+  },
   depositAccount: async () => null,
+}));
+vi.mock('../data/catalogue', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../data/catalogue')>()),
+  getBook: async () => ({ id: 'bk1', code: 'BOOK-000001', title: 'The Gruffalo', subtitle: '', authorNames: ['Julia Donaldson'], genres: [], categoryNames: [], language: 'en', ageGroup: 'CHILDREN', readingLevel: 'EARLY', status: 'ACTIVE' }),
 }));
 vi.mock('../data/inventory', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/inventory')>()),
@@ -72,12 +85,14 @@ vi.mock('../data/inventory', async (importOriginal) => ({
     return paged((world.copies as Copy[]).filter((c) => !status || c.status === status), after, size);
   },
   listLocations: async () => world.locations,
+  copiesOfBook: async () => world.titleCopies,
   unshelvedCount: async () => 0,
 }));
 
 const { MembersPage } = await import('../admin/members/Members');
 const { PaymentsPage } = await import('../admin/members/Payments');
 const { InventoryPage } = await import('../admin/inventory/Inventory');
+const { BookDetailPage } = await import('../admin/catalogue/BookDetail');
 
 const words = (...fields: string[]) => fields.flatMap((f) => f.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)).flatMap((w) => Array.from({ length: w.length - 1 }, (_, n) => w.slice(0, n + 2)));
 const member = (n: number, over: Partial<Member> = {}): Member => {
@@ -90,6 +105,11 @@ const member = (n: number, over: Partial<Member> = {}): Member => {
   };
 };
 
+const copy = (n: number, over: Partial<Copy> = {}): Copy => ({
+  id: `c${n}`, code: `KOR-C${String(n).padStart(4, '0')}`, barcode: `STR${n}`, bookId: 'bk1', bookCode: 'B1', bookTitle: 'The Gruffalo', owningBranchId: 'b1', currentBranchId: 'b1',
+  locationId: 'l1', status: 'AVAILABLE', condition: 'GOOD', acquisitionCostMinor: 30000, activeLoanId: null, activeReservationId: null, lifetimeLoans: n, ...over,
+});
+
 /** What the page saved: the file's name and its contents. */
 let saved: { name: string; blob: Blob }[] = [];
 const lastBlob = { current: null as Blob | null };
@@ -98,6 +118,7 @@ beforeEach(() => {
   world.memberReads = [];
   world.searches = [];
   world.copyReads = [];
+  world.paymentReads = [];
   URL.createObjectURL = (b: Blob | MediaSource) => {
     lastBlob.current = b as Blob;
     return 'blob:export';
@@ -202,6 +223,7 @@ describe('Payments → Export', () => {
       ATTENTION: [],
       REFUNDS: [payment({ id: 'r1', purpose: 'REFUND', direction: 'OUT', amountMinor: 20050, depositMinor: 10000, method: 'RAZORPAY', reference: null, status: 'PROCESSING', reason: 'Moved away', recordedByEmail: 'desk@example.test' })],
     };
+    world.paymentsStored = { RECEIVED: [...world.payments.REFUNDS, ...world.payments.RECEIVED], ATTENTION: [], REFUNDS: world.payments.REFUNDS };
     page(<PaymentsPage />);
     await exportAs(user, `${lt.paymentsTitle}: ${lt.paymentsReceived}`, ft.exportExcel);
     await waitFor(() => expect(saved).toHaveLength(1));
@@ -221,6 +243,31 @@ describe('Payments → Export', () => {
     ]);
   });
 
+  it('saves every payment of the tab, not only the latest listed: read again page by page, the refunds paid out left out', async () => {
+    const user = userEvent.setup();
+    // 620 payments at the branch, newest first; every fifth is a refund paid out (it is not money received).
+    const stored = Array.from({ length: 620 }, (_, i) =>
+      i % 5 === 4
+        ? payment({ id: `r${i}`, purpose: 'REFUND', direction: 'OUT', amountMinor: 10000, status: 'SUCCESS', memberCode: `KOR-M${String(i).padStart(5, '0')}` })
+        : payment({ id: `p${i}`, refundedMinor: 0, memberCode: `KOR-M${String(i).padStart(5, '0')}` }),
+    );
+    world.paymentsStored = { RECEIVED: stored, ATTENTION: [], REFUNDS: stored.filter((p) => p.direction === 'OUT') };
+    // On screen: the latest 100 read.
+    world.payments = { RECEIVED: stored.slice(0, 100).filter((p) => p.direction === 'IN'), ATTENTION: [], REFUNDS: [] };
+    page(<PaymentsPage />);
+    await exportAs(user, `${lt.paymentsTitle}: ${lt.paymentsReceived}`, ft.exportCsv);
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(world.paymentReads).toEqual([
+      { view: 'RECEIVED', size: 500, after: 0 },
+      { view: 'RECEIVED', size: 500, after: 500 },
+    ]);
+    const csv = parseCsv(await saved[0].blob.text());
+    expect(csv).toHaveLength(1 + 496);
+    expect(csv.slice(1).every((r) => r[0] === '2026-12-01 10:00')).toBe(true);
+    expect(csv.at(-1)?.[1]).toBe('KOR-M00618');
+    expect(screen.getByRole('status')).toHaveTextContent(ft.exportDone(496, `payments-koramangala-${today}.csv`));
+  });
+
   it('offers no export on an empty tab', async () => {
     world.payments = { RECEIVED: [], ATTENTION: [], REFUNDS: [] };
     page(<PaymentsPage />);
@@ -230,11 +277,6 @@ describe('Payments → Export', () => {
 });
 
 describe('Inventory → Export', () => {
-  const copy = (n: number, over: Partial<Copy> = {}): Copy => ({
-    id: `c${n}`, code: `KOR-C${String(n).padStart(4, '0')}`, barcode: `STR${n}`, bookId: 'bk1', bookCode: 'B1', bookTitle: 'The Gruffalo', owningBranchId: 'b1', currentBranchId: 'b1',
-    locationId: 'l1', status: 'AVAILABLE', condition: 'GOOD', acquisitionCostMinor: 30000, activeLoanId: null, activeReservationId: null, lifetimeLoans: n, ...over,
-  });
-
   it('saves every copy with the status picked, with shelves by their codes', async () => {
     const user = userEvent.setup();
     world.locations = [{ id: 'l1', code: 'A-03-2', label: 'Children', kind: 'SHELF', status: 'ACTIVE' }] satisfies Location[];
@@ -264,5 +306,53 @@ describe('Inventory → Export', () => {
     expect(csv).toHaveLength(61);
     expect(new Set(csv.slice(1).map((r) => r[3]))).toEqual(new Set(['Damaged']));
     expect(within(screen.getByRole('status')).getByText(ft.exportDone(60, `copies-koramangala-damaged-${today}.csv`))).toBeInTheDocument();
+  });
+});
+
+describe("A title's copies → Export", () => {
+  it('saves the copies of the title at this branch with shelves by their codes, named by branch, title and date', async () => {
+    const user = userEvent.setup();
+    world.locations = [
+      { id: 'l1', code: 'A-03-2', label: 'Children', kind: 'SHELF', status: 'ACTIVE' },
+      { id: 'l2', code: 'D-01-1', label: 'Display', kind: 'DISPLAY', status: 'ACTIVE' },
+    ] satisfies Location[];
+    world.titleCopies = [copy(1), copy(2, { locationId: 'l2', condition: 'FAIR' }), copy(3, { status: 'ISSUED', locationId: null }), copy(4, { locationId: null })];
+    render(
+      <MemoryRouter initialEntries={['/ops/books/bk1']}>
+        <Routes>
+          <Route path="/ops/books/:bookId" element={<BookDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByText('KOR-C0004');
+    await exportAs(user, `${lt.copiesHere} · Koramangala`, ft.exportExcel);
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0].name).toBe(`copies-koramangala-the-gruffalo-${today}.xlsx`);
+    expect(await rowsOf()).toEqual([
+      [ft.copyCode, ft.barcode, ft.title, ft.status, ft.condition, ft.shelf, ft.loans],
+      ['KOR-C0001', 'STR1', 'The Gruffalo', 'Available', 'Good', 'A-03-2', '1'],
+      ['KOR-C0002', 'STR2', 'The Gruffalo', 'Available', 'Fair', 'D-01-1', '2'],
+      ['KOR-C0003', 'STR3', 'The Gruffalo', 'Issued', 'Good', '', '3'],
+      ['KOR-C0004', 'STR4', 'The Gruffalo', 'Available', 'Good', ft.notShelved, '4'],
+    ]);
+    expect(screen.getByRole('status')).toHaveTextContent(ft.exportDone(4, `copies-koramangala-the-gruffalo-${today}.xlsx`));
+
+    await exportAs(user, `${lt.copiesHere} · Koramangala`, ft.exportCsv);
+    await waitFor(() => expect(saved).toHaveLength(2));
+    expect(saved[1].name).toBe(`copies-koramangala-the-gruffalo-${today}.csv`);
+    expect(parseCsv(await saved[1].blob.text()).map((r) => r[5])).toEqual([ft.shelf, 'A-03-2', 'D-01-1', '', ft.notShelved]);
+  });
+
+  it('offers no export when the branch holds no copy of the title', async () => {
+    world.titleCopies = [];
+    render(
+      <MemoryRouter initialEntries={['/ops/books/bk1']}>
+        <Routes>
+          <Route path="/ops/books/:bookId" element={<BookDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByText(lt.copiesEmpty);
+    expect(screen.queryByRole('button', { name: new RegExp(ft.export) })).not.toBeInTheDocument();
   });
 });

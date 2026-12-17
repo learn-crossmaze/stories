@@ -32,6 +32,8 @@ export const ft = {
   viewPayslip: 'View',
   viewPayslipFor: (name: string, month: string) => `View payslip for ${name}, ${month}`,
   downloadPayslip: 'Download',
+  // Starts with the word on the button, so a voice command naming it ("click Download") reaches it.
+  downloadPayslipFor: (name: string, month: string) => `Download payslip for ${name}, ${month}`,
   payslipName: (name: string, month: string) => `Payslip · ${name} · ${month}`,
   viewCv: (name: string) => `View CV (${name})`,
   downloadCv: 'Download CV',

@@ -12,10 +12,17 @@ import { ErrorState, Icon } from './ui';
 // and CVs open here instead of a new browser tab each time. A picture is fitted to the window, with zoom and a quarter
 // turn at a time; a PDF is shown by the browser's own PDF viewer in the page; any other file gets a Download button.
 // Download and Open in new tab stay on every PDF and picture. Opened on a list, Previous and Next (or the arrow keys)
-// step through it, each file fetched when it is first shown and kept while the viewer is open.
+// step through it, each file fetched once it has been shown a moment (not every file passed over) and kept while the
+// viewer is open.
 
 /** How long the files stay in memory after the viewer closes: one opened in a new tab has loaded by then. */
 export const FREE_AFTER_MS = 60_000;
+/**
+ * How long a file stepped to stays on screen before it is fetched. Holding an arrow key or clicking Next quickly
+ * passes over files without fetching them: each fetch can be an opening on the server's record (a payslip drawn as a
+ * PDF, an employee's ID document), and only the ones looked at should be.
+ */
+export const SETTLE_MS = 300;
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3] as const;
 
 export type FileKind = 'image' | 'pdf' | 'other';
@@ -62,6 +69,8 @@ export function FileViewer({ items, start = 0, onClose }: { items: ViewItem[]; s
   const dropAll = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [shown, setShown] = useState<{ key: string; file?: FetchedFile; error?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // The file the viewer opened on, and one asked for again, are fetched at once; one stepped to waits SETTLE_MS.
+  const stepped = useRef(false);
   const [zoom, setZoom] = useState(1);
   const [turn, setTurn] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
@@ -85,27 +94,34 @@ export function FileViewer({ items, start = 0, onClose }: { items: ViewItem[]; s
   useEffect(() => {
     if (!item) return;
     let live = true;
-    let opening = openings.current.get(item.key);
-    if (!opening) {
-      opening = item.load();
-      opening.catch((e: unknown) => {
-        if (!(e instanceof ApiError)) reportError(e, 'load', { file: item.name });
-      });
-      openings.current.set(item.key, opening);
-    }
-    const asked = opening;
-    asked.then(
-      (file) => {
-        if (live) setShown({ key: item.key, file });
-      },
-      (e: unknown) => {
-        // Forgotten, so that Try again asks again.
-        if (openings.current.get(item.key) === asked) openings.current.delete(item.key);
-        if (live) setShown({ key: item.key, error: errorText(e) });
-      },
-    );
+    const show = () => {
+      let opening = openings.current.get(item.key);
+      if (!opening) {
+        opening = item.load();
+        opening.catch((e: unknown) => {
+          if (!(e instanceof ApiError)) reportError(e, 'load', { file: item.name });
+        });
+        openings.current.set(item.key, opening);
+      }
+      const asked = opening;
+      asked.then(
+        (file) => {
+          if (live) setShown({ key: item.key, file });
+        },
+        (e: unknown) => {
+          // Forgotten, so that Try again asks again.
+          if (openings.current.get(item.key) === asked) openings.current.delete(item.key);
+          if (live) setShown({ key: item.key, error: errorText(e) });
+        },
+      );
+    };
+    // One already fetched shows at once; another stepped to is fetched only if it is still the one shown a moment later.
+    const wait = stepped.current && !openings.current.has(item.key);
+    const timer = wait ? setTimeout(show, SETTLE_MS) : undefined;
+    if (!wait) show();
     return () => {
       live = false;
+      clearTimeout(timer);
     };
   }, [item, attempt]);
 
@@ -117,6 +133,7 @@ export function FileViewer({ items, start = 0, onClose }: { items: ViewItem[]; s
   const many = items.length > 1;
 
   const go = (step: number) => {
+    stepped.current = true;
     setIndex((i) => (i + step + items.length) % items.length);
     setZoom(1);
     setTurn(0);
@@ -208,6 +225,7 @@ export function FileViewer({ items, start = 0, onClose }: { items: ViewItem[]; s
             <ErrorState
               message={error}
               onRetry={() => {
+                stepped.current = false;
                 setShown(null);
                 setAttempt((n) => n + 1);
               }}

@@ -1,8 +1,8 @@
 // Plans, subscriptions, payments and the deposit ledger.
-import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
+import { collection, doc, type DocumentSnapshot, getDoc, getDocs, limit, orderBy, query, type QueryConstraint, where } from 'firebase/firestore';
 
 import { call, command } from './api';
-import { AgeGroup, db, Duration, DURATIONS, Scope, scoped, withId } from './common';
+import { AgeGroup, db, Duration, DURATIONS, type Page, page, Scope, scoped, withId } from './common';
 import { todayIST } from '../shared/dates';
 
 export interface PlanOption {
@@ -225,18 +225,22 @@ export const depositLeft = (p: Payment) => p.lines.filter((l) => l.type === 'DEP
 
 export type PaymentView = 'RECEIVED' | 'ATTENTION' | 'REFUNDS';
 
-/** A branch's latest payments: received, flagged for attention, or refunds. */
+/**
+ * A page of a branch's payments, newest first: received, flagged for attention, or refunds. Received leaves out the
+ * money paid back (refunds) once read, so a page can hold fewer than `size` while the cursor still moves past them.
+ */
+export async function branchPaymentsPage(orgId: string, branchId: string, view: PaymentView, after?: DocumentSnapshot, size = 50): Promise<Page<Payment>> {
+  const c: QueryConstraint[] = [where('branchId', '==', branchId)];
+  if (view === 'REFUNDS') c.push(where('purpose', '==', 'REFUND'));
+  else if (view === 'ATTENTION') c.push(where('status', '==', 'NEEDS_ATTENTION'));
+  c.push(orderBy('at', 'desc'));
+  const read = await page<Payment>(`orgs/${orgId}/payments`, c, size, after);
+  return view === 'RECEIVED' ? { ...read, items: read.items.filter((p) => p.direction === 'IN') } : read;
+}
+
+/** A branch's latest payments as the Payments tabs list them: the last 100 read for Received, 50 for the others. */
 export async function branchPayments(orgId: string, branchId: string, view: PaymentView): Promise<Payment[]> {
-  const col = collection(db(), `orgs/${orgId}/payments`);
-  const at = where('branchId', '==', branchId);
-  const q =
-    view === 'REFUNDS'
-      ? query(col, at, where('purpose', '==', 'REFUND'), orderBy('at', 'desc'), limit(50))
-      : view === 'ATTENTION'
-        ? query(col, at, where('status', '==', 'NEEDS_ATTENTION'), orderBy('at', 'desc'), limit(50))
-        : query(col, at, orderBy('at', 'desc'), limit(100));
-  const list = (await getDocs(q)).docs.map((d) => withId<Payment>(d));
-  return view === 'RECEIVED' ? list.filter((p) => p.direction === 'IN') : list;
+  return (await branchPaymentsPage(orgId, branchId, view, undefined, view === 'RECEIVED' ? 100 : 50)).items;
 }
 
 export interface RefundInput {

@@ -233,7 +233,11 @@ export function PayrollPage() {
                   <div className="list-actions">
                     <ExportMenu
                       what={ht.registerOf(monthName(month), whereLabel)}
-                      build={() => ({ baseName: exportName('salary-register', month, whereLabel), sheet: salaryRegister(month, whereLabel, slips.data ?? []) })}
+                      build={() => {
+                        const list = slips.data ?? [];
+                        // "Saved 3 rows": the payslips, not the total row under them.
+                        return { baseName: exportName('salary-register', month, whereLabel), sheet: salaryRegister(month, whereLabel, list), count: list.length };
+                      }}
                     />
                   </div>
                 </div>

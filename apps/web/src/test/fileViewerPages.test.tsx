@@ -94,13 +94,14 @@ describe('payslips', () => {
     // The other month, fetched when it is shown; back again costs nothing.
     await user.click(within(dialog).getByRole('button', { name: ft.previousFile }));
     expect(await screen.findByRole('dialog', { name: ft.payslipName('Asha Rao', monthName('2026-11')) })).toBeInTheDocument();
+    expect(await screen.findByTitle(ft.pdfFrame(ft.payslipName('Asha Rao', monthName('2026-11'))))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: ft.nextFile }));
     await screen.findByRole('dialog', { name: ft.payslipName('Asha Rao', monthName('2026-10')) });
     expect(opened('payslips-download').map((c) => c.month)).toEqual(['2026-10', '2026-11']);
     await user.click(screen.getByRole('button', { name: /close/i }));
 
     // Download, as before: saved under the server's name.
-    await user.click(screen.getByRole('button', { name: ht.downloadPayslipFor('Asha Rao', monthName('2026-11')) }));
+    await user.click(screen.getByRole('button', { name: ft.downloadPayslipFor('Asha Rao', monthName('2026-11')) }));
     await waitFor(() => expect(saved).toEqual(['payslip-2026-11.pdf']));
   });
 });

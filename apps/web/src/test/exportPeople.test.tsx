@@ -151,6 +151,8 @@ describe('Payroll → Export (the salary register)', () => {
     ]);
     // The register only: the console holds no full account numbers to make a bank transfer file from.
     expect(head.join(' ')).not.toMatch(/account|ifsc|bank/i);
+    // Three payslips saved: the total row under them is not counted as one.
+    expect(screen.getByRole('status')).toHaveTextContent(ft.exportDone(3, file.name));
 
     const csv = await exportAs(user, ht.registerOf(monthName(month), 'Central'), ft.exportCsv);
     expect(csv.name).toBe(`salary-register-${month}-central-${today}.csv`);

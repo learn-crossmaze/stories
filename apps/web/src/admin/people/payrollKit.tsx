@@ -249,7 +249,7 @@ export function PayslipButton({ orgId, slip, slips }: { orgId: string; slip: Sli
         type="button"
         className="btn btn-text"
         disabled={save.busy}
-        aria-label={ht.downloadPayslipFor(...what)}
+        aria-label={ft.downloadPayslipFor(...what)}
         onClick={() => {
           view.setError(null);
           void save.run(() => downloadPayslip(orgId, slip.employeeId, slip.month));

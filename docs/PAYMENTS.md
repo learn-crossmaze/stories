@@ -100,7 +100,16 @@ Amounts are integers in **paise**; currency INR.
 
 **Where:** Operations → Members → **Payments & refunds** (`payments.view`), or *Refund* on a payment in the
 member's History tab. The page lists the branch's payments received, the ones that **need attention** (money
-Razorpay collected that couldn't be applied), and the refunds made.
+Razorpay collected that couldn't be applied), and the refunds made. Each tab lists the latest ones (the last 100
+payments read for *Received*, 50 for the others).
+
+**Export** (each tab, Excel or CSV): every payment of that tab at the branch, not only the ones listed, read again
+500 at a time from the newest, up to 5,000 rows; past that the newest 5,000 are saved and the page says there are
+more. *Received* leaves out the refunds paid out (they are read with the rest and dropped, so no extra index is
+needed). Received and Needs attention: date (India time), member, what it paid for, method, reference, amount,
+refunded and status; Refunds: date, member, amount, the deposit part, method, reference, status, note, reason and
+who recorded it. Amounts are in rupees as numbers. Named `payments-`, `payments-attention-` or
+`refunds-<branch>-<date>`.
 
 **Who:** `payments.refund` at the payment's branch: librarians, branch managers, franchise owners and finance. The
 amount is what the person refunding approves, up to what is left on the payment (refunds already made or in

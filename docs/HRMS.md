@@ -197,9 +197,14 @@ expiry dates. HR changes or adds types under **Settings → Document types**.
 
 **Screens**
 
-- Admin → People → **Documents**: a queue with Awaiting verification, Expiring soon and Expired.
+- Admin → People → **Documents**: a queue with Awaiting verification, Expiring soon and Expired. **Open** shows the
+  document in the console's file viewer (pictures zoom and turn; PDFs show in the page) with **Previous** and
+  **Next** through the list on screen, **Download** and **Open in new tab**. Each document is one `documents-open`
+  (one audit entry), fetched only once it has stayed on screen a moment, so documents stepped past quickly are not
+  opened.
 - The employee profile's **Documents** tab: required documents (verified, awaiting verification, missing…) and the
-  documents on file, with upload, open, verify, reject and remove.
+  documents on file, with upload, open (in the same viewer, stepping through that person's documents), verify,
+  reject and remove.
 - **Settings → Document types.**
 - **Dashboard**: HR sees counts of documents to verify, expiring and expired.
 
@@ -287,7 +292,10 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
     Each row is punched on its own, so one person's check-in does not hold up the next. Changing the day reads
     only that day's records.
   - **Month**: summaries, finalize and reopen. Before Finalize is pressed it says how many corrections and leave
-    requests still wait for that month and branch (a reminder only; the server decides).
+    requests still wait for that month and branch (a reminder only; the server decides). **Export** (Excel or CSV)
+    saves the summaries shown for the month and branch (or head office): present, half days, absent, weekly offs,
+    holidays, leave, paid leave, late days, missed check-outs, hours worked, payable days, days in the month and
+    whether the summary is out of date. Named `attendance-<month>-<branch>-<date>`.
   - **Corrections**: approve or reject, one or several. The tab's count leaves out your own request.
 - **Today** card on the dashboard, and **Attendance** in My employment (`/me/attendance`): check in and out, see the month, request a
   correction.
@@ -445,9 +453,20 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 **Screens**
 
 - Admin → **Payroll**: month and branch, prepare, submit, approve or send back, totals, problems, a payslip per
-  person with **TDS and extras** and **Payslip PDF**.
-- The employee profile's **Salary** tab: salary versions, **New salary**, and payslips.
-- **My payslips** in My employment (`/me/payslips`).
+  person with **TDS and extras**, **View** and **Download**.
+  - **View** shows the payslip PDF in the console's file viewer (`shared/FileViewer.tsx`, the browser's own PDF
+    viewer inside the page) with **Previous** and **Next** (or the arrow keys) through the run's payslips. Each
+    payslip is fetched (one `payslips-download`, so one audit entry for someone else's) only once it has stayed on
+    screen for a moment (300 ms): holding an arrow key or clicking Next quickly does not open the ones passed over.
+    The viewer keeps **Download** and **Open in new tab**. **Download** on the row saves the PDF as before.
+  - **Export** (Excel or CSV), for people with `payslips.viewAll` there (the ones who see every payslip): the run's
+    salary register, a row per payslip (payable days, each earning component in its own column, other earnings,
+    gross, PF, ESI, PT, TDS, other deductions, total deductions, net pay, cost to employer, problems) and a bold
+    total row. Named `salary-register-<month>-<branch>-<date>`.
+  - **No bank transfer file:** the console only ever holds the last four digits of an account number (the full one
+    comes from the audited one-person *Show*), so it has nothing to build one from.
+- The employee profile's **Salary** tab: salary versions, **New salary**, and payslips (View and Download).
+- **My payslips** in My employment (`/me/payslips`): View (stepping through one's own months) and Download.
 - **Settings → Payroll settings**.
 - The dashboard reminds approvers of runs to approve.
 
@@ -455,7 +474,8 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 
 - An approved run is final. Corrections go into a later month as other earnings or deductions (arrears,
   recoveries).
-- There is no income tax computation, Form 16, PF/ESI challan files, or bank transfer file yet.
+- There is no income tax computation, Form 16, PF/ESI challan files, or bank transfer file yet (the register export
+  has no bank details, see Screens).
 - Salary components are fixed monthly amounts. There are no formulas (such as HRA as 40% of basic), no overtime,
   and no loans.
 - PT slabs are one set per organization, not per state.

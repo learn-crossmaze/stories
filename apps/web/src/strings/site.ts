@@ -426,7 +426,8 @@ export const st = {
   experience: 'Experience',
   page: 'Sent from',
   messageLabel: 'Message',
-  downloadCv: (name: string) => `Download the CV (${name})`,
+  // Starts with the button's own words ("Download CV"), so a voice command naming it reaches it.
+  downloadCv: (name: string) => `Download CV (${name})`,
   followUp: 'Follow up',
   call: 'Call',
   note: 'Note',

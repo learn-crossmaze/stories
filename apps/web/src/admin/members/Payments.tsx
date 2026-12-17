@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
 import { errorText } from '../../data/api';
-import { branchPayments, checkRefund, depositAccount, depositLeft, type Payment, type PaymentView, refundable, type RefundInput, refundPayment } from '../../data/billing';
+import { branchPayments, branchPaymentsPage, checkRefund, depositAccount, depositLeft, type Payment, type PaymentView, refundable, type RefundInput, refundPayment } from '../../data/billing';
 import { label } from '../../data/common';
 import { paths } from '../../paths';
 import { money, toMinor, when } from '../../shared/format';
@@ -19,7 +19,7 @@ import { useWorkspace } from '../Workspace';
 import type { Sheet } from '../../shared/xlsx';
 import { ft } from '../../strings/files';
 import { ExportMenu } from '../components/ExportMenu';
-import { exportName, inRupees, stampOf } from '../exports';
+import { collectPages, exportName, inRupees, stampOf } from '../exports';
 
 /** "UPI", "Razorpay link"… */
 export const methodLabel = (m: string) => lt.paymentMethods[m] ?? label(m.replace(/^(OFFLINE|ONLINE)_/, ''));
@@ -235,13 +235,17 @@ function BranchPayments({ orgId, branchId }: { orgId: string; branchId: string }
         {notice && <Notice tone="ok">{notice}</Notice>}
         <FormError error={error} />
         {view === 'ATTENTION' && <p className="muted small">{lt.paymentsAttentionHint}</p>}
-        {/* The file holds the rows this tab lists. */}
+        {/* The file holds every payment of this tab, not only the latest ones listed: read again, page by page, up to the cap. */}
         {!list.loading && rows.length > 0 && (
           <div className="toolbar">
             <div className="list-actions">
               <ExportMenu
                 what={`${lt.paymentsTitle}: ${viewName(view)}`}
-                build={() => ({ baseName: exportName(view === 'REFUNDS' ? 'refunds' : view === 'ATTENTION' ? 'payments-attention' : 'payments', branchName(branchId)), sheet: paymentSheet(view, rows) })}
+                build={async () => {
+                  const { items, capped } = await collectPages<Payment>((after, size) => branchPaymentsPage(orgId, branchId, view, after, size));
+                  const baseName = exportName(view === 'REFUNDS' ? 'refunds' : view === 'ATTENTION' ? 'payments-attention' : 'payments', branchName(branchId));
+                  return { baseName, sheet: paymentSheet(view, items), capped };
+                }}
               />
             </div>
           </div>

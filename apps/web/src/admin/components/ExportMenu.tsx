@@ -11,6 +11,8 @@ export interface ExportData {
   sheet: Sheet;
   /** More rows matched than were read (the export's cap): the person is told to narrow the filters. */
   capped?: boolean;
+  /** The rows the file is about, when not every row after the heading is one (a salary register's total row). */
+  count?: number;
 }
 
 /**
@@ -51,7 +53,7 @@ export function ExportMenu({ what, build }: { what: string; build: () => Promise
     button.current?.focus();
     void run(async () => {
       const data = await build();
-      const count = Math.max(0, data.sheet.rows.length - 1);
+      const count = data.count ?? Math.max(0, data.sheet.rows.length - 1);
       if (!count) return setNote(ft.exportNothing);
       const file = saveSheet(format, data.baseName, data.sheet);
       setNote(data.capped ? ft.exportCapped(count, file) : ft.exportDone(count, file));
