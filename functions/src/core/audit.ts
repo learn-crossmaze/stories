@@ -84,6 +84,8 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'holiday.': null,
   'hr.': null,
   'config.': null,
+  // Which modules are switched on, for the organization or a branch (Master control → Modules): nothing private.
+  'config.modules': null,
   'org.': null,
   'roles.': null,
   'site.': null,

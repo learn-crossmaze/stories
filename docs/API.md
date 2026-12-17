@@ -18,6 +18,11 @@ actions are rejected (`not-found`, "Unknown action.").
   10 minutes), so the first real action does not wait for the function to start.
 - **The CORS preflight is cached for 2 hours** (`Access-Control-Max-Age: 7200`), so a call is one HTTP round trip,
   not two.
+- **Module switches** (docs/MODULES.md): every action belongs to a module (`desk`, `reservations`, `payroll`, …) or
+  to core, declared where its domain lists it (`inModule` in `core/modules.ts`). Before the handler runs, the router
+  refuses a call to a module that isn't On for the organization or branch the call is about:
+  `failed-precondition`/`MODULE_OFF`, with a message naming the module ("Home delivery is switched off at this
+  branch."). The switches are read once per 30 seconds per instance; if they can't be read the call is `BUSY`.
 
 ## Two kinds of callable
 
@@ -132,7 +137,8 @@ the status the membership already has). Firestore contention or
 overload returns `aborted`/`BUSY` (retryable). An hourly limit used up returns `resource-exhausted`/`RATE_LIMITED`, "Too many tries. Please wait a
 while and try again." (not retried by the web; see Limits). The web shows that message only when the error carries
 the server's reason: the same code without one is the platform shedding load (a 429, "resource-exhausted"), shown as
-the generic message. Unexpected errors are logged server-side and returned
+the generic message. A call to a module switched off (or Coming soon) where it applies returns
+`failed-precondition`/`MODULE_OFF` with a message naming the module (docs/MODULES.md §4). Unexpected errors are logged server-side and returned
 as a generic "Something went wrong" (`INTERNAL`) — internals never reach the client. An action whose handler checked nothing returns the same generic message with the reason
 `NO_ACCESS_CHECK` (a bug in that action; its log line says `refused, the handler made no permission or ownership
 check`, with `security: true`).
@@ -203,6 +209,7 @@ line per failed document (`path`). Useful Cloud Logging filters: `jsonPayload.fn
 | `branches-setNumbering` | `branches.manage` (at branch) | `orgId, branchId, copy, member, location, employee` (patterns, `''` = default; see NUMBERING.md) |
 | `staff-setRoles` | `staff.manageRoles` (checked before the email is looked up, so no one else learns whether it has an account) + grant rules (RBAC.md §4.1) | `orgId, email, roles[], branchIds[], employeeId?` (blank = keep or auto-number; the web no longer sends it: IDs are set on the employee record) |
 | `staff-revoke` | same | `orgId, uid, reason` |
+| `modules-set` | Super Admin | `orgId, branchId (null: the organization), states: { <module>: 'ON' \| 'COMING_SOON' \| 'OFF' \| null }` (null clears; only changes are written, audited as `config.modules`; docs/MODULES.md §3) |
 
 ## Phase 1 callables
 

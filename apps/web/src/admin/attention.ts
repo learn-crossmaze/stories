@@ -23,7 +23,7 @@ import { invalidateSiteOverview, onSiteOverviewChange, type Overview, siteOvervi
 import { loadOverview, type MessageEvent, templateActions } from '../data/whatsapp';
 import { paths } from '../paths';
 import { monthIST, todayIST } from '../shared/dates';
-import { MENU, isGroup, navItemFor } from './nav';
+import { MENU, isGroup, type ModuleStateOf, navItemFor, pageOn } from './nav';
 import { useMyOnboarding } from './people/OnboardingReminder';
 import { useWorkspace } from './Workspace';
 
@@ -97,6 +97,12 @@ export function attentionFrom(d: AttentionData): Attention {
   add(paths.adminWebsiteConnections, s?.noAlertRecipients ? 1 : 0);
   return out;
 }
+
+/**
+ * The counts of pages whose module is On where the person works (Master control → Modules): a switched-off page
+ * has no menu item to show its count on, and its work waits until it is switched on again.
+ */
+export const onlyOn = (counts: Attention, stateOf: ModuleStateOf): Attention => Object.fromEntries(Object.entries(counts).filter(([to]) => pageOn(to, stateOf)));
 
 // ---------------------------------------------------------------- the rules, as small pure functions
 
@@ -174,16 +180,16 @@ const settled = async <T,>(p: Promise<T> | null): Promise<T | null> => {
  * one server call for WhatsApp, asked only when the branch is connected. Each is asked only of people who see
  * its menu item, and one that fails shows no count.
  */
-async function loadSetup(claims: StoriesClaims, o: string, branch: Branch | null): Promise<SetupWaiting> {
+async function loadSetup(claims: StoriesClaims, o: string, branch: Branch | null, on: (to: string) => boolean): Promise<SetupWaiting> {
   const may = (p: Parameters<typeof can>[1], branchId?: string) => can(claims, p, o, branchId);
   const hr = may('hr.config');
   const years = holidayYearsDue(todayIST());
   const [holidayYears, noLeaveType, letterDrafts, payrollUnconfirmed, whatsapp] = await Promise.all([
-    hr ? settled(Promise.all(years.map((y) => hasHolidays(o, y))).then((has) => years.filter((_, i) => !has[i]))) : null,
-    hr ? settled(listLeaveTypes(o).then(noActiveLeaveType)) : null,
-    hr ? settled(draftTemplateCount(o)) : null,
-    may('salary.edit') ? settled(payrollOnBuiltInValues(o)) : null,
-    branch?.whatsapp?.phoneNumberId && may('messaging.manage', branch.id)
+    hr && on(paths.adminSettingsSchedule) ? settled(Promise.all(years.map((y) => hasHolidays(o, y))).then((has) => years.filter((_, i) => !has[i]))) : null,
+    hr && on(paths.adminSettingsLeave) ? settled(listLeaveTypes(o).then(noActiveLeaveType)) : null,
+    hr && on(paths.adminSettingsLetters) ? settled(draftTemplateCount(o)) : null,
+    may('salary.edit') && on(paths.adminSettingsPayroll) ? settled(payrollOnBuiltInValues(o)) : null,
+    branch?.whatsapp?.phoneNumberId && may('messaging.manage', branch.id) && on(paths.adminSettingsWhatsApp)
       ? settled(loadOverview(o, branch.id).then((v) => whatsappWaiting(v.events, !!v.settings?.enabled)))
       : null,
   ]);
@@ -230,7 +236,7 @@ export interface AttentionState {
  */
 export function useAttention(): AttentionState {
   const { claims, user } = useAuth();
-  const { org, branch, orgsLoading, branchesLoading } = useWorkspace();
+  const { org, branch, orgsLoading, branchesLoading, moduleState } = useWorkspace();
   const { pathname } = useLocation();
   const onboarding = useMyOnboarding();
   const [loaded, setLoaded] = useState<AttentionData>(NOTHING);
@@ -246,8 +252,8 @@ export function useAttention(): AttentionState {
   const setupPage = useRef<string | null>(null);
   const place = useRef<string | null>(null);
   const siteVersion = useRef(0);
-  const now = useRef({ claims, org, user });
-  now.current = { claims, org, user };
+  const now = useRef({ claims, org, user, moduleState });
+  now.current = { claims, org, user, moduleState };
   const ready = !orgsLoading && !branchesLoading;
 
   useEffect(() => {
@@ -286,8 +292,8 @@ export function useAttention(): AttentionState {
   useEffect(
     () =>
       onSiteOverviewChange(() => {
-        const { claims, org, user } = now.current;
-        if (!org || !user || !countsWebsite(claims, org.id)) return;
+        const { claims, org, user, moduleState } = now.current;
+        if (!org || !user || !countsWebsite(claims, org.id) || !pageOn(paths.adminWebsite, moduleState)) return;
         const version = ++siteVersion.current;
         const o = org.id;
         void settled(siteOverview(user.uid)).then((v) => {
@@ -308,6 +314,8 @@ export function useAttention(): AttentionState {
     const scope = branchScope(claims, o);
     const may = (p: Parameters<typeof can>[1], branchId?: string) => can(claims, p, o, branchId);
     const desk = !!b && may('members.view', b);
+    // A page whose module isn't On where the person works (Master control → Modules) is neither asked nor counted.
+    const on = (to: string) => pageOn(to, moduleState);
     // Each count shows as soon as its own read answers, so a slow one (a server call) doesn't hold the rest back.
     const show = <T,>(read: Promise<T> | null, part: (v: T | null) => Partial<AttentionData>) =>
       void settled(read).then((v) => {
@@ -315,22 +323,25 @@ export function useAttention(): AttentionState {
       });
     show(desk && b ? waiting.branch(uid, o, b, may('deposits.approve'), scope) : null, (v) => ({ branch: v }));
     show(b && may('copies.manage', b) ? waiting.unshelved(uid, o, b) : null, (v) => ({ unshelved: v }));
-    show(b && may('delivery.manage', b) ? waiting.deliveries(uid, o, b) : null, (v) => ({ deliveries: v }));
+    show(b && may('delivery.manage', b) && on(paths.opsDeliveries) ? waiting.deliveries(uid, o, b) : null, (v) => ({ deliveries: v }));
     show(desk && b ? renewalsDueCount(o, b) : null, (v) => ({ renewalsDue: v }));
-    show(may('documents.verify') ? documentQueueCounts(o, scope) : null, (v) => ({ docs: v }));
-    show(may('corrections.approve') ? waiting.corrections(uid, o, scope) : null, (v) => ({ corrections: v ? v.filter((c) => c.employeeUid !== uid).length : null }));
+    show(may('documents.verify') && on(paths.adminDocuments) ? documentQueueCounts(o, scope) : null, (v) => ({ docs: v }));
+    const attendance = on(paths.adminAttendance);
+    show(may('corrections.approve') && attendance ? waiting.corrections(uid, o, scope) : null, (v) => ({
+      corrections: v ? v.filter((c) => c.employeeUid !== uid).length : null,
+    }));
     // The month's lock is wrapped so that "no lock yet" (not finalized) and "couldn't read it" (no count) differ.
-    show(b && may('attendance.finalize', b) ? waiting.lock(uid, o, previousMonth(monthIST()), b).then((lock) => ({ lock })) : null, (v) => ({
+    show(b && may('attendance.finalize', b) && attendance ? waiting.lock(uid, o, previousMonth(monthIST()), b).then((lock) => ({ lock })) : null, (v) => ({
       unfinalized: v ? v.lock?.status !== 'FINALIZED' : null,
     }));
-    show(may('leave.approve') ? waiting.leave(uid, o, scope) : null, (v) => ({ leave: v ? v.filter((r) => r.employeeUid !== uid).length : null }));
-    show(may('payroll.approve') ? waiting.payroll(uid, o, scope) : null, (v) => ({
+    show(may('leave.approve') && on(paths.adminLeave) ? waiting.leave(uid, o, scope) : null, (v) => ({ leave: v ? v.filter((r) => r.employeeUid !== uid).length : null }));
+    show(may('payroll.approve') && on(paths.adminPayroll) ? waiting.payroll(uid, o, scope) : null, (v) => ({
       payroll: v ? v.filter((r) => r.preparedBy !== uid && r.submittedBy !== uid).length : null,
     }));
     // The Website overview is one read per person for 30 seconds, shared with the Publish button and the Website
     // dashboard (data/site.ts). An answer from before a change there never replaces the one read after it.
     const version = siteVersion.current;
-    show(countsWebsite(claims, o) ? siteOverview(uid) : null, (v) => (version === siteVersion.current ? websitePart(v, may('website.manage')) : {}));
+    show(countsWebsite(claims, o) && on(paths.adminWebsite) ? siteOverview(uid) : null, (v) => (version === siteVersion.current ? websitePart(v, may('website.manage')) : {}));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, org?.id, branch?.id, user?.uid, pathname, tick]);
 
@@ -346,7 +357,7 @@ export function useAttention(): AttentionState {
     // The alerts list is saved on Connections without telling the overview, so leaving that page asks it again.
     if (left && was === paths.adminWebsiteConnections) invalidateSiteOverview();
     const id = ++slowRun.current;
-    void loadSetup(claims, org.id, branch).then((s) => {
+    void loadSetup(claims, org.id, branch, (to) => pageOn(to, moduleState)).then((s) => {
       if (id === slowRun.current) setSlow(s);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -358,9 +369,9 @@ export function useAttention(): AttentionState {
   const courierTests = org && branch && can(claims, 'delivery.configure', org.id, branch.id) ? courierTestsWaiting(branch.delivery) : null;
   return useMemo(() => {
     const setup = { ...slow, ...loaded.setup, courierTests };
-    const counts = attentionFrom({ ...loaded, onboardingMissing: missing, setup });
+    const counts = onlyOn(attentionFrom({ ...loaded, onboardingMissing: missing, setup }), moduleState);
     return { counts, total: Object.values(counts).reduce((a, n) => a + n, 0), setup: slow ? setup : null };
-  }, [loaded, slow, missing, courierTests]);
+  }, [loaded, slow, missing, courierTests, moduleState]);
 }
 
 const AttentionContext = createContext<AttentionState>({ counts: {}, total: 0, setup: {} });

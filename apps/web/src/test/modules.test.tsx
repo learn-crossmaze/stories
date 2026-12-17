@@ -1,0 +1,199 @@
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { StoriesClaims } from '../auth/claims';
+import type { ModuleConfig, ModuleKey, ModuleState } from '../data/modules';
+import { paths } from '../paths';
+import { ct } from '../strings/control';
+
+// Master control → Modules in the staff console: the menu without what is switched off (and with what is coming soon
+// greyed out), the counts, the page guard, and the page where a Super Admin sets the switches. The server refuses a
+// switched-off module whatever the console shows (functions/test/emulator/modules.test.ts).
+const world = vi.hoisted(() => ({
+  claims: { v: 1, sa: true, o: {} } as StoriesClaims,
+  states: {} as Record<string, 'ON' | 'COMING_SOON' | 'OFF'>,
+  stored: { states: {}, branches: {} } as unknown,
+  sent: [] as unknown[][],
+  reloadModules: vi.fn(),
+}));
+
+vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: { uid: 'me' } }) }));
+vi.mock('../admin/Workspace', () => ({
+  useWorkspace: () => ({
+    org: { id: 'corp', name: 'Stories Corporate' },
+    branches: [
+      { id: 'cen', name: 'Central', code: 'CEN', status: 'ACTIVE' },
+      { id: 'nth', name: 'North', code: 'NTH', status: 'ACTIVE' },
+    ],
+    branchName: (id: string) => ({ cen: 'Central', nth: 'North' })[id] ?? id,
+    moduleState: (key: string) => world.states[key] ?? 'ON',
+    reloadModules: world.reloadModules,
+  }),
+}));
+vi.mock('../data/modules', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../data/modules')>()),
+  readModules: async () => world.stored,
+  setModules: async (...args: unknown[]) => {
+    world.sent.push(args);
+    return { changed: Object.keys(args[2] as object) };
+  },
+}));
+
+const { ALL_ON, isGroup, pageOn, visibleMenu, visibleNav } = await import('../admin/nav');
+const { onlyOn } = await import('../admin/attention');
+const { ModuleGate } = await import('../admin/guards');
+const { ModulesPage } = await import('../admin/control/Modules');
+const { configOf, moduleStateAt } = await import('../data/modules');
+
+const claims = (o: StoriesClaims['o'], sa = false): StoriesClaims => ({ v: 1, sa, o });
+const lib = claims({ corp: { r: ['LIB'], b: ['cen'] } });
+const hr = claims({ corp: { r: ['HR'], b: ['*'] } });
+const web = claims({ corp: { r: ['WEB'], b: ['*'] } });
+const stateOf = (states: Partial<Record<ModuleKey, ModuleState>>) => (k: ModuleKey) => states[k] ?? 'ON';
+const menu = (c: StoriesClaims, states: Partial<Record<ModuleKey, ModuleState>>) =>
+  visibleMenu(c, 'corp', stateOf(states)).map((e) => (isGroup(e) ? `${e.label}: ${e.items.map((i) => (i.soon ? `${i.label} (soon)` : i.label)).join(', ')}` : e.label));
+const labels = (c: StoriesClaims, states: Partial<Record<ModuleKey, ModuleState>>) => visibleNav(c, 'corp', stateOf(states)).map((i) => i.label);
+
+beforeEach(() => {
+  cleanup();
+  world.claims = claims({}, true);
+  world.states = {};
+  world.stored = { states: {}, branches: {} };
+  world.sent.length = 0;
+  world.reloadModules.mockReset();
+});
+
+describe('the menu follows the switches where the person works', () => {
+  it('leaves out a page whose module is Off, and keeps one Coming soon greyed out', () => {
+    expect(menu(lib, { deliveries: 'OFF', reservations: 'COMING_SOON' })).toEqual([
+      'Dashboard',
+      'Circulation: Circulation desk, Reservations (soon), Transfers',
+      'Collection: Catalogue, Receive books, Inventory, Shelve books',
+      'Members: Members, Payments & refunds',
+      'Website: Website overview, Blog',
+      'My employment: My profile, My attendance, My leave, My payslips, Complete my profile',
+    ]);
+    // Quick find and the Dashboard only offer what can be opened.
+    expect(labels(lib, { reservations: 'COMING_SOON' })).not.toContain('Reservations');
+    expect(labels(lib, {})).toContain('Reservations');
+  });
+
+  it('drops a group with nothing left in it, and the module’s pages in other groups', () => {
+    expect(menu(web, { website: 'OFF' })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory', expect.stringMatching(/^My employment: /)]);
+    expect(menu(hr, { payroll: 'COMING_SOON', hrDocuments: 'OFF' })).toEqual([
+      'Dashboard',
+      'Staff: Overview, Employees, Attendance, Leave, Payroll (soon)',
+      'Organization: Branches, Departments, Staff access, Audit log',
+      'Master control: Job titles & checklists, Shifts & holidays, Leave types, Payroll settings (soon)',
+      'My employment: My profile, My attendance, My leave, My payslips (soon), Complete my profile',
+    ]);
+  });
+
+  it('with every module On (and before the switches are read) the menu is as it always was', () => {
+    expect(visibleMenu(hr, 'corp', ALL_ON)).toEqual(visibleMenu(hr, 'corp'));
+    expect(visibleNav(claims({}, true), 'corp').map((i) => i.label)).toContain(ct.navModules);
+  });
+
+  it('knows the page a link opens, a tab or filter after it included', () => {
+    const off = stateOf({ deliveries: 'OFF' });
+    expect(pageOn(`${paths.opsDeliveries}?tab=RETURNING`, off)).toBe(false);
+    expect(pageOn(paths.adminMembers, off)).toBe(true);
+    expect(pageOn(paths.setup, off)).toBe(true);
+    // The counts beside the menu items: a switched-off page's count is not shown, nor added to the total.
+    expect(onlyOn({ [paths.opsDeliveries]: 3, [paths.adminDesk]: 2 }, off)).toEqual({ [paths.adminDesk]: 2 });
+  });
+});
+
+describe('the switches, as the server combines them', () => {
+  const cfg: ModuleConfig = { states: { deliveries: 'OFF', payroll: 'COMING_SOON' }, branches: { nth: { deliveries: 'ON' }, cen: { payroll: 'OFF' } } };
+
+  it('a branch’s own state, else the organization’s, else On', () => {
+    expect(moduleStateAt(cfg, 'deliveries', 'nth')).toBe('ON');
+    expect(moduleStateAt(cfg, 'deliveries', 'cen')).toBe('OFF');
+    expect(moduleStateAt(cfg, 'deliveries', null)).toBe('OFF');
+    expect(moduleStateAt(cfg, 'payroll', 'cen')).toBe('OFF');
+    expect(moduleStateAt(cfg, 'payroll', 'nth')).toBe('COMING_SOON');
+    expect(moduleStateAt(cfg, 'desk', 'nth')).toBe('ON');
+  });
+
+  it('ignores what it doesn’t know (a newer build may have stored more)', () => {
+    expect(configOf({ states: { desk: 'OFF', cashBook: 'OFF', leave: 'MAYBE' }, branches: { cen: { desk: 'ON', tasks: 'ON' }, bad: 'x' } })).toEqual({
+      states: { desk: 'OFF' },
+      branches: { cen: { desk: 'ON' }, bad: {} },
+    });
+    expect(configOf(undefined)).toEqual({ states: {}, branches: {} });
+  });
+});
+
+describe('a page of a module that is not On', () => {
+  it('says the module is switched off, or coming soon, in place of the page', () => {
+    world.states = { deliveries: 'OFF', payroll: 'COMING_SOON' };
+    render(
+      <>
+        <ModuleGate module="deliveries">
+          <p>Deliveries page</p>
+        </ModuleGate>
+        <ModuleGate module="payroll">
+          <p>Payroll page</p>
+        </ModuleGate>
+        <ModuleGate module="desk">
+          <p>Desk page</p>
+        </ModuleGate>
+        <ModuleGate module={undefined}>
+          <p>Members page</p>
+        </ModuleGate>
+      </>,
+    );
+    expect(screen.getByText(ct.moduleOffTitle('Home delivery'))).toBeTruthy();
+    expect(screen.getByText(ct.moduleSoonTitle('Payroll'))).toBeTruthy();
+    expect(screen.queryByText('Deliveries page')).toBeNull();
+    expect(screen.queryByText('Payroll page')).toBeNull();
+    expect(screen.getByText('Desk page')).toBeTruthy();
+    expect(screen.getByText('Members page')).toBeTruthy();
+  });
+});
+
+describe('Master control → Modules', () => {
+  it('a Super Admin switches a module for the organization; only what changed is sent', async () => {
+    world.stored = { states: { payroll: 'COMING_SOON' }, branches: { nth: { deliveries: 'OFF' } } };
+    render(<ModulesPage />);
+    const delivery = await screen.findByRole('combobox', { name: ct.stateFor('Home delivery') });
+    expect((delivery as HTMLSelectElement).value).toBe('ON');
+    expect((screen.getByRole('combobox', { name: ct.stateFor('Payroll') }) as HTMLSelectElement).value).toBe('COMING_SOON');
+    // The organization's list names the branches set differently.
+    expect(within(delivery.closest('tr')!).getByText('North (Off)')).toBeTruthy();
+
+    await userEvent.selectOptions(delivery, 'OFF');
+    await userEvent.click(screen.getByRole('button', { name: ct.modulesSave }));
+    expect(world.sent).toEqual([['corp', null, { deliveries: 'OFF' }]]);
+    expect(await screen.findByText(ct.modulesSaved(1))).toBeTruthy();
+    expect(world.reloadModules).toHaveBeenCalled();
+  });
+
+  it('a branch follows the organization unless set otherwise; setting it back to follow clears its own state', async () => {
+    world.stored = { states: { deliveries: 'OFF' }, branches: { nth: { deliveries: 'ON' } } };
+    render(<ModulesPage />);
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: ct.modulesWhere }), 'nth');
+    const delivery = screen.getByRole('combobox', { name: ct.stateFor('Home delivery') }) as HTMLSelectElement;
+    expect(delivery.value).toBe('ON');
+    const desk = screen.getByRole('combobox', { name: ct.stateFor('Desk and lending') }) as HTMLSelectElement;
+    expect(desk.value).toBe('');
+    expect(within(desk).getByRole('option', { name: ct.modulesFollow('On') })).toBeTruthy();
+    await userEvent.selectOptions(delivery, '');
+    await userEvent.selectOptions(desk, 'COMING_SOON');
+    await userEvent.click(screen.getByRole('button', { name: ct.modulesSave }));
+    expect(world.sent).toEqual([['corp', 'nth', { desk: 'COMING_SOON', deliveries: null }]]);
+  });
+
+  it('an Owner sees the switches but cannot change them', async () => {
+    world.claims = claims({ corp: { r: ['OWN'], b: ['*'] } });
+    world.stored = { states: { deliveries: 'OFF' }, branches: {} };
+    render(<ModulesPage />);
+    expect(await screen.findByText(ct.modulesReadOnly)).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: ct.stateFor('Home delivery') })).toBeNull();
+    expect(screen.queryByRole('button', { name: ct.modulesSave })).toBeNull();
+    expect(within(screen.getByText('Home delivery').closest('tr')!).getByText('Off')).toBeTruthy();
+  });
+});

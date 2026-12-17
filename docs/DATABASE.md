@@ -164,6 +164,7 @@ Global catalogue: Book ─N:M─ Author, Book ─N:1─ Publisher, Book ─N:M�
 | `idempotency/{fn:requestId}` | result, createdAt, TTL `expireAt` (+30 days); for a command with a step after the commit: afterPending, requestId, afterOrgId, afterAttempts, afterDueAt (when the maintenance job may try it), afterError, afterGaveUpAt (docs/API.md) | Firestore TTL policy |
 | `rateLimits/{key}@{YYYY-MM-DDTHH}` | count (tries in that clock hour, UTC), TTL `expireAt` (an hour after the hour ends) | hourly limits (`core/limits.ts`; docs/API.md, Limits); keys such as `me-join:uid:{uid}`, `me-join:org:{orgId}`, `site-tap:all`; clients denied |
 | `config/{key}` | versioned business settings | audited |
+| `config/modules` | module switches: `states` (the organization's), `branches.{branchId}` (a branch's own), `updatedAt`, `updatedBy` (docs/MODULES.md §2) | written only by `modules-set` (Super Admin), audited as `config.modules`; read by the organization's staff |
 
 ## 4. Index plan (initial — only for known queries)
 

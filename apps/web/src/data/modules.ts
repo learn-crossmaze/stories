@@ -1,0 +1,62 @@
+// Master control → Modules (docs/MODULES.md): which parts of Stories are On, Coming soon or Off for an organization and
+// its branches. Server: functions/src/core/modules.ts (the states and how they combine; this file mirrors it) and
+// functions/src/organization/modules.ts (modules-set). The server refuses a call to a module that isn't On whatever
+// the app shows; the app only hides and greys out what would be refused.
+import { doc, getDoc } from 'firebase/firestore';
+
+import { env } from '../config/env';
+import { MODULE_KEYS, MODULE_STATES, MODULES, type ModuleDef, type ModuleKey, type ModuleState } from '../generated/modules';
+import { command } from './api';
+import { services } from './services';
+
+export { MODULE_KEYS, MODULES, type ModuleKey, type ModuleState };
+
+export type ModuleStates = Partial<Record<ModuleKey, ModuleState>>;
+
+/** orgs/{o}/config/modules: the organization's states, and per branch the states that replace them there. */
+export interface ModuleConfig {
+  states: ModuleStates;
+  branches: Record<string, ModuleStates>;
+}
+
+/** Nothing stored: every module has its standard state. */
+export const NO_SWITCHES: ModuleConfig = { states: {}, branches: {} };
+
+const isKey = (k: string): k is ModuleKey => Object.hasOwn(MODULES, k);
+const isState = (s: unknown): s is ModuleState => (MODULE_STATES as readonly unknown[]).includes(s);
+
+/** Only known modules with known states (a newer build may have stored more). */
+function statesOf(v: unknown): ModuleStates {
+  if (!v || typeof v !== 'object') return {};
+  return Object.fromEntries(Object.entries(v).filter(([k, s]) => isKey(k) && isState(s))) as ModuleStates;
+}
+
+export function configOf(data: Record<string, unknown> | undefined): ModuleConfig {
+  const branches = data?.branches && typeof data.branches === 'object' ? (data.branches as Record<string, unknown>) : {};
+  return { states: statesOf(data?.states), branches: Object.fromEntries(Object.entries(branches).map(([b, s]) => [b, statesOf(s)])) };
+}
+
+/**
+ * A module's state while nothing is stored for it: On, but for a module added after the switches (`isNew`), which
+ * stays Off on the live project until a Super Admin switches it on (the emulators show it, to try it out).
+ */
+export const standardState = (key: ModuleKey, production = !env.useEmulators): ModuleState =>
+  (MODULES[key] as ModuleDef).isNew && production ? 'OFF' : 'ON';
+
+/** A module's state at a branch (its override, else the organization's) or, with no branch, the organization's. */
+export function moduleStateAt(cfg: ModuleConfig, key: ModuleKey, branchId?: string | null, production = !env.useEmulators): ModuleState {
+  return (branchId ? cfg.branches[branchId]?.[key] : undefined) ?? cfg.states[key] ?? standardState(key, production);
+}
+
+/** An organization's switches. Its staff and Super Admins read them (firestore.rules: orgs/{o}/config). */
+export async function readModules(orgId: string): Promise<ModuleConfig> {
+  const snap = await getDoc(doc(services().db, `orgs/${orgId}/config/modules`));
+  return configOf(snap.data());
+}
+
+/**
+ * Super Admin: sets states for the organization (`branchId` null) or one branch. A null state clears it: the module
+ * goes back to its standard state, or the branch follows the organization again. Only what changed is written.
+ */
+export const setModules = (orgId: string, branchId: string | null, states: Partial<Record<ModuleKey, ModuleState | null>>) =>
+  command<{ changed: ModuleKey[] }>('modules-set', { orgId, branchId, states });

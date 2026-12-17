@@ -72,6 +72,10 @@ Two rules apply whatever role gives a permission:
 Maker-checker: `deposits.adjust` creates a *pending* adjustment; `deposits.approve` must be held by a **different**
 user above a configurable threshold (Master control → Library rules). Same pattern for refunds and payroll approval.
 
+**Master control → Modules** (docs/MODULES.md) is shown to those holding `config.manage` (Branch Owners with all
+branches), read-only; only a **Super Admin** changes the switches (`modules-set`). A module switched off is refused
+to everyone, Super Admins included, until it is switched on again.
+
 ## 4. Where authorization data lives
 
 - **Authoritative:** `users/{uid}/memberships/{orgId}` → `{ roles[], branchScope: "ALL" | [branchIds], status }`.

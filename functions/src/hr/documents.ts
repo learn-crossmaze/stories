@@ -9,6 +9,7 @@ import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { LINKS, notify } from '../core/notify.js';
 import { db, REGION } from '../core/firebase.js';
+import { jobGate } from '../core/modules.js';
 import type { Actor } from '../core/rbac.js';
 import { id, name, reason } from '../core/schemas.js';
 import { JOB_OPTIONS, sweep } from '../core/sweep.js';
@@ -363,13 +364,16 @@ export const archiveType = command(
 /**
  * Marks verified documents whose expiry date has passed as EXPIRED; returns
  * how many changed. Safe to repeat: a document that fails is logged and
- * picked up by the next run.
+ * picked up by the next run. Where HR documents and letters isn't On (Master
+ * control → Modules) documents are left as they are until it is switched on.
  */
 export async function expireDocuments(now = new Date()): Promise<number> {
   const today = dateKeyIST(now);
   const due = db.collectionGroup('documents').where('status', '==', 'VERIFIED').where('expiresOn', '<', today);
-  const result = await sweep('documents-expire', due, (d) =>
-    db.runTransaction(async (tx) => {
+  const on = jobGate('hrDocuments');
+  const result = await sweep('documents-expire', due, async (d) => {
+    if (!(await on(d.get('orgId') as string, (d.get('branchId') as string | null) ?? null))) return false;
+    return db.runTransaction(async (tx) => {
       const snap = await tx.get(d.ref);
       if (snap.get('status') !== 'VERIFIED' || !(snap.get('expiresOn') < today)) return false;
       tx.update(d.ref, { status: hrDocumentMachine.assert(snap.get('status'), 'EXPIRED'), expiredAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
@@ -381,8 +385,8 @@ export async function expireDocuments(now = new Date()): Promise<number> {
         after: { documentId: d.id, type: snap.get('typeName'), expiresOn: snap.get('expiresOn') },
       });
       return true;
-    }),
-  );
+    });
+  });
   return result.changed;
 }
 

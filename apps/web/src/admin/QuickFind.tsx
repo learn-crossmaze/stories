@@ -53,10 +53,11 @@ interface Found {
  */
 export function QuickFind() {
   const { claims } = useAuth();
-  const { org, branch } = useWorkspace();
+  const { org, branch, moduleState } = useWorkspace();
   const [open, setOpen] = useState(false);
   const orgId = org?.id ?? null;
-  const menu = visibleNav(claims, orgId);
+  // The menu as it stands where the person works: a page whose module is switched off is not offered here either.
+  const menu = visibleNav(claims, orgId, moduleState);
   const inMenu = (to: string) => !!orgId && menu.some((i) => i.to === to);
   // The rules read the branch on copies and members: those are looked up at the working branch only.
   const scope: Scope = {

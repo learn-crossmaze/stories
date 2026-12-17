@@ -7,6 +7,7 @@ import * as branches from '../../src/organization/branches.js';
 import { db } from '../../src/core/firebase.js';
 import { isSealed, readSecret } from '../../src/core/secrets.js';
 import * as members from '../../src/members/members.js';
+import * as modules from '../../src/organization/modules.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
 import * as settings from '../../src/messaging/settings.js';
@@ -262,6 +263,27 @@ describe('sending', () => {
     const next = (await outbox()).find((d) => d.get('memberId') === again.memberId)!;
     expect(await deliver(org, next.id)).toBe('SKIPPED');
     expect((await next.ref.get()).get('error')).toMatch(/asked not to/);
+  });
+
+  it('drops messages for a branch where WhatsApp messages is switched off (Master control → Modules), not keeping them for later', async () => {
+    const calls = fakeMeta();
+    await connect();
+    await template('member_welcome');
+    const switchTo = (state: 'OFF' | null) => call(modules.set, sa, { orgId: org, branchId: central, states: { whatsapp: state } });
+    const sends = () => calls.filter((c) => c.path === `/${CONN.phoneNumberId}/messages`).length;
+    await switchTo('OFF');
+    await call(members.register, lib, { orgId: org, homeBranchId: central, fullName: 'Asha Rao', dob: '1990-05-01', phone: '98765 43210' });
+    const [first] = await outbox();
+    expect(await deliver(org, first.id)).toBe('DROPPED');
+    expect((await first.ref.get()).exists).toBe(false);
+    expect(sends()).toBe(0);
+
+    // Switched on again: the next message goes out (the change forgets this instance's copy of the switches).
+    await switchTo(null);
+    await call(members.register, lib, { orgId: org, homeBranchId: central, fullName: 'Ravi Kumar', dob: '1990-05-01', phone: '98111 22222' });
+    const [next] = await outbox();
+    expect(await deliver(org, next.id)).toBe('SENT');
+    expect(sends()).toBe(1);
   });
 
   it("updates a template's status when Meta reviews it (webhook)", async () => {

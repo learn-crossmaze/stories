@@ -8,6 +8,7 @@ import { holdersAt, LINKS, notifyNew } from '../core/notify.js';
 import { backoffMs, transientStatus } from '../core/retry.js';
 import { AppError, type Reason } from '../core/errors.js';
 import { db, REGION } from '../core/firebase.js';
+import { jobGate, moduleStateAt } from '../core/modules.js';
 import { SEALING_KEY } from '../core/secrets.js';
 import { sweep } from '../core/sweep.js';
 import { dateKeyIST } from '../core/time.js';
@@ -128,7 +129,8 @@ async function failedTry(ref: FirebaseFirestore.DocumentReference, attempts: num
 /**
  * Sends one queued message (safe to run more than once: only a QUEUED message
  * that is due is sent, and claiming it counts the try). Messages for a branch
- * without WhatsApp, or an event it has switched off, are deleted; anything
+ * without WhatsApp, where the WhatsApp module isn't On (Master control →
+ * Modules), or an event it has switched off, are deleted; anything
  * that can't go out is kept as SKIPPED or FAILED with the reason, for the
  * branch's message log. A try that fails in a way that may pass (Meta couldn't
  * be reached, asked us to slow down or failed on its side, or an error on our
@@ -168,6 +170,7 @@ export async function deliver(orgId: string, outboxId: string, now = Date.now())
     let conn;
     try {
       if (!branchId) throw new AppError('NOT_FOUND', 'No branch');
+      if ((await moduleStateAt(orgId, 'whatsapp', branchId)) !== 'ON') throw new AppError('WHATSAPP_DISABLED');
       conn = await loadConnection(orgId, branchId);
     } catch (e) {
       if (!(e instanceof AppError && NOT_SENDABLE.has(e.reason))) throw e;
@@ -279,9 +282,11 @@ export async function alertFailures(now = Date.now()) {
     branches.set(`${orgId}/${branchId}`, b);
   }
   const day = dateKeyIST(new Date(now));
+  // Nobody is told about WhatsApp at a branch where the module isn't On (Master control → Modules).
+  const on = jobGate('whatsapp');
   let alerts = 0;
   for (const b of branches.values()) {
-    if (b.count < FAILING_AT) continue;
+    if (b.count < FAILING_AT || !(await on(b.orgId, b.branchId))) continue;
     const [holders, branch] = await Promise.all([holdersAt(b.orgId, b.branchId, 'messaging.manage'), db.doc(`orgs/${b.orgId}/branches/${b.branchId}`).get()]);
     const name = (branch.get('name') as string | undefined) ?? 'your branch';
     const written = await notifyNew(

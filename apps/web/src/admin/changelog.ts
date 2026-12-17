@@ -25,6 +25,18 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'Switch parts of Stories on or off',
+    for: ['ALL_STAFF', 'MEMBERS'],
+    lines: [
+      'A new page, Master control → Modules, lists the parts of Stories (desk and lending, reservations, transfers, home delivery, online payments, WhatsApp messages, the website, employees, attendance, leave, payroll, HR documents and letters) and whether each is On, Coming soon or Off, for the whole organization or for one branch. Super Admins change them; Branch Owners can see them.',
+      'A part that is Off disappears from the menu, the Dashboard and the find box, and its pages say it is switched off. A part that is Coming soon shows greyed out in the menu with a “Coming soon” badge. Nothing recorded in a part is lost while it is off.',
+      'While a part is off, Stories doesn’t do its work in the background either: reserved books aren’t released, documents don’t expire, leave isn’t credited and WhatsApp messages aren’t sent. Payments already made are still checked every night.',
+      'Members see only what is on at their branch: reserving books, home delivery and paying online are hidden when they are off.',
+      'Everything is On for now, so nothing changes until a Super Admin switches something off.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Form problems shown at each field',
     for: ['ALL_STAFF'],
     lines: [

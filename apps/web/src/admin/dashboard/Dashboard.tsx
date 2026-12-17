@@ -20,7 +20,7 @@ import { Stat } from '../components/kit';
 import { ct } from '../../strings/control';
 import { lt } from '../../strings/library';
 import { useWaiting, waiting } from '../attention';
-import { visibleNav } from '../nav';
+import { pageOn, visibleNav } from '../nav';
 import { useWorkspace } from '../Workspace';
 import { useTeamPaths } from '../view';
 import { useMyOnboarding } from '../people/OnboardingReminder';
@@ -67,6 +67,7 @@ function DayLine({ todo }: { todo: Todo }) {
 
 /** A side card's figures: what each counts and its number, each opening its page. */
 function Figures({ id, title, rows }: { id: string; title: string; rows: { label: string; value: number; to: string }[] }) {
+  if (!rows.length) return null;
   return (
     <section className="card dash-card" aria-labelledby={id}>
       <div className="dash-card-head">
@@ -93,8 +94,10 @@ function Figures({ id, title, rows }: { id: string; title: string; rows: { label
 export function DashboardPage() {
   const team = useTeamPaths();
   const { claims, user } = useAuth();
-  const { org, orgs, orgsLoading, branches, branchesLoading, branch, myBranches } = useWorkspace();
+  const { org, orgs, orgsLoading, branches, branchesLoading, branch, myBranches, moduleState } = useWorkspace();
   const uid = user?.uid ?? '';
+  // Master control → Modules: what belongs to a module that isn't On where the person works is neither read nor shown.
+  const usable = (to: string) => pageOn(to, moduleState);
   // Every read here paints what it showed on the last visit while it reads again (`cache`). What the menu also
   // counts is asked through `waiting`, so opening the console asks for it once, not once each.
   const staffVisible = !!org && can(claims, 'staff.view', org.id);
@@ -119,21 +122,22 @@ export function DashboardPage() {
   const unshelved = useAsync(() => (org && branch && shelver ? waiting.unshelved(uid, org.id, branch.id) : Promise.resolve(null)), [org?.id, branch?.id, shelver], { cache: 'dash.unshelved' });
 
   // Home deliveries waiting to go out or to be received back.
-  const dispatcher = !!org && !!branch && can(claims, 'delivery.manage', org.id, branch.id);
+  const dispatcher = !!org && !!branch && can(claims, 'delivery.manage', org.id, branch.id) && usable(paths.opsDeliveries);
   const deliveries = useAsync(() => (org && branch && dispatcher ? waiting.deliveries(uid, org.id, branch.id) : Promise.resolve(null)), [org?.id, branch?.id, dispatcher], {
     cache: 'dash.deliveries',
   });
 
-  const verifier = !!org && can(claims, 'documents.verify', org.id);
+  const verifier = !!org && can(claims, 'documents.verify', org.id) && usable(paths.adminDocuments);
   const docs = useAsync(async () => {
     if (!org || !verifier) return null;
     return documentQueue(org.id, branchScope(claims, org.id), await listDocumentTypes(org.id));
   }, [org?.id, verifier], { cache: 'dash.docs' });
 
-  const correctionsApprover = !!org && can(claims, 'corrections.approve', org.id);
-  const finalizer = !!org && !!branch && can(claims, 'attendance.finalize', org.id, branch.id);
-  const leaveApprover = !!org && can(claims, 'leave.approve', org.id);
-  const payrollApprover = !!org && can(claims, 'payroll.approve', org.id);
+  const attendanceOn = usable(paths.adminAttendance);
+  const correctionsApprover = !!org && can(claims, 'corrections.approve', org.id) && attendanceOn;
+  const finalizer = !!org && !!branch && can(claims, 'attendance.finalize', org.id, branch.id) && attendanceOn;
+  const leaveApprover = !!org && can(claims, 'leave.approve', org.id) && usable(paths.adminLeave);
+  const payrollApprover = !!org && can(claims, 'payroll.approve', org.id) && usable(paths.adminPayroll);
   // Waits for the branch: asked while it is still loading, this would run once without it and again with it.
   const att = useAsync(async () => {
     if (!org || branchesLoading) return null;
@@ -211,7 +215,7 @@ export function DashboardPage() {
   const where = branch?.name ?? org?.name;
 
   // Quick actions (as LITMUS's): the most used pages this person's menu has, the main one last.
-  const menu = visibleNav(claims, org?.id ?? null);
+  const menu = visibleNav(claims, org?.id ?? null, moduleState);
   const inMenu = (to: string) => menu.some((i) => i.to === to);
   const actions = [
     { to: paths.adminDesk, label: t.dashActDesk },
@@ -219,8 +223,9 @@ export function DashboardPage() {
     { to: paths.adminBooksBulk, label: t.dashActReceive },
     { to: paths.adminPeople, label: t.dashActPeople },
   ].filter((a) => inMenu(a.to));
-  const shown = actions.length >= 3 ? actions.slice(0, 3) : [...actions, { to: paths.adminMyLeave, label: t.dashActLeave }];
+  const shown = actions.length >= 3 || !usable(paths.adminMyLeave) ? actions.slice(0, 3) : [...actions, { to: paths.adminMyLeave, label: t.dashActLeave }];
   const [main, ...others] = shown;
+  const due = todos.filter((x) => usable(x.to));
 
   const tiles = [
     c && { label: lt.issuedToday, value: c.issuedToday, to: paths.adminDesk, note: t.dashExchanges(c.exchangesToday), tone: 'muted' as const },
@@ -229,7 +234,9 @@ export function DashboardPage() {
     catalogue.data && { label: t.dashboardTitles, value: catalogue.data.titles, to: paths.adminBooks, note: t.dashAddedMonth(catalogue.data.addedThisMonth), tone: 'good' as const },
     !c && org && (orgWide || activeStaff) && { label: t.navBranches, value: shownBranches.length, to: paths.adminBranches },
     !c && activeStaff && { label: t.dashboardStaffWithAccess, value: activeStaff.length, to: paths.adminStaff },
-  ].filter((x) => !!x);
+  ]
+    .filter((x) => !!x)
+    .filter((x) => usable(x.to));
 
   return (
     <div className="dash">
@@ -245,9 +252,11 @@ export function DashboardPage() {
               {a.label}
             </Link>
           ))}
-          <Link className="btn btn-filled" to={main.to}>
-            {main.label}
-          </Link>
+          {main && (
+            <Link className="btn btn-filled" to={main.to}>
+              {main.label}
+            </Link>
+          )}
         </nav>
       </header>
 
@@ -272,15 +281,15 @@ export function DashboardPage() {
               </button>
             </p>
           )}
-          {todos.length === 0 && loading ? (
+          {due.length === 0 && loading ? (
             <SkeletonRows rows={2} />
-          ) : todos.length === 0 ? (
+          ) : due.length === 0 ? (
             <p className="all-clear">
               <Icon name="check" /> {t.dashboardAllClear}
             </p>
           ) : (
             <ul className="todo-list dash-lines">
-              {todos.map((todo) => (
+              {due.map((todo) => (
                 <DayLine key={todo.label} todo={todo} />
               ))}
             </ul>
@@ -288,7 +297,7 @@ export function DashboardPage() {
         </section>
 
         <div className="dash-side">
-          <CheckInCard compact />
+          {usable(paths.adminMyAttendance) && <CheckInCard compact />}
           {c && branch && (
             <Figures
               id="dash-today"
@@ -299,7 +308,7 @@ export function DashboardPage() {
                 { label: lt.awaitingInspection, value: c.inspection, to: paths.adminDesk },
                 ...(unshelved.data != null ? [{ label: lt.unshelved, value: unshelved.data, to: paths.adminShelve }] : []),
                 { label: lt.incomingTransfers, value: c.incoming, to: paths.adminTransfers },
-              ]}
+              ].filter((r) => usable(r.to))}
             />
           )}
           {mc && branch && (

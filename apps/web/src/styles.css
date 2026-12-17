@@ -274,6 +274,10 @@ h2 { font-size: 22px; line-height: 1.25; }
 .nav-sub-item { padding: 7px 9px; font-size: 13.8px; }
 .nav-sub-item .icon { width: 17px; height: 17px; }
 .admin .nav-count { margin-left: auto; flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--primary); color: var(--on-primary); font: 700 11px/1 var(--font-text); font-variant-numeric: tabular-nums; }
+/* A page whose module is Coming soon (Master control → Modules): in the menu, greyed out, not a link, with its badge. */
+.admin-nav-item.nav-soon { color: var(--on-surface-muted); cursor: default; }
+.admin-nav-item.nav-soon:hover { background: none; }
+.admin-nav-item.nav-soon .badge { flex: none; font-size: 10.5px; }
 
 .admin-body { min-width: 0; display: flex; flex-direction: column; }
 /* The top bar: hide/show the menu, where you work, then find, refresh, the bell and your account. */

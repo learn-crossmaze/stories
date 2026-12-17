@@ -2,6 +2,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 
 import { useAuth } from '../auth/AuthContext';
 import { branchScope, type StoriesClaims } from '../auth/claims';
+import { type ModuleConfig, type ModuleKey, moduleStateAt, type ModuleState, NO_SWITCHES, readModules } from '../data/modules';
 import { type Branch, getOrgs, listAllOrgs, listBranches, type Org } from '../data/org';
 import { useAsync } from '../shared/useAsync';
 
@@ -22,6 +23,14 @@ interface Workspace {
   /** The branch the user is working at right now (desk, inventory, members). */
   branch: Branch | null;
   setBranchId: (id: string) => void;
+  /** The organization's module switches (Master control → Modules); every module's standard state until they are in. */
+  modules: ModuleConfig;
+  reloadModules: () => void;
+  /**
+   * A module's state where the person is working: at the branch chosen in the top bar, or the organization's for
+   * someone with no branch. The menu, Quick find and the Dashboard follow it; the server checks every call itself.
+   */
+  moduleState: (key: ModuleKey) => ModuleState;
 }
 
 const WorkspaceContext = createContext<Workspace | null>(null);
@@ -115,6 +124,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [branchKey],
   );
   const branchName = useCallback((id: string) => (id === '*' ? '*' : (branchList.find((b) => b.id === id)?.name ?? id)), [branchList]);
+  // Read once per organization: a switch changed elsewhere shows on the next visit (the server refuses at once).
+  const switches = useAsync(() => (org ? readModules(org.id).then((cfg) => ({ orgId: org.id, cfg })) : Promise.resolve(null)), [org?.id]);
+  const modules = switches.data && switches.data.orgId === org?.id ? switches.data.cfg : NO_SWITCHES;
+  const branchId = branch?.id ?? null;
+  const moduleState = useCallback((key: ModuleKey) => moduleStateAt(modules, key, branchId), [modules, branchId]);
   // One value for as long as nothing in it changes: every page and the menu read this context, and a new object on
   // each render here would draw them all again.
   const branchesLoading = org ? branches.loading || (!mine && !failed) : orgs.loading;
@@ -135,8 +149,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       myBranches,
       branch,
       setBranchId,
+      modules,
+      reloadModules: switches.reload,
+      moduleState,
     }),
-    [list, orgs.loading, orgs.error, orgs.reload, org, setOrgId, branchList, branchesLoading, failed, branches.reload, branchName, myBranches, branch, setBranchId],
+    [
+      list, orgs.loading, orgs.error, orgs.reload, org, setOrgId, branchList, branchesLoading, failed, branches.reload, branchName, myBranches, branch,
+      setBranchId, modules, switches.reload, moduleState,
+    ],
   );
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }

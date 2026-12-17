@@ -7,6 +7,7 @@ import { queueWhatsApp } from '../messaging/whatsapp.js';
 import { type CallContext, command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db, REGION } from '../core/firebase.js';
+import { jobGate } from '../core/modules.js';
 import { id, reason } from '../core/schemas.js';
 import { JOB_OPTIONS, sweep } from '../core/sweep.js';
 import { inOrder } from '../core/reads.js';
@@ -142,13 +143,17 @@ export const cancel = command('reservations-cancel', cancelSchema, (ctx, tx) =>
 /**
  * Releases holds that were not collected in time (D3): the reservation
  * expires and the copy goes to the next member waiting, else back on the shelf.
- * Idempotent: each hold is re-checked in its own transaction.
+ * Idempotent: each hold is re-checked in its own transaction. Holds at a branch
+ * where Reservations isn't On (Master control → Modules) are left as they are
+ * until it is switched on again.
  */
 export async function expireHolds(now = new Date()): Promise<number> {
   const due = db.collectionGroup('reservations').where('status', '==', 'ALLOCATED').where('holdUntil', '<=', Timestamp.fromDate(now));
+  const on = jobGate('reservations');
   // One at a time: holds on the same title pass copies between members, so parallel runs would only contend.
-  const run = await sweep('expireHolds', due, (doc) => {
+  const run = await sweep('expireHolds', due, async (doc) => {
     const orgId = doc.ref.parent.parent!.id;
+    if (!(await on(orgId, doc.get('branchId') as string))) return false;
     return db.runTransaction(async (tx) => {
       const res = await tx.get(doc.ref);
       if (res.get('status') !== 'ALLOCATED' || res.get('holdUntil').toMillis() > now.getTime()) return false;

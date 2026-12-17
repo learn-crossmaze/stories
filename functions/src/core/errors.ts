@@ -46,6 +46,8 @@ export const REASONS = {
   NOT_PENDING: { kind: 'failed-precondition', message: 'This is no longer waiting. It may have been dealt with already.' },
   NOT_OPEN: { kind: 'failed-precondition', message: 'This is already closed.' },
   NOT_DRAFT: { kind: 'failed-precondition', message: 'This is no longer a draft.' },
+  /** The action's module is Off or Coming soon for the organization or branch (Master control → Modules, core/modules.ts). */
+  MODULE_OFF: { kind: 'failed-precondition', message: 'This part of Stories is switched off.' },
 
   // ---- Accounts, staff and roles.
   ALREADY_BOOTSTRAPPED: { kind: 'failed-precondition', message: 'Administration has already been set up.' },
@@ -256,6 +258,8 @@ export const errors = {
   conflict: (reason: RuleReason, message?: string, path?: string) => new AppError(reason, message, issueAt(path, message ?? REASONS[reason].message)),
   /** An hourly limit is used up (core/limits.ts). */
   rateLimited: () => new AppError('RATE_LIMITED'),
+  /** The action's module isn't On where the call is about (core/modules.ts); the message names the module. */
+  moduleOff: (message: string) => new AppError('MODULE_OFF', message),
   /** An action whose handler decided nothing about who may call it (core/rbac.ts `Actor.decided`): a bug in it, never the caller's doing. */
   noAccessCheck: () => new AppError('NO_ACCESS_CHECK'),
   busy: () => new AppError('BUSY'),

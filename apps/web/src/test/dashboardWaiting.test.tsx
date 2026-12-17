@@ -20,7 +20,7 @@ vi.mock('../data/services', () => ({ services: () => ({ db: {}, fns: {} }) }));
 vi.mock('firebase/functions', () => ({ httpsCallable: () => async () => ({ data: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: OWNER, user: { uid: 'u1', displayName: 'Omar Khan', emailVerified: true } }) }));
 vi.mock('../admin/Workspace', () => ({
-  useWorkspace: () => ({ org, orgs: [org], orgsLoading: false, branches: [branch], branchesLoading: false, branch, myBranches: [branch] }),
+  useWorkspace: () => ({ org, orgs: [org], orgsLoading: false, branches: [branch], branchesLoading: false, branch, myBranches: [branch], moduleState: () => 'ON' }),
 }));
 vi.mock('../admin/people/MyAttendance', () => ({ CheckInCard: () => null }));
 vi.mock('../admin/people/OnboardingReminder', () => ({ useMyOnboarding: () => ({ data: null }) }));

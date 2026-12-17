@@ -16,6 +16,8 @@ const world = vi.hoisted(() => ({
   branchesLoading: false,
   pathname: '/admin',
   missing: 0,
+  // Master control → Modules, where the person works: everything On unless a test switches something.
+  moduleState: (() => 'ON') as (key: string) => 'ON' | 'COMING_SOON' | 'OFF',
 }));
 const read = vi.hoisted(() => ({
   waitingCounts: vi.fn(),
@@ -40,7 +42,7 @@ vi.mock('firebase/functions', () => ({ httpsCallable: () => async () => ({ data:
 vi.mock('react-router', async (importOriginal) => ({ ...(await importOriginal<typeof import('react-router')>()), useLocation: () => ({ pathname: world.pathname }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: world.user }) }));
 vi.mock('../admin/Workspace', () => ({
-  useWorkspace: () => ({ org: world.org, branch: world.branch, orgsLoading: world.orgsLoading, branchesLoading: world.branchesLoading }),
+  useWorkspace: () => ({ org: world.org, branch: world.branch, orgsLoading: world.orgsLoading, branchesLoading: world.branchesLoading, moduleState: world.moduleState }),
 }));
 vi.mock('../admin/people/OnboardingReminder', () => ({
   useMyOnboarding: () => ({ data: world.missing ? { missing: Array.from({ length: world.missing }) } : null }),
@@ -100,7 +102,7 @@ beforeEach(() => {
   // A day outside December, so one year's holidays are asked for.
   vi.useFakeTimers({ now: new Date('2026-06-15T06:00:00Z') });
   forget();
-  Object.assign(world, { claims: OWNER, user: { uid: 'u1' }, org: { id: 'corp' }, branch: branch('cen'), orgsLoading: false, branchesLoading: false, pathname: '/admin', missing: 0 });
+  Object.assign(world, { claims: OWNER, user: { uid: 'u1' }, org: { id: 'corp' }, branch: branch('cen'), orgsLoading: false, branchesLoading: false, pathname: '/admin', missing: 0, moduleState: () => 'ON' });
   for (const f of Object.values(read)) f.mockReset();
   read.waitingCounts.mockResolvedValue({ inspection: 2, incoming: 1, approvals: 0 });
   read.unshelvedCount.mockResolvedValue(4);
@@ -146,6 +148,19 @@ describe('the everyday counts', () => {
       [paths.adminAttendance]: 1,
     });
     expect(view.result.current.total).toBe(17);
+  });
+
+  it('neither asks for nor counts what belongs to a module that is not On here (Master control → Modules)', async () => {
+    const off: Record<string, 'COMING_SOON' | 'OFF'> = { deliveries: 'OFF', hrDocuments: 'COMING_SOON', transfers: 'OFF', attendance: 'OFF', leave: 'OFF', payroll: 'OFF' };
+    world.moduleState = (key) => off[key] ?? 'ON';
+    const view = mount();
+    await settle();
+    const skipped = [read.deliveryCounts, read.documentQueueCounts, read.pendingCorrections, read.monthLock, read.pendingLeave, read.submittedRuns];
+    for (const f of [...skipped, read.hasHolidays, read.listLeaveTypes, read.draftTemplateCount, read.payrollOnBuiltInValues]) expect(f).not.toHaveBeenCalled();
+    // The branch's counts are one read; what it counts for a switched-off page (incoming transfers) is not shown.
+    expect(read.waitingCounts).toHaveBeenCalledTimes(1);
+    expect(view.result.current.counts).toEqual({ [paths.adminDesk]: 2, [paths.adminShelve]: 4, [paths.adminMembers]: 5 });
+    expect(view.result.current.total).toBe(11);
   });
 
   it('still asks once when React runs every effect twice (development)', async () => {

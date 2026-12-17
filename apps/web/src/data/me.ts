@@ -110,8 +110,13 @@ export interface Membership {
     address: { line1: string; line2?: string; city: string; state: string; postalCode: string } | null;
     operatingHours: { day: string; open: string; close: string }[];
     onlinePayments: boolean;
-    /** Home delivery from this branch (Settings → Delivery). */
+    /** Home delivery from this branch (Settings → Delivery; not enabled while the module is off here). */
     delivery?: { enabled: boolean; feeMinor: number; pincodes: string[]; slots: string[]; maxDaysAhead: number };
+    /**
+     * The member features On at this branch (Master control → Modules). A feature that is off is hidden: the server
+     * refuses it anyway. Missing (a server from before the switches): all on.
+     */
+    modules?: { reservations: boolean; deliveries: boolean; onlinePayments: boolean };
   };
   /** Latest home deliveries, newest first. */
   deliveries?: Delivery[];

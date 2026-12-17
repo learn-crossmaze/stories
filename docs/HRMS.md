@@ -199,7 +199,8 @@ expiry dates. HR changes or adds types under **Settings → Document types**.
 - **Remove** (`documents-remove`): HR can remove any document; employees can withdraw their own upload while it
   is pending or rejected. The record and file are kept.
 - **Expiry:** the daily job `scheduled-expireDocuments` (00:30 IST, a failure-isolated sweep: a document that
-  fails is logged and retried the next day) marks verified documents past their expiry date as **expired**. The Documents page and the dashboard list documents expiring within each type's reminder
+  fails is logged and retried the next day) marks verified documents past their expiry date as **expired** (not
+  where HR documents and letters is switched off, docs/MODULES.md, until it is on again). The Documents page and the dashboard list documents expiring within each type's reminder
   window, and those that have expired.
 
 **Screens**
@@ -348,7 +349,9 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   - Every credit has a fixed ledger id (employee, type and month or year), so accrual can run any number of times.
     The daily job `scheduled-accrueLeave` (00:45 IST) credits the current month for every active organization, a
     couple of organizations and eight employees at a time; one that fails is logged and retried the next day, and
-    the run logs a summary (`leave-accrual`). HR can run a past month with **Credit leave**.
+    the run logs a summary (`leave-accrual`). HR can run a past month with **Credit leave**. Employees of a branch
+    where Leave is switched off (head office: the organization's switch; docs/MODULES.md) are not credited; HR credits
+    the months they missed with **Credit leave** once it is on again.
 - **On attendance** (`attendanceRules.evaluateDay`): a full day of leave is ON_LEAVE and payable if the leave is
   paid. A half day of leave is paid for half a day, and the other half counts if at least a half day was worked.
   Payable days in the month summary include paid leave; leave days and paid leave days are listed too.

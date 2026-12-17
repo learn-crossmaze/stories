@@ -17,7 +17,9 @@
     "docs:generate": "tsx src/tools/stateMachineDocs.ts",
     "docs:check": "tsx src/tools/stateMachineDocs.ts --check",
     "gen:errors": "tsx src/tools/errorReasons.ts",
-    "errors:check": "tsx src/tools/errorReasons.ts --check"
+    "errors:check": "tsx src/tools/errorReasons.ts --check",
+    "gen:modules": "tsx src/tools/moduleList.ts",
+    "modules:check": "tsx src/tools/moduleList.ts --check"
   },
   "dependencies": {
     "firebase-admin": "^14.5.0",

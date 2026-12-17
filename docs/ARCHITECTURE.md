@@ -205,9 +205,13 @@ stories/
   **Members** (a branch's daily work); **Website** and **Enquiries** (storiesforall.in); **Staff** (employees,
   documents, letters, attendance, leave, payroll); **Organization** (organizations, branches, departments, staff
   access, website admins, audit log); **Master control** (Roles — the ready-made roles and roles of one's own,
-  docs/RBAC.md §2.1 —, Library rules, then the HR, payroll, WhatsApp, delivery and website-connection settings); and **My employment** for every staff member (my profile,
+  docs/RBAC.md §2.1 —, Library rules, Modules, then the HR, payroll, WhatsApp, delivery and website-connection settings); and **My employment** for every staff member (my profile,
   attendance, leave, payslips, deliveries, completing the profile). Members (no staff role) never see the console:
   they are sent to the member area on the website. Staff who are also members open it from the account menu.
+
+  **Module switches** (docs/MODULES.md): a page whose module is Off at the branch the person works at is left out of
+  the menu, Quick find, the Dashboard and the counts; one Coming soon shows greyed out with a badge. The router refuses
+  calls to such a module (`MODULE_OFF`) whatever the console shows.
 
   **Landing:** after sign-in, people whose roles go beyond their own job land on the Dashboard (`/admin`); everyone
   else on My profile (`/me`) (`staffHome` in `auth/claims.ts`).

@@ -5,6 +5,7 @@ import { recordAudit } from '../core/audit.js';
 import { command, query, requestIdSchema } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { cachedModules, stateAt } from '../core/modules.js';
 import type { Actor } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { cancelReservation, placeReservation } from '../circulation/reservations.js';
@@ -107,7 +108,9 @@ const rows = (s: FirebaseFirestore.QuerySnapshot) => s.docs.map((d) => plain({ i
  * Everything the member app shows, for every membership the caller may see:
  * profile, branch, current and past subscriptions, payments, open online
  * payment requests, loans, reservations, deposit and its ledger, and the plans
- * they can buy. Links matching memberships by email first.
+ * they can buy, and which member features their home branch has on (Master
+ * control → Modules: reservations, home delivery, online payments; the app
+ * hides the others). Links matching memberships by email first.
  */
 export const overview = query('me-overview', z.strictObject({}), async ({ actor }) => {
   const linked = await linkByEmail(actor);
@@ -123,7 +126,7 @@ export const overview = query('me-overview', z.strictObject({}), async ({ actor 
       const orgId = m.ref.parent.parent!.id;
       const member = m.data() as Member & { address: unknown };
       const o = (path: string) => db.collection(`orgs/${orgId}/${path}`);
-      const [org, branch, subs, payments, loans, reservations, deposit, ledger, plans, deliveries] = await Promise.all([
+      const [org, branch, subs, payments, loans, reservations, deposit, ledger, plans, deliveries, switches] = await Promise.all([
         once(`orgs/${orgId}`, () => db.doc(`orgs/${orgId}`).get()),
         once(`branches/${orgId}/${member.homeBranchId}`, () => db.doc(`orgs/${orgId}/branches/${member.homeBranchId}`).get()),
         o('subscriptions').where('memberId', '==', m.id).orderBy('createdAt', 'desc').limit(12).get(),
@@ -134,7 +137,10 @@ export const overview = query('me-overview', z.strictObject({}), async ({ actor 
         db.collection(`orgs/${orgId}/depositAccounts/${m.id}/transactions`).orderBy('at', 'desc').limit(30).get(),
         once(`plans/${orgId}`, () => o('plans').where('status', '==', 'ACTIVE').get()),
         o('deliveries').where('memberId', '==', m.id).orderBy('requestedAt', 'desc').limit(5).get(),
+        once(`modules/${orgId}`, () => cachedModules(orgId)),
       ]);
+      const on = (key: 'reservations' | 'deliveries' | 'onlinePayments') => stateAt(switches, key, member.homeBranchId) === 'ON';
+      const features = { reservations: on('reservations'), deliveries: on('deliveries'), onlinePayments: on('onlinePayments') };
       const pending = subs.docs.find((s) => s.get('status') === 'PENDING_PAYMENT');
       const requests = pending
         ? await o('paymentRequests').where('subscriptionId', '==', pending.id).where('status', '==', 'OPEN').get()
@@ -157,8 +163,10 @@ export const overview = query('me-overview', z.strictObject({}), async ({ actor 
         branch: {
           id: branch.id, name: (branch.get('name') as string) ?? '', phone: (branch.get('contact.phone') as string) ?? '',
           email: (branch.get('contact.email') as string) ?? '', address: plain(branch.get('address') ?? null),
-          operatingHours: plain(branch.get('operatingHours') ?? []), onlinePayments: !!razorpay?.enabled,
-          delivery: publicSettings(settingsOf(branch)),
+          operatingHours: plain(branch.get('operatingHours') ?? []), onlinePayments: !!razorpay?.enabled && features.onlinePayments,
+          // Off as a module reads as not offered, so a member app from before the switches hides it too.
+          delivery: { ...publicSettings(settingsOf(branch)), ...(features.deliveries ? {} : { enabled: false }) },
+          modules: features,
         },
         deliveries: rows(deliveries),
         subscriptions: rows(subs),

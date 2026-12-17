@@ -1,5 +1,6 @@
 // Home delivery: requests, dispatch (own staff, other couriers, courier apps
 // such as Porter), the rider's run, returns at the branch (docs/DELIVERY.md).
+import { inModule } from '../core/modules.js';
 import * as courier from './courierBooking.js';
 import * as fees from './fees.js';
 import * as member from './member.js';
@@ -8,8 +9,8 @@ import * as orders from './orders.js';
 import * as settings from './settings.js';
 import { handleDeliveryWebhook as webhook } from './webhook.js';
 
-/** Staff actions (circulation router). */
-export const routes = {
+/** Staff actions (circulation router), all of Home delivery (core/modules.ts). */
+export const routes = inModule('deliveries', {
   'deliveries-settings': settings.settings,
   'deliveries-saveSettings': settings.saveSettings,
   'deliveries-create': orders.create,
@@ -25,12 +26,12 @@ export const routes = {
   'deliveries-receive': orders.receive,
   'deliveries-cancel': orders.cancel,
   'deliveries-recordFee': fees.recordFee,
-};
+});
 
-/** Member self-service (members router). */
-export const memberRoutes = {
+/** Member self-service (members router), Home delivery too. */
+export const memberRoutes = inModule('deliveries', {
   'me-requestDelivery': member.requestDelivery,
   'me-cancelDelivery': member.cancelByMember,
-};
+});
 
 export const handleDeliveryWebhook = webhook;

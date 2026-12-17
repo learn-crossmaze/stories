@@ -2,7 +2,7 @@ import { type ComponentType, lazy, type ReactNode } from 'react';
 import { Route, Routes } from 'react-router';
 
 import { AdminShell } from './AdminShell';
-import { NoAccess, Require } from './guards';
+import { ModuleGate, NoAccess, Require } from './guards';
 import { navItemFor, type Requirement } from './nav';
 import { paths } from '../paths';
 import { AppearanceSettings } from '../shared/AppearanceSettings';
@@ -35,6 +35,7 @@ const MyDeliveriesPage = lazyPage(() => import('./circulation/Deliveries'), 'MyD
 const DeliverySettingsPage = lazyPage(() => import('./organization/DeliverySettings'), 'DeliverySettingsPage');
 const RolesPage = lazyPage(() => import('./control/Roles'), 'RolesPage');
 const LibraryRulesPage = lazyPage(() => import('./control/LibraryRules'), 'LibraryRulesPage');
+const ModulesPage = lazyPage(() => import('./control/Modules'), 'ModulesPage');
 const VersionsPage = lazyPage(() => import('./control/Versions'), 'VersionsPage');
 const BranchesPage = lazyPage(() => import('./organization/Branches'), 'BranchesPage');
 const DashboardPage = lazyPage(() => import('./dashboard/Dashboard'), 'DashboardPage');
@@ -81,11 +82,21 @@ const PromotionEditorPage = lazyPage(() => import('./website/Promotions'), 'Prom
 const CardsPage = lazyPage(() => import('./website/Cards'), 'CardsPage');
 const SiteSettingsPage = lazyPage(() => import('./website/Settings'), 'SiteSettingsPage');
 
-/** Guards a page with the rule of the menu item it belongs to (the server checks again). */
+/**
+ * Guards a page with the rule of the menu item it belongs to, and with its module's switch where the person works
+ * (the server checks both again).
+ */
 function guard(path: string, page: ReactNode, requires?: Requirement) {
   const item = navItemFor(path);
-  return <Require requires={requires ?? item?.page ?? item?.requires ?? null}>{page}</Require>;
+  return (
+    <Require requires={requires ?? item?.page ?? item?.requires ?? null}>
+      <ModuleGate module={item?.module}>{page}</ModuleGate>
+    </Require>
+  );
 }
+
+/** A page everyone on staff may open (their own records), still behind its module's switch. */
+const inModule = (path: string, page: ReactNode) => <ModuleGate module={navItemFor(path)?.module}>{page}</ModuleGate>;
 
 /** Every page of the console, by its address. */
 function allRoutes(): [string, ReactNode][] {
@@ -109,10 +120,10 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminDeposits, guard(paths.adminDeposits, <DepositApprovalsPage />)],
     ] as [string, ReactNode][]),
     ...([
-        [paths.adminMyAttendance, <MyAttendancePage />],
-        [paths.adminMyOnboarding, <MyOnboardingPage />],
-        [paths.adminMyLeave, <MyLeavePage />],
-        [paths.adminMyPayslips, <MyPayslipsPage />],
+        [paths.adminMyAttendance, inModule(paths.adminMyAttendance, <MyAttendancePage />)],
+        [paths.adminMyOnboarding, inModule(paths.adminMyOnboarding, <MyOnboardingPage />)],
+        [paths.adminMyLeave, inModule(paths.adminMyLeave, <MyLeavePage />)],
+        [paths.adminMyPayslips, inModule(paths.adminMyPayslips, <MyPayslipsPage />)],
         [paths.adminMyDeliveries, guard(paths.adminMyDeliveries, <MyDeliveriesPage />)],
         [
           paths.adminAppearance,
@@ -148,6 +159,7 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminSettingsDelivery, guard(paths.adminSettingsDelivery, <DeliverySettingsPage />)],
         [paths.adminRoles, guard(paths.adminRoles, <RolesPage />)],
         [paths.adminLibraryRules, guard(paths.adminLibraryRules, <LibraryRulesPage />)],
+        [paths.adminModules, guard(paths.adminModules, <ModulesPage />)],
         [paths.adminVersions, guard(paths.adminVersions, <VersionsPage />)],
         [paths.adminAudit, guard(paths.adminAudit, <AuditPage />)],
     ] as [string, ReactNode][]),

@@ -1,0 +1,135 @@
+import { readFileSync } from 'node:fs';
+
+import { describe, expect, it } from 'vitest';
+
+import {
+  configOf,
+  inModule,
+  MODULE_KEYS,
+  MODULES,
+  moduleOfRoute,
+  moduleOffError,
+  onSomewhere,
+  sameEverywhere,
+  standardOf,
+  standardState,
+  stateAt,
+} from '../../src/core/modules.js';
+import { API_ROUTES } from '../../src/routes.js';
+import { renderWebModules, WEB_MODULES_FILE } from '../../src/tools/moduleList.js';
+
+describe('the module list', () => {
+  it('names each module and says what it covers, in plain sentences', () => {
+    for (const [key, m] of Object.entries(MODULES)) {
+      expect(key, key).toMatch(/^[a-z][A-Za-z]+$/);
+      expect(m.label, key).toMatch(/^[A-Z]/);
+      expect(m.about, key).toMatch(/^[A-Z].*\.$/);
+    }
+  });
+
+  it('every module Stories had before the switches is On while nothing is stored, so nothing changes for existing organizations', () => {
+    for (const key of MODULE_KEYS) {
+      expect(standardState(key, true), key).toBe('ON');
+      expect(standardState(key, false), key).toBe('ON');
+    }
+  });
+
+  it('a module added later is Off in production until switched on, and On in the emulators where it is built', () => {
+    const later = { label: 'Cash book', about: 'Cash in and out at the branch.', isNew: true } as const;
+    expect(standardOf(later, true)).toBe('OFF');
+    expect(standardOf(later, false)).toBe('ON');
+    expect(stateAt(configOf({ states: {} }), 'desk', null, true)).toBe('ON');
+  });
+
+  it('the member features are reservations, home delivery and online payments', () => {
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual(['reservations', 'deliveries', 'onlinePayments']);
+  });
+
+  it("the web's copy is up to date (npm run gen:modules)", () => {
+    expect(readFileSync(WEB_MODULES_FILE, 'utf8')).toBe(renderWebModules());
+  });
+});
+
+describe('a module’s state', () => {
+  const cfg = configOf({
+    states: { deliveries: 'OFF', payroll: 'COMING_SOON' },
+    branches: { north: { deliveries: 'ON', desk: 'OFF' }, south: {} },
+  });
+
+  it('is the branch’s own where it has one, else the organization’s, else the standard', () => {
+    expect(stateAt(cfg, 'deliveries')).toBe('OFF');
+    expect(stateAt(cfg, 'deliveries', 'north')).toBe('ON');
+    expect(stateAt(cfg, 'deliveries', 'south')).toBe('OFF');
+    expect(stateAt(cfg, 'desk', 'north')).toBe('OFF');
+    expect(stateAt(cfg, 'desk', 'south')).toBe('ON');
+    expect(stateAt(cfg, 'payroll', 'north')).toBe('COMING_SOON');
+    expect(stateAt(cfg, 'leave', 'north')).toBe('ON');
+  });
+
+  it('is On somewhere when the organization or one branch has it On (a module tried at one branch can be set up)', () => {
+    expect(onSomewhere(cfg, 'deliveries')).toBe(true);
+    expect(onSomewhere(cfg, 'desk')).toBe(true);
+    expect(onSomewhere(cfg, 'payroll')).toBe(false);
+  });
+
+  it('knows when every branch shares the organization’s state, so the router reads no record', () => {
+    expect(sameEverywhere(cfg, 'deliveries')).toBe(false);
+    expect(sameEverywhere(cfg, 'desk')).toBe(false);
+    expect(sameEverywhere(cfg, 'payroll')).toBe(true);
+    // An override that says what the organization says changes nothing.
+    expect(sameEverywhere(configOf({ branches: { north: { leave: 'ON' } } }), 'leave')).toBe(true);
+  });
+
+  it('ignores what this build does not know (an unknown module or state), and a missing document', () => {
+    expect(configOf({ states: { desk: 'MAYBE', cashBook: 'ON', leave: 'OFF' }, branches: { north: 'junk', south: { desk: 'OFF' } } })).toEqual({
+      states: { leave: 'OFF' },
+      branches: { north: {}, south: { desk: 'OFF' } },
+    });
+    expect(configOf(undefined)).toEqual({ states: {}, branches: {} });
+  });
+
+  it('a refusal names the module in plain words, and says whether it is off or still to come', () => {
+    expect(moduleOffError('deliveries', 'OFF', true)).toMatchObject({ reason: 'MODULE_OFF', code: 'failed-precondition', message: 'Home delivery is switched off at this branch.' });
+    expect(moduleOffError('payroll', 'OFF', false).message).toBe('Payroll is switched off for this organization.');
+    expect(moduleOffError('payroll', 'COMING_SOON', false).message).toBe("Payroll is coming soon. It can't be used yet.");
+  });
+});
+
+describe('which module each action belongs to', () => {
+  it('every action is declared in a module or as core, where its domain lists it', () => {
+    expect(Object.entries(API_ROUTES).filter(([, fn]) => !moduleOfRoute(fn)).map(([action]) => action)).toEqual([]);
+  });
+
+  it('the modules hold the actions their screens use (a change here is a decision someone reads)', () => {
+    const prefixes: Record<string, Set<string>> = {};
+    for (const [action, fn] of Object.entries(API_ROUTES)) (prefixes[moduleOfRoute(fn)!] ??= new Set()).add(action.split('-')[0]);
+    expect(Object.fromEntries(Object.entries(prefixes).map(([m, p]) => [m, [...p].sort()]))).toEqual({
+      core: ['authors', 'books', 'branches', 'categories', 'config', 'copies', 'departments', 'deposits', 'locations', 'me', 'members', 'modules', 'orgs', 'payments', 'plans', 'platform', 'publishers', 'roles', 'staff', 'subscriptions', 'users'],
+      desk: ['circulation'],
+      reservations: ['me', 'reservations'],
+      transfers: ['transfers'],
+      deliveries: ['deliveries', 'me'],
+      onlinePayments: ['branches', 'me', 'payments'],
+      whatsapp: ['whatsapp'],
+      website: ['site'],
+      people: ['designations', 'employees', 'hr'],
+      attendance: ['attendance', 'holidays', 'shifts'],
+      leave: ['leave', 'leaveTypes'],
+      payroll: ['payroll', 'payrollSettings', 'payslips', 'salary'],
+      hrDocuments: ['documentTypes', 'documents', 'letterTemplates', 'letters', 'offers'],
+    });
+    const of = (action: string) => moduleOfRoute(API_ROUTES[action]);
+    // Refunds go back the way the money came, so a payment taken online can be refunded with Online payments off.
+    expect([of('payments-refund'), of('payments-checkRefund'), of('payments-recordOffline')]).toEqual(['core', 'core', 'core']);
+    expect([of('me-pay'), of('me-checkPayment'), of('payments-createRequest'), of('branches-setPaymentGateway')]).toEqual(['onlinePayments', 'onlinePayments', 'onlinePayments', 'onlinePayments']);
+    expect(of('modules-set')).toBe('core');
+  });
+
+  it('refuses an action declared in two modules, and a module that does not exist', () => {
+    const fn = {};
+    expect(inModule('desk', { 'x-one': fn })).toEqual({ 'x-one': fn });
+    expect(inModule('desk', { 'x-one': fn })).toEqual({ 'x-one': fn });
+    expect(() => inModule('leave', { 'x-one': fn })).toThrow('x-one is declared in modules desk and leave.');
+    expect(() => inModule('cashBook' as 'desk', { 'x-two': {} })).toThrow('Unknown module cashBook.');
+  });
+});

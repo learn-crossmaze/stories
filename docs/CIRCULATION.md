@@ -128,7 +128,8 @@ which then sees ISSUED and fails with "not available". Tested.
   it. Every path uses the one helper `allocate()` (`circulation/allocation.ts`), so the copy, reservation and member
   counters always change together and the member is always told the book is ready (`reservation_ready`).
 - **Hold expiry** (`reservations-expireHolds`, every 15 min, idempotent): expired holds pass to the next member
-  waiting, else back to the shelf.
+  waiting, else back to the shelf. Holds at a branch where Reservations is switched off (docs/MODULES.md) wait, and
+  lapse on the first run after it is on again.
 - Two members racing for the last copy: one ALLOCATED, one WAITING (tested).
 - **The Reservations page** reads both lists (ready for pickup, waiting) once and shows their counts on the tabs
   (no count on a full page of 100). The first time *Waiting* is opened it asks `copies-availabilityMany` (60 titles

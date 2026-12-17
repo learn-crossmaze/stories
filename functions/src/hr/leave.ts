@@ -8,6 +8,7 @@ import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { LINKS, notify } from '../core/notify.js';
 import { db, REGION } from '../core/firebase.js';
+import { jobGate } from '../core/modules.js';
 import { readAll } from '../core/reads.js';
 import { id, name, reason } from '../core/schemas.js';
 import { inChunks, JOB_OPTIONS, sweep } from '../core/sweep.js';
@@ -224,15 +225,19 @@ const ACCRUAL_CONCURRENCY = 8;
 /**
  * Credits leave for a month to everyone employed that month. One employee's
  * failure is logged and skipped (the next run retries it). Returns employees
- * credited, days credited and employees that failed.
+ * credited, days credited and employees that failed. Employees of a branch
+ * where Leave isn't On (Master control → Modules; head office's: the
+ * organization's switch) are left out; HR credits a month they missed by hand
+ * once it is on (leave-accrue).
  */
-export async function accrueMonth(orgId: string, m: string): Promise<{ employees: number; days: number; failed: number }> {
+export async function accrueMonth(orgId: string, m: string, on = jobGate('leave')): Promise<{ employees: number; days: number; failed: number }> {
   const [types, staff] = await Promise.all([leaveTypes(orgId), employeesCol(orgId).where('status', 'in', WORKING).get()]);
   const last = datesOfMonth(m).at(-1)!;
-  const due = staff.docs.filter((e) => {
+  const working = staff.docs.filter((e) => {
     const joined = (e.get('joiningDate') as string | null) ?? null;
     return !joined || joined <= last;
   });
+  const due = (await Promise.all(working.map(async (e) => ((await on(orgId, (e.get('branchId') as string | null) ?? null)) ? e : null)))).filter((e) => e !== null);
   let employees = 0;
   let days = 0;
   let failed = 0;
@@ -267,11 +272,13 @@ export const accrue = query('leave-accrue', z.strictObject({ orgId: id, month })
 export async function accrueAll(now = Date.now()): Promise<{ orgs: number; employees: number; days: number; failedEmployees: number; failedOrgs: number }> {
   const m = monthOf(businessDate(now));
   const total = { employees: 0, days: 0, failedEmployees: 0 };
+  // One read of each organization's switches for the whole run.
+  const on = jobGate('leave');
   const swept = await sweep(
     'leave-accrual',
     db.collection('orgs').where('status', '==', 'ACTIVE'),
     async (org) => {
-      const r = await accrueMonth(org.id, m);
+      const r = await accrueMonth(org.id, m, on);
       total.employees += r.employees;
       total.days += r.days;
       total.failedEmployees += r.failed;

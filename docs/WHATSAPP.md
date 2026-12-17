@@ -287,7 +287,8 @@ latest reason. It is not sent on WhatsApp, which may be what is failing. Look at
   - renewal reminders, from the hourly subscription sweep (`messaging/outbox.ts queueRenewalReminders`).
 - **Sending:** the Firestore trigger `whatsapp-send` (`messaging/outbox.ts deliver`) runs once per queued message:
   1. It claims the message.
-  2. It drops it if the branch or event is off.
+  2. It drops it if the branch or event is off, or WhatsApp messages is switched off for the branch under Master
+     control → Modules (docs/MODULES.md; not kept to send later). The failure alerts skip such branches too.
   3. It finds the recipient (opt-out, guardian fallback).
   4. It fills the template's values in order of first use.
   5. It calls `POST /{phone-number-id}/messages`, then marks the message SENT (with the `wamid`), FAILED or SKIPPED.

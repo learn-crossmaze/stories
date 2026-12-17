@@ -25,6 +25,7 @@ export const REASONS = {
   NOT_PENDING: { kind: "failed-precondition", message: "This is no longer waiting. It may have been dealt with already." },
   NOT_OPEN: { kind: "failed-precondition", message: "This is already closed." },
   NOT_DRAFT: { kind: "failed-precondition", message: "This is no longer a draft." },
+  MODULE_OFF: { kind: "failed-precondition", message: "This part of Stories is switched off." },
   ALREADY_BOOTSTRAPPED: { kind: "failed-precondition", message: "Administration has already been set up." },
   EMAIL_NOT_VERIFIED: { kind: "failed-precondition", message: "Verify your email address first, then try again." },
   NO_PROFILE: { kind: "failed-precondition", message: "This person needs to sign in to Stories once first." },

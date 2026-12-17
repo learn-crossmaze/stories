@@ -14,7 +14,7 @@ import { t } from '../strings';
 import { mt } from '../strings/member';
 import { EmptyState, ErrorState, SkeletonRows } from '../shared/ui';
 import { useMemberData } from './memberData';
-import { Page, ReservationCount, reservationAllowance, WithMembership } from './common';
+import { Page, ReservationCount, reservationAllowance, reservationsOn, WithMembership } from './common';
 
 // Browse the catalogue and reserve a title at the member's home branch (business rule D11: members reserve and
 // borrow at their home branch; other branches' shelves are shown for information).
@@ -45,7 +45,7 @@ function ExploreBody({ m }: { m: Membership }) {
         <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.meSearchBooks} aria-label={t.meSearchBooks} />
       </div>
       {m.member.audience !== 'ADULTS' && <p className="muted small">{t.meShowingFor(label(m.member.audience))}</p>}
-      <ReservationCount m={m} />
+      {reservationsOn(m) && <ReservationCount m={m} />}
       {list.error && !books.length ? (
         <ErrorState message={list.error} onRetry={list.reload} />
       ) : list.loading && !books.length && !list.hasMore ? (
@@ -99,6 +99,8 @@ function BookPanel({ m, book, onReserved }: { m: Membership; book: Book; onReser
   const [reserved, setReserved] = useState<string | null>(null);
   const already = m.reservations.some((r) => r.bookId === book.id && (r.status === 'WAITING' || r.status === 'ALLOCATED'));
   const { blocked } = reservationAllowance(m);
+  // Reservations switched off at the home branch: where copies are is still shown, with nothing to reserve.
+  const canReserve = reservationsOn(m);
   const home = m.branch.id;
   const branches = avail.data ? [...avail.data.branches].sort((a, b) => Number(b.branchId === home) - Number(a.branchId === home)) : [];
   if (avail.data && !branches.some((b) => b.branchId === home)) branches.unshift({ branchId: home, branchName: m.branch.name, available: 0, total: 0 });
@@ -136,7 +138,7 @@ function BookPanel({ m, book, onReserved }: { m: Membership; book: Book; onReser
                   <br />
                   <span className={b.available ? 'ok small' : 'muted small'}>{b.total ? t.meOnShelf(b.available, b.total) : b.branchId === home ? t.meNotStocked : mt.notStockedThere}</span>
                 </span>
-                {b.branchId !== home ? null : already ? (
+                {b.branchId !== home || !canReserve ? null : already ? (
                   <span className="muted small">{t.meAlreadyReserved}</span>
                 ) : (
                   <button type="button" className="btn btn-outlined" disabled={action.busy || !!blocked} onClick={() => void reserve()}>
@@ -146,8 +148,8 @@ function BookPanel({ m, book, onReserved }: { m: Membership; book: Book; onReser
               </li>
             ))}
           </ul>
-          {branches.length > 1 && <p className="muted small">{mt.reserveHomeOnly(m.branch.name)}</p>}
-          {!already && blocked && <p className="muted small">{blocked}</p>}
+          {canReserve && branches.length > 1 && <p className="muted small">{mt.reserveHomeOnly(m.branch.name)}</p>}
+          {canReserve && !already && blocked && <p className="muted small">{blocked}</p>}
         </>
       )}
       {reserved && (

@@ -1,4 +1,5 @@
 import { can, isStaff, type StoriesClaims } from '../auth/claims';
+import type { ModuleKey, ModuleState } from '../generated/modules';
 import type { Permission } from '../generated/rbac';
 import { paths } from '../paths';
 import { t } from '../strings';
@@ -23,6 +24,10 @@ export interface NavItem {
   page?: Requirement;
   /** The Dashboard: matches its address only, not the pages under it. */
   home?: boolean;
+  /** The module the page belongs to (Master control → Modules; its group's if not set). None: always there. */
+  module?: ModuleKey;
+  /** Set by `visibleMenu`: the module is Coming soon, so the item shows greyed out with a badge and opens nothing. */
+  soon?: boolean;
 }
 
 export interface NavGroup {
@@ -30,6 +35,8 @@ export interface NavGroup {
   id: string;
   label: string;
   icon: IconName;
+  /** The module of every item in the group that names none. */
+  module?: ModuleKey;
   items: NavItem[];
 }
 
@@ -50,10 +57,10 @@ export const MENU: NavEntry[] = [
     label: t.groupCirculation,
     icon: 'scan',
     items: [
-      { to: paths.adminDesk, label: t.navDesk, icon: 'scan', requires: 'loans.issue' },
-      { to: paths.adminReservations, label: t.navReservations, icon: 'bookmark', requires: 'reservations.manage' },
-      { to: paths.adminTransfers, label: t.navTransfers, icon: 'truck', requires: 'books.transfer' },
-      { to: paths.opsDeliveries, label: dt.nav, icon: 'parcel', requires: 'delivery.manage' },
+      { to: paths.adminDesk, label: t.navDesk, icon: 'scan', requires: 'loans.issue', module: 'desk' },
+      { to: paths.adminReservations, label: t.navReservations, icon: 'bookmark', requires: 'reservations.manage', module: 'reservations' },
+      { to: paths.adminTransfers, label: t.navTransfers, icon: 'truck', requires: 'books.transfer', module: 'transfers' },
+      { to: paths.opsDeliveries, label: dt.nav, icon: 'parcel', requires: 'delivery.manage', module: 'deliveries' },
     ],
   },
   {
@@ -83,6 +90,7 @@ export const MENU: NavEntry[] = [
     id: 'website',
     label: st.groupWebsite,
     icon: 'explore',
+    module: 'website',
     items: [
       { to: paths.adminWebsite, label: st.navWebsiteHome, icon: 'dashboard', requires: ['website.manage', 'website.branch', 'blog.write'] },
       { to: paths.adminWebsiteSettings, label: st.navSettings, icon: 'tune', requires: 'website.manage' },
@@ -99,6 +107,7 @@ export const MENU: NavEntry[] = [
     id: 'enquiries',
     label: st.groupEnquiries,
     icon: 'chat',
+    module: 'website',
     items: [
       { to: paths.adminWebsiteSubmissions, label: st.navSubmissions, icon: 'folder', requires: ['website.manage', 'website.branch'] },
       { to: paths.adminWebsiteCalls, label: st.navCalls, icon: 'insights', requires: 'website.manage' },
@@ -109,15 +118,22 @@ export const MENU: NavEntry[] = [
     label: t.groupStaff,
     icon: 'badge',
     items: [
-      { to: paths.adminPeopleOverview, label: ht.navOverview, icon: 'insights', requires: 'employees.view' },
-      { to: paths.adminPeople, label: ht.navEmployees, icon: 'badge', requires: 'employees.view' },
-      { to: paths.adminDocuments, label: ht.navDocuments, icon: 'folder', requires: 'documents.verify' },
-      { to: paths.adminOffers, label: ht.navOffers, icon: 'folder', requires: ['offers.release', 'letters.issue'] },
+      { to: paths.adminPeopleOverview, label: ht.navOverview, icon: 'insights', requires: 'employees.view', module: 'people' },
+      { to: paths.adminPeople, label: ht.navEmployees, icon: 'badge', requires: 'employees.view', module: 'people' },
+      { to: paths.adminDocuments, label: ht.navDocuments, icon: 'folder', requires: 'documents.verify', module: 'hrDocuments' },
+      { to: paths.adminOffers, label: ht.navOffers, icon: 'folder', requires: ['offers.release', 'letters.issue'], module: 'hrDocuments' },
       // Branch managers mark attendance and approve leave; HR also finalizes and adjusts. Anyone who views attendance may open the pages.
-      { to: paths.adminAttendance, label: ht.navAttendance, icon: 'clock', requires: ['attendance.manage', 'attendance.finalize', 'hr.config'], page: 'attendance.view' },
-      { to: paths.adminLeave, label: ht.navLeave, icon: 'calendar', requires: ['leave.approve', 'leave.adjust'], page: 'attendance.view' },
+      {
+        to: paths.adminAttendance,
+        label: ht.navAttendance,
+        icon: 'clock',
+        requires: ['attendance.manage', 'attendance.finalize', 'hr.config'],
+        page: 'attendance.view',
+        module: 'attendance',
+      },
+      { to: paths.adminLeave, label: ht.navLeave, icon: 'calendar', requires: ['leave.approve', 'leave.adjust'], page: 'attendance.view', module: 'leave' },
       // Those who prepare or approve payroll see the menu item; salary viewers may open the page.
-      { to: paths.adminPayroll, label: ht.navPayrollRuns, icon: 'payments', requires: ['payroll.run', 'payroll.approve'], page: 'salary.view' },
+      { to: paths.adminPayroll, label: ht.navPayrollRuns, icon: 'payments', requires: ['payroll.run', 'payroll.approve'], page: 'salary.view', module: 'payroll' },
     ],
   },
   {
@@ -130,7 +146,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminBranches, label: t.navBranches, icon: 'store', requires: ['branches.manage', 'staff.view'], page: 'branches.view' },
       { to: paths.adminDepartments, label: t.navDepartments, icon: 'tree', requires: ['departments.manage', 'staff.view'], page: 'branches.view' },
       { to: paths.adminStaff, label: t.navStaff, icon: 'key', requires: 'staff.view' },
-      { to: paths.adminWebsiteAdmins, label: st.navWebsiteAdmins, icon: 'people', requires: 'website.manage' },
+      { to: paths.adminWebsiteAdmins, label: st.navWebsiteAdmins, icon: 'people', requires: 'website.manage', module: 'website' },
       { to: paths.adminAudit, label: t.navAudit, icon: 'history', requires: 'audit.view' },
     ],
   },
@@ -143,15 +159,17 @@ export const MENU: NavEntry[] = [
     items: [
       { to: paths.adminRoles, label: ct.navRoles, icon: 'key', requires: 'roles.manage' },
       { to: paths.adminLibraryRules, label: ct.navRules, icon: 'book', requires: 'config.manage' },
-      { to: paths.adminHrSettings, label: ht.navJobSettings, icon: 'badge', requires: 'hr.config' },
-      { to: paths.adminSettingsSchedule, label: ht.navScheduleSettings, icon: 'clock', requires: 'hr.config' },
-      { to: paths.adminSettingsLeave, label: ht.navLeaveTypes, icon: 'calendar', requires: 'hr.config' },
-      { to: paths.adminSettingsDocuments, label: ht.navDocumentTypes, icon: 'folder', requires: 'hr.config' },
-      { to: paths.adminSettingsLetters, label: ht.navLetterTemplates, icon: 'folder', requires: 'hr.config' },
-      { to: paths.adminSettingsPayroll, label: ht.navPayrollSettings, icon: 'payments', requires: 'salary.edit' },
-      { to: paths.adminSettingsWhatsApp, label: wt.nav, icon: 'chat', requires: 'messaging.manage' },
-      { to: paths.adminSettingsDelivery, label: dt.navSettings, icon: 'parcel', requires: 'delivery.configure' },
-      { to: paths.adminWebsiteConnections, label: st.navConnections, icon: 'tune', requires: 'website.manage' },
+      // Owners see the switches; only a Super Admin changes them (the page and functions/src/organization/modules.ts).
+      { to: paths.adminModules, label: ct.navModules, icon: 'tune', requires: 'config.manage' },
+      { to: paths.adminHrSettings, label: ht.navJobSettings, icon: 'badge', requires: 'hr.config', module: 'people' },
+      { to: paths.adminSettingsSchedule, label: ht.navScheduleSettings, icon: 'clock', requires: 'hr.config', module: 'attendance' },
+      { to: paths.adminSettingsLeave, label: ht.navLeaveTypes, icon: 'calendar', requires: 'hr.config', module: 'leave' },
+      { to: paths.adminSettingsDocuments, label: ht.navDocumentTypes, icon: 'folder', requires: 'hr.config', module: 'hrDocuments' },
+      { to: paths.adminSettingsLetters, label: ht.navLetterTemplates, icon: 'folder', requires: 'hr.config', module: 'hrDocuments' },
+      { to: paths.adminSettingsPayroll, label: ht.navPayrollSettings, icon: 'payments', requires: 'salary.edit', module: 'payroll' },
+      { to: paths.adminSettingsWhatsApp, label: wt.nav, icon: 'chat', requires: 'messaging.manage', module: 'whatsapp' },
+      { to: paths.adminSettingsDelivery, label: dt.navSettings, icon: 'parcel', requires: 'delivery.configure', module: 'deliveries' },
+      { to: paths.adminWebsiteConnections, label: st.navConnections, icon: 'tune', requires: 'website.manage', module: 'website' },
       // Which build runs here and what changed in each release (admin/changelog.ts).
       { to: paths.adminVersions, label: ct.navVersions, icon: 'versions', requires: 'superAdmin' },
     ],
@@ -163,39 +181,63 @@ export const MENU: NavEntry[] = [
     icon: 'home',
     items: [
       { to: paths.staff, label: ht.navMyProfile, icon: 'person', requires: null },
-      { to: paths.adminMyAttendance, label: ht.navMyAttendance, icon: 'clock', requires: null },
-      { to: paths.adminMyLeave, label: ht.navMyLeave, icon: 'calendar', requires: null },
-      { to: paths.adminMyPayslips, label: ht.navMyPayslips, icon: 'payments', requires: null },
-      { to: paths.adminMyDeliveries, label: dt.navMine, icon: 'parcel', requires: ['delivery.execute', 'delivery.manage'] },
-      { to: paths.adminMyOnboarding, label: ht.obNav, icon: 'badge', requires: null },
+      { to: paths.adminMyAttendance, label: ht.navMyAttendance, icon: 'clock', requires: null, module: 'attendance' },
+      { to: paths.adminMyLeave, label: ht.navMyLeave, icon: 'calendar', requires: null, module: 'leave' },
+      { to: paths.adminMyPayslips, label: ht.navMyPayslips, icon: 'payments', requires: null, module: 'payroll' },
+      { to: paths.adminMyDeliveries, label: dt.navMine, icon: 'parcel', requires: ['delivery.execute', 'delivery.manage'], module: 'deliveries' },
+      { to: paths.adminMyOnboarding, label: ht.obNav, icon: 'badge', requires: null, module: 'people' },
     ],
   },
 ];
 
-const itemsOf = (entries: NavEntry[]) => entries.flatMap((e) => (isGroup(e) ? e.items : [e]));
+/** The items of a menu, each with its module (its group's, if it names none). */
+const itemsOf = (entries: NavEntry[]) => entries.flatMap((e) => (isGroup(e) ? e.items.map((i) => (e.module && !i.module ? { ...i, module: e.module } : i)) : [e]));
 
 /** Every page in the menu, for guards and titles. */
 export const NAV: NavItem[] = itemsOf(MENU);
 
+/** A module's state where the person works (Workspace `moduleState`). */
+export type ModuleStateOf = (key: ModuleKey) => ModuleState;
+/** Before the switches are known, and wherever none apply: everything On (the server still refuses what is off). */
+export const ALL_ON: ModuleStateOf = () => 'ON';
+
 export const allowed = (claims: StoriesClaims, orgId: string | null, requires: Requirement) =>
   requires === null ? true : requires === 'superAdmin' ? claims.sa : (Array.isArray(requires) ? requires : [requires]).some((p) => can(claims, p, orgId));
 
-/** The menu for the current user: items they may use, groups with none left removed (UI convenience only). */
-export function visibleMenu(claims: StoriesClaims, orgId: string | null): NavEntry[] {
+/**
+ * The menu for the current user: items they may use, groups with none left removed (UI convenience only). A page
+ * whose module is Off where they work is left out; one that is Coming soon stays, marked `soon`, so people see it
+ * is on its way.
+ */
+export function visibleMenu(claims: StoriesClaims, orgId: string | null, stateOf: ModuleStateOf = ALL_ON): NavEntry[] {
   if (!isStaff(claims)) return [];
+  const shown = (i: NavItem, group?: NavGroup): NavItem[] => {
+    if (!allowed(claims, orgId, i.requires)) return [];
+    const module = i.module ?? group?.module;
+    const state = module ? stateOf(module) : 'ON';
+    return state === 'OFF' ? [] : state === 'COMING_SOON' ? [{ ...i, module, soon: true }] : [i];
+  };
   return MENU.flatMap((e): NavEntry[] => {
-    if (!isGroup(e)) return allowed(claims, orgId, e.requires) ? [e] : [];
-    const items = e.items.filter((i) => allowed(claims, orgId, i.requires));
+    if (!isGroup(e)) return shown(e);
+    const items = e.items.flatMap((i) => shown(i, e));
     return items.length ? [{ ...e, items }] : [];
   });
 }
 
-/** The pages a user sees in the menu, flattened. */
-export const visibleNav = (claims: StoriesClaims, orgId: string | null) => itemsOf(visibleMenu(claims, orgId));
+/** The pages a user can open from the menu, flattened (not those Coming soon): Quick find and the Dashboard. */
+export const visibleNav = (claims: StoriesClaims, orgId: string | null, stateOf: ModuleStateOf = ALL_ON) =>
+  itemsOf(visibleMenu(claims, orgId, stateOf)).filter((i) => !i.soon);
 
 /** The menu item a location belongs to (longest matching path), for guards and titles. */
 export function navItemFor(pathname: string): NavItem | undefined {
   return NAV.filter((i) => pathname === i.to || (!i.home && pathname.startsWith(`${i.to}/`))).sort((a, b) => b.to.length - a.to.length)[0];
+}
+
+/** Whether the page a link opens is usable where the person works: its module (if any) is On. */
+export function pageOn(to: string, stateOf: ModuleStateOf): boolean {
+  // A link may carry a query (a tab, a filter): the page is the part before it.
+  const module = navItemFor(to.split(/[?#]/)[0])?.module;
+  return !module || stateOf(module) === 'ON';
 }
 
 /** The group holding a location, so it can start open. */

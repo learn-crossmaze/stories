@@ -57,7 +57,8 @@ No client can write any of these.
 Org isolation, Franchise A ↛ Franchise B, branch isolation (audit + staff directory), self-only profiles, no client
 role self-grant, default deny (even for Super Admin from the client); Phase 1: copies/members/loans/money
 scoped to branch and role, franchise members invisible to other orgs and to corporate staff, transfers visible
-to both ends, no client writes.
+to both ends, no client writes. The module switches (`orgs/{o}/config/modules`, docs/MODULES.md) are read by the
+organization's staff and Super Admins, by no other organization, and written by no client.
 
 ## Indexes
 

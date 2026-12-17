@@ -1,4 +1,4 @@
-// Master control: roles of one's own and the library rules (docs/RBAC.md §2.1).
+// Master control: roles of one's own, the library rules (docs/RBAC.md §2.1) and the module switches (docs/MODULES.md).
 export const ct = {
   group: 'Master control',
   navRoles: 'Roles',
@@ -66,6 +66,34 @@ export const ct = {
   thresholdError: 'Enter an amount of ₹0 or more.',
   rulesSaved: 'Library rules saved.',
   otherSettings: 'More settings in Master control',
+
+  // Master control → Modules (docs/MODULES.md): which parts of Stories are in use, for the organization and per branch.
+  navModules: 'Modules',
+  modulesTitle: 'Modules',
+  modulesIntro:
+    'Which parts of Stories this organization uses. On: in use. Coming soon: shown greyed out with a “Coming soon” badge, and can’t be used yet. Off: hidden from the menu, and Stories refuses it. Switching a module off keeps everything recorded in it; switching it on again brings it all back.',
+  modulesReadOnly: 'Only a Super Admin can change these. You can see here what is switched on for your organization and its branches.',
+  modulesWhere: 'Switches for',
+  modulesWholeOrg: 'The whole organization',
+  modulesBranchHint: 'A branch follows the organization unless you choose otherwise for it here.',
+  modulesColModule: 'Module',
+  modulesColState: 'State',
+  modulesColBranches: 'Branches set differently',
+  modulesMember: 'Also in the member app',
+  modulesFollow: (state: string) => `Follow the organization (${state})`,
+  modulesNone: '—',
+  modulesSave: 'Save switches',
+  modulesSaved: (n: number) => (n ? `Saved. ${n} module${n === 1 ? '' : 's'} changed. Everyone sees it within a minute.` : 'Nothing to change.'),
+  modulesNote: 'Scheduled work (holds lapsing, documents expiring, leave credits, WhatsApp messages) waits where a module is not on, and carries on once it is switched on again. Payments already made are still checked every night.',
+  moduleState: { ON: 'On', COMING_SOON: 'Coming soon', OFF: 'Off' } as Record<string, string>,
+  stateFor: (module: string) => `${module}: state`,
+
+  // A page or menu item whose module is not on where the person works.
+  soonBadge: 'Coming soon',
+  moduleOffTitle: (module: string) => `${module} is switched off`,
+  moduleOffMessage: 'This part of Stories isn’t in use here. Nothing recorded in it is lost. A Super Admin can switch it on under Master control → Modules.',
+  moduleSoonTitle: (module: string) => `${module} is coming soon`,
+  moduleSoonMessage: 'This part of Stories isn’t open yet. It will appear here once a Super Admin switches it on.',
 
   // Master control → Versions (Super Admins): this build and every release, newest first (admin/changelog.ts).
   navVersions: 'Versions',

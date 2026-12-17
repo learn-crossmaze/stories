@@ -1,7 +1,9 @@
+import { logger } from 'firebase-functions';
 import { type CallableFunction, type CallableOptions, type CallableRequest, onCall } from 'firebase-functions/v2/https';
 
 import { errors } from './errors.js';
 import { db, ENFORCE_APP_CHECK, REGION } from './firebase.js';
+import { moduleOfRoute, moduleRefusal } from './modules.js';
 import { SEALING_KEY } from './secrets.js';
 
 /** How long a browser may reuse the answer to the CORS preflight (seconds). 2 hours is Chrome's cap; without the header it is 5 seconds. */
@@ -17,7 +19,10 @@ const PREFLIGHT_MAX_AGE_S = '7200';
  * validation, permission checks, the transaction, audit and idempotency all
  * behave exactly as if the action were deployed on its own.
  *
- * Two things the router does itself:
+ * Three things the router does itself:
+ * - An action of a module that isn't On for the organization or branch the call is about (Master control → Modules,
+ *   core/modules.ts) is refused with MODULE_OFF before its handler runs. The switches are read at most every 30
+ *   seconds per instance, so this costs no read on most calls.
  * - `{ action: 'ping' }` from a signed-in caller wakes the function up before
  *   the first real call (the console sends it on open). It reads the caller's
  *   own profile, so the database connection is open too, and writes nothing.
@@ -42,6 +47,20 @@ export function router(routes: Record<string, CallableFunction<any, any>>, opts:
     }
     const route = typeof action === 'string' && Object.hasOwn(routes, action) ? routes[action] : undefined;
     if (!route) throw errors.unknownAction();
+    const module = moduleOfRoute(route);
+    if (module && module !== 'core') {
+      // Signed-in callers only: the action would refuse anyone else anyway, and nobody else makes this read.
+      if (!req.auth) throw errors.unauthenticated();
+      const refused = await moduleRefusal(module, data).catch((e: unknown) => {
+        // Fail closed: when the switches can't be read, the call is refused as busy (the web retries it).
+        logger.warn(`${String(action)}: could not read the module switches`, { module, error: e instanceof Error ? e.message : String(e) });
+        throw errors.busy();
+      });
+      if (refused) {
+        logger.info(`${String(action)}: refused, module ${module} is not on`, { module, reason: refused.reason });
+        throw refused;
+      }
+    }
     return route.run({ ...req, data });
   });
   // onCall has no setting for the preflight's max age, and its CORS step answers OPTIONS itself, so the header

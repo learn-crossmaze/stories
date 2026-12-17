@@ -1,10 +1,12 @@
 // Physical copies and shelf locations (inventory router).
+import { inModule } from '../core/modules.js';
 import * as copies from './copies.js';
 import * as locations from './locations.js';
 import * as receive from './receive.js';
 import * as shelve from './shelve.js';
 
-export const routes = {
+/** All core (core/modules.ts): a branch's stock is never switched off. */
+export const routes = inModule('core', {
   'copies-acquire': copies.acquire,
   'copies-receive': receive.receive,
   'copies-relocate': copies.relocate,
@@ -21,4 +23,4 @@ export const routes = {
   'copies-locate': copies.locate,
   'locations-create': locations.create,
   'locations-archive': locations.archive,
-};
+});

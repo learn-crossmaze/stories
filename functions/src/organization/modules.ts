@@ -1,0 +1,68 @@
+// Master control → Modules (docs/MODULES.md): a Super Admin switches parts of Stories On, Coming soon or Off for an
+// organization, or for one of its branches. Stored in orgs/{o}/config/modules, which everyone in the organization
+// reads through the rules (the staff menu, Owners' read-only view of this page); the switches themselves are
+// core/modules.ts's.
+import { FieldValue } from 'firebase-admin/firestore';
+import { z } from 'zod';
+
+import { recordAudit } from '../core/audit.js';
+import { command } from '../core/callable.js';
+import { errors } from '../core/errors.js';
+import { db } from '../core/firebase.js';
+import { configOf, forgetModules, MODULE_KEYS, MODULE_STATES, type ModuleKey, type ModuleState, type ModuleStates, modulesRef } from '../core/modules.js';
+import { id } from '../core/schemas.js';
+
+const state = z.enum(MODULE_STATES);
+
+export const set = command(
+  'modules-set',
+  z.strictObject({
+    orgId: id,
+    /** The branch whose switches these are; null: the organization's own. */
+    branchId: id.nullable(),
+    /**
+     * The modules to change and their new states; a module left out keeps its state. For a branch, null makes the
+     * module follow the organization again; for the organization, null puts it back to its standard state.
+     */
+    states: z.partialRecord(z.enum(MODULE_KEYS as [ModuleKey, ...ModuleKey[]]), state.nullable()),
+  }),
+  async ({ actor, input, requestId }, tx) => {
+    actor.requireSuperAdmin();
+    const ref = modulesRef(input.orgId);
+    const [snap, org, branch] = await Promise.all([
+      tx.get(ref),
+      tx.get(db.doc(`orgs/${input.orgId}`)),
+      input.branchId ? tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`)) : Promise.resolve(null),
+    ]);
+    if (!org.exists) throw errors.notFound('Organization');
+    if (branch && !branch.exists) throw errors.notFound('Branch');
+    const cfg = configOf(snap.data());
+    const before: ModuleStates = { ...(input.branchId ? cfg.branches[input.branchId] : cfg.states) };
+    const after: ModuleStates = { ...before };
+    for (const [key, to] of Object.entries(input.states) as [ModuleKey, ModuleState | null][]) {
+      if (to === null) delete after[key];
+      else after[key] = to;
+    }
+    const changed = MODULE_KEYS.filter((k) => before[k] !== after[k]);
+    if (!changed.length) return { changed: [] as ModuleKey[] };
+    // Only the switches that change are written (deleted to follow the organization, or the standard state), so a
+    // module a newer build added is left as it is.
+    const patch = Object.fromEntries(changed.map((k) => [k, after[k] ?? FieldValue.delete()]));
+    const meta = { updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid };
+    tx.set(ref, input.branchId ? { branches: { [input.branchId]: patch }, ...meta } : { states: patch, ...meta }, { merge: true });
+    const pick = (s: ModuleStates) => Object.fromEntries(changed.map((k) => [k, s[k] ?? null]));
+    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+      action: 'config.modules',
+      entityType: 'config',
+      entityId: 'modules',
+      branchId: input.branchId,
+      before: pick(before),
+      after: pick(after),
+    });
+    return { changed };
+  },
+  // This instance applies the change at once; the others within MODULES_CACHE_MS (core/modules.ts). Safe to repeat.
+  async (_result, ctx) => {
+    if (ctx.orgId) forgetModules(ctx.orgId);
+  },
+);

@@ -15,11 +15,12 @@ import { track } from '../shared/loadingBar';
 import { NewVersionBar } from '../shared/NewVersionBar';
 import { PageErrorBoundary } from '../shared/PageErrorBoundary';
 import { TopLoader } from '../shared/TopLoader';
-import { Icon, SkeletonRows } from '../shared/ui';
+import { Badge, Icon, SkeletonRows } from '../shared/ui';
 import { useAsync } from '../shared/useAsync';
 import { setWaitingInTitle, useRouteFocus } from '../shared/useRouteFocus';
 import { useWarmBackend } from '../shared/useWarmBackend';
 import { t } from '../strings';
+import { ct } from '../strings/control';
 import { ht } from '../strings/hr';
 import { clear as dropKept, keepFor } from '../shared/asyncCache';
 import { type Attention, AttentionProvider, useAttention } from './attention';
@@ -263,11 +264,20 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
             <ul id={listId} className="nav-sub" hidden={!isOpen}>
               {e.items.map((i) => (
                 <li key={i.to}>
-                  <Link to={i.to} className={itemClass(i.to, ' nav-sub-item')} aria-current={i.to === activeTo ? 'page' : undefined}>
-                    <Icon name={i.icon} />
-                    <span className="nav-label">{i.label}</span>
-                    <NavCount n={counts[i.to]} />
-                  </Link>
+                  {i.soon ? (
+                    // Coming soon (Master control → Modules): there to see, nothing to open yet.
+                    <span className="admin-nav-item nav-sub-item nav-soon">
+                      <Icon name={i.icon} />
+                      <span className="nav-label">{i.label}</span>
+                      <Badge tone="muted">{ct.soonBadge}</Badge>
+                    </span>
+                  ) : (
+                    <Link to={i.to} className={itemClass(i.to, ' nav-sub-item')} aria-current={i.to === activeTo ? 'page' : undefined}>
+                      <Icon name={i.icon} />
+                      <span className="nav-label">{i.label}</span>
+                      <NavCount n={counts[i.to]} />
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -280,7 +290,7 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
 
 function Shell() {
   const { claims } = useAuth();
-  const { org } = useWorkspace();
+  const { org, moduleState } = useWorkspace();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuHidden, setMenuHidden] = useState(readHidden);
@@ -324,7 +334,7 @@ function Shell() {
     setRefreshing(true);
   };
 
-  const entries = visibleMenu(claims, org?.id ?? null);
+  const entries = visibleMenu(claims, org?.id ?? null, moduleState);
   const attention = useAttention();
   // The browser tab shows the total waiting: "(5) Dashboard · Stories".
   useEffect(() => {

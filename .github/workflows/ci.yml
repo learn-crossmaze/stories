@@ -55,6 +55,8 @@ jobs:
         run: npm run docs:check
       - name: The web's copy of the error reasons is up to date (apps/web/src/generated/errors.ts)
         run: npm run errors:check
+      - name: The web's copy of the module list is up to date (apps/web/src/generated/modules.ts)
+        run: npm run modules:check
       - run: npm --prefix functions run build
       - run: npm run test:functions
 

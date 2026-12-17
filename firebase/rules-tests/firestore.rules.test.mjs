@@ -98,6 +98,7 @@ beforeEach(async () => {
     await put(`orgs/${CORP}/transfers/t1`, { fromBranchId: 'cen', toBranchId: 'nth', status: 'IN_TRANSIT' });
     await put(`orgs/${CORP}/plans/plan1`, { name: 'Monthly', status: 'ACTIVE' });
     await put('config/numbering', { book: 'B{YY}-{SEQ:5}' });
+    await put(`orgs/${CORP}/config/modules`, { states: { deliveries: 'OFF' }, branches: { nth: { deliveries: 'ON' } } });
     await put(`orgs/${CORP}/branches/cen/private/razorpay`, { keySecret: 's', webhookSecret: 'w' });
     await put(`orgs/${CORP}/paymentRequests/plink_1`, { branchId: 'cen', status: 'OPEN' });
     await put(`orgs/${CORP}/paymentRequests/plink_2`, { branchId: 'nth', status: 'OPEN' });
@@ -199,6 +200,17 @@ describe('organization isolation', () => {
     await assertFails(setDoc(doc(as('root', claims({}, true)), 'config/numbering'), { book: 'X-{SEQ}' }));
     await assertFails(getDoc(doc(lib(), `orgs/${CORP}/employeeIds/EMP-0001`)));
     await assertFails(getDoc(doc(lib(), `orgs/${CORP}/counters/members`)));
+  });
+
+  it('module switches: everyone on the staff of the organization reads them; no other organization, and no app writes them', async () => {
+    const path = `orgs/${CORP}/config/modules`;
+    await assertSucceeds(getDoc(doc(lib(), path)));
+    await assertSucceeds(getDoc(doc(as('bob', claims({ [CORP]: { r: ['EMP'], b: ['nth'] } })), path)));
+    await assertSucceeds(getDoc(doc(as('root', claims({}, true)), path)));
+    await assertFails(getDoc(doc(as('fred', claims({ [FRAN]: { r: ['OWN'], b: ['*'] } })), path)));
+    await assertFails(getDoc(doc(as('nobody', claims()), path)));
+    await assertFails(setDoc(doc(as('root', claims({}, true)), path), { states: { deliveries: 'ON' } }));
+    await assertFails(setDoc(doc(as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } })), path), { states: {} }));
   });
 
   it('payment gateway secrets are unreadable; payment requests follow branch scope', async () => {
