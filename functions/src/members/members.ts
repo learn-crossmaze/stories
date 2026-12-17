@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { cancelAtGateway, markRequestsCancelled, readOpenRequests } from '../billing/requests.js';
 import { searchTokens } from '../catalogue/search.js';
-import { aadhaarInput, aadhaarKey } from '../core/aadhaar.js';
+import { aadhaarInput, aadhaarKey, legacyAadhaarKey } from '../core/aadhaar.js';
 import { recordAudit, recordAuditNow } from '../core/audit.js';
 import { command, query, requestIdSchema } from '../core/callable.js';
 import { errors } from '../core/errors.js';
@@ -83,25 +83,34 @@ async function checkPerson(
 export type MemberProfile = Omit<z.infer<z.ZodObject<typeof profile>>, 'aadhaar'> & { aadhaar?: string };
 
 const aadhaarRef = (orgId: string, memberId: string) => db.doc(`orgs/${orgId}/members/${memberId}/private/aadhaar`);
+const aadhaarIndexRef = (orgId: string, key: string) => db.doc(`orgs/${orgId}/aadhaarIndex/${key}`);
 
 /**
  * Reads for recording a member's Aadhaar number: one person, one membership
- * per organization (orgs/{o}/aadhaarIndex/{hash} — the number itself is not in
- * the index). Returns the writes, or null when the number is left as it is.
+ * per organization (orgs/{o}/aadhaarIndex/{keyed digest} — the number itself
+ * is not in the index, core/aadhaar.ts). Until the one-off migration has
+ * re-keyed the index, an entry may still sit under its old unkeyed id: both
+ * are looked up, and only keyed ids are written (the member's own old entry
+ * gives way to the keyed one). Returns the writes, or null when the number is
+ * left as it is.
  */
 async function planAadhaar(tx: Transaction, orgId: string, memberId: string, number: string | undefined, isNew: boolean) {
   if (!number) return null;
-  const indexRef = db.doc(`orgs/${orgId}/aadhaarIndex/${aadhaarKey(orgId, number)}`);
-  const [owner, old] = await Promise.all([tx.get(indexRef), isNew ? Promise.resolve(null) : tx.get(aadhaarRef(orgId, memberId))]);
-  if (owner.exists && owner.get('memberId') !== memberId) {
+  const keyedRef = aadhaarIndexRef(orgId, aadhaarKey(orgId, number));
+  const legacyRef = aadhaarIndexRef(orgId, legacyAadhaarKey(orgId, number));
+  const [keyed, legacy, old] = await Promise.all([tx.get(keyedRef), tx.get(legacyRef), isNew ? Promise.resolve(null) : tx.get(aadhaarRef(orgId, memberId))]);
+  if ([keyed, legacy].some((owner) => owner.exists && owner.get('memberId') !== memberId)) {
     throw errors.conflict('DUPLICATE_AADHAAR', 'Another member is already registered with this Aadhaar number.');
   }
   const previous = old?.exists ? (old.get('number') as string) : null;
   return (actorUid: string) => {
-    if (previous === number) return;
-    if (previous) tx.delete(db.doc(`orgs/${orgId}/aadhaarIndex/${aadhaarKey(orgId, previous)}`));
-    tx.set(indexRef, { memberId });
-    tx.set(aadhaarRef(orgId, memberId), { number, updatedAt: FieldValue.serverTimestamp(), updatedBy: actorUid });
+    if (previous !== number) {
+      // The old number is free again, under whichever id its entry has (deleting one that isn't there does nothing).
+      if (previous) for (const key of [aadhaarKey(orgId, previous), legacyAadhaarKey(orgId, previous)]) tx.delete(aadhaarIndexRef(orgId, key));
+      tx.set(aadhaarRef(orgId, memberId), { number, updatedAt: FieldValue.serverTimestamp(), updatedBy: actorUid });
+    }
+    if (legacy.exists) tx.delete(legacyRef);
+    if (!keyed.exists) tx.set(keyedRef, { memberId });
   };
 }
 

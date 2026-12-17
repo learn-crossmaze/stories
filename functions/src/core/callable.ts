@@ -10,6 +10,7 @@ import { db, ENFORCE_APP_CHECK, REGION } from './firebase.js';
 import { type Limit, type RouteLimit, routeLimits, take } from './limits.js';
 import { Actor, type UserProfile } from './rbac.js';
 import { id } from './schemas.js';
+import { keyedDigest } from './secrets.js';
 
 const IDEMPOTENCY_TTL_DAYS = 30;
 
@@ -202,8 +203,18 @@ function stableJson(v: unknown): string {
   return JSON.stringify(v) ?? 'null';
 }
 
-/** What a command's idempotency record keeps of its (validated) input: enough to tell a replay from a reused requestId. */
-export const inputHash = (input: unknown) => createHash('sha256').update(stableJson(input)).digest('hex');
+/**
+ * What a command's idempotency record keeps of its (validated) input: enough to tell a replay from a reused requestId.
+ * A keyed digest (core/secrets.ts): inputs carry Aadhaar and bank account numbers and pasted API keys, and a plain
+ * hash of them, kept 30 days, could be tested against guesses by anyone who reads the record.
+ */
+export const inputHash = (input: unknown) => keyedDigest(stableJson(input), 'idempotency');
+
+/**
+ * The plain SHA-256 records kept before the digest was keyed. A replay matching it is still accepted, so requests in
+ * flight across that deploy don't fail; remove this once those records have expired (IDEMPOTENCY_TTL_DAYS after it).
+ */
+export const legacyInputHash = (input: unknown) => createHash('sha256').update(stableJson(input)).digest('hex');
 
 const orgOf = (data: unknown) => (data && typeof data === 'object' ? (data as { orgId?: unknown }).orgId : undefined);
 const describe = (e: unknown) => (e instanceof Error ? { message: e.message, stack: e.stack } : { message: String(e) });
@@ -325,7 +336,8 @@ export function command<S extends z.ZodObject, R, P = unknown>(
       const loading = loadActor(req).catch(early);
       loading.catch(() => {});
       const idemRef = db.doc(`idempotency/${name}:${uid}:${requestId}`);
-      const hash = inputHash(options.replayKey ? options.replayKey(input) : input);
+      const replayKey = options.replayKey ? options.replayKey(input) : input;
+      const hash = inputHash(replayKey);
       const orgId = orgIdOf(input);
       const memRef = orgId ? membershipRef(uid, orgId) : null;
       // The try is counted (in a transaction of its own, so a refusal by the handler can't undo it) alongside the
@@ -367,9 +379,10 @@ export function command<S extends z.ZodObject, R, P = unknown>(
             actor = loaded;
             ctx ??= { actor, input, requestId };
             if (prior.exists) {
-              // A replay is the same request again. Records from before inputHash existed have none, and replay as before.
+              // A replay is the same request again. Records from before inputHash existed have none, and replay as before;
+              // records from before it was keyed carry the plain hash (legacyInputHash).
               const stored = prior.get('inputHash') as string | undefined;
-              if (stored && stored !== hash) {
+              if (stored && stored !== hash && stored !== legacyInputHash(replayKey)) {
                 throw new AppError('invalid-argument', 'REQUEST_ID_REUSED', 'This request was already sent with different details. Close this window and start again.');
               }
               // Answered even when the limit is used up: the change was made when it still had room.

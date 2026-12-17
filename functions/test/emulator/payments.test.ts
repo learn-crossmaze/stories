@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as branches from '../../src/organization/branches.js';
 import { db } from '../../src/core/firebase.js';
+import { isSealed, readSecret } from '../../src/core/secrets.js';
 import * as deposits from '../../src/billing/deposits.js';
 import { expireDueSubscriptions } from '../../src/billing/sweep.js';
 import * as me from '../../src/members/me.js';
@@ -90,8 +91,11 @@ describe('Razorpay settings per branch', () => {
     expect(JSON.stringify(branch)).not.toContain('sekret');
     // Blank secrets keep the saved ones.
     await gateway({ keySecret: '', webhookSecret: '', notifySms: false });
-    const secret = (await db.doc(`orgs/${org}/branches/${central}/private/razorpay`).get()).data();
-    expect(secret).toMatchObject({ keySecret: 'sekret-123', webhookSecret: 'whsec-456' });
+    // Stored sealed (core/secrets.ts): the document holds neither value, which open again only through the key.
+    const secret = await db.doc(`orgs/${org}/branches/${central}/private/razorpay`).get();
+    expect([isSealed(secret.get('keySecret')), isSealed(secret.get('webhookSecret'))]).toEqual([true, true]);
+    expect(JSON.stringify(secret.data())).not.toMatch(/sekret|whsec/);
+    expect({ keySecret: readSecret(secret, 'keySecret'), webhookSecret: readSecret(secret, 'webhookSecret') }).toEqual({ keySecret: 'sekret-123', webhookSecret: 'whsec-456' });
     // A new key ID needs its own secret.
     expect(await failure(gateway({ keyId: 'rzp_live_ZZZZZZZZ1234', keySecret: '' }))).toBe('INVALID_INPUT');
     expect(await failure(gateway({ keyId: 'not-a-key' }))).toBe('INVALID_INPUT');

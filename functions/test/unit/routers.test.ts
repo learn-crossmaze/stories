@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { actionInfo } from '../../src/core/callable.js';
 import { ENFORCE_APP_CHECK, REGION } from '../../src/core/firebase.js';
 import { router } from '../../src/core/router.js';
+import { SEALING_KEY } from '../../src/core/secrets.js';
 import { hasVerifiedEmail } from '../../src/members/limits.js';
 import { API_ROUTES, merge, ROUTES } from '../../src/routes.js';
 
@@ -140,10 +141,11 @@ describe('router()', () => {
     }
   });
 
-  it('takes extra options such as memory, but cannot be moved to another region or have App Check switched off', () => {
-    const fn = router({}, { region: 'us-central1', enforceAppCheck: !ENFORCE_APP_CHECK, memory: '512MiB' });
-    expect(onCallOptions.at(-1)).toEqual({ memory: '512MiB', region: REGION, enforceAppCheck: ENFORCE_APP_CHECK });
+  it('takes extra options such as memory, but cannot be moved to another region, have App Check switched off or lose the sealing key', () => {
+    const fn = router({}, { region: 'us-central1', enforceAppCheck: !ENFORCE_APP_CHECK, memory: '512MiB', secrets: [] });
+    expect(onCallOptions.at(-1)).toEqual({ memory: '512MiB', region: REGION, enforceAppCheck: ENFORCE_APP_CHECK, secrets: [SEALING_KEY] });
     expect(fn.__endpoint.region).toEqual([REGION]);
     expect(fn.__endpoint.availableMemoryMb).toBe(512);
+    expect(fn.__endpoint.secretEnvironmentVariables).toEqual([{ key: SEALING_KEY.name }]);
   });
 });

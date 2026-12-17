@@ -91,7 +91,10 @@ changes money, stock or membership state runs in **Cloud Functions inside Firest
 - `recordAudit(tx, ctx, orgId, {action, entityType, entityId, branchId?, memberId?, before?, after?, reason?})` →
   `orgs/{o}/auditLogs` (or platform log).
 - Uniqueness via index docs in the same transaction: `isbnIndex/{isbn}`, `orgs/{o}/barcodes/{code}`,
-  `orgs/{o}/phoneIndex/{phone}`, `orgs/{o}/employeeIds/{id}`, `orgs/{o}/aadhaarIndex/{sha256}` (members and employees: no duplicate Aadhaar).
+  `orgs/{o}/phoneIndex/{phone}`, `orgs/{o}/employeeIds/{id}`, `orgs/{o}/aadhaarIndex/{keyed digest}` (members and employees: no duplicate Aadhaar; an HMAC with the sealing key, never a plain hash).
+- Integration secrets (`branches/{b}/private/*`) are stored sealed: AES-256-GCM with a key in Secret Manager
+  (`STORIES_SEALING_KEY`), bound to their document and field (`core/secrets.ts`); idempotency records keep a keyed
+  digest of the input.
 
 ### 0.4 Roles and permissions (`firebase/rules-src/permissions.json`)
 

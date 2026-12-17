@@ -9,6 +9,7 @@ import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { id } from '../core/schemas.js';
+import { readSecret, sealSecret } from '../core/secrets.js';
 import { EVENT_KEYS, EVENTS, eventFor, metaBody, placeholders, tooFewWords } from './events.js';
 import {
   graph,
@@ -75,7 +76,8 @@ export const overview = query('whatsapp-overview', z.strictObject(branchInput), 
   const language = settings?.language ?? 'en';
   return {
     settings,
-    webhook: settings ? { path: webhookPath(input.orgId, input.branchId), verifyToken: (secret.get('verifyToken') as string | undefined) ?? null } : null,
+    // The verify token is shown so it can be pasted into Meta: it is what Meta echoes back, and grants nothing.
+    webhook: settings ? { path: webhookPath(input.orgId, input.branchId), verifyToken: readSecret(secret, 'verifyToken') } : null,
     events: EVENTS.map((e) => {
       const snap = templates.docs.find((d) => d.id === e.key) ?? null;
       // "Added": the branch has set this notification up (it shows in its list).
@@ -110,7 +112,8 @@ export const saveConnection = command(
   }),
   async ({ actor, input, requestId, prepared }, tx) => {
     const branch = await requireBranch(actor, input.orgId, input.branchId, tx);
-    const secret = await tx.get(privateRef(input.orgId, input.branchId));
+    const secretRef = privateRef(input.orgId, input.branchId);
+    const secret = await tx.get(secretRef);
     const { accessToken, appSecret, number } = prepared as VerifiedConnection;
     const switchboard = await planSwitchboard(tx, input.orgId, input.branchId, { enabled: input.enabled });
     const before = (branch.get('whatsapp') as WhatsAppSettings | undefined) ?? null;
@@ -126,11 +129,12 @@ export const saveConnection = command(
       updatedBy: actor.uid,
     };
     tx.update(branch.ref, { whatsapp: settings, updatedAt: FieldValue.serverTimestamp() });
-    tx.set(privateRef(input.orgId, input.branchId), {
-      accessToken,
-      appSecret: appSecret || null,
+    // Sealed on every save, so values kept from before sealing (plaintext) are sealed now too.
+    tx.set(secretRef, {
+      accessToken: sealSecret(accessToken, secretRef, 'accessToken'),
+      appSecret: appSecret ? sealSecret(appSecret, secretRef, 'appSecret') : null,
       // The token Meta echoes when it checks the webhook URL (shown on the page; not a secret that grants access).
-      verifyToken: (secret.get('verifyToken') as string | undefined) ?? randomBytes(16).toString('hex'),
+      verifyToken: sealSecret(readSecret(secret, 'verifyToken') ?? randomBytes(16).toString('hex'), secretRef, 'verifyToken'),
       updatedAt: FieldValue.serverTimestamp(),
     });
     switchboard();
@@ -150,9 +154,9 @@ export const saveConnection = command(
     prepare: async ({ actor, input }) => {
       await requireBranch(actor, input.orgId, input.branchId);
       const secret = await privateRef(input.orgId, input.branchId).get();
-      const accessToken = input.accessToken || ((secret.get('accessToken') as string | undefined) ?? '');
+      const accessToken = input.accessToken || (readSecret(secret, 'accessToken') ?? '');
       if (!accessToken) throw errors.invalid('Paste the permanent access token (System User token) from Meta Business Settings.');
-      const appSecret = input.appSecret || ((secret.get('appSecret') as string | undefined) ?? '');
+      const appSecret = input.appSecret || (readSecret(secret, 'appSecret') ?? '');
       // The webhook refuses every delivery update without it.
       if (!appSecret) throw errors.invalid('Paste the app secret (your Meta app → App settings → Basic → App secret).');
       try {

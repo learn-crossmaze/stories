@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { address } from '../core/schemas.js';
+import { readSecret } from '../core/secrets.js';
 import { COURIER_KEYS, type Connection, type CourierKey, courierFor } from './couriers.js';
 
 // Home delivery (docs/DELIVERY.md). A delivery is one visit to a member:
@@ -37,7 +38,7 @@ export type DeliveryAddress = z.infer<typeof deliveryAddress>;
 const slot = z.string().trim().min(3).max(40);
 export const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a date (YYYY-MM-DD)');
 
-/** Public settings on the branch document (`delivery`); secrets are in private/delivery. */
+/** Public settings on the branch document (`delivery`); secrets are in private/delivery, sealed (core/secrets.ts). */
 export interface DeliverySettings {
   enabled: boolean;
   /** Charged per visit to the member, in paise (0 = free). */
@@ -92,14 +93,17 @@ export const settingsSchema = {
 export const privateRef = (orgId: string, branchId: string) => db.doc(`orgs/${orgId}/branches/${branchId}/private/delivery`);
 export const deliveriesCol = (orgId: string) => db.collection(`orgs/${orgId}/deliveries`);
 export const newWebhookToken = () => randomBytes(18).toString('hex');
+/** Where a courier's API key is kept in private/delivery (also what its sealed value is bound to). */
+export const courierKeyField = (key: string) => `couriers.${key}.apiKey`;
 
 /** A courier's API connection for a branch (reads only). */
 export async function courierConnection(orgId: string, branchId: string, key: string, tx?: Pick<Transaction, 'get'>): Promise<Connection> {
   const ref = db.doc(`orgs/${orgId}/branches/${branchId}`);
   const [branch, secret] = await Promise.all([tx ? tx.get(ref) : ref.get(), tx ? tx.get(privateRef(orgId, branchId)) : privateRef(orgId, branchId).get()]);
   const c = settingsOf(branch).couriers[key as CourierKey];
-  const apiKey = secret.get(`couriers.${key}.apiKey`) as string | undefined;
-  if (!courierFor(key) || !c?.enabled || !apiKey) {
+  // The key is opened only for a courier that is switched on.
+  const apiKey = courierFor(key) && c?.enabled ? readSecret(secret, courierKeyField(key)) : null;
+  if (!c || !apiKey) {
     throw errors.conflict('COURIER_OFF', `${courierFor(key)?.label ?? key} is not set up for this branch. Add its API key under Settings → Delivery.`);
   }
   return { apiKey, environment: c.environment };

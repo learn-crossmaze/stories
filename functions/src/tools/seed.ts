@@ -14,6 +14,20 @@ process.env.FIREBASE_STORAGE_EMULATOR_HOST = process.env.FIREBASE_STORAGE_EMULAT
 if (![process.env.FIRESTORE_EMULATOR_HOST, process.env.FIREBASE_AUTH_EMULATOR_HOST, process.env.FIREBASE_STORAGE_EMULATOR_HOST].every((h) => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(h ?? ''))) {
   throw new Error('Refusing to seed: emulator hosts must be local.');
 }
+// The commands below seal secrets and key their records with the emulators' own sealing key, which `npm run
+// emulators` keeps in functions/.secret.local (tools/emulator-key.mjs): the emulated functions must open what is seeded.
+{
+  const { readFileSync } = await import('node:fs');
+  let local = '';
+  try {
+    local = readFileSync(new URL('../../.secret.local', import.meta.url), 'utf8');
+  } catch {
+    // No file yet: reported below.
+  }
+  const key = /^STORIES_SEALING_KEY=(.+)$/m.exec(local)?.[1]?.trim();
+  if (!key) throw new Error('No emulator sealing key in functions/.secret.local: start the emulators with `npm run emulators`, then seed.');
+  process.env.STORIES_SEALING_KEY = key;
+}
 
 const { FieldValue } = await import('firebase-admin/firestore');
 const { auth, db } = await import('../core/firebase.js');

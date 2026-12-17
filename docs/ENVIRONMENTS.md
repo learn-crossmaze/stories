@@ -15,6 +15,7 @@ Two services, nothing in between:
 ```bash
 npm ci && npm --prefix functions ci
 npm run emulators      # builds functions; Auth :9099, Firestore :8080, Functions :5001, Storage :9199, UI :4000 (Java 21)
+                       # (the first time, also gives the emulators their own sealing key in functions/.secret.local)
 npm run seed           # demo data: orgs, branches, 10 personas (password stories-demo), 36 books, 84 copies, plans, members — emulator only
 npm run dev            # app on http://localhost:8081 against the emulators
 ```
@@ -78,6 +79,11 @@ In GitHub → Settings → Branches, make `main` the default branch and protect 
   bundle, so nothing secret may go there. They are committed.
 - The only secret is the deploy key GitHub stores for you in step 3. Never commit service-account keys, App Check
   debug tokens, payment keys or SMTP credentials.
+- The sealing key (`STORIES_SEALING_KEY`, which seals the secrets branches save and keys the Aadhaar index) lives in
+  Secret Manager only (docs/DEPLOYMENT.md §0). The emulators use a random key of their own in the git-ignored
+  `functions/.secret.local` (`tools/emulator-key.mjs`; the seed script reads it too), and the tests make a fresh one
+  each run (`functions/vitest.config.ts`). Deleting `functions/.secret.local` makes a new key: secrets already saved
+  in the emulators' data then no longer open (save them again, or start from fresh data).
 - Restrict the web API key in Google Cloud Console → APIs & Services → Credentials to the Firebase APIs and your
   site's domains.
 

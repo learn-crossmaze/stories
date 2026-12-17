@@ -6,6 +6,7 @@ import type { Request } from 'firebase-functions/v2/https';
 import { safeEqual } from '../core/crypto.js';
 import { AppError } from '../core/errors.js';
 import { db, REGION } from '../core/firebase.js';
+import { SEALING_KEY } from '../core/secrets.js';
 import { sweep } from '../core/sweep.js';
 import { eventFor, placeholders } from './events.js';
 import { loadConnection, MetaError, outboxCol, queueWhatsApp, sendTemplate, switchboardRef, templateOf, templateRef, verifyMetaSignature, waNumber } from './whatsapp.js';
@@ -162,8 +163,8 @@ export async function reapOutbox(now = Date.now()) {
   return { resent: queued.changed, closed: stuck.changed };
 }
 
-/** Sends each message as soon as it is queued (functions/src/index.ts deploys it). */
-export const sendQueued = onDocumentCreated({ document: 'orgs/{orgId}/whatsappOutbox/{id}', region: REGION, retry: false }, async (e) => {
+/** Sends each message as soon as it is queued (functions/src/index.ts deploys it); opens the branch's sealed token. */
+export const sendQueued = onDocumentCreated({ document: 'orgs/{orgId}/whatsappOutbox/{id}', region: REGION, retry: false, secrets: [SEALING_KEY] }, async (e) => {
   await deliver(e.params.orgId, e.params.id);
 });
 

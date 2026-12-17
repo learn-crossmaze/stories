@@ -255,7 +255,9 @@ links them.
   - Branch document `whatsapp`: `enabled`, `phoneNumberId`, `wabaId`, `displayPhone`, `verifiedName`,
     `hasAppSecret`, `language`.
   - Secrets in `orgs/{o}/branches/{b}/private/whatsapp`: `accessToken`, `appSecret`, `verifyToken`. No client can
-    read them; Security Rules deny it.
+    read them; Security Rules deny it. They are stored sealed with the sealing key (`functions/src/core/secrets.ts`,
+    docs/DEPLOYMENT.md §0); ones saved before sealing are read as they are and sealed on the next save. The page
+    shows the verify token (to paste into Meta; it grants nothing), never the token or the app secret.
   - Templates in `orgs/{o}/branches/{b}/whatsappTemplates/{event}`.
 - **Switchboard:** `orgs/{o}/config/whatsapp.branches.{branchId}` lists the events each branch sends. Code that
   queues messages checks it through a one-minute in-memory cache, so organizations without WhatsApp write nothing.

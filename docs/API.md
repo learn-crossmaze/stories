@@ -28,9 +28,12 @@ actions are rejected (`not-found`, "Unknown action.").
 
 - **`requestId`** (UUID, required on commands): the web client generates one per user action (`data/api.ts`
   `command()`); a retry with the same id returns the stored result instead of repeating the change. Records expire
-  via Firestore TTL on `expireAt` (30 days). The record keeps a SHA-256 of the validated input (`inputHash`, keys
-  sorted): the same id sent with different input is refused (`invalid-argument` / `REQUEST_ID_REUSED`) instead of
-  answered with the first result. Records written before `inputHash` existed replay as before. A command can narrow what counts
+  via Firestore TTL on `expireAt` (30 days). The record keeps a keyed digest of the validated input (`inputHash`, an
+  HMAC-SHA-256 with keys sorted, `core/secrets.ts`; inputs carry Aadhaar and bank account numbers and pasted API keys,
+  so a plain hash could be tested against guesses): the same id sent with different input is refused
+  (`invalid-argument` / `REQUEST_ID_REUSED`) instead of answered with the first result. Records written before
+  `inputHash` existed replay as before; records from before it was keyed hold a plain SHA-256, which a replay still
+  matches until they expire. A command can narrow what counts
   (`replayKey`): `subscriptions-create` hashes only the sale (organization, member, plan, duration, paid or not), as the
   sale dialog keeps one requestId while the payment method or reference is corrected.
 - **`after` must be idempotent.** Until it succeeds the stored record stays `afterPending`; the caller gets

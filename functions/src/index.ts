@@ -13,6 +13,7 @@ import { onRequest } from 'firebase-functions/v2/https';
 import { expireSubscriptions, handleRazorpayWebhook } from './billing/index.js';
 import { expireHolds } from './circulation/index.js';
 import { REGION } from './core/firebase.js';
+import { SEALING_KEY } from './core/secrets.js';
 import { handleDeliveryWebhook } from './delivery/index.js';
 import { router } from './core/router.js';
 import { accrueLeave, expireDocuments } from './hr/index.js';
@@ -28,8 +29,9 @@ setGlobalOptions({ region: REGION, maxInstances: 5 });
 // The public website and the webhooks take traffic nobody here controls (crawlers, a campaign, a burst of
 // retries), so their caps keep a spike's cost and share of that quota small and leave room for `api`, which
 // staff need. Webhooks are light and retried by their senders when refused; the site functions sit behind
-// the CDN and serve a cached snapshot, so a few instances absorb a lot.
-const WEBHOOK = { region: REGION, maxInstances: 3 };
+// the CDN and serve a cached snapshot, so a few instances absorb a lot. Each webhook checks the call with the
+// branch's sealed secret, so it is bound to the sealing key (core/secrets.ts); the site functions read no secret.
+const WEBHOOK = { region: REGION, maxInstances: 3, secrets: [SEALING_KEY] };
 const SITE = { region: REGION, maxInstances: 5 };
 
 /** Every action of every domain. 512MiB because one instance now holds all of them (the default 256MiB is tight). */

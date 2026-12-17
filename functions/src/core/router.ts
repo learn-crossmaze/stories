@@ -2,6 +2,7 @@ import { type CallableFunction, type CallableOptions, type CallableRequest, Http
 
 import { errors } from './errors.js';
 import { db, ENFORCE_APP_CHECK, REGION } from './firebase.js';
+import { SEALING_KEY } from './secrets.js';
 
 /** How long a browser may reuse the answer to the CORS preflight (seconds). 2 hours is Chrome's cap; without the header it is 5 seconds. */
 const PREFLIGHT_MAX_AGE_S = '7200';
@@ -26,11 +27,13 @@ const PREFLIGHT_MAX_AGE_S = '7200';
  *   call is one HTTP round trip instead of two.
  *
  * `opts` adds deploy options (e.g. memory); it cannot change the region or
- * switch App Check off.
+ * switch App Check off. Every router is bound to the sealing key
+ * (core/secrets.ts): every command keys its idempotency record with it, and
+ * actions open the branch's stored secrets.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function router(routes: Record<string, CallableFunction<any, any>>, opts: Partial<CallableOptions> = {}) {
-  const fn = onCall({ ...opts, region: REGION, enforceAppCheck: ENFORCE_APP_CHECK }, async (req: CallableRequest) => {
+  const fn = onCall({ ...opts, region: REGION, enforceAppCheck: ENFORCE_APP_CHECK, secrets: [...(opts.secrets ?? []), SEALING_KEY] }, async (req: CallableRequest) => {
     const { action, ...data } = (req.data ?? {}) as { action?: unknown };
     if (action === 'ping') {
       if (!req.auth) throw errors.unauthenticated();

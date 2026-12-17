@@ -3,13 +3,14 @@ import { FieldValue, Timestamp, type Transaction, type WriteBatch } from 'fireba
 import { hmacHexMatches } from '../core/crypto.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { readSecret } from '../core/secrets.js';
 import { defaultTemplateName, eventFor } from './events.js';
 
 /**
  * WhatsApp Cloud API (Meta), set up per branch (docs/WHATSAPP.md). Public
  * settings live on the branch document (`whatsapp`); the access token, app
  * secret and webhook verify token live in orgs/{o}/branches/{b}/private/whatsapp,
- * which no client can read. Messages go through orgs/{o}/whatsappOutbox
+ * which no client can read, sealed (core/secrets.ts). Messages go through orgs/{o}/whatsappOutbox
  * (queued in the same transaction as what they report, sent by a trigger).
  */
 export const GRAPH = 'https://graph.facebook.com/v23.0';
@@ -66,16 +67,17 @@ export async function loadConnection(orgId: string, branchId: string, opts: { re
   const [branch, secret] = await Promise.all([db.doc(`orgs/${orgId}/branches/${branchId}`).get(), privateRef(orgId, branchId).get()]);
   if (!branch.exists) throw errors.notFound('Branch');
   const settings = branch.get('whatsapp') as WhatsAppSettings | undefined;
-  if (!settings?.phoneNumberId || !secret.exists) {
+  const accessToken = settings?.phoneNumberId ? readSecret(secret, 'accessToken') : null;
+  if (!settings || !accessToken) {
     throw errors.conflict('WHATSAPP_NOT_CONFIGURED', 'WhatsApp is not set up for this branch. Add it under Settings → WhatsApp.');
   }
   if (opts.requireEnabled !== false && !settings.enabled) throw errors.conflict('WHATSAPP_DISABLED', 'WhatsApp messages are switched off for this branch.');
   return {
     settings,
     branch,
-    accessToken: secret.get('accessToken') as string,
-    appSecret: (secret.get('appSecret') as string | null) ?? null,
-    verifyToken: secret.get('verifyToken') as string,
+    accessToken,
+    appSecret: readSecret(secret, 'appSecret'),
+    verifyToken: readSecret(secret, 'verifyToken') ?? '',
   };
 }
 export type Connection = Awaited<ReturnType<typeof loadConnection>>;

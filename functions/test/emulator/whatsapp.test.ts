@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as branches from '../../src/organization/branches.js';
 import { db } from '../../src/core/firebase.js';
+import { isSealed, readSecret } from '../../src/core/secrets.js';
 import * as members from '../../src/members/members.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
@@ -79,12 +80,15 @@ describe('WhatsApp settings', () => {
     const branch = (await db.doc(`orgs/${org}/branches/${central}`).get()).data()!;
     expect(branch.whatsapp).toMatchObject({ enabled: true, phoneNumberId: CONN.phoneNumberId, displayPhone: '+91 98765 00000', verifiedName: 'Stories Central', hasAppSecret: true });
     expect(JSON.stringify(branch)).not.toContain(CONN.accessToken);
-    const secret = (await db.doc(`orgs/${org}/branches/${central}/private/whatsapp`).get()).data()!;
-    expect(secret).toMatchObject({ accessToken: CONN.accessToken, appSecret: CONN.appSecret });
-    expect(secret.verifyToken).toMatch(/^[0-9a-f]{32}$/);
+    // Stored sealed (core/secrets.ts): the document holds none of the values, which open again only through the key.
+    const secret = await db.doc(`orgs/${org}/branches/${central}/private/whatsapp`).get();
+    for (const f of ['accessToken', 'appSecret', 'verifyToken']) expect(isSealed(secret.get(f)), f).toBe(true);
+    expect(JSON.stringify(secret.data())).not.toMatch(new RegExp(`${CONN.accessToken}|${CONN.appSecret}`));
+    expect({ accessToken: readSecret(secret, 'accessToken'), appSecret: readSecret(secret, 'appSecret') }).toEqual({ accessToken: CONN.accessToken, appSecret: CONN.appSecret });
+    expect(readSecret(secret, 'verifyToken')).toMatch(/^[0-9a-f]{32}$/);
     // Leaving the token blank keeps it; a wrong token is reported in plain words.
     await connect({ accessToken: '' });
-    expect((await db.doc(`orgs/${org}/branches/${central}/private/whatsapp`).get()).get('accessToken')).toBe(CONN.accessToken);
+    expect(readSecret(await db.doc(`orgs/${org}/branches/${central}/private/whatsapp`).get(), 'accessToken')).toBe(CONN.accessToken);
     vi.restoreAllMocks();
     fakeMeta({ [`GET /${CONN.phoneNumberId}`]: () => ({ status: 401, json: { error: { code: 190, message: 'Invalid OAuth access token' } } }) });
     expect(await failure(connect({ accessToken: 'bad' }))).toBe('WHATSAPP_ERROR');
@@ -229,7 +233,9 @@ describe('sending', () => {
   it("answers Meta's webhook check with the branch's verify token", async () => {
     fakeMeta();
     await connect();
-    const token = (await db.doc(`orgs/${org}/branches/${central}/private/whatsapp`).get()).get('verifyToken');
+    const token = readSecret(await db.doc(`orgs/${org}/branches/${central}/private/whatsapp`).get(), 'verifyToken')!;
+    // The page shows it (to paste into Meta), opened.
+    expect((await call<{ webhook: { verifyToken: string } }>(settings.overview, bm, { orgId: org, branchId: central }, null)).webhook.verifyToken).toBe(token);
     expect(await webhook('GET', null, { 'hub.mode': 'subscribe', 'hub.verify_token': token, 'hub.challenge': '42' })).toEqual({ status: 200, body: '42' });
     expect((await webhook('GET', null, { 'hub.mode': 'subscribe', 'hub.verify_token': 'nope', 'hub.challenge': '42' })).status).toBe(403);
   });
@@ -299,12 +305,12 @@ describe('sending', () => {
     await connect();
     await connect({ appSecret: '' }); // blank keeps the saved one
     const privateDoc = db.doc(`orgs/${org}/branches/${central}/private/whatsapp`);
-    expect((await privateDoc.get()).get('appSecret')).toBe(CONN.appSecret);
+    expect(readSecret(await privateDoc.get(), 'appSecret')).toBe(CONN.appSecret);
     // A branch saved before the secret was required: POSTs are refused, Meta's GET check still works.
     await privateDoc.update({ appSecret: null });
     const stop = { entry: [{ changes: [{ value: { messages: [{ from: '919876543210', text: { body: 'STOP' } }] } }] }] };
     expect((await webhook('POST', stop)).status).toBe(401);
-    const token = (await privateDoc.get()).get('verifyToken');
+    const token = readSecret(await privateDoc.get(), 'verifyToken')!;
     expect((await webhook('GET', null, { 'hub.mode': 'subscribe', 'hub.verify_token': token, 'hub.challenge': '7' })).status).toBe(200);
     expect((await webhook('POST', stop, { b: '../x' })).status).toBe(400);
   });

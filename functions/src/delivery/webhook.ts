@@ -2,6 +2,7 @@ import { logger } from 'firebase-functions';
 import type { Request } from 'firebase-functions/v2/https';
 
 import { safeEqual } from '../core/crypto.js';
+import { readSecret } from '../core/secrets.js';
 import { applyTracking, syncOne } from './courierBooking.js';
 import { courierFor, porterStatus } from './couriers.js';
 import { type Delivery, deliveriesCol, privateRef } from './model.js';
@@ -26,8 +27,7 @@ export async function handleDeliveryWebhook(req: Request, res: { status: (n: num
   const token = String(req.query.t ?? '');
   if (!orgId || !branchId || !token) return res.status(400).send('missing branch');
   const secret = await privateRef(orgId, branchId).get();
-  const expected = secret.get('webhookToken') as string | undefined;
-  if (!expected || !safeEqual(token, expected)) return res.status(401).send('bad token');
+  if (!safeEqual(token, readSecret(secret, 'webhookToken'))) return res.status(401).send('bad token');
 
   let body: Record<string, unknown>;
   try {

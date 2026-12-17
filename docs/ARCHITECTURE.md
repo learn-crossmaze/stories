@@ -403,7 +403,11 @@ so it undoes nothing the handler already did (see Fail closed below).
   role-changing commands after commit; users stay `claimsStale` until the token is updated, and the maintenance job
   finishes any sync that failed.
 - **Secrets:** per-branch payment, WhatsApp and courier keys live in `branches/{b}/private/*` documents that Security
-  Rules deny to every client; function settings: non-secret ones (`BOOTSTRAP_SUPER_ADMIN_EMAIL`) in the committed `functions/.env`
+  Rules deny to every client, sealed (AES-256-GCM, `functions/src/core/secrets.ts`) with a key held in Secret Manager
+  (`STORIES_SEALING_KEY`, docs/DEPLOYMENT.md §0), each bound to its document and field, so the database console, an
+  export or a backup shows none of them; screens only ever learn that one is set. The same key, through a separate
+  subkey, makes the keyed digests (HMAC-SHA-256) of values that are compared but never read back: the Aadhaar
+  duplicate index and the commands' idempotency records. Function settings: non-secret ones (`BOOTSTRAP_SUPER_ADMIN_EMAIL`) in the committed `functions/.env`
   (`functions/.env.local` for the emulator); private ones (`GOOGLE_BOOKS_API_KEY`, `ENFORCE_APP_CHECK`) in the
   git-ignored `functions/.env.stories-for-all` (the optional `FUNCTIONS_ENV` secret for CI deploys).
 - **Testing:** unit tests on pure domain functions (state machines, payroll math, recurrence) with Vitest;

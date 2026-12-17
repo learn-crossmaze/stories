@@ -3,13 +3,15 @@ import type { DocumentSnapshot, Transaction } from 'firebase-admin/firestore';
 import { hmacHexMatches } from '../core/crypto.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { readSecret } from '../core/secrets.js';
 
 /**
  * Razorpay, configured per branch (each branch may use its own Razorpay
  * account). Public settings live on the branch document (`payments.razorpay`);
  * the key secret and webhook secret live in
  * orgs/{o}/branches/{b}/private/razorpay, which no client can read (Security
- * Rules deny it) — only these functions use them.
+ * Rules deny it) — only these functions use them. They are stored sealed
+ * (core/secrets.ts).
  */
 export const API = 'https://api.razorpay.com/v1';
 const TIMEOUT_MS = 10_000;
@@ -46,7 +48,11 @@ export async function loadCredentials(tx: Transaction | null, orgId: string, bra
   if (opts.requireEnabled !== false && !settings.enabled) {
     throw errors.conflict('GATEWAY_DISABLED', 'Online payments are switched off for this branch.');
   }
-  return { keyId: settings.keyId, keySecret: secret.get('keySecret') as string, webhookSecret: (secret.get('webhookSecret') as string | null) ?? null, settings, branch } as Credentials & {
+  const keySecret = readSecret(secret, 'keySecret');
+  if (!keySecret) {
+    throw errors.conflict('GATEWAY_NOT_CONFIGURED', 'Online payments are not set up for this branch. An administrator can add Razorpay under Branches → Payments.');
+  }
+  return { keyId: settings.keyId, keySecret, webhookSecret: readSecret(secret, 'webhookSecret'), settings, branch } as Credentials & {
     branch: DocumentSnapshot;
   };
 }

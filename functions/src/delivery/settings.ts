@@ -7,8 +7,9 @@ import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { holds, type Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
+import { readSecret, sealSecret } from '../core/secrets.js';
 import { COURIER_KEYS, COURIERS, type CourierKey } from './couriers.js';
-import { DEFAULT_SETTINGS, type DeliverySettings, newWebhookToken, privateRef, settingsOf, settingsSchema } from './model.js';
+import { courierKeyField, DEFAULT_SETTINGS, type DeliverySettings, newWebhookToken, privateRef, settingsOf, settingsSchema } from './model.js';
 
 // Settings → Delivery, per branch (docs/DELIVERY.md §1): fee, PIN codes, time
 // slots, the branch's map location, and the ways it delivers — its own staff,
@@ -42,7 +43,7 @@ export const settings = query('deliveries-settings', z.strictObject({ orgId: id,
       delivery: holds(m.data() as Membership, 'delivery.execute'),
     }))
     .sort((a, b) => Number(b.delivery) - Number(a.delivery) || a.name.localeCompare(b.name));
-  const token = secret.get('webhookToken') as string | undefined;
+  const token = configure ? readSecret(secret, 'webhookToken') : null;
   return {
     settings: settingsOf(branch),
     couriers: COURIER_KEYS.map((k) => ({ key: k, label: COURIERS[k].label, kinds: COURIERS[k].kinds })),
@@ -58,7 +59,8 @@ export const saveSettings = command(
   async ({ actor, input, requestId }, tx) => {
     await actor.require('delivery.configure', input.orgId, input.branchId, tx);
     const ref = db.doc(`orgs/${input.orgId}/branches/${input.branchId}`);
-    const [branch, secret] = await Promise.all([tx.get(ref), tx.get(privateRef(input.orgId, input.branchId))]);
+    const secretRef = privateRef(input.orgId, input.branchId);
+    const [branch, secret] = await Promise.all([tx.get(ref), tx.get(secretRef)]);
     if (!branch.exists || branch.get('status') !== 'ACTIVE') throw errors.notFound('Branch');
     const before = settingsOf(branch);
 
@@ -66,12 +68,13 @@ export const saveSettings = command(
     const keys: Record<string, { apiKey: string }> = {};
     for (const k of COURIER_KEYS) {
       const c = input.couriers[k];
-      const apiKey = c?.apiKey || ((secret.get(`couriers.${k}.apiKey`) as string | undefined) ?? '');
+      const apiKey = c?.apiKey || (readSecret(secret, courierKeyField(k)) ?? '');
       if (!c && !apiKey) continue;
       if (c?.enabled && !apiKey) throw errors.invalid(`Paste the ${COURIERS[k].label} API key to switch it on.`);
       if (c?.enabled && !input.location) throw errors.invalid(`${COURIERS[k].label} needs the branch’s map location (pickup point).`);
       couriers[k as CourierKey] = { enabled: !!c?.enabled, environment: c?.environment ?? 'LIVE', hasKey: !!apiKey };
-      if (apiKey) keys[k] = { apiKey };
+      // Sealed on every save, so a key kept from before sealing (plaintext) is sealed now too.
+      if (apiKey) keys[k] = { apiKey: sealSecret(apiKey, secretRef, courierKeyField(k)) };
     }
     const anyWay = input.methods.OWN || input.methods.MANUAL || Object.values(couriers).some((c) => c?.enabled);
     if (input.enabled && !anyWay) throw errors.invalid('Switch on at least one way to deliver.');
@@ -87,9 +90,9 @@ export const saveSettings = command(
       couriers,
     };
     tx.update(ref, { delivery: { ...next, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, updatedAt: FieldValue.serverTimestamp() });
-    tx.set(privateRef(input.orgId, input.branchId), {
+    tx.set(secretRef, {
       couriers: keys,
-      webhookToken: (secret.get('webhookToken') as string | undefined) ?? newWebhookToken(),
+      webhookToken: sealSecret(readSecret(secret, 'webhookToken') ?? newWebhookToken(), secretRef, 'webhookToken'),
       updatedAt: FieldValue.serverTimestamp(),
     });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {

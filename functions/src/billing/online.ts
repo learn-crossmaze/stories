@@ -8,6 +8,7 @@ import { type CallContext, command, query, requestIdSchema } from '../core/calla
 import { AppError, errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { id } from '../core/schemas.js';
+import { readSecret, sealSecret } from '../core/secrets.js';
 import { handleRefundEvent } from './refunds.js';
 import { cancelAtGateway, closeAtRazorpay, markRequestsCancelled, readOpenRequests, requestRef } from './requests.js';
 import { readSettlement, settlementProblem, writeSettlement } from './subscriptions.js';
@@ -54,13 +55,14 @@ export const setGateway = command(
   async ({ actor, input, requestId }, tx) => {
     await actor.require('branches.manage', input.orgId, input.branchId, tx);
     const branchRef = db.doc(`orgs/${input.orgId}/branches/${input.branchId}`);
-    const [branch, secret] = await Promise.all([tx.get(branchRef), tx.get(privateRef(input.orgId, input.branchId))]);
+    const secretRef = privateRef(input.orgId, input.branchId);
+    const [branch, secret] = await Promise.all([tx.get(branchRef), tx.get(secretRef)]);
     if (!branch.exists || branch.get('status') !== 'ACTIVE') throw errors.notFound('Branch');
     const before = branch.get('payments.razorpay') ?? null;
     const keyChanged = before?.keyId !== input.keyId;
-    const keySecret = input.keySecret || (keyChanged ? '' : ((secret.get('keySecret') as string | undefined) ?? ''));
+    const keySecret = input.keySecret || (keyChanged ? '' : (readSecret(secret, 'keySecret') ?? ''));
     if (!keySecret) throw errors.invalid(keyChanged ? 'Enter the key secret for this key ID.' : 'Enter the key secret.');
-    const webhookSecret = input.webhookSecret || ((secret.get('webhookSecret') as string | undefined) ?? '');
+    const webhookSecret = input.webhookSecret || (readSecret(secret, 'webhookSecret') ?? '');
 
     const settings = {
       enabled: input.enabled,
@@ -73,7 +75,12 @@ export const setGateway = command(
       updatedBy: actor.uid,
     };
     tx.update(branchRef, { 'payments.razorpay': settings, updatedAt: FieldValue.serverTimestamp() });
-    tx.set(privateRef(input.orgId, input.branchId), { keySecret, webhookSecret: webhookSecret || null, updatedAt: FieldValue.serverTimestamp() });
+    // Sealed on every save, so a secret kept from before sealing (plaintext) is sealed now too.
+    tx.set(secretRef, {
+      keySecret: sealSecret(keySecret, secretRef, 'keySecret'),
+      webhookSecret: webhookSecret ? sealSecret(webhookSecret, secretRef, 'webhookSecret') : null,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
     const { updatedAt: _u, updatedBy: _b, ...shown } = settings;
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'branch.paymentGateway',
@@ -497,7 +504,7 @@ export async function handleWebhook(req: Pick<Request, 'query' | 'headers' | 'ra
   const branchId = String(req.query.b ?? '');
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(orgId) || !/^[A-Za-z0-9_-]{1,64}$/.test(branchId)) return res.status(400).send('missing branch');
   const secret = await privateRef(orgId, branchId).get();
-  const webhookSecret = secret.get('webhookSecret') as string | undefined;
+  const webhookSecret = readSecret(secret, 'webhookSecret');
   const signature = req.headers['x-razorpay-signature'];
   if (!webhookSecret || !verifySignature(req.rawBody, Array.isArray(signature) ? signature[0] : signature, webhookSecret)) {
     logger.warn('razorpayWebhook: bad or missing signature', { orgId, branchId });

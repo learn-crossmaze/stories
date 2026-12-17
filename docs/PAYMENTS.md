@@ -40,7 +40,9 @@ Amounts are integers in **paise**; currency INR.
   sends links by SMS and/or email. *Test connection* checks the key with Razorpay.
 - Public settings are on the branch (`branches/{b}.payments.razorpay`: enabled, keyId, mode, notifySms,
   notifyEmail, hasWebhookSecret). **Secrets** are in `orgs/{o}/branches/{b}/private/razorpay`, which Security Rules
-  deny to every client; only Cloud Functions read them. Secrets are write-only in the console (blank = keep) and
+  deny to every client; only Cloud Functions read them. They are stored sealed with the sealing key
+  (`functions/src/core/secrets.ts`, docs/DEPLOYMENT.md §0), so the database console, exports and backups don't show
+  them; one saved before sealing is read as it is and sealed on the next save. Secrets are write-only in the console (blank = keep) and
   never written to the audit log.
 - **Webhook:** Razorpay Dashboard → Account & Settings → Webhooks → Add: URL shown in the dialog
   (`https://asia-south1-<project>.cloudfunctions.net/razorpayWebhook?o=<orgId>&b=<branchId>`), the same webhook secret,

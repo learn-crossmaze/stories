@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { recordAudit } from '../../src/core/audit.js';
-import { command, query } from '../../src/core/callable.js';
+import { command, inputHash, legacyInputHash, query } from '../../src/core/callable.js';
 import { syncStaleClaims } from '../../src/core/claims.js';
 import { auth, db } from '../../src/core/firebase.js';
 import type { Actor } from '../../src/core/rbac.js';
@@ -133,7 +133,7 @@ describe('command pipeline: the caller and their membership', () => {
     expect(runs).toBe(1);
   });
 
-  it('refuses a requestId sent again with other input; records from before the input was kept still replay', async () => {
+  it('refuses a requestId sent again with other input; records from before the input was kept, or keyed, still replay', async () => {
     let runs = 0;
     const touch = command('test-input', z.strictObject({ n: z.number(), note: z.string().default('') }), async ({ input }, tx) => {
       runs += 1;
@@ -146,6 +146,13 @@ describe('command pipeline: the caller and their membership', () => {
     expect(await failure(call(touch, sa, { n: 2 }, requestId))).toBe('REQUEST_ID_REUSED');
     expect(runs).toBe(1);
     const idem = db.doc(`idempotency/test-input:${sa.uid}:${requestId}`);
+    // The record keeps a keyed digest of the input, not the plain hash anyone could test guesses against.
+    expect((await idem.get()).get('inputHash')).toBe(inputHash({ n: 1, note: '' }));
+    expect(inputHash({ n: 1, note: '' })).not.toBe(legacyInputHash({ n: 1, note: '' }));
+    // A record from before the digest was keyed still replays the same input, and still refuses another.
+    await idem.update({ inputHash: legacyInputHash({ n: 1, note: '' }) });
+    expect(await call(touch, sa, { n: 1 }, requestId)).toEqual({ n: 1 });
+    expect(await failure(call(touch, sa, { n: 2 }, requestId))).toBe('REQUEST_ID_REUSED');
     await idem.update({ inputHash: FieldValue.delete() });
     expect(await call(touch, sa, { n: 2 }, requestId)).toEqual({ n: 1 });
     expect(runs).toBe(1);

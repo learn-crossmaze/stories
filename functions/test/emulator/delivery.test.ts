@@ -6,6 +6,7 @@ import * as catalog from '../../src/catalogue/books.js';
 import * as res from '../../src/circulation/reservations.js';
 import * as circ from '../../src/circulation/circulation.js';
 import { db } from '../../src/core/firebase.js';
+import { isSealed, readSecret } from '../../src/core/secrets.js';
 import * as courier from '../../src/delivery/courierBooking.js';
 import { setCourierTransport, type HttpReply } from '../../src/delivery/couriers.js';
 import * as fees from '../../src/delivery/fees.js';
@@ -111,7 +112,11 @@ describe('delivery settings', () => {
     expect(JSON.stringify(branch)).not.toContain('porter-key-123');
     // Saving again with the key left blank keeps it.
     await settings({ couriers: { PORTER: { enabled: true, environment: 'TEST', apiKey: '' } } });
-    expect((await db.doc(`orgs/${org}/branches/${central}/private/delivery`).get()).get('couriers.PORTER.apiKey')).toBe('porter-key-123');
+    const secret = await db.doc(`orgs/${org}/branches/${central}/private/delivery`).get();
+    expect(readSecret(secret, 'couriers.PORTER.apiKey')).toBe('porter-key-123');
+    // Stored sealed (core/secrets.ts), like the webhook token.
+    expect([isSealed(secret.get('couriers.PORTER.apiKey')), isSealed(secret.get('webhookToken'))]).toEqual([true, true]);
+    expect(JSON.stringify(secret.data())).not.toContain('porter-key-123');
 
     const view = await call<{ riders: { name: string; delivery: boolean }[]; webhook: string | null; canConfigure: boolean }>(dsettings.settings, bm, { orgId: org, branchId: central }, null);
     expect(view.riders.filter((r) => r.delivery)).toHaveLength(2);
@@ -423,7 +428,7 @@ describe('courier apps (Porter)', () => {
     expect((await delivery(deliveryId)).provider).toMatchObject({ key: 'PORTER', orderId: 'CRN123', status: 'BOOKED', trackingUrl: 'https://porter.in/track/CRN123', fareMinor: 8556 });
 
     // Status: the webhook (with the branch's token) makes Stories ask Porter.
-    const token = (await db.doc(`orgs/${org}/branches/${central}/private/delivery`).get()).get('webhookToken') as string;
+    const token = readSecret(await db.doc(`orgs/${org}/branches/${central}/private/delivery`).get(), 'webhookToken')!;
     const hook = async (t: string, body: unknown) => {
       const out = { status: 0 };
       const res = { status: (n: number) => ({ send: () => void Object.assign(out, { status: n }) }) };

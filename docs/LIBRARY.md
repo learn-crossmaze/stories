@@ -272,7 +272,11 @@ circulation counters (`activeLoanCount`, `allocatedCount`, `waitingCount`, lifet
   with the Verhoeff check digit. The member record keeps only `aadhaarLast4` (pages show `XXXX XXXX 1234`); the full
   number is in `members/{m}/private/aadhaar`, which no client can read. Staff who manage members at the branch can
   press **Show** (`members-revealAadhaar`, audited as `member.revealAadhaar`). One Aadhaar number per member in an
-  organization (`DUPLICATE_AADHAAR`), checked through `orgs/{o}/aadhaarIndex/{sha256}` so the index holds no numbers.
+  organization (`DUPLICATE_AADHAAR`), checked through `orgs/{o}/aadhaarIndex/{id}`, where the id is a keyed digest
+  (HMAC-SHA-256 with the sealing key, `core/aadhaar.ts`): the index holds no numbers, and nobody without the key can
+  find one by trying them all. Entries written before the digest was keyed (a plain SHA-256) still count as
+  duplicates; saving the member moves theirs to the keyed id, and the one-off migration moves the rest
+  (docs/DEPLOYMENT.md).
   Leaving the field empty on *Edit* keeps the number on file.
 - **Guardians (D8):** anyone under 18 must name an ACTIVE adult member as guardian (stored on the child as
   `guardian: {memberId, name, relationship}`); the guardian's page lists their children. Family membership is not

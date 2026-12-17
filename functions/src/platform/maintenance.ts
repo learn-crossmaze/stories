@@ -3,6 +3,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 
 import { syncStaleClaims } from '../core/claims.js';
 import { REGION } from '../core/firebase.js';
+import { SEALING_KEY } from '../core/secrets.js';
 import { JOB_OPTIONS } from '../core/sweep.js';
 import { reapOutbox } from '../messaging/outbox.js';
 import { refreshShowcaseIfStale } from '../site/showcase.js';
@@ -22,4 +23,5 @@ export async function runMaintenance() {
   if (failed.length) throw new Error('maintenance: a step failed (see the log above)');
 }
 
-export const maintenance = onSchedule({ schedule: 'every 15 minutes', region: REGION, timeZone: 'Asia/Kolkata', ...JOB_OPTIONS }, runMaintenance);
+/** Bound to the sealing key: sending a WhatsApp message opens the branch's sealed access token (core/secrets.ts). */
+export const maintenance = onSchedule({ schedule: 'every 15 minutes', region: REGION, timeZone: 'Asia/Kolkata', ...JOB_OPTIONS, secrets: [SEALING_KEY] }, runMaintenance);

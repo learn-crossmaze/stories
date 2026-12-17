@@ -15,6 +15,35 @@ Blaze plan, region `asia-south1`. The app is at `https://app.storiesforall.in`, 
 `deploy.yml` runs one deploy at a time (a newer merge waits for the running one) and never publishes a site whose tests
 failed or whose backend deploy failed, so the site can't get ahead of the backend ("the server is out of date").
 
+## 0. The sealing key (once, before the first backend deploy that needs it)
+
+The functions seal the integration secrets branches save (Razorpay key and webhook secrets, the WhatsApp access token,
+app secret and verify token, courier API keys and the delivery webhook token) and key the Aadhaar duplicate index and
+the idempotency records (`functions/src/core/secrets.ts`). The key is a secret in Secret Manager, `STORIES_SEALING_KEY`
+(32 random bytes, base64), never in Firestore or in this repository. **Create it before the next backend deploy**:
+until it exists a deploy from GitHub stops ("In non-interactive mode but have no value for the secret
+STORIES_SEALING_KEY"), and a deploy from your computer asks for the value (paste a key made with the first command
+below; never type one: anything but 32 random bytes in base64 makes every action fail). From your computer, signed in
+to Firebase as an Owner of the project:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"     # prints a new key: copy it
+npx firebase functions:secrets:set STORIES_SEALING_KEY --project stories-for-all  # paste it when asked
+npx firebase functions:secrets:get STORIES_SEALING_KEY --project stories-for-all  # shows version 1, ENABLED
+```
+
+Don't keep the key anywhere else (a note, a chat, a file): the functions read it from Secret Manager, and the one-off
+migration below reads it from there too. The first deploy after this grants the functions' runtime service account
+access to it (*Secret Manager Secret Accessor*, on that secret only).
+
+**Never change the key** (no second `functions:secrets:set`, no new version, no "rotation"): secrets sealed with the
+old key would no longer open (payments, WhatsApp and courier bookings stop until each branch enters its keys again),
+and Aadhaar index entries keyed with it would no longer match, so duplicate numbers would get through. If it ever
+leaks, ask for a planned change of key: it needs code that opens with the old key and seals with the new one.
+
+If automatic backend deploys are on (§1), the GitHub deploy account needs one more role for the first deploy that
+uses the key: see §1, step 1.
+
 ## 1. Turning on automatic backend deploys (once)
 
 Until this is done the *Backend* job is skipped and the owner deploys the backend by hand (next section) **before**
@@ -25,6 +54,22 @@ merging web changes that depend on it.
    *Cloud Functions Admin*, *Cloud Run Admin*, *Service Account User*, *Cloud Scheduler Admin*, *Firebase Rules Admin*,
    *Cloud Datastore Index Admin*, *Cloud Datastore Owner* (TTL policies), *Artifact Registry Administrator*,
    *Secret Manager Viewer*, *Firebase Extensions Viewer* and *Service Usage Consumer*.
+
+   The functions use a secret (`STORIES_SEALING_KEY`, §0). *Secret Manager Viewer* lets a deploy check that it
+   exists, but a deploy that binds a function to it for the first time (the first deploy with the key, or a later
+   one that adds a function using it) also reads the secret's access policy and grants the functions' runtime
+   service account access to it, which Viewer can't. So also give this account **Secret Manager Admin on that one
+   secret** (not on the project), once the secret exists: Google Cloud console → Security → Secret Manager →
+   `STORIES_SEALING_KEY` → Permissions → Grant access → the same service account, role *Secret Manager Admin*. Or,
+   with the Google Cloud CLI:
+
+   ```bash
+   gcloud secrets add-iam-policy-binding STORIES_SEALING_KEY --project stories-by-crossmaze \
+     --member="serviceAccount:<the account's email>" --role="roles/secretmanager.admin"
+   ```
+
+   Without it such a *Backend* job fails with a permission error on `secretmanager.secrets.getIamPolicy`. (Deploying
+   from your own computer, `npm run publish:all`, needs nothing more: an Owner can already do this.)
 2. Only if you keep private settings in a local `functions/.env.stories-for-all` (e.g. `GOOGLE_BOOKS_API_KEY=…`, and
    after App Check `ENFORCE_APP_CHECK=true`): GitHub → Settings → Secrets and variables → Actions → **Secrets** →
    `FUNCTIONS_ENV` = that file's whole content, so CI deploys keep them. `BOOTSTRAP_SUPER_ADMIN_EMAIL` is committed in
@@ -63,6 +108,9 @@ To publish a site from your computer instead (if GitHub is unavailable): `npm ru
 --only hosting:app --project stories-for-all`, and `npm run deploy:site` for the website.
 
 ## 3. Deploying the backend by hand
+
+**Once, before the first deploy that seals secrets:** create the sealing key (§0), then run the one-off migration
+right after that deploy ("One-off: sealing stored secrets", below).
 
 **Once, before the first deploy that includes Storage** (book covers): Firebase console → **Storage** → *Get started* →
 location **asia-south1** (or the default), *production mode*. This creates the default bucket
@@ -149,6 +197,41 @@ entries per batch (each entry's details and its line change together). It is saf
 already moved is skipped, so a second run reports everything as already done. A line "action no longer listed" names
 an action the code no longer records: its details stay readable by Super Admins only. The script is
 `functions/src/tools/moveAuditDetails.ts`; it costs one read per entry and two writes per entry moved.
+
+## One-off: sealing stored secrets (once, after the deploy that seals them)
+
+Since this release the secrets branches save are stored sealed, and the Aadhaar duplicate index is keyed (§0).
+Everything saved before keeps working: a plaintext secret is read as it is and sealed the next time its settings page
+is saved, and an index entry under its old id still blocks that number. To seal and re-key everything at once, run
+the migration once, right after the backend deploy, from your computer with your own Google sign-in (an Owner or
+Editor of the project). It needs the Google Cloud CLI (`gcloud`; https://cloud.google.com/sdk/docs/install) and the
+functions' own key, copied straight from Secret Manager into this terminal only:
+
+```bash
+gcloud auth application-default login
+gcloud auth application-default set-quota-project stories-by-crossmaze
+npm --prefix functions ci
+export STORIES_SEALING_KEY="$(npx firebase functions:secrets:access STORIES_SEALING_KEY --project stories-for-all)"
+npm --prefix functions run migrate:seal-secrets -- --project stories-for-all           # dry run: counts only
+npm --prefix functions run migrate:seal-secrets -- --project stories-for-all --apply   # seals and re-keys
+unset STORIES_SEALING_KEY
+```
+
+In PowerShell, set the key with `$env:STORIES_SEALING_KEY = (npx firebase functions:secrets:access STORIES_SEALING_KEY
+--project stories-for-all)` and clear it afterwards with `Remove-Item Env:STORIES_SEALING_KEY`.
+
+The dry run writes nothing and prints how many secrets it would seal and how many index entries it would move; `--apply`
+makes the changes, each document in its own transaction. Before writing anything it opens every value the functions
+have sealed since the deploy with the key it was given, and stops if one doesn't open (the key is not the functions').
+It is safe to stop and run again: what is already sealed or keyed is skipped, so a second run reports everything as
+done. It reports, and leaves as they are, a text field in the private settings that is not a known secret, an index
+entry that names another member than the one whose number it is, and index entries no member's number accounts for.
+The script is `functions/src/tools/sealSecrets.ts`. It costs a few reads per branch, and per member one read plus,
+for members with an Aadhaar number, three reads and up to two writes.
+
+After it has run, and once the idempotency records written before the deploy have expired (30 days), the code that
+still looks for the old unkeyed ids (`legacyAadhaarKey` in `functions/src/core/aadhaar.ts`, `legacyInputHash` in
+`functions/src/core/callable.ts`) can be removed.
 
 ## Monitoring
 
