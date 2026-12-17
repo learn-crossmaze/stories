@@ -24,6 +24,23 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-18',
+    title: 'Steps that can’t happen are stopped, with the reason',
+    for: ['ALL_STAFF'],
+    lines: [
+      'Books, loans, reservations, transfers, plans, payments, refunds, deliveries, leave, attendance corrections, payroll and employee records each move only through the steps Stories allows. A step that doesn’t fit is stopped before anything changes, and the message says why, e.g. “Copy C-0042 is retired and can’t become available.”',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Courier and WhatsApp updates only move forward',
+    for: [...COUNTER, 'DELIVERY_PERSON'],
+    lines: [
+      'A courier update that arrives late no longer takes a delivery back a step on the Deliveries board (for example from Picked up to Rider on the way). If a visit is cancelled just as the courier reports it dropped, it stays dropped.',
+      'In the WhatsApp message log, a message that was read stays read, even if a late report from WhatsApp says otherwise.',
+    ],
+  },
+  {
     date: '2026-12-17',
     title: 'Install the console, tables on phones, new versions',
     for: ['ALL_STAFF'],

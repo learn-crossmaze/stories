@@ -51,6 +51,8 @@ jobs:
           java-version: 21
       - run: npm ci && npm --prefix functions ci
       - run: npm --prefix functions run typecheck
+      - name: State machine docs are up to date (docs/STATE_MACHINES.md)
+        run: npm run docs:check
       - run: npm --prefix functions run build
       - run: npm run test:functions
 

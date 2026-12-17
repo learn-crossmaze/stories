@@ -4,6 +4,7 @@ import { allocate, ALLOCATION_WRITES, nextWaiting, queued, readCirculationConfig
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { branchPatterns, existingCodes, reserveCodeBatch } from '../core/numbering.js';
+import { copyMachine } from './copyState.js';
 
 /** One title's copies to add. `isNew`: created in the same transaction (so nobody can be waiting for it yet). */
 export interface AcquisitionLine {
@@ -55,6 +56,7 @@ export async function planAcquisition(
   const results = opts.lines.map((l, i) => ({ bookId: l.bookId, codes: batch.codes[i], copyIds: batch.codes[i].map(() => db.collection(`orgs/${orgId}/copies`).doc().id) }));
 
   function write() {
+    const status = copyMachine.assert(null, 'AVAILABLE');
     batch.commit();
     opts.lines.forEach((l, i) => {
       const { codes, copyIds } = results[i];
@@ -71,7 +73,7 @@ export async function planAcquisition(
           owningBranchId: branch.id,
           currentBranchId: branch.id,
           locationId: opts.locationId,
-          status: 'AVAILABLE',
+          status,
           condition: opts.condition,
           acquisitionCostMinor: l.acquisitionCostMinor,
           acquiredAt: FieldValue.serverTimestamp(),
@@ -83,13 +85,13 @@ export async function planAcquisition(
           updatedAt: FieldValue.serverTimestamp(),
         });
         tx.create(db.collection(`${ref.path}/events`).doc(), {
-          type: 'ACQUIRED', actorUid: opts.actorUid, fromStatus: null, toStatus: 'AVAILABLE', condition: opts.condition,
+          type: 'ACQUIRED', actorUid: opts.actorUid, fromStatus: null, toStatus: status, condition: opts.condition,
           note: null, ref: null, at: FieldValue.serverTimestamp(),
         });
       });
       // Hand new copies to members already waiting for this title here.
       waiting[i].forEach((res, k) => {
-        allocate(tx, orgId, queued(res), { ref: db.doc(`orgs/${orgId}/copies/${copyIds[k]}`), code: codes[k], condition: opts.condition }, holdHours, opts.actorUid);
+        allocate(tx, orgId, queued(res), { ref: db.doc(`orgs/${orgId}/copies/${copyIds[k]}`), code: codes[k], condition: opts.condition, status }, holdHours, opts.actorUid);
       });
     });
   }

@@ -8,6 +8,7 @@ import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { inOrder } from '../core/reads.js';
 import { id, reason } from '../core/schemas.js';
+import { depositAdjustmentMachine } from '../machines/billing.js';
 import { loadMember } from '../members/members.js';
 import { queueWhatsApp, rupeesText } from '../messaging/whatsapp.js';
 import { balanceOf, depositRef, postLedger } from './ledger.js';
@@ -45,7 +46,7 @@ export const proposeAdjustment = command(
     const adj = {
       memberId: input.memberId, memberCode: member.code, memberName: member.fullName, branchId: member.homeBranchId,
       kind: input.kind, deltaMinor: delta, reason: input.reason, reference: input.reference || null,
-      status: 'PENDING', proposedBy: actor.uid, proposedByEmail: actor.email,
+      status: depositAdjustmentMachine.assert(null, 'PENDING'), proposedBy: actor.uid, proposedByEmail: actor.email,
     };
     tx.create(ref, { ...adj, createdAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
@@ -82,7 +83,10 @@ export const decideAdjustment = command(
         reason: snap.get('reason'), reference: { adjustmentId: input.adjustmentId, ref: snap.get('reference') }, actorUid: snap.get('proposedBy'), approvedBy: actor.uid,
       });
     }
-    tx.update(ref, { status: input.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED', decidedBy: actor.uid, decidedAt: FieldValue.serverTimestamp(), note: input.note || null });
+    tx.update(ref, {
+      status: depositAdjustmentMachine.assert(snap.get('status'), input.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED'),
+      decidedBy: actor.uid, decidedAt: FieldValue.serverTimestamp(), note: input.note || null,
+    });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: `deposit.${input.decision.toLowerCase()}`, entityType: 'depositAdjustment', entityId: input.adjustmentId, branchId, memberId,
       before: { status: 'PENDING' }, after: { status: input.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED', deltaMinor: delta }, reason: input.note || null,

@@ -10,6 +10,7 @@ import { db, REGION } from '../core/firebase.js';
 import { id, reason } from '../core/schemas.js';
 import { JOB_OPTIONS, sweep } from '../core/sweep.js';
 import { inOrder } from '../core/reads.js';
+import { reservationMachine } from '../machines/circulation.js';
 import { memberRef } from '../members/members.js';
 import type { Member } from '../members/model.js';
 import { assertActiveTerm, currentTerm } from '../billing/term.js';
@@ -72,10 +73,12 @@ export async function placeReservation(
       createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
     };
     const copy = shelf.docs[0];
-    tx.create(ref, { ...base, status: 'WAITING', allocatedCopyId: null, allocatedCopyCode: null, holdUntil: null });
+    const status = reservationMachine.assert(null, 'WAITING');
+    tx.create(ref, { ...base, status, allocatedCopyId: null, allocatedCopyCode: null, holdUntil: null });
     if (copy) {
       // A copy is on the shelf: set it aside at once (the reservation never joins the queue).
-      allocate(tx, input.orgId, { ref, memberId: input.memberId, branchId: input.branchId, bookTitle: book.get('title') as string, waiting: false }, copyOf(copy), holdHours, actor.uid, {
+      const target = { ref, memberId: input.memberId, branchId: input.branchId, bookTitle: book.get('title') as string, waiting: false, status };
+      allocate(tx, input.orgId, target, copyOf(copy), holdHours, actor.uid, {
         memberPatch: term.rollover ?? {},
       });
     } else {
@@ -115,13 +118,13 @@ export async function cancelReservation(
         nextWaiting(tx, input.orgId, res.get('branchId'), res.get('bookId')),
         readCirculationConfig(tx, input.orgId),
       ]);
-      tx.update(ref, { status: 'CANCELLED', cancelReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
+      tx.update(ref, { status: reservationMachine.assert(status, 'CANCELLED'), cancelReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
       tx.update(member, { allocatedCount: FieldValue.increment(-1) });
       makeAvailable(tx, input.orgId, copy, {}, { type: 'RESERVATION_CANCELLED', actorUid: actor.uid, ref: { reservationId: res.id } }, waiting, holdHours);
     } else {
       await authorize(res);
       if (status !== 'WAITING') throw errors.conflict('NOT_OPEN', 'This reservation is already closed.');
-      tx.update(ref, { status: 'CANCELLED', cancelReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
+      tx.update(ref, { status: reservationMachine.assert(status, 'CANCELLED'), cancelReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
       tx.update(member, { waitingCount: FieldValue.increment(-1) });
     }
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
@@ -152,7 +155,7 @@ export async function expireHolds(now = new Date()): Promise<number> {
       const copy = await tx.get(db.doc(`orgs/${orgId}/copies/${res.get('allocatedCopyId')}`));
       const [waiting] = await nextWaiting(tx, orgId, res.get('branchId'), res.get('bookId'));
       const { holdHours } = await readCirculationConfig(tx, orgId);
-      tx.update(doc.ref, { status: 'EXPIRED', expiredAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(doc.ref, { status: reservationMachine.assert(res.get('status'), 'EXPIRED'), expiredAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
       tx.update(db.doc(`orgs/${orgId}/members/${res.get('memberId')}`), { allocatedCount: FieldValue.increment(-1) });
       if (copy.get('status') === 'RESERVED' && copy.get('activeReservationId') === res.id) {
         makeAvailable(tx, orgId, copy, {}, { type: 'HOLD_EXPIRED', actorUid: 'system', ref: { reservationId: res.id } }, waiting, holdHours);

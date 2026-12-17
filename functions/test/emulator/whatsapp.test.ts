@@ -194,6 +194,11 @@ describe('sending', () => {
     expect((await webhook('POST', status('read'))).status).toBe(200);
     expect((await webhook('POST', status('delivered'))).status).toBe(200);
     expect((await queued.ref.get()).get('status')).toBe('READ');
+    // Forward only (its state machine): read stays read, even when a late "failed" or an unknown status comes in.
+    expect((await webhook('POST', status('failed'))).status).toBe(200);
+    expect((await webhook('POST', status('deleted'))).status).toBe(200);
+    expect((await queued.ref.get()).data()).toMatchObject({ status: 'READ', error: null });
+    expect((await queued.ref.get()).get('failedAt')).toBeUndefined();
   });
 
   it('drops messages for events a branch has switched off, and skips members who replied STOP', async () => {

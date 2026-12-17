@@ -1,0 +1,136 @@
+import { StateMachine } from '../core/stateMachine.js';
+
+export const DELIVERY_STATUSES = ['REQUESTED', 'OUT', 'RETURNING', 'COMPLETED', 'FAILED', 'CANCELLED'] as const;
+export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
+
+/** A home delivery: one visit to a member (delivery/orders.ts, courierBooking.ts; docs/DELIVERY.md). */
+export const deliveryMachine = new StateMachine<DeliveryStatus>({
+  name: 'delivery',
+  title: 'delivery',
+  collection: 'orgs/{orgId}/deliveries',
+  summary:
+    "One visit to a member: books to them (DELIVER), books back (PICKUP) or both (EXCHANGE), by the branch's own rider, another courier " +
+    'entered by hand, or a courier app booked through its API. Books that come back wait in RETURNING until the bag is received at the branch.',
+  states: {
+    REQUESTED: 'requested',
+    OUT: 'out for delivery',
+    RETURNING: 'coming back with books',
+    COMPLETED: 'completed',
+    FAILED: 'failed',
+    CANCELLED: 'cancelled',
+  },
+  initial: ['REQUESTED'],
+  transitions: [
+    {
+      from: 'REQUESTED',
+      to: 'OUT',
+      note: 'Dispatched: the books going out are issued to the member, and the rider, courier or courier app is set.',
+      permission: 'delivery.assign',
+      action: 'delivery.dispatch',
+    },
+    { from: 'REQUESTED', to: 'CANCELLED', note: 'Cancelled before it left, by staff or by the member.', permission: 'delivery.manage', by: ['member'], action: 'delivery.cancel' },
+    {
+      from: 'OUT',
+      to: 'RETURNING',
+      note:
+        'Books are coming back to the branch: collected at the door, not delivered, sent back by a cancellation, or dropped at the branch by the courier app.',
+      permission: ['delivery.execute', 'delivery.manage'],
+      by: ['system'],
+      action: ['delivery.delivered', 'delivery.failed', 'delivery.cancel', 'delivery.courierDone'],
+    },
+    {
+      from: 'OUT',
+      to: 'COMPLETED',
+      note: 'Done with nothing to bring back: reported delivered by the rider or staff, or dropped by the courier app.',
+      permission: ['delivery.execute', 'delivery.manage'],
+      by: ['system'],
+      action: ['delivery.delivered', 'delivery.courierDone'],
+    },
+    {
+      from: 'OUT',
+      to: 'FAILED',
+      note: "The visit didn't happen and it carried no books (a pickup).",
+      permission: ['delivery.execute', 'delivery.manage'],
+      action: 'delivery.failed',
+    },
+    {
+      from: 'OUT',
+      to: 'CANCELLED',
+      note: 'Cancelled while out with no books on it; a booked courier is cancelled too, and a fee still due is waived.',
+      permission: 'delivery.manage',
+      action: 'delivery.cancel',
+    },
+    {
+      from: 'RETURNING',
+      to: 'COMPLETED',
+      note: 'The bag was received at the branch: its books are returned and go to inspection.',
+      permission: 'delivery.manage',
+      action: 'delivery.receive',
+    },
+    {
+      from: 'RETURNING',
+      to: 'FAILED',
+      note: "The bag of a visit that didn't happen was received: the books it carried are returned and go to inspection.",
+      permission: 'delivery.manage',
+      action: 'delivery.receive',
+    },
+  ],
+});
+
+export const COURIER_STATUSES = ['BOOKING', 'BOOKING_FAILED', 'BOOKED', 'ASSIGNED', 'IN_TRANSIT', 'DELIVERED', 'CANCELLED'] as const;
+export type CourierTrackingStatus = (typeof COURIER_STATUSES)[number];
+
+/**
+ * Where a courier app's order for a delivery stands (`provider.status`, delivery/courierBooking.ts). Courier reports
+ * only move it forward: a late or repeated report of an earlier step is skipped (`canMove`), never written back.
+ */
+export const courierMachine = new StateMachine<CourierTrackingStatus>({
+  name: 'courier',
+  title: 'courier order',
+  collection: 'orgs/{orgId}/deliveries',
+  field: 'provider.status',
+  summary:
+    "A courier app's order for a dispatched delivery (Porter), booked after the dispatch commits and followed by the courier's webhook and " +
+    "status checks. Its reports only move it forward: a late or repeated report of an earlier step is skipped, so a webhook that arrives out " +
+    'of order never takes an order back. The one step back is the courier reopening an order whose rider dropped out before pickup.',
+  states: {
+    BOOKING: 'about to be booked',
+    BOOKING_FAILED: 'not booked (the booking failed)',
+    BOOKED: 'booked and finding a rider',
+    ASSIGNED: 'with a rider on the way to pick up',
+    IN_TRANSIT: 'picked up',
+    DELIVERED: 'dropped',
+    CANCELLED: 'cancelled',
+  },
+  initial: ['BOOKING'],
+  transitions: [
+    { from: 'BOOKING', to: 'BOOKED', note: 'Booked with the courier, after the dispatch committed.', permission: 'delivery.assign', by: ['system'] },
+    {
+      from: 'BOOKING',
+      to: 'BOOKING_FAILED',
+      note: "The courier refused the booking or didn't answer: staff book again or change the method.",
+      permission: 'delivery.assign',
+      by: ['system'],
+    },
+    { from: 'BOOKING_FAILED', to: 'BOOKED', note: 'Booked again.', permission: 'delivery.assign' },
+    { from: 'BOOKING_FAILED', to: 'BOOKING_FAILED', note: 'Booking again failed too (the reason is saved each time).', permission: 'delivery.assign' },
+    { from: 'BOOKED', to: 'ASSIGNED', note: 'A rider accepted the order.', by: ['system'] },
+    { from: 'BOOKED', to: 'IN_TRANSIT', note: "Picked up (the rider's acceptance was never reported).", by: ['system'] },
+    { from: 'BOOKED', to: 'DELIVERED', note: 'Dropped (the earlier steps were never reported).', by: ['system'], action: 'delivery.courierDone' },
+    { from: 'BOOKED', to: 'CANCELLED', note: 'Cancelled by the courier, or with the delivery.', permission: 'delivery.manage', by: ['system'] },
+    { from: 'ASSIGNED', to: 'BOOKED', note: 'The courier reopened the order (the rider dropped out before pickup) and looks for another rider.', by: ['system'] },
+    { from: 'ASSIGNED', to: 'IN_TRANSIT', note: 'Picked up.', by: ['system'] },
+    { from: 'ASSIGNED', to: 'DELIVERED', note: 'Dropped (the pickup was never reported).', by: ['system'], action: 'delivery.courierDone' },
+    { from: 'ASSIGNED', to: 'CANCELLED', note: 'Cancelled by the courier, or with the delivery.', permission: 'delivery.manage', by: ['system'] },
+    {
+      from: 'IN_TRANSIT',
+      to: 'DELIVERED',
+      note: "Dropped: a delivery is completed, a pickup's bag waits at the branch to be received.",
+      by: ['system'],
+      action: 'delivery.courierDone',
+    },
+    { from: 'IN_TRANSIT', to: 'CANCELLED', note: 'Cancelled after pickup, by the courier or with the delivery.', permission: 'delivery.manage', by: ['system'] },
+    { from: 'CANCELLED', to: 'BOOKED', note: 'Booked again after the courier cancelled (with a new request id).', permission: 'delivery.assign' },
+    { from: 'CANCELLED', to: 'BOOKING_FAILED', note: 'Booking again after a cancellation failed.', permission: 'delivery.assign' },
+  ],
+});

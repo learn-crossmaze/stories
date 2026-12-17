@@ -11,6 +11,7 @@ import { LINKS, notify, notifyNew } from '../core/notify.js';
 import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
+import { payrollRunMachine } from '../machines/hr.js';
 import { lockId, lockRef, ms } from './attendance.js';
 import { datesOfMonth } from './attendanceRules.js';
 import { auditCtx, last4, month } from './common.js';
@@ -276,7 +277,8 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
     if (LOCKED.includes(run.get('status'))) throw errors.conflict('RUN_LOCKED', `Payroll for ${m} is ${statusWord(run)}.`);
     if (run.get('status') === 'PREPARING' && Date.now() - (ms(run.get('preparingAt')) ?? 0) < PREPARING_TIMEOUT_MS)
       throw errors.conflict('RUN_PREPARING', `Payroll for ${m} is being prepared. Try again in a few minutes.`);
-    tx.set(ref, { orgId, month: m, branchId, status: 'PREPARING', prepareId, preparingBy: actor.uid, preparingAt: FieldValue.serverTimestamp() }, { merge: true });
+    const status = payrollRunMachine.assert(run.exists ? run.get('status') : null, 'PREPARING');
+    tx.set(ref, { orgId, month: m, branchId, status, prepareId, preparingBy: actor.uid, preparingAt: FieldValue.serverTimestamp() }, { merge: true });
     // A run that existed keeps its last figures (marked stale) if this fails; a new one goes away.
     return { version: (run.get('version') as number | undefined) ?? 0, finalizeId: (lock.get('finalizeId') as string | undefined) ?? null, existed: run.get('employees') !== undefined };
   });
@@ -389,7 +391,7 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
         orgName: org.get('name') ?? null,
         month: m,
         branchId,
-        status: 'DRAFT',
+        status: payrollRunMachine.assert(run.get('status'), 'DRAFT'),
         stale: changed,
         version,
         prepareId,
@@ -430,7 +432,7 @@ async function abandonPrepare(ref: DocumentReference, prepareId: string, existed
     await db.runTransaction(async (tx) => {
       const run = await tx.get(ref);
       if (run.get('status') !== 'PREPARING' || run.get('prepareId') !== prepareId) return;
-      if (existed) tx.update(ref, { status: 'DRAFT', stale: true, version: FieldValue.increment(1), preparingBy: FieldValue.delete(), preparingAt: FieldValue.delete() });
+      if (existed) tx.update(ref, { status: payrollRunMachine.assert(run.get('status'), 'DRAFT'), stale: true, version: FieldValue.increment(1), preparingBy: FieldValue.delete(), preparingAt: FieldValue.delete() });
       else tx.delete(ref);
     });
   } catch (e) {
@@ -451,7 +453,7 @@ export const submit = command('payroll-submit', z.strictObject({ orgId: id, mont
   if (run.get('status') !== 'DRAFT') throw errors.conflict('NOT_DRAFT', 'Only a draft run can be submitted.');
   if (run.get('stale')) throw errors.conflict('RUN_STALE', 'Something changed since this run was prepared. Prepare it again first.');
   if (run.get('problemCount')) throw errors.conflict('RUN_PROBLEMS', `Fix the ${run.get('problemCount')} problem${run.get('problemCount') === 1 ? '' : 's'} listed and prepare the run again.`);
-  tx.update(run.ref, { status: 'SUBMITTED', submittedBy: actor.uid, submittedByEmail: actor.email, submittedAt: FieldValue.serverTimestamp(), rejectNote: null });
+  tx.update(run.ref, { status: payrollRunMachine.assert(run.get('status'), 'SUBMITTED'), submittedBy: actor.uid, submittedByEmail: actor.email, submittedAt: FieldValue.serverTimestamp(), rejectNote: null });
   recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
     action: 'payroll.submit',
     entityType: 'payrollRun',
@@ -494,9 +496,9 @@ export const decide = command(
     }
     if (approve) {
       for (const s of slips) tx.update(s.ref, { published: true, publishedAt: FieldValue.serverTimestamp() });
-      tx.update(run.ref, { status: 'APPROVED', approvedBy: actor.uid, approvedByEmail: actor.email, approvedAt: FieldValue.serverTimestamp() });
+      tx.update(run.ref, { status: payrollRunMachine.assert(run.get('status'), 'APPROVED'), approvedBy: actor.uid, approvedByEmail: actor.email, approvedAt: FieldValue.serverTimestamp() });
     } else {
-      tx.update(run.ref, { status: 'DRAFT', rejectNote: input.note, submittedBy: null, submittedByEmail: null });
+      tx.update(run.ref, { status: payrollRunMachine.assert(run.get('status'), 'DRAFT'), rejectNote: input.note, submittedBy: null, submittedByEmail: null });
     }
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
       action: approve ? 'payroll.approve' : 'payroll.reject',

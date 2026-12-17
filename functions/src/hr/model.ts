@@ -4,27 +4,11 @@ import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { ALL_BRANCHES, type Actor } from '../core/rbac.js';
 import type { Permission } from '../generated/rbac.js';
+import { employeeMachine, type EmployeeStatus } from '../machines/hr.js';
 
-/**
- * Employee lifecycle (docs/HRMS.md §2):
- * DRAFT → ONBOARDING → ACTIVE → NOTICE_PERIOD → OFFBOARDING → OFFBOARDED.
- * A resignation can be withdrawn (NOTICE_PERIOD → ACTIVE); a termination skips
- * the notice period (ACTIVE → OFFBOARDING); a former employee can be rehired
- * (OFFBOARDED → ONBOARDING).
- */
-export const EMPLOYEE_STATUSES = ['DRAFT', 'ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING', 'OFFBOARDED'] as const;
-export type EmployeeStatus = (typeof EMPLOYEE_STATUSES)[number];
-
-export const TRANSITIONS = {
-  START_ONBOARDING: { from: ['DRAFT'], to: 'ONBOARDING' },
-  ACTIVATE: { from: ['ONBOARDING'], to: 'ACTIVE' },
-  RESIGN: { from: ['ACTIVE'], to: 'NOTICE_PERIOD' },
-  WITHDRAW_RESIGNATION: { from: ['NOTICE_PERIOD'], to: 'ACTIVE' },
-  START_OFFBOARDING: { from: ['ACTIVE', 'NOTICE_PERIOD'], to: 'OFFBOARDING' },
-  COMPLETE_OFFBOARDING: { from: ['OFFBOARDING'], to: 'OFFBOARDED' },
-  REHIRE: { from: ['OFFBOARDED'], to: 'ONBOARDING' },
-} as const satisfies Record<string, { from: readonly EmployeeStatus[]; to: EmployeeStatus }>;
-export type Transition = keyof typeof TRANSITIONS;
+// The employee lifecycle (docs/HRMS.md §2) and the named steps of employees-transition are declared in
+// machines/hr.ts (docs/STATE_MACHINES.md).
+export { EMPLOYEE_MOVES, EMPLOYEE_STATUSES, type EmployeeMove, type EmployeeStatus } from '../machines/hr.js';
 
 export const EMPLOYMENT_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN'] as const;
 
@@ -173,7 +157,7 @@ export function newEmployee(fields: {
     joiningDate: fields.joiningDate ?? null,
     managerId: null,
     managerName: null,
-    status: fields.status,
+    status: employeeMachine.assert(null, fields.status),
     noticeEndDate: null,
     exitDate: null,
     exitReason: null,

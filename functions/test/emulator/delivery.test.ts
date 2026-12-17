@@ -499,6 +499,47 @@ describe('courier apps (Porter)', () => {
     expect(ids()).toEqual([deliveryId, deliveryId, deliveryId, `${deliveryId}-2`]);
     expect((await delivery(deliveryId)).provider).toMatchObject({ status: 'BOOKED', orderId: 'CRN2', requestNo: 2 });
   });
+
+  it('tracking only moves forward: a late or repeated report is skipped, a reopened order finds another rider', async () => {
+    await settings({ couriers: { PORTER: { enabled: true, environment: 'LIVE', apiKey: 'porter-key-123' } } });
+    const calls = fakeCourier({
+      'POST /v1/orders/create': () => ({ json: { order_id: 'CRN7' } }),
+      'POST /v1/orders/CRN7/cancel': () => ({ json: { code: 200, message: 'order got cancelled successfully!!' } }),
+    });
+    const memberId = await register('Asha Rao');
+    await subscribe(memberId);
+    const [a] = await acquire('Ruskin Bond Stories');
+    const { deliveryId } = await request(memberId);
+    await call(orders.dispatch, lib, { orgId: org, deliveryId, method: 'PORTER', barcodes: [a] });
+    const rider = (name: string) => ({ name, phone: '+919876500000', vehicleNumber: 'KA01AB1234' });
+    const report = (status: 'BOOKED' | 'ASSIGNED' | 'IN_TRANSIT' | 'DELIVERED' | 'CANCELLED', raw: string, partner: ReturnType<typeof rider> | null = null) =>
+      courier.applyTracking(org, deliveryId, { status, raw, trackingUrl: null, fareMinor: null, partner });
+    const provider = async () => (await delivery(deliveryId)).provider;
+
+    await report('ASSIGNED', 'accepted', rider('Raju'));
+    // The rider dropped out before pickup: Porter reopens the order and another rider takes it.
+    await report('BOOKED', 'reopened');
+    expect(await provider()).toMatchObject({ status: 'BOOKED', raw: 'reopened' });
+    await report('ASSIGNED', 'accepted', rider('Somu'));
+    await report('IN_TRANSIT', 'live');
+    // Webhooks out of order: the earlier step, arriving late, changes nothing (not the status, the raw state or the rider).
+    await report('ASSIGNED', 'accepted', rider('Raju'));
+    await report('BOOKED', 'open');
+    expect(await provider()).toMatchObject({ status: 'IN_TRANSIT', raw: 'live', partner: { name: 'Somu' } });
+
+    await report('DELIVERED', 'ended');
+    expect(await delivery(deliveryId)).toMatchObject({ status: 'COMPLETED', outcome: 'DELIVERED', provider: { status: 'DELIVERED' } });
+    // Dropped is final: a late pickup report, a repeat, or a cancellation of the order changes nothing, and it completes once.
+    await report('IN_TRANSIT', 'live');
+    await report('DELIVERED', 'ended');
+    await report('CANCELLED', 'cancelled');
+    expect(await delivery(deliveryId)).toMatchObject({ status: 'COMPLETED', provider: { status: 'DELIVERED', raw: 'ended' } });
+    expect(await auditEntries(org, 'delivery.courierDone')).toHaveLength(1);
+    // A cancel sent after the courier dropped it (the visit cancelled as the drop came in) leaves the drop standing.
+    expect(await courier.cancelAtCourier(org, deliveryId, { key: 'PORTER', orderId: 'CRN7', branchId: central })).toBe(true);
+    expect(calls.some((c) => c.path === '/v1/orders/CRN7/cancel')).toBe(true);
+    expect(await provider()).toMatchObject({ status: 'DELIVERED' });
+  });
 });
 
 describe('delivery fee', () => {

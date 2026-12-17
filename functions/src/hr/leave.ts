@@ -11,6 +11,7 @@ import { db, REGION } from '../core/firebase.js';
 import { readAll } from '../core/reads.js';
 import { id, name, reason } from '../core/schemas.js';
 import { inChunks, JOB_OPTIONS, sweep } from '../core/sweep.js';
+import { leaveRequestMachine } from '../machines/hr.js';
 import { contextFrom, ensureWorking, isClosed, lockRef, ms, ownEmployee, recordFor, recordRef } from './attendance.js';
 import { businessDate, datesOfMonth, type DayLeave, monthOf } from './attendanceRules.js';
 import { auditCtx, date, holidayApplies, month, WORKING, weeklyOffsOf, year } from './common.js';
@@ -376,7 +377,7 @@ export const apply = command(
       days,
       year: y,
       reason: input.reason,
-      status: approved ? 'APPROVED' : 'PENDING',
+      status: leaveRequestMachine.assert(null, approved ? 'APPROVED' : 'PENDING'),
       appliedBy: actor.uid,
       appliedAt: FieldValue.serverTimestamp(),
       decidedBy: approved ? actor.uid : null,
@@ -496,7 +497,7 @@ export const decide = command(
     }
     write?.();
     tx.update(req.ref, {
-      status: approve ? 'APPROVED' : 'REJECTED',
+      status: leaveRequestMachine.assert(req.get('status'), approve ? 'APPROVED' : 'REJECTED'),
       decidedBy: actor.uid,
       decidedByEmail: actor.email,
       decidedAt: FieldValue.serverTimestamp(),
@@ -561,7 +562,7 @@ export const cancel = command('leave-cancel', z.strictObject({ orgId: id, leaveI
     write = await markDays(tx, input.orgId, employee, dates, null);
   }
   write?.();
-  tx.update(req.ref, { status: 'CANCELLED', cancelledBy: actor.uid, cancelledAt: FieldValue.serverTimestamp(), cancelNote: input.note || null });
+  tx.update(req.ref, { status: leaveRequestMachine.assert(status, 'CANCELLED'), cancelledBy: actor.uid, cancelledAt: FieldValue.serverTimestamp(), cancelNote: input.note || null });
   bump(tx, input.orgId, employee, y, typeId, status === 'APPROVED' ? { used: -days } : { pending: -days });
   notify(
     tx,

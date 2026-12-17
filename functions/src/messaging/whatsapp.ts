@@ -4,6 +4,7 @@ import { hmacHexMatches } from '../core/crypto.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { readSecret } from '../core/secrets.js';
+import { whatsAppMachine } from '../machines/messaging.js';
 import { defaultTemplateName, eventFor } from './events.js';
 
 /**
@@ -241,7 +242,7 @@ export function queueWhatsApp(writer: Transaction | WriteBatch, m: QueuedMessage
     uid: m.uid ?? null,
     vars: textValues(m.vars),
     ref: m.ref ?? null,
-    status: 'QUEUED',
+    status: whatsAppMachine.assert(null, 'QUEUED'),
     at: FieldValue.serverTimestamp(),
     expireAt: Timestamp.fromMillis(Date.now() + 90 * 86_400_000),
   });

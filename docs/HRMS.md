@@ -58,6 +58,9 @@ DRAFT ──start onboarding──▶ ONBOARDING ──mark as joined──▶ A
   the same transaction and refreshes the person's token claims. Roles can't be granted to an offboarded person until
   they are rehired.
 - Nobody can change their own status (Super Admin excepted).
+- The lifecycle and its named steps are declared in `functions/src/machines/hr.ts`
+  ([STATE_MACHINES.md](STATE_MACHINES.md#employee-employee)); a step from any other status is refused with
+  `INVALID_TRANSITION`. Leave requests, attendance corrections and payroll runs have machines there too.
 - Each transition writes a STATUS history entry and an audit entry.
 - Checklists copy the organization's template when they start. Later template changes don't alter a checklist that
   is already running.

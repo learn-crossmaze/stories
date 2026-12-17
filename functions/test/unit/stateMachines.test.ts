@@ -1,0 +1,333 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { auditNeedKey } from '../../src/core/audit.js';
+import { actionsOf, StateMachine } from '../../src/core/stateMachine.js';
+import { depositAdjustmentMachine, paymentRequestMachine, refundMachine, subscriptionMachine } from '../../src/machines/billing.js';
+import { loanMachine, reservationMachine, transferMachine } from '../../src/machines/circulation.js';
+import { copyMachine } from '../../src/machines/copies.js';
+import { renderMachines } from '../../src/machines/docs.js';
+import { courierMachine, deliveryMachine } from '../../src/machines/delivery.js';
+import { correctionMachine, EMPLOYEE_MOVES, type EmployeeMove, employeeMachine, leaveRequestMachine, moveAction, payrollRunMachine } from '../../src/machines/hr.js';
+import { ALL_MACHINES } from '../../src/machines/index.js';
+import { whatsAppMachine } from '../../src/machines/messaging.js';
+
+// The declared state machines (functions/src/machines, docs/STATE_MACHINES.md). Each machine's moves are written out
+// again here, independently of its declaration, and every from × to pair is checked against them: a move added to or
+// dropped from a machine by accident fails here, as does one refused with anything but INVALID_TRANSITION.
+
+const SRC = fileURLToPath(new URL('../../src/', import.meta.url));
+
+/** The refusal `fn` throws (fails the test when it throws none). */
+function refusal(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (e) {
+    return e;
+  }
+  throw new Error('expected a refusal');
+}
+
+const INVALID = { code: 'failed-precondition', details: { reason: 'INVALID_TRANSITION' } };
+
+/** Every from × to pair (plus a status the machine doesn't know) against the moves listed. */
+function checkPairs(m: StateMachine<string>, allowed: string[]) {
+  const moves = new Set(allowed);
+  expect(moves.size, 'a move listed twice').toBe(allowed.length);
+  for (const from of [...m.states, 'NONSENSE']) {
+    for (const to of m.states) {
+      const ok = moves.has(`${from}>${to}`);
+      expect(m.canMove(from, to), `${m.name} ${from}>${to}`).toBe(ok);
+      if (ok) expect(m.assert(from, to)).toBe(to);
+      else expect(refusal(() => m.assert(from, to)), `${m.name} ${from}>${to}`).toMatchObject(INVALID);
+    }
+  }
+  // Every declared move is one of those listed.
+  expect(m.transitions.map((t) => `${t.from}>${t.to}`).sort()).toEqual([...moves].sort());
+}
+
+/** New records: only the initial statuses. */
+function checkInitial(m: StateMachine<string>, initial: string[]) {
+  for (const to of m.states) {
+    const ok = initial.includes(to);
+    expect(m.canMove(null, to), `${m.name} new ${to}`).toBe(ok);
+    expect(m.canMove(undefined, to), `${m.name} new ${to}`).toBe(ok);
+    if (ok) expect(m.assert(null, to)).toBe(to);
+    else expect(refusal(() => m.assert(null, to))).toMatchObject(INVALID);
+  }
+}
+
+const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[] }[] = [
+  {
+    machine: copyMachine,
+    initial: ['AVAILABLE'],
+    moves: [
+      'AVAILABLE>RESERVED', 'AVAILABLE>ISSUED', 'AVAILABLE>IN_TRANSIT', 'AVAILABLE>UNDER_INSPECTION', 'AVAILABLE>DAMAGED', 'AVAILABLE>LOST', 'AVAILABLE>RETIRED',
+      'RESERVED>AVAILABLE', 'RESERVED>ISSUED', 'ISSUED>UNDER_INSPECTION', 'ISSUED>LOST',
+      'IN_TRANSIT>AVAILABLE', 'IN_TRANSIT>DAMAGED', 'IN_TRANSIT>UNDER_INSPECTION', 'UNDER_INSPECTION>AVAILABLE', 'UNDER_INSPECTION>DAMAGED',
+      'DAMAGED>AVAILABLE', 'DAMAGED>RETIRED', 'DAMAGED>LOST', 'LOST>UNDER_INSPECTION', 'LOST>RETIRED',
+    ],
+  },
+  { machine: loanMachine, initial: ['ACTIVE'], moves: ['ACTIVE>RETURNED', 'ACTIVE>LOST'] },
+  {
+    machine: reservationMachine,
+    initial: ['WAITING'],
+    moves: ['WAITING>ALLOCATED', 'WAITING>CANCELLED', 'ALLOCATED>FULFILLED', 'ALLOCATED>CANCELLED', 'ALLOCATED>EXPIRED'],
+  },
+  { machine: transferMachine, initial: ['DRAFT', 'IN_TRANSIT'], moves: ['DRAFT>IN_TRANSIT', 'DRAFT>CANCELLED', 'IN_TRANSIT>RECEIVED'] },
+  {
+    machine: subscriptionMachine,
+    initial: ['PENDING_PAYMENT', 'ACTIVE'],
+    moves: ['PENDING_PAYMENT>ACTIVE', 'PENDING_PAYMENT>CANCELLED', 'ACTIVE>EXPIRED', 'ACTIVE>UPGRADED'],
+  },
+  { machine: paymentRequestMachine, initial: ['OPEN', 'CANCELLED'], moves: ['OPEN>PAID', 'OPEN>CANCELLED', 'CANCELLED>PAID'] },
+  {
+    machine: refundMachine,
+    initial: ['PROCESSING', 'SUCCESS'],
+    moves: [
+      'PROCESSING>SUCCESS', 'PROCESSING>PENDING', 'PROCESSING>FAILED', 'PENDING>SUCCESS', 'PENDING>FAILED',
+      'FAILED>NEEDS_ATTENTION', 'NEEDS_ATTENTION>FAILED',
+    ],
+  },
+  { machine: depositAdjustmentMachine, initial: ['PENDING'], moves: ['PENDING>APPROVED', 'PENDING>REJECTED'] },
+  {
+    machine: deliveryMachine,
+    initial: ['REQUESTED'],
+    moves: [
+      'REQUESTED>OUT', 'REQUESTED>CANCELLED', 'OUT>RETURNING', 'OUT>COMPLETED', 'OUT>FAILED', 'OUT>CANCELLED',
+      'RETURNING>COMPLETED', 'RETURNING>FAILED',
+    ],
+  },
+  {
+    machine: courierMachine,
+    initial: ['BOOKING'],
+    moves: [
+      'BOOKING>BOOKED', 'BOOKING>BOOKING_FAILED', 'BOOKING_FAILED>BOOKED', 'BOOKING_FAILED>BOOKING_FAILED',
+      'BOOKED>ASSIGNED', 'BOOKED>IN_TRANSIT', 'BOOKED>DELIVERED', 'BOOKED>CANCELLED',
+      'ASSIGNED>BOOKED', 'ASSIGNED>IN_TRANSIT', 'ASSIGNED>DELIVERED', 'ASSIGNED>CANCELLED',
+      'IN_TRANSIT>DELIVERED', 'IN_TRANSIT>CANCELLED', 'CANCELLED>BOOKED', 'CANCELLED>BOOKING_FAILED',
+    ],
+  },
+  {
+    machine: whatsAppMachine,
+    initial: ['QUEUED'],
+    moves: [
+      'QUEUED>SENDING', 'SENDING>SENT', 'SENDING>QUEUED', 'SENDING>SKIPPED', 'SENDING>FAILED',
+      'SENT>DELIVERED', 'SENT>READ', 'DELIVERED>READ', 'SENT>FAILED', 'DELIVERED>FAILED',
+    ],
+  },
+  {
+    machine: leaveRequestMachine,
+    initial: ['PENDING', 'APPROVED'],
+    moves: ['PENDING>APPROVED', 'PENDING>REJECTED', 'PENDING>CANCELLED', 'APPROVED>CANCELLED'],
+  },
+  {
+    machine: correctionMachine,
+    initial: ['PENDING'],
+    moves: ['PENDING>APPROVED', 'PENDING>REJECTED', 'APPROVED>PENDING', 'REJECTED>PENDING'],
+  },
+  {
+    machine: payrollRunMachine,
+    initial: ['PREPARING'],
+    moves: ['PREPARING>DRAFT', 'PREPARING>PREPARING', 'DRAFT>PREPARING', 'DRAFT>SUBMITTED', 'SUBMITTED>APPROVED', 'SUBMITTED>DRAFT'],
+  },
+  {
+    machine: employeeMachine,
+    initial: ['DRAFT', 'ACTIVE'],
+    moves: [
+      'DRAFT>ONBOARDING', 'ONBOARDING>ACTIVE', 'ACTIVE>NOTICE_PERIOD', 'NOTICE_PERIOD>ACTIVE', 'ACTIVE>OFFBOARDING',
+      'NOTICE_PERIOD>OFFBOARDING', 'OFFBOARDING>OFFBOARDED', 'OFFBOARDED>ONBOARDING',
+    ],
+  },
+];
+
+describe('the state machine helper', () => {
+  const m = new StateMachine<'A' | 'B' | 'C'>({
+    name: 'thing',
+    title: 'thing',
+    collection: 'things',
+    summary: 'A test machine.',
+    states: { A: 'new', B: 'in use', C: 'gone' },
+    initial: ['A'],
+    transitions: [
+      { from: 'A', to: 'B', note: 'Used.', action: 'thing.use' },
+      { from: 'B', to: 'A', note: 'Put back.', action: ['thing.return', 'thing.reset'] },
+      { from: 'B', to: 'C', note: 'Thrown away.' },
+    ],
+  });
+
+  it('allows declared moves and returns the status to write', () => {
+    expect(m.assert('A', 'B')).toBe('B');
+    expect(m.assert(null, 'A')).toBe('A');
+    expect(m.canMove('B', 'C')).toBe(true);
+    expect(m.next('B')).toEqual(['A', 'C']);
+    expect(m.isFinal('C')).toBe(true);
+    expect(m.isFinal('A')).toBe(false);
+    expect(m.field).toBe('status');
+  });
+
+  it('refuses anything else with a plain message', () => {
+    expect(refusal(() => m.assert('A', 'C'))).toMatchObject({ ...INVALID, message: "This thing is new and can't become gone." });
+    expect(refusal(() => m.assert('C', 'A', { subject: 'Thing 7' }))).toMatchObject({ ...INVALID, message: "Thing 7 is gone and can't become new." });
+    expect(refusal(() => m.assert(null, 'B'))).toMatchObject({ ...INVALID, message: "A new thing can't start as in use." });
+    expect(refusal(() => m.assert('Z', 'B'))).toMatchObject({ ...INVALID, message: "This thing has a status Stories doesn't know (Z), so it can't become in use." });
+    // A move to the same status is a move like any other: refused unless declared.
+    expect(refusal(() => m.assert('A', 'A'))).toMatchObject(INVALID);
+  });
+
+  it('pins a move to its audit action when asked', () => {
+    expect(m.assert('B', 'A', { action: 'thing.reset' })).toBe('A');
+    expect(refusal(() => m.assert('B', 'A', { action: 'thing.use' }))).toMatchObject({ ...INVALID, message: "This can't be done while the thing is in use." });
+    // A move with no action can't be pinned to one.
+    expect(refusal(() => m.assert('B', 'C', { action: 'thing.use' }))).toMatchObject(INVALID);
+    expect(actionsOf({ action: 'x.y' })).toEqual(['x.y']);
+    expect(actionsOf({})).toEqual([]);
+  });
+
+  it('refuses a declaration that names an unknown status or a move twice', () => {
+    const spec = { name: 'bad', title: 'bad', collection: 'bad', summary: 'Bad.', states: { A: 'a', B: 'b' } };
+    expect(() => new StateMachine<'A' | 'B'>({ ...spec, initial: [], transitions: [] })).toThrow('no initial status');
+    expect(() => new StateMachine<string>({ ...spec, initial: ['Z'], transitions: [] })).toThrow('initial status Z');
+    expect(() => new StateMachine<string>({ ...spec, initial: ['A'], transitions: [{ from: 'A', to: 'Z', note: '.' }] })).toThrow('unknown status');
+    expect(
+      () =>
+        new StateMachine<'A' | 'B'>({
+          ...spec,
+          initial: ['A'],
+          transitions: [
+            { from: 'A', to: 'B', note: '.' },
+            { from: 'A', to: 'B', note: '.' },
+          ],
+        }),
+    ).toThrow('declared twice');
+  });
+});
+
+describe('every declared machine', () => {
+  it('is checked here, once, by a unique name', () => {
+    expect(SPECS.map((s) => s.machine)).toEqual([...ALL_MACHINES]);
+    expect(new Set(ALL_MACHINES.map((m) => m.name)).size).toBe(ALL_MACHINES.length);
+  });
+
+  for (const { machine, initial, moves } of SPECS) {
+    describe(machine.name, () => {
+      it('allows exactly its moves, and refuses every other with INVALID_TRANSITION', () => checkPairs(machine, moves));
+      it('starts new records only in its initial statuses', () => checkInitial(machine, initial));
+      it('can reach every status, and describes each in plain words', () => {
+        const seen = new Set<string>(machine.initial);
+        for (let grew = true; grew; ) {
+          grew = false;
+          for (const t of machine.transitions) if (seen.has(t.from) && !seen.has(t.to)) grew = !!seen.add(t.to);
+        }
+        expect([...seen].sort()).toEqual([...machine.states].sort());
+        for (const s of machine.states) expect(machine.label(s).trim(), s).not.toBe('');
+        for (const t of machine.transitions) expect(t.note, `${t.from}>${t.to}`).toMatch(/^[A-Z“"(].*[.)]$/);
+        expect(machine.summary).toMatch(/\.$/);
+      });
+    });
+  }
+});
+
+describe('audit actions named by the machines', () => {
+  const files = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []));
+  // What the code (outside the machines) writes as audit actions: quoted names, and templates (`employee.${…}`).
+  const source = files(SRC)
+    .filter((f) => !f.includes(`${join('src', 'machines')}`))
+    .map((f) => readFileSync(f, 'utf8'))
+    .join('\n');
+  const literals = new Set([...source.matchAll(/'([a-z]+\.[A-Za-z_]+)'/g)].map((m) => m[1]));
+  const templates = [...source.matchAll(/`([a-z]+)\.\$\{/g)].map((m) => `${m[1]}.`);
+
+  it('are actions the code records, each classified for who may read its details', () => {
+    for (const m of ALL_MACHINES) {
+      for (const t of m.transitions) {
+        for (const action of actionsOf(t)) {
+          expect(literals.has(action) || templates.some((p) => action.startsWith(p)), `${m.name} ${t.from}>${t.to}: ${action}`).toBe(true);
+          expect(auditNeedKey(action), action).not.toBeNull();
+        }
+      }
+    }
+  });
+});
+
+describe('specific rules', () => {
+  it('never lets a retired copy, a finished loan or an approved payroll run move again', () => {
+    for (const to of copyMachine.states) expect(copyMachine.canMove('RETIRED', to)).toBe(false);
+    for (const to of loanMachine.states) {
+      expect(loanMachine.canMove('RETURNED', to)).toBe(false);
+      expect(loanMachine.canMove('LOST', to)).toBe(false);
+    }
+    for (const to of payrollRunMachine.states) expect(payrollRunMachine.canMove('APPROVED', to)).toBe(false);
+  });
+
+  it('names the copy in a refusal', () => {
+    expect(refusal(() => copyMachine.assert('RETIRED', 'AVAILABLE', { subject: 'Copy C-0042' }))).toMatchObject({
+      ...INVALID,
+      message: "Copy C-0042 is retired and can't become available.",
+    });
+  });
+
+  it('moves a courier order forward only, except a reopened order looking for another rider', () => {
+    const order = ['BOOKED', 'ASSIGNED', 'IN_TRANSIT', 'DELIVERED'];
+    for (const [i, from] of order.entries()) {
+      for (const [j, to] of order.entries()) {
+        const back = j < i && !(from === 'ASSIGNED' && to === 'BOOKED');
+        if (back || i === j) expect(courierMachine.canMove(from, to), `${from}>${to}`).toBe(false);
+      }
+    }
+    expect(courierMachine.canMove('ASSIGNED', 'BOOKED')).toBe(true);
+    for (const to of courierMachine.states) expect(courierMachine.canMove('DELIVERED', to)).toBe(false);
+    expect(courierMachine.canMove('CANCELLED', 'DELIVERED')).toBe(false);
+  });
+
+  it('keeps a WhatsApp message read once read, and a failure recorded once', () => {
+    for (const to of whatsAppMachine.states) {
+      expect(whatsAppMachine.canMove('READ', to)).toBe(false);
+      expect(whatsAppMachine.canMove('FAILED', to)).toBe(false);
+    }
+    expect(whatsAppMachine.canMove('DELIVERED', 'SENT')).toBe(false);
+  });
+
+  it("allows each employee step only from the statuses it always could (the old TRANSITIONS table)", () => {
+    const old: Record<EmployeeMove, string[]> = {
+      START_ONBOARDING: ['DRAFT'],
+      ACTIVATE: ['ONBOARDING'],
+      RESIGN: ['ACTIVE'],
+      WITHDRAW_RESIGNATION: ['NOTICE_PERIOD'],
+      START_OFFBOARDING: ['ACTIVE', 'NOTICE_PERIOD'],
+      COMPLETE_OFFBOARDING: ['OFFBOARDING'],
+      REHIRE: ['OFFBOARDED'],
+    };
+    expect(Object.keys(EMPLOYEE_MOVES).sort()).toEqual(Object.keys(old).sort());
+    for (const move of Object.keys(EMPLOYEE_MOVES) as EmployeeMove[]) {
+      for (const from of employeeMachine.states) {
+        const step = () => employeeMachine.assert(from, EMPLOYEE_MOVES[move], { action: moveAction(move) });
+        if (old[move].includes(from)) expect(step(), `${move} from ${from}`).toBe(EMPLOYEE_MOVES[move]);
+        else expect(refusal(step), `${move} from ${from}`).toMatchObject(INVALID);
+      }
+    }
+    expect(refusal(() => employeeMachine.assert('NOTICE_PERIOD', 'ACTIVE', { action: moveAction('ACTIVATE') }))).toMatchObject({
+      ...INVALID,
+      message: "This can't be done while the employee is serving notice.",
+    });
+  });
+});
+
+describe('docs/STATE_MACHINES.md', () => {
+  it('is up to date with the machines (npm run docs:generate)', () => {
+    const committed = readFileSync(fileURLToPath(new URL('../../../docs/STATE_MACHINES.md', import.meta.url)), 'utf8');
+    expect(committed).toBe(renderMachines(ALL_MACHINES));
+  });
+
+  it('draws every machine with its moves', () => {
+    const text = renderMachines(ALL_MACHINES);
+    for (const m of ALL_MACHINES) {
+      expect(text).toContain(`(\`${m.name}\`)`);
+      for (const t of m.transitions) expect(text).toContain(`  ${t.from} --> ${t.to}`);
+    }
+  });
+});

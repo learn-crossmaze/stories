@@ -8,6 +8,7 @@ import { query, requestIdSchema } from '../core/callable.js';
 import { AppError, errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { id, reason } from '../core/schemas.js';
+import { refundMachine } from '../machines/billing.js';
 import { balanceOf, depositRef, postLedger } from './ledger.js';
 import { gatewayError, loadCredentials, RazorpayError, rzp } from './razorpay.js';
 import { queueWhatsApp, rupeesText } from '../messaging/whatsapp.js';
@@ -156,7 +157,7 @@ export const refundPayment = query('payments-refund', refundSchema, async ({ act
       ...(offline ? { depositTakenMinor: input.depositMinor } : {}),
       method: input.method, reference: input.reference || null, reason: input.reason,
       gateway: offline ? null : { provider: 'razorpay', paymentId: gatewayPaymentId, refundId: null, speed: input.speed },
-      status: offline ? 'SUCCESS' : 'PROCESSING', requestId: input.requestId, recordedBy: actor.uid, recordedByEmail: actor.email,
+      status: refundMachine.assert(null, offline ? 'SUCCESS' : 'PROCESSING'), requestId: input.requestId, recordedBy: actor.uid, recordedByEmail: actor.email,
       at: FieldValue.serverTimestamp(),
     });
     tx.update(payRef, {
@@ -234,7 +235,7 @@ async function settle(orgId: string, refundId: string, refund: RazorpayRefund, a
     const memberId = r.get('memberId') as string;
     const depositMinor = (r.get('depositMinor') as number) ?? 0;
     const account = depositMinor > 0 ? await tx.get(depositRef(orgId, memberId)) : null;
-    const status = refund.status === 'processed' ? 'SUCCESS' : 'PENDING';
+    const status = refundMachine.assert(r.get('status'), refund.status === 'processed' ? 'SUCCESS' : 'PENDING');
     const taken = account ? Math.min(depositMinor, balanceOf(account)) : 0;
     if (account && taken > 0) takeDeposit(tx, orgId, account, memberId, r.get('branchId'), taken, refundId, r.get('recordedBy'));
     // What couldn't come out of the deposit refunds the fee instead: the payment counts only what left the deposit.
@@ -268,7 +269,7 @@ async function release(orgId: string, refundId: string, why: string, audit: Audi
         reference: { paymentId: refundId }, actorUid: audit.actorUid, approvedBy: audit.actorUid,
       });
     }
-    tx.update(ref, { status: 'FAILED', failure: why, depositTakenMinor: 0, settledAt: FieldValue.serverTimestamp() });
+    tx.update(ref, { status: refundMachine.assert(r.get('status'), 'FAILED'), failure: why, depositTakenMinor: 0, settledAt: FieldValue.serverTimestamp() });
     tx.update(db.doc(`orgs/${orgId}/payments/${r.get('refundOf')}`), {
       refundedMinor: FieldValue.increment(-(r.get('amountMinor') as number)),
       ...(counted ? { refundedDepositMinor: FieldValue.increment(-counted) } : {}),
@@ -286,7 +287,7 @@ async function complete(orgId: string, refundId: string, audit: AuditActor) {
     const ref = db.doc(`orgs/${orgId}/payments/${refundId}`);
     const r = await tx.get(ref);
     if (!r.exists || r.get('status') !== 'PENDING') return;
-    tx.update(ref, { status: 'SUCCESS', processedAt: FieldValue.serverTimestamp() });
+    tx.update(ref, { status: refundMachine.assert(r.get('status'), 'SUCCESS'), processedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, audit, orgId, {
       action: 'payment.refundProcessed', entityType: 'payment', entityId: r.get('refundOf'), branchId: r.get('branchId'), memberId: r.get('memberId'),
       before: { status: 'PENDING' }, after: { refundId, status: 'SUCCESS', gatewayRefundId: r.get('gateway.refundId') ?? null },
@@ -313,7 +314,7 @@ async function revive(orgId: string, refundId: string, refund: RazorpayRefund, a
     if (account && taken > 0) takeDeposit(tx, orgId, account, memberId, r.get('branchId'), taken, refundId, audit.actorUid);
     const note = 'Razorpay refunded this after it had been marked failed. Check the member was not refunded again.';
     tx.update(ref, {
-      status: 'NEEDS_ATTENTION', note, depositTakenMinor: taken, failure: null, 'gateway.refundId': refund.id, reference: refund.id,
+      status: refundMachine.assert(r.get('status'), 'NEEDS_ATTENTION'), note, depositTakenMinor: taken, failure: null, 'gateway.refundId': refund.id, reference: refund.id,
       gatewayStatus: refund.status, revivedAt: FieldValue.serverTimestamp(),
     });
     tx.update(db.doc(`orgs/${orgId}/payments/${r.get('refundOf')}`), {

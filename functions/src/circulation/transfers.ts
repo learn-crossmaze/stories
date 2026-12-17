@@ -10,6 +10,7 @@ import { id, reason } from '../core/schemas.js';
 import { activeLocation } from '../inventory/copies.js';
 import { type Copy, copyRef, loadCopy, transition } from '../inventory/copyOps.js';
 import { CONDITIONS } from '../inventory/copyState.js';
+import { transferMachine } from '../machines/circulation.js';
 import { makeAvailable, nextWaiting, readCirculationConfig } from './allocation.js';
 
 /** Copies in one transfer: dispatch writes two documents for each, receipt up to seven. */
@@ -81,7 +82,8 @@ export const create = command(
     const ref = db.collection(`orgs/${input.orgId}/transfers`).doc();
     if (input.dispatch) sendCopies(tx, snaps, ref.id, input.toBranchId, actor.uid);
     tx.create(ref, {
-      fromBranchId: input.fromBranchId, toBranchId: input.toBranchId, items, itemCount: items.length, status: input.dispatch ? 'IN_TRANSIT' : 'DRAFT',
+      fromBranchId: input.fromBranchId, toBranchId: input.toBranchId, items, itemCount: items.length,
+      status: transferMachine.assert(null, input.dispatch ? 'IN_TRANSIT' : 'DRAFT'),
       note: input.note || null, createdBy: actor.uid, createdAt: FieldValue.serverTimestamp(),
       ...(input.dispatch ? { dispatchedBy: actor.uid, dispatchedAt: FieldValue.serverTimestamp() } : {}),
       updatedAt: FieldValue.serverTimestamp(),
@@ -115,7 +117,7 @@ export const dispatch = command(
     if (bad) throw errors.conflict('COPY_NOT_AVAILABLE', `Copy ${bad.copy.code} is no longer on the shelf. Remove it from the transfer first.`);
     sendCopies(tx, copies.map((c) => c.snap), t.id, t.get('toBranchId') as string, actor.uid);
     tx.update(t.ref, {
-      status: 'IN_TRANSIT',
+      status: transferMachine.assert(t.get('status'), 'IN_TRANSIT'),
       // A draft's copies stay on the shelf, where their condition can still be changed: record it as they leave.
       items: items.map((i, k) => ({ ...i, conditionOut: copies[k].copy.condition })),
       dispatchedBy: actor.uid, dispatchedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
@@ -213,8 +215,10 @@ export const receive = command(
     const complete = items.every((i) => i.received);
     tx.update(t.ref, {
       items,
-      status: complete ? 'RECEIVED' : 'IN_TRANSIT',
-      ...(complete ? { receivedBy: actor.uid, receivedAt: FieldValue.serverTimestamp() } : {}),
+      // With copies still on the way it stays in transit, so there is no status to write.
+      ...(complete
+        ? { status: transferMachine.assert(t.get('status'), 'RECEIVED'), receivedBy: actor.uid, receivedAt: FieldValue.serverTimestamp() }
+        : {}),
       updatedAt: FieldValue.serverTimestamp(),
     });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
@@ -233,7 +237,7 @@ export const cancel = command(
     const t = await loadTransfer(tx, input.orgId, input.transferId);
     await actor.require('books.transfer', input.orgId, t.get('fromBranchId'), tx);
     if (t.get('status') !== 'DRAFT') throw errors.conflict('TRANSFER_STATE', 'Only a draft transfer can be cancelled.');
-    tx.update(t.ref, { status: 'CANCELLED', cancelReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(t.ref, { status: transferMachine.assert(t.get('status'), 'CANCELLED'), cancelReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'transfer.cancel', entityType: 'transfer', entityId: t.id, branchId: t.get('fromBranchId'), reason: input.reason,
     });

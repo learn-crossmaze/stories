@@ -4,6 +4,7 @@ import { logger } from 'firebase-functions';
 import { AppError } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { RetryLater, transientStatus } from '../core/retry.js';
+import { paymentRequestMachine } from '../machines/billing.js';
 import { loadCredentials, RazorpayError, rzp } from './razorpay.js';
 
 /**
@@ -27,7 +28,9 @@ export async function readOpenRequests(tx: Transaction, orgId: string, subscript
  * applied. Cancel them at Razorpay after the commit with `cancelAtGateway`.
  */
 export function markRequestsCancelled(tx: Transaction, requests: QueryDocumentSnapshot[], by: string, reason: string) {
-  for (const r of requests) tx.update(r.ref, { status: 'CANCELLED', cancelledBy: by, cancelReason: reason, cancelledAt: FieldValue.serverTimestamp() });
+  for (const r of requests) {
+    tx.update(r.ref, { status: paymentRequestMachine.assert(r.get('status'), 'CANCELLED'), cancelledBy: by, cancelReason: reason, cancelledAt: FieldValue.serverTimestamp() });
+  }
 }
 
 /** Razorpay's answer when a link or QR code is already closed: nothing left to cancel. */

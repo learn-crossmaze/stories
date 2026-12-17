@@ -169,17 +169,18 @@ stories/
 │  ├─ src/
 │  │  ├─ index.ts                   # deployed functions only (api, webhooks, scheduled jobs)
 │  │  ├─ routes.ts                  # every domain's actions joined for `api` (and the older routers, kept one release)
-│  │  ├─ core/                      # callable pipeline, router, RBAC actor, audit, errors, numbering, counters
+│  │  ├─ core/                      # callable pipeline, router, RBAC actor, audit, errors, numbering, counters, state machines
+│  │  ├─ machines/                  # every declared status machine (docs/STATE_MACHINES.md is generated from them)
 │  │  ├─ platform/                  # user profiles, Super Admin bootstrap
 │  │  ├─ organization/              # orgs, branches, numbering, departments, staff
 │  │  ├─ catalogue/                 # books, covers, ISBN lookup, search tokens
-│  │  ├─ inventory/                 # copies, copy state machine, locations
+│  │  ├─ inventory/                 # copies, copy statuses and conditions, locations
 │  │  ├─ members/                   # members, member self-service (me-*)
 │  │  ├─ billing/                   # plans, subscriptions, payments, Razorpay, deposits, expiry sweep
 │  │  ├─ circulation/               # issue/return/exchange, reservations, transfers
 │  │  ├─ hr/                        # employees, lifecycle, HR settings
 │  │  ├─ generated/rbac.ts
-│  │  └─ tools/seed.ts              # emulator demo data
+│  │  └─ tools/                     # seed.ts (emulator demo data), stateMachineDocs.ts, one-off migrations
 │  └─ test/  unit/  emulator/
 ├─ firebase/                        # rules (generated from rules-src), indexes, storage rules, rules tests
 ├─ tools/rbac/generate.mjs          # permissions.json → rules, functions and web RBAC
@@ -415,6 +416,13 @@ so it undoes nothing the handler already did (see Fail closed below).
   names, so throwaway accounts can't fill it); once a limit is used up the call is refused with
   `resource-exhausted`/`RATE_LIMITED` and nothing is written. The member self-service actions have them, as do the
   website's public forms and taps (docs/API.md, Limits; docs/SITE.md).
+- **Declared statuses:** every record with a status (copies, loans, reservations, transfers, subscriptions, payment
+  requests, refunds, deposit adjustments, deliveries and their courier orders, WhatsApp messages, leave requests,
+  attendance corrections, payroll runs, employees) has a machine in `functions/src/machines`, built with
+  `core/stateMachine.ts`. Every status write goes through its `assert`, which refuses an undeclared move with
+  `failed-precondition` / `INVALID_TRANSITION` before anything is written; reports from outside that may arrive late
+  (courier tracking, Meta's delivery reports) are skipped with `canMove` instead. docs/STATE_MACHINES.md is generated
+  from the machines (`npm run docs:generate`) and CI fails when it is stale (`npm run docs:check`).
 - **Idempotency:** each command takes a client-generated `requestId`; the transaction creates
   `idempotency/{fn}:{uid}:{requestId}` with the result (TTL 30 days); a retry returns it. The web retries transient
   failures with the same id. Webhooks dedupe on the gateway's own ids; scheduled jobs use deterministic ids (e.g.

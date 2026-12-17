@@ -8,6 +8,8 @@ import { db } from '../core/firebase.js';
 import { inOrder, readAll } from '../core/reads.js';
 import { id, reason } from '../core/schemas.js';
 import { type Copy, findManyByBarcode, loadCopy, transition } from '../inventory/copyOps.js';
+import { depositAdjustmentMachine } from '../machines/billing.js';
+import { loanMachine, reservationMachine } from '../machines/circulation.js';
 import { loadMember } from '../members/members.js';
 import type { Member } from '../members/model.js';
 import { balanceOf, depositRef } from '../billing/ledger.js';
@@ -137,7 +139,7 @@ export function writeIssue(
     tx.create(loanRef, {
       memberId, memberCode: member.code, memberName: member.fullName, subscriptionId: term.snap.id,
       copyId: snap.id, copyCode: copy.code, bookId: copy.bookId, bookTitle: copy.bookTitle, branchId,
-      status: 'ACTIVE', channel: opts.channel ?? 'COUNTER', ...(opts.deliveryId ? { deliveryId: opts.deliveryId } : {}), issuedAt: FieldValue.serverTimestamp(), issuedBy: actorUid,
+      status: loanMachine.assert(null, 'ACTIVE'), channel: opts.channel ?? 'COUNTER', ...(opts.deliveryId ? { deliveryId: opts.deliveryId } : {}), issuedAt: FieldValue.serverTimestamp(), issuedBy: actorUid,
       returnedAt: null, returnedBy: null, returnBranchId: null, returnCondition: null, exchangeId,
       reservationId: reservation?.id ?? null,
     });
@@ -147,7 +149,7 @@ export function writeIssue(
       ...(copy.locationId ? { lastLocationId: copy.locationId } : {}),
     }, { type: 'ISSUED', actorUid, ref: { loanId: loanRef.id, memberId } });
     if (reservation) {
-      tx.update(reservation.ref, { status: 'FULFILLED', fulfilledLoanId: loanRef.id, updatedAt: FieldValue.serverTimestamp() });
+      tx.update(reservation.ref, { status: reservationMachine.assert(reservation.get('status'), 'FULFILLED'), fulfilledLoanId: loanRef.id, updatedAt: FieldValue.serverTimestamp() });
     }
   }
   const issued = plan.copies.length;
@@ -202,7 +204,7 @@ export async function readReturns(tx: Transaction, orgId: string, codes: string[
 export function writeReturns(tx: Transaction, orgId: string, branchId: string, items: ReturnItem[], actorUid: string, exchangeId: string | null, opts: { notify?: boolean } = {}) {
   for (const { snap, loan } of items) {
     tx.update(loan.ref, {
-      status: 'RETURNED', returnedAt: FieldValue.serverTimestamp(), returnedBy: actorUid, returnBranchId: branchId,
+      status: loanMachine.assert(loan.get('status'), 'RETURNED'), returnedAt: FieldValue.serverTimestamp(), returnedBy: actorUid, returnBranchId: branchId,
       ...(exchangeId ? { exchangeId } : {}),
     });
     transition(tx, snap, 'UNDER_INSPECTION', { activeLoanId: null, currentBranchId: branchId }, {
@@ -327,7 +329,7 @@ export const declareLost = command(
 
     const charge = (book.get('replacementPriceMinor') as number) || copy.acquisitionCostMinor;
     const proposed = Math.min(charge, balanceOf(account));
-    tx.update(loanRef, { status: 'LOST', lostAt: FieldValue.serverTimestamp(), lostReason: input.reason });
+    tx.update(loanRef, { status: loanMachine.assert(loan.get('status'), 'LOST'), lostAt: FieldValue.serverTimestamp(), lostReason: input.reason });
     transition(tx, copySnap, 'LOST', { activeLoanId: null }, { type: 'LOST_ON_LOAN', actorUid: actor.uid, note: input.reason, ref: { loanId: loan.id, memberId } });
     tx.update(memberSnap.ref, { activeLoanCount: FieldValue.increment(-1), updatedAt: FieldValue.serverTimestamp() });
     let adjustmentId: string | null = null;
@@ -338,7 +340,7 @@ export const declareLost = command(
         memberId, memberCode: member.code, memberName: member.fullName, branchId: member.homeBranchId, kind: 'DEDUCTION',
         deltaMinor: -proposed, chargeMinor: charge, uncoveredMinor: charge - proposed,
         reason: `Lost book: ${copy.bookTitle} (${copy.code}). ${input.reason}`, reference: loan.id,
-        status: 'PENDING', proposedBy: actor.uid, proposedByEmail: actor.email, createdAt: FieldValue.serverTimestamp(),
+        status: depositAdjustmentMachine.assert(null, 'PENDING'), proposedBy: actor.uid, proposedByEmail: actor.email, createdAt: FieldValue.serverTimestamp(),
       });
     }
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {

@@ -8,6 +8,7 @@ import { AppError, errors } from '../core/errors.js';
 import { transientStatus } from '../core/retry.js';
 import { db } from '../core/firebase.js';
 import { id } from '../core/schemas.js';
+import { courierMachine, deliveryMachine } from '../machines/delivery.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
 import { type Connection, type CourierStatus, CourierError, courierFor, type Stop, type Tracking } from './couriers.js';
 import { queueOut, summary } from './messages.js';
@@ -68,6 +69,8 @@ export async function bookCourier(orgId: string, deliveryId: string): Promise<{ 
   const snap = await ref.get();
   const d = snap.data() as Delivery & { provider: NonNullable<Delivery['provider']> };
   if (!snap.exists || d.status !== 'OUT' || !d.provider || d.provider.orderId) return { booked: false, error: null };
+  // Checked before the courier is asked: once an order is made, its booking must be saved.
+  if (!courierMachine.canMove(d.provider.status, 'BOOKED')) return { booked: false, error: null };
   const courier = courierFor(d.provider.key)!;
   const attempts = (d.provider.attempts ?? 0) + 1;
   const { requestNo, requestId } = nextRequest(deliveryId, d.provider);
@@ -79,7 +82,7 @@ export async function bookCourier(orgId: string, deliveryId: string): Promise<{ 
     const booking = await courier.book(conn, { requestId, ...tripOf(d, branch) });
     const batch = db.batch();
     const provider = {
-      ...d.provider, orderId: booking.orderId, status: 'BOOKED', trackingUrl: booking.trackingUrl, fareMinor: booking.fareMinor, error: null,
+      ...d.provider, orderId: booking.orderId, status: courierMachine.assert(d.provider.status, 'BOOKED'), trackingUrl: booking.trackingUrl, fareMinor: booking.fareMinor, error: null,
       attempts, requestNo, requestSpent: false, syncedAt: FieldValue.serverTimestamp(),
     };
     batch.update(ref, { provider, updatedAt: FieldValue.serverTimestamp() });
@@ -91,7 +94,7 @@ export async function bookCourier(orgId: string, deliveryId: string): Promise<{ 
     const error = known ? (e as Error).message : `Could not book ${courier.label}. Try again.`;
     if (!known) logger.error('courier booking', e);
     await ref.update({
-      'provider.status': 'BOOKING_FAILED', 'provider.error': error, 'provider.attempts': attempts,
+      'provider.status': courierMachine.assert(d.provider.status, 'BOOKING_FAILED'), 'provider.error': error, 'provider.attempts': attempts,
       // Not sent (e.g. the courier was switched off): the last request id is unchanged.
       ...(sent ? { 'provider.requestNo': requestNo, 'provider.requestSpent': refused(e) } : {}),
       updatedAt: FieldValue.serverTimestamp(),
@@ -136,21 +139,28 @@ export const quote = query('deliveries-quote', z.strictObject({ orgId: id, deliv
 /**
  * Applies the courier's latest state. When the courier drops the books, a
  * delivery is done and a pickup's books are at the branch to be received.
+ * Forward only (machines/delivery.ts): a late or repeated report of an earlier
+ * step — webhooks can arrive out of order — is skipped, never written back.
  */
 export async function applyTracking(orgId: string, deliveryId: string, t: Tracking) {
   await db.runTransaction(async (tx) => {
     const { ref, d } = await loadDelivery(tx, orgId, deliveryId);
     if (!d.provider) return;
-    const provider = {
-      ...d.provider,
-      status: t.status === 'UNKNOWN' ? d.provider.status : t.status,
-      raw: t.raw || d.provider.raw,
-      trackingUrl: t.trackingUrl ?? d.provider.trackingUrl,
-      fareMinor: t.fareMinor ?? d.provider.fareMinor,
-      partner: t.partner ?? d.provider.partner,
-      syncedAt: FieldValue.serverTimestamp(),
-    };
-    const done = t.status === 'DELIVERED' && d.status === 'OUT' && !d.outcome;
+    const current = d.provider.status;
+    const late = t.status !== 'UNKNOWN' && t.status !== current && !courierMachine.canMove(current, t.status);
+    if (late) logger.info('courier tracking: late report skipped', { orgId, deliveryId, current, reported: t.status, raw: t.raw });
+    const provider = late
+      ? { ...d.provider, syncedAt: FieldValue.serverTimestamp() }
+      : {
+          ...d.provider,
+          status: t.status === 'UNKNOWN' ? current : t.status,
+          raw: t.raw || d.provider.raw,
+          trackingUrl: t.trackingUrl ?? d.provider.trackingUrl,
+          fareMinor: t.fareMinor ?? d.provider.fareMinor,
+          partner: t.partner ?? d.provider.partner,
+          syncedAt: FieldValue.serverTimestamp(),
+        };
+    const done = !late && t.status === 'DELIVERED' && d.status === 'OUT' && !d.outcome;
     if (!done) {
       tx.update(ref, { provider, updatedAt: FieldValue.serverTimestamp() });
       return;
@@ -158,10 +168,10 @@ export async function applyTracking(orgId: string, deliveryId: string, t: Tracki
     if (d.kind === 'PICKUP') {
       const loans = await Promise.all(d.collectLoanIds.map((l) => tx.get(db.doc(`orgs/${orgId}/loans/${l}`))));
       const collected = loans.filter((l) => l.get('status') === 'ACTIVE').map((l) => ({ loanId: l.id, copyId: l.get('copyId'), copyCode: l.get('copyCode'), bookTitle: l.get('bookTitle') }));
-      tx.update(ref, { provider, outcome: 'DELIVERED', collected, status: collected.length ? 'RETURNING' : 'COMPLETED', reportedAt: FieldValue.serverTimestamp(), ...(collected.length ? {} : { closedAt: FieldValue.serverTimestamp() }), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(ref, { provider, outcome: 'DELIVERED', collected, status: deliveryMachine.assert(d.status, collected.length ? 'RETURNING' : 'COMPLETED'), reportedAt: FieldValue.serverTimestamp(), ...(collected.length ? {} : { closedAt: FieldValue.serverTimestamp() }), updatedAt: FieldValue.serverTimestamp() });
       queueWhatsApp(tx, { orgId, branchId: d.branchId, event: 'delivery_completed', memberId: d.memberId, vars: { delivery_summary: summary(0, collected.length) }, ref: { deliveryId } });
     } else {
-      tx.update(ref, { provider, outcome: 'DELIVERED', status: 'COMPLETED', reportedAt: FieldValue.serverTimestamp(), closedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(ref, { provider, outcome: 'DELIVERED', status: deliveryMachine.assert(d.status, 'COMPLETED'), reportedAt: FieldValue.serverTimestamp(), closedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
       queueWhatsApp(tx, { orgId, branchId: d.branchId, event: 'delivery_completed', memberId: d.memberId, vars: { delivery_summary: summary(d.sent.length, 0) }, ref: { deliveryId } });
     }
     recordAudit(tx, { actorUid: 'system' }, orgId, {
@@ -236,7 +246,15 @@ export async function cancelAtCourier(orgId: string, deliveryId: string, c: { ke
   if ((await ref.get()).get('provider.status') === 'CANCELLED') return true;
   try {
     await courierFor(c.key)!.cancel(await courierConnection(orgId, c.branchId, c.key), c.orderId);
-    await ref.update({ 'provider.status': 'CANCELLED', 'provider.error': null, 'provider.requestSpent': true });
+    await db.runTransaction(async (tx) => {
+      const status = (await tx.get(ref)).get('provider.status');
+      // A drop reported meanwhile stands: the order only moves forward.
+      if (status !== 'CANCELLED' && !courierMachine.canMove(status, 'CANCELLED')) return;
+      tx.update(ref, {
+        ...(status === 'CANCELLED' ? {} : { 'provider.status': courierMachine.assert(status, 'CANCELLED') }),
+        'provider.error': null, 'provider.requestSpent': true,
+      });
+    });
     return true;
   } catch (e) {
     await ref.update({ 'provider.error': `Cancel it in ${courierFor(c.key)?.label ?? c.key} too: ${(e as Error).message}` });

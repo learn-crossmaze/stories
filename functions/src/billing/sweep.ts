@@ -5,6 +5,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { recordAudit } from '../core/audit.js';
 import { db, REGION } from '../core/firebase.js';
 import { JOB_OPTIONS, sweep } from '../core/sweep.js';
+import { subscriptionMachine } from '../machines/billing.js';
 import { queueRenewalReminders } from '../messaging/outbox.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
 
@@ -25,7 +26,7 @@ export async function expireDueSubscriptions(now = new Date()): Promise<number> 
       const member = await tx.get(memberRef);
       const nextId = member.get('nextSubscriptionId') as string | null;
       const next = nextId ? await tx.get(db.doc(`orgs/${orgId}/subscriptions/${nextId}`)) : null;
-      tx.update(doc.ref, { status: 'EXPIRED', expiredAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(doc.ref, { status: subscriptionMachine.assert(sub.get('status'), 'EXPIRED'), expiredAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
       if (member.get('activeSubscriptionId') === sub.id) {
         const nextLive = next?.exists && next.get('status') === 'ACTIVE';
         tx.update(memberRef, {

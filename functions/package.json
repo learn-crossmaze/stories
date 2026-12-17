@@ -13,7 +13,9 @@
     "test:emulator": "vitest run test/emulator",
     "seed": "tsx src/tools/seed.ts",
     "migrate:audit-details": "tsx src/tools/moveAuditDetails.ts",
-    "migrate:seal-secrets": "tsx src/tools/sealSecrets.ts"
+    "migrate:seal-secrets": "tsx src/tools/sealSecrets.ts",
+    "docs:generate": "tsx src/tools/stateMachineDocs.ts",
+    "docs:check": "tsx src/tools/stateMachineDocs.ts --check"
   },
   "dependencies": {
     "firebase-admin": "^14.5.0",

@@ -45,22 +45,22 @@
 
 ## 2. Circulation state machines
 
-**Copy status** (physical copy):
+Every status in Stories — copies, loans, reservations, transfers, and the billing, delivery, messaging and HR records —
+moves only along the transitions declared in `functions/src/machines`. **[STATE_MACHINES.md](STATE_MACHINES.md)** has
+each one as a diagram and a table (who may make each move, its audit action, what happens); it is generated from the
+code (`npm run docs:generate`) and CI fails when it is out of date, so it is the reference rather than a chart here.
+Any move not declared there is refused before anything is written (`INVALID_TRANSITION`).
 
-```text
-            ┌──────────── transfer ─────────────┐
-            ▼                                   │
- (acquire) AVAILABLE ──allocate──► RESERVED ──issue──► ISSUED ──return──► UNDER_INSPECTION ──pass──► AVAILABLE
-            │   ▲                    │                   │                     │
-            │   └──release/expire────┘                   └──declare lost──► LOST (terminal; may be FOUND → UNDER_INSPECTION)
-            ├──dispatch──► IN_TRANSIT ──receive──► UNDER_INSPECTION         └──fail──► DAMAGED ──repair──► AVAILABLE
-            └──retire──► RETIRED (terminal)                                             └──retire──► RETIRED
-```
+In short, for circulation:
 
-**Loan status:** `ACTIVE → RETURNED | LOST → (WRITTEN_OFF)`. "RETURNED" in the brief's example flow is a *loan*
-state; the copy moves `ISSUED → UNDER_INSPECTION`. Any transition not drawn above is rejected by the function.
-
-**Condition** (`NEW, GOOD, FAIR, DAMAGED, UNUSABLE`) changes are recorded as copy events, never silently overwritten.
+- **Copy status** (a physical copy): `AVAILABLE`, `RESERVED`, `ISSUED`, `IN_TRANSIT`, `UNDER_INSPECTION`, `DAMAGED`,
+  `LOST`, `RETIRED`. A returned copy goes to inspection before it circulates again. A lost copy is not final: one
+  found again goes back to inspection, and one never found is retired. `RETIRED` is the only final status.
+- **Loan status:** `ACTIVE → RETURNED` or `ACTIVE → LOST` (declared lost). "RETURNED" in the brief's example flow is a
+  *loan* status; the copy moves `ISSUED → UNDER_INSPECTION`. A lost book's cost is a deposit deduction proposed when
+  the loan is declared lost (D5), not a further loan status.
+- **Condition** (how worn a copy is: `NEW`, `GOOD`, `FAIR`, `POOR`) is a field of its own, not a status. Changes are
+  recorded as copy events, never silently overwritten. Damage is the copy *status* `DAMAGED`.
 
 ## 3. Interpretations & decisions (accepted 2026-09-27)
 

@@ -68,6 +68,10 @@ REQUESTED ──dispatch──▶ OUT ──visit reported──▶ RETURNING �
     └──cancel──▶ CANCELLED └──▶ COMPLETED (nothing to bring back) / FAILED (nothing was sent)
 ```
 
+The declared machines, with who may make each move, are in [STATE_MACHINES.md](STATE_MACHINES.md#delivery-delivery)
+(`functions/src/machines/delivery.ts`): a delivery's status, and a courier order's (`provider.status`). Any other
+move is refused with `INVALID_TRANSITION` before anything is written.
+
 - **Dispatch** (`delivery.assign`: librarian, manager, owner): scan the books going out (ready reservations are filled
   in), choose the way (own staff → who; other courier → name, reference, tracking link; courier app → *Get fare* shows
   Porter's quote), optionally waive the fee. In one transaction the books are **issued to the member** with the
@@ -153,6 +157,10 @@ from the member's delivery fee.
 - **Webhook**: `…/deliveryWebhook?o=<orgId>&b=<branchId>&t=<token>`. The token proves the call is for the branch.
   The body only tells Stories which order changed (`order_id`); Stories then asks Porter for the order itself, and
   falls back to the event's status if Porter cannot answer.
+- **Forward only**: webhooks can arrive late or out of order, so a report of an earlier step (e.g. *Rider on the way*
+  after *Picked up*, or anything after *Dropped*) is skipped and logged, never written back. The one step back is
+  Porter reopening an order whose rider dropped out before pickup (*Rider on the way* → *Finding a rider*). If staff
+  cancel a visit just as Porter reports the order dropped, the drop stands.
 - **Confirm with your credentials**: Porter shares its full API contract with business accounts only. The calls above
   follow that contract; if Porter's team gives you a different path or field, change it in one place
   (`couriers.ts`).

@@ -7,21 +7,19 @@ import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { address } from '../core/schemas.js';
 import { readSecret } from '../core/secrets.js';
+import type { CourierTrackingStatus, DeliveryStatus } from '../machines/delivery.js';
 import { COURIER_KEYS, type Connection, type CourierKey, courierFor } from './couriers.js';
 
 // Home delivery (docs/DELIVERY.md). A delivery is one visit to a member:
 // DELIVER (books to them), PICKUP (books back) or EXCHANGE (both). It is done
 // by the branch's own rider, by any other courier entered by hand, or by a
-// courier app booked through its API (Porter).
-//
-//   REQUESTED ──dispatch──▶ OUT ──rider/courier reports──▶ RETURNING ──branch receives──▶ COMPLETED / FAILED
-//       │                   │                                  (only when books come back)
-//       └──cancel──▶ CANCELLED   └─▶ COMPLETED (nothing to bring back) / FAILED (nothing was sent)
+// courier app booked through its API (Porter). Its statuses, and a courier
+// order's, move only as machines/delivery.ts declares (docs/STATE_MACHINES.md).
 
 export const KINDS = ['DELIVER', 'PICKUP', 'EXCHANGE'] as const;
 export type Kind = (typeof KINDS)[number];
-export const OPEN_STATUSES = ['REQUESTED', 'OUT', 'RETURNING'] as const;
-export type Status = (typeof OPEN_STATUSES)[number] | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+export const OPEN_STATUSES = ['REQUESTED', 'OUT', 'RETURNING'] as const satisfies readonly DeliveryStatus[];
+export type Status = DeliveryStatus;
 /** OWN: the branch's own staff; MANUAL: any courier, updated by hand; PORTER…: booked through the courier's API. */
 export const METHODS = ['OWN', 'MANUAL', ...COURIER_KEYS] as const;
 export type Method = (typeof METHODS)[number];
@@ -162,7 +160,7 @@ export interface Delivery {
   provider: {
     key: CourierKey;
     orderId: string | null;
-    status: string;
+    status: CourierTrackingStatus;
     raw: string | null;
     trackingUrl: string | null;
     fareMinor: number | null;

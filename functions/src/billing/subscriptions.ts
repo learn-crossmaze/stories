@@ -8,6 +8,7 @@ import { db } from '../core/firebase.js';
 import { inOrder } from '../core/reads.js';
 import { id, reason } from '../core/schemas.js';
 import { addMonths } from '../core/time.js';
+import { subscriptionMachine } from '../machines/billing.js';
 import { loadMember } from '../members/members.js';
 import type { Member } from '../members/model.js';
 import { balanceOf, depositRef, postLedger } from './ledger.js';
@@ -123,7 +124,7 @@ export async function startSubscription(
       },
       kind,
       previousSubscriptionId: term ? term.snap.id : null,
-      status: 'PENDING_PAYMENT',
+      status: subscriptionMachine.assert(null, 'PENDING_PAYMENT'),
       amountDue: { subscriptionMinor: price, depositMinor: depositDue, totalMinor: price + depositDue },
       startAt: null,
       endAt: null,
@@ -146,7 +147,7 @@ export async function startSubscription(
     const paid = writeSettlement(
       tx,
       {
-        orgId: input.orgId, subscriptionId: ref.id, subRef: ref, branchId: member.homeBranchId, due: sub.amountDue,
+        orgId: input.orgId, subscriptionId: ref.id, subRef: ref, status: null, branchId: member.homeBranchId, due: sub.amountDue,
         kind, months: quote.months, planName: plan.name, upgrade: null,
         memberId: input.memberId, memberSnap, member, deposit, term,
       },
@@ -207,7 +208,7 @@ export async function cancelPendingSubscription(
     await authorize(snap);
     if (snap.get('status') !== 'PENDING_PAYMENT') throw errors.conflict('NOT_PENDING', 'Only unpaid subscriptions can be cancelled here.');
     const open = await readOpenRequests(tx, input.orgId, [input.subscriptionId]);
-    tx.update(ref, { status: 'CANCELLED', updatedAt: FieldValue.serverTimestamp() });
+    tx.update(ref, { status: subscriptionMachine.assert(snap.get('status'), 'CANCELLED'), updatedAt: FieldValue.serverTimestamp() });
     markRequestsCancelled(tx, open, actor.uid, 'Subscription cancelled');
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'subscription.cancel', entityType: 'subscription', entityId: input.subscriptionId, branchId: snap.get('branchId'), memberId: snap.get('memberId'),
@@ -319,11 +320,11 @@ export interface SettlementPayment {
  *
  * With `newSubscription` (a plan sold and paid for in one step, see
  * startSubscription) the subscription document is created here, already
- * active, instead of a pending one being updated.
+ * active, instead of a pending one being updated; `s.status` is then null.
  */
 export function writeSettlement(
   tx: Transaction,
-  s: Omit<Settlement, 'subSnap' | 'status'>,
+  s: Omit<Settlement, 'subSnap' | 'status'> & { status: string | null },
   payment: SettlementPayment,
   actor: { uid: string; email: string | null },
   requestId: string | undefined,
@@ -359,7 +360,7 @@ export function writeSettlement(
     at: FieldValue.serverTimestamp(),
   });
   const activation = {
-    status: 'ACTIVE',
+    status: subscriptionMachine.assert(newSubscription ? null : s.status, 'ACTIVE'),
     startAt: Timestamp.fromDate(start),
     endAt: Timestamp.fromDate(end),
     paymentId: payRef.id,
@@ -371,7 +372,7 @@ export function writeSettlement(
   if (upgrading) {
     // The replaced term ends now; its unused days were credited in this payment.
     tx.update(term!.snap.ref, {
-      status: 'UPGRADED', endedAt: Timestamp.fromDate(now), upgradedToSubscriptionId: subscriptionId, updatedAt: FieldValue.serverTimestamp(),
+      status: subscriptionMachine.assert(term!.snap.get('status'), 'UPGRADED'), endedAt: Timestamp.fromDate(now), upgradedToSubscriptionId: subscriptionId, updatedAt: FieldValue.serverTimestamp(),
     });
   }
   const memberChanges: Record<string, unknown> = term?.rollover ? { ...term.rollover } : {};

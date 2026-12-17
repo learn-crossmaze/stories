@@ -9,6 +9,7 @@ import { AppError, errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { id } from '../core/schemas.js';
 import { inspectSecret, readSecret, sealSecret } from '../core/secrets.js';
+import { paymentRequestMachine } from '../machines/billing.js';
 import { handleRefundEvent } from './refunds.js';
 import { cancelAtGateway, closeAtRazorpay, markRequestsCancelled, readOpenRequests, requestRef } from './requests.js';
 import { readSettlement, settlementProblem, writeSettlement } from './subscriptions.js';
@@ -283,7 +284,7 @@ async function makeRequest(
         memberName: member.get('fullName'),
         branchId,
         amountMinor: amount,
-        status: pending ? 'OPEN' : 'CANCELLED',
+        status: paymentRequestMachine.assert(null, pending ? 'OPEN' : 'CANCELLED'),
         ...(pending ? {} : { cancelReason: 'The subscription was no longer waiting for payment', cancelledAt: FieldValue.serverTimestamp() }),
         sentTo,
         requestId: input.requestId,
@@ -376,7 +377,7 @@ export async function applyGatewayPayment(orgId: string, gatewayId: string, paid
       });
       // Paid after all: there is nothing left for the nightly check to close (gatewayCancelFailedAt).
       tx.update(ref, {
-        status: 'PAID', paidAt: FieldValue.serverTimestamp(), paymentId: payRef.id, gatewayPaymentId: paid.paymentId, needsAttention: problem, gatewayCancelFailedAt: FieldValue.delete(),
+        status: paymentRequestMachine.assert(req.get('status'), 'PAID'), paidAt: FieldValue.serverTimestamp(), paymentId: payRef.id, gatewayPaymentId: paid.paymentId, needsAttention: problem, gatewayCancelFailedAt: FieldValue.delete(),
       });
       recordAudit(tx, { actorUid: system.uid, actorEmail: null }, orgId, {
         action: 'payment.onlineUnapplied', entityType: 'subscription', entityId: s.subscriptionId, branchId: s.branchId, memberId: s.memberId,
@@ -391,7 +392,10 @@ export async function applyGatewayPayment(orgId: string, gatewayId: string, paid
       reference: paid.paymentId,
       gateway: { provider: 'razorpay', requestId: gatewayId, paymentId: paid.paymentId, channel },
     }, system, undefined);
-    tx.update(ref, { status: 'PAID', paidAt: FieldValue.serverTimestamp(), paymentId: r.paymentId, gatewayPaymentId: paid.paymentId, paidWith: paid.method, gatewayCancelFailedAt: FieldValue.delete() });
+    tx.update(ref, {
+      status: paymentRequestMachine.assert(req.get('status'), 'PAID'), paidAt: FieldValue.serverTimestamp(), paymentId: r.paymentId,
+      gatewayPaymentId: paid.paymentId, paidWith: paid.method, gatewayCancelFailedAt: FieldValue.delete(),
+    });
     markRequestsCancelled(tx, others, system.uid, 'Paid through another request');
     return { applied: true, paymentId: r.paymentId, cancelledRequestIds: others.map((d) => d.id) };
   });
@@ -512,7 +516,7 @@ export const cancelRequest = query(
       const now = await tx.get(ref);
       if (now.get('status') === 'CANCELLED') return;
       if (now.get('status') !== 'OPEN') throw errors.conflict('NOT_OPEN', 'This payment request is no longer open (it was paid just now).');
-      tx.update(ref, { status: 'CANCELLED', cancelledBy: actor.uid, cancelledAt: FieldValue.serverTimestamp() });
+      tx.update(ref, { status: paymentRequestMachine.assert(now.get('status'), 'CANCELLED'), cancelledBy: actor.uid, cancelledAt: FieldValue.serverTimestamp() });
       recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId: input.requestId }, input.orgId, {
         action: 'payment.requestCancelled', entityType: 'subscription', entityId: req.get('subscriptionId'), branchId: req.get('branchId'), memberId: req.get('memberId'),
         after: { gatewayId: req.id },

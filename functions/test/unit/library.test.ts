@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeIsbn } from '../../src/catalogue/isbn.js';
 import { queryToken, searchTokens } from '../../src/catalogue/search.js';
 import { addMonths } from '../../src/core/time.js';
-import { canTransition, COPY_STATUSES } from '../../src/inventory/copyState.js';
+import { COPY_STATUSES, copyMachine } from '../../src/inventory/copyState.js';
 import { ageOn, audienceFor, normalizePhone } from '../../src/members/model.js';
 import { planOptions, priceFor } from '../../src/billing/plans.js';
 
@@ -43,11 +43,11 @@ describe('copy state machine', () => {
       'DAMAGED>AVAILABLE', 'DAMAGED>RETIRED', 'DAMAGED>LOST', 'LOST>UNDER_INSPECTION', 'LOST>RETIRED',
     ]);
     for (const from of COPY_STATUSES) for (const to of COPY_STATUSES) {
-      expect(canTransition(from, to), `${from}>${to}`).toBe(allowed.has(`${from}>${to}`));
+      expect(copyMachine.canMove(from, to), `${from}>${to}`).toBe(allowed.has(`${from}>${to}`));
     }
   });
   it('never lets a retired copy come back', () => {
-    for (const to of COPY_STATUSES) expect(canTransition('RETIRED', to)).toBe(false);
+    for (const to of COPY_STATUSES) expect(copyMachine.canMove('RETIRED', to)).toBe(false);
   });
 });
 

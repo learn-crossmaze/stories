@@ -8,6 +8,7 @@ import { db } from '../core/firebase.js';
 import { prorate as share } from '../core/money.js';
 import { id } from '../core/schemas.js';
 import { addMonths, dateKeyIST } from '../core/time.js';
+import { subscriptionMachine } from '../machines/billing.js';
 import { loadMember } from '../members/members.js';
 import type { Member } from '../members/model.js';
 import { balanceOf, depositRef } from './ledger.js';
@@ -218,7 +219,9 @@ export async function startUpgrade(
 
   if (r.pending) {
     // A lapsed upgrade quote gives way to the new one.
-    tx.update(r.pending.ref, { status: 'CANCELLED', cancelReason: 'Upgrade price lapsed', updatedAt: FieldValue.serverTimestamp() });
+    tx.update(r.pending.ref, {
+      status: subscriptionMachine.assert(r.pending.get('status'), 'CANCELLED'), cancelReason: 'Upgrade price lapsed', updatedAt: FieldValue.serverTimestamp(),
+    });
     markRequestsCancelled(tx, lapsedRequests, actor.uid, 'Upgrade price lapsed');
   }
   const ref = db.collection(`orgs/${input.orgId}/subscriptions`).doc();
@@ -258,7 +261,7 @@ export async function startUpgrade(
     kind: 'UPGRADE',
     previousSubscriptionId: cur.subscriptionId,
     upgrade,
-    status: 'PENDING_PAYMENT',
+    status: subscriptionMachine.assert(null, 'PENDING_PAYMENT'),
     amountDue,
     startAt: null,
     endAt: null,

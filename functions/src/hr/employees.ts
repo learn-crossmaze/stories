@@ -9,12 +9,15 @@ import { auth, db } from '../core/firebase.js';
 import { type Actor, type Membership } from '../core/rbac.js';
 import { id, name } from '../core/schemas.js';
 import { dateKeyIST } from '../core/time.js';
+import { employeeMachine, moveAction } from '../machines/hr.js';
 import { assignEmployeeCode } from './codes.js';
 import { auditCtx as auditFor, date, optionalEmail, phone } from './common.js';
 import {
   type ChecklistItem,
   type ChecklistKind,
   checklistTemplate,
+  EMPLOYEE_MOVES,
+  type EmployeeMove,
   EMPLOYMENT_TYPES,
   employeeCodeRef,
   employeeRef,
@@ -25,8 +28,6 @@ import {
   newEmployee,
   requireFor,
   startChecklist,
-  TRANSITIONS,
-  type Transition,
 } from './model.js';
 
 /**
@@ -216,13 +217,13 @@ export const update = command(
 
 const requiredOpen = (items: ChecklistItem[] | null) => (items ?? []).filter((i) => i.required && !i.done);
 
-/** Moves an employee through the lifecycle (model.ts TRANSITIONS). */
+/** Moves an employee through the lifecycle, one named step at a time (machines/hr.ts). */
 export const transition = command(
   'employees-transition',
   z.strictObject({
     orgId: id,
     employeeId: id,
-    transition: z.enum(Object.keys(TRANSITIONS) as [Transition, ...Transition[]]),
+    transition: z.enum(Object.keys(EMPLOYEE_MOVES) as [EmployeeMove, ...EmployeeMove[]]),
     /** Joining date (ACTIVATE, REHIRE), last working day (RESIGN) or exit date (START_OFFBOARDING). */
     date: date.optional(),
     reason: z.string().trim().max(500).default(''),
@@ -233,14 +234,12 @@ export const transition = command(
     await requireFor(actor, 'employees.lifecycle', input.orgId, snap.get('branchId'), tx);
     if (snap.get('uid') && snap.get('uid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't change your own employment status.");
     const status = snap.get('status') as EmployeeStatus;
-    const rule = TRANSITIONS[input.transition];
-    if (!(rule.from as readonly EmployeeStatus[]).includes(status)) {
-      throw errors.conflict('INVALID_TRANSITION', `This can't be done while the employee is ${status.toLowerCase().replace('_', ' ')}.`);
-    }
+    // The step must be the declared one from this status ("mark as joined" and "withdraw resignation" both end ACTIVE).
+    const to = employeeMachine.assert(status, EMPLOYEE_MOVES[input.transition], { action: moveAction(input.transition) });
     const needReason = input.transition === 'RESIGN' || input.transition === 'START_OFFBOARDING';
     if (needReason && input.reason.length < 3) throw errors.invalid('Please give a reason.');
 
-    const changes: Record<string, unknown> = { status: rule.to, statusChangedAt: FieldValue.serverTimestamp() };
+    const changes: Record<string, unknown> = { status: to, statusChangedAt: FieldValue.serverTimestamp() };
     let membershipRef: FirebaseFirestore.DocumentReference | null = null;
     let membership: Membership | null = null;
     switch (input.transition) {
@@ -299,17 +298,17 @@ export const transition = command(
       });
     }
     const effective = input.date ?? dateKeyIST(new Date());
-    addHistory(tx, actor, input.orgId, input.employeeId, { type: 'STATUS', effectiveDate: effective, changes: { status: { from: status, to: rule.to } }, note: input.reason });
+    addHistory(tx, actor, input.orgId, input.employeeId, { type: 'STATUS', effectiveDate: effective, changes: { status: { from: status, to } }, note: input.reason });
     recordAudit(tx, auditCtx(ctx), input.orgId, {
       action: `employee.${input.transition.toLowerCase()}`,
       entityType: 'employee',
       entityId: input.employeeId,
       branchId: snap.get('branchId'),
       before: { status },
-      after: { status: rule.to, date: input.date ?? null },
+      after: { status: to, date: input.date ?? null },
       reason: input.reason || null,
     });
-    return { employeeId: input.employeeId, status: rule.to, revokedUid: membership ? (snap.get('uid') as string) : null };
+    return { employeeId: input.employeeId, status: to, revokedUid: membership ? (snap.get('uid') as string) : null };
   },
   async ({ revokedUid }) => {
     if (revokedUid) await syncClaims(revokedUid);

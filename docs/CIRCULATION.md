@@ -31,7 +31,10 @@ what it checks before asking).
                 └─► RETIRED (terminal, kept forever)
 ```
 
-Every transition not drawn is rejected (`functions/src/inventory/copyState.ts`, unit-tested for all 64 pairs).
+The chart is a summary; the declared machine is `functions/src/machines/copies.ts`, shown in full with who may make
+each move in [STATE_MACHINES.md](STATE_MACHINES.md#copy-copy). Every move not declared there is rejected with
+`INVALID_TRANSITION` before anything is written (unit-tested for all 64 pairs). Loans, reservations and transfers have
+machines of their own there too.
 
 ## Commands
 

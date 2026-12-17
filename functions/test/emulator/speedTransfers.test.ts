@@ -197,6 +197,28 @@ describe('receiving a transfer', () => {
     ]);
   });
 
+  it("refuses a copy whose status can't come off the transfer (its state machine), and writes nothing", async () => {
+    const { copyIds: [a, b], codes: [codeA, codeB] } = await acquire(2);
+    const { transferId } = await send([a, b]);
+    // Retired while on its way (as no command allows): a retired copy never comes back, on the shelf or set aside damaged.
+    await db.doc(`orgs/${org}/copies/${b}`).update({ status: 'RETIRED' });
+    for (const items of [[{ barcode: codeA }, { barcode: codeB }], [{ barcode: codeA }, { barcode: codeB, damaged: true }]]) {
+      expect(await failure(receive(transferId, items))).toBe('INVALID_TRANSITION');
+    }
+    await expect(receive(transferId, [{ barcode: codeB }])).rejects.toMatchObject({ message: `Copy ${codeB} is retired and can't become available.` });
+    // Nothing of the receipt was written: not the transfer, not the copy it could receive, no events, no audit entry.
+    expect(await get(`transfers/${transferId}`)).toMatchObject({ status: 'IN_TRANSIT', items: [expect.objectContaining({ received: false }), expect.objectContaining({ received: false })] });
+    expect(await get(`copies/${a}`)).toMatchObject({ status: 'IN_TRANSIT', currentBranchId: central, transferId });
+    expect(await get(`copies/${b}`)).toMatchObject({ status: 'RETIRED', currentBranchId: central, transferId });
+    expect([...(await events(a, 'TRANSFER_RECEIVED')), ...(await events(b, 'TRANSFER_RECEIVED'))]).toEqual([]);
+    expect(await audit('transfer.receive')).toEqual([]);
+
+    // The other copy still comes in on its own; the transfer stays in transit (no status written) until the last one does.
+    expect(await receive(transferId, [{ barcode: codeA }])).toMatchObject({ complete: false });
+    expect(await get(`transfers/${transferId}`)).toMatchObject({ status: 'IN_TRANSIT' });
+    expect(await get(`copies/${a}`)).toMatchObject({ status: 'AVAILABLE', currentBranchId: north });
+  });
+
   it('hands arriving copies to the members waiting there, oldest first, never a damaged one, and says which to set aside', async () => {
     await db.doc(`orgs/${org}/config/whatsapp`).set({ branches: { [north]: ['reservation_ready'] } });
     clearSwitchboardCache();

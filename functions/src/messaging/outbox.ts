@@ -11,6 +11,7 @@ import { db, REGION } from '../core/firebase.js';
 import { SEALING_KEY } from '../core/secrets.js';
 import { sweep } from '../core/sweep.js';
 import { dateKeyIST } from '../core/time.js';
+import { whatsAppMachine } from '../machines/messaging.js';
 import { eventFor, placeholders } from './events.js';
 import { loadConnection, MetaError, NO_ANSWER, outboxCol, queueWhatsApp, sendTemplate, switchboardRef, templateOf, templateRef, verifyMetaSignature, waNumber } from './whatsapp.js';
 
@@ -88,6 +89,13 @@ export const worthRetrying = (e: MetaError) => e.code !== NO_ANSWER && (transien
 const timeFmt = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
 /**
+ * A send try's own moves start from the claim it holds: `deliver` set SENDING in its claim transaction and nothing
+ * else moves a SENDING message until the 15-minute reaper, so these writes are checked from SENDING without
+ * another read.
+ */
+const fromClaim = (to: 'QUEUED' | 'SENT' | 'SKIPPED' | 'FAILED') => whatsAppMachine.assert('SENDING', to);
+
+/**
  * A try that failed: queued again for later while tries are left and the failure may pass, else FAILED (the dead
  * letter, kept with the reason for the message log and counted by `alertFailures`).
  */
@@ -98,7 +106,7 @@ async function failedTry(ref: FirebaseFirestore.DocumentReference, attempts: num
     const next = Date.now() + retryDelayMs(attempts);
     await ref.update({
       ...extra,
-      status: 'QUEUED',
+      status: fromClaim('QUEUED'),
       nextAttemptAt: Timestamp.fromMillis(next),
       error: `${reason} Trying again at ${timeFmt.format(next)} (try ${attempts + 1} of ${MAX_SEND_ATTEMPTS}).`,
     });
@@ -106,7 +114,7 @@ async function failedTry(ref: FirebaseFirestore.DocumentReference, attempts: num
   }
   await ref.update({
     ...extra,
-    status: 'FAILED',
+    status: fromClaim('FAILED'),
     nextAttemptAt: FieldValue.delete(),
     error: retry ? `${reason} Gave up after ${attempts} tries.` : reason,
     failedAt: FieldValue.serverTimestamp(),
@@ -137,7 +145,7 @@ export async function deliver(orgId: string, outboxId: string, now = Date.now())
     const next = m.get('nextAttemptAt') as Timestamp | undefined;
     if (next && next.toMillis() > now) return 'NOT_DUE' as const;
     const attempts = ((m.get('attempts') as number | undefined) ?? 0) + 1;
-    tx.update(ref, { status: 'SENDING', attemptAt: FieldValue.serverTimestamp(), attempts });
+    tx.update(ref, { status: whatsAppMachine.assert(m.get('status'), 'SENDING'), attemptAt: FieldValue.serverTimestamp(), attempts });
     return { m, attempts };
   });
   if (!claimed) return 'NOT_QUEUED';
@@ -168,7 +176,7 @@ export async function deliver(orgId: string, outboxId: string, now = Date.now())
     }
     const who = await recipient(orgId, message);
     if ('skip' in who) {
-      await ref.update({ status: 'SKIPPED', error: who.skip, nextAttemptAt: FieldValue.delete() });
+      await ref.update({ status: fromClaim('SKIPPED'), error: who.skip, nextAttemptAt: FieldValue.delete() });
       return 'SKIPPED';
     }
     const values: Record<string, string> = {
@@ -189,12 +197,12 @@ export async function deliver(orgId: string, outboxId: string, now = Date.now())
       return await failedTry(ref, attempts, why, retry, shown);
     }
     sent = true;
-    await ref.update({ status: 'SENT', wamid, ...shown, sentAt: FieldValue.serverTimestamp(), error: null, nextAttemptAt: FieldValue.delete() });
+    await ref.update({ status: fromClaim('SENT'), wamid, ...shown, sentAt: FieldValue.serverTimestamp(), error: null, nextAttemptAt: FieldValue.delete() });
     return 'SENT';
   } catch (e) {
     logger.error('whatsapp: sending failed', { orgId, outboxId, event, attempts, error: e instanceof Error ? e.message : String(e) });
     // Meta took it: never send it again, whatever failed after that.
-    if (sent) await ref.update({ status: 'SENT', sentAt: FieldValue.serverTimestamp(), error: null }).catch(() => undefined);
+    if (sent) await ref.update({ status: fromClaim('SENT'), sentAt: FieldValue.serverTimestamp(), error: null }).catch(() => undefined);
     else await failedTry(ref, attempts, 'Could not send (an error on our side).', true).catch(() => undefined);
     throw e;
   }
@@ -228,7 +236,7 @@ export async function reapOutbox(now = Date.now()) {
       db.runTransaction(async (tx) => {
         const m = await tx.get(doc.ref);
         if (m.get('status') !== 'SENDING') return false;
-        tx.update(doc.ref, { status: 'FAILED', error: 'Sending was interrupted. It was not retried, in case the message went out.', failedAt: FieldValue.serverTimestamp() });
+        tx.update(doc.ref, { status: whatsAppMachine.assert(m.get('status'), 'FAILED'), error: 'Sending was interrupted. It was not retried, in case the message went out.', failedAt: FieldValue.serverTimestamp() });
         return true;
       }),
     { budgetMs: 60_000 },
@@ -299,8 +307,6 @@ export const sendQueued = onDocumentCreated({ document: 'orgs/{orgId}/whatsappOu
 
 // ------------------------------------------------------------------ webhook
 
-const STATUS_RANK: Record<string, number> = { sent: 1, delivered: 2, read: 3, failed: 4 };
-
 /**
  * Meta's webhook for a branch (…/whatsappWebhook?o=<orgId>&b=<branchId>):
  * GET answers Meta's verification with the branch's verify token; POST
@@ -350,10 +356,13 @@ export async function handleWebhook(req: Request, res: { status: (n: number) => 
       const found = await outboxCol(orgId).where('wamid', '==', s.id).limit(1).get();
       const doc = found.docs[0];
       if (!doc) continue;
-      const now = (STATUS_RANK[String(doc.get('status')).toLowerCase()] ?? 0);
-      if ((STATUS_RANK[s.status] ?? 0) <= now && s.status !== 'failed') continue;
+      // Forward only (machines/messaging.ts): Meta's reports can arrive late, twice or out of order, and one that
+      // would take the message back (or isn't a status the log keeps) is skipped. A message read stays read.
+      const from = doc.get('status') as string;
+      const to = s.status.toUpperCase();
+      if (!whatsAppMachine.has(to) || !whatsAppMachine.canMove(from, to)) continue;
       await doc.ref.update({
-        status: s.status.toUpperCase(),
+        status: whatsAppMachine.assert(from, to),
         [`${s.status}At`]: FieldValue.serverTimestamp(),
         ...(s.status === 'failed' ? { error: s.errors?.[0]?.message ?? s.errors?.[0]?.title ?? 'Delivery failed' } : {}),
       });

@@ -105,8 +105,11 @@ actions are rejected (`not-found`, "Unknown action.").
 
 Domain failures throw `AppError(code, reason, message)`: `message` is written for end users, `reason` is a stable
 machine code (`FORBIDDEN`, `INVALID_INPUT`, `NOT_FOUND`, `BRANCH_CODE_TAKEN`, `USER_NOT_FOUND`,
-`EMAIL_NOT_VERIFIED`, `ALREADY_BOOTSTRAPPED`, …). Firestore contention or overload returns `aborted`/`BUSY`
-(retryable). An hourly limit used up returns `resource-exhausted`/`RATE_LIMITED`, "Too many tries. Please wait a
+`EMAIL_NOT_VERIFIED`, `ALREADY_BOOTSTRAPPED`, …). A status change its record's state machine doesn't declare
+(docs/STATE_MACHINES.md) returns `failed-precondition`/`INVALID_TRANSITION` with a plain message (e.g. "Copy C-0042
+is retired and can't become available."); most commands check the status first and give a reason of their own
+(`NOT_PENDING`, `TRANSFER_STATE`…), so this is the reason when nothing else caught it. Firestore contention or
+overload returns `aborted`/`BUSY` (retryable). An hourly limit used up returns `resource-exhausted`/`RATE_LIMITED`, "Too many tries. Please wait a
 while and try again." (not retried by the web; see Limits). The web shows that message only when the error carries
 the server's reason: the same code without one is the platform shedding load (a 429, "resource-exhausted"), shown as
 the generic message. Unexpected errors are logged server-side and returned

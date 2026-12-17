@@ -12,6 +12,7 @@ import { inOrder, readAll } from '../core/reads.js';
 import { RetryLater } from '../core/retry.js';
 import { id, reason } from '../core/schemas.js';
 import { copyRef } from '../inventory/copyOps.js';
+import { courierMachine, deliveryMachine } from '../machines/delivery.js';
 import { loadMember } from '../members/members.js';
 import type { Member } from '../members/model.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
@@ -144,7 +145,7 @@ export async function createDelivery(
     memberName: member.fullName,
     phone,
     kind: input.kind,
-    status: 'REQUESTED',
+    status: deliveryMachine.assert(null, 'REQUESTED'),
     address: input.address,
     date: input.date,
     slot: input.slot,
@@ -246,7 +247,7 @@ export const dispatch = command(
       if (!(c.kinds as readonly string[]).includes(d.kind)) throw errors.conflict('COURIER_ONE_WAY', `${c.label} carries one way: send an exchange with your own staff, or as a delivery and a pickup.`);
       if (!s.location) throw errors.conflict('NO_BRANCH_LOCATION', `Set the branch’s map location in Settings → Delivery before booking ${c.label}.`);
       if (!d.address.geo) throw errors.conflict('NO_MEMBER_LOCATION', `${c.label} needs the member’s map location. Add it to the delivery address first.`);
-      return { rider: null, courier: null, provider: { key: method as never, orderId: null, status: 'BOOKING', raw: null, trackingUrl: null, fareMinor: null, partner: null, error: null } };
+      return { rider: null, courier: null, provider: { key: method as never, orderId: null, status: courierMachine.assert(null, 'BOOKING'), raw: null, trackingUrl: null, fareMinor: null, partner: null, error: null } };
     };
     // Books going out are issued now (same rules and member counters as the desk).
     const readBooks = async () => {
@@ -271,9 +272,9 @@ export const dispatch = command(
       plan.copies.forEach((c, i) => sent.push({ loanId: loanIds[i], copyId: c.snap.id, copyCode: c.copy.code, bookTitle: c.copy.bookTitle }));
     }
     const fee = input.waiveFee ? { amountMinor: 0, status: 'FREE' as const } : d.fee;
-    const next: Delivery = { ...d, status: 'OUT', method, rider, courier, provider, sent, fee };
+    const next: Delivery = { ...d, status: deliveryMachine.assert(d.status, 'OUT'), method, rider, courier, provider, sent, fee };
     tx.update(ref, {
-      status: 'OUT', method, rider, courier, provider, sent, fee,
+      status: next.status, method, rider, courier, provider, sent, fee,
       dispatchedAt: FieldValue.serverTimestamp(), dispatchedBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
     });
     // Courier apps: the member is told once the booking is made (with the tracking link).
@@ -330,7 +331,7 @@ export const report = command(
 
     const collected: Item[] = loans.map((l) => ({ loanId: l.id, copyId: l.get('copyId'), copyCode: l.get('copyCode'), bookTitle: l.get('bookTitle') }));
     const comingBack = collected.length + (delivered ? 0 : d.sent.length);
-    const status = comingBack ? 'RETURNING' : delivered ? 'COMPLETED' : 'FAILED';
+    const status = deliveryMachine.assert(d.status, comingBack ? 'RETURNING' : delivered ? 'COMPLETED' : 'FAILED');
     const fee = input.fee ? collectFee(tx, input.orgId, input.deliveryId, d, payer!.code, input.fee.method, input.fee.reference, actor.uid) : d.fee;
     tx.update(ref, {
       status, outcome: input.outcome, collected, fee, failReason: delivered ? null : input.failReason, handedTo: input.handedTo || null,
@@ -386,7 +387,7 @@ export const receive = command('deliveries-receive', z.strictObject({ orgId: id,
   if (member.exists && total) {
     tx.update(member.ref, { activeLoanCount: FieldValue.increment(-total), ...(exchanged ? { lifetimeExchanges: FieldValue.increment(exchanged) } : {}), updatedAt: FieldValue.serverTimestamp() });
   }
-  const status = failed ? 'FAILED' : 'COMPLETED';
+  const status = deliveryMachine.assert(d.status, failed ? 'FAILED' : 'COMPLETED');
   tx.update(ref, { status, receivedAt: FieldValue.serverTimestamp(), receivedBy: actor.uid, closedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
     action: 'delivery.receive', entityType: 'delivery', entityId: input.deliveryId, branchId: d.branchId, memberId: d.memberId,
@@ -413,7 +414,7 @@ export async function cancelDelivery(
   if (d.status !== 'REQUESTED' && (onlyRequested || d.status !== 'OUT')) {
     throw errors.conflict('CANNOT_CANCEL', onlyRequested ? 'It is already on the way: call the branch to change it.' : 'Only a delivery that is booked or out can be cancelled.');
   }
-  const status = d.status === 'OUT' && d.sent.length ? 'RETURNING' : 'CANCELLED';
+  const status = deliveryMachine.assert(d.status, d.status === 'OUT' && d.sent.length ? 'RETURNING' : 'CANCELLED');
   const waive = d.fee.status === 'DUE';
   tx.update(ref, {
     status, cancelReason: input.reason, cancelledAt: FieldValue.serverTimestamp(), cancelledBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),

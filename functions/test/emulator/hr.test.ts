@@ -205,6 +205,21 @@ describe('lifecycle', () => {
     expect(statuses).toBe(8);
   });
 
+  it('refuses a step its state machine has no move for, with the reason, and writes nothing', async () => {
+    const { employeeId } = await hire('Leela Das');
+    const before = await employee(employeeId);
+    const history = async () => (await db.collection(`orgs/${org}/employees/${employeeId}/history`).where('type', '==', 'STATUS').get()).size;
+    const audited = async () => (await db.collection(`orgs/${org}/auditLogs`).where('entityId', '==', employeeId).get()).docs.map((d) => d.get('action'));
+    const entries = await audited();
+    // A draft can't be marked as joined, resign or be rehired; withdrawing a resignation ends ACTIVE too, but only from notice.
+    for (const [step, extra] of [['ACTIVATE', { date: '2026-10-01' }], ['RESIGN', { date: '2026-12-31', reason: 'Moving away' }], ['REHIRE', {}], ['WITHDRAW_RESIGNATION', {}]] as const) {
+      await expect(move(employeeId, step, extra)).rejects.toMatchObject({ details: { reason: 'INVALID_TRANSITION' }, message: "This can't be done while the employee is a draft record." });
+    }
+    expect(await employee(employeeId)).toEqual(before);
+    expect(await history()).toBe(0);
+    expect(await audited()).toEqual(entries);
+  });
+
   it('uses the organization checklist templates, and nobody changes their own status', async () => {
     await call(hrSettings.setChecklists, hr, {
       orgId: org,

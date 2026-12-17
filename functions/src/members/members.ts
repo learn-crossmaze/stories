@@ -10,6 +10,7 @@ import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { branchPatterns, existingCodes, reserveCodes } from '../core/numbering.js';
 import { address, id, reason } from '../core/schemas.js';
+import { subscriptionMachine } from '../machines/billing.js';
 import { ageOn, audienceFor, ADULT_AGE, type Member, normalizePhone } from './model.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
 
@@ -313,7 +314,9 @@ export const setStatus = command(
     tx.update(snap.ref, { status: input.status, updatedAt: FieldValue.serverTimestamp() });
     if (input.status === 'CLOSED' && member.phone) tx.delete(db.doc(`orgs/${input.orgId}/phoneIndex/${member.phone}`));
     const why = `Membership ${input.status === 'CLOSED' ? 'closed' : 'suspended'}`;
-    for (const p of pending) tx.update(p.ref, { status: 'CANCELLED', cancelReason: why, updatedAt: FieldValue.serverTimestamp() });
+    for (const p of pending) {
+      tx.update(p.ref, { status: subscriptionMachine.assert(p.get('status'), 'CANCELLED'), cancelReason: why, updatedAt: FieldValue.serverTimestamp() });
+    }
     markRequestsCancelled(tx, requests, actor.uid, why);
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'member.setStatus', entityType: 'member', entityId: input.memberId, branchId: member.homeBranchId, memberId: input.memberId,

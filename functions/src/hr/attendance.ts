@@ -12,6 +12,7 @@ import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { inChunks } from '../core/sweep.js';
+import { correctionMachine } from '../machines/hr.js';
 import { atIST, businessDate, datesOfMonth, type DayLeave, DEFAULT_RULES, evaluateDay, monthOf, type ShiftRules, summarize, weekdayOf } from './attendanceRules.js';
 import { auditCtx, date, holidayApplies, month, time, WORKING, weeklyOffsOf } from './common.js';
 import { canFor, employeesCol, isOwnRecord, loadEmployee, requireFor } from './model.js';
@@ -258,7 +259,8 @@ export const requestCorrection = command(
       checkIn: input.checkIn,
       checkOut: input.checkOut,
       reason: input.reason,
-      status: 'PENDING',
+      // One per person and day: asking again for a day already decided starts it over.
+      status: correctionMachine.assert(existing.exists ? existing.get('status') : null, 'PENDING'),
       requestedAt: FieldValue.serverTimestamp(),
       decidedBy: null,
       decisionNote: null,
@@ -305,7 +307,7 @@ export const decideCorrection = command(
       actor.uid,
     );
     tx.update(ref, {
-      status: input.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED',
+      status: correctionMachine.assert(corr.get('status'), input.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED'),
       decidedBy: actor.uid,
       decidedByEmail: actor.email,
       decidedAt: FieldValue.serverTimestamp(),

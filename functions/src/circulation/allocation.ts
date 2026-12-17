@@ -1,9 +1,9 @@
 import { type DocumentReference, FieldValue, type DocumentSnapshot, Timestamp, type Transaction } from 'firebase-admin/firestore';
 
-import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import { canTransition, type CopyStatus, describeStatus } from '../inventory/copyState.js';
+import { copyMachine } from '../inventory/copyState.js';
 import { type CopyEvent, logEvent } from '../inventory/copyOps.js';
+import { reservationMachine } from '../machines/circulation.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
 
 export const DEFAULT_HOLD_HOURS = 48;
@@ -41,6 +41,8 @@ export interface AllocationTarget {
   bookTitle: string;
   /** In the queue (counted in the member's waitingCount) until now. */
   waiting: boolean;
+  /** Its status as it stands in this transaction (one placed in this transaction was made WAITING). */
+  status: string;
 }
 
 /** The copy being set aside: an existing copy, or one added in this transaction. */
@@ -48,6 +50,8 @@ export interface AllocationCopy {
   ref: DocumentReference;
   code: string;
   condition: string;
+  /** Its status as it stands in this transaction (one added or put back on the shelf in it is AVAILABLE). */
+  status: string;
 }
 
 /** A WAITING reservation read in this transaction, as an allocation target. */
@@ -57,16 +61,23 @@ export const queued = (r: DocumentSnapshot): AllocationTarget => ({
   branchId: r.get('branchId') as string,
   bookTitle: r.get('bookTitle') as string,
   waiting: true,
+  status: r.get('status') as string,
 });
 
 /** A copy read in this transaction, as the copy to set aside. */
-export const copyOf = (s: DocumentSnapshot): AllocationCopy => ({ ref: s.ref, code: s.get('code') as string, condition: s.get('condition') as string });
+export const copyOf = (s: DocumentSnapshot): AllocationCopy => ({
+  ref: s.ref,
+  code: s.get('code') as string,
+  condition: s.get('condition') as string,
+  status: s.get('status') as string,
+});
 
 /**
  * Write phase — the one way a copy is set aside for a reservation: the copy
- * becomes RESERVED, the reservation ALLOCATED with a hold, the member's
- * allocated count +1 (allocated holds count toward the plan limit, D2; −1
- * waiting if it was queued) and the member is told it is ready. Used when a
+ * becomes RESERVED, the reservation ALLOCATED with a hold (both moves checked
+ * against their machines, so a copy that isn't on the shelf is never held),
+ * the member's allocated count +1 (allocated holds count toward the plan
+ * limit, D2; −1 waiting if it was queued) and the member is told it is ready. Used when a
  * copy comes back to the shelf, when copies are added, and when a
  * reservation finds a copy on the shelf. `copyPatch` / `memberPatch` ride
  * along in the same writes.
@@ -82,9 +93,12 @@ export function allocate(
 ) {
   const holdUntil = Timestamp.fromMillis(Date.now() + holdHours * 3_600_000);
   const patch = opts.copyPatch ?? {};
+  // Checked before anything is written: a refusal leaves the transaction with nothing of this allocation in it.
+  const reservationStatus = reservationMachine.assert(target.status, 'ALLOCATED');
+  const copyStatus = copyMachine.assert(copy.status, 'RESERVED', { subject: `Copy ${copy.code}` });
   queueReady(tx, orgId, target.branchId, target.memberId, target.bookTitle, holdUntil.toDate(), target.ref.id);
   tx.update(target.ref, {
-    status: 'ALLOCATED',
+    status: reservationStatus,
     allocatedCopyId: copy.ref.id,
     allocatedCopyCode: copy.code,
     allocatedAt: FieldValue.serverTimestamp(),
@@ -96,12 +110,12 @@ export function allocate(
     allocatedCount: FieldValue.increment(1),
     ...(target.waiting ? { waitingCount: FieldValue.increment(-1) } : {}),
   });
-  tx.update(copy.ref, { ...patch, status: 'RESERVED', activeReservationId: target.ref.id, updatedAt: FieldValue.serverTimestamp() });
+  tx.update(copy.ref, { ...patch, status: copyStatus, activeReservationId: target.ref.id, updatedAt: FieldValue.serverTimestamp() });
   logEvent(tx, copy.ref.path, {
     type: 'RESERVATION_ALLOCATED',
     actorUid,
-    fromStatus: 'AVAILABLE',
-    toStatus: 'RESERVED',
+    fromStatus: copy.status,
+    toStatus: copyStatus,
     condition: (patch.condition as string) ?? copy.condition,
     ref: { reservationId: target.ref.id, memberId: target.memberId },
   });
@@ -125,12 +139,11 @@ export function makeAvailable(
   waiting: DocumentSnapshot | undefined,
   holdHours: number,
 ) {
-  const from = copySnap.get('status') as CopyStatus;
-  if (!canTransition(from, 'AVAILABLE')) {
-    throw errors.conflict('COPY_STATE', `Copy ${copySnap.get('code')} is ${describeStatus(from)} and can't go back on the shelf.`);
-  }
+  const from = copySnap.get('status') as string;
+  const status = copyMachine.assert(from, 'AVAILABLE', { subject: `Copy ${copySnap.get('code')}` });
   const base = { ...patch, activeLoanId: null, activeReservationId: null, transferId: null };
-  tx.update(copySnap.ref, { ...base, status: 'AVAILABLE', updatedAt: FieldValue.serverTimestamp() });
-  logEvent(tx, copySnap.ref.path, { ...event, fromStatus: from, toStatus: 'AVAILABLE', condition: (patch.condition as string) ?? copySnap.get('condition') });
-  if (waiting) allocate(tx, orgId, queued(waiting), copyOf(copySnap), holdHours, event.actorUid, { copyPatch: base });
+  tx.update(copySnap.ref, { ...base, status, updatedAt: FieldValue.serverTimestamp() });
+  logEvent(tx, copySnap.ref.path, { ...event, fromStatus: from, toStatus: status, condition: (patch.condition as string) ?? copySnap.get('condition') });
+  // On the shelf now, in this transaction: from there it may go to the member waiting.
+  if (waiting) allocate(tx, orgId, queued(waiting), { ...copyOf(copySnap), status }, holdHours, event.actorUid, { copyPatch: base });
 }

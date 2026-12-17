@@ -3,7 +3,7 @@ import { FieldValue, type DocumentSnapshot, type Transaction } from 'firebase-ad
 import { type AppError, errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { inOrder, readAll } from '../core/reads.js';
-import { canTransition, type CopyStatus, describeStatus } from './copyState.js';
+import { copyMachine, type CopyStatus, describeStatus } from './copyState.js';
 
 export interface Copy {
   code: string;
@@ -91,15 +91,12 @@ export interface CopyEvent {
 }
 
 /**
- * Moves a copy to a new status (validating the transition) and appends an
- * event to its history. Writes only — call after all transaction reads.
+ * Moves a copy to a new status (refused with INVALID_TRANSITION unless machines/copies.ts allows the move) and
+ * appends an event to its history. Writes only — call after all transaction reads.
  */
 export function transition(tx: Transaction, snap: DocumentSnapshot, to: CopyStatus, patch: Record<string, unknown>, event: CopyEvent) {
   const from = snap.get('status') as CopyStatus;
-  if (!canTransition(from, to)) {
-    throw errors.conflict('COPY_STATE', `Copy ${snap.get('code')} is ${describeStatus(from)} and can't become ${describeStatus(to)}.`);
-  }
-  tx.update(snap.ref, { ...patch, status: to, updatedAt: FieldValue.serverTimestamp() });
+  tx.update(snap.ref, { ...patch, status: copyMachine.assert(from, to, { subject: `Copy ${snap.get('code')}` }), updatedAt: FieldValue.serverTimestamp() });
   logEvent(tx, snap.ref.path, { ...event, fromStatus: from, toStatus: to, condition: (patch.condition as string) ?? snap.get('condition') });
 }
 
