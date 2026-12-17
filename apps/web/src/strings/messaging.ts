@@ -7,6 +7,8 @@ export const wt = {
   connection: 'Connection',
   connectedAs: (name: string, phone: string) => `Connected: ${name} · ${phone}`,
   notConnected: 'Not set up yet. Enter the three values from Meta below.',
+  secretsUnreadable:
+    'Saved WhatsApp keys can no longer be read, so messages can’t be sent. Open “Change connection details”, paste the access token and app secret again and save. Saving also makes a new verify token: Meta needs it only if you verify the webhook again.',
   off: 'Sending is switched off for this branch.',
   enabled: 'Send WhatsApp messages from this branch',
   phoneNumberId: 'Phone number ID',

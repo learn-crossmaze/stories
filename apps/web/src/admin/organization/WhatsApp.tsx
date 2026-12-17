@@ -120,6 +120,7 @@ function ConnectionCard({ orgId, branchId, data, onSaved }: { orgId: string; bra
         {s ? wt.connectedAs(s.verifiedName ?? '—', s.displayPhone ?? s.phoneNumberId) : wt.notConnected}
         {s && !s.enabled && <span className="muted"> · {wt.off}</span>}
       </p>
+      {data.secretsUnreadable && <Notice tone="warn">{wt.secretsUnreadable}</Notice>}
       {s ? (
         <details className="numbering-help">
           <summary>{wt.changeConnection}</summary>

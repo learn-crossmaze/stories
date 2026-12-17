@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from 'node:crypto';
 
 import type { DocumentReference, DocumentSnapshot } from 'firebase-admin/firestore';
+import { logger } from 'firebase-functions';
 import { defineSecret } from 'firebase-functions/params';
 
 // Secrets a branch enters (its Razorpay key secret, its WhatsApp access token, a courier's API key) are stored sealed:
@@ -72,23 +73,32 @@ export function sealSecret(plain: string, ref: DocumentReference, field: string)
 }
 
 /**
- * Opens a value sealed for this document and field. Throws if it was changed, sealed for another place, or sealed
- * with another key: a value that looks sealed is never taken for plaintext.
+ * A stored value that does not open: damaged, sealed for another place, or sealed with another key. Kept apart from
+ * a missing or malformed key (a plain Error), which is a deployment fault and never a value to enter again.
+ */
+export class SealedValueError extends Error {
+  override name = 'SealedValueError';
+}
+
+/**
+ * Opens a value sealed for this document and field. Throws a SealedValueError if it was changed, sealed for another
+ * place, or sealed with another key: a value that looks sealed is never taken for plaintext.
  */
 export function openSecret(stored: string, ref: DocumentReference, field: string): string {
-  if (!isSealed(stored)) throw new Error('Not a sealed value.');
+  if (!isSealed(stored)) throw new SealedValueError(`The value of ${field} in ${ref.path} is not sealed.`);
   const text = stored.slice(VERSION.length);
   const buf = Buffer.from(text, 'base64');
   // Buffer.from skips what isn't base64 and stops at padding: only the exact text sealSecret writes is accepted.
-  if (buf.length < IV_BYTES + TAG_BYTES || buf.toString('base64') !== text) throw new Error(`The sealed value of ${field} in ${ref.path} is damaged.`);
+  if (buf.length < IV_BYTES + TAG_BYTES || buf.toString('base64') !== text) throw new SealedValueError(`The sealed value of ${field} in ${ref.path} is damaged.`);
+  const { seal } = keys();
   try {
-    const decipher = createDecipheriv('aes-256-gcm', keys().seal, buf.subarray(0, IV_BYTES));
+    const decipher = createDecipheriv('aes-256-gcm', seal, buf.subarray(0, IV_BYTES));
     decipher.setAAD(boundTo(ref, field));
     decipher.setAuthTag(buf.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
     return Buffer.concat([decipher.update(buf.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]).toString('utf8');
   } catch {
     // Node says only "Unsupported state or unable to authenticate data": say which value, never what it holds.
-    throw new Error(`The sealed value of ${field} in ${ref.path} does not open: it was changed, copied from elsewhere, or sealed with another key.`);
+    throw new SealedValueError(`The sealed value of ${field} in ${ref.path} does not open: it was changed, copied from elsewhere, or sealed with another key.`);
   }
 }
 
@@ -100,6 +110,30 @@ export function readSecret(snap: DocumentSnapshot, field: string): string | null
   const value: unknown = snap.get(field);
   if (typeof value !== 'string' || !value) return null;
   return isSealed(value) ? openSecret(value, snap.ref, field) : value;
+}
+
+/** A secret field as a settings page or its save sees it (inspectSecret). */
+export interface InspectedSecret {
+  /** The value, opened; null when there is none or it does not open. */
+  value: string | null;
+  /** A sealed value is stored but does not open (another key, copied from elsewhere, changed): it has to be entered again. */
+  unopenable: boolean;
+}
+
+/**
+ * Like readSecret, but a stored value that does not open counts as missing instead of failing (and is logged, by
+ * place, never by value). For the settings pages and their saves only: after a change of key, a restore under
+ * another key or a copy from elsewhere, the branch must still be able to see its settings and enter its keys again.
+ * Everything that uses a secret (a payment, a message, a booking, a webhook) keeps readSecret and fails instead.
+ */
+export function inspectSecret(snap: DocumentSnapshot, field: string): InspectedSecret {
+  try {
+    return { value: readSecret(snap, field), unopenable: false };
+  } catch (e) {
+    if (!(e instanceof SealedValueError)) throw e;
+    logger.warn(`${e.message} Treated as missing until it is entered again.`, { path: snap.ref.path, field });
+    return { value: null, unopenable: true };
+  }
 }
 
 /**

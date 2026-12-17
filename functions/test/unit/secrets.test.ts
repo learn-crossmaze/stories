@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { aadhaarKey, legacyAadhaarKey } from '../../src/core/aadhaar.js';
 import { inputHash, legacyInputHash } from '../../src/core/callable.js';
 import { db } from '../../src/core/firebase.js';
-import { isSealed, keyedDigest, openSecret, readSecret, SEALING_KEY, sealSecret } from '../../src/core/secrets.js';
+import { inspectSecret, isSealed, keyedDigest, openSecret, readSecret, SEALING_KEY, SealedValueError, sealSecret } from '../../src/core/secrets.js';
 import * as deployed from '../../src/index.js';
 
 // vitest.config.ts gives each run a fresh key; tests that change it put it back.
@@ -90,6 +90,26 @@ describe('sealing secrets', () => {
     expect(readSecret(courier, 'couriers.PORTER.apiKey')).toBe('porter-key');
     // A sealed value moved to another document does not open there.
     expect(() => readSecret(snapOf({ keySecret: doc.get('keySecret') }, delivery), 'keySecret')).toThrow(/does not open/);
+  });
+
+  it('inspects a field for a settings page or save: a value that does not open counts as missing, a missing key still fails', () => {
+    const sealed = sealSecret('sekret-123', ref, 'keySecret');
+    const doc = snapOf({ keySecret: sealed, webhookSecret: 'whsec-plain', moved: sealed, damaged: 'v1:AAAA' });
+    expect(inspectSecret(doc, 'keySecret')).toEqual({ value: 'sekret-123', unopenable: false });
+    expect(inspectSecret(doc, 'webhookSecret')).toEqual({ value: 'whsec-plain', unopenable: false });
+    expect(inspectSecret(doc, 'missing')).toEqual({ value: null, unopenable: false });
+    // Sealed for another field, damaged, or sealed with another key: there, but it has to be entered again.
+    expect(inspectSecret(doc, 'moved')).toEqual({ value: null, unopenable: true });
+    expect(inspectSecret(doc, 'damaged')).toEqual({ value: null, unopenable: true });
+    process.env.STORIES_SEALING_KEY = randomBytes(32).toString('base64');
+    expect(inspectSecret(doc, 'keySecret')).toEqual({ value: null, unopenable: true });
+    expect(() => openSecret(sealed, ref, 'keySecret')).toThrow(SealedValueError);
+    // No key at all is a deployment fault, never a value to enter again: it is not taken for "does not open".
+    delete process.env.STORIES_SEALING_KEY;
+    expect(() => openSecret(sealed, ref, 'keySecret')).toThrow(/STORIES_SEALING_KEY is not set/);
+    expect(() => inspectSecret(doc, 'keySecret')).toThrow(/STORIES_SEALING_KEY is not set/);
+    // Plaintext from before sealing needs no key to be read.
+    expect(inspectSecret(doc, 'webhookSecret')).toEqual({ value: 'whsec-plain', unopenable: false });
   });
 });
 

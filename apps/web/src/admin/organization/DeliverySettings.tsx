@@ -74,6 +74,7 @@ function Form({ orgId, branchId, view, onSaved }: { orgId: string; branchId: str
         </label>
         <h3 className="form-section">{dt.couriers}</h3>
         <p className="muted small">{dt.courierIntro}</p>
+        {view.secretsUnreadable && <Notice tone="warn">{dt.secretsUnreadable}</Notice>}
         {view.couriers.map((c) => {
           const cur = couriers[c.key];
           const set = (patch: Partial<typeof cur>) => setCouriers({ ...couriers, [c.key]: { ...cur, ...patch } });

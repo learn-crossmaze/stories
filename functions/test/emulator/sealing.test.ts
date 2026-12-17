@@ -6,7 +6,7 @@ import * as online from '../../src/billing/online.js';
 import { loadCredentials } from '../../src/billing/razorpay.js';
 import { aadhaarKey, legacyAadhaarKey } from '../../src/core/aadhaar.js';
 import { db } from '../../src/core/firebase.js';
-import { isSealed, readSecret } from '../../src/core/secrets.js';
+import { isSealed, readSecret, SealedValueError } from '../../src/core/secrets.js';
 import { courierConnection } from '../../src/delivery/model.js';
 import * as dsettings from '../../src/delivery/settings.js';
 import { handleDeliveryWebhook } from '../../src/delivery/webhook.js';
@@ -17,6 +17,7 @@ import { clearSwitchboardCache, loadConnection } from '../../src/messaging/whats
 import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
+import { opensSealingCheck, sealingCheckRef, writeSealingCheck } from '../../src/platform/sealingCheck.js';
 import { sealStoredSecrets } from '../../src/tools/sealing.js';
 import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
 
@@ -83,6 +84,21 @@ async function deliveryHook(token: string) {
   await handleDeliveryWebhook({ method: 'POST', query: { o: org, b: central, t: token }, body: { event: 'ping' }, rawBody: Buffer.from('{}') } as never, res);
   return out;
 }
+
+/** Runs `work` with another sealing key than the functions', as after a change of key or a restore from elsewhere. */
+async function underAnotherKey<T>(work: () => Promise<T>): Promise<T> {
+  const key = process.env.STORIES_SEALING_KEY;
+  process.env.STORIES_SEALING_KEY = randomBytes(32).toString('base64');
+  try {
+    return await work();
+  } finally {
+    process.env.STORIES_SEALING_KEY = key;
+  }
+}
+type WhatsAppPage = { secretsUnreadable: boolean; webhook: { path: string; verifyToken: string | null } | null };
+type DeliveryPage = { secretsUnreadable: boolean; webhook: string | null };
+const whatsappPage = () => call<WhatsAppPage>(wsettings.overview, bm, { orgId: org, branchId: central }, null);
+const deliveryPage = () => call<DeliveryPage>(dsettings.settings, bm, { orgId: org, branchId: central }, null);
 
 /** What each private settings document held before sealing: the old handlers' plaintext. */
 async function plantPlaintext() {
@@ -159,6 +175,60 @@ describe('stored secrets', () => {
     await expect(razorpayHook(RZP.webhookSecret, north)).rejects.toThrow(/does not open/);
     // Central, where they were sealed, is untouched.
     expect((await loadCredentials(null, org, central)).keySecret).toBe(RZP.keySecret);
+  });
+});
+
+describe('saved secrets that no longer open (another key, or copied from elsewhere)', () => {
+  it('the settings pages still open and say so, and saving them again, with what has to be entered again, recovers', async () => {
+    fakeMeta();
+    // Every branch secret sealed with a key that is not the functions' (the private settings documents carry it).
+    await underAnotherKey(async () => {
+      await gateway();
+      await connect();
+      await delivery();
+    });
+    // What uses a secret fails loudly: nothing that sends, charges or books takes an unreadable value for a missing one.
+    await expect(loadCredentials(null, org, central)).rejects.toThrow(/does not open/);
+    await expect(loadConnection(org, central)).rejects.toThrow(/does not open/);
+    await expect(courierConnection(org, central, 'PORTER')).rejects.toThrow(/does not open/);
+
+    // The pages open, flag it, and show no verify token or webhook URL (they can't be read).
+    expect(await whatsappPage()).toMatchObject({ secretsUnreadable: true, webhook: { verifyToken: null } });
+    expect(await deliveryPage()).toMatchObject({ secretsUnreadable: true, webhook: null });
+
+    // Saving with the keys left blank asks again for each one that can't be read, and writes nothing.
+    const before = await Promise.all((['razorpay', 'whatsapp', 'delivery'] as const).map(async (n) => (await privateDoc(central, n).get()).data()));
+    await expect(connect({ accessToken: '', appSecret: '' })).rejects.toThrow(/^The saved access token can't be read any more\. Paste/);
+    await expect(connect({ appSecret: '' })).rejects.toThrow(/^The saved app secret can't be read any more\. Paste/);
+    await expect(gateway({ keySecret: '', webhookSecret: '' })).rejects.toThrow(/^The saved key secret and webhook secret can't be read any more\. Enter them again\.$/);
+    await expect(gateway({ webhookSecret: '' })).rejects.toThrow(/^The saved webhook secret can't be read any more\. Enter it again\.$/);
+    await expect(delivery({ couriers: { PORTER: { enabled: true, environment: 'TEST', apiKey: '' } } })).rejects.toThrow(
+      /^The saved Porter API key can't be read any more\. Paste the Porter API key/,
+    );
+    expect(await Promise.all((['razorpay', 'whatsapp', 'delivery'] as const).map(async (n) => (await privateDoc(central, n).get()).data()))).toEqual(before);
+
+    // Entered again: saved under the functions' key. The verify token and the delivery webhook token, which no one
+    // enters, are made anew; a courier left out of the save loses the key that can't be read.
+    await connect();
+    await gateway();
+    await delivery({ couriers: {} });
+    const page = await deliveryPage();
+    expect(page.secretsUnreadable).toBe(false);
+    const token = new URLSearchParams(page.webhook!.split('?')[1]).get('t')!;
+    expect(token).toMatch(/^[0-9a-f]{36}$/);
+    expect((await privateDoc(central, 'delivery').get()).get('couriers')).toEqual({});
+    await delivery();
+
+    const wa = await whatsappPage();
+    expect(wa.secretsUnreadable).toBe(false);
+    expect(wa.webhook!.verifyToken).toMatch(/^[0-9a-f]{32}$/);
+    expect((await loadCredentials(null, org, central)).keySecret).toBe(RZP.keySecret);
+    expect(await loadConnection(org, central)).toMatchObject({ accessToken: WA.accessToken, appSecret: WA.appSecret, verifyToken: wa.webhook!.verifyToken });
+    expect((await courierConnection(org, central, 'PORTER')).apiKey).toBe(PORTER_KEY);
+    expect((await deliveryPage()).webhook).toContain(`&t=${token}`);
+    expect((await razorpayHook(RZP.webhookSecret)).status).toBe(200);
+    expect((await whatsappHook(WA.appSecret)).status).toBe(200);
+    expect((await deliveryHook(token)).status).toBe(200);
   });
 });
 
@@ -247,12 +317,64 @@ describe('the one-off migration (tools/sealing.ts)', () => {
     expect(await sealStoredSecrets({ apply: true })).toMatchObject({ keyChecked: 9, sealed: 0, alreadySealed: 9, rekeyed: 0, legacyRemoved: 0, indexDone: 2 });
   });
 
+  it('writes nothing until it can check its key: the maintenance job seals a check value for that', async () => {
+    const asha = await register('Asha', AADHAAR);
+    await index(aadhaarKey(org, AADHAAR)).delete();
+    await index(legacyAadhaarKey(org, AADHAAR)).set({ memberId: asha });
+    const legacyThere = async () => (await index(legacyAadhaarKey(org, AADHAAR)).get()).exists;
+
+    // Right after the deploy nothing is sealed yet: a dry run counts, --apply is refused.
+    expect(await sealStoredSecrets({ apply: false })).toMatchObject({ keyChecked: 0, rekeyed: 1, legacyRemoved: 1 });
+    await expect(sealStoredSecrets({ apply: true })).rejects.toThrow(/Nothing the functions have sealed yet .* nothing was written/);
+    expect(await legacyThere()).toBe(true);
+
+    // The maintenance job seals the check value once; running again leaves it as it is.
+    await writeSealingCheck();
+    const check = (await sealingCheckRef().get()).get('value') as string;
+    expect(isSealed(check)).toBe(true);
+    await writeSealingCheck();
+    expect((await sealingCheckRef().get()).get('value')).toBe(check);
+
+    // A key other than the functions' is refused on the check value alone.
+    await underAnotherKey(() => expect(sealStoredSecrets({ apply: true })).rejects.toThrow(/does not open platform\/sealingCheck, which the functions sealed: it is not their key/));
+    expect(await legacyThere()).toBe(true);
+
+    // With the key proven, a value the functions sealed that still does not open was copied or changed: said so.
+    await gateway();
+    const copied = (await privateDoc(central, 'razorpay').get()).data()!;
+    await privateDoc(north, 'razorpay').set(copied);
+    await expect(sealStoredSecrets({ apply: true })).rejects.toThrow(`orgs/${org}/branches/${north}/private/razorpay keySecret does not open with the functions' key`);
+    expect(await legacyThere()).toBe(true);
+    await privateDoc(north, 'razorpay').delete();
+
+    expect(await sealStoredSecrets({ apply: true })).toMatchObject({ keyChecked: 3, rekeyed: 1, legacyRemoved: 1 });
+    expect(await legacyThere()).toBe(false);
+    expect((await index(aadhaarKey(org, AADHAAR)).get()).get('memberId')).toBe(asha);
+  });
+
+  it("seals the check value again when the functions' key changed", async () => {
+    await writeSealingCheck();
+    const first = (await sealingCheckRef().get()).get('value') as string;
+    // The functions now hold another key: the old check value does not open, and is replaced with one that does.
+    await underAnotherKey(async () => {
+      const old = await sealingCheckRef().get();
+      expect(() => opensSealingCheck(old)).toThrow(SealedValueError);
+      await writeSealingCheck();
+      expect(opensSealingCheck(await sealingCheckRef().get())).toBe(true);
+    });
+    const now = await sealingCheckRef().get();
+    expect(now.get('value')).not.toBe(first);
+    // Under the first key again, it is the new value that does not open.
+    expect(() => opensSealingCheck(now)).toThrow(SealedValueError);
+  });
+
   it('leaves an index entry that names another member for someone to look at', async () => {
     const asha = await register('Asha', AADHAAR);
     const ravi = await register('Ravi');
     // Ravi's private number says the same as Asha's (it can't happen through the app; data from elsewhere might).
     await db.doc(`orgs/${org}/members/${ravi}/private/aadhaar`).set({ number: AADHAAR });
-    const counts = await sealStoredSecrets({ apply: true });
+    // Data no function has run on (nothing sealed to check the key against): written only when asked to.
+    const counts = await sealStoredSecrets({ apply: true, allowUncheckedKey: true });
     expect(counts).toMatchObject({ members: 2, conflicts: [`orgs/${org}/members/${ravi}`], indexDone: 1, rekeyed: 0 });
     expect((await index(aadhaarKey(org, AADHAAR)).get()).get('memberId')).toBe(asha);
   });

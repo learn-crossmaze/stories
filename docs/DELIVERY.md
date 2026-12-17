@@ -16,7 +16,10 @@ Code: `functions/src/delivery` (orders, settings, couriers, webhook, member acti
 Who: `delivery.configure` (head office, franchise owner, branch manager). Stored on the branch (`delivery`); the
 courier API keys and the webhook token are in `branches/{b}/private/delivery`, which no client can read, sealed
 with the sealing key (`functions/src/core/secrets.ts`, docs/DEPLOYMENT.md §0); ones saved before sealing are read as
-they are and sealed on the next save.
+they are and sealed on the next save. If a saved key or the webhook token can no longer be read (sealed with another
+key, or copied from elsewhere), the page says so (`secretsUnreadable`) instead of failing; saving then asks again for
+the key of each courier that is switched on, drops the unreadable key of one that is off, and makes a new webhook URL
+to give the courier. Bookings and status updates fail until then.
 
 - **Offer home delivery**: switches the service on for the branch (the member app shows *Home delivery* on My Books).
 - **Fee per visit**: in rupees, 0 = free. The fee is recorded on each visit as *due* and collected at the door (cash,

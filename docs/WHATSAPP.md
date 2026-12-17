@@ -257,7 +257,10 @@ links them.
   - Secrets in `orgs/{o}/branches/{b}/private/whatsapp`: `accessToken`, `appSecret`, `verifyToken`. No client can
     read them; Security Rules deny it. They are stored sealed with the sealing key (`functions/src/core/secrets.ts`,
     docs/DEPLOYMENT.md §0); ones saved before sealing are read as they are and sealed on the next save. The page
-    shows the verify token (to paste into Meta; it grants nothing), never the token or the app secret.
+    shows the verify token (to paste into Meta; it grants nothing), never the token or the app secret. If a saved
+    value can no longer be read (sealed with another key, or copied from elsewhere), the page says so
+    (`secretsUnreadable`) instead of failing; saving asks for the token and app secret again and makes a new verify
+    token (Meta needs it only when the webhook is verified again). Sending fails until then.
   - Templates in `orgs/{o}/branches/{b}/whatsappTemplates/{event}`.
 - **Switchboard:** `orgs/{o}/config/whatsapp.branches.{branchId}` lists the events each branch sends. Code that
   queues messages checks it through a one-minute in-memory cache, so organizations without WhatsApp write nothing.

@@ -166,6 +166,8 @@ export const dt = {
   environment: 'Account',
   live: 'Live',
   test: 'Test (UAT)',
+  secretsUnreadable:
+    'Saved delivery keys can no longer be read, so courier bookings and status updates stop. Paste each courier’s API key again and save. Saving also makes a new webhook URL (below): give it to the courier’s API team again.',
   webhook: 'Status updates (webhook)',
   webhookIntro: 'Give this URL to the courier’s API team so rider updates reach Stories instantly. Without it, Stories checks the courier when the board is opened.',
   saved: 'Saved.',

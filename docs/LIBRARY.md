@@ -275,8 +275,8 @@ circulation counters (`activeLoanCount`, `allocatedCount`, `waitingCount`, lifet
   organization (`DUPLICATE_AADHAAR`), checked through `orgs/{o}/aadhaarIndex/{id}`, where the id is a keyed digest
   (HMAC-SHA-256 with the sealing key, `core/aadhaar.ts`): the index holds no numbers, and nobody without the key can
   find one by trying them all. Entries written before the digest was keyed (a plain SHA-256) still count as
-  duplicates; saving the member moves theirs to the keyed id, and the one-off migration moves the rest
-  (docs/DEPLOYMENT.md).
+  duplicates; typing the member's number again on *Edit* moves theirs to the keyed id (a save with the field left
+  empty leaves it as it is), and the one-off migration moves them all (docs/DEPLOYMENT.md).
   Leaving the field empty on *Edit* keeps the number on file.
 - **Guardians (D8):** anyone under 18 must name an ACTIVE adult member as guardian (stored on the child as
   `guardian: {memberId, name, relationship}`); the guardian's page lists their children. Family membership is not

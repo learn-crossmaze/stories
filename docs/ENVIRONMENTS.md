@@ -83,7 +83,8 @@ In GitHub → Settings → Branches, make `main` the default branch and protect 
   Secret Manager only (docs/DEPLOYMENT.md §0). The emulators use a random key of their own in the git-ignored
   `functions/.secret.local` (`tools/emulator-key.mjs`; the seed script reads it too), and the tests make a fresh one
   each run (`functions/vitest.config.ts`). Deleting `functions/.secret.local` makes a new key: secrets already saved
-  in the emulators' data then no longer open (save them again, or start from fresh data).
+  in the emulators' data then no longer open (enter them again on their settings pages, which say which ones can't be
+  read, or start from fresh data).
 - Restrict the web API key in Google Cloud Console → APIs & Services → Credentials to the Firebase APIs and your
   site's domains.
 

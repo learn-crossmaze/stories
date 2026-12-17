@@ -82,6 +82,8 @@ export interface SettingsView {
   couriers: { key: string; label: string; kinds: string[] }[];
   riders: { uid: string; name: string; delivery: boolean }[];
   webhook: string | null;
+  /** A saved courier key or the webhook token can no longer be read (saved under another server key): save the keys again. */
+  secretsUnreadable: boolean;
   canConfigure: boolean;
 }
 export interface MemberLoan {

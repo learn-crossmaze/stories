@@ -44,6 +44,8 @@ export interface MessageEvent {
 export interface Overview {
   settings: WhatsAppSettings | null;
   webhook: { path: string; verifyToken: string | null } | null;
+  /** A saved token or secret can no longer be read (it was saved under another server key): it has to be entered again. */
+  secretsUnreadable: boolean;
   events: MessageEvent[];
 }
 

@@ -398,16 +398,21 @@ so it undoes nothing the handler already did (see Fail closed below).
   webhooks, each verified (HMAC signature or per-branch token, compared in constant time via `core/crypto.ts`).
 - **Scheduled jobs** (`core/sweep.ts`: paged, one failing document never blocks the rest, 540 s timeout, one summary
   log line): subscription expiry and renewal reminders (hourly), reservation holds (15 min), maintenance (15 min:
-  stale claims, stuck WhatsApp messages), document expiry and leave accrual (daily). All idempotent.
+  stale claims, stuck WhatsApp messages, the website's shelves, the sealing check value), document expiry and leave
+  accrual (daily). All idempotent.
 - **Triggers:** one Firestore trigger, `whatsapp-send` (each queued message). Custom claims are synced by the
   role-changing commands after commit; users stay `claimsStale` until the token is updated, and the maintenance job
   finishes any sync that failed.
 - **Secrets:** per-branch payment, WhatsApp and courier keys live in `branches/{b}/private/*` documents that Security
   Rules deny to every client, sealed (AES-256-GCM, `functions/src/core/secrets.ts`) with a key held in Secret Manager
   (`STORIES_SEALING_KEY`, docs/DEPLOYMENT.md §0), each bound to its document and field, so the database console, an
-  export or a backup shows none of them; screens only ever learn that one is set. The same key, through a separate
-  subkey, makes the keyed digests (HMAC-SHA-256) of values that are compared but never read back: the Aadhaar
-  duplicate index and the commands' idempotency records. Function settings: non-secret ones (`BOOTSTRAP_SUPER_ADMIN_EMAIL`) in the committed `functions/.env`
+  export or a backup shows none of them. Screens learn only that a key or secret is set (or that a saved one can no
+  longer be read and has to be entered again), except two values shown to those who configure them, to paste into
+  another service: the WhatsApp verify token (it grants nothing) and the delivery webhook URL with its token (it lets
+  a courier post status updates). Values saved before sealing stay plaintext until their settings page is next saved
+  or the one-off migration runs (docs/DEPLOYMENT.md). The same key, through a separate subkey, makes the keyed
+  digests (HMAC-SHA-256) of values that are compared but never read back: the Aadhaar duplicate index and the
+  commands' idempotency records. Function settings: non-secret ones (`BOOTSTRAP_SUPER_ADMIN_EMAIL`) in the committed `functions/.env`
   (`functions/.env.local` for the emulator); private ones (`GOOGLE_BOOKS_API_KEY`, `ENFORCE_APP_CHECK`) in the
   git-ignored `functions/.env.stories-for-all` (the optional `FUNCTIONS_ENV` secret for CI deploys).
 - **Testing:** unit tests on pure domain functions (state machines, payroll math, recurrence) with Vitest;

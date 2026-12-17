@@ -8,7 +8,7 @@ import { type CallContext, command, query, requestIdSchema } from '../core/calla
 import { AppError, errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { id } from '../core/schemas.js';
-import { readSecret, sealSecret } from '../core/secrets.js';
+import { inspectSecret, readSecret, sealSecret } from '../core/secrets.js';
 import { handleRefundEvent } from './refunds.js';
 import { cancelAtGateway, closeAtRazorpay, markRequestsCancelled, readOpenRequests, requestRef } from './requests.js';
 import { readSettlement, settlementProblem, writeSettlement } from './subscriptions.js';
@@ -60,9 +60,15 @@ export const setGateway = command(
     if (!branch.exists || branch.get('status') !== 'ACTIVE') throw errors.notFound('Branch');
     const before = branch.get('payments.razorpay') ?? null;
     const keyChanged = before?.keyId !== input.keyId;
-    const keySecret = input.keySecret || (keyChanged ? '' : (readSecret(secret, 'keySecret') ?? ''));
+    // Left blank: the saved one is kept. One that no longer opens (sealed with another key, or copied from elsewhere)
+    // has to be entered again; a webhook secret is not dropped quietly, since payments are confirmed through it.
+    const savedKey = input.keySecret || keyChanged ? null : inspectSecret(secret, 'keySecret');
+    const savedHook = input.webhookSecret ? null : inspectSecret(secret, 'webhookSecret');
+    const unreadable = [savedKey?.unopenable ? 'key secret' : null, savedHook?.unopenable ? 'webhook secret' : null].filter((f) => f !== null);
+    if (unreadable.length) throw errors.invalid(`The saved ${unreadable.join(' and ')} can't be read any more. Enter ${unreadable.length > 1 ? 'them' : 'it'} again.`);
+    const keySecret = input.keySecret || (savedKey?.value ?? '');
     if (!keySecret) throw errors.invalid(keyChanged ? 'Enter the key secret for this key ID.' : 'Enter the key secret.');
-    const webhookSecret = input.webhookSecret || (readSecret(secret, 'webhookSecret') ?? '');
+    const webhookSecret = input.webhookSecret || (savedHook?.value ?? '');
 
     const settings = {
       enabled: input.enabled,

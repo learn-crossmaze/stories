@@ -9,13 +9,17 @@ import { type DocumentReference, type DocumentSnapshot, FieldPath, type QueryDoc
 
 import { aadhaarKey, legacyAadhaarKey } from '../core/aadhaar.js';
 import { db } from '../core/firebase.js';
-import { isSealed, openSecret, sealSecret } from '../core/secrets.js';
+import { isSealed, openSecret, SealedValueError, sealSecret } from '../core/secrets.js';
+import { opensSealingCheck, sealingCheckRef } from '../platform/sealingCheck.js';
 
 export interface SealCounts {
   orgs: number;
   /** Branches read (also ones whose own document is gone: their private settings are still there). */
   branches: number;
-  /** Values already sealed (by a settings save since the deploy) that this run's key opened, before writing anything. */
+  /**
+   * Values the functions sealed (their sealing check, platform/sealingCheck.ts, and settings saved since the deploy)
+   * that this run's key opened, before writing anything. With none, `apply` is refused unless `allowUncheckedKey`.
+   */
   keyChecked: number;
   /** Secret values that were plaintext: sealed (in a dry run, to seal). */
   sealed: number;
@@ -40,6 +44,11 @@ export interface SealCounts {
 export interface SealOptions {
   /** Write the changes; without it nothing is written, and the counts say what would be. */
   apply: boolean;
+  /**
+   * Write even when nothing the functions sealed could be opened to check the key (no sealing check yet: the
+   * maintenance job has not run since the deploy). Only for data no function has run on, such as a local emulator.
+   */
+  allowUncheckedKey?: boolean;
   /** Members read at a time. */
   pageSize?: number;
   log?: (line: string) => void;
@@ -128,13 +137,25 @@ async function settingsDocs(orgId: string): Promise<{ branches: number; refs: Do
   return { branches: branches.length, refs: branches.flatMap((b) => Object.keys(SECRET_FIELDS).map((doc) => b.collection('private').doc(doc))) };
 }
 
+const NOT_THEIR_KEY = (what: string) =>
+  `The key in STORIES_SEALING_KEY does not open ${what}, which the functions sealed: it is not their key. Nothing was written. Copy the key from Secret Manager (docs/DEPLOYMENT.md) and run again.`;
+
 /**
- * Opens every value already sealed (by a settings save since the deploy) with the key this run was given, before
- * anything is written: a run with another key than the functions' would seal secrets and key the index so that the
- * functions can't use them. Returns how many values it checked.
+ * Opens everything the functions have sealed (their sealing check, and settings saved since the deploy) with the key
+ * this run was given, before anything is written: a run with another key than the functions' would seal secrets and
+ * key the index so that the functions can't use them. Returns how many values it checked.
  */
 async function checkKey(orgIds: string[]): Promise<number> {
   let checked = 0;
+  const check = await sealingCheckRef().get();
+  let proven = false;
+  try {
+    proven = opensSealingCheck(check);
+  } catch (e) {
+    if (!(e instanceof SealedValueError)) throw e;
+    throw new Error(NOT_THEIR_KEY(check.ref.path));
+  }
+  if (proven) checked++;
   for (const orgId of orgIds) {
     const { refs } = await settingsDocs(orgId);
     for (const snap of refs.length ? await db.getAll(...refs) : []) {
@@ -144,8 +165,13 @@ async function checkKey(orgIds: string[]): Promise<number> {
         if (!isSealed(value)) continue;
         try {
           openSecret(value, snap.ref, field);
-        } catch {
-          throw new Error(`The key in STORIES_SEALING_KEY does not open ${snap.ref.path} ${field}, which the functions sealed: it is not their key. Nothing was written. Copy the key from Secret Manager (docs/DEPLOYMENT.md) and run again.`);
+        } catch (e) {
+          if (!(e instanceof SealedValueError)) throw e;
+          // The key opens the functions' own check value, so it is theirs: this one value was changed or copied here.
+          if (proven) {
+            throw new Error(`${snap.ref.path} ${field} does not open with the functions' key: it was changed or copied from elsewhere. Nothing was written. Enter it again on the branch's settings page, then run again.`);
+          }
+          throw new Error(NOT_THEIR_KEY(`${snap.ref.path} ${field}`));
         }
         checked++;
       }
@@ -155,11 +181,18 @@ async function checkKey(orgIds: string[]): Promise<number> {
 }
 
 /** Seals every branch's plaintext secrets and re-keys every organization's Aadhaar index. Safe to run again. */
-export async function sealStoredSecrets({ apply, pageSize = 100, log = () => {} }: SealOptions): Promise<SealCounts> {
+export async function sealStoredSecrets({ apply, allowUncheckedKey = false, pageSize = 100, log = () => {} }: SealOptions): Promise<SealCounts> {
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 300) throw new Error('pageSize must be 1 to 300.');
   // Every organization with data, also one whose own document is gone.
   const orgs = await db.collection('orgs').listDocuments();
   const keyChecked = await checkKey(orgs.map((o) => o.id));
+  // Not checked is not good enough to write: a key that isn't the functions' would leave every secret it seals
+  // unopenable, and every index entry it keys unmatched (duplicate Aadhaar numbers would get through).
+  if (apply && !keyChecked && !allowUncheckedKey) {
+    throw new Error(
+      'Nothing the functions have sealed yet to check the key in STORIES_SEALING_KEY against, so nothing was written. The maintenance job seals a check value within 15 minutes of the deploy: wait, then run again (docs/DEPLOYMENT.md).',
+    );
+  }
   const total: SealCounts = {
     orgs: 0, branches: 0, keyChecked, sealed: 0, alreadySealed: 0, unknownFields: [],
     members: 0, rekeyed: 0, legacyRemoved: 0, indexDone: 0, conflicts: [], strays: 0,

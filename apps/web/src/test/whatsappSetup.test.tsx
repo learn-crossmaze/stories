@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FirebaseError } from 'firebase/app';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +16,8 @@ type Saved = { status: string; enabled: boolean; body?: string; metaId?: string 
 const world = vi.hoisted(() => ({
   calls: [] as Sent[],
   connected: true,
+  /** The server can't read the saved token and secret (saved under another key). */
+  unreadable: false,
   /** The notifications the branch has added. */
   saved: {} as Record<string, Saved>,
   /** What "Check approvals" finds at Meta (by event): it links those, adding the ones the branch has not. */
@@ -43,6 +45,7 @@ const BODY = 'Hello {{member_name}}, this is a plain update about your account a
 const overview = () => ({
   settings: world.connected ? { enabled: true, phoneNumberId: '123456', wabaId: '654321', displayPhone: '+91 98765 00000', verifiedName: 'Central', hasAppSecret: true, language: 'en' } : null,
   webhook: null,
+  secretsUnreadable: world.unreadable,
   events: EVENTS.map((e) => {
     const own = world.saved[e.key];
     return {
@@ -125,6 +128,7 @@ async function open() {
 beforeEach(() => {
   world.calls.length = 0;
   world.connected = true;
+  world.unreadable = false;
   world.saved = {};
   world.atMeta = {};
   world.refuse = {};
@@ -337,5 +341,14 @@ describe('the WhatsApp page', () => {
     await waitFor(() => expect(world.reloadBranches).toHaveBeenCalledTimes(1));
     expect(sent('whatsapp-saveConnection')).toHaveLength(1);
     expect(await screen.findByRole('button', { name: wt.submitAll(1) })).toBeInTheDocument();
+  });
+
+  it('asks for the token and app secret again when the server can no longer read the saved ones', async () => {
+    await open();
+    expect(screen.queryByText(wt.secretsUnreadable)).not.toBeInTheDocument();
+    cleanup();
+    world.unreadable = true;
+    await open();
+    expect(screen.getByText(wt.secretsUnreadable)).toBeInTheDocument();
   });
 });

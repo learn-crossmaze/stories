@@ -9,7 +9,7 @@ import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { id } from '../core/schemas.js';
-import { readSecret, sealSecret } from '../core/secrets.js';
+import { inspectSecret, sealSecret } from '../core/secrets.js';
 import { EVENT_KEYS, EVENTS, eventFor, metaBody, placeholders, tooFewWords } from './events.js';
 import {
   graph,
@@ -74,10 +74,14 @@ export const overview = query('whatsapp-overview', z.strictObject(branchInput), 
   ]);
   const settings = (branch.get('whatsapp') as WhatsAppSettings | undefined) ?? null;
   const language = settings?.language ?? 'en';
+  const [accessToken, appSecret, verifyToken] = (['accessToken', 'appSecret', 'verifyToken'] as const).map((f) => inspectSecret(secret, f));
   return {
     settings,
     // The verify token is shown so it can be pasted into Meta: it is what Meta echoes back, and grants nothing.
-    webhook: settings ? { path: webhookPath(input.orgId, input.branchId), verifyToken: readSecret(secret, 'verifyToken') } : null,
+    webhook: settings ? { path: webhookPath(input.orgId, input.branchId), verifyToken: verifyToken.value } : null,
+    // A saved value that no longer opens (sealed with another key, or copied from elsewhere): the page asks for the
+    // token and app secret again, and the next save makes a new verify token. Nothing that holds a value is returned.
+    secretsUnreadable: [accessToken, appSecret, verifyToken].some((s) => s.unopenable),
     events: EVENTS.map((e) => {
       const snap = templates.docs.find((d) => d.id === e.key) ?? null;
       // "Added": the branch has set this notification up (it shows in its list).
@@ -133,8 +137,9 @@ export const saveConnection = command(
     tx.set(secretRef, {
       accessToken: sealSecret(accessToken, secretRef, 'accessToken'),
       appSecret: appSecret ? sealSecret(appSecret, secretRef, 'appSecret') : null,
-      // The token Meta echoes when it checks the webhook URL (shown on the page; not a secret that grants access).
-      verifyToken: sealSecret(readSecret(secret, 'verifyToken') ?? randomBytes(16).toString('hex'), secretRef, 'verifyToken'),
+      // The token Meta echoes when it checks the webhook URL (shown on the page; not a secret that grants access). One
+      // that no longer opens is replaced: Meta asks for it only when the webhook is verified again.
+      verifyToken: sealSecret(inspectSecret(secret, 'verifyToken').value ?? randomBytes(16).toString('hex'), secretRef, 'verifyToken'),
       updatedAt: FieldValue.serverTimestamp(),
     });
     switchboard();
@@ -154,11 +159,18 @@ export const saveConnection = command(
     prepare: async ({ actor, input }) => {
       await requireBranch(actor, input.orgId, input.branchId);
       const secret = await privateRef(input.orgId, input.branchId).get();
-      const accessToken = input.accessToken || (readSecret(secret, 'accessToken') ?? '');
-      if (!accessToken) throw errors.invalid('Paste the permanent access token (System User token) from Meta Business Settings.');
-      const appSecret = input.appSecret || (readSecret(secret, 'appSecret') ?? '');
+      // Left blank: the saved one is kept. One that no longer opens (another sealing key) is asked for again.
+      const savedToken = input.accessToken ? null : inspectSecret(secret, 'accessToken');
+      const accessToken = input.accessToken || (savedToken?.value ?? '');
+      if (!accessToken) {
+        throw errors.invalid(`${savedToken?.unopenable ? "The saved access token can't be read any more. " : ''}Paste the permanent access token (System User token) from Meta Business Settings.`);
+      }
+      const savedAppSecret = input.appSecret ? null : inspectSecret(secret, 'appSecret');
+      const appSecret = input.appSecret || (savedAppSecret?.value ?? '');
       // The webhook refuses every delivery update without it.
-      if (!appSecret) throw errors.invalid('Paste the app secret (your Meta app → App settings → Basic → App secret).');
+      if (!appSecret) {
+        throw errors.invalid(`${savedAppSecret?.unopenable ? "The saved app secret can't be read any more. " : ''}Paste the app secret (your Meta app → App settings → Basic → App secret).`);
+      }
       try {
         const number = await graph<{ display_phone_number?: string; verified_name?: string }>(accessToken, 'GET', `/${input.phoneNumberId}?fields=display_phone_number,verified_name`);
         // Templates are managed through the business account: check the token can use it and the number belongs to it.

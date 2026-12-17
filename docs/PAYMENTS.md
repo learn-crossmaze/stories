@@ -43,7 +43,9 @@ Amounts are integers in **paise**; currency INR.
   deny to every client; only Cloud Functions read them. They are stored sealed with the sealing key
   (`functions/src/core/secrets.ts`, docs/DEPLOYMENT.md §0), so the database console, exports and backups don't show
   them; one saved before sealing is read as it is and sealed on the next save. Secrets are write-only in the console (blank = keep) and
-  never written to the audit log.
+  never written to the audit log. One that can no longer be read (sealed with another key, or copied from elsewhere)
+  is not kept by a blank field: saving asks for it again ("The saved key secret can't be read any more"), and
+  payments fail until it is entered.
 - **Webhook:** Razorpay Dashboard → Account & Settings → Webhooks → Add: URL shown in the dialog
   (`https://asia-south1-<project>.cloudfunctions.net/razorpayWebhook?o=<orgId>&b=<branchId>`), the same webhook secret,
   events `payment_link.paid`, `qr_code.credited`, `refund.processed` and `refund.failed`.

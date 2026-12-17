@@ -82,7 +82,8 @@ changes money, stock or membership state runs in **Cloud Functions inside Firest
   `scheduled-expireSubscriptions` (hourly: ended terms EXPIRED, pre-paid renewals take over, WhatsApp renewal
   reminders 7 and 1 days ahead), `scheduled-expireDocuments` (employee document expiry reminders) and
   `scheduled-accrueLeave` (monthly/yearly leave credits), `scheduled-maintenance` (every 15 min: re-syncs claims of
-  users left `claimsStale`, sends or closes stuck WhatsApp messages). Jobs run through `core/sweep.ts` (paged, one
+  users left `claimsStale`, sends or closes stuck WhatsApp messages, keeps `platform/sealingCheck` sealed with the
+  functions' key). Jobs run through `core/sweep.ts` (paged, one
   failing document never blocks the rest). HTTP: `razorpayWebhook`, `whatsappWebhook`, `deliveryWebhook`. Firestore
   trigger: `whatsapp-send` (one run per queued WhatsApp message).
 - `Actor.require(perm, orgId, branchId?, tx?)` reads `users/{uid}/memberships/{orgId}` (roles, branchIds, status);

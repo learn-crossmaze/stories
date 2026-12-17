@@ -95,6 +95,7 @@ Global catalogue: Book ─N:M─ Author, Book ─N:1─ Publisher, Book ─N:M�
 | `catalog/books/{bookId}` | Title-level catalogue (Stories-wide) | code, isbn13, title, subtitle, titleNormalized, searchTokens[], authorIds[], authorNames[], publisherId, language, genres[], categoryIds[], ageGroup (CHILDREN/TEENS/ADULTS), minAge, maxAge, readingLevel, contentTags[], synopsis, edition, publicationYear, coverPath, status | function |
 | `catalog/authors/{id}`, `catalog/publishers/{id}`, `catalog/categories/{id}` | Reference data | name, nameNormalized, status | function |
 | `platform/config` | Platform defaults (currency, statutory defaults) | versioned map | function |
+| `platform/sealingCheck` | A fixed text sealed with the functions' sealing key, for the one-off migration to check its own key against (`platform/sealingCheck.ts`, docs/DEPLOYMENT.md) | value (sealed), at | maintenance job; no client access |
 | `phoneIndex/{e164}` | Uniqueness guard for member phone | uid | function |
 
 > The catalogue is global so titles aren't duplicated per franchise; **copies, availability and all circulation

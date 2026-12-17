@@ -7,7 +7,7 @@ import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { holds, type Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
-import { readSecret, sealSecret } from '../core/secrets.js';
+import { inspectSecret, sealSecret } from '../core/secrets.js';
 import { COURIER_KEYS, COURIERS, type CourierKey } from './couriers.js';
 import { courierKeyField, DEFAULT_SETTINGS, type DeliverySettings, newWebhookToken, privateRef, settingsOf, settingsSchema } from './model.js';
 
@@ -43,12 +43,17 @@ export const settings = query('deliveries-settings', z.strictObject({ orgId: id,
       delivery: holds(m.data() as Membership, 'delivery.execute'),
     }))
     .sort((a, b) => Number(b.delivery) - Number(a.delivery) || a.name.localeCompare(b.name));
-  const token = configure ? readSecret(secret, 'webhookToken') : null;
+  // Opened only for those who configure delivery. A saved value that no longer opens (sealed with another key, or
+  // copied from elsewhere) is flagged instead of failing the page: the next save asks for the courier keys again and
+  // makes a new webhook URL.
+  const token = configure ? inspectSecret(secret, 'webhookToken') : null;
+  const unreadable = configure && [token, ...COURIER_KEYS.map((k) => inspectSecret(secret, courierKeyField(k)))].some((s) => s?.unopenable);
   return {
     settings: settingsOf(branch),
     couriers: COURIER_KEYS.map((k) => ({ key: k, label: COURIERS[k].label, kinds: COURIERS[k].kinds })),
     riders,
-    webhook: configure && token ? webhookPath(input.orgId, input.branchId, token) : null,
+    webhook: token?.value ? webhookPath(input.orgId, input.branchId, token.value) : null,
+    secretsUnreadable: unreadable,
     canConfigure: configure,
   };
 });
@@ -68,9 +73,14 @@ export const saveSettings = command(
     const keys: Record<string, { apiKey: string }> = {};
     for (const k of COURIER_KEYS) {
       const c = input.couriers[k];
-      const apiKey = c?.apiKey || (readSecret(secret, courierKeyField(k)) ?? '');
+      // Left blank: the saved key is kept. One that no longer opens (another sealing key) is dropped, so a courier
+      // switched on asks for it again.
+      const saved = c?.apiKey ? null : inspectSecret(secret, courierKeyField(k));
+      const apiKey = c?.apiKey || (saved?.value ?? '');
       if (!c && !apiKey) continue;
-      if (c?.enabled && !apiKey) throw errors.invalid(`Paste the ${COURIERS[k].label} API key to switch it on.`);
+      if (c?.enabled && !apiKey) {
+        throw errors.invalid(`${saved?.unopenable ? `The saved ${COURIERS[k].label} API key can't be read any more. ` : ''}Paste the ${COURIERS[k].label} API key to switch it on.`);
+      }
       if (c?.enabled && !input.location) throw errors.invalid(`${COURIERS[k].label} needs the branch’s map location (pickup point).`);
       couriers[k as CourierKey] = { enabled: !!c?.enabled, environment: c?.environment ?? 'LIVE', hasKey: !!apiKey };
       // Sealed on every save, so a key kept from before sealing (plaintext) is sealed now too.
@@ -92,7 +102,8 @@ export const saveSettings = command(
     tx.update(ref, { delivery: { ...next, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, updatedAt: FieldValue.serverTimestamp() });
     tx.set(secretRef, {
       couriers: keys,
-      webhookToken: sealSecret(readSecret(secret, 'webhookToken') ?? newWebhookToken(), secretRef, 'webhookToken'),
+      // One that no longer opens is replaced: the page then shows the new URL to give the courier.
+      webhookToken: sealSecret(inspectSecret(secret, 'webhookToken').value ?? newWebhookToken(), secretRef, 'webhookToken'),
       updatedAt: FieldValue.serverTimestamp(),
     });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {

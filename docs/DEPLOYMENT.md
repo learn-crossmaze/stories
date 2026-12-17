@@ -37,9 +37,13 @@ migration below reads it from there too. The first deploy after this grants the 
 access to it (*Secret Manager Secret Accessor*, on that secret only).
 
 **Never change the key** (no second `functions:secrets:set`, no new version, no "rotation"): secrets sealed with the
-old key would no longer open (payments, WhatsApp and courier bookings stop until each branch enters its keys again),
-and Aadhaar index entries keyed with it would no longer match, so duplicate numbers would get through. If it ever
-leaks, ask for a planned change of key: it needs code that opens with the old key and seals with the new one.
+old key would no longer open, and Aadhaar index entries keyed with it would no longer match, so duplicate numbers
+would get through. Payments, WhatsApp messages and courier bookings then stop until each branch enters its keys
+again: *Settings → WhatsApp* and *Settings → Delivery* say which keys can't be read and ask for them on the next
+save, and *Branches → Payments* asks for the Razorpay secrets when it is saved. The WhatsApp verify token and the
+delivery webhook URL are made anew on that save (give the courier the new URL). The maintenance job logs an error
+("sealing check") within 15 minutes of a deploy with another key. If the key ever leaks, ask for a planned change of
+key: it needs code that opens with the old key and seals with the new one.
 
 If automatic backend deploys are on (§1), the GitHub deploy account needs one more role for the first deploy that
 uses the key: see §1, step 1.
@@ -110,7 +114,7 @@ To publish a site from your computer instead (if GitHub is unavailable): `npm ru
 ## 3. Deploying the backend by hand
 
 **Once, before the first deploy that seals secrets:** create the sealing key (§0), then run the one-off migration
-right after that deploy ("One-off: sealing stored secrets", below).
+15 minutes or more after that deploy ("One-off: sealing stored secrets", below).
 
 **Once, before the first deploy that includes Storage** (book covers): Firebase console → **Storage** → *Get started* →
 location **asia-south1** (or the default), *production mode*. This creates the default bucket
@@ -203,29 +207,40 @@ an action the code no longer records: its details stay readable by Super Admins 
 Since this release the secrets branches save are stored sealed, and the Aadhaar duplicate index is keyed (§0).
 Everything saved before keeps working: a plaintext secret is read as it is and sealed the next time its settings page
 is saved, and an index entry under its old id still blocks that number. To seal and re-key everything at once, run
-the migration once, right after the backend deploy, from your computer with your own Google sign-in (an Owner or
-Editor of the project). It needs the Google Cloud CLI (`gcloud`; https://cloud.google.com/sdk/docs/install) and the
-functions' own key, copied straight from Secret Manager into this terminal only:
+the migration once, from your computer with your own Google sign-in (an Owner or Editor of the project), **at least
+15 minutes after the backend deploy**: by then the maintenance job has sealed a check value with the functions' key
+(`platform/sealingCheck`), which the migration checks its own key against. It needs the Google Cloud CLI (`gcloud`;
+https://cloud.google.com/sdk/docs/install) and the functions' own key, copied straight from Secret Manager into this
+terminal only. The functions use the version of the secret that was newest when they were deployed, so first check
+that there is only one:
 
 ```bash
 gcloud auth application-default login
 gcloud auth application-default set-quota-project stories-by-crossmaze
 npm --prefix functions ci
-export STORIES_SEALING_KEY="$(npx firebase functions:secrets:access STORIES_SEALING_KEY --project stories-for-all)"
+npx firebase functions:secrets:get STORIES_SEALING_KEY --project stories-for-all   # must list one version: 1, ENABLED
+export STORIES_SEALING_KEY="$(npx firebase functions:secrets:access STORIES_SEALING_KEY@1 --project stories-for-all)"
 npm --prefix functions run migrate:seal-secrets -- --project stories-for-all           # dry run: counts only
 npm --prefix functions run migrate:seal-secrets -- --project stories-for-all --apply   # seals and re-keys
 unset STORIES_SEALING_KEY
 ```
 
-In PowerShell, set the key with `$env:STORIES_SEALING_KEY = (npx firebase functions:secrets:access STORIES_SEALING_KEY
---project stories-for-all)` and clear it afterwards with `Remove-Item Env:STORIES_SEALING_KEY`.
+If `functions:secrets:get` lists more than one version, stop and ask: the key was changed (§0), and the functions use
+whichever version was newest at their last deploy. In PowerShell, set the key with `$env:STORIES_SEALING_KEY = (npx
+firebase functions:secrets:access STORIES_SEALING_KEY@1 --project stories-for-all)` and clear it afterwards with
+`Remove-Item Env:STORIES_SEALING_KEY`.
 
-The dry run writes nothing and prints how many secrets it would seal and how many index entries it would move; `--apply`
-makes the changes, each document in its own transaction. Before writing anything it opens every value the functions
-have sealed since the deploy with the key it was given, and stops if one doesn't open (the key is not the functions').
-It is safe to stop and run again: what is already sealed or keyed is skipped, so a second run reports everything as
-done. It reports, and leaves as they are, a text field in the private settings that is not a known secret, an index
-entry that names another member than the one whose number it is, and index entries no member's number accounts for.
+The dry run writes nothing and prints how many secrets it would seal and how many index entries it would move;
+`--apply` makes the changes, each document in its own transaction. Before writing anything it opens, with the key it
+was given, the maintenance job's check value and every value the functions have sealed since the deploy, and stops if
+one doesn't open: the key is not the functions', or, when it opens the check value, that one value was changed or
+copied from another branch (enter it again on that branch's settings page). `--apply` also stops if there is nothing
+to check yet (the maintenance job has not run since the deploy): wait a few minutes and run it again.
+(`--no-key-check` skips that stop; it is only for data no function has run on, such as a local emulator. Never use it
+in production.) It is safe to stop and run again: what is already sealed or keyed is skipped, so a second run reports
+everything as done. It reports, and leaves as they are, a text field in the private settings that is not a known
+secret, an index entry that names another member than the one whose number it is, and index entries no member's
+number accounts for.
 The script is `functions/src/tools/sealSecrets.ts`. It costs a few reads per branch, and per member one read plus,
 for members with an Aadhaar number, three reads and up to two writes.
 
@@ -242,6 +257,7 @@ Create these log-based alerts once (Cloud Logging → Logs Explorer → *Create 
 | Unexpected errors in actions | `resource.type="cloud_run_revision" severity>=ERROR jsonPayload.fn:*` |
 | A scheduled job skipped documents or ran out of time | `severity>=WARNING jsonPayload.job:*` |
 | WhatsApp webhook signature failures | `jsonPayload.message="whatsapp webhook: bad signature"` |
+| The functions' sealing key changed (§0) | `jsonPayload.job="sealing-check"` |
 
 Also set a **budget alert** (Billing → Budgets) if not done yet.
 
