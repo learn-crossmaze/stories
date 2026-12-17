@@ -4,6 +4,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
 import type { Branch, Weekday } from '../../data/org';
+import { PhoneLink } from '../../shared/PhoneLink';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, TextField, useSubmit } from '../components/Dialog';
@@ -177,7 +178,9 @@ export function BranchesPage() {
                   <td className="mono">{b.code}</td>
                   <td>{b.name}</td>
                   <td>{b.address.city}</td>
-                  <td className="nowrap">{b.contact.phone}</td>
+                  <td className="nowrap">
+                    <PhoneLink number={b.contact.phone} name={b.name} />
+                  </td>
                   <td>{b.type === 'FRANCHISE' ? t.franchise : t.companyOwned}</td>
                   <td>
                     <StatusBadge status={b.status} />

@@ -150,7 +150,7 @@ export function ConfirmDialog({
   onClose: () => void;
 }) {
   const action = useAction();
-  const confirm = async () => {
+  const confirmed = async () => {
     if (await action.run(onConfirm)) onClose();
   };
   return (
@@ -165,7 +165,7 @@ export function ConfirmDialog({
         <button type="button" className="btn btn-text" onClick={onClose} disabled={action.busy} data-autofocus>
           {mt.keepIt}
         </button>
-        <button type="button" className="btn btn-danger" onClick={() => void confirm()} disabled={action.busy}>
+        <button type="button" className="btn btn-danger" onClick={() => void confirmed()} disabled={action.busy}>
           {action.busy ? t.saving : confirmLabel}
         </button>
       </div>

@@ -432,7 +432,10 @@ export const lt = {
   transferAndAnother: 'Dispatch and start another',
   transferSent: (n: number, branch: string) =>
     `${n} ${n === 1 ? 'copy' : 'copies'} sent to ${branch}. The next transfer goes there too unless you change the branch.`,
-  transferDiscard: 'Close without saving? The books scanned here will be cleared.',
+  transferDiscardTitle: 'Close without saving?',
+  transferDiscard: 'The books scanned here will be cleared.',
+  transferDiscardYes: 'Close and clear',
+  transferKeepScanning: 'Keep scanning',
   arrivalTitle: (n: number) => `Receive · ${n} ${n === 1 ? 'copy' : 'copies'}`,
   arrivalScan: 'Scan an arriving book',
   arrivalHint: 'Scan each book as it comes out of the box, or tick it. A book keeps its condition unless you change it.',

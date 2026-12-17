@@ -26,7 +26,8 @@ import {
 } from '../../data/delivery';
 import { type Member, searchMembers } from '../../data/members';
 import { DeliveryRequestForm } from '../../shared/DeliveryRequestForm';
-import { day, money, when } from '../../shared/format';
+import { day, firstName, money, when } from '../../shared/format';
+import { PhoneLink } from '../../shared/PhoneLink';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, type Tone } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -80,11 +81,7 @@ function Contact({ d }: { d: Delivery }) {
       <a href={mapsLink(d.address)} target="_blank" rel="noreferrer">
         {dt.openMap}
       </a>
-      {d.phone && (
-        <a href={`tel:${d.phone}`} aria-label={`${dt.call} ${d.memberName}`}>
-          {dt.call} {d.phone.replace(/^\+91/, '')}
-        </a>
-      )}
+      <PhoneLink number={d.phone} name={d.memberName} message={dt.waMember(firstName(d.memberName))} />
     </span>
   );
 }
@@ -119,13 +116,23 @@ function HowItGoes({ d }: { d: Delivery }) {
   return (
     <p className="small">
       <strong>{dt.method[d.method] ?? d.method}</strong>
-      {d.rider && ` · ${d.rider.name}`}
+      {d.rider && (
+        <>
+          {` · ${d.rider.name} `}
+          <PhoneLink number={d.rider.phone} name={d.rider.name} />
+        </>
+      )}
       {d.courier && ` · ${[d.courier.name, d.courier.reference].filter(Boolean).join(' · ')}`}
       {p && (
         <>
           {' · '}
           <Badge tone={p.status === 'BOOKING_FAILED' || p.status === 'CANCELLED' ? 'danger' : 'info'}>{dt.courierStatus[p.status] ?? p.status}</Badge>
-          {p.partner && ` ${dt.partner(p.partner.name, p.partner.phone, p.partner.vehicleNumber)}`}
+          {p.partner && (
+            <>
+              {` ${dt.partner(p.partner.name, p.partner.vehicleNumber)} `}
+              <PhoneLink number={p.partner.phone} name={p.partner.name} />
+            </>
+          )}
           {p.fareMinor != null && ` · ${money(p.fareMinor)}`}
         </>
       )}

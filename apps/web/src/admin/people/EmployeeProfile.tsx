@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { getEmployee, getPrivateProfile, listHistory, NEXT_STEPS, type PrivateProfile, type Transition } from '../../data/hr';
+import { PhoneLink } from '../../shared/PhoneLink';
 import { useAsync } from '../../shared/useAsync';
 import { day, when } from '../../shared/format';
 import type { Permission } from '../../generated/rbac';
@@ -151,7 +152,7 @@ export function EmployeeProfilePage() {
               <h2>{ht.contact}</h2>
               <dl className="facts">
                 <Fact label={ht.workEmail} value={e.email} />
-                <Fact label={ht.phone} value={e.phone} />
+                <Fact label={ht.phone} value={e.phone && <PhoneLink number={e.phone} name={e.fullName} />} />
                 <Fact label={lt.employeeId} value={<span className="mono">{e.code}</span>} />
               </dl>
             </section>
@@ -171,12 +172,24 @@ export function EmployeeProfilePage() {
                 <Fact label={ht.gender} value={p.gender ? ht.genders[p.gender] : null} />
                 <Fact label={ht.bloodGroup} value={p.bloodGroup} />
                 <Fact label={ht.personalEmail} value={p.personalEmail} />
-                <Fact label={ht.personalPhone} value={p.personalPhone} />
+                <Fact label={ht.personalPhone} value={p.personalPhone && <PhoneLink number={p.personalPhone} name={e.fullName} />} />
                 <Fact label={ht.currentAddress} value={p.currentAddress} />
                 <Fact label={ht.permanentAddress} value={p.permanentAddress} />
                 <Fact
                   label={ht.emergency}
-                  value={p.emergencyName ? `${p.emergencyName}${p.emergencyRelation ? ` (${p.emergencyRelation})` : ''} · ${p.emergencyPhone ?? ''}` : null}
+                  value={
+                    p.emergencyName && (
+                      <>
+                        {`${p.emergencyName}${p.emergencyRelation ? ` (${p.emergencyRelation})` : ''}`}
+                        {p.emergencyPhone && (
+                          <>
+                            {' · '}
+                            <PhoneLink number={p.emergencyPhone} name={p.emergencyName} />
+                          </>
+                        )}
+                      </>
+                    )
+                  }
                 />
                 <Fact label={ht.pan} value={p.pan && <span className="mono">{p.pan}</span>} />
                 <Fact

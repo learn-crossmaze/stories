@@ -8,10 +8,18 @@ import { Icon } from './ui';
 // Dialogs and the hooks behind their buttons, shared by the staff console and the member app.
 
 /**
+ * The dialogs open now, the newest last. Only the newest one answers Escape and keeps Tab inside it: a question
+ * asked over a dialog (shared/Ask.tsx) must not also close, or ask again from, the dialog underneath.
+ */
+const openDialogs: object[] = [];
+const isNewest = (dialog: object) => openDialogs[openDialogs.length - 1] === dialog;
+
+/**
  * Accessible modal (laid out as LITMUS's): a header with the title (and an optional `subtitle`) and a round close
  * button, a body that scrolls, and the form's DialogActions held at the foot. Labelled, Escape closes, focus moves
  * in, stays in (Tab wraps) and returns on close.
  * Focus starts on the first control of the body, or on the one marked `data-autofocus` (a scan field, say).
+ * With dialogs on top of one another, Escape and Tab belong to the newest.
  * Forms get room for two columns; `narrow` suits a short confirmation or a single field.
  * While `busy` (a save under way) neither Escape, the close button nor a click outside closes it: what was sent
  * would carry on with nobody to see how it ended. Its own buttons are the caller's to hold back (DialogActions does).
@@ -54,7 +62,10 @@ export function Dialog({
     const first = (el: HTMLElement | null | undefined) =>
       el?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)') ?? el?.querySelector<HTMLElement>('input, select, textarea, button');
     (first(body) ?? first(box))?.focus();
+    const self = {};
+    openDialogs.push(self);
     const onKey = (e: KeyboardEvent) => {
+      if (!isNewest(self)) return;
       if (e.key === 'Escape' && !saving.current) close.current();
       // Keep Tab inside the dialog while it is open.
       if (e.key !== 'Tab' || !ref.current) return;
@@ -75,6 +86,7 @@ export function Dialog({
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
+      openDialogs.splice(openDialogs.indexOf(self), 1);
       back?.focus();
     };
   }, [previous]);

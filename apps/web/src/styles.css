@@ -1122,3 +1122,32 @@ main h1[tabindex='-1']:focus { outline: none; }
 /* A filter's label above its field (LITMUS's toolbar), not beside it. */
 .admin .field-inline:not(:has(input[type='checkbox'], input[type='radio'])) { flex-direction: column; align-items: stretch; gap: 5px; font-size: 13.2px; font-weight: 600; }
 .admin .row:has(> .field-inline) { align-items: flex-end; }
+
+/* ---------- A phone number: call it, and WhatsApp beside it (shared/PhoneLink.tsx, as in LITMUS) ---------- */
+.phone-link { --wa: #157a3c; --wa-soft: #e3f6ea; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; vertical-align: middle; }
+:root[data-scheme='dark'] .phone-link { --wa: #4fd38a; --wa-soft: #173a29; }
+@media (prefers-color-scheme: dark) { :root:not([data-scheme]) .phone-link { --wa: #4fd38a; --wa-soft: #173a29; } }
+.phone-link .phone-call { display: inline-flex; align-items: center; gap: 5px; color: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
+.phone-link .phone-call .icon, .admin .phone-link .phone-call .icon { width: 14px; height: 14px; color: var(--on-surface-muted); }
+.phone-link .phone-call:hover span, .phone-link .phone-call:focus-visible span { text-decoration: underline; }
+.phone-link .phone-wa { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 999px; background: var(--wa-soft); color: var(--wa); transition: background .15s ease, color .15s ease, transform .15s ease; }
+.phone-link .phone-wa .icon, .admin .phone-link .phone-wa .icon { width: 16px; height: 16px; }
+.phone-link .phone-wa:hover, .phone-link .phone-wa:focus-visible { background: var(--wa); color: #ffffff; transform: scale(1.06); }
+@media (prefers-reduced-motion: reduce) { .phone-link .phone-wa { transition: none; } .phone-link .phone-wa:hover, .phone-link .phone-wa:focus-visible { transform: none; } }
+
+/* ---------- The top loading bar while the console waits for the server or a page (shared/TopLoader.tsx) ---------- */
+.top-loader { position: fixed; inset: 0 0 auto; z-index: 60; height: 3px; overflow: hidden; pointer-events: none; background: color-mix(in srgb, var(--primary) 18%, transparent); }
+.top-loader-bar { position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 0 2px 2px 0; background: var(--primary); animation: top-loader-slide 1.1s ease-in-out infinite; }
+@keyframes top-loader-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+/* Reduced motion: no sliding, the bar is simply there, full width. */
+@media (prefers-reduced-motion: reduce) { .top-loader-bar { width: 100%; border-radius: 0; animation: none; } }
+
+/* ---------- A page that crashed: the menu and the top bar stay (shared/PageErrorBoundary.tsx) ---------- */
+.page-crash { margin: 24px auto; }
+.page-crash .row { justify-content: center; }
+
+/* ---------- Keep me signed in (public/SignIn.tsx) ---------- */
+.keep-signed-in { display: flex; flex-direction: column; gap: 4px; }
+.keep-signed-in .check { font-weight: 500; }
+.keep-signed-in-hint { margin: 0 0 0 28px; color: var(--on-surface-muted); font-size: 13.5px; }
+.session-ended { margin: 0; padding: 12px 14px; border-radius: var(--radius-md); background: var(--primary-container); color: var(--on-primary-container); font-size: 14px; }

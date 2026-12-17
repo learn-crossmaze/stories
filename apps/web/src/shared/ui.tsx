@@ -33,6 +33,7 @@ import {
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
+  Phone,
   Plus,
   Printer,
   RefreshCw,
@@ -98,6 +99,7 @@ const icons = {
   search: Search,
   menuHide: PanelLeftClose,
   menuShow: PanelLeftOpen,
+  phone: Phone,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;

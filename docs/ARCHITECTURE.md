@@ -284,9 +284,22 @@ stories/
   `monthIST`, `addDays`, `daysUntil`). Money: `money` (paise) and `rupees` (whole rupees, payroll) in
   `shared/format.ts`. On the server, `core/time.ts` has the dates and `core/pdfText.ts` makes text safe for the
   standard PDF fonts.
+- **Phone numbers** show with `PhoneLink` (`shared/PhoneLink.tsx`): the number calls it (`tel:`, in international
+  form, India when no country is typed) and a WhatsApp button beside a mobile opens a chat (`wa.me`), with a
+  message typed in where one fits. A number typed with a leading 0 is taken for a landline: call only.
+- **Questions** ("Delete this?") are asked with `confirmAsk` (`shared/Ask.tsx`) in the app's own dialog, never the
+  browser's `confirm`, `alert` or `prompt` (a test fails if one appears). Each shell mounts one `AskHost`; a risky
+  question starts on Cancel. With dialogs on top of one another, Escape and Tab belong to the newest.
+- **A page that crashes** (`shared/PageErrorBoundary.tsx`, around the page in each shell) shows a short message
+  with Try again and Reload in its place and is reported; the menu and the top bar stay, and it clears on moving to
+  another page or on Refresh. A page's code from before a deploy reloads once for the new version. The root
+  route's `RouteError` still catches the shell itself failing.
 - **Loading:** every page is loaded on first visit (`lazyPage` in `AdminApp.tsx`, `lazy` in `routes.tsx`); the
   shells show a skeleton meanwhile. Firebase and React are built into their own files (`vite.config.ts`) so they
   stay cached across deploys. The barcode decoder (ZXing) loads only inside its Web Worker.
+  - **Top loading bar** (`shared/TopLoader.tsx`, `shared/loadingBar.ts`): a thin bar across the console while a
+    command, a read started within a second of a click, key or page change, or a page's code takes longer than
+    150 ms. Background refreshes don't move it. Hidden from screen readers; it doesn't slide with reduced motion.
   - **First screen:** the console's code (`AdminApp`) starts downloading when `routes.tsx` loads, while sign-in is
     still being checked; `index.html` opens the connections to sign-in and the database early (`preconnect`).
     Later pages are not fetched ahead: a speculative fetch that fails in a tab from before a deploy would reload
@@ -304,6 +317,10 @@ stories/
     Dashboard uses it today.
 - **Dashboards** never say "all clear" while loading, and say so when part of them could not be loaded (with a
   retry) instead of hiding the items that failed.
+- **Staff sessions** (`auth/session.ts`, limits in `SESSION_LIMITS`): "Keep me signed in" on the staff sign-in,
+  ticked by default, keeps the sign-in on the device for up to 30 days; unticked (a shared counter computer) it
+  ends with the browser and 12 hours after signing in at most. The console checks when it opens, on focus and every
+  5 minutes, signs out when the time is up, and the sign-in page says why.
 
 ---
 

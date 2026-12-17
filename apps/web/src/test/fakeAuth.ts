@@ -7,8 +7,17 @@ export function fakeAuth(initial: AppUser | null = null, claims: StoriesClaims =
   let user = initial;
   const listeners = new Set<(u: AppUser | null) => void>();
   const emit = () => listeners.forEach((l) => l(user));
-  const repo: AuthRepository & { fail?: Error; claims: StoriesClaims } = {
+  const repo: AuthRepository & {
+    fail?: Error;
+    claims: StoriesClaims;
+    /** What each sign-in asked for (keepSignedIn), in order. */
+    kept: boolean[];
+    /** When the session began (ms); now, unless a test says otherwise. */
+    signedInAtMs: number | null;
+  } = {
     claims,
+    kept: [],
+    signedInAtMs: null,
     onChange(cb) {
       listeners.add(cb);
       cb(user);
@@ -34,6 +43,12 @@ export function fakeAuth(initial: AppUser | null = null, claims: StoriesClaims =
     },
     async sendPasswordReset() {
       if (repo.fail) throw repo.fail;
+    },
+    async keepSignedIn(keep) {
+      repo.kept.push(keep);
+    },
+    async signedInAt() {
+      return user ? (repo.signedInAtMs ?? Date.now()) : null;
     },
     async signOut() {
       user = null;

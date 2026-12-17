@@ -440,6 +440,30 @@ export const t = {
   verifySent: 'Verification email sent.',
   verifyDone: "I've verified it",
 
+  // A phone number: the number calls it, and WhatsApp beside it opens a chat (shared/PhoneLink.tsx).
+  phoneCall: (shown: string, name?: string | null) => (name ? `Call ${name}, ${shown}` : `Call ${shown}`),
+  phoneWhatsApp: (shown: string, name?: string | null) => `WhatsApp ${name ? `${name}, ${shown}` : shown} (opens WhatsApp)`,
+  whatsApp: 'WhatsApp',
+  /** Typed into a WhatsApp chat opened from the console (staff can change it before sending). */
+  waHello: (name: string) => `Hello ${name}, this is Stories library.`,
+
+  // A question asked in the app's own dialog, not the browser's box (shared/Ask.tsx).
+  askTitle: 'Please confirm',
+  askYes: 'Yes',
+
+  // A page that crashed (shared/PageErrorBoundary.tsx): the menu and the top bar stay.
+  pageCrashTitle: 'Something went wrong on this page',
+  pageCrashBody: 'It has been reported. Try again, or reload the page: what you saved before is kept. The menu still works.',
+
+  // Keep me signed in, and how long a staff console session lasts (auth/session.ts).
+  keepSignedIn: 'Keep me signed in',
+  keepSignedInHint: (limit: string, sharedLimit: string) =>
+    `For up to ${limit} on this device. Untick it on a shared counter computer: you are signed out when the browser closes, or after ${sharedLimit}.`,
+  sessionEnded: (limit: string) =>
+    `You were signed out: on this computer, staff sessions end ${limit} after signing in, so a computer left signed in can't be used by someone else. Sign in again to carry on.`,
+  nHours: (n: number) => `${n} ${n === 1 ? 'hour' : 'hours'}`,
+  nDays: (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`,
+
   // Staff console: the connection, long pick lists, the staff directory's links to employee records.
   offlineBanner: "No connection. Scans and searches can't reach the library's records until it's back.",
   pickShowing: (shown: number, total: number) => `Showing ${shown} of ${total}. Type to narrow the list.`,

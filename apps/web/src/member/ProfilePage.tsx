@@ -5,6 +5,7 @@ import { AppearanceSettings } from '../shared/AppearanceSettings';
 import { useAuth } from '../auth/AuthContext';
 import { IdCardPanel } from '../shared/IdCard';
 import { day } from '../shared/format';
+import { PhoneLink } from '../shared/PhoneLink';
 import { t } from '../strings';
 import { mt } from '../strings/member';
 import { SELECTED_KEY, useMemberData } from './memberData';
@@ -92,7 +93,11 @@ export function ProfilePage() {
             <dt>{t.meLibrary}</dt>
             <dd>
               {current.orgName} · {current.branch.name}
-              {current.branch.phone && <div className="muted small">{current.branch.phone}</div>}
+              {current.branch.phone && (
+                <div className="small">
+                  <PhoneLink number={current.branch.phone} name={current.branch.name} />
+                </div>
+              )}
               {current.branch.address && (
                 <div className="muted small">
                   {[current.branch.address.line1, current.branch.address.city, current.branch.address.postalCode].filter(Boolean).join(', ')}

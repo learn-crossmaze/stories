@@ -9,6 +9,7 @@ import {
   type BookRef, deleteSite, discardSite, getSite, type Item, type ItemView, type Kind, type ListKind, publishSite, requestReview, saveSite, type SiteImage,
   type SiteStatus, unpublishSite, uploadSiteImage,
 } from '../../data/site';
+import { confirmAsk } from '../../shared/Ask';
 import { BookCover } from '../../shared/BookCover';
 import { reportError } from '../../shared/reportError';
 import { Badge, Icon, type Tone } from '../../shared/ui';
@@ -553,13 +554,15 @@ export function useSiteItem<D extends object>({ kind, id, orgId, blank, readNew 
         setInfo(rest);
         e.reset(draft);
       }, st.discarded),
-    remove: (title: string, listPath: string) => {
-      if (!confirm(st.deleteConfirm(title))) return;
-      void e.run('delete', async () => {
-        await deleteSite(kind as Exclude<ListKind, 'branch'>, itemId!);
-        navigate(listPath);
-      });
-    },
+    /** Asks first (in the app's own dialog), then deletes and goes back to the list. */
+    remove: (title: string, listPath: string) =>
+      void confirmAsk({ title: st.deleteTitle(title), message: st.deleteConfirm, confirmLabel: st.delete, danger: true }).then((yes) => {
+        if (!yes) return;
+        void e.run('delete', async () => {
+          await deleteSite(kind as Exclude<ListKind, 'branch'>, itemId!);
+          navigate(listPath);
+        });
+      }),
   };
 }
 

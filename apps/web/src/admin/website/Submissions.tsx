@@ -1,21 +1,22 @@
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { errorText } from '../../data/api';
 import { deleteSubmission, downloadCsv, downloadResume, type Form, getSubmission, listSubmissions, markHandled, type Submission } from '../../data/site';
 import { paths } from '../../paths';
+import { confirmAsk } from '../../shared/Ask';
+import { PhoneLink, telLink, whatsappLink } from '../../shared/PhoneLink';
+import { firstName } from '../../shared/format';
 import { useAsync } from '../../shared/useAsync';
 import { Badge, EmptyState, ErrorState, Icon, SkeletonRows, TableWrap } from '../../shared/ui';
 import { TextArea } from '../../shared/fields';
+import { t } from '../../strings';
 import { st } from '../../strings/site';
 
 const FORMS: Form[] = ['MEMBERSHIP', 'CONTACT', 'FRANCHISE', 'JOB'];
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
-const waLink = (phone: string) => {
-  const d = phone.replace(/\D/g, '');
-  const n = d.length === 10 ? `91${d}` : d.length === 11 && d.startsWith('0') ? `91${d.slice(1)}` : d;
-  return `https://wa.me/${n}`;
-};
+/** Typed into the WhatsApp chat with the person who wrote in. */
+const reply = (s: Submission) => st.waReply(firstName(s.name));
 const details = (s: Submission) => [s.jobTitle, s.branchName, s.city, s.readers, s.experience].filter(Boolean).join(' · ');
 
 /** Submissions (as on crossmaze.in): every enquiry and application from the website's forms. */
@@ -128,7 +129,7 @@ export function SubmissionsPage() {
                     <Link to={paths.adminWebsiteSubmission(s.id)}>{s.name}</Link>
                   </td>
                   <td className="nowrap">
-                    <a href={`tel:${s.phone.replace(/[^+\d]/g, '')}`}>{s.phone}</a>
+                    <PhoneLink number={s.phone} name={s.name} message={reply(s)} />
                   </td>
                   <td className="small">{details(s)}</td>
                   <td>{s.handled ? <Badge tone="ok">{st.handled}</Badge> : <Badge tone="warn">{st.newOne}</Badge>}</td>
@@ -173,8 +174,8 @@ export function SubmissionPage() {
       setBusy(false);
     }
   };
-  const fields: [string, string | null][] = [
-    [st.phone, s.phone], [st.email, s.email], [st.branch, s.branchName], [st.job, s.jobTitle], [st.city, s.city], [st.readersFor, s.readers], [st.experience, s.experience], [st.page, s.page],
+  const fields: [string, ReactNode][] = [
+    [st.phone, s.phone && <PhoneLink number={s.phone} name={s.name} message={reply(s)} />], [st.email, s.email], [st.branch, s.branchName], [st.job, s.jobTitle], [st.city, s.city], [st.readersFor, s.readers], [st.experience, s.experience], [st.page, s.page],
   ];
   return (
     <>
@@ -211,8 +212,8 @@ export function SubmissionPage() {
           <section className="card">
             <h2 className="h3">{st.followUp}</h2>
             <p className="actions">
-              <a className="btn btn-filled" href={`tel:${s.phone.replace(/[^+\d]/g, '')}`}>{st.call}</a>
-              <a className="btn btn-outlined" href={waLink(s.phone)} target="_blank" rel="noopener">WhatsApp</a>
+              <a className="btn btn-filled" href={telLink(s.phone)}>{st.call}</a>
+              <a className="btn btn-outlined" href={whatsappLink(s.phone, reply(s))} target="_blank" rel="noopener noreferrer">{t.whatsApp}</a>
               {s.email && <a className="btn btn-outlined" href={`mailto:${s.email}`}>{st.email}</a>}
             </p>
             <TextArea label={st.note} hint={st.noteHint} rows={3} value={note ?? s.note ?? ''} onChange={setNote} />
@@ -223,7 +224,16 @@ export function SubmissionPage() {
             {message && <p className="notice notice-error" role="alert">{message}</p>}
           </section>
           <section className="card">
-            <button type="button" className="btn btn-text align-start" disabled={busy} onClick={() => { if (confirm(st.deleteSubmissionConfirm)) void act(() => deleteSubmission(s.id), () => navigate(paths.adminWebsiteSubmissions)); }}>
+            <button
+              type="button"
+              className="btn btn-text align-start"
+              disabled={busy}
+              onClick={() =>
+                void confirmAsk({ title: st.deleteSubmissionTitle, message: st.deleteSubmissionConfirm, confirmLabel: st.delete, danger: true }).then((yes) => {
+                  if (yes) void act(() => deleteSubmission(s.id), () => navigate(paths.adminWebsiteSubmissions));
+                })
+              }
+            >
               {st.delete}
             </button>
             <p className="muted small">{st.deleteSubmissionHint}</p>

@@ -6,6 +6,7 @@ import { can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { AGE_GROUPS, label } from '../../data/common';
 import { indexMemberList, listMembers, type Member, memberCounts, type MemberFilters, RENEWAL_DUE_DAYS, type RenewalFilter, renewalState, searchMembers } from '../../data/members';
+import { PhoneLink } from '../../shared/PhoneLink';
 import { useAsync } from '../../shared/useAsync';
 import { useDebounced } from '../../shared/useDebounced';
 import { usePagedQuery } from '../../shared/usePagedQuery';
@@ -370,7 +371,9 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
                       </div>
                     </td>
                     <td className="mono">{m.code}</td>
-                    <td className="nowrap">{m.phone ?? '—'}</td>
+                    <td className="nowrap">
+                      <PhoneLink number={m.phone} name={m.fullName} empty="—" />
+                    </td>
                     <td>{m.planName ?? '—'}</td>
                     <td>
                       <RenewalCell m={m} />

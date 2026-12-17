@@ -48,7 +48,9 @@ export const wt = {
   actions: 'Meta and testing',
   saveFirst: 'Save your changes first.',
   remove: 'Remove notification',
-  removeConfirm: (label: string) => `Remove “${label}”? It stops being sent from this branch. The template stays in Meta’s WhatsApp Manager.`,
+  removeTitle: (label: string) => `Remove “${label}”?`,
+  removeConfirm: 'It stops being sent from this branch. The template stays in Meta’s WhatsApp Manager.',
+  removeYes: 'Remove',
   checkApprovals: 'Check approvals',
   checked: (statuses: Record<string, string>, missing: number) => {
     const n = (s: string) => Object.values(statuses).filter((v) => v === s).length;

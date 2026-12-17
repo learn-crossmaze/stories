@@ -6,11 +6,12 @@ import { NoAccess, Require } from './guards';
 import { navItemFor, type Requirement } from './nav';
 import { paths } from '../paths';
 import { AppearanceSettings } from '../shared/AppearanceSettings';
+import { track } from '../shared/loadingBar';
 import { t } from '../strings';
 
-/** A page loaded on first visit (each page is its own chunk). */
+/** A page loaded on first visit (each page is its own chunk); the top loading bar shows while its code arrives. */
 const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
-  lazy(() => load().then((m) => ({ default: m[name] })));
+  lazy(() => track(load()).then((m) => ({ default: m[name] })));
 
 const AuditPage = lazyPage(() => import('./organization/Audit'), 'AuditPage');
 const BookDetailPage = lazyPage(() => import('./catalogue/BookDetail'), 'BookDetailPage');

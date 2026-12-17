@@ -79,7 +79,8 @@ export const st = {
   discard: 'Go back to the live version',
   discarded: 'Back to what the website shows.',
   delete: 'Delete',
-  deleteConfirm: (title: string) => `Delete “${title}”? This can’t be undone.`,
+  deleteTitle: (title: string) => `Delete “${title}”?`,
+  deleteConfirm: 'This can’t be undone.',
   unpublish: 'Take off the website',
   save: 'Save',
   saving: 'Saving…',
@@ -437,7 +438,10 @@ export const st = {
   markedHandled: (name: string) => `${name} is marked as handled. You’ll find it under All.`,
   undo: 'Undo',
   handledBy: (by: string, when: string) => `Handled by ${by}, ${when}`,
-  deleteSubmissionConfirm: 'Delete this submission and any CV with it? This can’t be undone.',
+  deleteSubmissionTitle: 'Delete this submission?',
+  deleteSubmissionConfirm: 'The submission and any CV with it are deleted. This can’t be undone.',
+  /** Typed into a WhatsApp chat opened from a submission. */
+  waReply: (name: string) => `Hello ${name}, thank you for getting in touch with Stories.`,
   deleteSubmissionHint: 'For spam, or when someone asks for their details to be removed.',
 
   // Calls

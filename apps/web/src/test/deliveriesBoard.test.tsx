@@ -96,6 +96,28 @@ beforeEach(() => {
 });
 
 describe('opening the board', () => {
+  it("shows the member's mobile to call or WhatsApp", async () => {
+    open = [visit('a', 'Asha Rao', { phone: '+919876543210' })];
+    serve();
+    show();
+    const asha = await card('Asha Rao');
+    expect(within(asha).getByRole('link', { name: t.phoneCall('98765 43210', 'Asha Rao') })).toHaveAttribute('href', 'tel:+919876543210');
+    // The chat opens with a line about the delivery typed in, ready to send.
+    expect(within(asha).getByRole('link', { name: t.phoneWhatsApp('98765 43210', 'Asha Rao') })).toHaveAttribute(
+      'href',
+      `https://wa.me/919876543210?text=${encodeURIComponent(dt.waMember('Asha'))}`,
+    );
+  });
+
+  it("shows the rider's mobile beside their name", async () => {
+    open = [{ ...bag('b', 'Dev Menon'), rider: { uid: 'ravi', name: 'Ravi', phone: '+919900011122' } }];
+    serve();
+    show('/ops/deliveries?tab=RETURNING');
+    const dev = await card('Dev Menon');
+    expect(within(dev).getByRole('link', { name: t.phoneCall('99000 11122', 'Ravi') })).toHaveAttribute('href', 'tel:+919900011122');
+    expect(within(dev).getByRole('link', { name: t.phoneWhatsApp('99000 11122', 'Ravi') })).toBeInTheDocument();
+  });
+
   it('reads the open visits only, and the closed ones when their tab is opened', async () => {
     const user = userEvent.setup();
     open = [visit('a', 'Asha Rao', { kind: 'PICKUP' })];

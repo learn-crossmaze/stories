@@ -208,6 +208,31 @@ describe('Members page', () => {
   });
 });
 
+describe('mobile numbers', () => {
+  it('lists each mobile to call or WhatsApp, and a dash where there is none', async () => {
+    (world.members as Member[])[0].phone = '+919876543210';
+    open();
+    const row = (await screen.findByRole('link', { name: 'Priya Sharma' })).closest('tr')!;
+    expect(within(row).getByRole('link', { name: t.phoneCall('98765 43210', 'Priya Sharma') })).toHaveAttribute('href', 'tel:+919876543210');
+    expect(within(row).getByRole('link', { name: t.phoneWhatsApp('98765 43210', 'Priya Sharma') })).toHaveAttribute('href', 'https://wa.me/919876543210');
+    const other = screen.getByRole('link', { name: 'Anil Sharma' }).closest('tr')!;
+    expect(within(other).getAllByRole('cell')[2]).toHaveTextContent('—');
+  });
+
+  it("calls or WhatsApps a member from their page, the chat opened with a greeting", async () => {
+    (world.members as Member[])[0].phone = '+919876543210';
+    const router = open(<MemberDetailPage />);
+    await screen.findByRole('link', { name: 'Priya Sharma' });
+    await router.navigate(paths.adminMember('m1'));
+    await screen.findByRole('button', { name: lt.subscribe });
+    expect(screen.getByRole('link', { name: t.phoneCall('98765 43210', 'Priya Sharma') })).toHaveAttribute('href', 'tel:+919876543210');
+    expect(screen.getByRole('link', { name: t.phoneWhatsApp('98765 43210', 'Priya Sharma') })).toHaveAttribute(
+      'href',
+      `https://wa.me/919876543210?text=${encodeURIComponent(t.waHello('Priya'))}`,
+    );
+  });
+});
+
 describe('after registering a member', () => {
   it('opens the new member on the plan chooser, once', async () => {
     const user = userEvent.setup();

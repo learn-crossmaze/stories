@@ -23,6 +23,7 @@ import {
   syncTemplates,
   templateActions,
 } from '../../data/whatsapp';
+import { confirmAsk } from '../../shared/Ask';
 import { when } from '../../shared/format';
 import { EmptyState, ErrorState, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
@@ -326,9 +327,11 @@ function TemplateDialog({ orgId, branchId, event, connected, onClose, onSaved }:
             type="button"
             className="btn btn-text danger"
             disabled={locked}
-            onClick={() => {
-              if (window.confirm(wt.removeConfirm(event.label))) void run('remove', async () => (await removeTemplate(orgId, branchId, event.key), ''), true);
-            }}
+            onClick={() =>
+              void confirmAsk({ title: wt.removeTitle(event.label), message: wt.removeConfirm, confirmLabel: wt.removeYes, danger: true }).then((yes) => {
+                if (yes) void run('remove', async () => (await removeTemplate(orgId, branchId, event.key), ''), true);
+              })
+            }
           >
             {busy === 'remove' ? t.loading : wt.remove}
           </button>

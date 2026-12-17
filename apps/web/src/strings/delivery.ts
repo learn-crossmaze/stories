@@ -57,7 +57,6 @@ export const dt = {
     pinOutside: (pin: string) => `PIN code ${pin} is outside this branch’s delivery area.`,
   },
   openMap: 'Open map',
-  call: 'Call',
   requested: (by: string) => (by === 'MEMBER' ? 'Booked by the member' : 'Booked at the branch'),
   // Dispatch
   dispatch: 'Dispatch',
@@ -130,7 +129,10 @@ export const dt = {
   recordFee: 'Record fee',
   waive: 'Waive',
   feeTitle: 'Delivery fee',
-  partner: (name: string | null, phone: string | null, vehicle: string | null) => [name, phone, vehicle].filter(Boolean).join(' · '),
+  /** The courier's driver and vehicle (the driver's phone is shown beside it, to call or WhatsApp). */
+  partner: (name: string | null, vehicle: string | null) => [name, vehicle].filter(Boolean).join(' · '),
+  /** Typed into a WhatsApp chat with the member, from the delivery board. */
+  waMember: (name: string) => `Hello ${name}, this is Stories about your home delivery.`,
   track: 'Track',
   outcome: { DELIVERED: 'Delivered', FAILED: 'Not delivered' } as Record<string, string>,
   // Member app
