@@ -1122,3 +1122,125 @@ main h1[tabindex='-1']:focus { outline: none; }
 /* A filter's label above its field (LITMUS's toolbar), not beside it. */
 .admin .field-inline:not(:has(input[type='checkbox'], input[type='radio'])) { flex-direction: column; align-items: stretch; gap: 5px; font-size: 13.2px; font-weight: 600; }
 .admin .row:has(> .field-inline) { align-items: flex-end; }
+
+/* ---------- A phone number: call it, and WhatsApp beside it (shared/PhoneLink.tsx, as in LITMUS) ---------- */
+.phone-link { --wa: #157a3c; --wa-soft: #e3f6ea; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; vertical-align: middle; }
+:root[data-scheme='dark'] .phone-link { --wa: #4fd38a; --wa-soft: #173a29; }
+@media (prefers-color-scheme: dark) { :root:not([data-scheme]) .phone-link { --wa: #4fd38a; --wa-soft: #173a29; } }
+.phone-link .phone-call { display: inline-flex; align-items: center; gap: 5px; color: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
+.phone-link .phone-call .icon, .admin .phone-link .phone-call .icon { width: 14px; height: 14px; color: var(--on-surface-muted); }
+.phone-link .phone-call:hover span, .phone-link .phone-call:focus-visible span { text-decoration: underline; }
+.phone-link .phone-wa { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 999px; background: var(--wa-soft); color: var(--wa); transition: background .15s ease, color .15s ease, transform .15s ease; }
+.phone-link .phone-wa .icon, .admin .phone-link .phone-wa .icon { width: 16px; height: 16px; }
+.phone-link .phone-wa:hover, .phone-link .phone-wa:focus-visible { background: var(--wa); color: #ffffff; transform: scale(1.06); }
+@media (prefers-reduced-motion: reduce) { .phone-link .phone-wa { transition: none; } .phone-link .phone-wa:hover, .phone-link .phone-wa:focus-visible { transform: none; } }
+
+/* ---------- The top loading bar while the console waits for the server or a page (shared/TopLoader.tsx) ---------- */
+.top-loader { position: fixed; inset: 0 0 auto; z-index: 60; height: 3px; overflow: hidden; pointer-events: none; background: color-mix(in srgb, var(--primary) 18%, transparent); }
+.top-loader-bar { position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 0 2px 2px 0; background: var(--primary); animation: top-loader-slide 1.1s ease-in-out infinite; }
+@keyframes top-loader-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+/* Reduced motion: no sliding, the bar is simply there, full width. */
+@media (prefers-reduced-motion: reduce) { .top-loader-bar { width: 100%; border-radius: 0; animation: none; } }
+
+/* ---------- A page that crashed: the menu and the top bar stay (shared/PageErrorBoundary.tsx) ---------- */
+.page-crash { margin: 24px auto; }
+.page-crash .row { justify-content: center; }
+
+/* ---------- Keep me signed in (public/SignIn.tsx) ---------- */
+.keep-signed-in { display: flex; flex-direction: column; gap: 4px; }
+.keep-signed-in .check { font-weight: 500; }
+.keep-signed-in-hint { margin: 0 0 0 28px; color: var(--on-surface-muted); font-size: 13.5px; }
+.session-ended { margin: 0; padding: 12px 14px; border-radius: var(--radius-md); background: var(--primary-container); color: var(--on-primary-container); font-size: 14px; }
+
+/* ---------- Tables as cards on phones (shared/phoneCards.ts, as in LITMUS) ----------
+   Below 640px each row of a console table is a card in the table's frame, each value named by its column; a wide
+   grid can stay a table (<TableWrap cards={false}>). The headings stay for screen readers (the labels are only for
+   the eye); a heading with a control in it (tick all) stays in view, as the only part of its row. */
+@media (max-width: 640px) {
+  .admin .phone-cards > .table, .admin .phone-cards > .table > :is(tbody, tfoot), .admin .phone-cards > .table > :is(tbody, tfoot) > tr,
+  .admin .phone-cards > .table > :is(tbody, tfoot) > tr > :is(td, th) { display: block; width: auto; }
+  .admin .phone-cards > .table > thead { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .admin .phone-cards > .table > thead:has(input, button, select) { position: static; display: block; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; }
+  .admin .phone-cards > .table > thead:has(input, button, select) > tr { display: flex; justify-content: flex-end; background: var(--l-tint); border-bottom: 1px solid var(--l-line); }
+  .admin .phone-cards > .table > thead > tr > th:has(input, button, select) { width: auto; padding: 10px 16px; border: 0; background: none; }
+  .admin .phone-cards > .table > thead > tr > th:not(:has(input, button, select)) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .admin .phone-cards > .table > :is(tbody, tfoot) > tr { padding: 12px 16px; border-bottom: 1px solid var(--l-line); }
+  .admin .phone-cards > .table > :is(tbody, tfoot) > tr:last-child { border-bottom: 0; }
+  .admin .phone-cards > .table > :is(tbody, tfoot) > tr > :is(td, th),
+  .admin .table-wrap.phone-cards > .table.compact > tbody > tr > td { padding: 3px 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; background: none; }
+  .admin .phone-cards > .table > tbody > tr:hover > td { background: none; }
+  .admin .phone-cards > .table > tbody > tr:hover { background: color-mix(in srgb, var(--primary-container) 30%, transparent); }
+  .admin .phone-cards > .table > tbody > tr.row-selected { background: var(--primary-container); }
+  /* The first value heads its card (without its column's name); each other value follows its column's name. */
+  .admin .phone-cards > .table > tbody > tr > :is(td:first-child:not(.check-col), td.check-col:first-child + td) { font-weight: 600; }
+  .admin .phone-cards > .table td[data-label]::before { content: attr(data-label) ': '; content: attr(data-label) ': ' / ''; color: var(--on-surface-muted); font-size: 12.5px; font-weight: 500; }
+  .admin .phone-cards > .table > tbody > tr > :is(td:first-child:not(.check-col), td.check-col:first-child + td)::before { content: none; }
+  .admin .phone-cards > .table > tbody > tr > :is(td:first-child:not(.check-col), td.check-col:first-child + td) :is(.muted, .small) { font-weight: 400; }
+  .admin .phone-cards > .table td.check-col { float: right; margin: 0 0 4px 12px; }
+  .admin .phone-cards > .table td.cell-actions { padding-top: 8px; text-align: left; }
+  .admin .phone-cards > .table td.cell-actions:empty { display: none; }
+}
+
+/* ---------- A new version published while the page is open (shared/NewVersionBar.tsx) ---------- */
+.update-bar-region { position: fixed; left: 50%; bottom: 18px; z-index: 40; width: min(38rem, calc(100% - 24px)); transform: translateX(-50%); pointer-events: none; }
+.update-bar { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px 12px 16px; border: 1px solid var(--outline); border-left: 4px solid var(--primary); border-radius: var(--radius-lg); background: var(--surface-raised); color: var(--on-surface); box-shadow: 0 12px 32px rgb(20 16 8 / 18%); animation: update-bar-in .2s ease-out; }
+.update-bar-icon { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 999px; background: var(--primary-container); color: var(--on-primary-container); }
+.update-bar-icon .icon { width: 18px; height: 18px; }
+.update-bar-text { flex: 1 1 14rem; display: flex; flex-direction: column; gap: 1px; margin: 0; font-size: 14px; }
+.update-bar-text span { color: var(--on-surface-muted); font-size: 13px; }
+.update-bar-actions { display: flex; gap: 6px; margin-left: auto; }
+@keyframes update-bar-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .update-bar { animation: none; } }
+
+/* ---------- Install app (shared/InstallApp.tsx) and the version, in the account menu ---------- */
+.install-app { display: flex; flex-direction: column; }
+.install-steps { margin: 2px 0 6px; padding: 8px 12px 8px 30px; border-radius: var(--radius-md); background: var(--surface-dim); color: var(--on-surface); font-size: 13.5px; line-height: 1.45; }
+.install-steps[hidden] { display: none; }
+.install-steps li + li { margin-top: 4px; }
+.account-menu .account-version { display: block; margin: 4px 0 0; padding: 8px 12px 4px; border-top: 1px solid var(--l-line); color: var(--on-surface-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.account-menu a.account-version { min-height: 0; border-radius: 0; font-weight: 500; font-size: 12.5px; color: var(--on-surface-muted); }
+.account-menu a.account-version:hover { background: none; color: var(--on-surface); text-decoration: underline; }
+
+/* ---------- Master control → Versions (admin/control/Versions.tsx) ---------- */
+.version-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 14px 24px; margin: 0; }
+.version-facts div { min-width: 0; }
+.version-facts dt { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--on-surface-muted); }
+.version-facts dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.release-day { margin-bottom: 16px; }
+.release-day > h3 { margin: 0 0 6px; font-size: 18px; }
+.release { padding: 12px 0; border-top: 1px solid var(--l-line, var(--outline)); }
+.release:first-of-type { border-top: 0; }
+.release h4 { margin: 0 0 6px; font-size: 16px; }
+.release-for { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 13.5px; }
+.release ul { margin: 0; padding-left: 20px; }
+.release li + li { margin-top: 4px; }
+
+/* ---------- The file viewer (shared/FileViewer.tsx) ---------- */
+.dialog-wide { width: min(1120px, 100%); }
+.file-viewer { display: flex; flex-direction: column; gap: 12px; }
+.fv-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.fv-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fv-end { margin-left: auto; }
+.fv-zoom { min-width: 64px; font-variant-numeric: tabular-nums; }
+.fv-stage { position: relative; display: grid; height: min(68vh, 760px); min-height: 240px; overflow: auto; background: var(--surface-dim); border: 1px solid var(--outline); border-radius: var(--radius-md); }
+.fv-stage:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.fv-stage iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.fv-stage > .empty-state { place-self: center; }
+.fv-message { place-self: center; display: grid; justify-items: center; gap: 12px; margin: 0; padding: 24px; text-align: center; }
+.fv-image { display: grid; place-items: center; min-width: 100%; min-height: 100%; padding: 12px; box-sizing: border-box; width: max-content; }
+.fv-image-frame { position: relative; display: grid; place-items: center; }
+.fv-image img { display: block; max-width: 100%; max-height: calc(min(68vh, 760px) - 26px); background: #fff; box-shadow: 0 2px 10px rgb(20 16 8 / 16%); }
+.fv-keys { margin: 0; }
+@media (max-width: 600px) { .fv-stage { height: 62vh; } .fv-end { margin-left: 0; } }
+
+/* ---------- Export a list as Excel or CSV (admin/components/ExportMenu.tsx) ---------- */
+.export { position: relative; display: inline-flex; flex-direction: column; align-items: flex-end; }
+.export-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; min-width: 200px; display: flex; flex-direction: column; padding: 6px; background: var(--surface-raised); border: 1px solid var(--l-line, var(--outline)); border-radius: var(--l-radius-md, var(--radius-md)); box-shadow: 0 12px 32px rgb(20 16 8 / 14%); }
+.export-menu button { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--l-radius-sm, 6px); background: none; color: var(--on-surface); font: 500 14.5px var(--font-text); text-align: left; cursor: pointer; }
+.export-menu button:hover, .export-menu button:focus-visible { background: var(--l-hover, var(--primary-container)); }
+.export-menu .icon { width: 18px; height: 18px; color: var(--on-surface-muted); }
+.export-note { margin: 6px 0 0; max-width: 36rem; font-size: 13.5px; color: var(--on-surface-muted); text-align: right; }
+.export-note.form-error { color: var(--danger); }
+.list-actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.export-menu[hidden] { display: none; }
+.export-note:empty { margin: 0; }

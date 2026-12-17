@@ -4,10 +4,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { command } from '../../data/api';
 import { monthIST } from '../../shared/dates';
 import { previousMonth } from '../../data/attendance';
-import { type Component, downloadPayslip, getInputs, type MonthInputs, monthName, type Payslip, type Salary } from '../../data/payroll';
+import { type Component, downloadPayslip, fetchPayslip, getInputs, type MonthInputs, monthName, type Payslip, type Salary } from '../../data/payroll';
+import { type ViewItem, viewFiles } from '../../shared/fileView';
 import { rupees } from '../../shared/format';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
+import { ft } from '../../strings/files';
 import { ht } from '../../strings/hr';
 import { Dialog, DialogActions, FormError, TextField, useAction, useBusyReport, useSubmit } from '../components/Dialog';
 import { Badge, makeStatusBadge, SkeletonRows } from '../../shared/ui';
@@ -212,19 +214,48 @@ function InputsForm({
   );
 }
 
-/** A PDF download button with its own error message. */
-export function PayslipButton({ orgId, slip, label }: { orgId: string; slip: Pick<Payslip, 'employeeId' | 'employeeName' | 'month'>; label?: string }) {
-  const { busy, error, run } = useAction();
+type SlipRef = Pick<Payslip, 'employeeId' | 'employeeName' | 'month'>;
+const slipKey = (s: SlipRef) => `payslip:${s.employeeId}:${s.month}`;
+
+/** Payslips as files for the viewer, each fetched when it is first shown (every opening is recorded). */
+export const payslipFiles = (orgId: string, slips: SlipRef[]): ViewItem[] =>
+  slips.map((s) => ({ key: slipKey(s), name: ft.payslipName(s.employeeName, monthName(s.month)), load: () => fetchPayslip(orgId, s.employeeId, s.month) }));
+
+/**
+ * View (in the file viewer; with `slips`, Previous and Next step through them) and Download (the PDF saved as it is),
+ * with their own error message.
+ */
+export function PayslipButton({ orgId, slip, slips }: { orgId: string; slip: SlipRef; slips?: SlipRef[] }) {
+  const view = useAction();
+  const save = useAction();
+  const list = slips?.some((s) => slipKey(s) === slipKey(slip)) ? slips : [slip];
+  const error = view.error ?? save.error;
+  const what = [slip.employeeName, monthName(slip.month)] as const;
   return (
     <>
       <button
         type="button"
         className="btn btn-text"
-        disabled={busy}
-        aria-label={ht.downloadPayslipFor(slip.employeeName, monthName(slip.month))}
-        onClick={() => run(() => downloadPayslip(orgId, slip.employeeId, slip.month))}
+        disabled={view.busy}
+        aria-label={ft.viewPayslipFor(...what)}
+        onClick={() => {
+          save.setError(null);
+          void view.run(() => viewFiles(payslipFiles(orgId, list), list.findIndex((s) => slipKey(s) === slipKey(slip))));
+        }}
       >
-        {busy ? t.saving : (label ?? ht.downloadPayslip)}
+        {ft.viewPayslip}
+      </button>
+      <button
+        type="button"
+        className="btn btn-text"
+        disabled={save.busy}
+        aria-label={ft.downloadPayslipFor(...what)}
+        onClick={() => {
+          view.setError(null);
+          void save.run(() => downloadPayslip(orgId, slip.employeeId, slip.month));
+        }}
+      >
+        {save.busy ? t.saving : ft.downloadPayslip}
       </button>
       {error && (
         <span className="field-error" role="alert">
@@ -250,7 +281,9 @@ export function PayslipList({ orgId, slips }: { orgId: string; slips: Payslip[] 
             </span>
             {!s.published && <Badge tone="info"> {ht.draftSlip}</Badge>}
           </span>
-          <PayslipButton orgId={orgId} slip={s} />
+          <span className="row">
+            <PayslipButton orgId={orgId} slip={s} slips={slips} />
+          </span>
         </li>
       ))}
     </ul>

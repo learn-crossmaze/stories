@@ -1,10 +1,13 @@
 import { Suspense, useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
 
 import { useAuth } from '../auth/AuthContext';
 import { isStaff, staffHome } from '../auth/claims';
 import { env } from '../config/env';
 import { paths } from '../paths';
+import { AskHost } from '../shared/Ask';
+import { InstallApp } from '../shared/InstallApp';
+import { PageErrorBoundary } from '../shared/PageErrorBoundary';
 import { Icon, type IconName, SkeletonRows } from '../shared/ui';
 import { useRouteFocus } from '../shared/useRouteFocus';
 import { useWarmBackend } from '../shared/useWarmBackend';
@@ -61,6 +64,7 @@ function ThemeSwitch() {
  */
 export function MemberShell() {
   const { claims, repo } = useAuth();
+  const { pathname } = useLocation();
   useRouteFocus(MAIN_ID, t.memberAreaAccount);
   useWarmBackend();
   const signOut = () => {
@@ -92,6 +96,7 @@ export function MemberShell() {
                 <Icon name="console" /> {t.staffConsole}
               </a>
             )}
+            <InstallApp className="m-btn m-btn-text m-install" />
             <button type="button" className="m-btn m-btn-text" onClick={signOut}>
               {t.signOut}
             </button>
@@ -111,9 +116,12 @@ export function MemberShell() {
       </header>
       <main className="m-main m-wrap" id={MAIN_ID} tabIndex={-1}>
         <MemberDataProvider>
-          <Suspense fallback={<SkeletonRows />}>
-            <Outlet />
-          </Suspense>
+          {/* A page that crashes shows a message in its place; the header, the tabs and the footer stay. */}
+          <PageErrorBoundary where="member" resetKey={pathname}>
+            <Suspense fallback={<SkeletonRows />}>
+              <Outlet />
+            </Suspense>
+          </PageErrorBoundary>
         </MemberDataProvider>
       </main>
       <footer className="m-footer">
@@ -142,6 +150,7 @@ export function MemberShell() {
           <ThemeSwitch />
         </div>
       </footer>
+      <AskHost resetKey={pathname} />
     </div>
   );
 }

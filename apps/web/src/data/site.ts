@@ -1,7 +1,9 @@
 // The console's Website section (functions/src/site/admin.ts): drafts, publishing, previews and pictures.
 import { call, command } from './api';
+import { type FetchedFile, fileFromBase64, saveFile } from './files';
 import { env } from '../config/env';
 import { shrinkToJpeg } from '../shared/image';
+import { type Cell, saveSheet } from '../shared/xlsx';
 
 export type Kind = 'settings' | 'sections' | 'greetings' | 'branch' | 'post' | 'promotion' | 'job' | 'testimonial';
 export type ListKind = 'branch' | 'post' | 'promotion' | 'job' | 'testimonial';
@@ -346,17 +348,16 @@ export const getSubmission = (id: string) => call<Submission>('site-submission',
 export const markHandled = (id: string, handled: boolean, note?: string) =>
   changing(command('site-markHandled', { id, handled, ...(note === undefined ? {} : { note }) }));
 export const deleteSubmission = (id: string) => changing(command('site-deleteSubmission', { id }));
-/** Downloads an applicant's CV (it is never public). */
-export async function downloadResume(id: string) {
+/** An applicant's CV, to show in the page or save (it is never public). */
+export async function fetchResume(id: string): Promise<FetchedFile> {
   const f = await call<{ name: string; type: string; data: string }>('site-resume', { id });
-  const bytes = Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0));
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([bytes], { type: f.type }));
-  a.download = f.name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return fileFromBase64(f.data, f.type, f.name);
+}
+/** Downloads an applicant's CV. */
+export async function downloadResume(id: string) {
+  const file = await fetchResume(id);
+  saveFile(file);
+  setTimeout(() => URL.revokeObjectURL(file.url), 60_000);
 }
 
 export interface CallTap {
@@ -393,17 +394,6 @@ export interface WebsitePerson {
 export const listWebsiteAdmins = () => call<{ people: WebsitePerson[] }>('site-admins', {}).then((r) => r.people);
 
 /** Rows as a CSV file the person saves (Excel opens it). */
-export function downloadCsv(name: string, header: string[], rows: (string | number | null | undefined)[][]) {
-  const cell = (v: string | number | null | undefined) => {
-    const s = String(v ?? '');
-    return /[",\n]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s;
-  };
-  const csv = [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: 'text/csv' }));
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+export function downloadCsv(name: string, header: string[], rows: Cell[][]) {
+  saveSheet('csv', name.replace(/\.csv$/i, ''), { name, rows: [header, ...rows] });
 }

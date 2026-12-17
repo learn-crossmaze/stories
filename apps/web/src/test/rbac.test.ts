@@ -55,7 +55,7 @@ describe('navigation', () => {
   });
 
   it('shows each role only what it may use, in one menu', () => {
-    expect(labels(claims({}, true))).toHaveLength(54);
+    expect(labels(claims({}, true))).toHaveLength(55);
     expect(menu(emp)).toEqual(['Dashboard', MY]);
     expect(menu(lib)).toEqual([
       'Dashboard',

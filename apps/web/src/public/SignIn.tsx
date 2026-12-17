@@ -1,20 +1,27 @@
-import { cloneElement, type FormEvent, type InputHTMLAttributes, type ReactElement, useId, useState } from 'react';
+import { cloneElement, type FormEvent, type InputHTMLAttributes, type ReactElement, useEffect, useId, useState } from 'react';
 
 import { useLocation } from 'react-router';
 
 import { useAuth } from '../auth/AuthContext';
 import { AuthFailure } from '../auth/models';
 import type { AuthRepository } from '../auth/repository';
+import { clearSessionEnded, forgetKeep, rememberKeep, SESSION_LIMITS, sessionEnded } from '../auth/session';
 import { env } from '../config/env';
 import { authErrorMessage, t } from '../strings';
+import { reportError } from '../shared/reportError';
 import { Icon } from '../shared/ui';
+
+const keptLimit = t.nDays(SESSION_LIMITS.keptDays);
+const notKeptLimit = t.nHours(SESSION_LIMITS.notKeptHours);
 
 const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 type Errors = Partial<Record<'name' | 'email' | 'password', string>>;
 
 /**
- * `staff` (the staff app) offers staff single sign-on with Zoho Mail; the member area (website /account) doesn't,
+ * `staff` (the staff app) offers staff single sign-on with Zoho Mail and "Keep me signed in" (untick on a shared
+ * counter computer: the sign-in ends with the browser, and after 12 hours at most; auth/session.ts); it also says
+ * when the last session ended because it had lasted its longest. The member area (website /account) has neither,
  * and instead links back to the website.
  */
 export function SignInPage({ staff = true, websiteUrl }: { staff?: boolean; websiteUrl?: string } = {}) {
@@ -29,6 +36,13 @@ export function SignInPage({ staff = true, websiteUrl }: { staff?: boolean; webs
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [keep, setKeep] = useState(true);
+  const keepHintId = useId();
+  // Signed out because the session had lasted its longest: said once, here, then forgotten.
+  const [ended] = useState(() => (staff ? sessionEnded() : null));
+  useEffect(() => {
+    if (ended) clearSessionEnded();
+  }, [ended]);
 
   async function run(action: (r: AuthRepository) => Promise<boolean | void>): Promise<boolean> {
     setSubmitting(true);
@@ -50,6 +64,25 @@ export function SignInPage({ staff = true, websiteUrl }: { staff?: boolean; webs
     }
   }
 
+  /**
+   * A sign-in (not a password reset). Staff: "Keep me signed in" is applied first, without waiting for it, so a
+   * sign-in window still opens straight from the click (Firebase applies it before the sign-in it precedes). When no
+   * sign-in comes of it, the choice is forgotten, so it can't be taken for a later one.
+   */
+  function signIn(action: (r: AuthRepository) => Promise<boolean | void>) {
+    return run(async (r) => {
+      if (!staff) return action(r);
+      rememberKeep(keep);
+      r.keepSignedIn(keep).catch((e: unknown) => reportError(e, 'auth', { keep }));
+      try {
+        return await action(r);
+      } catch (e) {
+        if ((await r.signedInAt().catch(() => null)) === null) forgetKeep(keep);
+        throw e;
+      }
+    });
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     const errors: Errors = {};
@@ -58,7 +91,7 @@ export function SignInPage({ staff = true, websiteUrl }: { staff?: boolean; webs
     if (password.length < 8) errors.password = t.validationPassword;
     setFieldErrors(errors);
     if (Object.keys(errors).length) return;
-    await run((r) => (creating ? r.createAccount(name, email, password) : r.signInWithEmail(email, password)));
+    await signIn((r) => (creating ? r.createAccount(name, email, password) : r.signInWithEmail(email, password)));
   }
 
   async function resetPassword() {
@@ -93,6 +126,11 @@ export function SignInPage({ staff = true, websiteUrl }: { staff?: boolean; webs
         <p className="wordmark">{t.appTitle}</p>
         <h1>{creating ? t.createAccountTitle : t.signInTitle}</h1>
         <p className="muted">{creating ? t.createAccountSubtitle : t.signInSubtitle}</p>
+        {ended && (
+          <p className="session-ended" role="status">
+            {t.sessionEnded(ended === 'kept' ? keptLimit : notKeptLimit)}
+          </p>
+        )}
 
         {creating && (
           <Field label={t.fullNameLabel} error={fieldErrors.name}>
@@ -110,6 +148,18 @@ export function SignInPage({ staff = true, websiteUrl }: { staff?: boolean; webs
             autoComplete={creating ? 'new-password' : 'current-password'}
           />
         </Field>
+
+        {staff && (
+          <div className="keep-signed-in">
+            <label className="check">
+              <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} aria-describedby={keepHintId} />
+              {t.keepSignedIn}
+            </label>
+            <p id={keepHintId} className="keep-signed-in-hint">
+              {t.keepSignedInHint(keptLimit, notKeptLimit)}
+            </p>
+          </div>
+        )}
 
         {!creating && (
           <button type="button" className="btn btn-text align-end" disabled={submitting} onClick={resetPassword}>
@@ -136,12 +186,12 @@ export function SignInPage({ staff = true, websiteUrl }: { staff?: boolean; webs
           type="button"
           className="btn btn-outlined"
           disabled={submitting}
-          onClick={() => run((r) => r.signInWithGoogle())}
+          onClick={() => signIn((r) => r.signInWithGoogle())}
         >
           {t.continueWithGoogle}
         </button>
         {staff && env.zohoSignIn && !creating && (
-          <button type="button" className="btn btn-outlined" disabled={submitting} onClick={() => run((r) => r.signInWithZoho())}>
+          <button type="button" className="btn btn-outlined" disabled={submitting} onClick={() => signIn((r) => r.signInWithZoho())}>
             {t.continueWithZoho}
           </button>
         )}

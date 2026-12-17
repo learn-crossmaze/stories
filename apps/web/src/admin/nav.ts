@@ -134,7 +134,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminAudit, label: t.navAudit, icon: 'history', requires: 'audit.view' },
     ],
   },
-  // Master control (as in LITMUS): what each role allows, the organization's rules, and every other setting.
+  // Master control (as in LITMUS): what each role allows, the organization's rules, every other setting, and (Super
+  // Admins) the versions.
   {
     id: 'settings',
     label: ct.group,
@@ -151,6 +152,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminSettingsWhatsApp, label: wt.nav, icon: 'chat', requires: 'messaging.manage' },
       { to: paths.adminSettingsDelivery, label: dt.navSettings, icon: 'parcel', requires: 'delivery.configure' },
       { to: paths.adminWebsiteConnections, label: st.navConnections, icon: 'tune', requires: 'website.manage' },
+      // Which build runs here and what changed in each release (admin/changelog.ts).
+      { to: paths.adminVersions, label: ct.navVersions, icon: 'versions', requires: 'superAdmin' },
     ],
   },
   // Every staff member's own job: their profile, attendance, leave, payslips and documents.

@@ -14,12 +14,15 @@ import { initFirebase } from './config/firebase';
 import { setServices } from './data/services';
 import { memberRoutes } from './memberRoutes';
 import { applyAppearance, loadAppearance } from './shared/appearance';
+import { listenForInstall } from './shared/InstallApp';
 import { installGlobalErrorReporting, reportError } from './shared/reportError';
 import { installChunkReload } from './shared/staleChunks';
 
 // The member area: members' pages only, served by the website at /account (vite.member.config.ts, docs/SITE.md).
 installGlobalErrorReporting();
 installChunkReload();
+// "Install app" in the header (shared/InstallApp.tsx): the browser offers it once, right after loading.
+listenForInstall();
 applyAppearance(loadAppearance());
 window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', () => applyAppearance(loadAppearance()));
 

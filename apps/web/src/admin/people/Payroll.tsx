@@ -19,6 +19,46 @@ import { ConfirmWithReason, Dialog, DialogActions, FormError, useAction, useSubm
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 import { InputsDialog, PayslipButton, RunBadge } from './payrollKit';
+import type { Cell, Sheet } from '../../shared/xlsx';
+import { ft } from '../../strings/files';
+import { ExportMenu } from '../components/ExportMenu';
+import { exportName } from '../exports';
+
+const sum = (xs: { amount: number }[]) => xs.reduce((n, x) => n + x.amount, 0);
+
+/**
+ * A run's salary register: a row per payslip (days, each earning by its component, the deductions, net pay and the
+ * cost to the employer, in rupees) and a total row. Bank details are not in it: the console holds only the last four
+ * digits of an account, and the full number is shown one person at a time, each viewing recorded.
+ */
+export function salaryRegister(month: string, where: string, slips: Payslip[]): Sheet {
+  // Each earning component a column, in the order they first appear.
+  const components = new Map<string, string>();
+  for (const s of slips) for (const e of s.earnings) if (!components.has(e.code)) components.set(e.code, e.name);
+  const names = [...components.values()];
+  const heads = [...components].map(([code, name]) => (names.filter((n) => n === name).length > 1 ? `${name} (${code})` : name));
+  const amounts = (s: Payslip) => [
+    ...[...components.keys()].map((code) => s.earnings.filter((e) => e.code === code).reduce((n, e) => n + e.amount, 0)),
+    sum(s.otherEarnings),
+    s.gross,
+    s.pfEmployee,
+    s.esiEmployee,
+    s.pt,
+    s.tds,
+    sum(s.otherDeductions),
+    s.deductions,
+    s.net,
+    s.employerCost,
+  ];
+  const lines = slips.map((s) => ({ s, money: amounts(s) }));
+  const totals = lines.reduce<number[]>((t, l) => l.money.map((v, i) => (t[i] ?? 0) + v), []);
+  const rows: Cell[][] = [
+    [ft.employeeCode, ft.name, ft.branch, ft.month, ft.payableDays, ft.daysInMonth, ...heads, ft.otherEarnings, ft.gross, ft.pfEmployee, ft.esiEmployee, ft.pt, ft.tds, ft.otherDeductions, ft.deductions, ft.net, ft.employerCost, ft.note],
+    ...lines.map(({ s, money }) => [s.employeeCode, s.employeeName, where, month, s.days.payable, s.days.inMonth, ...money, s.missingSalary ? ft.noSalary : s.problems.join('; ')]),
+    ['', ft.total, where, month, '', '', ...totals, ''],
+  ];
+  return { name: `${ht.navPayroll} ${month}`, rows, boldRows: [1, rows.length] };
+}
 
 export function PayrollPage() {
   const { claims, user } = useAuth();
@@ -58,6 +98,8 @@ export function PayrollPage() {
   const editable = status === 'NONE' || status === 'DRAFT';
   const whereLabel = choices.find((c) => c.value === where)?.label ?? '';
   const stale = !!run && (run.stale || inputsSavedOver === data.data);
+  // The payslips the viewer steps through (none is made for someone without a salary).
+  const viewable = slips.data?.filter((x) => !x.missingSalary);
   const reloadAll = () => {
     data.reload();
     slips.reload();
@@ -185,57 +227,72 @@ export function PayrollPage() {
             <ErrorState message={slips.error} onRetry={slips.reload} />
           ) : (
             !!slips.data?.length && (
-              <TableWrap>
-                <table className="table compact">
-                  <thead>
-                    <tr>
-                      <th scope="col">{ht.colName}</th>
-                      <th scope="col" className="num">
-                        {ht.colPayable}
-                      </th>
-                      <th scope="col" className="num">
-                        {ht.colGross}
-                      </th>
-                      <th scope="col" className="num">
-                        {ht.colDeductions}
-                      </th>
-                      <th scope="col" className="num">
-                        {ht.colNet}
-                      </th>
-                      <th scope="col">
-                        <span className="sr-only">Actions</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {slips.data.map((s) => (
-                      <tr key={s.id}>
-                        <td>
-                          <Link to={paths.adminEmployee(s.employeeId)}>{s.employeeName}</Link>
-                          {s.missingSalary && <Badge tone="danger"> {ht.noSalary}</Badge>}
-                          {s.tds > 0 && <div className="muted small">TDS {rupees(s.tds)}</div>}
-                        </td>
-                        <td className="num">
-                          {s.days.payable}/{s.days.inMonth}
-                        </td>
-                        <td className="num">{rupees(s.gross)}</td>
-                        <td className="num">{rupees(s.deductions)}</td>
-                        <td className="num">
-                          <strong>{rupees(s.net)}</strong>
-                        </td>
-                        <td className="cell-actions">
-                          {canRun && editable && s.employeeUid !== user?.uid && (
-                            <button type="button" className="btn btn-text" onClick={() => setInputsFor(s)} aria-label={`${ht.inputs} ${s.employeeName}`}>
-                              {ht.inputs}
-                            </button>
-                          )}
-                          {!s.missingSalary && <PayslipButton orgId={org.id} slip={s} />}
-                        </td>
+              <>
+                {/* Only those who see every payslip get them, and so the register. */}
+                <div className="toolbar">
+                  <div className="list-actions">
+                    <ExportMenu
+                      what={ht.registerOf(monthName(month), whereLabel)}
+                      build={() => {
+                        const list = slips.data ?? [];
+                        // "Saved 3 rows": the payslips, not the total row under them.
+                        return { baseName: exportName('salary-register', month, whereLabel), sheet: salaryRegister(month, whereLabel, list), count: list.length };
+                      }}
+                    />
+                  </div>
+                </div>
+                <TableWrap>
+                  <table className="table compact">
+                    <thead>
+                      <tr>
+                        <th scope="col">{ht.colName}</th>
+                        <th scope="col" className="num">
+                          {ht.colPayable}
+                        </th>
+                        <th scope="col" className="num">
+                          {ht.colGross}
+                        </th>
+                        <th scope="col" className="num">
+                          {ht.colDeductions}
+                        </th>
+                        <th scope="col" className="num">
+                          {ht.colNet}
+                        </th>
+                        <th scope="col">
+                          <span className="sr-only">Actions</span>
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </TableWrap>
+                    </thead>
+                    <tbody>
+                      {slips.data.map((s) => (
+                        <tr key={s.id}>
+                          <td>
+                            <Link to={paths.adminEmployee(s.employeeId)}>{s.employeeName}</Link>
+                            {s.missingSalary && <Badge tone="danger"> {ht.noSalary}</Badge>}
+                            {s.tds > 0 && <div className="muted small">TDS {rupees(s.tds)}</div>}
+                          </td>
+                          <td className="num">
+                            {s.days.payable}/{s.days.inMonth}
+                          </td>
+                          <td className="num">{rupees(s.gross)}</td>
+                          <td className="num">{rupees(s.deductions)}</td>
+                          <td className="num">
+                            <strong>{rupees(s.net)}</strong>
+                          </td>
+                          <td className="cell-actions">
+                            {canRun && editable && s.employeeUid !== user?.uid && (
+                              <button type="button" className="btn btn-text" onClick={() => setInputsFor(s)} aria-label={`${ht.inputs} ${s.employeeName}`}>
+                                {ht.inputs}
+                              </button>
+                            )}
+                            {!s.missingSalary && <PayslipButton orgId={org.id} slip={s} slips={viewable} />}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableWrap>
+              </>
             )
           )}
         </>

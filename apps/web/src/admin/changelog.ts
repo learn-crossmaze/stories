@@ -1,0 +1,154 @@
+import type { Role } from '../generated/rbac';
+
+/**
+ * What changed in Stories, release by release, newest first: Master control → Versions (Super Admins) lists them.
+ *
+ * Every change people will notice adds an entry under the day it is released: a short title, who it affects (staff
+ * roles from generated/rbac.ts, `ALL_STAFF` for everyone in the console, `MEMBERS` for the member area on the
+ * website) and plain-language lines for them. Internal-only work (build, tests, CI, dependencies) is left out. A test
+ * checks the dates, the order and the roles named.
+ */
+export type Audience = Role | 'ALL_STAFF' | 'MEMBERS';
+
+export interface Release {
+  /** YYYY-MM-DD, the day it was published. */
+  date: string;
+  title: string;
+  /** Who notices it. */
+  for: Audience[];
+  /** What changed, in plain words for the people it affects. */
+  lines: string[];
+}
+
+const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
+
+export const RELEASES: Release[] = [
+  {
+    date: '2026-12-17',
+    title: 'Install the console, tables on phones, new versions',
+    for: ['ALL_STAFF'],
+    lines: [
+      'The staff console can be installed as an app: open your account menu (your name, top right) and choose Install app. On an iPhone or iPad, Safari shows the steps: Share, then Add to Home Screen.',
+      'Without a connection, the console says so on a page of its own and tries again by itself.',
+      'On a phone, lists show each row as a card, with every value named, instead of a table that scrolls sideways.',
+      'When Stories is updated while you have it open, a bar says “A new version is ready”. Reload when it suits you; nothing reloads by itself while you work.',
+      'Your account menu shows which version of Stories you are using.',
+    ],
+  },
+  {
+    date: '2026-12-17',
+    title: 'Versions page',
+    for: ['SUPER_ADMIN'],
+    lines: ['Master control → Versions shows which version this console runs, when it was built, and every release with who it affects.'],
+  },
+  {
+    date: '2026-12-17',
+    title: 'Install your account',
+    for: ['MEMBERS'],
+    lines: ['Members can install their account as an app from the Install app button at the top of their account pages (on an iPhone: Share, then Add to Home Screen).'],
+  },
+  {
+    date: '2026-12-17',
+    title: 'Phone numbers you can tap',
+    for: [...COUNTER, 'DELIVERY_PERSON', 'HR_ADMIN', 'WEBSITE_EDITOR'],
+    lines: [
+      'Phone numbers call when tapped, and mobile numbers have a WhatsApp button beside them: on members, employees, branches, deliveries and website enquiries.',
+    ],
+  },
+  {
+    date: '2026-12-17',
+    title: 'Clearer waiting, questions and problems',
+    for: ['ALL_STAFF'],
+    lines: [
+      'A thin bar along the top shows while the console waits for the server or for a page to open.',
+      'Questions such as “Delete this?” open in the console’s own window instead of the browser’s pop-up, and work with the keyboard.',
+      'If a page runs into a problem, it says so and offers Try again and Reload; the menu and the top bar keep working.',
+    ],
+  },
+  {
+    date: '2026-12-17',
+    title: 'Keep me signed in',
+    for: ['ALL_STAFF'],
+    lines: [
+      'The staff sign-in has “Keep me signed in”, ticked by default: you stay signed in on that device for up to 30 days.',
+      'Untick it on a shared counter computer: you are signed out when the browser closes, or 12 hours after signing in. The sign-in page says why you were signed out.',
+      'Signing in or out in one tab now counts for every tab of the console.',
+    ],
+  },
+  {
+    date: '2026-12-13',
+    title: 'A new look for the staff console',
+    for: ['ALL_STAFF'],
+    lines: [
+      'One menu down the left with groups that open and close (remembered on each device), and a button to hide it on a computer. On a phone the menu opens from the button at the top, with how many things wait for you.',
+      'The top bar shows the organization and branch you are working in, with Find, Refresh, the notification bell and your account.',
+      'The Dashboard greets you with what is waiting, quick actions for your work, the day’s figures and “Your day”.',
+      'Windows, tables, tabs and notices are easier to read, in your own colours, text size and dark mode (Appearance).',
+      'A window can’t be closed by accident while it is saving.',
+    ],
+  },
+  {
+    date: '2026-12-13',
+    title: 'At the counter',
+    for: COUNTER,
+    lines: [
+      'Lists show the records of every branch you work at, not only the first ten.',
+      'The circulation desk shows every book held for a member, however long it has waited.',
+      'Quick Return takes back a book issued at another branch and says where it was issued.',
+      'Switching between desk modes keeps the books already scanned.',
+      'Issuing, exchanging, reservations and home deliveries happen at the member’s home branch; returns are taken at any branch.',
+      'A banner says when the computer has no connection, and a lookup then says “no connection” instead of “not found”.',
+      'Members keeps its search and filters when you go back to it. Inventory inspection shows 50 copies at a time, with Load more.',
+    ],
+  },
+  {
+    date: '2026-12-13',
+    title: 'Payments',
+    for: [...COUNTER, 'FINANCE_ADMIN'],
+    lines: [
+      'Recording a payment at the counter, or a payment made online, cancels the member’s other open payment links and QR codes, so nobody pays twice.',
+      'Correcting a member’s email is recorded in the audit log with the old and the new address.',
+    ],
+  },
+  {
+    date: '2026-12-13',
+    title: 'Staff access and WhatsApp',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN'],
+    lines: [
+      'Taking someone’s access away signs them out of the console within the hour.',
+      'Saving a WhatsApp connection needs the app secret; the form says where to find it.',
+    ],
+  },
+  {
+    date: '2026-12-13',
+    title: 'Website',
+    for: ['WEBSITE_EDITOR', 'SUPER_ADMIN'],
+    lines: [
+      'A blog post or branch page with its own picture shows that picture when shared, instead of the site’s usual one.',
+      'The Plans and Branches pages show their content straight away instead of “Loading…”.',
+    ],
+  },
+  {
+    date: '2026-12-13',
+    title: 'The member area',
+    for: ['MEMBERS'],
+    lines: [
+      'Paying online opens the payment page from a link that phones don’t block, and the account checks for the payment when the member comes back.',
+      'Explore, Home and My books show how many reservations a member has of their plan’s limit, and why reserving isn’t possible when it isn’t. Members reserve at their home branch.',
+      'Cancelling a reservation or a delivery asks first.',
+      'The account can be added to a phone’s home screen, and the library card shows even without a connection.',
+      'Booking a home delivery can use the phone’s location. On phones, the account pages have a tab bar at the bottom.',
+    ],
+  },
+];
+
+/** The releases by day, newest day first, each day's entries in the order they are listed. */
+export function releasesByDay(releases: Release[] = RELEASES): { date: string; releases: Release[] }[] {
+  const days: { date: string; releases: Release[] }[] = [];
+  for (const r of releases) {
+    const day = days.find((d) => d.date === r.date);
+    if (day) day.releases.push(r);
+    else days.push({ date: r.date, releases: [r] });
+  }
+  return days.sort((a, b) => b.date.localeCompare(a.date));
+}

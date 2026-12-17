@@ -5,7 +5,8 @@ import { Link } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope } from '../../auth/claims';
 import { errorText } from '../../data/api';
-import { documentQueue, type EmployeeDocument, listDocumentTypes, openDocument } from '../../data/hrDocuments';
+import { documentQueue, type EmployeeDocument, listDocumentTypes } from '../../data/hrDocuments';
+import { viewFiles } from '../../shared/fileView';
 import { paths } from '../../paths';
 import { day } from '../../shared/format';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
@@ -14,7 +15,7 @@ import { ht } from '../../strings/hr';
 import { FormError } from '../components/Dialog';
 import { TabPanel, Tabs } from '../components/kit';
 import { useWorkspace } from '../Workspace';
-import { DocumentBadge, documentKey, DocumentReviewDialog, ExpiryNote, useDocumentReview } from './EmployeeDocuments';
+import { DocumentBadge, documentFiles, documentKey, DocumentReviewDialog, ExpiryNote, useDocumentReview } from './EmployeeDocuments';
 
 type Queue = 'pending' | 'expiring' | 'expired';
 
@@ -52,7 +53,8 @@ export function DocumentsPage() {
   const open = async (d: EmployeeDocument) => {
     setOpenError(null);
     try {
-      await openDocument(org.id, d.employeeId, d.id);
+      // In the viewer, with Previous and Next through the documents on this tab.
+      await viewFiles(documentFiles(org.id, rows), rows.indexOf(d));
     } catch (e) {
       setOpenError(errorText(e));
     }

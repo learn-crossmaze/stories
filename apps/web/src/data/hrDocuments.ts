@@ -2,7 +2,7 @@
 import { collection, collectionGroup, getCountFromServer, getDocs, limit, orderBy, query, type QueryConstraint, where } from 'firebase/firestore';
 
 import { ApiError, command } from './api';
-import { fetchFile, openFile, toBase64 } from './files';
+import { fetchFile, toBase64 } from './files';
 import { addDays, todayIST } from '../shared/dates';
 import { shrinkToJpeg } from '../shared/image';
 import { ht } from '../strings/hr';
@@ -189,9 +189,6 @@ export async function uploadDocument(input: { orgId: string; employeeId: string;
   const { file, ...rest } = input;
   return command<{ documentId: string; status: DocumentStatus }>('documents-upload', { ...rest, ...(await preparedOnce(file)) });
 }
-
-/** Fetches a document (the server records the opening) and shows it in a new tab. */
-export const openDocument = (orgId: string, employeeId: string, documentId: string) => openFile('documents-open', { orgId, employeeId, documentId });
 
 /** Fetches a document to show inside the page. Each call is recorded as one opening, so call it once per document shown. */
 export const fetchDocument = (orgId: string, employeeId: string, documentId: string) => fetchFile('documents-open', { orgId, employeeId, documentId });

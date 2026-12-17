@@ -8,6 +8,8 @@ import { memberSubscriptions } from '../../data/billing';
 import { label, toDate } from '../../data/common';
 import { getMember, wardsOf } from '../../data/members';
 import type { Permission } from '../../generated/rbac';
+import { firstName } from '../../shared/format';
+import { PhoneLink } from '../../shared/PhoneLink';
 import { useAsync } from '../../shared/useAsync';
 import { paths } from '../../paths';
 import { t } from '../../strings';
@@ -77,7 +79,8 @@ export function MemberDetailPage() {
         <div>
           <h1>{m.fullName}</h1>
           <p className="muted">
-            <span className="mono">{m.code}</span> · {label(m.audience)} · {m.phone ?? '—'} · {branchName(m.homeBranchId)}
+            <span className="mono">{m.code}</span> · {label(m.audience)} · <PhoneLink number={m.phone} name={m.fullName} message={t.waHello(firstName(m.fullName))} empty="—" /> ·{' '}
+            {branchName(m.homeBranchId)}
           </p>
           {m.aadhaarLast4 && (
             <p className="muted">

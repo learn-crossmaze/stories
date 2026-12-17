@@ -6,6 +6,7 @@ import { can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { AGE_GROUPS, label } from '../../data/common';
 import { indexMemberList, listMembers, type Member, memberCounts, type MemberFilters, RENEWAL_DUE_DAYS, type RenewalFilter, renewalState, searchMembers } from '../../data/members';
+import { PhoneLink } from '../../shared/PhoneLink';
 import { useAsync } from '../../shared/useAsync';
 import { useDebounced } from '../../shared/useDebounced';
 import { usePagedQuery } from '../../shared/usePagedQuery';
@@ -19,6 +20,10 @@ import { NeedBranch } from '../components/kit';
 import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
 import { aadhaarError, aadhaarHint, cleanAadhaar } from '../../shared/aadhaar';
+import type { Sheet } from '../../shared/xlsx';
+import { ft } from '../../strings/files';
+import { ExportMenu } from '../components/ExportMenu';
+import { collectPages, dateOf, exportName } from '../exports';
 
 const age = (dob: string) => {
   const d = new Date(dob);
@@ -144,6 +149,29 @@ const MEMBER_STATUSES = ['ACTIVE', 'SUSPENDED', 'CLOSED'] as const;
 const listIndexed = new Set<string>();
 const RENEWAL_TONE: Record<Exclude<RenewalFilter, ''>, Tone> = { ACTIVE: 'ok', DUE: 'warn', EXPIRED: 'danger', NONE: 'muted' };
 
+/** The members a list shows, as a sheet: the columns of the list, the code and the guardian apart. */
+export function memberSheet(rows: Member[]): Sheet {
+  const state: Record<Exclude<RenewalFilter, ''>, string> = { ACTIVE: lt.subActive, DUE: lt.subDue(RENEWAL_DUE_DAYS), EXPIRED: lt.subExpired, NONE: lt.subNone };
+  return {
+    name: lt.membersTitle,
+    rows: [
+      [ft.memberCode, ft.name, ft.ageGroup, ft.guardian, ft.mobile, ft.plan, ft.renewsOn, ft.subscription, ft.booksOut, ft.status],
+      ...rows.map((m) => [
+        m.code,
+        m.fullName,
+        label(m.audience),
+        m.guardian?.name ?? '',
+        m.phone ?? '',
+        m.planName ?? '',
+        dateOf(m.renewalDueAt),
+        state[renewalState(m)],
+        m.activeLoanCount,
+        label(m.status),
+      ]),
+    ],
+  };
+}
+
 /** Plan and renewal date, with how soon it is (text, never colour alone). */
 function RenewalCell({ m }: { m: Member }) {
   const state = renewalState(m);
@@ -163,7 +191,7 @@ function RenewalCell({ m }: { m: Member }) {
 function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string }) {
   const { claims } = useAuth();
   const navigate = useNavigate();
-  const { branch } = useWorkspace();
+  const { branch, branchName } = useWorkspace();
   // The search and the filters are kept in the address (?q=&status=&audience=&renewal=), so Back from a member
   // finds the list as it was left; the dashboard links here with ?renewal=DUE (etc.).
   const [params, setParams] = useSearchParams();
@@ -222,21 +250,24 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
 
   const counts = useAsync(() => memberCounts(orgId, branchId), [orgId, branchId, attempt]);
 
+  // Search matches name, code or mobile; the filters then narrow those matches.
+  const searchMatches = async () =>
+    (await searchMembers(orgId, branchId, debounced)).filter(
+      (m) =>
+        (!filters.status || m.status === filters.status) &&
+        (!filters.audience || m.audience === filters.audience) &&
+        (!filters.renewal || renewalState(m) === filters.renewal || (filters.renewal === 'ACTIVE' && renewalState(m) === 'DUE')),
+    );
   const list = usePagedQuery<Member>(
-    async (after) => {
-      if (!searching) return listMembers(orgId, branchId, filters, after);
-      // Search matches name, code or mobile; the filters then narrow those matches.
-      const found = (await searchMembers(orgId, branchId, debounced)).filter(
-        (m) =>
-          (!filters.status || m.status === filters.status) &&
-          (!filters.audience || m.audience === filters.audience) &&
-          (!filters.renewal || renewalState(m) === filters.renewal || (filters.renewal === 'ACTIVE' && renewalState(m) === 'DUE')),
-      );
-      return { items: found };
-    },
+    async (after) => (searching ? { items: await searchMatches() } : listMembers(orgId, branchId, filters, after)),
     [orgId, branchId, debounced, filters, attempt],
   );
   const rows = list.items;
+  // The file holds every member the search and filters match, not only the pages loaded so far.
+  const exportMembers = async () => {
+    const { items, capped } = searching ? { items: await searchMatches(), capped: false } : await collectPages<Member>((after, size) => listMembers(orgId, branchId, filters, after, size));
+    return { baseName: exportName('members', branchName(branchId)), sheet: memberSheet(items), capped };
+  };
 
   // Enter (a scanned member card ends with one) opens the member straight away: the one whose code was typed
   // in full, or the only match. The filters are not applied, so a scanned card always opens its member.
@@ -337,6 +368,11 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
             {lt.clearFilters}
           </button>
         )}
+        {rows.length > 0 && (
+          <div className="list-actions">
+            <ExportMenu what={lt.membersTitle} build={exportMembers} />
+          </div>
+        )}
       </div>
       {list.error && rows.length === 0 ? (
         <ErrorState message={list.error} onRetry={() => setAttempt((n) => n + 1)} />
@@ -370,7 +406,9 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
                       </div>
                     </td>
                     <td className="mono">{m.code}</td>
-                    <td className="nowrap">{m.phone ?? '—'}</td>
+                    <td className="nowrap">
+                      <PhoneLink number={m.phone} name={m.fullName} empty="—" />
+                    </td>
                     <td>{m.planName ?? '—'}</td>
                     <td>
                       <RenewalCell m={m} />

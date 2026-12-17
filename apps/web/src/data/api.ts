@@ -1,6 +1,7 @@
 import { FirebaseError } from 'firebase/app';
 import { type Functions, httpsCallable } from 'firebase/functions';
 
+import { justAsked, waitingFor } from '../shared/loadingBar';
 import { t } from '../strings';
 import { services } from './services';
 
@@ -243,8 +244,18 @@ export function afterCommand(listener: (action: string) => void): void {
  *   10 minutes, so pressing the button again replays the same request (the
  *   server returns its stored result) instead of doing the change twice.
  * Pass `requestId` to manage it yourself (e.g. one per dialog).
+ * The top loading bar shows while it runs, retries included (shared/loadingBar.ts).
  */
 export async function command<R = unknown>(name: string, data: Record<string, unknown>, requestId?: string): Promise<R> {
+  const done = waitingFor();
+  try {
+    return await runCommand<R>(name, data, requestId);
+  } finally {
+    done();
+  }
+}
+
+async function runCommand<R>(name: string, data: Record<string, unknown>, requestId?: string): Promise<R> {
   const key = requestId ? null : keyOf(name, data);
   const prior = key ? unsettled.get(key) : undefined;
   const id = requestId ?? (prior && Date.now() - prior.at < REMEMBER_MS ? prior.requestId : crypto.randomUUID());
@@ -271,11 +282,18 @@ export async function command<R = unknown>(name: string, data: Record<string, un
   }
 }
 
-/** Calls an action once (reads, and jobs that are safe to repeat); failures arrive as ApiError. */
+/**
+ * Calls an action once (reads, and jobs that are safe to repeat); failures arrive as ApiError. The top loading bar
+ * shows while a read the person is waiting for runs (asked for just now, or following on from a save, a page's code
+ * or another read: `justAsked`), not while a page refreshes itself in the background.
+ */
 export async function call<R = unknown>(action: string, data: Record<string, unknown>): Promise<R> {
+  const done = justAsked() ? waitingFor() : null;
   try {
     return await callAction<R>(services().fns, action, data);
   } catch (e) {
     throw toApiError(e);
+  } finally {
+    done?.();
   }
 }

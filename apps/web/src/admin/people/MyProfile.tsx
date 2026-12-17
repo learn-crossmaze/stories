@@ -123,7 +123,9 @@ export function MyProfilePage() {
               <span className="hub-value">
                 {monthName(s.latest.month)} · {rupees(s.latest.net)}
               </span>
-              <PayslipButton orgId={org.id} slip={s.latest} />
+              <span className="row">
+                <PayslipButton orgId={org.id} slip={s.latest} />
+              </span>
             </>
           ) : (
             <span className="muted">{s ? ht.noPayslipYet : '…'}</span>

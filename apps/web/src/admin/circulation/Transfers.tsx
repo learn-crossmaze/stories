@@ -6,6 +6,7 @@ import { ApiError, command, errorText } from '../../data/api';
 import { listTransfers, type Transfer, TRANSFER_MAX, type TransferReceipt } from '../../data/circulation';
 import { CONDITIONS, type Condition, label } from '../../data/common';
 import { type Copy, findCopy, listLocations } from '../../data/inventory';
+import { confirmAsk } from '../../shared/Ask';
 import { useAsync } from '../../shared/useAsync';
 import { day } from '../../shared/format';
 import { oneOf, remember } from '../../shared/remember';
@@ -18,6 +19,10 @@ import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
 
 const TransferStatusBadge = makeStatusBadge<Transfer['status']>({ DRAFT: 'muted', IN_TRANSIT: 'info', RECEIVED: 'ok', CANCELLED: 'muted' }, label);
+
+/** Asked before what was scanned in a transfer dialog is thrown away (in the app's own dialog, starting on "keep"). */
+const discardScanned = () =>
+  confirmAsk({ title: lt.transferDiscardTitle, message: lt.transferDiscard, confirmLabel: lt.transferDiscardYes, cancelLabel: lt.transferKeepScanning, danger: true });
 
 /**
  * A scanner types into whatever has the keyboard and ends with Enter. In these dialogs only the scan field may take
@@ -168,8 +173,8 @@ export function NewTransferDialog({ orgId, fromBranchId, onClose, onSaved }: { o
   });
 
   // Escape, a click outside and Cancel all ask before a scanned list is thrown away.
-  const close = () => {
-    if (list.current.length && !confirm(lt.transferDiscard)) return;
+  const close = async () => {
+    if (list.current.length && !(await discardScanned())) return;
     onClose();
   };
 
@@ -190,7 +195,7 @@ export function NewTransferDialog({ orgId, fromBranchId, onClose, onSaved }: { o
   // Every row must be a copy that can go, so what is sent is what is in the box.
   const ready = !!to && sendable > 0 && sendable === rows.length;
   return (
-    <Dialog title={lt.newTransfer} onClose={close} busy={busy}>
+    <Dialog title={lt.newTransfer} onClose={() => void close()} busy={busy}>
       <form onSubmit={submit} noValidate {...guard.form}>
         {targets.length === 1 ? (
           <p>
@@ -246,7 +251,7 @@ export function NewTransferDialog({ orgId, fromBranchId, onClose, onSaved }: { o
         <FormError error={error} />
         {/* Three buttons, so not DialogActions. Dispatch stays the form's own button: Enter in the note sends and closes. */}
         <div className="dialog-actions">
-          <button type="button" className="btn btn-text" onClick={close} disabled={busy}>
+          <button type="button" className="btn btn-text" onClick={() => void close()} disabled={busy}>
             {t.cancel}
           </button>
           <button
@@ -334,12 +339,12 @@ export function ReceiveDialog({
     setScanMsg(null);
     set(hit.copyId, { arrived: true });
   };
-  const close = () => {
-    if (arrived.length && !confirm(lt.transferDiscard)) return;
+  const close = async () => {
+    if (arrived.length && !(await discardScanned())) return;
     onClose();
   };
   return (
-    <Dialog title={lt.arrivalTitle(pending.length)} onClose={close} busy={busy}>
+    <Dialog title={lt.arrivalTitle(pending.length)} onClose={() => void close()} busy={busy}>
       <form onSubmit={submit} noValidate {...guard.form}>
         <ScanInput label={lt.arrivalScan} onScan={scan} busy={busy} autoFocus focusSignal={guard.focusSignal} />
         {scanMsg && <Notice tone="warn">{scanMsg}</Notice>}
@@ -393,7 +398,7 @@ export function ReceiveDialog({
           />
         )}
         <FormError error={error} />
-        <DialogActions busy={busy} disabled={!arrived.length} submitLabel={lt.arrivalSubmit(arrived.length)} onCancel={close} />
+        <DialogActions busy={busy} disabled={!arrived.length} submitLabel={lt.arrivalSubmit(arrived.length)} onCancel={() => void close()} />
       </form>
     </Dialog>
   );

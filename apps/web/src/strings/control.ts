@@ -67,6 +67,20 @@ export const ct = {
   rulesSaved: 'Library rules saved.',
   otherSettings: 'More settings in Master control',
 
+  // Master control → Versions (Super Admins): this build and every release, newest first (admin/changelog.ts).
+  navVersions: 'Versions',
+  versionsTitle: 'Versions',
+  versionsIntro: 'Which version this console runs, and what changed in each release, newest first, with who it affects.',
+  thisBuild: 'This console runs',
+  buildVersion: 'Version',
+  buildCommit: 'Commit',
+  buildBuiltAt: 'Built',
+  buildSite: 'Address',
+  buildUnknown: 'Not recorded (a development build)',
+  releasesHeading: 'Releases',
+  releaseFor: 'For',
+  audience: { ALL_STAFF: 'Everyone on staff', MEMBERS: 'Members' } as Record<string, string>,
+
   // What waits under Master control (the menu counts and the Dashboard's list): only what is missing or broken.
   todoHolidays: (year: string) => `Enter the holidays for ${year}`,
   todoLeaveTypes: 'Add a leave type: none is active, so nobody can apply for leave',

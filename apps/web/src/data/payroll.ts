@@ -2,7 +2,7 @@
 import { collection, doc, getDoc, getDocs, limit, query, type QueryConstraint, where } from 'firebase/firestore';
 
 import { call, command } from './api';
-import { downloadFile } from './files';
+import { downloadFile, fetchFile } from './files';
 import { db, scoped, toDate } from './common';
 
 export interface Component {
@@ -162,6 +162,8 @@ export const submitRun = (orgId: string, month: string, branchId: string | null)
 
 /** Downloads a payslip PDF (opening someone else's is audited). */
 export const downloadPayslip = (orgId: string, employeeId: string, month: string) => downloadFile('payslips-download', { orgId, employeeId, month });
+/** A payslip PDF to show in the page (one fetch is one opening, audited as a download is). */
+export const fetchPayslip = (orgId: string, employeeId: string, month: string) => fetchFile('payslips-download', { orgId, employeeId, month });
 
 /** 'September 2026'. */
 export const monthName = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });

@@ -1,7 +1,10 @@
 import { FirebaseError } from 'firebase/app';
 import {
   type Auth,
+  browserLocalPersistence,
+  browserSessionPersistence,
   createUserWithEmailAndPassword,
+  indexedDBLocalPersistence,
   GoogleAuthProvider,
   linkWithCredential,
   type OAuthCredential,
@@ -9,6 +12,7 @@ import {
   onIdTokenChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
+  setPersistence,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -39,6 +43,13 @@ export interface AuthRepository {
    */
   signInWithZoho(): Promise<void>;
   sendPasswordReset(email: string): Promise<void>;
+  /**
+   * Whether the next sign-in is kept on this device (true, the default) or forgotten when the browser closes (false,
+   * for a shared computer). Call it just before signing in: Firebase applies it before the sign-in it precedes.
+   */
+  keepSignedIn(keep: boolean): Promise<void>;
+  /** When the current session's sign-in happened (ms), from the ID token; null when signed out. */
+  signedInAt(): Promise<number | null>;
   signOut(): Promise<void>;
   /** Current role claims; `forceRefresh` fetches a new ID token (after a role change). */
   getClaims(forceRefresh?: boolean): Promise<StoriesClaims>;
@@ -84,6 +95,14 @@ function zohoProvider() {
   provider.addScope('profile');
   return provider;
 }
+
+/**
+ * Where a kept sign-in is stored: where getAuth() starts every tab, IndexedDB (localStorage only in a browser
+ * without it, where getAuth() falls back to it too). It must be the same store: each tab watches the one it started
+ * on, so a sign-in kept anywhere else is moved back by the next tab that opens and signs out the first, and a
+ * sign-out then clears one store and leaves the other tabs signed in.
+ */
+const keptPersistence = () => (typeof indexedDB === 'undefined' ? browserLocalPersistence : indexedDBLocalPersistence);
 
 export function firebaseAuthRepository(auth: Auth, db: Firestore, fns: Functions): AuthRepository {
   /** A Zoho sign-in refused because the email already has an account, waiting to be linked. */
@@ -142,6 +161,13 @@ export function firebaseAuthRepository(auth: Auth, db: Firestore, fns: Functions
         }
       }),
     sendPasswordReset: (email) => guard(() => sendPasswordResetEmail(auth, email.trim())),
+    keepSignedIn: (keep) => setPersistence(auth, keep ? keptPersistence() : browserSessionPersistence),
+    signedInAt: async () => {
+      if (!auth.currentUser) return null;
+      // auth_time: the moment of signing in, unchanged when the token is refreshed.
+      const at = Date.parse((await auth.currentUser.getIdTokenResult()).authTime);
+      return Number.isNaN(at) ? null : at;
+    },
     signOut: () => signOut(auth),
     getClaims: async (forceRefresh = false) =>
       auth.currentUser ? parseClaims((await auth.currentUser.getIdTokenResult(forceRefresh)).claims) : NO_CLAIMS,

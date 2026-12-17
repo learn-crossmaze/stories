@@ -8,11 +8,19 @@ import { Icon } from './ui';
 // Dialogs and the hooks behind their buttons, shared by the staff console and the member app.
 
 /**
+ * The dialogs open now, the newest last. Only the newest one answers Escape and keeps Tab inside it: a question
+ * asked over a dialog (shared/Ask.tsx) must not also close, or ask again from, the dialog underneath.
+ */
+const openDialogs: object[] = [];
+const isNewest = (dialog: object) => openDialogs[openDialogs.length - 1] === dialog;
+
+/**
  * Accessible modal (laid out as LITMUS's): a header with the title (and an optional `subtitle`) and a round close
  * button, a body that scrolls, and the form's DialogActions held at the foot. Labelled, Escape closes, focus moves
  * in, stays in (Tab wraps) and returns on close.
  * Focus starts on the first control of the body, or on the one marked `data-autofocus` (a scan field, say).
- * Forms get room for two columns; `narrow` suits a short confirmation or a single field.
+ * With dialogs on top of one another, Escape and Tab belong to the newest.
+ * Forms get room for two columns; `narrow` suits a short confirmation or a single field, `wide` a file or a picture.
  * While `busy` (a save under way) neither Escape, the close button nor a click outside closes it: what was sent
  * would carry on with nobody to see how it ended. Its own buttons are the caller's to hold back (DialogActions does).
  */
@@ -22,6 +30,7 @@ export function Dialog({
   onClose,
   children,
   narrow,
+  wide,
   busy,
 }: {
   title: string;
@@ -30,6 +39,7 @@ export function Dialog({
   onClose: () => void;
   children: ReactNode;
   narrow?: boolean;
+  wide?: boolean;
   busy?: boolean;
 }) {
   const titleId = useId();
@@ -54,7 +64,10 @@ export function Dialog({
     const first = (el: HTMLElement | null | undefined) =>
       el?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)') ?? el?.querySelector<HTMLElement>('input, select, textarea, button');
     (first(body) ?? first(box))?.focus();
+    const self = {};
+    openDialogs.push(self);
     const onKey = (e: KeyboardEvent) => {
+      if (!isNewest(self)) return;
       if (e.key === 'Escape' && !saving.current) close.current();
       // Keep Tab inside the dialog while it is open.
       if (e.key !== 'Tab' || !ref.current) return;
@@ -75,12 +88,13 @@ export function Dialog({
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
+      openDialogs.splice(openDialogs.indexOf(self), 1);
       back?.focus();
     };
   }, [previous]);
   return (
     <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className={narrow ? 'dialog dialog-narrow' : 'dialog'} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={busy || undefined} ref={ref}>
+      <div className={narrow ? 'dialog dialog-narrow' : wide ? 'dialog dialog-wide' : 'dialog'} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={busy || undefined} ref={ref}>
         <div className="dialog-head">
           <div className="dialog-titles">
             <h2 id={titleId}>{title}</h2>

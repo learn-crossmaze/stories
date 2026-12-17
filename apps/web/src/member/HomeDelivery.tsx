@@ -6,6 +6,7 @@ import type { Membership } from '../data/me';
 import { paths } from '../paths';
 import { DeliveryRequestForm } from '../shared/DeliveryRequestForm';
 import { day, money } from '../shared/format';
+import { PhoneLink } from '../shared/PhoneLink';
 import { Badge } from '../shared/ui';
 import { dt } from '../strings/delivery';
 import { mt } from '../strings/member';
@@ -35,12 +36,16 @@ function Current({ m, d }: { m: Membership; d: Delivery }) {
           {d.rider.phone && (
             <>
               {' · '}
-              <a href={`tel:${d.rider.phone}`}>{d.rider.phone.replace(/^\+91/, '')}</a>
+              <PhoneLink number={d.rider.phone} name={d.rider.name} />
             </>
           )}
         </p>
       )}
-      {d.status === 'OUT' && d.provider?.partner?.name && <p className="small">{dt.partner(d.provider.partner.name, d.provider.partner.phone, d.provider.partner.vehicleNumber)}</p>}
+      {d.status === 'OUT' && d.provider?.partner?.name && (
+        <p className="small">
+          {dt.partner(d.provider.partner.name, d.provider.partner.vehicleNumber)} <PhoneLink number={d.provider.partner.phone} name={d.provider.partner.name} />
+        </p>
+      )}
       {track && (
         <p>
           <a href={track} target="_blank" rel="noreferrer">

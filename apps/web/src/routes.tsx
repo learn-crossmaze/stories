@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { useAuth } from './auth/AuthContext';
 import { isStaff, staffHome } from './auth/claims';
+import { useSessionLimit } from './auth/session';
 import { env } from './config/env';
 import { SetupPage } from './public/Setup';
 import { SignInPage } from './public/SignIn';
@@ -45,9 +46,13 @@ function AuthGate() {
   return target ? <Navigate to={target} replace /> : <Outlet />;
 }
 
-/** Only staff reach the console; everyone else goes to the member area. The server enforces the real boundary. */
+/**
+ * Only staff reach the console; everyone else goes to the member area. The server enforces the real boundary.
+ * A console session lasts at most as long as auth/session.ts allows (kept signed in or not), then signs out.
+ */
 function StaffGate() {
   const { claims } = useAuth();
+  useSessionLimit();
   if (!isStaff(claims)) return <ToMemberArea path="/" />;
   return (
     <Suspense fallback={<p className="loading">{t.loading}</p>}>

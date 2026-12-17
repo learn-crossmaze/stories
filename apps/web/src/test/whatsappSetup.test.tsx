@@ -92,6 +92,11 @@ async function answer(data: Sent): Promise<unknown> {
       for (const [k, status] of Object.entries(statuses)) world.saved[k] = { ...world.saved[k], enabled: world.saved[k]?.enabled ?? false, status, metaId: `tpl_${k}` };
       return { statuses, found: Object.keys(world.atMeta).length, missing: [] };
     }
+    case 'whatsapp-removeTemplate': {
+      const removed = !!world.saved[data.event!];
+      delete world.saved[data.event!];
+      return { removed };
+    }
     case 'whatsapp-submitTemplate': {
       world.together = Math.max(world.together, ++world.running);
       if (world.hold) await new Promise<void>((go) => world.hold!.push(go));
@@ -115,12 +120,18 @@ vi.mock('../admin/Workspace', () => ({
 
 const { submitAllTemplates, templateActions, templatesNeedingAction } = await import('../data/whatsapp');
 const { WhatsAppPage } = await import('../admin/organization/WhatsApp');
+const { AskHost } = await import('../shared/Ask');
 
 const sent = (action: string) => world.calls.filter((c) => c.action === action);
 const add = (...keys: string[]) => keys.forEach((k) => (world.saved[k] = { status: 'NOT_SUBMITTED', enabled: false }));
 
 async function open() {
-  render(<WhatsAppPage />);
+  render(
+    <>
+      <WhatsAppPage />
+      <AskHost />
+    </>,
+  );
   await screen.findByRole('heading', { name: wt.messages });
   return userEvent.setup();
 }
@@ -265,6 +276,40 @@ describe('the WhatsApp page', () => {
     for (const name of [wt.saveAndSubmit, t.save, wt.remove]) expect(button(name)).toBeEnabled();
     expect(sent('whatsapp-submitTemplate')).toHaveLength(2);
     expect(sent('whatsapp-removeTemplate')).toHaveLength(0);
+  });
+
+  it('asks before removing a notification: Cancel and Escape keep it, Remove removes it once', async () => {
+    add('member_welcome');
+    const browserBox = vi.spyOn(window, 'confirm');
+    const user = await open();
+    await user.click(screen.getByRole('button', { name: `${wt.edit}: Welcome` }));
+    const notification = await screen.findByRole('dialog', { name: wt.editTitle('Welcome') });
+    const askToRemove = async () => {
+      await user.click(within(notification).getByRole('button', { name: wt.remove }));
+      return screen.getByRole('dialog', { name: wt.removeTitle('Welcome') });
+    };
+    const asked = () => screen.queryByRole('dialog', { name: wt.removeTitle('Welcome') });
+
+    let question = await askToRemove();
+    expect(question).toHaveTextContent(wt.removeConfirm);
+    // A risky question: it starts on Cancel, so Enter alone removes nothing.
+    expect(within(question).getByRole('button', { name: t.cancel })).toHaveFocus();
+    await user.click(within(question).getByRole('button', { name: t.cancel }));
+    expect(asked()).toBeNull();
+
+    await askToRemove();
+    await user.keyboard('{Escape}');
+    expect(asked()).toBeNull();
+    // Escape answered the question on top only: the notification stays open.
+    expect(screen.getByRole('dialog', { name: wt.editTitle('Welcome') })).toBeInTheDocument();
+    expect(sent('whatsapp-removeTemplate')).toHaveLength(0);
+
+    question = await askToRemove();
+    await user.click(within(question).getByRole('button', { name: wt.removeYes }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(sent('whatsapp-removeTemplate')).toEqual([expect.objectContaining({ event: 'member_welcome' })]);
+    expect(world.saved.member_welcome).toBeUndefined();
+    expect(browserBox).not.toHaveBeenCalled();
   });
 
   it('sends a notification again with "Submit all to Meta" once it was reworded, whatever Meta said of the old wording', async () => {

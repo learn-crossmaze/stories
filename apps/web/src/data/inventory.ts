@@ -47,11 +47,12 @@ export interface Location {
 
 export const COPY_PAGE = 50;
 
-export function listCopies(orgId: string, branchId: string, status: CopyStatus | '', after?: DocumentSnapshot) {
+/** The copies at a branch by code, COPY_PAGE at a time (`size`: an export reads more). */
+export function listCopies(orgId: string, branchId: string, status: CopyStatus | '', after?: DocumentSnapshot, size = COPY_PAGE) {
   const c: QueryConstraint[] = [where('currentBranchId', '==', branchId)];
   if (status) c.push(where('status', '==', status));
   c.push(orderBy('code'));
-  return page<Copy>(`orgs/${orgId}/copies`, c, COPY_PAGE, after);
+  return page<Copy>(`orgs/${orgId}/copies`, c, size, after);
 }
 
 export async function copiesOfBook(orgId: string, branchId: string, bookId: string): Promise<Copy[]> {

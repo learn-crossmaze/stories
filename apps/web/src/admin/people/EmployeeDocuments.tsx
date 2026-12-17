@@ -13,15 +13,16 @@ import {
   fetchDocument,
   listDocumentTypes,
   MAX_DOCUMENT_BYTES,
-  openDocument,
   uploadDocument,
 } from '../../data/hrDocuments';
 import { ApiError, command, errorText } from '../../data/api';
 import type { FetchedFile } from '../../data/files';
+import { type ViewItem, viewFiles } from '../../shared/fileView';
 import { day } from '../../shared/format';
 import { ErrorState, Icon, makeStatusBadge, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
+import { ft } from '../../strings/files';
 import { ht } from '../../strings/hr';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
@@ -142,6 +143,10 @@ export function useDocumentReview(orgId: string, onDone: (d: EmployeeDocument) =
 
 /** A document across the organization (ids are only unique within an employee's file). */
 export const documentKey = (d: Pick<EmployeeDocument, 'employeeId' | 'id'>) => `${d.employeeId}/${d.id}`;
+
+/** Documents as files for the viewer, each fetched when it is first shown (the server records every opening). */
+export const documentFiles = (orgId: string, docs: EmployeeDocument[]): ViewItem[] =>
+  docs.map((d) => ({ key: documentKey(d), name: ft.documentName(d.typeName, d.employeeName), load: () => fetchDocument(orgId, d.employeeId, d.id) }));
 
 /**
  * Reviews pending documents one after another: the file beside its details, then Verify, Reject (with a reason)
@@ -468,10 +473,11 @@ export function EmployeeDocumentsPanel({
   const required = active.filter((x) => x.required);
   // Never one's own upload: someone else verifies those (the server refuses it too).
   const reviewable = canVerify ? docs.filter((d) => d.status === 'PENDING' && d.uploadedBy !== user?.uid) : [];
+  // In the viewer, with Previous and Next through the documents listed.
   const open = async (d: EmployeeDocument) => {
     setOpenError(null);
     try {
-      await openDocument(orgId, employee.id, d.id);
+      await viewFiles(documentFiles(orgId, shown), shown.indexOf(d));
     } catch (e) {
       setOpenError(errorText(e));
     }

@@ -58,6 +58,17 @@ vi.mock('../data/circulation', async (importOriginal) => ({
 }));
 
 const { NewTransferDialog, ReceiveDialog, TransfersPage } = await import('../admin/circulation/Transfers');
+const { AskHost } = await import('../shared/Ask');
+
+/** The question asked before a scanned list is thrown away (in the app's own dialog), if it is open. */
+const discardQuestion = () => screen.queryByRole('dialog', { name: lt.transferDiscardTitle });
+/** Answers it: keep scanning (false) or close and clear (true). */
+async function answerDiscard(user: ReturnType<typeof userEvent.setup>, yes: boolean) {
+  const question = await screen.findByRole('dialog', { name: lt.transferDiscardTitle });
+  expect(question).toHaveTextContent(lt.transferDiscard);
+  await user.click(within(question).getByRole('button', { name: yes ? lt.transferDiscardYes : lt.transferKeepScanning }));
+  await waitFor(() => expect(discardQuestion()).toBeNull());
+}
 
 const copy = (n: number, extra: Partial<Copy> = {}) =>
   ({ id: `cp${n}`, code: `COPY-${n}`, barcode: `COPY-${n}`, bookTitle: `Book ${n}`, status: 'AVAILABLE', condition: 'NEW', ...extra }) as Copy;
@@ -247,29 +258,47 @@ describe('New transfer', () => {
     expect(screen.getByText(lt.transferFull(50))).toBeInTheDocument();
   });
 
-  it('asks before throwing a scanned list away', async () => {
+  it('asks in its own dialog before throwing a scanned list away', async () => {
     const user = userEvent.setup();
-    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    render(<Sender />);
+    const browserBox = vi.spyOn(window, 'confirm');
+    render(
+      <>
+        <Sender />
+        <AskHost />
+      </>,
+    );
     await user.type(scanBox(), 'COPY-1{Enter}');
     await found('COPY-1');
+    // Escape, a click outside and Cancel all ask; "Keep scanning" keeps the list and the keyboard in the scan field.
     await user.keyboard('{Escape}');
+    const question = await screen.findByRole('dialog', { name: lt.transferDiscardTitle });
+    // Throwing away is the risky answer: focus starts on keeping the list.
+    expect(within(question).getByRole('button', { name: lt.transferKeepScanning })).toHaveFocus();
+    // Escape in the question answers it alone: the transfer dialog underneath stays open and does not ask again.
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(discardQuestion()).toBeNull());
+    expect(screen.getByRole('dialog', { name: lt.newTransfer })).toBeInTheDocument();
+    await waitFor(() => expect(scanBox()).toHaveFocus());
     await user.pointer({ keys: '[MouseLeft]', target: document.querySelector('.dialog-backdrop')! });
+    await answerDiscard(user, false);
     await user.click(screen.getByRole('button', { name: t.cancel }));
-    expect(ask).toHaveBeenCalledTimes(3);
-    expect(ask).toHaveBeenCalledWith(lt.transferDiscard);
+    await answerDiscard(user, false);
     expect(rows()).toHaveLength(1);
-    ask.mockReturnValue(true);
     await user.keyboard('{Escape}');
+    await answerDiscard(user, true);
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(browserBox).not.toHaveBeenCalled();
   });
 
   it('closes without asking when nothing was scanned', async () => {
     const user = userEvent.setup();
-    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    render(<Sender />);
+    render(
+      <>
+        <Sender />
+        <AskHost />
+      </>,
+    );
     await user.keyboard('{Escape}');
-    expect(ask).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -521,12 +550,16 @@ describe('Receive a transfer', () => {
 
   it('sends no shelf when none is picked, and asks before closing over ticked lines', async () => {
     const user = userEvent.setup();
-    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const onClose = vi.fn();
-    render(<ReceiveDialog orgId="o1" transfer={transfer()} onClose={onClose} onSaved={() => undefined} />);
+    render(
+      <>
+        <ReceiveDialog orgId="o1" transfer={transfer()} onClose={onClose} onSaved={() => undefined} />
+        <AskHost />
+      </>,
+    );
     await user.click(tick('COPY-2'));
     await user.keyboard('{Escape}');
-    expect(ask).toHaveBeenCalledWith(lt.transferDiscard);
+    await answerDiscard(user, false);
     expect(onClose).not.toHaveBeenCalled();
     respond = () => receipt;
     await user.click(screen.getByRole('button', { name: lt.arrivalSubmit(1) }));

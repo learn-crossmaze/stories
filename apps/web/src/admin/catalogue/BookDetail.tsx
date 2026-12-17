@@ -21,6 +21,9 @@ import { ReserveDialog } from '../members/memberDialogs';
 import { BookDialog, useCanAddBooks, useCanDeleteBooks, useCanEditCatalogue } from './Catalogue';
 import { labelsLink } from '../components/labelsLink';
 import { CopyStatusBadge } from '../components/statusBadges';
+import { ExportMenu } from '../components/ExportMenu';
+import { exportName } from '../exports';
+import { copySheet } from '../inventory/Inventory';
 
 function AcquireDialog({ orgId, branchId, book, onClose, onDone }: { orgId: string; branchId: string; book: Book; onClose: () => void; onDone: (n: number) => void }) {
   const locations = useAsync(() => listLocations(orgId, branchId), [orgId, branchId]);
@@ -253,6 +256,15 @@ export function BookDetailPage() {
               {lt.copiesHere} <span className="muted">· {branch.name}</span>
             </h2>
             <div className="row">
+              {!!copies.data?.length && (
+                <ExportMenu
+                  what={`${lt.copiesHere} · ${branch.name}`}
+                  build={async () => {
+                    const shelves = new Map((org ? await listLocations(org.id, branch.id) : []).map((l) => [l.id, l.code]));
+                    return { baseName: exportName('copies', branch.name, b.title), sheet: copySheet(copies.data ?? [], (id) => shelves.get(id)) };
+                  }}
+                />
+              )}
               {!!copies.data?.length && (
                 <Link className="btn btn-outlined" {...labelsLink(copies.data.map((c) => ({ id: c.id, barcode: c.barcode, title: c.bookTitle, locationId: c.locationId })))}>
                   <Icon name="print" /> {lt.printLabels}

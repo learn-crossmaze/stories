@@ -24,8 +24,31 @@ import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
 import { CopyStatusBadge } from '../components/statusBadges';
 import { type LabelData, LABELS_IN_LINK } from '../components/labelsLink';
+import type { Sheet } from '../../shared/xlsx';
+import { ft } from '../../strings/files';
+import { ExportMenu } from '../components/ExportMenu';
+import { collectPages, exportName } from '../exports';
 
 export { CopyStatusBadge } from '../components/statusBadges';
+
+/** Copies as a sheet: code, barcode, title, status, condition, shelf (by its code) and loans so far. */
+export function copySheet(copies: Copy[], shelfCode: (locationId: string) => string | undefined): Sheet {
+  return {
+    name: lt.inventoryTitle,
+    rows: [
+      [ft.copyCode, ft.barcode, ft.title, ft.status, ft.condition, ft.shelf, ft.loans],
+      ...copies.map((c) => [
+        c.code,
+        c.barcode,
+        c.bookTitle,
+        label(c.status),
+        label(c.condition),
+        c.locationId ? (shelfCode(c.locationId) ?? '') : c.status === 'AVAILABLE' ? ft.notShelved : '',
+        c.lifetimeLoans,
+      ]),
+    ],
+  };
+}
 
 function LocationDialog({ orgId, branchId, onClose, onSaved }: { orgId: string; branchId: string; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState({ code: '', label: '', kind: 'SHELF' as 'SHELF' | 'DISPLAY' | 'DESK' | 'BACKROOM' });
@@ -49,6 +72,7 @@ function LocationDialog({ orgId, branchId, onClose, onSaved }: { orgId: string; 
 
 function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string }) {
   const { claims } = useAuth();
+  const { branchName } = useWorkspace();
   const navigate = useNavigate();
   const [status, setStatus] = useState<CopyStatus | ''>('');
   const [q, setQ] = useState('');
@@ -60,16 +84,22 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
   const [newLoc, setNewLoc] = useState(false);
   const manage = can(claims, 'copies.manage', orgId, branchId);
 
-  const list = usePagedQuery<Copy>(
-    async (after) => {
-      if (!searching) return listCopies(orgId, branchId, status, after);
-      // Title search: every matching copy at once, filtered by status here.
-      const found = await searchCopiesByTitle(orgId, branchId, title);
-      return { items: status ? found.filter((c) => c.status === status) : found };
-    },
-    [orgId, branchId, status, title],
-  );
+  // Title search: every matching copy at once, filtered by status here.
+  const titleMatches = async () => {
+    const found = await searchCopiesByTitle(orgId, branchId, title);
+    return status ? found.filter((c) => c.status === status) : found;
+  };
+  const list = usePagedQuery<Copy>(async (after) => (searching ? { items: await titleMatches() } : listCopies(orgId, branchId, status, after)), [orgId, branchId, status, title]);
   const copies = list.items;
+  // Every copy the search and the status match, not only the pages loaded so far; shelves by their codes.
+  const exportCopies = async () => {
+    const [{ items, capped }, shelves] = await Promise.all([
+      searching ? titleMatches().then((items) => ({ items, capped: false })) : collectPages<Copy>((after, size) => listCopies(orgId, branchId, status, after, size)),
+      locations.data ?? listLocations(orgId, branchId),
+    ]);
+    const codes = new Map(shelves.map((l) => [l.id, l.code]));
+    return { baseName: exportName('copies', branchName(branchId), status && label(status)), sheet: copySheet(items, (id) => codes.get(id)), capped };
+  };
 
   const locName = (id: string | null) => (id ? (locations.data?.find((l) => l.id === id)?.code ?? '—') : '—');
   const shelves = (locations.data ?? []).filter((l) => l.status === 'ACTIVE');
@@ -106,6 +136,11 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
             </option>
           ))}
         </select>
+        {copies.length > 0 && (
+          <div className="list-actions">
+            <ExportMenu what={lt.inventoryTitle} build={exportCopies} />
+          </div>
+        )}
       </div>
       {scanMsg && <Notice tone="warn">{scanMsg}</Notice>}
       {elsewhere && (

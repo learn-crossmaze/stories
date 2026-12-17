@@ -10,11 +10,21 @@ import { firebaseAuthRepository } from './auth/repository';
 import { initFirebase } from './config/firebase';
 import { setServices } from './data/services';
 import { routes } from './routes';
+import { listenForInstall } from './shared/InstallApp';
 import { installGlobalErrorReporting, reportError } from './shared/reportError';
 import { installChunkReload } from './shared/staleChunks';
 
 installGlobalErrorReporting();
 installChunkReload();
+listenForInstall();
+
+// Installable, with a page of its own when offline: the service worker is in production builds only (src/sw.js), so
+// development always runs fresh code. It never keeps library data, and pages always come from the network.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined); // Not offered (private window, old browser): the app works as before.
+  });
+}
 
 // Personal appearance; a "system" theme follows the device's light/dark switch while the app is open.
 applyAppearance(loadAppearance());

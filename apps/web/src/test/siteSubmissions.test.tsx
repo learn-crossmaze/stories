@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../data/api';
 import type { Submission } from '../data/site';
 import { paths } from '../paths';
+import { t } from '../strings';
 import { st } from '../strings/site';
 
 // The Website section's enquiries, with the server faked at the data layer: `store` is what it holds.
@@ -28,6 +29,7 @@ vi.mock('../data/site', async (importOriginal) => ({
 }));
 
 const { SubmissionsPage, SubmissionPage } = await import('../admin/website/Submissions');
+const { AskHost } = await import('../shared/Ask');
 
 const enquiry = (id: string, name: string, over: Partial<Submission> = {}): Submission => ({
   id, form: 'MEMBERSHIP', name, phone: '9876543210', email: '', message: '', city: '', readers: '', experience: '', branchId: 'b1', branchName: 'Central',
@@ -41,6 +43,7 @@ const open = (path: string = paths.adminWebsiteSubmissions) =>
         <Route path={paths.adminWebsiteSubmissions} element={<SubmissionsPage />} />
         <Route path={paths.adminWebsiteSubmission(':submissionId')} element={<SubmissionPage />} />
       </Routes>
+      <AskHost />
     </MemoryRouter>,
   );
 const rowOf = (name: string) => screen.getByRole('link', { name }).closest('tr')!;
@@ -122,6 +125,34 @@ describe('enquiries: one enquiry', () => {
     expect(await screen.findByRole('button', { name: st.markNotHandled })).toBeInTheDocument();
     expect(getSubmission).toHaveBeenCalledTimes(2);
     expect(listSubmissions).not.toHaveBeenCalled();
+  });
+
+  it('asks in its own dialog before deleting, and keeps the enquiry when told no', async () => {
+    const user = userEvent.setup();
+    const browserBox = vi.spyOn(window, 'confirm');
+    open(paths.adminWebsiteSubmission('s1'));
+    await user.click(await screen.findByRole('button', { name: st.delete }));
+    let question = screen.getByRole('dialog', { name: st.deleteSubmissionTitle });
+    expect(question).toHaveTextContent(st.deleteSubmissionConfirm);
+    await user.click(within(question).getByRole('button', { name: t.cancel }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(deleteSubmission).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: st.delete }));
+    question = screen.getByRole('dialog', { name: st.deleteSubmissionTitle });
+    await user.click(within(question).getByRole('button', { name: st.delete }));
+    await waitFor(() => expect(deleteSubmission).toHaveBeenCalledWith('s1'));
+    // Back on the list, without it.
+    expect(await screen.findByRole('link', { name: 'Ravi Kumar' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Asha Rao' })).toBeNull();
+    expect(browserBox).not.toHaveBeenCalled();
+  });
+
+  it('offers the number to call or WhatsApp, with a thank-you typed in', async () => {
+    open(paths.adminWebsiteSubmission('s1'));
+    await screen.findByRole('heading', { name: 'Asha Rao' });
+    expect(screen.getByRole('link', { name: t.phoneCall('98765 43210', 'Asha Rao') })).toHaveAttribute('href', 'tel:+919876543210');
+    expect(screen.getByRole('link', { name: t.whatsApp })).toHaveAttribute('href', `https://wa.me/919876543210?text=${encodeURIComponent(st.waReply('Asha'))}`);
   });
 
   it('says so when the enquiry is not there (or is another branch’s)', async () => {

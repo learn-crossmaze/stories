@@ -6,11 +6,12 @@ import { NoAccess, Require } from './guards';
 import { navItemFor, type Requirement } from './nav';
 import { paths } from '../paths';
 import { AppearanceSettings } from '../shared/AppearanceSettings';
+import { track } from '../shared/loadingBar';
 import { t } from '../strings';
 
-/** A page loaded on first visit (each page is its own chunk). */
+/** A page loaded on first visit (each page is its own chunk); the top loading bar shows while its code arrives. */
 const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
-  lazy(() => load().then((m) => ({ default: m[name] })));
+  lazy(() => track(load()).then((m) => ({ default: m[name] })));
 
 const AuditPage = lazyPage(() => import('./organization/Audit'), 'AuditPage');
 const BookDetailPage = lazyPage(() => import('./catalogue/BookDetail'), 'BookDetailPage');
@@ -33,6 +34,7 @@ const MyDeliveriesPage = lazyPage(() => import('./circulation/Deliveries'), 'MyD
 const DeliverySettingsPage = lazyPage(() => import('./organization/DeliverySettings'), 'DeliverySettingsPage');
 const RolesPage = lazyPage(() => import('./control/Roles'), 'RolesPage');
 const LibraryRulesPage = lazyPage(() => import('./control/LibraryRules'), 'LibraryRulesPage');
+const VersionsPage = lazyPage(() => import('./control/Versions'), 'VersionsPage');
 const BranchesPage = lazyPage(() => import('./organization/Branches'), 'BranchesPage');
 const DashboardPage = lazyPage(() => import('./dashboard/Dashboard'), 'DashboardPage');
 const DepartmentsPage = lazyPage(() => import('./organization/Departments'), 'DepartmentsPage');
@@ -145,6 +147,7 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminSettingsDelivery, guard(paths.adminSettingsDelivery, <DeliverySettingsPage />)],
         [paths.adminRoles, guard(paths.adminRoles, <RolesPage />)],
         [paths.adminLibraryRules, guard(paths.adminLibraryRules, <LibraryRulesPage />)],
+        [paths.adminVersions, guard(paths.adminVersions, <VersionsPage />)],
         [paths.adminAudit, guard(paths.adminAudit, <AuditPage />)],
     ] as [string, ReactNode][]),
     ...([

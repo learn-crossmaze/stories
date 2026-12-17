@@ -7,6 +7,14 @@ import { rolesIn, staffHome } from '../auth/claims';
 import { myOwnRoleNames } from '../data/org';
 import { ROLES } from '../generated/rbac';
 import { paths } from '../paths';
+import { AskHost } from '../shared/Ask';
+import { versionOf } from '../shared/buildInfo';
+import { FileViewerHost } from '../shared/FileViewer';
+import { InstallApp } from '../shared/InstallApp';
+import { track } from '../shared/loadingBar';
+import { NewVersionBar } from '../shared/NewVersionBar';
+import { PageErrorBoundary } from '../shared/PageErrorBoundary';
+import { TopLoader } from '../shared/TopLoader';
 import { Icon, SkeletonRows } from '../shared/ui';
 import { useAsync } from '../shared/useAsync';
 import { setWaitingInTitle, useRouteFocus } from '../shared/useRouteFocus';
@@ -23,7 +31,7 @@ import { useWorkspace, WorkspaceProvider } from './Workspace';
 import { OnboardingProvider, OnboardingReminder } from './people/OnboardingReminder';
 
 /** The Website view's Publish button (loaded with the Website pages). */
-const PublishButton = lazy(() => import('./website/Overview').then((m) => ({ default: m.PublishButton })));
+const PublishButton = lazy(() => track(import('./website/Overview')).then((m) => ({ default: m.PublishButton })));
 
 const MAIN_ID = 'main';
 
@@ -74,7 +82,7 @@ function WorkspaceBar() {
   );
 }
 
-/** Name, roles and personal actions (my profile, appearance, member view, sign out) behind one button. */
+/** Name, roles, personal actions (my profile, appearance, member view, install, sign out) and the version, behind one button. */
 function AccountMenu() {
   const { user, claims, repo } = useAuth();
   const { org } = useWorkspace();
@@ -91,6 +99,12 @@ function AccountMenu() {
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase())
     .join('');
+
+  /** Closes the menu and puts the focus back on its button (the browser's install question takes over). */
+  const close = () => {
+    setOpen(false);
+    button.current?.focus();
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -143,9 +157,18 @@ function AccountMenu() {
           <a href={memberAreaUrl()} onClick={() => setOpen(false)}>
             <Icon name="home" /> {t.memberView}
           </a>
+          <InstallApp onPrompted={close} />
           <button type="button" onClick={() => repo.signOut()}>
             <Icon name="logout" /> {t.signOut}
           </button>
+          {/* Which build this is; Super Admins go on to every release (Master control → Versions). */}
+          {claims.sa ? (
+            <Link to={paths.adminVersions} className="account-version" onClick={() => setOpen(false)}>
+              {t.versionLine(versionOf())}
+            </Link>
+          ) : (
+            <p className="account-version">{t.versionLine(versionOf())}</p>
+          )}
         </div>
       )}
     </div>
@@ -313,6 +336,7 @@ function Shell() {
   return (
     <AttentionProvider value={attention}>
       <div className={`admin${menuOpen ? ' admin-menu-open' : ''}${menuHidden ? ' admin-menu-hidden' : ''}`}>
+        <TopLoader />
         <a className="skip-link" href={`#${MAIN_ID}`}>
           {t.skipToContent}
         </a>
@@ -386,14 +410,23 @@ function Shell() {
               <AccountMenu />
             </div>
           </header>
+          {/* A release published while this page is open: offered, never forced (shared/newVersion.ts). */}
+          <NewVersionBar />
           <main className="admin-main" id={MAIN_ID} tabIndex={-1}>
             <OfflineBanner />
             <OnboardingReminder />
-            <Suspense fallback={<SkeletonRows />}>
-              <Outlet key={freshness} />
-            </Suspense>
+            {/* A page that crashes shows a message in its place; the menu and the top bar stay. */}
+            <PageErrorBoundary where="console" resetKey={`${pathname}|${freshness}`}>
+              <Suspense fallback={<SkeletonRows />}>
+                <Outlet key={freshness} />
+              </Suspense>
+            </PageErrorBoundary>
           </main>
         </div>
+        {/* Files opened in the console's own viewer, over the page and its dialogs (shared/fileView.ts). */}
+        <FileViewerHost resetKey={pathname} />
+        {/* Questions asked with confirmAsk, over everything else. */}
+        <AskHost resetKey={pathname} />
       </div>
     </AttentionProvider>
   );

@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { t } from '../strings';
+import { watchPhoneCards } from './phoneCards';
 
 import {
   Banknote,
@@ -13,10 +14,14 @@ import {
   ChartColumn,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Compass,
   CreditCard,
+  Download,
+  ExternalLink,
+  FileSpreadsheet,
   Folder,
   History,
   House,
@@ -33,14 +38,17 @@ import {
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
+  Phone,
   Plus,
   Printer,
   RefreshCw,
+  RotateCw,
   ScanBarcode,
   Search,
   SlidersHorizontal,
   SquareTerminal,
   Store,
+  Tag,
   TriangleAlert,
   Truck,
   Upload,
@@ -48,6 +56,8 @@ import {
   Users,
   Wallet,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 
 // Small shared UI pieces. Icons are lucide outline icons (ISC licence), as in LITMUS; named imports keep the bundle
@@ -98,6 +108,15 @@ const icons = {
   search: Search,
   menuHide: PanelLeftClose,
   menuShow: PanelLeftOpen,
+  phone: Phone,
+  download: Download,
+  versions: Tag,
+  chevronLeft: ChevronLeft,
+  zoomIn: ZoomIn,
+  zoomOut: ZoomOut,
+  rotate: RotateCw,
+  external: ExternalLink,
+  sheet: FileSpreadsheet,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;
@@ -141,12 +160,17 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 }
 
 /**
- * A table that scrolls sideways on narrow screens. While it does, it can take
- * keyboard focus, so it can be scrolled with the arrow keys.
+ * A table in its card. In the staff console on a phone (below 640px) each row becomes a card of its own, every value
+ * named by its column heading (phoneCards.ts); `cards={false}` keeps a very wide grid a table instead. A table that
+ * scrolls sideways can take keyboard focus while it does, so it can be scrolled with the arrow keys.
  */
-export function TableWrap({ label, children }: { label?: string; children: ReactNode }) {
+export function TableWrap({ label, cards = true, children }: { label?: string; cards?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    return el && cards ? watchPhoneCards(el) : undefined;
+  }, [cards]);
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -158,7 +182,7 @@ export function TableWrap({ label, children }: { label?: string; children: React
     return () => observer.disconnect();
   }, []);
   return (
-    <div ref={ref} className="table-wrap" {...(scrolls && { tabIndex: 0, role: 'region', 'aria-label': label ?? t.scrollingTable })}>
+    <div ref={ref} className={cards ? 'table-wrap phone-cards' : 'table-wrap'} {...(scrolls && { tabIndex: 0, role: 'region', 'aria-label': label ?? t.scrollingTable })}>
       {children}
     </div>
   );
