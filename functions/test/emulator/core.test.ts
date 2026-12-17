@@ -4,6 +4,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { recordAudit } from '../../src/core/audit.js';
 import { command, query } from '../../src/core/callable.js';
 import { syncStaleClaims } from '../../src/core/claims.js';
 import { auth, db } from '../../src/core/firebase.js';
@@ -34,7 +35,7 @@ describe('command pipeline', () => {
         failNext = false;
         throw new Error('token service unavailable');
       }
-    });
+    }, { open: 'A test action for the step after the commit; it checks no access.' });
     const requestId = randomUUID();
     expect(await failure(call(touch, sa, { n: 1 }, requestId))).toBe('AFTER_PENDING');
     expect((await db.doc('tests/touch').get()).get('n')).toBe(1); // the change itself committed
@@ -137,7 +138,7 @@ describe('command pipeline: the caller and their membership', () => {
       runs += 1;
       tx.set(db.doc('tests/input'), { n: input.n });
       return { n: input.n };
-    });
+    }, null, { open: 'A test action for replays and their input; it checks no access.' });
     const requestId = randomUUID();
     expect(await call(touch, sa, { n: 1 }, requestId)).toEqual({ n: 1 });
     expect(await call(touch, sa, { note: '', n: 1 }, requestId)).toEqual({ n: 1 }); // the same input, keys in another order
@@ -181,7 +182,7 @@ describe('command pipeline: the caller and their membership', () => {
     const plain = command('test-plain', z.strictObject({ n: z.number() }), async ({ input }, tx) => {
       tx.set(db.doc('tests/plain'), { n: input.n });
       return { n: input.n };
-    });
+    }, null, { open: 'A test action for the order of the first checks; it checks no access.' });
     expect(await call(plain, lib, { n: 1 })).toEqual({ n: 1 }); // no organization in the input: nothing more is read
     expect(await failure(call(plain, null, { n: 'x' }))).toBe('UNAUTHENTICATED');
     await db.doc(`users/${lib.uid}`).update({ status: 'DISABLED' });
@@ -193,14 +194,14 @@ describe('command pipeline: the caller and their membership', () => {
     const loose = command('test-loose', z.strictObject({ orgId: z.string() }), async ({ input }, tx) => {
       tx.set(db.doc('tests/loose'), { orgId: input.orgId });
       return { ok: true };
-    });
+    }, null, { open: 'A test action for how an organization id is read; it checks no access.' });
     expect(await call(loose, lib, { orgId: 'a/b' })).toEqual({ ok: true });
     expect(await call(loose, lib, { orgId: '../../users' })).toEqual({ ok: true });
   });
 
   it('gives a query the same: signed in, valid input, active account, and the membership for its permission check', async () => {
     const may = query('test-may', z.strictObject({ orgId: id }), async ({ actor, input }) => ({ may: await actor.can('loans.issue', input.orgId) }));
-    const loose = query('test-looseQuery', z.strictObject({ orgId: z.string() }), async () => ({ ok: true }));
+    const loose = query('test-looseQuery', z.strictObject({ orgId: z.string() }), async () => ({ ok: true }), { open: 'A test action for how an organization id is read; it checks no access.' });
     expect(await call(may, lib, { orgId: ORG }, null)).toEqual({ may: true });
     expect(await call(may, lib, { orgId: 'otherOrg' }, null)).toEqual({ may: false });
     expect(await call(may, sa, { orgId: ORG }, null)).toEqual({ may: true });
@@ -212,6 +213,90 @@ describe('command pipeline: the caller and their membership', () => {
     await db.doc(`users/${lib.uid}`).update({ status: 'DISABLED' });
     expect(await failure(call(may, lib, { orgId: 7 }, null))).toBe('INVALID_INPUT');
     expect(await failure(call(may, lib, { orgId: ORG }, null))).toBe('USER_INACTIVE');
+  });
+});
+
+// Fail closed (docs/ARCHITECTURE.md §5): a handler that never decided who may call it is refused, and nothing it did
+// is kept. The decision is any permission check (whatever it answered) or an ownership check.
+describe('command pipeline: a handler that checks nothing', () => {
+  const count = async (path: string) => (await db.collection(path).get()).size;
+  const written = async () => ({ tests: await count('tests'), idempotency: await count('idempotency'), audit: await count('platformAuditLogs') });
+
+  it('is refused before its transaction commits: nothing it wrote is kept and the step after the commit never runs', async () => {
+    let afterRuns = 0;
+    const unchecked = command('test-unchecked', z.strictObject({ n: z.number() }), async ({ actor, input }, tx) => {
+      tx.set(db.doc('tests/unchecked'), { n: input.n });
+      recordAudit(tx, { actorUid: actor.uid }, null, { action: 'test.unchecked', entityType: 'test', entityId: 'unchecked' });
+      return { n: input.n };
+    }, async () => {
+      afterRuns += 1;
+    });
+    const before = await written();
+    expect(await failure(call(unchecked, sa, { n: 1 }))).toBe('NO_ACCESS_CHECK'); // a Super Admin too: the action is broken
+    expect(await written()).toEqual(before);
+    expect(afterRuns).toBe(0);
+  });
+
+  it('withholds a query’s answer', async () => {
+    const unchecked = query('test-uncheckedQuery', z.strictObject({}), async () => ({ secret: 'everything' }));
+    expect(await failure(call(unchecked, sa, {}, null))).toBe('NO_ACCESS_CHECK');
+  });
+
+  it('counts any decision: a check that said no, an ownership check, a Super Admin let through', async () => {
+    const may = query('test-mayNot', z.strictObject({ orgId: id }), async ({ actor, input }) => ({ may: await actor.can('loans.issue', input.orgId) }));
+    expect(await call(may, sa, { orgId: 'someOrg' }, null)).toEqual({ may: true });
+    const nobody = await createUser('nobody@stories.test');
+    expect(await call(may, nobody, { orgId: 'someOrg' }, null)).toEqual({ may: false });
+
+    const own = command('test-own', z.strictObject({}), async ({ actor }, tx) => {
+      actor.recordDecision(); // e.g. members/me.ts requireOwner: the record is the caller's own
+      tx.set(db.doc(`tests/${actor.uid}`), { mine: true });
+      return { ok: true };
+    });
+    expect(await call(own, nobody, {})).toEqual({ ok: true });
+
+    const platform = command('test-platform', z.strictObject({}), async ({ actor }) => ({ admin: actor.asSuperAdmin() }));
+    expect(await call(platform, sa, {})).toEqual({ admin: true });
+    expect(await failure(call(platform, nobody, {}))).toBe('NO_ACCESS_CHECK'); // a "no" from asSuperAdmin decides nothing
+  });
+
+  it('decides again on every attempt of the transaction', async () => {
+    let attempts = 0;
+    const once = command('test-checksOnce', z.strictObject({}), async ({ actor }, tx) => {
+      attempts += 1;
+      if (attempts === 1) {
+        actor.requireSuperAdmin();
+        throw Object.assign(new Error('10 ABORTED: too much contention'), { code: 10 });
+      }
+      tx.set(db.doc('tests/checksOnce'), { attempts });
+      return { attempts };
+    });
+    expect(await failure(call(once, sa, {}))).toBe('NO_ACCESS_CHECK');
+    expect(attempts).toBe(2);
+    expect((await db.doc('tests/checksOnce').get()).exists).toBe(false);
+  });
+
+  it('refuses a prepare step that checks nothing before the transaction, and undoes what it made', async () => {
+    let handled = 0;
+    let discarded = 0;
+    const staged = command('test-uncheckedPrepare', z.strictObject({}), async ({ actor }) => {
+      actor.requireSuperAdmin();
+      handled += 1;
+      return { ok: true };
+    }, null, {
+      prepare: async () => 'staged',
+      discard: async () => {
+        discarded += 1;
+      },
+    });
+    expect(await failure(call(staged, sa, {}))).toBe('NO_ACCESS_CHECK');
+    expect({ handled, discarded }).toEqual({ handled: 0, discarded: 1 });
+  });
+
+  it('lets an action declared open through, and an open action must say why', async () => {
+    const open = query('test-open', z.strictObject({}), async () => ({ ok: true }), { open: 'A test action that anyone signed in may call.' });
+    expect(await call(open, sa, {}, null)).toEqual({ ok: true });
+    expect(() => query('test-openNoReason', z.strictObject({}), async () => ({ ok: true }), { open: ' ' })).toThrow('must say why');
   });
 });
 

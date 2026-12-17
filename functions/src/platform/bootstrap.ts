@@ -44,4 +44,5 @@ export const bootstrapSuperAdmin = command(
   async (_r, { actor }) => {
     await syncClaims(actor.uid);
   },
+  { open: 'Decided by the verified sign-in email matching BOOTSTRAP_SUPER_ADMIN_EMAIL, once, before any Super Admin exists.' },
 );

@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
 import { type CallContext, command, query, requestIdSchema } from '../core/callable.js';
-import { errors } from '../core/errors.js';
+import { AppError, errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { id } from '../core/schemas.js';
 import { handleRefundEvent } from './refunds.js';
@@ -121,12 +121,21 @@ export async function requestOnlinePayment(
   notify: boolean,
 ) {
     const col = db.collection(`orgs/${input.orgId}/paymentRequests`);
-    const replay = await col.where('requestId', '==', input.requestId).limit(1).get();
-    if (!replay.empty) return describe(replay.docs[0]);
+    const subRef = db.doc(`orgs/${input.orgId}/subscriptions/${input.subscriptionId}`);
+    // A repeated call returns the request it made, but only once the caller is allowed to act on this subscription:
+    // a requestId alone must never show a payment request (its link, its amount) to anyone else.
+    const [current, replay] = await Promise.all([subRef.get(), col.where('requestId', '==', input.requestId).limit(1).get()]);
+    if (!current.exists) throw errors.notFound('Subscription');
+    await authorize(current);
+    if (!replay.empty) {
+      if (replay.docs[0].get('subscriptionId') !== input.subscriptionId) {
+        throw new AppError('invalid-argument', 'REQUEST_ID_REUSED', 'This request was already sent with different details. Close this window and start again.');
+      }
+      return describe(replay.docs[0]);
+    }
 
     // Read and claim: only one call at a time may ask Razorpay for this subscription and channel
     // (two at once would make two payment links). The lock lapses by itself if this call dies.
-    const subRef = db.doc(`orgs/${input.orgId}/subscriptions/${input.subscriptionId}`);
     const lockRef = db.doc(`orgs/${input.orgId}/paymentRequestLocks/${input.subscriptionId}_${input.channel}`);
     const claimed = await db.runTransaction(async (tx) => {
       const sub = await tx.get(subRef);

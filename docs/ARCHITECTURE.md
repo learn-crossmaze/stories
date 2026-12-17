@@ -349,13 +349,25 @@ stories/
 ```text
 App Check (when enforced) → authenticated → zod-validate input (+ requestId)
 → load actor (profile; a disabled account is refused), in parallel with the transaction's first read below
-→ prepare (optional: calls to other services, outside the transaction; skipped on a replay)
+→ prepare (optional: calls to other services, outside the transaction; skipped on a replay; must decide who asks)
 → db.runTransaction(idempotency lookup + the caller's membership of input.orgId, in one read
-   → permission checks (from that read) → business rules → writes → audit → idempotency record)
+   → permission checks (from that read) → business rules → writes → audit
+   → no permission or ownership decision made? refuse (NO_ACCESS_CHECK): nothing commits
+   → idempotency record)
 → after (optional, idempotent: claims sync, notifications; retried with the same requestId until it succeeds)
 → result, plus one structured log line (fn, uid, orgId, requestId, phase, ms)
 ```
 
+Queries run the same first steps (signed in, validated, the caller and their membership loaded together), then the
+handler; an answer whose handler decided nothing about the caller is withheld the same way.
+
+- **Fail closed:** the caller's `Actor` (`core/rbac.ts`) records every permission check (`can`, `require`,
+  `canCatalog`, `permissions`, …, whatever it answered) and every ownership decision (`recordDecision`: a member's own
+  membership, an employee's own record). A command or query whose handler finished without one is refused with an
+  error log naming the action, a command before its transaction commits, so an action that forgets its check writes
+  and answers nothing. The few actions meant for anyone signed in declare it with the reason (`{ open: '…' }`; listed
+  in docs/API.md). An emulator test calls every other action as a signed-in person with no role and no membership
+  and fails if any answers (`functions/test/emulator/routesClosed.test.ts`).
 - **Idempotency:** each command takes a client-generated `requestId`; the transaction creates
   `idempotency/{fn}:{uid}:{requestId}` with the result (TTL 30 days); a retry returns it. The web retries transient
   failures with the same id. Webhooks dedupe on the gateway's own ids; scheduled jobs use deterministic ids (e.g.

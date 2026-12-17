@@ -19,8 +19,9 @@ export interface Staged<P> {
  * or uploading a file to Storage, that must not run inside its transaction
  * (a transaction body runs again on contention, and a failed one would leave
  * the file behind). `stage` is the command's `prepare` step: it runs once per
- * call, outside any transaction, should check permissions read-only and put
- * the file at its final, unguessable path. The handler then runs in the
+ * call, outside any transaction, must check permissions first (read-only; the
+ * pipeline refuses a stage that decided nothing) and puts the file at its
+ * final, unguessable path. The handler then runs in the
  * command's transaction with the staged value and must re-check everything it
  * relies on. If the transaction does not commit (or the call turns out to be a
  * replay), the staged work is discarded; once it committed it never is.

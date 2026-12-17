@@ -20,6 +20,8 @@ const PREFLIGHT_MAX_AGE_S = '7200';
  * - `{ action: 'ping' }` from a signed-in caller wakes the function up before
  *   the first real call (the console sends it on open). It reads the caller's
  *   own profile, so the database connection is open too, and writes nothing.
+ *   Open to anyone signed in, like the actions declared `open` (core/callable.ts):
+ *   it answers only `{ ok: true }`.
  * - The answer to the browser's CORS preflight may be cached for 2 hours, so a
  *   call is one HTTP round trip instead of two.
  *

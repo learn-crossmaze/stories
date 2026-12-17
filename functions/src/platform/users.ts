@@ -29,4 +29,4 @@ export const ensureProfile = query('users-ensureProfile', z.strictObject({}), as
     }
   });
   return { ok: true };
-});
+}, { open: "Scoped to the caller: creates or refreshes only their own profile, and never sets a role." });

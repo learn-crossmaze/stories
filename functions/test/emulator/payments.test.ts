@@ -6,6 +6,7 @@ import * as branches from '../../src/organization/branches.js';
 import { db } from '../../src/core/firebase.js';
 import * as deposits from '../../src/billing/deposits.js';
 import { expireDueSubscriptions } from '../../src/billing/sweep.js';
+import * as me from '../../src/members/me.js';
 import * as members from '../../src/members/members.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as online from '../../src/billing/online.js';
@@ -115,6 +116,25 @@ describe('collecting a subscription payment online', () => {
     expect(calls[0].auth).toBe(`Basic ${Buffer.from(`${KEY.keyId}:${KEY.keySecret}`).toString('base64')}`);
     expect((await createReq('LINK', rid)).requestId).toBe('plink_1'); // retried call
     expect((await createReq('LINK')).requestId).toBe('plink_1'); // still open: reused
+    expect(calls).toHaveLength(1);
+  });
+
+  it('answers a repeated requestId only to someone allowed, and only for the subscription it was made for', async () => {
+    await gateway();
+    const calls = fakeRazorpay(link);
+    const rid = randomUUID();
+    await createReq('LINK', rid);
+    // Someone who learns the requestId sees nothing of the request (its link, its amount).
+    const stranger = await createUser('stranger@stories.test');
+    expect(await failure(createReq('LINK', rid, stranger))).toBe('FORBIDDEN');
+    expect(await failure(call(me.pay, stranger, { orgId: org, subscriptionId, requestId: rid }, null))).toBe('FORBIDDEN');
+    // Staff who may collect at the branch, sending it for another subscription: refused, not answered with this one.
+    const planId = (await db.collection(`orgs/${org}/plans`).limit(1).get()).docs[0].id;
+    const ravi = (await call<{ memberId: string }>(members.register, lib, {
+      orgId: org, homeBranchId: central, fullName: 'Ravi Kumar', dob: '1988-01-01', phone: '9876500002', email: 'ravi@example.com',
+    })).memberId;
+    const other = await call<{ subscriptionId: string }>(subs.create, lib, { orgId: org, memberId: ravi, planId });
+    expect(await failure(call(online.createRequest, lib, { orgId: org, subscriptionId: other.subscriptionId, channel: 'LINK', requestId: rid }, null))).toBe('REQUEST_ID_REUSED');
     expect(calls).toHaveLength(1);
   });
 

@@ -12,7 +12,7 @@ import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id, name } from '../core/schemas.js';
 import { auditCtx, date, optionalEmail, phone } from './common.js';
-import { type ChecklistItem, loadEmployee, requireFor } from './model.js';
+import { type ChecklistItem, isOwnRecord, loadEmployee, requireFor } from './model.js';
 import { deleteFile, stagedCommand, storeNew } from './staged.js';
 
 /**
@@ -32,7 +32,7 @@ const aadhaarRef = (orgId: string, employeeId: string) => db.doc(`orgs/${orgId}/
  * whether the caller is the employee.
  */
 async function requireSelfOr(actor: Actor, perm: 'employees.privateData' | 'employees.bank' | 'employees.edit', orgId: string, snap: DocumentSnapshot, tx: Transaction) {
-  if (snap.get('uid') && snap.get('uid') === actor.uid && snap.get('status') !== 'OFFBOARDED') return true;
+  if (snap.get('status') !== 'OFFBOARDED' && isOwnRecord(actor, snap)) return true;
   await requireFor(actor, perm, orgId, snap.get('branchId'), tx);
   return false;
 }
@@ -116,8 +116,9 @@ export const setPhoto = stagedCommand(
     image: z.string().max(Math.ceil((MAX_PHOTO_BYTES * 4) / 3) + 4).nullable(),
   }),
   async ({ actor, input }) => {
-    if (input.image === null) return { value: null, discard: async () => {} };
+    // Checked first, also for a removal that stages nothing: a step before the transaction must decide who is asking.
     await db.runTransaction(async (tx) => requireSelfOr(actor, 'employees.edit', input.orgId, await loadEmployee(tx, input.orgId, input.employeeId), tx), { readOnly: true });
+    if (input.image === null) return { value: null, discard: async () => {} };
     const bytes = Buffer.from(input.image, 'base64');
     const kind = IMAGE_TYPES.find((t) => t.matches(bytes));
     if (!kind) throw errors.invalid('The photo must be a JPEG, PNG or WebP image.');

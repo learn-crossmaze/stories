@@ -77,7 +77,12 @@ export interface Rights {
   memberships: Membership[];
 }
 
+/**
+ * What the caller may do on the website, from all their active memberships (read here, not through `Actor`): the
+ * permission decision of every website action, recorded as such (core/rbac.ts `Actor.decided`).
+ */
 export async function rightsOf(actor: Actor, tx?: Transaction): Promise<Rights> {
+  actor.recordDecision();
   const q = db.collection(`users/${actor.uid}/memberships`).where('status', '==', 'ACTIVE');
   const memberships = (tx ? await tx.get(q) : await q.get()).docs.map((d) => d.data() as Membership);
   if (actor.isSuperAdmin) return { manager: { orgId: null }, memberships };
@@ -329,6 +334,8 @@ export const list = query('site-list', z.strictObject({ kind: z.enum(LISTS) }), 
   const r = await rightsOf(actor);
   const today = todayInIndia();
   if (input.kind === 'branch') {
+    // Someone who may edit no branch page gets a refusal, not an empty list.
+    if (!r.manager && !r.memberships.some((m) => holds(m, 'website.branch'))) throw errors.forbidden();
     const orgs = r.manager
       ? (await db.collection('orgs').where('status', '==', 'ACTIVE').get()).docs.map((o) => o.id)
       : [...new Set(r.memberships.filter((m) => holds(m, 'website.branch')).map((m) => m.orgId))];
@@ -643,6 +650,8 @@ export const publishAll = command('site-publishAll', z.strictObject({}), async (
     liveSlugs('post'),
     liveSlugs('branch'),
   ]);
+  // Publishing is for website managers and branch page editors: anyone else is refused, not told "nothing to publish".
+  if (!r.manager && !r.memberships.some((m) => holds(m, 'website.branch'))) throw errors.forbidden();
   const by = personOf(actor);
   const done: { kind: Kind; id: string; result: string }[] = [];
   const blocked: { kind: Kind; id: string; title: string; reason: string }[] = [];

@@ -116,9 +116,20 @@ export async function loadEmployee(tx: Transaction, orgId: string, employeeId: s
  */
 export async function requireFor(actor: Actor, perm: Permission, orgId: string, branchId: string | null, tx: Transaction) {
   if (branchId) return actor.require(perm, orgId, branchId, tx);
-  if (actor.isSuperAdmin) return;
+  if (actor.asSuperAdmin()) return;
   const m = await actor.membership(orgId, tx);
   if (!(await actor.can(perm, orgId, undefined, tx)) || !m?.branchIds.includes(ALL_BRANCHES)) throw errors.forbidden();
+}
+
+/**
+ * Whether an employee record is the caller's own (linked to their sign-in). Their own punches, requests and details
+ * need no HR permission, so a match is recorded as the call's ownership decision (core/rbac.ts `Actor.decided`); no
+ * match records nothing, and the caller still needs a permission check.
+ */
+export function isOwnRecord(actor: Actor, employee: DocumentSnapshot): boolean {
+  const own = !!employee.get('uid') && employee.get('uid') === actor.uid;
+  if (own) actor.recordDecision();
+  return own;
 }
 
 /** Finds the org's employee record for an account: by uid, else an unlinked record with the same email. */

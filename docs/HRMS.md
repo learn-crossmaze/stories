@@ -253,8 +253,9 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
     branch; people of other branches go on. "Select everyone" leaves out people whose weekly off or holiday it
     was, and stays off until the holidays of the day picked are known.
 - **Corrections:**
-  - An employee asks with `attendance-requestCorrection`. A manager or HR decides with
-    `attendance-decideCorrection`; approving applies the times.
+  - An employee asks with `attendance-requestCorrection`, only while still working here (like a punch or a leave
+    application: their sign-in stays linked to the record after offboarding, so it is refused with `NOT_WORKING`).
+    A manager or HR decides with `attendance-decideCorrection`; approving applies the times.
   - Nobody decides their own correction, and rejecting one needs a reason.
   - Several can be ticked and approved together (**Approve selected**). Each is still its own command, sent a few
     at a time; a refused one stays on the list, ticked, with the reason, and one already decided by someone else

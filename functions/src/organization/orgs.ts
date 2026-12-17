@@ -14,7 +14,7 @@ export const create = command(
   'orgs-create',
   z.strictObject({ name, type: orgType }),
   async ({ actor, input, requestId }, tx) => {
-    if (!actor.isSuperAdmin) throw errors.forbidden();
+    actor.requireSuperAdmin();
     const ref = db.collection('orgs').doc();
     const org = { name: input.name, type: input.type, status: 'ACTIVE' as const };
     tx.create(ref, { ...org, createdBy: actor.uid, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
@@ -33,7 +33,7 @@ export const update = command(
   'orgs-update',
   z.strictObject({ orgId: id, name: name.optional(), status: z.enum(['ACTIVE', 'SUSPENDED']).optional() }),
   async ({ actor, input, requestId }, tx) => {
-    if (!actor.isSuperAdmin) throw errors.forbidden();
+    actor.requireSuperAdmin();
     const ref = db.doc(`orgs/${input.orgId}`);
     const snap = await tx.get(ref);
     if (!snap.exists) throw errors.notFound('Organization');

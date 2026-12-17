@@ -81,6 +81,8 @@ export class Actor {
   private memberships = new Map<string, Membership | null>();
   /** The membership the command pipeline read through the transaction attempt now running (see `prime`). */
   private primed: { tx: Transaction; orgId: string; membership: Membership | null } | null = null;
+  /** Whether this call has decided who may do it (see `decided`). */
+  private decision = false;
 
   constructor(
     readonly uid: string,
@@ -91,6 +93,47 @@ export class Actor {
 
   get isSuperAdmin() {
     return this.profile?.status === 'ACTIVE' && (this.profile.platformRoles ?? []).includes('SUPER_ADMIN');
+  }
+
+  /**
+   * Whether the handler made a permission or ownership decision: any check below (`can`, `require`, `canCatalog`,
+   * `requireCatalog`, `permissions`, `membership`, `requireSuperAdmin`), whatever it answered, a yes from
+   * `asSuperAdmin`, or `recordDecision`.
+   * The pipeline (core/callable.ts) refuses a call whose handler finished without one, so an action that forgets its
+   * check fails closed instead of answering anyone who is signed in.
+   */
+  get decided(): boolean {
+    return this.decision;
+  }
+
+  /**
+   * Records a decision made without the checks on this class: the caller owns the record (their own membership,
+   * their own employee file), or their rights were worked out from their memberships directly. Call it where that
+   * decision is made, before acting on it.
+   */
+  recordDecision(): void {
+    this.decision = true;
+  }
+
+  /** Forgets the decisions made so far: each attempt of a command's transaction must decide afresh (core/callable.ts). */
+  resetDecisions(): void {
+    this.decision = false;
+  }
+
+  /**
+   * Whether the caller is a Super Admin, where that is what lets the call through (they may do everything): a yes is
+   * recorded as the call's permission decision, a no records nothing and the handler must still check. `isSuperAdmin`
+   * only reads, for wording and exceptions after a check.
+   */
+  asSuperAdmin(): boolean {
+    if (this.isSuperAdmin) this.decision = true;
+    return this.isSuperAdmin;
+  }
+
+  /** Throws unless the caller is a Super Admin (platform-level actions such as creating an organization). */
+  requireSuperAdmin(): void {
+    this.decision = true;
+    if (!this.isSuperAdmin) throw errors.forbidden();
   }
 
   /**
@@ -119,6 +162,7 @@ export class Actor {
    * it is read here, and a retried transaction reads it again.
    */
   async membership(orgId: string, tx?: Transaction): Promise<Membership | null> {
+    this.decision = true;
     if (tx && this.primed && this.primed.tx === tx && this.primed.orgId === orgId) return this.primed.membership;
     const ref = db.doc(`users/${this.uid}/memberships/${orgId}`);
     if (tx) return active(await tx.get(ref));
@@ -127,6 +171,7 @@ export class Actor {
   }
 
   async can(perm: Permission, orgId: string, branchId?: string, tx?: Transaction): Promise<boolean> {
+    this.decision = true;
     if (this.isSuperAdmin) return true;
     const m = await this.membership(orgId, tx);
     if (!m || !holds(m, perm)) return false;
@@ -140,6 +185,7 @@ export class Actor {
    * (a plain query, read afresh on every call: nothing is cached).
    */
   async canCatalog(perm: Permission, tx?: Transaction): Promise<boolean> {
+    this.decision = true;
     if (this.isSuperAdmin) return true;
     const held = db.collection(`users/${this.uid}/memberships`).where('status', '==', 'ACTIVE');
     const snaps = await (tx ? tx.get(held) : held.get());
@@ -151,6 +197,7 @@ export class Actor {
 
   /** What this person may do in an organization (every permission for a Super Admin). */
   async permissions(orgId: string, tx?: Transaction): Promise<{ perms: Set<Permission>; branchIds: BranchScope }> {
+    this.decision = true;
     if (this.isSuperAdmin) return { perms: new Set(Object.keys(PERMISSIONS) as Permission[]), branchIds: [ALL_BRANCHES] };
     const m = await this.membership(orgId, tx);
     return { perms: m ? permissionsOf(m) : new Set(), branchIds: m?.branchIds ?? [] };

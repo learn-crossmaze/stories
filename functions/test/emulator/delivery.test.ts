@@ -240,6 +240,31 @@ describe('own rider', () => {
     await call(fees.recordFee, lib, { orgId: org, deliveryId, method: 'WAIVED' });
     expect((await delivery(deliveryId)).fee).toMatchObject({ status: 'FREE' });
   });
+
+  it('a rider sees their run only while they do deliveries at its branch, even if still assigned', async () => {
+    await settings();
+    const memberId = await register('Asha Rao');
+    await subscribe(memberId);
+    const [a] = await acquire('Rusty Runs Away');
+    const { deliveryId } = await request(memberId);
+    await call(orders.dispatch, lib, { orgId: org, deliveryId, method: 'OWN', riderUid: rider.uid, barcodes: [a] });
+    const mine = async () => (await call<{ deliveries: { id: string }[] }>(lists.mine, rider, { orgId: org }, null)).deliveries.map((d) => d.id);
+    const one = () => call<{ delivery: { id: string } }>(lists.get, rider, { orgId: org, deliveryId }, null);
+    expect(await mine()).toEqual([deliveryId]);
+    expect((await one()).delivery.id).toBe(deliveryId);
+
+    // Moved to another branch: the visit (the member's address, phone and books) is no longer theirs to see.
+    const north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
+    await grant(rider, ['DELIVERY_PERSON'], [north]);
+    expect(await mine()).toEqual([]);
+    expect(await failure(one())).toBe('FORBIDDEN');
+
+    // No delivery role at all: refused outright.
+    await call(staff.revoke, sa, { orgId: org, uid: rider.uid, reason: 'Left the delivery team' });
+    expect(await failure(mine())).toBe('FORBIDDEN');
+    expect(await failure(one())).toBe('FORBIDDEN');
+    expect(await failure(call(orders.report, rider, { orgId: org, deliveryId, outcome: 'DELIVERED', handedTo: 'Asha' }))).toBe('FORBIDDEN');
+  });
 });
 
 // Booking, dispatch and receiving read their documents together: what they report must not depend on which read lands first.

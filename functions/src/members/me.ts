@@ -71,13 +71,16 @@ async function myMembers(actor: Actor) {
   return [...all.values()].filter((d) => d.get('status') !== 'CLOSED');
 }
 
-/** Throws unless the caller holds this member's account or is the guardian's account holder. */
+/**
+ * Throws unless the caller holds this member's account or is the guardian's account holder: the ownership decision
+ * of member self-service (recorded on the actor, core/rbac.ts `Actor.decided`).
+ */
 export async function requireOwner(actor: Actor, member: Pick<Member, 'accountHolderUid' | 'guardian'>, orgId: string, tx?: Transaction) {
-  if (member.accountHolderUid && member.accountHolderUid === actor.uid) return;
+  if (member.accountHolderUid && member.accountHolderUid === actor.uid) return actor.recordDecision();
   if (member.guardian?.memberId) {
     const ref = db.doc(`orgs/${orgId}/members/${member.guardian.memberId}`);
     const guardian = tx ? await tx.get(ref) : await ref.get();
-    if (guardian.exists && guardian.get('accountHolderUid') === actor.uid) return;
+    if (guardian.exists && guardian.get('accountHolderUid') === actor.uid) return actor.recordDecision();
   }
   throw errors.forbidden('This membership is not linked to your account.');
 }
@@ -178,7 +181,7 @@ export const overview = query('me-overview', z.strictObject({}), async ({ actor 
   );
   result.sort((a, b) => Number(b.self) - Number(a.self) || String((a.member as { fullName: string }).fullName).localeCompare(String((b.member as { fullName: string }).fullName)));
   return { linked, emailVerified: actor.emailVerified, email: actor.email, memberships: result };
-});
+}, { open: "Scoped to the caller: only the memberships linked to their own account (or their verified email) and their wards'." });
 
 /**
  * Libraries a signed-in person can join: every active branch of every active
@@ -199,7 +202,7 @@ export const joinOptions = query('me-joinOptions', z.strictObject({}), async () 
     }),
   );
   return { organizations: result.filter((o) => o.branches.length).sort((x, y) => x.orgName.localeCompare(y.orgName)) };
-});
+}, { open: 'Any signed-in user: the names and cities of the libraries open to self sign-up, nothing private.' });
 
 /**
  * Self sign-up: an adult with a verified sign-in email becomes a member of a
@@ -234,6 +237,8 @@ export const join = command(
       { actorUid: actor.uid, actorEmail: actor.email, requestId, accountHolderUid: actor.uid, source: 'SELF' },
     );
   },
+  null,
+  { open: "Self sign-up: makes the caller's own membership, linked to their verified email; refuses anyone already registered." },
 );
 
 /** A member adds their child (under 18) as a member of the same branch, with themselves as guardian. */
@@ -243,6 +248,7 @@ export const addChild = command(
   async ({ actor, input, requestId }, tx) => {
     const guardian = await tx.get(db.doc(`orgs/${input.orgId}/members/${input.guardianMemberId}`));
     if (!guardian.exists || guardian.get('accountHolderUid') !== actor.uid) throw errors.forbidden('Only the member themselves can add a child.');
+    actor.recordDecision();
     if (guardian.get('status') !== 'ACTIVE') throw errors.conflict('MEMBER_INACTIVE', 'Your membership is not active.');
     if (ageOn(input.dob, new Date()) >= ADULT_AGE) throw errors.invalid('Adults sign up for their own membership with their own email.');
     return createMember(

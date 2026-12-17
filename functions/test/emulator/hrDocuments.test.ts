@@ -109,12 +109,14 @@ describe('employee documents', () => {
     const fn = stagedCommand(
       'test-staged',
       z.strictObject({ fail: z.boolean() }),
-      async () => {
+      async ({ actor }) => {
+        await actor.require('documents.verify', org);
         staged += 1;
         const file = await storeNew(`${prefix}${randomUUID()}.txt`, Buffer.from('staged'), 'text/plain');
         return { value: file.name, discard: () => deleteFile(file) };
       },
-      async ({ input }, _tx, path) => {
+      async ({ actor, input }, tx, path) => {
+        await actor.require('documents.verify', org, undefined, tx);
         if (input.fail) throw errors.conflict('REFUSED', 'Refused after staging.');
         return { path };
       },

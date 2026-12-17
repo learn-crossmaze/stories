@@ -31,13 +31,58 @@ export interface CallContext<I, P = unknown> {
   prepared?: P;
 }
 
-export interface CommandOptions<I, P> {
+export interface Access {
+  /**
+   * Why this action answers any signed-in caller without a permission or ownership check: what makes that safe (it is
+   * scoped to the caller, or shows only what everyone may see). Every other action must decide who may call it, or the
+   * pipeline refuses it (`requireDecision`). Leave unset unless the action is meant to be open.
+   */
+  open?: string;
+}
+
+/** What the pipeline knows of an action, for the checks that walk every route (test/emulator/routesClosed.test.ts). */
+export interface ActionInfo {
+  name: string;
+  kind: 'query' | 'command';
+  /** The input it validates (a command's `requestId` is added on top). */
+  input: z.ZodType;
+  /** Set for an action declared open (see `Access.open`). */
+  open?: string;
+}
+
+const ACTIONS = new WeakMap<object, ActionInfo>();
+
+/** How a routed callable was defined (undefined: not made by `query` or `command`). */
+export const actionInfo = (fn: object): ActionInfo | undefined => ACTIONS.get(fn);
+
+function describeAction<F extends object>(fn: F, info: ActionInfo): F {
+  // An empty reason would read as "not open" and fail every call: refuse it when the module loads instead.
+  if (info.open !== undefined && !info.open.trim()) throw new Error(`${info.name}: an open action must say why it is open.`);
+  ACTIONS.set(fn, info);
+  return fn;
+}
+
+/**
+ * Fail closed: a handler that finished without deciding who may call it (no permission or ownership check, see
+ * `Actor.decided`) is refused. For a command this runs inside the transaction, before anything is written, so nothing
+ * it did commits. It is a bug in the action, never the caller's doing, so it is logged as an error with the action's
+ * name and the caller sees only "something went wrong".
+ */
+function requireDecision(actor: Actor, log: LogContext, open: string | undefined) {
+  if (open || actor.decided) return;
+  logger.error(`${log.fn}: refused, the handler made no permission or ownership check (fail closed)`, { ...log, security: true });
+  throw new AppError('internal', 'NO_ACCESS_CHECK', 'Something went wrong on our side. Please try again.');
+}
+
+export interface CommandOptions<I, P> extends Access {
   /**
    * Work that must not run inside the transaction, which re-runs on contention
    * and stays open while it waits: calls to other services, slow lookups. Runs
    * once before the transaction (skipped when the request is a replay) and
-   * must do its own permission check before touching anything private; the
-   * handler receives the result as `ctx.prepared` and re-checks in the transaction.
+   * must do its own permission check before touching anything private (the
+   * pipeline refuses a prepare step that decided nothing, and undoes what it
+   * made); the handler receives the result as `ctx.prepared` and re-checks in
+   * the transaction.
    */
   prepare?: (ctx: CallContext<I>) => Promise<P>;
   /**
@@ -144,30 +189,37 @@ function fail(e: unknown, log: LogContext): never {
 /**
  * Read-only or naturally idempotent callable: signed in → validate → load the
  * caller (and, when the input names an organization, their membership of it in
- * the same round trip) → handler.
+ * the same round trip) → handler → the handler must have decided who may call
+ * it (`requireDecision`), or its answer is withheld.
  */
 export function query<S extends z.ZodType, R>(
   name: string,
   schema: S,
   handler: (ctx: CallContext<z.infer<S>>) => Promise<R>,
+  access: Access = {},
 ) {
-  return onCall({ region: REGION, enforceAppCheck: ENFORCE_APP_CHECK }, async (req) => {
+  const fn = onCall({ region: REGION, enforceAppCheck: ENFORCE_APP_CHECK }, async (req) => {
     const log: LogContext = { fn: name, uid: req.auth?.uid, orgId: orgOf(req.data) };
     try {
       if (!req.auth) throw errors.unauthenticated();
       const input = parse(schema, req.data);
       const actor = await loadActor(req, orgIdOf(input));
-      return await handler({ actor, input });
+      const result = await handler({ actor, input });
+      requireDecision(actor, log, access.open);
+      return result;
     } catch (e) {
       fail(e, log);
     }
   });
+  return describeAction(fn, { name, kind: 'query', input: schema, ...(access.open !== undefined ? { open: access.open } : {}) });
 }
 
 /**
  * Mutating callable. Pipeline (docs/ARCHITECTURE.md §5):
  * signed in → validate (incl. client requestId) → one Firestore transaction
  * running the handler (permission checks, business rules, writes, audit) → the
+ * handler must have decided who may call it (`requireDecision`; checked in the
+ * transaction, so a handler that checked nothing writes nothing) → the
  * result is stored under the requestId so a retried call returns it without
  * redoing the work.
  *
@@ -191,7 +243,7 @@ export function command<S extends z.ZodObject, R, P = unknown>(
   options: CommandOptions<z.infer<S>, P> = {},
 ) {
   const withRequestId = schema.extend({ requestId: requestIdSchema });
-  return onCall({ region: REGION, enforceAppCheck: ENFORCE_APP_CHECK }, async (req) => {
+  const fn = onCall({ region: REGION, enforceAppCheck: ENFORCE_APP_CHECK }, async (req) => {
     const started = Date.now();
     const log: LogContext = { fn: name, uid: req.auth?.uid, orgId: orgOf(req.data), phase: 'handler' };
     let actor: Actor | undefined;
@@ -215,6 +267,10 @@ export function command<S extends z.ZodObject, R, P = unknown>(
       const memRef = orgId ? membershipRef(uid, orgId) : null;
 
       let ctx: CallContext<z.infer<S>, P> | undefined;
+      const discardPrepared = async () => {
+        if (!options.discard || ctx?.prepared === undefined) return;
+        await options.discard(ctx.prepared).catch((e: unknown) => logger.error(`${name}: could not undo the prepare step`, { ...log, ...describe(e) }));
+      };
       if (options.prepare) {
         const [loaded, prior] = await Promise.all([loading, idemRef.get()]);
         actor = loaded;
@@ -222,14 +278,18 @@ export function command<S extends z.ZodObject, R, P = unknown>(
         if (!prior.exists) {
           log.phase = 'prepare';
           ctx.prepared = await options.prepare(ctx);
+          // The prepare step reaches other services before the transaction: it too must have checked who is asking.
+          // If it did not, what it made is undone and the transaction never starts.
+          try {
+            requireDecision(actor, log, options.open);
+          } catch (e) {
+            await discardPrepared();
+            throw e;
+          }
           log.phase = 'handler';
         }
       }
 
-      const discardPrepared = async () => {
-        if (!options.discard || ctx?.prepared === undefined) return;
-        await options.discard(ctx.prepared).catch((e: unknown) => logger.error(`${name}: could not undo the prepare step`, { ...log, ...describe(e) }));
-      };
       let outcome;
       try {
         outcome = await db
@@ -247,7 +307,10 @@ export function command<S extends z.ZodObject, R, P = unknown>(
               return { result: prior.get('result') as R, replayed: true, afterPending: prior.get('afterPending') === true };
             }
             if (orgId && membership) actor.prime(tx, orgId, membership);
+            // Every attempt decides afresh: a decision from the prepare step or an earlier attempt does not count.
+            actor.resetDecisions();
             const result = await handler(ctx, tx);
+            requireDecision(actor, log, options.open);
             tx.create(idemRef, {
               fn: name,
               uid,
@@ -284,4 +347,5 @@ export function command<S extends z.ZodObject, R, P = unknown>(
       fail(e instanceof ActorLoadFailure ? e.cause : e, log);
     }
   });
+  return describeAction(fn, { name, kind: 'command', input: schema, ...(options.open !== undefined ? { open: options.open } : {}) });
 }

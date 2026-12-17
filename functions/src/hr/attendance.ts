@@ -14,7 +14,7 @@ import { id, reason } from '../core/schemas.js';
 import { inChunks } from '../core/sweep.js';
 import { atIST, businessDate, datesOfMonth, type DayLeave, DEFAULT_RULES, evaluateDay, monthOf, type ShiftRules, summarize, weekdayOf } from './attendanceRules.js';
 import { auditCtx, date, holidayApplies, month, time, WORKING, weeklyOffsOf } from './common.js';
-import { canFor, employeesCol, loadEmployee, requireFor } from './model.js';
+import { canFor, employeesCol, isOwnRecord, loadEmployee, requireFor } from './model.js';
 
 /**
  * Attendance (docs/HRMS.md §8). One record per employee per business day:
@@ -112,10 +112,11 @@ export function recordFor(
   };
 }
 
-/** The employee record linked to the caller (for their own punches and requests). */
+/** The employee record linked to the caller (for their own punches and requests): found by their uid, so it is theirs. */
 export async function ownEmployee(tx: Transaction, orgId: string, actor: Actor) {
   const snap = await tx.get(employeesCol(orgId).where('uid', '==', actor.uid).limit(1));
   if (snap.empty) throw errors.conflict('NO_EMPLOYEE_RECORD', "You don't have an employee record in this organization. Ask HR to add you.");
+  isOwnRecord(actor, snap.docs[0]);
   return snap.docs[0];
 }
 
@@ -134,7 +135,7 @@ export const punch = command(
   z.strictObject({ orgId: id, employeeId: id.optional(), punch: z.enum(['IN', 'OUT']) }),
   async ({ actor, input, requestId }, tx) => {
     const employee = input.employeeId ? await loadEmployee(tx, input.orgId, input.employeeId) : await ownEmployee(tx, input.orgId, actor);
-    const self = employee.get('uid') === actor.uid;
+    const self = isOwnRecord(actor, employee);
     if (!self) await requireFor(actor, 'attendance.manage', input.orgId, employee.get('branchId'), tx);
     ensureWorking(employee);
     const now = Date.now();
@@ -237,6 +238,8 @@ export const requestCorrection = command(
   z.strictObject({ orgId: id, date, checkIn: time.nullable(), checkOut: time.nullable(), reason }),
   async ({ actor, input, requestId }, tx) => {
     const employee = await ownEmployee(tx, input.orgId, actor);
+    // The uid stays on the record after offboarding: only someone still working here may ask for a correction.
+    ensureWorking(employee);
     if (input.date > businessDate(Date.now())) throw errors.invalid('That day has not happened yet.');
     instants(input.date, input.checkIn, input.checkOut);
     const ref = correctionRef(input.orgId, employee.id, input.date);

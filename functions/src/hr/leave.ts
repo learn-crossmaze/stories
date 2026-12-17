@@ -15,7 +15,7 @@ import { contextFrom, ensureWorking, isClosed, lockRef, ms, ownEmployee, recordF
 import { businessDate, datesOfMonth, type DayLeave, monthOf } from './attendanceRules.js';
 import { auditCtx, date, holidayApplies, month, WORKING, weeklyOffsOf, year } from './common.js';
 import { DEFAULT_LEAVE_TYPES, days2, type LeaveType, leaveDays, monthlyCredit, yearlyCredit } from './leaveRules.js';
-import { canFor, employeesCol, loadEmployee, requireFor } from './model.js';
+import { canFor, employeesCol, isOwnRecord, loadEmployee, requireFor } from './model.js';
 
 /**
  * Leave (docs/HRMS.md §9). Types are defaults overridden or added to by
@@ -321,7 +321,7 @@ export const apply = command(
     .refine((r) => r.halfDay === 'NONE' || r.from === r.to, { message: 'a half day is a single date', path: ['halfDay'] }),
   async ({ actor, input, requestId }, tx) => {
     const employee = input.employeeId ? await loadEmployee(tx, input.orgId, input.employeeId) : await ownEmployee(tx, input.orgId, actor);
-    const self = employee.get('uid') === actor.uid;
+    const self = isOwnRecord(actor, employee);
     // The caller's own leave needs no permission, so it can never be approved in the same step.
     if (input.approve && self) throw errors.forbidden("You can't approve your own leave.");
     const branchId = (employee.get('branchId') as string | null) ?? null;

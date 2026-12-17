@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { actionInfo } from '../../src/core/callable.js';
 import { ENFORCE_APP_CHECK, REGION } from '../../src/core/firebase.js';
 import { router } from '../../src/core/router.js';
 import { API_ROUTES, merge, ROUTES } from '../../src/routes.js';
@@ -63,6 +64,15 @@ describe('routers', () => {
     const fn = API_ROUTES['books-create'];
     expect(merge({ 'a-one': fn }, { 'b-two': fn })).toEqual({ 'a-one': fn, 'b-two': fn });
     expect(() => merge({ 'a-one': fn }, { 'b-two': fn, 'a-one': fn })).toThrow('a-one');
+  });
+
+  it('every action is made by query() or command() under its own name, so the pipeline checks it', () => {
+    for (const [action, fn] of Object.entries(API_ROUTES)) expect(actionInfo(fn)?.name, action).toBe(action);
+  });
+
+  it('only the actions meant for anyone signed in are open, and each says why (test/emulator/routesClosed.test.ts)', () => {
+    const open = Object.entries(API_ROUTES).filter(([, fn]) => actionInfo(fn)?.open).map(([action]) => action);
+    expect(open.sort()).toEqual(['copies-availability', 'copies-availabilityMany', 'me-join', 'me-joinOptions', 'me-overview', 'platform-bootstrapSuperAdmin', 'users-ensureProfile']);
   });
 
   it('`ping` is the router\'s own and no action of that name exists', () => {

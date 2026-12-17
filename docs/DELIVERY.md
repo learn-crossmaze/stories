@@ -82,7 +82,8 @@ REQUESTED ──dispatch──▶ OUT ──visit reported──▶ RETURNING �
   copy set aside; otherwise the visit is left out with a note on its card to open *Dispatch*. A refused visit never
   holds up the others, and the board is read again once at the end. A request by note, another courier, a courier
   app, a fee waiver or extra books need the single dialog.
-- **The visit**: the rider (only the one assigned, or anyone with `delivery.manage`) reports **Delivered** — who
+- **The visit**: the rider (only the one assigned, while they still hold `delivery.execute` or `delivery.manage` at
+  the delivery's branch, or anyone with `delivery.manage` there) reports **Delivered** — who
   received it, which borrowed books they collected, and the fee if collected — or **Couldn't deliver** with the
   reason. The member gets *Delivery completed* or *Delivery not completed*.
 - **Back at the branch**: when books come back (collected ones, or books that could not be delivered), the visit
@@ -163,7 +164,7 @@ Each courier is one adapter with four calls — `quote`, `book`, `track`, `cance
 | `delivery.configure` | HO, FO, BM | Settings → Delivery, courier keys, webhook URL |
 | `delivery.manage` | FO, BM, LIB | The board, booking visits, reporting for a rider, receiving, cancelling, fees |
 | `delivery.assign` | FO, BM, LIB | Dispatching, fares, booking the courier |
-| `delivery.execute` | DEL | My deliveries: reporting the visits assigned to them |
+| `delivery.execute` | DEL | My deliveries: seeing and reporting the visits assigned to them, at the branches where they hold it (a rider whose role or branch is taken away no longer sees their run, `deliveries-mine`, nor a visit, `deliveries-get`) |
 
 Members book and cancel their own visits (`me-requestDelivery`, `me-cancelDelivery`), checked by ownership like other
 `me-*` actions. Deliveries are read only through functions (Security Rules deny clients).

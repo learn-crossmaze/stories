@@ -282,6 +282,7 @@ export const availability = query(
     );
     return { branches: rows.filter((r) => r.total > 0) };
   },
+  { open: 'Any signed-in user: only counts of copies per branch, which members need to decide where to borrow.' },
 );
 
 /**
@@ -320,6 +321,7 @@ export const availabilityMany = query(
     }
     return { books };
   },
+  { open: 'Any signed-in user: only counts of copies per branch, the same as copies-availability.' },
 );
 
 /**

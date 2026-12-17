@@ -62,7 +62,7 @@ export async function mayGive(actor: Actor, orgId: string, role: CustomRole, bra
   if (role.orgId && role.orgId !== orgId) return false;
   if (!within(branchIds, role.orgId ? role.branchIds : [ALL_BRANCHES])) return false;
   if (role.wholeOrg && !branchIds.includes(ALL_BRANCHES)) return false;
-  if (actor.isSuperAdmin) return true;
+  if (actor.asSuperAdmin()) return true;
   const { perms } = await actor.permissions(orgId, tx);
   return perms.has('staff.manageRoles') && role.permissions.every((p) => perms.has(p));
 }
@@ -70,7 +70,7 @@ export async function mayGive(actor: Actor, orgId: string, role: CustomRole, bra
 /** Whether `actor` may make or change a role with these settings (and, when changing, as it was). */
 async function mayAuthor(actor: Actor, role: Pick<CustomRole, 'orgId' | 'permissions' | 'branchIds' | 'wholeOrg'>, tx: Transaction) {
   if (role.permissions.some((p) => SUPER_ADMIN_ONLY.includes(p))) throw errors.invalid('One of the permissions is for Super Admins only.');
-  if (actor.isSuperAdmin) return;
+  if (actor.asSuperAdmin()) return;
   if (!role.orgId) throw errors.forbidden('Only a Super Admin makes roles for every organization.');
   const { perms, branchIds } = await actor.permissions(role.orgId, tx);
   if (!perms.has('roles.manage')) throw errors.forbidden();

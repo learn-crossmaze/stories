@@ -117,6 +117,56 @@ describe('the membership the command pipeline has already read', () => {
   });
 });
 
+describe('the access decision a call has made (fail closed, core/callable.ts)', () => {
+  const snap = (data: Membership | null) => ({ exists: !!data, data: () => data ?? undefined }) as unknown as FirebaseFirestore.DocumentSnapshot;
+  const tx = { get: vi.fn(async () => snap(null)) } as unknown as Transaction;
+  const actor = (platformRoles: 'SUPER_ADMIN'[] = []) => new Actor('u', null, true, { uid: 'u', email: null, displayName: null, status: 'ACTIVE', platformRoles, claimsVersion: 0 });
+
+  it('is made by every permission check, whatever it answered', async () => {
+    const checks: ((a: Actor) => Promise<unknown>)[] = [
+      (a) => a.can('loans.issue', 'orgA', undefined, tx),
+      (a) => a.require('loans.issue', 'orgA', undefined, tx).catch(() => undefined),
+      (a) => a.permissions('orgA', tx),
+      (a) => a.membership('orgA', tx),
+      async (a) => {
+        try {
+          a.requireSuperAdmin();
+        } catch {
+          // refused, and still decided
+        }
+      },
+    ];
+    for (const check of checks) {
+      const a = actor();
+      expect(a.decided).toBe(false);
+      await check(a);
+      expect(a.decided).toBe(true);
+    }
+  });
+
+  it('is made by an ownership check, and by a Super Admin let through; a "no" from asSuperAdmin decides nothing', () => {
+    const own = actor();
+    own.recordDecision();
+    expect(own.decided).toBe(true);
+    const nobody = actor();
+    expect(nobody.asSuperAdmin()).toBe(false);
+    expect(nobody.decided).toBe(false);
+    const sa = actor(['SUPER_ADMIN']);
+    expect(sa.isSuperAdmin).toBe(true);
+    expect(sa.decided).toBe(false); // reading it is not a decision
+    expect(sa.asSuperAdmin()).toBe(true);
+    expect(sa.decided).toBe(true);
+  });
+
+  it('is forgotten when the pipeline starts another attempt', async () => {
+    const a = actor();
+    a.prime(tx, 'orgA', snap(m('orgA', ['LIBRARIAN'], ['*'])));
+    await a.can('loans.issue', 'orgA', undefined, tx);
+    a.resetDecisions();
+    expect(a.decided).toBe(false);
+  });
+});
+
 describe('lostAccess', () => {
   const c = (o: Record<string, { b: string[]; p: string }>, sa = false) => ({ v: 1, sa, o: Object.fromEntries(Object.entries(o).map(([k, x]) => [k, { r: [], ...x }])) });
   it('is true only when a permission, branch, organization or Super Admin is taken away', () => {

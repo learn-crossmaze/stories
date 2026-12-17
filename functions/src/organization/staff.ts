@@ -54,7 +54,7 @@ async function authorize(
       throw errors.forbidden(actor.isSuperAdmin ? `${custom.defs.get(i)!.name} can't be given at the chosen branches.` : "You can't give one of the selected roles.");
     }
   }
-  if (actor.isSuperAdmin) return;
+  if (actor.asSuperAdmin()) return;
   if (targetUid === actor.uid) throw errors.forbidden("You can't change your own roles. Ask another administrator.");
   const mine = await actor.membership(orgId, tx);
   if (!mine || !holds(mine, 'staff.manageRoles')) throw errors.forbidden();
@@ -111,6 +111,8 @@ export const setRoles = command(
     employeeId: z.union([z.literal(''), z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{2,24}$/, 'must be 2–24 letters, digits or dashes')]).default(''),
   }),
   async ({ actor, input, requestId }, tx) => {
+    // Only someone who gives roles here learns whether the email has an account (`authorize` below decides the rest).
+    if (!(await actor.can('staff.manageRoles', input.orgId, undefined, tx))) throw errors.forbidden();
     const target = await loadTarget(input.email);
     const orgSnap = await tx.get(db.doc(`orgs/${input.orgId}`));
     if (!orgSnap.exists || orgSnap.get('status') !== 'ACTIVE') throw errors.notFound('Organization');
@@ -197,6 +199,8 @@ export const revoke = command(
   'staff-revoke',
   z.strictObject({ orgId: id, uid: id, reason }),
   async ({ actor, input, requestId }, tx) => {
+    // Only someone who manages roles here learns whether this person has one (`authorize` below decides the rest).
+    if (!(await actor.can('staff.manageRoles', input.orgId, undefined, tx))) throw errors.forbidden();
     const ref = db.doc(`users/${input.uid}/memberships/${input.orgId}`);
     const snap = await tx.get(ref);
     const existing = snap.exists ? (snap.data() as Membership) : null;

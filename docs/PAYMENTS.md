@@ -55,7 +55,9 @@ Amounts are integers in **paise**; currency INR.
   at the counter with any UPI app. If the Razorpay account doesn't have QR Codes enabled, a payment link is shown as
   a QR code instead (channel QR_LINK, not sent by SMS/email).
 - Requests are stored in `orgs/{o}/paymentRequests/{razorpayId}` (status OPEN → PAID / CANCELLED). A retried
-  request (same `requestId`) or an open request for the same subscription is reused, never duplicated. While one
+  request (same `requestId`) or an open request for the same subscription is reused, never duplicated. A retry is
+  answered only after the caller's permission (or, for `me-pay`, ownership) is checked, and only for the same
+  subscription: a `requestId` never shows a request to anyone else. While one
   call is asking Razorpay, it holds a short claim on the subscription and channel
   (`orgs/{o}/paymentRequestLocks/{subscriptionId}_{LINK|QR}`, lapses after 2 minutes), so two staff pressing *Send*
   at once get one link (the second is told to try again in a moment). If the subscription was paid or cancelled

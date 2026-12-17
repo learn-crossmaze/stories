@@ -88,6 +88,14 @@ describe('adjustments and corrections', () => {
     expect(await failure(adjust(bm, workerId, d1, null, '18:00'))).toBe('INVALID_INPUT');
   });
 
+  it('someone who has left keeps their sign-in on the record, but can no longer punch or ask for corrections', async () => {
+    // As COMPLETE_OFFBOARDING leaves it: the record is offboarded, its uid stays.
+    await db.doc(`orgs/${org}/employees/${workerId}`).update({ status: 'OFFBOARDED' });
+    expect(await failure(call(att.requestCorrection, worker, { orgId: org, date: d2, checkIn: '09:30', checkOut: '18:00', reason: 'Forgot to check in' }))).toBe('NOT_WORKING');
+    expect(await failure(call(att.punch, worker, { orgId: org, punch: 'IN' }))).toBe('NOT_WORKING');
+    expect((await db.collection(`orgs/${org}/attendanceCorrections`).get()).size).toBe(0);
+  });
+
   it('employees request corrections; someone else approves, which applies the times', async () => {
     const { correctionId } = await call<{ correctionId: string }>(att.requestCorrection, worker, { orgId: org, date: d2, checkIn: '09:30', checkOut: '14:00', reason: 'Forgot to check in' });
     expect(await failure(call(att.requestCorrection, worker, { orgId: org, date: d2, checkIn: '09:30', checkOut: '15:00', reason: 'Again' }))).toBe('ALREADY_REQUESTED');

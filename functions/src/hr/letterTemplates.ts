@@ -349,7 +349,7 @@ export const archive = command('letterTemplates-archive', z.strictObject({ orgId
 
 /** The built-in wording and the placeholder list, for the template editor and the issue form (any member of the org). */
 export const defaults = query('letterTemplates-defaults', z.strictObject({ orgId: id }), async ({ actor, input }) => {
-  if (!actor.isSuperAdmin && !(await actor.membership(input.orgId))) throw errors.forbidden();
+  if (!actor.asSuperAdmin() && !(await actor.membership(input.orgId))) throw errors.forbidden();
   return { builtIn: BUILT_IN, placeholders: PLACEHOLDERS };
 });
 

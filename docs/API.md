@@ -23,8 +23,8 @@ actions are rejected (`not-found`, "Unknown action.").
 
 | Kind | Helper | Pipeline |
 |---|---|---|
-| **Command** (changes data) | `command(name, schema, handler, after?, { prepare? })` | signed in → zod validation (strict: unknown fields rejected) → optional `prepare` (network calls, outside the transaction; skipped on a replay) → **one Firestore transaction**: idempotency lookup, read together with the caller's membership of `input.orgId`, while their profile loads (a disabled account is refused, also on a replay) → handler (permission check via `actor.require`, business rules, writes, `recordAudit`) → store result under `idempotency/{name}:{uid}:{requestId}` → commit → `after` side effects (e.g. claims sync) |
-| **Query / idempotent op** | `query(name, schema, handler)` | signed in → validation → load the caller (with their membership of `input.orgId`, in the same read) → handler |
+| **Command** (changes data) | `command(name, schema, handler, after?, { prepare?, open? })` | signed in → zod validation (strict: unknown fields rejected) → optional `prepare` (network calls, outside the transaction; skipped on a replay; must decide who is asking, see below) → **one Firestore transaction**: idempotency lookup, read together with the caller's membership of `input.orgId`, while their profile loads (a disabled account is refused, also on a replay) → handler (permission check via `actor.require`, business rules, writes, `recordAudit`) → **the handler must have decided who may call it**, else the transaction is abandoned → store result under `idempotency/{name}:{uid}:{requestId}` → commit → `after` side effects (e.g. claims sync) |
+| **Query / idempotent op** | `query(name, schema, handler, { open? })` | signed in → validation → load the caller (with their membership of `input.orgId`, in the same read) → handler → **the handler must have decided who may call it**, else its answer is withheld |
 
 - **`requestId`** (UUID, required on commands): the web client generates one per user action (`data/api.ts`
   `command()`); a retry with the same id returns the stored result instead of repeating the change. Records expire
@@ -43,6 +43,21 @@ actions are rejected (`not-found`, "Unknown action.").
   values with a `query` plus `recordAuditNow`.
 - **Permissions** are checked against the *authoritative* membership documents inside the transaction, not token
   claims (claims can lag a revocation).
+- **Fail closed: every action decides who may call it.** The caller's `Actor` (`core/rbac.ts`) records each permission
+  or ownership decision: `can`, `require`, `canCatalog`, `requireCatalog`, `permissions`, `membership` and
+  `requireSuperAdmin`, whatever they answered (a `can` that said no counts: the handler then acts on the no), a yes
+  from `asSuperAdmin`, and `recordDecision` where the decision is ownership rather than a permission (`requireOwner` in
+  `members/me.ts`, `isOwnRecord` in `hr/model.ts`, `rightsOf` in `site/admin.ts`). Helpers such as `requireFor`,
+  `canFor`, `requireSelfOr` and `requireBranch` go through these. A handler that finishes without any is refused with
+  `internal`/`NO_ACCESS_CHECK` and an error log line naming the action: a command inside its transaction, before
+  anything is written (no change, no audit entry, no idempotency record, no `after`); a query before its answer leaves.
+  Each attempt of a command's transaction decides afresh, and a `prepare` step must decide too (what it made is then
+  undone). An action meant for anyone signed in says so, with the reason, in its definition (`{ open: '…' }`); these
+  are exactly `copies-availability`, `copies-availabilityMany` (counts only), `me-overview`, `me-joinOptions`,
+  `me-join` (member self-service scoped to the caller), `users-ensureProfile` (their own profile) and
+  `platform-bootstrapSuperAdmin` (the configured email, once), plus the router's `ping`.
+  `functions/test/emulator/routesClosed.test.ts` calls every other action as a signed-in person with no role and no
+  membership, with made-up input that passes its validation, and fails if any answers or writes.
 - **Audit**: `recordAudit(tx, …)` writes `orgs/{o}/auditLogs` (or `platformAuditLogs`) in the same transaction, so a
   change can never commit without its audit entry.
 
@@ -52,7 +67,9 @@ Domain failures throw `AppError(code, reason, message)`: `message` is written fo
 machine code (`FORBIDDEN`, `INVALID_INPUT`, `NOT_FOUND`, `BRANCH_CODE_TAKEN`, `USER_NOT_FOUND`,
 `EMAIL_NOT_VERIFIED`, `ALREADY_BOOTSTRAPPED`, …). Firestore contention or overload returns `aborted`/`BUSY`
 (retryable). Unexpected errors are logged server-side and returned as a generic "Something went wrong" — internals
-never reach the client.
+never reach the client. An action whose handler checked nothing returns the same generic message with the reason
+`NO_ACCESS_CHECK` (a bug in that action; its log line says `refused, the handler made no permission or ownership
+check`, with `security: true`).
 
 ## Logs
 
@@ -74,7 +91,7 @@ line per failed document (`path`). Useful Cloud Logging filters: `jsonPayload.fn
 | `departments-create` / `-rename` / `-archive` | `departments.manage` | `orgId, name, branchId?` / `…departmentId, name` / `…departmentId, reason` |
 | `orgs-setNumbering` | `branches.manage` across all branches | `orgId, employee, headOfficeCode` (head-office employee ID pattern and the code `{BRANCH}` stands for; `''` = default / HO) |
 | `branches-setNumbering` | `branches.manage` (at branch) | `orgId, branchId, copy, member, location, employee` (patterns, `''` = default; see NUMBERING.md) |
-| `staff-setRoles` | `staff.manageRoles` + grant rules (RBAC.md §4.1) | `orgId, email, roles[], branchIds[], employeeId?` (blank = keep or auto-number; the web no longer sends it: IDs are set on the employee record) |
+| `staff-setRoles` | `staff.manageRoles` (checked before the email is looked up, so no one else learns whether it has an account) + grant rules (RBAC.md §4.1) | `orgId, email, roles[], branchIds[], employeeId?` (blank = keep or auto-number; the web no longer sends it: IDs are set on the employee record) |
 | `staff-revoke` | same | `orgId, uid, reason` |
 
 ## Phase 1 callables
@@ -97,7 +114,7 @@ line per failed document (`path`). Useful Cloud Logging filters: `jsonPayload.fn
 | Subscriptions | `subscriptions-create/cancelPending` (`duration`: the billing option; optional when the plan has one). `subscriptions-create` also takes an optional `payment: {method, amountMinor, reference}` (staff only; `me-subscribe` refuses it): the plan is sold and the counter payment recorded in one step, and the result adds `paymentId, startAt, endAt` | `subscriptions.manage`; with `payment` also `payments.recordOffline`, both at the member's branch |
 | | `subscriptions-upgradeQuote` (query: `memberId`; returns `current` with `termDays`, `unusedDays`, `creditMinor`, and `options` with fee, deposit, total and new dates, or `blocked`), `subscriptions-upgrade` (`memberId, planId, duration`) — pro-rated mid-term upgrade; members: `me-upgradeQuote`, `me-upgrade` | `subscriptions.manage` at the member's branch; members for their own or their wards' memberships |
 | Payments | `payments-recordOffline` (also cancels the subscription's open links and QR codes; returns `cancelledRequestIds`) | `payments.recordOffline` |
-| | `payments-createRequest` (`subscriptionId, channel: LINK\|QR, requestId`), `payments-cancelRequest` | `payments.recordOffline` at the subscription's branch |
+| | `payments-createRequest` (`subscriptionId, channel: LINK\|QR, requestId`; the request made by an earlier call with the same `requestId` is returned only after the permission check, and a `requestId` already used for another subscription is refused, `REQUEST_ID_REUSED`; `me-pay` the same), `payments-cancelRequest` | `payments.recordOffline` at the subscription's branch |
 | | `payments-checkRequest` (query; `paymentRequestId`; returns `status`) — asks Razorpay and applies a payment found; the Collect online dialog also calls it by itself while a request is open | `payments.view` |
 | | `payments-refund` (query; `paymentId, amountMinor, depositMinor, method: RAZORPAY\|OFFLINE_*, reference, speed, reason, requestId`) | `payments.refund` at the payment's branch |
 | | `payments-checkRefund` (query) | `payments.view` |
@@ -108,9 +125,9 @@ line per failed document (`path`). Useful Cloud Logging filters: `jsonPayload.fn
 | Reservations | `reservations-place` (`memberId, bookId, branchId`; returns `reservationId`, `status` ALLOCATED or WAITING, `copyCode`), `reservations-cancel` (`reservationId, reason`); members: `me-reserve`, `me-cancelReservation` | `reservations.manage` at the branch; members for their own or their wards' memberships |
 | Transfers | `transfers-create` (`fromBranchId, toBranchId, copyIds[1–50, each once], note?, dispatch?`; with `dispatch: true` the transfer is created already in transit, otherwise a draft; returns `transferId`), `transfers-dispatch` / `transfers-cancel` (a draft; sending branch), `transfers-receive` (destination: `transferId, items[1–50]{barcode (label or copy code), condition? (kept when left out), damaged?}, locationId?`; returns `complete`, `shelved` and `allocated[{code, bookTitle, memberName, memberCode}]`, the copies now held for waiting members, named only with `members.view` there) | `books.transfer`; `transfers-receive` with `locationId` also `copies.manage` at the destination |
 | Home delivery | `deliveries-settings` (query), `deliveries-saveSettings` (fee, PIN codes, slots, location, ways, courier keys write-only) — see [DELIVERY.md](DELIVERY.md) | `delivery.configure` (HO, FO, BM); settings read also `delivery.manage` |
-| | `deliveries-create` (`branchId, memberId, kind DELIVER\|PICKUP\|EXCHANGE, date, slot, address{…, geo}, note, holdIds, collectLoanIds`; the address is also kept on the member as `deliveryAddress` for the next booking), `deliveries-list` (query: `branchId, closed?`; returns `{open, closed}`, with `closed` empty unless `closed: true` asks for the visits closed in the last 14 days), `deliveries-counts` (query: `branchId`; returns `{requested, returning}`, the visits to dispatch and the bags to receive), `deliveries-get` (query), `deliveries-receive`, `deliveries-cancel` (`reason`), `deliveries-recordFee` (`method` OFFLINE_* or WAIVED), `deliveries-sync` (query: `branchId, deliveryId?`; courier statuses of up to 10 orders asked together, or of one delivery of that branch) | `delivery.manage` at the branch |
+| | `deliveries-create` (`branchId, memberId, kind DELIVER\|PICKUP\|EXCHANGE, date, slot, address{…, geo}, note, holdIds, collectLoanIds`; the address is also kept on the member as `deliveryAddress` for the next booking), `deliveries-list` (query: `branchId, closed?`; returns `{open, closed}`, with `closed` empty unless `closed: true` asks for the visits closed in the last 14 days), `deliveries-counts` (query: `branchId`; returns `{requested, returning}`, the visits to dispatch and the bags to receive), `deliveries-get` (query; also the assigned rider while they hold `delivery.execute` at the delivery's branch), `deliveries-receive`, `deliveries-cancel` (`reason`), `deliveries-recordFee` (`method` OFFLINE_* or WAIVED), `deliveries-sync` (query: `branchId, deliveryId?`; courier statuses of up to 10 orders asked together, or of one delivery of that branch) | `delivery.manage` at the branch |
 | | `deliveries-dispatch` (`barcodes, method OWN\|MANUAL\|PORTER, riderUid, courier{name, reference, trackingUrl}, waiveFee`; books are issued, a courier app is booked after commit), `deliveries-quote` (query: `courier`), `deliveries-book` (query: book the courier again) | `delivery.assign` at the branch |
-| | `deliveries-mine` (query), `deliveries-report` (`outcome DELIVERED\|FAILED, collectedLoanIds, failReason, handedTo, fee{method, reference}`) | the assigned rider (`delivery.execute`), or `delivery.manage` |
+| | `deliveries-mine` (query: the caller's run, only at branches where they still hold `delivery.execute` or `delivery.manage`; refused to anyone holding neither, so a rider whose role or branch was taken away sees none, even while still assigned), `deliveries-report` (`outcome DELIVERED\|FAILED, collectedLoanIds, failReason, handedTo, fee{method, reference}`) | the assigned rider (`delivery.execute` at the delivery's branch), or `delivery.manage` there |
 | | `me-requestDelivery`, `me-cancelDelivery` (member self-service) | the member's account holder or guardian; plan must include home delivery |
 | | `deliveryWebhook` (HTTPS, courier status updates) | the branch's token in `?o=&b=&t=` |
 
@@ -121,9 +138,9 @@ Rights are worked out across all of the caller's organizations (`rightsOf` in `f
 
 | Group | Callables | Permission |
 |---|---|---|
-| Overview and lists | `site-overview` (query; `counts`: `newSubmissions`, `callsThisWeek`, `openJobs`, and `alertRecipients`, the number of people on the enquiry alerts list, `null` unless a website manager), `site-list` (query: `kind`), `site-get` (query: `kind, id?, orgId?`) | `website.manage`, `website.branch` or `blog.write`; each sees what they may edit |
+| Overview and lists | `site-overview` (query; `counts`: `newSubmissions`, `callsThisWeek`, `openJobs`, and `alertRecipients`, the number of people on the enquiry alerts list, `null` unless a website manager), `site-list` (query: `kind`; `branch` is refused to anyone who may edit no branch page), `site-get` (query: `kind, id?, orgId?`) | `website.manage`, `website.branch` or `blog.write`; each sees what they may edit |
 | Items | `site-save` (`kind, id?, orgId?, draft, publish?`; with `publish: true` the saved draft goes on the website in the same transaction, and nothing is saved if it can't be published), `site-publish`, `site-unpublish`, `site-requestReview` (posts). All four return how the item now stands (`id, exists, status, isLive, changed, liveSlug, liveOn, previewToken, review, updatedAt, updatedBy, publishedAt, publishedBy, canPublish, canDelete`), never the draft; the publishing ones also `result` (`publish`, `unpublish` or `none`) | `website.manage` for everything; `website.branch` for the branch's page and posts about the branch; `blog.write` to save one's own posts and ask for a review |
-| | `site-discard`, `site-delete`, `site-publishAll` (returns `published`, `blocked`), `site-uploadImage` (query: `image` base64, 2 MB at most; the file is named after `requestId`) | as above |
+| | `site-discard`, `site-delete`, `site-publishAll` (returns `published`, `blocked`; refused to anyone who may publish nothing, i.e. without `website.manage` or `website.branch`), `site-uploadImage` (query: `image` base64, 2 MB at most; the file is named after `requestId`) | as above |
 | Enquiries | `site-submissions` (query: `limit?`, `open?`; `open: true` = only those not handled yet), `site-submission` (query: `id`; one enquiry, not found when it is another branch's), `site-resume` (query) | `website.manage` (all) or `website.branch` (their branches') |
 | | `site-markHandled` (`id, handled, note?`; the note changes only when one is sent), `site-deleteSubmission` | as above; delete: `website.manage` |
 | Settings | `site-calls` (query: `days`), `site-connections` (query), `site-saveConnections`, `site-admins` (query) | `website.manage` |
@@ -148,7 +165,7 @@ Rights are worked out across all of the caller's organizations (`rightsOf` in `f
 | Attendance | `shifts-save/archive`, `holidays-save/remove` | `hr.config` |
 | | `attendance-assignShift`, `attendance-adjust` (reason; never your own day) | `attendance.manage` at the employee's branch |
 | | `attendance-punch` (`punch: IN\|OUT`; own, or for someone else at the desk). Returns the day it wrote: `date` (a check-out can close yesterday's overnight day), `status`, `late`, `lateMinutes`, `earlyExit`, `missedCheckout`, `workedMinutes`, and `checkIn` / `checkOut` in milliseconds | the employee; `attendance.manage` for others |
-| | `attendance-requestCorrection` / `attendance-decideCorrection` | the employee / `corrections.approve` (never your own) |
+| | `attendance-requestCorrection` / `attendance-decideCorrection` | the employee, while still working here (`NOT_WORKING` once offboarded) / `corrections.approve` (never your own) |
 | | `attendance-finalize` (query; writes the month; refused while corrections or leave wait), `attendance-reopen` (refused while that month's payroll is submitted or approved) | `attendance.finalize` for the branch (org-wide for head office) |
 | Leave | `leaveTypes-save/archive` | `hr.config` |
 | | `leave-apply` (`typeId`, `from`, `to`, `halfDay: NONE\|FIRST\|SECOND`, reason; own, or `employeeId` for someone else; `approve: true` approves leave recorded for someone else in the same step, never your own). Returns `leaveId`, `days`, `status` | the employee; `leave.approve` at the branch for others |
