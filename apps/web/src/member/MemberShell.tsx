@@ -13,7 +13,7 @@ import { useRouteFocus } from '../shared/useRouteFocus';
 import { useWarmBackend } from '../shared/useWarmBackend';
 import { t } from '../strings';
 import { mt } from '../strings/member';
-import { MemberDataProvider } from './memberData';
+import { MemberDataProvider, useMemberData } from './memberData';
 import { clearCards } from './offlineCard';
 
 const MAIN_ID = 'main';
@@ -58,11 +58,36 @@ function ThemeSwitch() {
 }
 
 /**
+ * The library the member belongs to, beside the website's name: its logo and short name (Master control → Branding),
+ * so a member sees whose card and books these are. Nothing until the organization has set either.
+ */
+function OrgBrand() {
+  const { current } = useMemberData();
+  const brand = current?.branding;
+  if (!current || !brand || (!brand.logoUrl && !brand.shortName)) return null;
+  return (
+    <span className="m-org-brand">
+      {brand.logoUrl && <img src={brand.logoUrl} alt="" height="30" />}
+      <span className="m-org-brand-name">{brand.shortName || current.orgName}</span>
+    </span>
+  );
+}
+
+/**
  * The member area's frame, in the website's look: the website header (with its main pages), the account's own
  * tabs, and the website footer. Staff see a link to their console. On phones the tabs are a bar fixed at the bottom
- * of the screen and the header scrolls away (memberTheme.css).
+ * of the screen and the header scrolls away (memberTheme.css). The memberships load around all of it, so the header
+ * can show the member's library.
  */
 export function MemberShell() {
+  return (
+    <MemberDataProvider>
+      <MemberFrame />
+    </MemberDataProvider>
+  );
+}
+
+function MemberFrame() {
   const { claims, repo } = useAuth();
   const { pathname } = useLocation();
   useRouteFocus(MAIN_ID, t.memberAreaAccount);
@@ -84,6 +109,7 @@ export function MemberShell() {
               Stories <em>for all</em>
             </span>
           </a>
+          <OrgBrand />
           <nav className="m-site-links" aria-label={t.memberAreaWebsite}>
             <a href="/books">{mt.siteBooks}</a>
             <a href="/plans">{mt.sitePlans}</a>
@@ -115,14 +141,12 @@ export function MemberShell() {
         </nav>
       </header>
       <main className="m-main m-wrap" id={MAIN_ID} tabIndex={-1}>
-        <MemberDataProvider>
-          {/* A page that crashes shows a message in its place; the header, the tabs and the footer stay. */}
-          <PageErrorBoundary where="member" resetKey={pathname}>
-            <Suspense fallback={<SkeletonRows />}>
-              <Outlet />
-            </Suspense>
-          </PageErrorBoundary>
-        </MemberDataProvider>
+        {/* A page that crashes shows a message in its place; the header, the tabs and the footer stay. */}
+        <PageErrorBoundary where="member" resetKey={pathname}>
+          <Suspense fallback={<SkeletonRows />}>
+            <Outlet />
+          </Suspense>
+        </PageErrorBoundary>
       </main>
       <footer className="m-footer">
         <div className="m-wrap m-footer-grid">

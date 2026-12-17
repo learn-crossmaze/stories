@@ -1,36 +1,93 @@
-// HR settings: PF, ESI and professional tax, as versions from a month.
+// HR settings: PF, ESI and professional tax, as versions from a month. Professional tax differs by state: a version
+// may keep slabs for some states, which branches in those states pay (docs/DECISIONS.md D31).
 import { useState } from 'react';
 
 import { command } from '../../data/api';
 import { monthIST } from '../../shared/dates';
-import { DEFAULT_SETTINGS, listSettings, type StatutorySettings } from '../../data/payroll';
-import { ErrorState, Icon, SkeletonRows } from '../../shared/ui';
+import type { Branch } from '../../data/org';
+import { DEFAULT_SETTINGS, listSettings, type ProfessionalTax, type StatutorySettings } from '../../data/payroll';
+import { STATE_CODES, stateName, type StateCode } from '../../shared/states';
+import { ErrorState, Icon, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
+import { ct } from '../../strings/control';
 import { ht } from '../../strings/hr';
-import { Dialog, DialogActions, FormError, TextField, useSubmit } from '../components/Dialog';
+import { Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
+import { SourceBadge } from '../components/override';
+import { useWorkspace } from '../Workspace';
 
 const num = (v: string) => /^(?:\d+|\d+\.\d+)$/.test(v.trim());
 const whole = (v: string) => /^\d+$/.test(v.trim());
 type Str<T> = { [K in keyof T]: T[K] extends number ? string : T[K] extends boolean ? boolean : T[K] };
+
+/** Professional tax as the form holds it. */
+interface PtForm {
+  enabled: boolean;
+  slabs: { from: string; amount: string }[];
+  feb: string;
+}
+
+const ptForm = (pt: ProfessionalTax): PtForm => ({
+  enabled: pt.enabled,
+  slabs: pt.slabs.map((x) => ({ from: String(x.from), amount: String(x.amount) })),
+  feb: pt.februaryAmount === null ? '' : String(pt.februaryAmount),
+});
+const ptValid = (pt: PtForm) => pt.slabs.length > 0 && pt.slabs.every((x) => whole(x.from) && whole(x.amount)) && (pt.feb === '' || whole(pt.feb));
+const ptOf = (pt: PtForm): ProfessionalTax => ({
+  enabled: pt.enabled,
+  slabs: pt.slabs.map((x) => ({ from: Number(x.from), amount: Number(x.amount) })),
+  februaryAmount: pt.feb === '' ? null : Number(pt.feb),
+});
+
+/** Monthly slabs, a February amount and whether to deduct it: the organization's, or one state's. */
+function PtFields({ pt, onChange, touched, label }: { pt: PtForm; onChange: (pt: PtForm) => void; touched: boolean; label?: string }) {
+  const err = (ok: boolean) => (touched && !ok ? 'Enter a number.' : undefined);
+  const slabs = pt.slabs;
+  const setSlabs = (next: PtForm['slabs']) => onChange({ ...pt, slabs: next });
+  return (
+    <>
+      <label className="check">
+        <input type="checkbox" checked={pt.enabled} onChange={(e) => onChange({ ...pt, enabled: e.target.checked })} /> {ht.enabled}
+      </label>
+      {slabs.map((x, i) => (
+        <div key={i} className="line-row">
+          <TextField label={ht.ptSlabFrom} value={x.from} onChange={(v) => setSlabs(slabs.map((y, j) => (j === i ? { ...y, from: v } : y)))} error={err(whole(x.from))} />
+          <TextField label={ht.ptSlabAmount} value={x.amount} onChange={(v) => setSlabs(slabs.map((y, j) => (j === i ? { ...y, amount: v } : y)))} error={err(whole(x.amount))} />
+          <button
+            type="button"
+            className="btn btn-text"
+            disabled={slabs.length === 1}
+            onClick={() => setSlabs(slabs.filter((_, j) => j !== i))}
+            aria-label={`${ht.removeLine} ${ht.ptSlabFrom} ${x.from}${label ? ` (${label})` : ''}`}
+          >
+            {ht.removeLine}
+          </button>
+        </div>
+      ))}
+      <button type="button" className="btn btn-text" onClick={() => setSlabs([...slabs, { from: '', amount: '' }])}>
+        {ht.addSlab}
+      </button>
+      <TextField label={ht.februaryAmount} value={pt.feb} onChange={(feb) => onChange({ ...pt, feb })} error={touched && pt.feb !== '' && !whole(pt.feb) ? 'Enter a number.' : undefined} />
+    </>
+  );
+}
 
 function SettingsDialog({ orgId, current, onClose, onSaved }: { orgId: string; current: StatutorySettings; onClose: () => void; onSaved: () => void }) {
   const str = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? String(v) : v])) as Str<T>;
   const [from, setFrom] = useState(monthIST());
   const [pf, setPf] = useState(str(current.pf));
   const [esi, setEsi] = useState(str(current.esi));
-  const [slabs, setSlabs] = useState(current.pt.slabs.map((s) => ({ from: String(s.from), amount: String(s.amount) })));
-  const [ptOn, setPtOn] = useState(current.pt.enabled);
-  const [feb, setFeb] = useState(current.pt.februaryAmount === null ? '' : String(current.pt.februaryAmount));
+  const [pt, setPt] = useState(ptForm(current.pt));
+  const [states, setStates] = useState(Object.entries(current.ptStates ?? {}).map(([state, x]) => ({ state, pt: ptForm(x) })));
+  const [adding, setAdding] = useState<StateCode | ''>('');
   const [touched, setTouched] = useState(false);
   const err = (ok: boolean) => (touched && !ok ? 'Enter a number.' : undefined);
   const valid =
     /^\d{4}-\d{2}$/.test(from) &&
     [pf.employeeRate, pf.employerRate, pf.epsRate, esi.employeeRate, esi.employerRate].every(num) &&
     [pf.wageCeiling, esi.grossLimit].every(whole) &&
-    slabs.length > 0 &&
-    slabs.every((s) => whole(s.from) && whole(s.amount)) &&
-    (feb === '' || whole(feb));
+    ptValid(pt) &&
+    states.every((x) => ptValid(x.pt));
   const { busy, error, submit } = useSubmit(async () => {
     setTouched(true);
     if (!valid) return;
@@ -39,7 +96,8 @@ function SettingsDialog({ orgId, current, onClose, onSaved }: { orgId: string; c
       effectiveFrom: from,
       pf: { enabled: pf.enabled, employeeRate: Number(pf.employeeRate), employerRate: Number(pf.employerRate), epsRate: Number(pf.epsRate), wageCeiling: Number(pf.wageCeiling), capAtCeiling: pf.capAtCeiling },
       esi: { enabled: esi.enabled, employeeRate: Number(esi.employeeRate), employerRate: Number(esi.employerRate), grossLimit: Number(esi.grossLimit) },
-      pt: { enabled: ptOn, slabs: slabs.map((s) => ({ from: Number(s.from), amount: Number(s.amount) })), februaryAmount: feb === '' ? null : Number(feb) },
+      pt: ptOf(pt),
+      ptStates: states.map((x) => ({ state: x.state, ...ptOf(x.pt) })),
     });
     onSaved();
     onClose();
@@ -75,20 +133,43 @@ function SettingsDialog({ orgId, current, onClose, onSaved }: { orgId: string; c
         </fieldset>
         <fieldset className="choices">
           <legend>{ht.ptSection}</legend>
-          {check(ht.enabled, ptOn, setPtOn)}
-          {slabs.map((s, i) => (
-            <div key={i} className="line-row">
-              <TextField label={ht.ptSlabFrom} value={s.from} onChange={(v) => setSlabs(slabs.map((x, j) => (j === i ? { ...x, from: v } : x)))} error={err(whole(s.from))} />
-              <TextField label={ht.ptSlabAmount} value={s.amount} onChange={(v) => setSlabs(slabs.map((x, j) => (j === i ? { ...x, amount: v } : x)))} error={err(whole(s.amount))} />
-              <button type="button" className="btn btn-text" disabled={slabs.length === 1} onClick={() => setSlabs(slabs.filter((_, j) => j !== i))} aria-label={`${ht.removeLine} ${ht.ptSlabFrom} ${s.from}`}>
-                {ht.removeLine}
-              </button>
-            </div>
+          <PtFields pt={pt} onChange={setPt} touched={touched} />
+        </fieldset>
+        <fieldset className="choices">
+          <legend>{ht.ptByState}</legend>
+          <p className="muted small">{ht.ptByStateIntro}</p>
+          {states.map((x, i) => (
+            <section key={x.state} className="override" aria-label={stateName(x.state)}>
+              <div className="override-head">
+                <strong>{stateName(x.state)}</strong>
+                <button type="button" className="btn btn-text" onClick={() => setStates(states.filter((_, j) => j !== i))} aria-label={`${ct.useOrg}: ${stateName(x.state)}`}>
+                  {ct.useOrg}
+                </button>
+              </div>
+              <PtFields pt={x.pt} onChange={(next) => setStates(states.map((y, j) => (j === i ? { ...y, pt: next } : y)))} touched={touched} label={stateName(x.state)} />
+            </section>
           ))}
-          <button type="button" className="btn btn-text" onClick={() => setSlabs([...slabs, { from: '', amount: '' }])}>
-            {ht.addSlab}
-          </button>
-          <TextField label={ht.februaryAmount} value={feb} onChange={setFeb} error={touched && feb !== '' && !whole(feb) ? 'Enter a number.' : undefined} />
+          <div className="row">
+            <SelectField<StateCode | ''>
+              label={ht.ptAddState}
+              value={adding}
+              onChange={setAdding}
+              options={[{ value: '', label: t.stateChoose }, ...STATE_CODES.filter((c) => !states.some((x) => x.state === c)).map((c) => ({ value: c, label: stateName(c) }))]}
+            />
+            <button
+              type="button"
+              className="btn btn-outlined"
+              disabled={!adding}
+              onClick={() => {
+                if (!adding) return;
+                // A state starts from the organization's slabs, to be changed to its own.
+                setStates([...states, { state: adding, pt: { ...pt, slabs: pt.slabs.map((y) => ({ ...y })) } }]);
+                setAdding('');
+              }}
+            >
+              {ht.ptAddStateButton}
+            </button>
+          </div>
         </fieldset>
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={t.save} onCancel={onClose} />
@@ -126,7 +207,56 @@ export function PayrollSettingsSection({ orgId }: { orgId: string }) {
           ))}
         </ul>
       )}
+      {!versions.loading && !versions.error && <PtByBranch settings={latest(list)} />}
       {editing && <SettingsDialog orgId={orgId} current={list[0]} onClose={() => setEditing(false)} onSaved={versions.reload} />}
+    </section>
+  );
+}
+
+/** The version in force this month (the list is newest first; later months' versions wait their turn). */
+function latest(list: StatutorySettings[]): StatutorySettings {
+  const now = monthIST();
+  return list.find((v) => v.effectiveFrom <= now) ?? list[list.length - 1];
+}
+
+/** Which professional tax each active branch pays this month, and where it comes from: its state's, or the organization's. */
+function PtByBranch({ settings }: { settings: StatutorySettings }) {
+  const { branches } = useWorkspace();
+  const active = branches.filter((b) => b.status === 'ACTIVE');
+  if (!active.length) return null;
+  const ownOf = (b: Branch) => (b.stateCode ? settings.ptStates?.[b.stateCode] : undefined);
+  return (
+    <section className="section" aria-labelledby="pt-by-branch">
+      <h2 id="pt-by-branch">{ht.ptByBranch}</h2>
+      <p className="muted">{ht.ptByBranchIntro}</p>
+      <TableWrap>
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col">{ct.colBranch}</th>
+              <th scope="col">{t.state}</th>
+              <th scope="col">{ht.ptSection}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {active.map((b) => {
+              const own = ownOf(b);
+              return (
+                <tr key={b.id}>
+                  <td>{b.name}</td>
+                  <td>{b.stateCode ? stateName(b.stateCode) : <span className="muted">{ht.ptNoState}</span>}</td>
+                  <td>
+                    {ht.ptSummary(own ?? settings.pt)}
+                    <div>
+                      <SourceBadge from={own ? 'branch' : 'org'} />
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </TableWrap>
     </section>
   );
 }

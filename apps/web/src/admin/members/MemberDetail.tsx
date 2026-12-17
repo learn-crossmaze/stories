@@ -7,6 +7,7 @@ import { command } from '../../data/api';
 import { memberSubscriptions } from '../../data/billing';
 import { label, toDate } from '../../data/common';
 import { getMember, wardsOf } from '../../data/members';
+import { brandingOf } from '../../data/org';
 import type { Permission } from '../../generated/rbac';
 import { firstName } from '../../shared/format';
 import { PhoneLink } from '../../shared/PhoneLink';
@@ -232,6 +233,7 @@ export function MemberDetailPage() {
                 code: m.code,
                 validUntil: current ? (toDate(current.endAt)?.toISOString() ?? null) : null,
                 guardianName: m.guardian?.name ?? null,
+                brand: brandingOf(org),
               }}
             />
           </Dialog>

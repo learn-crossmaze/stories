@@ -9,6 +9,7 @@ import { wt } from '../strings/messaging';
 import { dt } from '../strings/delivery';
 import { st } from '../strings/site';
 import type { IconName } from '../shared/ui';
+import { SETTINGS_REQUIRES } from './control/settingsIndex';
 
 /** Permission needed in the current organization (any of a list); `superAdmin` for platform pages; null for everyone. */
 export type Requirement = Permission | Permission[] | 'superAdmin' | null;
@@ -141,6 +142,9 @@ export const MENU: NavEntry[] = [
     label: ct.group,
     icon: 'tune',
     items: [
+      // Every settings area, searchable (control/settingsIndex.ts): for anyone who may change one of them.
+      { to: paths.adminSettings, label: ct.navHub, icon: 'search', requires: SETTINGS_REQUIRES },
+      { to: paths.adminBranding, label: ct.navBranding, icon: 'palette', requires: 'config.manage' },
       { to: paths.adminRoles, label: ct.navRoles, icon: 'key', requires: 'roles.manage' },
       { to: paths.adminLibraryRules, label: ct.navRules, icon: 'book', requires: 'config.manage' },
       { to: paths.adminHrSettings, label: ht.navJobSettings, icon: 'badge', requires: 'hr.config' },

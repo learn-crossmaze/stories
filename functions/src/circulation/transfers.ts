@@ -181,7 +181,7 @@ export const receive = command(
     }
     const titles = [...new Set(scanned.filter((s) => !s.it.damaged).map((s) => s.copy.bookId))];
     const [{ holdHours }, ...queues] = await Promise.all([
-      readCirculationConfig(tx, input.orgId),
+      readCirculationConfig(tx, input.orgId, toBranchId),
       ...titles.map((bookId) => nextWaiting(tx, input.orgId, toBranchId, bookId, 10)),
     ]);
     const waitingByBook = new Map(titles.map((bookId, n) => [bookId, queues[n]]));

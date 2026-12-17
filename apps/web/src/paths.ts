@@ -50,6 +50,8 @@ export const paths = {
   adminSettingsPayroll: '/admin/settings/payroll',
   adminSettingsWhatsApp: '/admin/settings/whatsapp',
   adminSettingsDelivery: '/admin/settings/delivery',
+  adminSettings: '/admin/settings',
+  adminBranding: '/admin/settings/branding',
   adminRoles: '/admin/settings/roles',
   adminLibraryRules: '/admin/settings/library',
   adminVersions: '/admin/settings/versions',

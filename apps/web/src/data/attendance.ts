@@ -8,17 +8,27 @@ export type Weekday = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
 export const WEEKDAYS: Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 export type DayStatus = 'PRESENT' | 'HALF_DAY' | 'ABSENT' | 'WEEKLY_OFF' | 'HOLIDAY' | 'ON_LEAVE' | 'IN_PROGRESS';
 
-export interface Shift {
-  id: string;
-  name: string;
+/** When a shift starts and ends, and how its days are counted. */
+export interface ShiftTimings {
   start: string;
   end: string;
   breakMinutes: number;
   graceMinutes: number;
   halfDayMinutes: number;
   fullDayMinutes: number;
-  status: 'ACTIVE' | 'ARCHIVED';
 }
+
+export interface Shift extends ShiftTimings {
+  id: string;
+  name: string;
+  status: 'ACTIVE' | 'ARCHIVED';
+  /** Branches' own timings for this shift (docs/DECISIONS.md D31); a branch not listed uses the shift's. */
+  branches?: Record<string, ShiftTimings>;
+}
+
+/** A branch's own timings for a shift, or null to use the shift's ("Use organisation setting"). */
+export const setBranchTimings = (orgId: string, shiftId: string, branchId: string, timings: ShiftTimings | null) =>
+  command('shifts-setBranchTimings', { orgId, shiftId, branchId, timings });
 
 export interface Holiday {
   id: string;

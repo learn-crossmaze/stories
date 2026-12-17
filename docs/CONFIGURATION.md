@@ -21,6 +21,13 @@ those who may open that kind of record: docs/DECISIONS.md D22), and takes effect
 permissions are in [RBAC_TABLE.md](RBAC_TABLE.md); "with all branches" means the permission counts only for
 someone whose access covers every branch of the organization (¹ in that table).
 
+**Master control → All settings** is the group's landing page: it lists every settings area below that the person
+may change (Master control's pages and the settings kept elsewhere: branches, departments, plans, catalogue lists,
+shelves, the website), with one search box over the names and descriptions of the settings, each result linking
+to its page. The list is declared once in `apps/web/src/admin/control/settingsIndex.ts` (the words in
+`strings/control.ts` `areas`): a new setting is added there too, and a test checks that each area links to a page of
+the menu that asks the same permission.
+
 Secret values (payment, WhatsApp and courier keys) are written only: they are sealed when saved and never shown
 again; a page only says that one is set (docs/DECISIONS.md D23).
 
@@ -29,27 +36,68 @@ again; a page only says that one is set (docs/DECISIONS.md D23).
 | Setting | Console page | Stored at | Level | Who can change it |
 |---|---|---|---|---|
 | Organizations: name, active or suspended | Organization → Organizations | `orgs/{o}` | Organization | Super Admin |
-| Branches: name, code (fixed once made), address, contact, opening hours, weekly offs | Organization → Branches | `orgs/{o}/branches/{b}` | Branch | `branches.manage` with all branches (Branch Owner with all branches) |
+| Branding: logo (PNG or JPEG, at most 500 KB), brand colour, short name (see Branding below) | Master control → Branding | `orgs/{o}` (`branding`), the logo file in Storage at `branding/{o}/` | Organization | `config.manage` with all branches (Branch Owner with all branches) |
+| Branches: name, code (fixed once made), state (it decides the professional tax its staff pay), address, contact, opening hours, weekly offs | Organization → Branches | `orgs/{o}/branches/{b}` | Branch | `branches.manage` with all branches (Branch Owner with all branches) |
 | Numbering of copies, members and shelves | Organization → Branches → numbering | `orgs/{o}/branches/{b}` (`numbering`) | Branch | `branches.manage` with all branches |
 | Employee ID pattern, head office code | Organization → Branches → head office numbering | `orgs/{o}` (`numbering`, `headOfficeCode`) | Organization | `branches.manage` with all branches |
 | Book number pattern | Collection → Catalogue | `config/numbering` | Stories-wide | `books.edit` in the corporate organization with all branches |
 | Departments | Organization → Departments | `orgs/{o}/departments` | Organization | `departments.manage` with all branches (Branch Owner, HR Admin) |
 | Roles of the organization's own | Master control → Roles | `roles/{id}` (with its `orgId` and branches) | Organization (each role names its branches) | `roles.manage` (Branch Owner), only from permissions they hold and for branches they cover; ready-made roles come from `permissions.json` and change only in code |
-| Library rules: how long a reserved copy waits (default 48 hours, 1 hour to 14 days); deposit adjustments that need no second person (default: none) | Master control → Library rules | `orgs/{o}/config/circulation`, `orgs/{o}/config/deposits` | Organization | `config.manage` with all branches |
+| Library rules: how long a reserved copy waits (default 48 hours, 1 hour to 14 days); deposit adjustments that need no second person (default: none) | Master control → Library rules (and Branch by branch) | `orgs/{o}/config/circulation`, `orgs/{o}/config/deposits` (a branch's own in `branches.{b}`) | Organization; a branch may keep its own | `config.manage` with all branches |
 | Membership plans: prices per billing period, deposit, books at a time, age groups, home delivery, a dated discount, renewal window | Members → Plans | `orgs/{o}/plans` (a sold subscription keeps a copy of its terms) | Organization | `plans.manage` with all branches (Branch Owner) |
 | Online payments: Razorpay on or off, key id, key secret and webhook secret (sealed), SMS and email of payment links | Organization → Branches → payments | `orgs/{o}/branches/{b}` (`payments.razorpay`), secrets in `…/private/razorpay` | Branch | `branches.manage` with all branches |
 | WhatsApp: connection (sealed access token, app secret, verify token), templates per event, which events are sent | Master control → WhatsApp | `orgs/{o}/branches/{b}`, `…/private/whatsapp`, `…/whatsappTemplates`; which events each branch sends in `orgs/{o}/config/whatsapp` | Branch | `messaging.manage` at the branch (Branch Owner, Senior Librarian) |
 | Home delivery: zones and fees, own riders, couriers and their API keys (sealed), the courier webhook | Master control → Delivery | `orgs/{o}/branches/{b}` (`delivery`), keys in `…/private/delivery` | Branch | `delivery.configure` at the branch (Branch Owner, Senior Librarian) |
 | Job titles, onboarding and offboarding checklists, what new staff fill in themselves | Master control → Job titles & checklists | `orgs/{o}/designations`, `orgs/{o}/config/hr` | Organization | `hr.config` with all branches (Branch Owner, HR Admin) |
-| Shifts (times, break, grace, half and full day) and holidays | Master control → Shifts & holidays | `orgs/{o}/shifts`, `orgs/{o}/holidays` | Organization; a holiday may be for chosen branches | `hr.config` with all branches |
-| Leave types (code, paid or not, yearly quota or unlimited, accrual monthly, yearly or by hand, carry forward, half days) | Master control → Leave types | `orgs/{o}/leaveTypes` | Organization | `hr.config` with all branches |
+| Shifts (times, break, grace, half and full day) and holidays | Master control → Shifts & holidays (a shift's At branches) | `orgs/{o}/shifts` (a branch's own timings in `branches.{b}`), `orgs/{o}/holidays` | Organization; a branch may keep its own timings for a shift; a holiday may be for chosen branches | `hr.config` with all branches |
+| Leave types (code, paid or not, yearly quota or unlimited, accrual monthly, yearly or by hand, carry forward, half days), and which ones each branch offers | Master control → Leave types (and Branch by branch) | `orgs/{o}/leaveTypes`; a branch's list in `orgs/{o}/config/leave` (`branches.{b}.typeIds`) | Organization; a branch may offer only some types | `hr.config` with all branches |
 | Document types (category, required or not, expiry and reminder days, uploaded by the employee or not, the checklist item it ticks) | Master control → Document types | `orgs/{o}/documentTypes` | Organization | `hr.config` with all branches |
 | Letter templates (offer and appointment letters) | Master control → Letter templates | `orgs/{o}/letterTemplates` | Organization or one branch | `hr.config` with all branches |
-| Payroll settings: PF, ESI and PT rates and slabs, with the date they apply from | Master control → Payroll settings | `orgs/{o}/payrollSettings/{from}` | Organization, dated | `salary.edit` with all branches (Branch Owner, HR Admin) |
+| Payroll settings: PF, ESI and PT rates and slabs, PT slabs by state, with the date they apply from | Master control → Payroll settings | `orgs/{o}/payrollSettings/{from}` (`pt`, and `ptStates.{state}`) | Organization, dated; PT by the branch's state | `salary.edit` with all branches (Branch Owner, HR Admin) |
 | Website: contact details, home banner, About, people, social links; page sections; offers; jobs; festival greetings; testimonials | Website → … | `siteContent/{key}`, `sitePromotions`, `siteJobs`, `siteTestimonials` (published copies are what the site reads) | Stories-wide | `website.manage` (corporate, with all branches: Branch Owner, Website Editor) |
 | Website branch pages | Website → Branch pages | `siteBranches/{b}` | Branch | `website.manage`, or `website.branch` at the branch (Branch Owner, Senior Librarian) |
 | Enquiry alerts (who is told about each new enquiry; branch managers too or not) | Master control → Connections | `siteContent/connections` | Stories-wide | `website.manage` |
-| Appearance of the console (light or dark, accent, text size, density, corners, contrast, motion) | Appearance (the person's menu) | the browser (`localStorage`) | Person | everyone, for themselves |
+| Appearance of the console (light or dark, accent, text size, density, corners, contrast, motion); the standard accent is the organization's colour | Appearance (the person's menu) | the browser (`localStorage`) | Person | everyone, for themselves |
+
+## Branding
+
+An organization's **logo, brand colour and short name** (docs/DECISIONS.md D30) are set by its Owners with all
+branches in Master control → Branding, and show:
+
+- in the console: the menu's brand row (the logo in place of the "S" mark, the short name in place of "Stories")
+  and the accent of buttons and highlights, for everyone who hasn't picked an accent of their own in Appearance
+  (a personal accent wins, for that person);
+- in the member area: the logo and short name beside the website's name in the header;
+- on library ID cards (the band's colour, logo and short name; dark or white text, whichever reads on it);
+- on payslip and letter PDFs (the logo beside the name at the top, the line under it in the brand colour).
+
+The colour is made readable before it is used (`apps/web/src/shared/brandColor.ts`): darkened (light theme) or
+lightened (dark theme) until buttons and links read on the page. A logo must be PNG or JPEG (the only kinds a PDF
+can carry) and at most 500 KB; the browser shrinks it to 512 pixels first. It is kept at `branding/{o}/` in
+Storage (only the server writes there) and an old file is deleted when it is replaced or removed. The installable
+app's icon and name stay Stories' own (one per site).
+
+The downloaded ID card (a PNG drawn in the browser) includes the logo only if the Storage bucket lets the site read
+it (CORS); otherwise it is saved without the logo, and the printed card still shows it. The owner sets this once
+(docs/DEPLOYMENT.md).
+
+## Branch settings
+
+A few organization settings may differ by branch (docs/DECISIONS.md D31):
+
+| Setting | Where a branch's own is set | What uses it |
+|---|---|---|
+| How long a reserved copy waits; deposit adjustments a second person must approve above | Master control → Library rules → Branch by branch | reservations and allocations at the branch; deposit adjustments for its members |
+| A shift's timings (start, end, break, grace, half and full day) | Master control → Shifts & holidays → At branches | attendance of that shift's staff at the branch |
+| Which leave types the branch offers | Master control → Leave types → Branch by branch | leave its staff may apply for; accrual credits only those types |
+| Professional tax slabs | Master control → Payroll settings → Professional tax by state, for the branch's state (Organization → Branches) | payroll of the branch's staff (each payslip records the state used) |
+
+A branch's own value is kept beside the organization's in the same document (`branches.{b}`). The server uses
+the branch's value if it has one, else the organization's, else the standard one (`functions/src/core/overrides.ts`),
+and so does every screen. Each value shows **Comes from: organisation** or **Comes from: this branch**; **Use
+organisation setting** removes the branch's own, so it follows the organization again. Changing a branch's state
+marks its payroll runs that are still drafts to be prepared again. Head-office staff (no branch) always use the
+organization's values.
 
 ## Settings outside the console (changed by the owner, then deployed)
 

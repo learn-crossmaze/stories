@@ -1,8 +1,217 @@
-// Master control: roles of one's own and the library rules (docs/RBAC.md §2.1).
+// Master control: every setting in one place, branding, roles of one's own and the library rules (docs/RBAC.md §2.1,
+// docs/CONFIGURATION.md).
 export const ct = {
   group: 'Master control',
+  navHub: 'All settings',
+  navBranding: 'Branding',
   navRoles: 'Roles',
   navRules: 'Library rules',
+
+  // Master control → All settings: every settings area, with a search over what each one sets (control/settingsIndex.ts).
+  hubTitle: 'All settings',
+  hubIntro: 'Every setting you can change, area by area. Search for what you want to change, then open its page.',
+  hubSearch: 'Search settings',
+  hubSearchHint: 'For example: logo, reserved book, professional tax, opening hours, leave.',
+  hubNoMatch: (q: string) => `No setting matches “${q}”. Try another word.`,
+  hubMatches: (n: number) => `${n} ${n === 1 ? 'setting matches' : 'settings match'}`,
+  hubOpen: 'Open',
+  hubOpenArea: (area: string) => `Open ${area}`,
+  hubNothing: 'You have no settings to change in this organization.',
+  hubBranchNote: 'Some settings can differ by branch: open the page to see where each value comes from.',
+
+  // What each settings area holds, for All settings' search (control/settingsIndex.ts says where each is and who may
+  // change it). Name the setting as its page does; say in plain words what it changes.
+  areas: {
+    branding: {
+      title: 'Branding',
+      summary: 'Your organization’s logo, colour and short name.',
+      settings: [
+        ['Logo', 'Shown in the console’s menu, the member area, ID cards, and on payslips and letters.'],
+        ['Brand colour', 'Buttons and highlights in the console, the band on ID cards, the line under the letterhead.'],
+        ['Short name', 'A few words where the full name doesn’t fit: menu, ID cards, member area.'],
+      ],
+    },
+    library: {
+      title: 'Library rules',
+      summary: 'Rules for reservations and deposits, for the organization and branch by branch.',
+      settings: [
+        ['How long a reserved book is held', 'Hours a reserved book is kept on hold for the member before it goes to the next person. Can differ by branch.'],
+        ['Deposit adjustments needing a second approval', 'Above this amount, a deduction or adjustment waits for a second person. Can differ by branch.'],
+      ],
+    },
+    roles: {
+      title: 'Roles',
+      summary: 'What each role lets people do, and roles of your own.',
+      settings: [
+        ['Roles of your own', 'Make a role permission by permission, for some branches or the whole organization.'],
+        ['Ready-made roles', 'See what Librarian, Branch Owner, HR Admin and the other roles allow.'],
+      ],
+    },
+    jobs: {
+      title: 'Jobs',
+      summary: 'Designations, checklists and self-onboarding for staff.',
+      settings: [
+        ['Designations', 'Job titles staff can hold.'],
+        ['Checklists', 'Steps for onboarding and exit.'],
+        ['Self-onboarding', 'What new staff fill in themselves before they join.'],
+      ],
+    },
+    schedule: {
+      title: 'Shifts and holidays',
+      summary: 'Working hours and holidays, used for attendance.',
+      settings: [
+        ['Shifts', 'Start and end times, breaks, when someone counts as late, half and full days. A branch can keep its own timings.'],
+        ['Holidays', 'Days off for the whole organization or some branches.'],
+      ],
+    },
+    leave: {
+      title: 'Leave types',
+      summary: 'The kinds of leave people can take, and which ones each branch offers.',
+      settings: [
+        ['Leave types', 'Casual, sick, earned and your own: quota, how they are credited, carry forward, half days.'],
+        ['Leave types by branch', 'Which leave types a branch offers its staff. Can differ by branch.'],
+      ],
+    },
+    documents: {
+      title: 'Document types',
+      summary: 'The documents staff hand in, and which are required.',
+      settings: [['Document types', 'ID proofs, certificates and other papers staff upload, and who checks them.']],
+    },
+    letters: {
+      title: 'Letter templates',
+      summary: 'Offer, appointment and other letters, with their wording.',
+      settings: [['Letter templates', 'The wording of letters issued to staff, with placeholders filled in for each person.']],
+    },
+    payroll: {
+      title: 'Payroll settings',
+      summary: 'Provident fund, ESI and professional tax, from a month.',
+      settings: [
+        ['Provident fund', 'Employee and employer rates, pension share, wage ceiling.'],
+        ['ESI', 'Rates and the monthly gross it covers.'],
+        ['Professional tax', 'Monthly slabs and the February amount, for the organization and by state.'],
+        ['Professional tax by state', 'Slabs a state charges; branches in that state pay them.'],
+      ],
+    },
+    whatsapp: {
+      title: 'WhatsApp',
+      summary: 'The WhatsApp connection and the notifications sent to members.',
+      settings: [
+        ['WhatsApp connection', 'The business number and its access, per branch.'],
+        ['Notifications', 'Which messages members get, and their templates.'],
+      ],
+    },
+    delivery: {
+      title: 'Delivery',
+      summary: 'Home delivery: fees, areas, time slots and couriers.',
+      settings: [
+        ['Ways to deliver', 'Own riders, couriers, or arranged by hand.'],
+        ['Delivery fee, PIN codes and time slots', 'What members pay, where you deliver and when.'],
+      ],
+    },
+    connections: {
+      title: 'Website connections',
+      summary: 'Who is told about website enquiries, and outside services.',
+      settings: [
+        ['Enquiry alerts', 'Who gets an email for a new enquiry from the website.'],
+        ['Services', 'Outside services the website uses.'],
+      ],
+    },
+    versions: {
+      title: 'Versions',
+      summary: 'Which version runs, and what changed in each release.',
+      settings: [['Releases', 'What changed, release by release, and who it affects.']],
+    },
+    branches: {
+      title: 'Branches',
+      summary: 'Each branch’s details, opening hours, state, numbering and online payments.',
+      settings: [
+        ['Branch details', 'Name, address, phone and email.'],
+        ['State', 'The state a branch is in, which decides the professional tax its staff pay.'],
+        ['Opening hours and weekly offs', 'When each branch is open.'],
+        ['Numbering', 'How copy, member, shelf and employee codes are made at a branch, and at head office.'],
+        ['Online payments', 'The payment gateway members pay through.'],
+      ],
+    },
+    departments: {
+      title: 'Departments',
+      summary: 'Departments staff belong to.',
+      settings: [['Departments', 'For the whole organization or one branch.']],
+    },
+    plans: {
+      title: 'Plans',
+      summary: 'Membership plans: prices, deposits, books at a time, delivery.',
+      settings: [['Membership plans', 'Prices for each length, deposit, how many books at once, who may join, and whether delivery is included.']],
+    },
+    catalogue: {
+      title: 'Catalogue lists',
+      summary: 'Authors, publishers and categories books are filed under.',
+      settings: [
+        ['Authors', 'The authors books are listed under.'],
+        ['Publishers', 'The publishers books are listed under.'],
+        ['Categories', 'Categories for finding books.'],
+      ],
+    },
+    inventory: {
+      title: 'Shelves',
+      summary: 'Where copies are kept at a branch.',
+      settings: [['Shelf locations', 'Shelves, displays, desks and back rooms, with labels to print.']],
+    },
+    website: {
+      title: 'Website settings',
+      summary: 'Contact details, home page banner, about page, team and social links.',
+      settings: [
+        ['Contact details', 'Phone, email and address on the website.'],
+        ['Home page banner', 'The words and picture at the top of the home page.'],
+        ['About page', 'The story told on the about page.'],
+        ['Social links', 'Links to your social media.'],
+      ],
+    },
+  },
+
+  // Master control → Branding (docs/DECISIONS.md D30).
+  brandTitle: 'Branding',
+  brandIntro:
+    'Your organization’s logo, colour and short name. They show in the staff console’s menu, the member area, ID cards, and on payslips and letters.',
+  brandShortName: 'Short name',
+  brandShortNameHint: 'A few words where the full name doesn’t fit: the menu, ID cards, the member area. Leave empty to use the full name.',
+  brandShortNameError: 'Use 24 characters or fewer.',
+  brandColor: 'Brand colour',
+  brandColorHint:
+    'Buttons and highlights in the console (for people who haven’t picked their own colour under Appearance), the band on ID cards and the line under the letterhead. Shades are adjusted so text stays easy to read.',
+  brandColorPick: 'Pick a colour',
+  brandColorCode: 'Colour code',
+  brandColorError: 'Enter a colour code like #1f6f8b.',
+  brandColorNone: 'Use Stories’ own colour',
+  brandUsesStories: 'Stories’ own colour is used.',
+  brandSaved: 'Branding saved. Everyone sees it the next time a page opens.',
+  brandLogo: 'Logo',
+  brandLogoHint: 'A PNG or JPEG image. Square or wide logos work best; it’s shrunk to 512 pixels before it’s sent.',
+  brandLogoNone: 'No logo yet. The first letter of the short name shows instead.',
+  brandLogoAlt: (org: string) => `${org} logo`,
+  brandLogoChoose: 'Choose a logo',
+  brandLogoReplace: 'Replace logo',
+  brandLogoRemove: 'Remove logo',
+  brandLogoSaved: 'Logo saved.',
+  brandLogoRemoved: 'Logo removed.',
+  brandLogoType: 'Choose a PNG or JPEG image.',
+  brandLogoTooBig: 'This image is too large, even shrunk. Try a simpler logo or one saved as JPEG.',
+  brandLogoUnreadable: 'This image can’t be read. Try another file.',
+  brandPreview: 'Preview',
+  brandPreviewMenu: 'Menu',
+  brandPreviewButton: 'A button',
+
+  // Settings a branch may keep of its own (docs/DECISIONS.md D31): where the value in use comes from, and the reset.
+  fromOrg: 'Comes from: organisation',
+  fromBranch: 'Comes from: this branch',
+  useOrg: 'Use organisation setting',
+  setForBranch: 'Set for this branch',
+  byBranch: 'Branch by branch',
+  byBranchIntro: 'A branch can keep its own value; the others use the organization’s. “Use organisation setting” removes a branch’s own value.',
+  colBranch: 'Branch',
+  actionsCol: 'Actions',
+  change: 'Change',
+  orgValue: (value: string) => `Organization: ${value}`,
+  savedFor: (branch: string) => `Saved for ${branch}.`,
 
   rolesTitle: 'Roles',
   rolesIntro:
@@ -65,6 +274,9 @@ export const ct = {
   thresholdHint: 'Deductions and adjustments up to this amount go through at once; bigger ones wait for someone with “Approve deposit adjustments”. 0: every one waits.',
   thresholdError: 'Enter an amount of ₹0 or more.',
   rulesSaved: 'Library rules saved.',
+  rulesAt: (branch: string) => `Library rules at ${branch}`,
+  hours: (n: number) => `${n} ${n === 1 ? 'hour' : 'hours'}`,
+  above: (amount: string) => `above ${amount}`,
   otherSettings: 'More settings in Master control',
 
   // Master control → Versions (Super Admins): this build and every release, newest first (admin/changelog.ts).

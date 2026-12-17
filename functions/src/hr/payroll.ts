@@ -5,17 +5,20 @@ import { logger } from 'firebase-functions';
 import { z } from 'zod';
 
 import { recordAudit, recordAuditNow } from '../core/audit.js';
+import { brandingOf } from '../core/branding.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { LINKS, notify, notifyNew } from '../core/notify.js';
 import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
+import { stateCode } from '../core/states.js';
 import { lockId, lockRef, ms } from './attendance.js';
 import { datesOfMonth } from './attendanceRules.js';
 import { auditCtx, last4, month } from './common.js';
+import { letterheadBrand } from './letterhead.js';
 import { canFor, loadEmployee, requireFor } from './model.js';
-import { computePay, DEFAULT_SETTINGS, inForce, type MonthInputs, monthlyGross, NO_INPUTS, type SalaryStructure, type StatutorySettings } from './payrollRules.js';
+import { computePay, DEFAULT_SETTINGS, inForce, type MonthInputs, monthlyGross, NO_INPUTS, type ProfessionalTax, ptFor, type SalaryStructure, type StatutorySettings } from './payrollRules.js';
 import { payslipPdf } from './payslipPdf.js';
 
 /**
@@ -84,6 +87,17 @@ const nextVersion = (versions: string[], from: string) => versions.filter((v) =>
 
 // ---------------------------------------------------------------- settings
 
+const ptSchema = {
+  enabled: z.boolean(),
+  slabs: z
+    .array(z.strictObject({ from: rupees, amount: rupees.max(2500) }))
+    .min(1)
+    .max(12)
+    .refine((s) => new Set(s.map((x) => x.from)).size === s.length, 'has two slabs starting at the same amount'),
+  februaryAmount: rupees.max(2500).nullable(),
+};
+const sortedSlabs = (pt: ProfessionalTax): ProfessionalTax => ({ ...pt, slabs: [...pt.slabs].sort((a, b) => a.from - b.from) });
+
 const settingsSchema = z.strictObject({
   orgId: id,
   effectiveFrom: month,
@@ -96,15 +110,13 @@ const settingsSchema = z.strictObject({
     capAtCeiling: z.boolean(),
   }),
   esi: z.strictObject({ enabled: z.boolean(), employeeRate: rate(10), employerRate: rate(10), grossLimit: rupees }),
-  pt: z.strictObject({
-    enabled: z.boolean(),
-    slabs: z
-      .array(z.strictObject({ from: rupees, amount: rupees.max(2500) }))
-      .min(1)
-      .max(12)
-      .refine((s) => new Set(s.map((x) => x.from)).size === s.length, 'has two slabs starting at the same amount'),
-    februaryAmount: rupees.max(2500).nullable(),
-  }),
+  pt: z.strictObject(ptSchema),
+  /** States with slabs of their own (docs/DECISIONS.md D31); a state not listed uses `pt`. */
+  ptStates: z
+    .array(z.strictObject({ state: stateCode, ...ptSchema }))
+    .max(36)
+    .refine((s) => new Set(s.map((x) => x.state)).size === s.length, 'lists a state twice')
+    .default([]),
 });
 
 /**
@@ -114,13 +126,18 @@ const settingsSchema = z.strictObject({
  */
 export const saveSettings = command('payrollSettings-save', settingsSchema, async ({ actor, input, requestId }, tx) => {
   await requireFor(actor, 'salary.edit', input.orgId, null, tx);
-  const { orgId, ...settings } = input;
+  const { orgId, ptStates, ...rest } = input;
+  const settings: StatutorySettings = {
+    ...rest,
+    pt: sortedSlabs(rest.pt),
+    ptStates: Object.fromEntries(ptStates.map(({ state, ...pt }) => [state, sortedSlabs(pt)])),
+  };
   if (settings.pf.epsRate > settings.pf.employerRate) throw errors.invalid('The pension share cannot be more than the employer PF rate.');
   const ref = settingsRef(orgId, settings.effectiveFrom);
   const [before, versions] = await Promise.all([tx.get(ref), tx.get(db.collection(`orgs/${orgId}/payrollSettings`))]);
   const staleRuns = await affectedRuns(tx, orgId, settings.effectiveFrom, nextVersion(versions.docs.map((d) => d.id), settings.effectiveFrom));
   staleRuns();
-  tx.set(ref, { ...settings, pt: { ...settings.pt, slabs: [...settings.pt.slabs].sort((a, b) => a.from - b.from) }, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
+  tx.set(ref, { ...settings, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
   recordAudit(tx, auditCtx(actor, requestId), orgId, {
     action: 'payroll.settings',
     entityType: 'payrollSettings',
@@ -283,8 +300,9 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
 
   let result: { employees: number; problems: number; net: number };
   try {
-    const [org, summaries, versions, inputs, existing] = await Promise.all([
+    const [org, branch, summaries, versions, inputs, existing] = await Promise.all([
       db.doc(`orgs/${orgId}`).get(),
+      branchId ? db.doc(`orgs/${orgId}/branches/${branchId}`).get() : null,
       db.collection(`orgs/${orgId}/attendanceSummaries`).where('month', '==', m).where('branchId', '==', branchId).get(),
       settingsVersions(orgId),
       db.collection(`orgs/${orgId}/payrollInputs`).where('month', '==', m).get(),
@@ -293,7 +311,10 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
     if (summaries.size > MAX_RUN) throw errors.invalid(`A run covers at most ${MAX_RUN} people.`);
     const stale = summaries.docs.filter((s) => s.get('stale'));
     if (stale.length) throw errors.conflict('ATTENDANCE_STALE', `Attendance for ${m} changed after it was finalized (${stale.length} ${stale.length === 1 ? 'person' : 'people'}). Finalize it again first.`);
-    const settings = inForce(versions, m) ?? DEFAULT_SETTINGS;
+    const inForceSettings = inForce(versions, m) ?? DEFAULT_SETTINGS;
+    // Professional tax by the branch's state, if the settings have slabs for it (head office: the organization's).
+    const { pt, state: ptState } = ptFor(inForceSettings, (branch?.get('stateCode') as string | undefined) ?? null);
+    const settings: StatutorySettings = { ...inForceSettings, pt };
     const inputsOf = new Map(inputs.docs.map((d) => [d.get('employeeId') as string, d]));
     const daysInMonth = datesOfMonth(m).length;
     const contributors = new Set<string>();
@@ -332,6 +353,7 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
           bank: profile.get('bank') ? { bankName: profile.get('bank.bankName') ?? null, last4: profile.get('bank.last4') ?? null } : null,
           days: { inMonth: daysInMonth, payable: s.get('payableDays') ?? 0, present: s.get('present') ?? 0, leave: s.get('leaveDays') ?? 0, absent: s.get('absent') ?? 0 },
           settingsFrom: settings.effectiveFrom,
+          ptState,
           published: false,
         };
         if (!structure) {
@@ -398,6 +420,7 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
         problems: problems.slice(0, 50),
         problemCount: problems.length,
         settingsFrom: settings.effectiveFrom,
+        ptState,
         contributors: [...contributors].sort(),
         preparedBy: actor.uid,
         preparedByEmail: actor.email,
@@ -546,10 +569,11 @@ export const downloadPayslip = query('payslips-download', z.strictObject({ orgId
   const [staff, privateData] = await db.runTransaction(async (tx) => [await canFor(actor, 'payslips.viewAll', input.orgId, branchId, tx), own || (await canFor(actor, 'employees.privateData', input.orgId, branchId, tx))]);
   if (!(own && slip.get('published')) && !staff) throw errors.notFound('Payslip');
   actor.assertDecided();
-  const [run, branch, profile] = await Promise.all([
+  const [run, branch, profile, org] = await Promise.all([
     runRef(input.orgId, input.month, branchId).get(),
     branchId ? db.doc(`orgs/${input.orgId}/branches/${branchId}`).get() : null,
     privateData ? db.doc(`orgs/${input.orgId}/employees/${input.employeeId}/private/profile`).get() : null,
+    db.doc(`orgs/${input.orgId}`).get(),
   ]);
   const data = slip.data()!;
   // Payslips prepared before only the last four digits were kept still carry the full numbers.
@@ -559,7 +583,15 @@ export const downloadPayslip = query('payslips-download', z.strictObject({ orgId
     pan: (profile?.get('pan') as string | undefined) || masked(panTail, 10),
     uan: (profile?.get('uan') as string | undefined) || masked(uanTail, 12),
   };
-  const pdf = await payslipPdf({ ...data, ...ids }, { orgName: (run.get('orgName') as string | null) ?? '', branchName: (branch?.get('name') as string | undefined) ?? 'Head office', draft: !slip.get('published') });
+  const pdf = await payslipPdf(
+    { ...data, ...ids },
+    {
+      orgName: (run.get('orgName') as string | null) ?? '',
+      branchName: (branch?.get('name') as string | undefined) ?? 'Head office',
+      draft: !slip.get('published'),
+      brand: await letterheadBrand(brandingOf(org)),
+    },
+  );
   if (!own) {
     await recordAuditNow(auditCtx(actor), input.orgId, {
       action: 'payslip.open',

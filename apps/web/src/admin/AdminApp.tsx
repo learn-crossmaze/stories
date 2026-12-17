@@ -33,6 +33,8 @@ const DeliveriesPage = lazyPage(() => import('./circulation/Deliveries'), 'Deliv
 const MyDeliveriesPage = lazyPage(() => import('./circulation/Deliveries'), 'MyDeliveriesPage');
 const DeliverySettingsPage = lazyPage(() => import('./organization/DeliverySettings'), 'DeliverySettingsPage');
 const RolesPage = lazyPage(() => import('./control/Roles'), 'RolesPage');
+const BrandingPage = lazyPage(() => import('./control/Branding'), 'BrandingPage');
+const SettingsHubPage = lazyPage(() => import('./control/SettingsHub'), 'SettingsHubPage');
 const LibraryRulesPage = lazyPage(() => import('./control/LibraryRules'), 'LibraryRulesPage');
 const VersionsPage = lazyPage(() => import('./control/Versions'), 'VersionsPage');
 const BranchesPage = lazyPage(() => import('./organization/Branches'), 'BranchesPage');
@@ -145,6 +147,8 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminSettingsPayroll, guard(paths.adminSettingsPayroll, <PayrollSettingsPage />)],
         [paths.adminSettingsWhatsApp, guard(paths.adminSettingsWhatsApp, <WhatsAppPage />)],
         [paths.adminSettingsDelivery, guard(paths.adminSettingsDelivery, <DeliverySettingsPage />)],
+        [paths.adminSettings, guard(paths.adminSettings, <SettingsHubPage />)],
+        [paths.adminBranding, guard(paths.adminBranding, <BrandingPage />)],
         [paths.adminRoles, guard(paths.adminRoles, <RolesPage />)],
         [paths.adminLibraryRules, guard(paths.adminLibraryRules, <LibraryRulesPage />)],
         [paths.adminVersions, guard(paths.adminVersions, <VersionsPage />)],

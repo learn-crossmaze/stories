@@ -47,7 +47,7 @@ export async function planAcquisition(
   if (new Set(all).size !== all.length) throw errors.invalid('The same barcode is listed twice.');
   const [barcodeSnaps, { holdHours }] = await Promise.all([
     all.length ? tx.getAll(...all.map((b) => db.doc(`orgs/${orgId}/barcodes/${b}`))) : [],
-    waiting.some((w) => w.length) ? readCirculationConfig(tx, orgId) : { holdHours: 0 },
+    waiting.some((w) => w.length) ? readCirculationConfig(tx, orgId, branch.id) : { holdHours: 0 },
   ]);
   const taken = barcodeSnaps.find((s) => s.exists);
   if (taken) throw errors.conflict('DUPLICATE_BARCODE', `Barcode ${taken.id} is already used by another copy.`);

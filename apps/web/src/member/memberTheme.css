@@ -77,6 +77,10 @@ body { background: var(--m-flow); background-color: var(--surface); }
 .m-brand img { border-radius: 9px; }
 .m-wordmark { font: 700 1.25rem/1 var(--font-display); margin: 0; white-space: nowrap; background: var(--m-heading); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .m-wordmark em { font-style: normal; font-weight: 600; font-size: 0.8em; }
+.m-org-brand { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding-left: 14px; border-left: 1px solid var(--m-glass-edge); color: var(--on-surface); font-weight: 600; }
+.m-org-brand img { max-height: 30px; max-width: 96px; width: auto; object-fit: contain; flex: none; }
+.m-org-brand-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 16ch; }
+@media (max-width: 479px) { .m-org-brand { padding-left: 10px; } .m-org-brand-name { max-width: 9ch; } }
 .m-site-links { display: flex; gap: 2px; margin-left: 8px; }
 .m-site-links a { padding: 8px 12px; border-radius: 999px; color: var(--on-surface); text-decoration: none; font: 500 0.93rem/1.2 var(--font-display); white-space: nowrap; }
 .m-site-links a:hover { background: var(--primary-container); }

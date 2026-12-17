@@ -80,7 +80,8 @@ needed (the whole balance is held until settlement).
 
 - **Adjustments are maker-checker:** `deposits-proposeAdjustment` (`deposits.adjust`) creates a PENDING request;
   `deposits-decide` (`deposits.approve`, Finance) posts it. The proposer cannot approve their own request above
-  `orgs/{o}/config/deposits.makerCheckerThresholdMinor` (default 0 = always a second person). Lost books create a
+  `orgs/{o}/config/deposits.makerCheckerThresholdMinor` (default 0 = always a second person; a branch may keep its
+  own in `branches.{b}`, which counts for its members: D31, docs/CONFIGURATION.md §Branch settings). Lost books create a
   proposal automatically. On the *Deposit approvals* page approving needs no typed reason (a note is optional) and
   several can be approved at once: each is still its own `deposits-decide` (own transaction, audit entry and
   requestId), one member's adjustments are sent one after another, oldest first, and a row that fails stays with the

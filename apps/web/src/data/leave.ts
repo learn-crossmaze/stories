@@ -95,6 +95,27 @@ export async function listLeaveTypes(orgId: string): Promise<LeaveType[]> {
   return merged;
 }
 
+/**
+ * The leave types each branch uses (Settings → Leave types; docs/DECISIONS.md D31): type ids by branch. A branch not
+ * listed uses every type of the organization.
+ */
+export async function branchLeaveTypes(orgId: string): Promise<Record<string, string[]>> {
+  const snap = await getDoc(doc(db(), `orgs/${orgId}/config/leave`));
+  const branches = (snap.data()?.branches ?? {}) as Record<string, { typeIds?: unknown } | undefined>;
+  return Object.fromEntries(
+    Object.entries(branches).flatMap(([branchId, v]) => (Array.isArray(v?.typeIds) ? [[branchId, v.typeIds.filter((x): x is string => typeof x === 'string')]] : [])),
+  );
+}
+
+/** The types someone at a branch may use (head office, or a branch with no list of its own: all of them). */
+export const typesAt = (types: LeaveType[], byBranch: Record<string, string[]>, branchId: string | null | undefined) => {
+  const ids = branchId ? byBranch[branchId] : undefined;
+  return ids ? types.filter((ty) => ids.includes(ty.id)) : types;
+};
+
+/** A branch's own list of leave types, or null to offer every type of the organization again. */
+export const setBranchLeaveTypes = (orgId: string, branchId: string, typeIds: string[] | null) => command('leaveTypes-setBranch', { orgId, branchId, typeIds });
+
 /** One employee's balance for a year; `ownUid` for their own view (rules require the filter only on queries). */
 export async function leaveBalance(orgId: string, employeeId: string, year: string): Promise<LeaveBalance | null> {
   const snap = await getDoc(doc(db(), `orgs/${orgId}/leaveBalances/${employeeId}_${year}`));

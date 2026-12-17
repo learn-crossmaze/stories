@@ -13,6 +13,7 @@ import * as payroll from '../../src/hr/payroll.js';
 import { computePay, DEFAULT_SETTINGS, NO_INPUTS } from '../../src/hr/payrollRules.js';
 import * as schedule from '../../src/hr/schedule.js';
 import * as branches from '../../src/organization/branches.js';
+import * as branding from '../../src/organization/branding.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
 import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
@@ -301,5 +302,57 @@ describe('who sees what, and who approves (franchise)', () => {
     await call(payroll.decide, fo2, { ...frun, decision: 'APPROVE' });
     const mine = pdfText((await call<{ content: string }>(payroll.downloadPayslip, staffer, { orgId: fran, employeeId: stafferId, month: lastMonth }, null)).content);
     expect(mine).toContain('ABCDE1234F');
+  });
+});
+
+describe('professional tax by state and the letterhead (docs/DECISIONS.md D30, D31)', () => {
+  it('a branch pays its state’s slabs, else the organization’s; a new state marks its draft run stale but not a submitted one', async () => {
+    await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);
+    // The worker's gross for the days worked is above ₹10,000 and ₹25,000; the others worked no days.
+    for (const [e, basic] of [[workerId, 20000], [libId, 12000], [bmId, 25000]] as const) await salary(hr, e, basic);
+    const maharashtra = { state: 'MH', enabled: true, slabs: [{ from: 10000, amount: 175 }, { from: 0, amount: 0 }], februaryAmount: null };
+    const settings = { orgId: org, effectiveFrom: lastMonth, pf: { ...DEFAULT_SETTINGS.pf }, esi: { ...DEFAULT_SETTINGS.esi }, pt: { ...DEFAULT_SETTINGS.pt }, ptStates: [maharashtra] };
+    expect(await failure(call(payroll.saveSettings, hr, { ...settings, ptStates: [maharashtra, maharashtra] }))).toBe('INVALID_INPUT');
+    expect(await failure(call(payroll.saveSettings, hr, { ...settings, ptStates: [{ ...maharashtra, state: 'Maharashtra' }] }))).toBe('INVALID_INPUT');
+    await call(payroll.saveSettings, hr, settings);
+    // Stored by state, slabs in order.
+    expect((await db.doc(`orgs/${org}/payrollSettings/${lastMonth}`).get()).get('ptStates')).toEqual({ MH: { enabled: true, slabs: [{ from: 0, amount: 0 }, { from: 10000, amount: 175 }], februaryAmount: null } });
+
+    // No state set: the organization's slabs (₹200 from ₹25,000).
+    await call(payroll.prepare, hr, run(), null);
+    expect(await slip(workerId)).toMatchObject({ pt: 200, ptState: null });
+
+    expect(await failure(call(branches.update, bm, { orgId: org, branchId: central, stateCode: 'MH' }))).toBe('FORBIDDEN');
+    expect(await failure(call(branches.update, sa, { orgId: org, branchId: central, stateCode: 'XX' }))).toBe('INVALID_INPUT');
+    await call(branches.update, sa, { orgId: org, branchId: central, stateCode: 'MH' });
+    expect((await db.doc(`orgs/${org}/branches/${central}`).get()).data()).toMatchObject({ stateCode: 'MH', address: { city: 'Bengaluru', state: 'Maharashtra' } });
+    expect((await runDoc()).stale).toBe(true);
+    await call(payroll.prepare, hr, run(), null);
+    expect(await slip(workerId)).toMatchObject({ pt: 175, ptState: 'MH' });
+    expect(await runDoc()).toMatchObject({ stale: false, ptState: 'MH' });
+
+    // The same state again changes nothing; a submitted run keeps its figures.
+    await call(branches.update, sa, { orgId: org, branchId: central, stateCode: 'MH', name: 'Central library' });
+    expect((await runDoc()).stale).toBe(false);
+    await call(payroll.submit, hr, run());
+    await call(branches.update, sa, { orgId: org, branchId: central, stateCode: null });
+    expect(await runDoc()).toMatchObject({ status: 'SUBMITTED', stale: false });
+    const [entry] = (await expectDetailsApart(org, 'branch.update', null)).filter((e) => e.after?.stateCode === null);
+    expect(entry).toMatchObject({ before: { stateCode: 'MH' } });
+  });
+
+  it('the payslip carries the organization’s logo when it has one', async () => {
+    await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);
+    for (const [e, basic] of [[workerId, 20000], [libId, 12000], [bmId, 25000]] as const) await salary(hr, e, basic);
+    await call(payroll.prepare, hr, run(), null);
+    const images = async () => {
+      const { content } = await call<{ content: string }>(payroll.downloadPayslip, hr, { orgId: org, employeeId: workerId, month: lastMonth }, null);
+      return Buffer.from(content, 'base64').toString('latin1').split('/Subtype /Image').length - 1;
+    };
+    expect(await images()).toBe(0);
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    await call(branding.setLogo, sa, { orgId: org, image: png });
+    await call(branding.setBranding, sa, { orgId: org, shortName: 'Stories', color: '#1f6f8b' });
+    expect(await images()).toBeGreaterThan(0);
   });
 });

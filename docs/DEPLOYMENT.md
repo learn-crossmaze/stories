@@ -213,6 +213,17 @@ Without a key Google Books' shared anonymous quota is usually exhausted, and the
 3. **App Check (before launch):** register the web app with reCAPTCHA Enterprise, put the site key in
    `apps/web/.env.production`, then set `ENFORCE_APP_CHECK=true` in `functions/.env.stories-for-all` (and in the
    `FUNCTIONS_ENV` secret, §1) and redeploy.
+4. **Storage CORS (for logos on downloaded ID cards):** the ID card's Download button draws the card in the browser,
+   and the browser lets it include the organization's logo (docs/CONFIGURATION.md §Branding) only if the Storage
+   bucket allows the two sites to read files. Once, from your computer with your own Google sign-in:
+
+   ```bash
+   gcloud storage buckets update gs://stories-by-crossmaze.firebasestorage.app --cors-file=firebase/storage.cors.json
+   gcloud storage buckets describe gs://stories-by-crossmaze.firebasestorage.app --format="default(cors_config)"
+   ```
+
+   It lets the listed sites only read (GET). Without it a downloaded card is saved without the logo; the card on the
+   screen and the printed card show it either way.
 
 ## One-off: audit details (once, after the deploy that keeps them apart)
 

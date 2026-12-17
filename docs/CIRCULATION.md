@@ -102,7 +102,8 @@ which then sees ISSUED and fails with "not available". Tested.
 
 - **Place** (`reservations.manage`): needs an active term; one open reservation per member per title;
   `waitingCount + allocatedCount < plan limit` (D2). If a copy is on the shelf it is **allocated immediately**
-  (copy → RESERVED, held `reservationHoldHours`, default 48 — D3, `orgs/{o}/config/circulation`); otherwise WAITING.
+  (copy → RESERVED, held `reservationHoldHours`, default 48 — D3, `orgs/{o}/config/circulation`; the branch's own
+  value in `branches.{b}` wins when set, D31, docs/CONFIGURATION.md §Branch settings); otherwise WAITING.
   `placeReservation` (shared by `reservations-place` and `me-reserve`) reads in two waves, each awaited with
   `inOrder`: first the member, branch, title, the "already reserved" query, the shelf query and the config, as
   plain reads; then the permission check together with the member's term. Nothing read in the first wave is

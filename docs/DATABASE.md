@@ -103,9 +103,13 @@ Global catalogue: Book ─N:M─ Author, Book ─N:1─ Publisher, Book ─N:M�
 
 ### 3.2 Tenant-scoped: `orgs/{orgId}` (type: `CORPORATE` \| `FRANCHISE`, parentOrgId, status)
 
+The organization document also carries `branding` (docs/DECISIONS.md D30): `shortName`, `color` (`#rrggbb`),
+`logoUrl` and `logoPath` (the file in Storage at `branding/{orgId}/…`, written only by the server; the member area
+gets the branding without the path). Each part is null until set.
+
 | Subcollection | Key fields | Notes |
 |---|---|---|
-| `branches/{branchId}` | code, name, type (COMPANY_OWNED/FRANCHISE), address, geo, contact, timeZone, operatingHours[], weeklyOffs[], serviceablePostalCodes[], status | |
+| `branches/{branchId}` | code, name, type (COMPANY_OWNED/FRANCHISE), stateCode (the state, e.g. `MH`; `address.state` holds its name; decides professional tax), address, geo, contact, timeZone, operatingHours[], weeklyOffs[], serviceablePostalCodes[], status | |
 | `branches/{branchId}/locations/{locationId}` | code (e.g. `A-03-2`), label, kind (SHELF/DESK/BACKROOM) | |
 | `branches/{branchId}/availability/{bookId}` | availableCount, totalCount, reservedCount | **projection**, see §6 |
 | `branches/{branchId}/dailyStats/{dateKey}` | issued, returned, exchanges, deliveries, tasksDone… | projection for dashboards |
@@ -157,7 +161,7 @@ Global catalogue: Book ─N:M─ Author, Book ─N:1─ Publisher, Book ─N:M�
 | `auditDetails/{same id as the auditLogs entry}` | branchId, need (permission name or null), before, after | written with the entry, only when something changed; read only with `audit.view` and `need` (docs/RBAC.md §5.1) |
 | `idempotency/{fn:requestId}` | result, createdAt, TTL `expireAt` (+30 days); for a command with a step after the commit: afterPending, requestId, afterOrgId, afterAttempts, afterDueAt (when the maintenance job may try it), afterError, afterGaveUpAt (docs/API.md) | Firestore TTL policy |
 | `rateLimits/{key}@{YYYY-MM-DDTHH}` | count (tries in that clock hour, UTC), TTL `expireAt` (an hour after the hour ends) | hourly limits (`core/limits.ts`; docs/API.md, Limits); keys such as `me-join:uid:{uid}`, `me-join:org:{orgId}`, `site-tap:all`; clients denied |
-| `config/{key}` | versioned business settings | audited |
+| `config/{key}` | versioned business settings; `circulation`, `deposits` and `leave` also hold branches' own values in `branches.{branchId}` (docs/DECISIONS.md D31; docs/CONFIGURATION.md §Branch settings) | audited |
 
 ## 4. Index plan (initial — only for known queries)
 

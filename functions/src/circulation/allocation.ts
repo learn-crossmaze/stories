@@ -2,16 +2,22 @@ import { type DocumentReference, FieldValue, type DocumentSnapshot, Timestamp, t
 
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { branchValues, inEffect } from '../core/overrides.js';
 import { canTransition, type CopyStatus, describeStatus } from '../inventory/copyState.js';
 import { type CopyEvent, logEvent } from '../inventory/copyOps.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
 
 export const DEFAULT_HOLD_HOURS = 48;
 
-/** Org circulation settings (orgs/{o}/config/circulation); defaults per docs/DECISIONS.md D3. */
-export async function readCirculationConfig(tx: Transaction, orgId: string) {
+const num = (v: unknown) => (typeof v === 'number' ? v : undefined);
+
+/**
+ * Circulation settings in effect at a branch (orgs/{o}/config/circulation): the branch's own hold time, else the
+ * organization's, else the standard one (docs/DECISIONS.md D3, D31).
+ */
+export async function readCirculationConfig(tx: Transaction, orgId: string, branchId: string) {
   const snap = await tx.get(db.doc(`orgs/${orgId}/config/circulation`));
-  return { holdHours: (snap.get('reservationHoldHours') as number | undefined) ?? DEFAULT_HOLD_HOURS };
+  return { holdHours: inEffect(num(branchValues(snap, branchId).reservationHoldHours), num(snap.get('reservationHoldHours')), DEFAULT_HOLD_HOURS).value };
 }
 
 /** Oldest WAITING reservations for a title at a branch (read phase). */

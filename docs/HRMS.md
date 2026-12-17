@@ -209,7 +209,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 
 | Path | Contents | Who reads it |
 |---|---|---|
-| `orgs/{o}/shifts/{id}` | `name`, `start`, `end` (HH:MM, India time; an end earlier than the start is overnight), `breakMinutes`, `graceMinutes`, `halfDayMinutes`, `fullDayMinutes`, `status` | anyone in the org |
+| `orgs/{o}/shifts/{id}` | `name`, `start`, `end` (HH:MM, India time; an end earlier than the start is overnight), `breakMinutes`, `graceMinutes`, `halfDayMinutes`, `fullDayMinutes`, `status`; `branches.{branchId}`: a branch's own timings (the same six fields) | anyone in the org |
 | `orgs/{o}/holidays/{date}` | `name`, `branchIds` (empty = every branch), `year` | anyone in the org |
 | employee record | `shiftId`, `shiftName`, `weeklyOffs` (null = the branch's days off) | as the record |
 | `orgs/{o}/attendance/{employeeId}_{date}` | `checkIn`, `checkOut` (server times), `status` (PRESENT, HALF_DAY, ABSENT, WEEKLY_OFF, HOLIDAY, ON_LEAVE; IN_PROGRESS until check-out), `workedMinutes`, `lateMinutes`, `late`, `earlyExit`, `missedCheckout`, `source` (SELF, DESK, ADJUSTED, CORRECTION, FINALIZE, LEAVE), `leave` (approved leave on the day, §9), `payable`, `finalized`, plus copies of the employee's name, code, uid and branch | attendance viewers at the branch; the employee |
@@ -230,6 +230,10 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   (§9).
 - **Default rules:** without a shift, an employee is never late, and 8 hours counts as a full day (4 hours for a
   half day).
+- **A branch's own timings** (docs/DECISIONS.md D31): a shift may have different timings at a branch (Settings →
+  Shifts & holidays → **At branches**; `shifts-setBranchTimings`, `hr.config` org-wide, the timings or `null` for
+  **Use organisation setting**). Staff of that branch on that shift are timed by them (`attendance.ts` `shiftRules`);
+  head-office staff and other branches use the shift's own. Editing the shift keeps the branches' timings.
 
 **Flow**
 
@@ -310,6 +314,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 | Path | Contents | Who reads it |
 |---|---|---|
 | `orgs/{o}/leaveTypes/{id}` | `name`, `code`, `paid`, `annualQuota`, `accrual` (MONTHLY, YEARLY, MANUAL), `carryForwardMax`, `allowHalfDay`, `unlimited`, `status`. Four defaults live in code (casual 12 a year monthly, sick 12 yearly, earned 15 monthly carrying up to 30, loss of pay unlimited); an org document with the same id overrides one | anyone in the org |
+| `orgs/{o}/config/leave` | `branches.{branchId}.typeIds`: the leave types a branch offers (docs/DECISIONS.md D31); a branch not listed offers every type | anyone in the org |
 | `orgs/{o}/leaveBalances/{employeeId}_{year}` | per type: `credited`, `adjusted`, `used`, `pending`, `carriedOut`. Available = credited + adjusted − used − pending − carriedOut | attendance viewers at the branch; the employee |
 | `orgs/{o}/leaveLedger/{id}` | append-only: `kind` (ACCRUAL, CARRY, CARRY_OUT, ADJUST, TAKEN, RETURNED), `typeId`, `year`, `days` (+/−), `period`, `note`, `requestId`, who and when | as above |
 | `orgs/{o}/leaveRequests/{id}` | employee copies, type (name, code, paid), `from`, `to`, `halfDay` (NONE, FIRST, SECOND), `dates` (the working days it covers), `months`, `days`, `year`, `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), decision | as above |
@@ -334,6 +339,10 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
     The daily job `scheduled-accrueLeave` (00:45 IST) credits the current month for every active organization, a
     couple of organizations and eight employees at a time; one that fails is logged and retried the next day, and
     the run logs a summary (`leave-accrual`). HR can run a past month with **Credit leave**.
+- **Types by branch:** a branch may offer only some of the organization's types (Settings → Leave types → **Branch
+  by branch**; `leaveTypes-setBranch`, `hr.config` org-wide, a list of active types or `null` for **Use organisation
+  setting**). Its staff can apply only for those (others are refused: "… isn't offered at this branch") and accrual
+  credits only those. Head-office staff (no branch) use every type. Balances already credited stay.
 - **On attendance** (`attendanceRules.evaluateDay`): a full day of leave is ON_LEAVE and payable if the leave is
   paid. A half day of leave is paid for half a day, and the other half counts if at least a half day was worked.
   Payable days in the month summary include paid leave; leave days and paid leave days are listed too.
@@ -387,11 +396,11 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 
 | Path | Contents | Who reads it |
 |---|---|---|
-| `orgs/{o}/payrollSettings/{YYYY-MM}` | a version of the statutory settings from that month: `pf` (`enabled`, `employeeRate`, `employerRate`, `epsRate`, `wageCeiling`, `capAtCeiling`), `esi` (`enabled`, `employeeRate`, `employerRate`, `grossLimit`), `pt` (`enabled`, `slabs` of `{from, amount}`, `februaryAmount`). Without any version the standard rates in code apply (PF 12% + 12% on wages up to ₹15,000, EPS 8.33%; ESI 0.75% + 3.25% up to ₹21,000 gross; PT ₹200 from ₹25,000) | anyone in the org |
+| `orgs/{o}/payrollSettings/{YYYY-MM}` | a version of the statutory settings from that month: `pf` (`enabled`, `employeeRate`, `employerRate`, `epsRate`, `wageCeiling`, `capAtCeiling`), `esi` (`enabled`, `employeeRate`, `employerRate`, `grossLimit`), `pt` (`enabled`, `slabs` of `{from, amount}`, `februaryAmount`), `ptStates` (the same for a state, by state code such as `MH`; docs/DECISIONS.md D31). Without any version the standard rates in code apply (PF 12% + 12% on wages up to ₹15,000, EPS 8.33%; ESI 0.75% + 3.25% up to ₹21,000 gross; PT ₹200 from ₹25,000) | anyone in the org |
 | `orgs/{o}/salaries/{employeeId}_{YYYY-MM}` | a salary version from that month: `earnings` (`code`, `name`, monthly `amount`; BASIC required), `pf`, `esi`, `pt` (whether each applies), `monthlyGross`, `reason` | salary viewers at the branch; the employee |
 | `orgs/{o}/payrollInputs/{employeeId}_{month}` | `tds`, `otherEarnings`, `otherDeductions` for the month | salary viewers at the branch |
 | `orgs/{o}/payrollRuns/{month}_{branchId or HO}` | `status` (PREPARING while prepare runs, DRAFT, SUBMITTED, APPROVED), `stale`, `version` (bumped by every change that makes it stale), `prepareId`, `employees`, `totals`, `problems`, `settingsFrom`, `contributors` (who set the salaries and inputs it uses), who prepared, submitted and approved, `rejectNote` | salary viewers at the branch |
-| `orgs/{o}/payslips/{employeeId}_{month}` | employee details (designation, `panLast4`, `uanLast4`, masked bank), `days`, earned `earnings`, other earnings and deductions, PF, ESI, PT, TDS, `gross`, `deductions`, `net`, employer PF and ESI, `prepareId`, `published` | payslip viewers at the branch; the employee once published |
+| `orgs/{o}/payslips/{employeeId}_{month}` | employee details (designation, `panLast4`, `uanLast4`, masked bank), `days`, earned `earnings`, other earnings and deductions, PF, ESI, PT (and `ptState`, the state whose slabs it used), TDS, `gross`, `deductions`, `net`, employer PF and ESI, `prepareId`, `published` | payslip viewers at the branch; the employee once published |
 
 **Rules** (`functions/src/hr/payrollRules.ts`, unit tested; whole rupees):
 
@@ -408,7 +417,11 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 - Rates are percentages with at most two decimals (12, 0.75, 8.33); saving settings refuses more. The sums are done
   in whole numbers (no floating-point percentages, which put 8.33% of ₹15,000 a rupee short). Every rounding rule
   in Stories, payroll and billing, is listed in one place: `functions/src/core/money.ts`.
-- **PT** comes from the slab the month's gross reaches; some states set a different February amount.
+- **PT** comes from the slab the month's gross reaches; some states set a different February amount. The slabs are
+  those of the branch's state (its `stateCode`, set in Organization → Branches) when the settings have slabs for
+  that state (`ptStates`), otherwise the organization's (`pt`); head-office staff use the organization's. Each
+  payslip and run records the state used (`ptState`, null for the organization's). Changing a branch's state marks
+  its draft runs stale.
 - **TDS** is entered each month. Payroll does not work out income tax.
 - **Net pay** is gross minus PF, ESI, PT, TDS and other deductions. A negative net pay is a problem that stops
   the run.
@@ -445,7 +458,9 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   - Sending back needs a reason and returns the run to draft.
 - **Locked months:** while a run is submitted or approved, its month's attendance cannot be reopened and inputs,
   salaries and settings that reach it cannot change. Reopening attendance under a draft marks the draft stale.
-- **Payslip PDF** (`payslips-download`): the employee's own once published, or anyone with `payslips.viewAll` at
+- **Payslip PDF** (`payslips-download`; the organization's logo beside its name at the top and the line under it in
+  its brand colour, when set: docs/CONFIGURATION.md §Branding; a logo that can't be fetched is left out, the PDF
+  still comes): the employee's own once published, or anyone with `payslips.viewAll` at
   the branch, including drafts marked DRAFT. Opening someone else's is audited. Payslips keep only the last four
   characters of PAN and UAN; the PDF shows them in full only to the employee and to holders of
   `employees.privateData` (read from the private profile when it is rendered), and masked (`XXXXXX234F`) to others
@@ -479,7 +494,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   has no bank details, see Screens).
 - Salary components are fixed monthly amounts. There are no formulas (such as HRA as 40% of basic), no overtime,
   and no loans.
-- PT slabs are one set per organization, not per state.
+- PT by state goes by the branch's state, not where each employee lives or works on a given day.
 
 ## 11. Self-service, dashboards and notifications (Phase 6)
 
@@ -548,7 +563,7 @@ a branch manager's own letter comes from HR or another manager at the branch. Th
   probation, notice period, the date to accept by (today up to the joining date) and any other terms.
 - **Preview** (`offers-preview`, a query): the PDF exactly as it would be released, marked PREVIEW. Nothing is stored.
 - **Release** (`offers-release`): numbers the letter, generates the PDF (`functions/src/hr/letterPdf.ts`, A4, worded by the offer template in force, §13,
-  letterhead with the organization and branch address, signed by the releaser's name and job title) and stores it
+  letterhead with the organization's logo if it has one (Master control → Branding, docs/CONFIGURATION.md §Branding) and the organization and branch address, signed by the releaser's name and job title) and stores it
   privately (`hr/{orgId}/{employeeId}/{id}.pdf`, under a new random id) before the transaction, then in one
   transaction (which checks the letter's content is still what the PDF says, else asks to try again, and deletes the
   file if it does not commit):

@@ -70,6 +70,8 @@ const IDS: Record<string, string> = {
 const OVERRIDES: Record<string, Record<string, unknown>> = {
   'shifts-save': { start: '09:00', end: '17:00' },
   'salary-save': { earnings: [{ code: 'BASIC', name: 'Basic pay', amount: 20000 }] },
+  'orgs-setBranding': { color: null },
+  'shifts-setBranchTimings': { timings: null },
 };
 
 /** Every document an id above names, each at its own branch (A) with whatever a handler reads before its check. */

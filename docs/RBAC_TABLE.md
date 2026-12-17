@@ -135,5 +135,5 @@ here. `npm run gen:rbac -- --check` (CI) fails when this page is out of date.
 | `messaging.manage` | WhatsApp connection, templates and log | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `audit.view` | See the audit log | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
 | `reports.view` | See reports | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
-| `config.manage` ¹ | Master control: library rules | ✓ | ✓ |  |  |  |  |  |  |  |
+| `config.manage` ¹ | Master control: branding and library rules | ✓ | ✓ |  |  |  |  |  |  |  |
 | `org.manage` ³ | Organizations | ✓ |  |  |  |  |  |  |  |  |

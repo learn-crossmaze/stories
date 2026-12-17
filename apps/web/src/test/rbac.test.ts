@@ -55,7 +55,8 @@ describe('navigation', () => {
   });
 
   it('shows each role only what it may use, in one menu', () => {
-    expect(labels(claims({}, true))).toHaveLength(55);
+    // 57: Master control's All settings and Branding came with organization branding (2026-12-18).
+    expect(labels(claims({}, true))).toHaveLength(57);
     expect(menu(emp)).toEqual(['Dashboard', MY]);
     expect(menu(lib)).toEqual([
       'Dashboard',
@@ -71,14 +72,14 @@ describe('navigation', () => {
       'Website: Website overview, Site settings, Page sections, Branch pages, Offers, Jobs, Blog, Festival greetings, Testimonials',
       'Enquiries: Submissions, Calls',
       'Organization: Website admins',
-      'Master control: Connections',
+      'Master control: All settings, Connections',
       MY,
     ]);
     expect(menu(hr)).toEqual([
       'Dashboard',
       'Staff: Overview, Employees, Documents, Letters, Attendance, Leave, Payroll',
       'Organization: Branches, Departments, Staff access, Audit log',
-      'Master control: Job titles & checklists, Shifts & holidays, Leave types, Document types, Letter templates, Payroll settings',
+      'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Document types, Letter templates, Payroll settings',
       MY,
     ]);
     expect(menu(fin)).toEqual(['Dashboard', 'Collection: Catalogue, Inventory', 'Members: Members, Payments & refunds, Deposit approvals', 'Staff: Payroll', 'Organization: Audit log', MY]);
@@ -88,7 +89,7 @@ describe('navigation', () => {
         'Website: Website overview, Branch pages, Blog',
         'Enquiries: Submissions',
         'Staff: Overview, Employees, Letters, Attendance, Leave',
-        'Master control: WhatsApp, Delivery',
+        'Master control: All settings, WhatsApp, Delivery',
       ]),
     );
     expect(labels(bm)).not.toContain('Job titles & checklists');
@@ -103,10 +104,11 @@ describe('navigation', () => {
   it('gives a Branch Owner their branch, Master control → Roles, and the organization’s settings only with all branches', () => {
     const owner = claims({ corp: { r: ['OWN'], b: ['cen'] } });
     const allOwner = claims({ corp: { r: ['OWN'], b: ['*'] } });
-    expect(menu(owner)).toEqual(expect.arrayContaining(['Master control: Roles, WhatsApp, Delivery']));
+    expect(menu(owner)).toEqual(expect.arrayContaining(['Master control: All settings, Roles, WhatsApp, Delivery']));
     expect(labels(owner)).not.toContain('Payroll');
     expect(labels(owner)).not.toContain('Library rules');
-    expect(labels(allOwner)).toEqual(expect.arrayContaining(['Payroll', 'Library rules', 'Roles', 'Job titles & checklists', 'Deposit approvals']));
+    expect(labels(owner)).not.toContain('Branding');
+    expect(labels(allOwner)).toEqual(expect.arrayContaining(['Payroll', 'Branding', 'All settings', 'Library rules', 'Roles', 'Job titles & checklists', 'Deposit approvals']));
   });
 
   it('follows a role of the organization’s own exactly (permissions in the token, no ready-made role)', () => {

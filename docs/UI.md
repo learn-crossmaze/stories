@@ -12,7 +12,15 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   write); a group with nothing visible is removed; the group holding the current page opens on arrival and open
   groups are remembered. Each item shows how many things wait there for the person (`admin/attention.ts`; none at
   zero); a closed group shows its total and the browser tab the overall total. Under 900px the menu is a drawer
-  behind a Menu button.
+  behind a Menu button. The menu's brand row shows the organization's logo and short name when it has them (Master
+  control → Branding; the "S" mark and "Stories" otherwise).
+- **Settings:** Master control opens on **All settings** (`admin/control/SettingsHub.tsx`): every settings area the
+  person may change, with a search over the settings' names and descriptions, each linking to its page. A new
+  setting is added to its area in `admin/control/settingsIndex.ts` (words in `strings/control.ts` `areas`).
+- **A branch's own value** (docs/DECISIONS.md D31): wherever a setting may differ by branch, each branch's value
+  shows `SourceBadge` ("Comes from: organisation" or "Comes from: this branch") and its dialog uses `OverrideField`
+  (`admin/components/override.tsx`): the organization's value with "Set for this branch", or the branch's own field
+  with "Use organisation setting".
 - **Top bar:** the workspace (organization and branch, each a choice only when there is one; remembered), the find
   box (Ctrl+K, ⌘K or `/`, `admin/QuickFind.tsx`), notifications, and the account menu (my profile, Appearance,
   member view, sign out). Website pages add a Publish all button.
@@ -50,13 +58,15 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
 - **Phone numbers, files, scans:** a number is a `PhoneLink` (tap to call, WhatsApp beside a mobile). A file
   (letters, documents, payslips, CVs) opens in the console's `FileViewer`, not a new tab. A field that takes a
   barcode is a `ScanInput` (one lookup at a time, a stack queued, a scanner's Enter never confirms).
-- **Visual language** (`apps/web/src/styles.css`): warm paper background, terracotta primary, sage secondary,
+- **Visual language** (`apps/web/src/styles.css`): warm paper background, terracotta primary (or the organization's
+  brand colour, made readable by `shared/brandColor.ts`), sage secondary,
   Fraunces for headings and Inter for text (bundled: the Content-Security-Policy allows same-origin fonts only),
   lucide icons through `Icon` (`shared/ui.tsx`; add a new one to its list), rounded cards, light and dark.
   Colours, corners and shadows come from the tokens (`--primary`, `--surface-raised`, `--outline`, `--radius-md`,
   and the console's `--l-*`), never written as values in a component. Each person chooses light or dark, an
-  accent, text size, density, corners, contrast and motion for themselves (Appearance, `shared/appearance.ts`), so a
-  screen must hold up in every combination.
+  accent, text size, density, corners, contrast and motion for themselves (Appearance, `shared/appearance.ts`; the
+  standard accent is the organization's colour, and a person's own choice wins), so a screen must hold up in every
+  combination, including any brand colour.
 - **Accessibility:** real links and buttons; one `<h1>` per page (an empty page uses `EmptyState page`), which names
   the browser tab and takes focus after navigation (`shared/useRouteFocus.ts`); "Skip to content"; visible focus
   outlines; WCAG AA contrast; a table that scrolls sideways can be scrolled by keyboard; colour is never the only

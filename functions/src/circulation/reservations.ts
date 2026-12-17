@@ -50,7 +50,7 @@ export async function placeReservation(
           .where('status', '==', 'AVAILABLE')
           .limit(1),
       ),
-      readCirculationConfig(tx, input.orgId),
+      readCirculationConfig(tx, input.orgId, input.branchId),
     ]);
     if (!memberSnap.exists) throw errors.notFound('Member');
     const member = memberSnap.data() as Member;
@@ -113,7 +113,7 @@ export async function cancelReservation(
         authorize(res),
         tx.get(db.doc(`orgs/${input.orgId}/copies/${res.get('allocatedCopyId')}`)),
         nextWaiting(tx, input.orgId, res.get('branchId'), res.get('bookId')),
-        readCirculationConfig(tx, input.orgId),
+        readCirculationConfig(tx, input.orgId, res.get('branchId') as string),
       ]);
       tx.update(ref, { status: 'CANCELLED', cancelReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
       tx.update(member, { allocatedCount: FieldValue.increment(-1) });
@@ -151,7 +151,7 @@ export async function expireHolds(now = new Date()): Promise<number> {
       if (res.get('status') !== 'ALLOCATED' || res.get('holdUntil').toMillis() > now.getTime()) return false;
       const copy = await tx.get(db.doc(`orgs/${orgId}/copies/${res.get('allocatedCopyId')}`));
       const [waiting] = await nextWaiting(tx, orgId, res.get('branchId'), res.get('bookId'));
-      const { holdHours } = await readCirculationConfig(tx, orgId);
+      const { holdHours } = await readCirculationConfig(tx, orgId, res.get('branchId') as string);
       tx.update(doc.ref, { status: 'EXPIRED', expiredAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
       tx.update(db.doc(`orgs/${orgId}/members/${res.get('memberId')}`), { allocatedCount: FieldValue.increment(-1) });
       if (copy.get('status') === 'RESERVED' && copy.get('activeReservationId') === res.id) {

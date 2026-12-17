@@ -65,14 +65,15 @@ Two rules apply whatever role gives a permission:
 
 - **Organization-wide permissions** (`orgWide`: branches.manage, departments, plans, HR records and settings,
   attendance finalizing, leave adjustments, salaries and payroll, deposit approval and refunds, the catalogue's edits,
-  the website, Library rules, publishing procedures) count only for someone whose access covers **all branches**. So a
+  the website, branding and Library rules (`config.manage`), publishing procedures) count only for someone whose access covers **all branches**. So a
   Branch Owner of one corporate branch runs that branch, and the head office (Super Admin, or a Branch Owner with all
   branches) runs the organization.
 - **Head office permissions** (`corporateOnly`: books.edit, books.delete, website.manage) count only in the corporate
   organization: the shared catalogue and the website belong to it.
 
 Maker-checker: `deposits.adjust` creates a *pending* adjustment; `deposits.approve` must be held by a **different**
-user above a configurable threshold (Master control → Library rules). Same pattern for refunds and payroll approval.
+user above a configurable threshold (Master control → Library rules; a branch may keep its own, docs/DECISIONS.md
+D31). Same pattern for refunds and payroll approval.
 
 ## 4. Where authorization data lives
 

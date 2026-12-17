@@ -6,6 +6,7 @@ import { command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { address, contact, id, name, operatingHours, reason, weekday } from '../core/schemas.js';
+import { stateCode, STATES, type StateCode } from '../core/states.js';
 
 const code = z
   .string()
@@ -19,7 +20,14 @@ const editable = {
   contact,
   operatingHours: operatingHours.default([]),
   weeklyOffs: z.array(weekday).max(7).default([]),
+  /** The state the branch is in: its staff pay that state's professional tax (docs/HRMS.md §10). */
+  stateCode: stateCode.nullable().default(null),
 };
+
+/** With a state chosen, the address names it the same way. */
+function withState<T extends { address?: z.infer<typeof address> }>(fields: T, code: StateCode | null | undefined): T {
+  return code && fields.address ? { ...fields, address: { ...fields.address, state: STATES[code] } } : fields;
+}
 
 async function activeOrg(tx: FirebaseFirestore.Transaction, orgId: string) {
   const snap = await tx.get(db.doc(`orgs/${orgId}`));
@@ -46,7 +54,7 @@ export const create = command(
     const ref = db.collection(`orgs/${input.orgId}/branches`).doc();
     const { orgId, ...fields } = input;
     const branch = {
-      ...fields,
+      ...withState(fields, fields.stateCode),
       orgId,
       type: org.get('type') === 'FRANCHISE' ? 'FRANCHISE' : 'COMPANY_OWNED',
       timeZone: 'Asia/Kolkata',
@@ -73,9 +81,13 @@ const partial = z.strictObject({
   contact: contact.optional(),
   operatingHours: operatingHours.optional(),
   weeklyOffs: editable.weeklyOffs.optional(),
+  stateCode: stateCode.nullable().optional(),
 });
 
-/** Edits branch details. Code, type and org are immutable. */
+/**
+ * Edits branch details. Code, type and org are immutable. A new state changes the professional tax of the branch's
+ * payroll, so its runs not yet submitted are marked to be prepared again.
+ */
 export const update = command('branches-update', partial, async ({ actor, input, requestId }, tx) => {
   await actor.require('branches.manage', input.orgId, input.branchId, tx);
   const ref = db.doc(`orgs/${input.orgId}/branches/${input.branchId}`);
@@ -83,10 +95,17 @@ export const update = command('branches-update', partial, async ({ actor, input,
   if (!snap.exists) throw errors.notFound('Branch');
   if (snap.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot be edited.');
   const { orgId, branchId, ...changes } = input;
-  const set = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
+  const set: Record<string, unknown> = Object.fromEntries(Object.entries(withState(changes, changes.stateCode)).filter(([, v]) => v !== undefined));
   if (!Object.keys(set).length) throw errors.invalid('Nothing to update.');
+  const stateChanged = changes.stateCode !== undefined && changes.stateCode !== ((snap.get('stateCode') as string | undefined) ?? null);
+  if (changes.stateCode && !changes.address) set['address.state'] = STATES[changes.stateCode];
+  const runs = stateChanged ? await tx.get(db.collection(`orgs/${orgId}/payrollRuns`).where('branchId', '==', branchId)) : null;
   const before = Object.fromEntries(Object.keys(set).map((k) => [k, snap.get(k) ?? null]));
   tx.update(ref, { ...set, updatedAt: FieldValue.serverTimestamp() });
+  for (const run of runs?.docs ?? []) {
+    // Submitted and approved runs keep their figures (they changed only by being rejected and prepared again).
+    if (run.get('status') === 'DRAFT' || run.get('status') === 'PREPARING') tx.update(run.ref, { stale: true, version: FieldValue.increment(1) });
+  }
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
     action: 'branch.update',
     entityType: 'branch',

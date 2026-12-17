@@ -24,6 +24,35 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-18',
+    title: 'Your organization’s logo and colour',
+    for: ['ALL_STAFF', 'MEMBERS'],
+    lines: [
+      'Owners with all branches can set the organization’s logo, brand colour and short name in Master control → Branding.',
+      'The logo shows in the console’s menu (in place of the “S”), at the top of members’ account pages, on library ID cards, and at the top of payslips and letters. The colour is used for buttons and highlights, ID cards and the line under the letterhead.',
+      'A colour you choose yourself in Appearance still wins for you. “Organization’s colour” is the new standard choice there.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'All settings in one place',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN', 'WEBSITE_EDITOR'],
+    lines: [
+      'Master control → All settings lists every area of settings you can change, with a search box: type what you want to change (for example “logo”, “professional tax” or “reserved book”) and open its page from the result.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Settings a branch can keep of its own',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'HR_ADMIN', 'FINANCE_ADMIN'],
+    lines: [
+      'A branch can have its own reserved-book hold time and its own amount above which deposit adjustments need a second approval (Master control → Library rules, Branch by branch).',
+      'A shift can have different timings at a branch (Shifts & holidays → At branches), and a branch can offer only some of the leave types (Leave types → Branch by branch). People at that branch can apply only for those types.',
+      'Each value says where it comes from: “Comes from: organisation” or “Comes from: this branch”. “Use organisation setting” drops the branch’s own value.',
+      'Every branch now has a state (Organization → Branches). Payroll settings can hold professional tax slabs for each state, and a branch’s staff pay their state’s slabs; branches in other states keep the organization’s slabs. Changing a branch’s state marks its draft payroll to prepare again.',
+    ],
+  },
+  {
     date: '2026-12-17',
     title: 'Install the console, tables on phones, new versions',
     for: ['ALL_STAFF'],

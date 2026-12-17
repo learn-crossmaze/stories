@@ -1,13 +1,18 @@
 import { PDFDocument, type PDFFont, type PDFPage, rgb, StandardFonts } from 'pdf-lib';
 
 import { pdfText } from '../core/pdfText.js';
+import { brandRgb, embedLogo, type LetterheadBrand, NO_LETTERHEAD_BRAND } from './letterhead.js';
 import { inWords, rupees } from './payrollRules.js';
 
 /**
  * A one-page A4 payslip. Standard PDF fonts have no rupee sign, so amounts
- * read "Rs.". Draft payslips (not yet approved) carry a DRAFT mark.
+ * read "Rs.". Draft payslips (not yet approved) carry a DRAFT mark. The
+ * organization's logo and brand colour, when set, head the page.
  */
-export async function payslipPdf(slip: Record<string, unknown>, ctx: { orgName: string; branchName: string; draft: boolean }): Promise<Uint8Array> {
+export async function payslipPdf(
+  slip: Record<string, unknown>,
+  ctx: { orgName: string; branchName: string; draft: boolean; brand?: LetterheadBrand },
+): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Payslip ${String(slip.employeeCode)} ${String(slip.month)}`);
   pdf.setProducer('Stories');
@@ -17,6 +22,8 @@ export async function payslipPdf(slip: Record<string, unknown>, ctx: { orgName: 
   const ink = rgb(0.12, 0.12, 0.12);
   const muted = rgb(0.42, 0.42, 0.42);
   const line = rgb(0.82, 0.82, 0.82);
+  const brand = ctx.brand ?? NO_LETTERHEAD_BRAND;
+  const logo = await embedLogo(pdf, brand.logo);
   const left = 48;
   const right = 547;
   let y = 790;
@@ -32,12 +39,16 @@ export async function payslipPdf(slip: Record<string, unknown>, ctx: { orgName: 
 
   const [yr, mo] = String(slip.month).split('-').map(Number);
   const monthName = new Date(Date.UTC(yr, mo - 1, 1)).toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-  text(ctx.orgName || 'Stories', left, y, { size: 16, f: bold });
-  text(ctx.branchName, left, y - 16, { color: muted });
+  // The logo sits left of the name, its top level with the name's.
+  if (logo) page.drawImage(logo.image, { x: left, y: y + 12 - logo.height, width: logo.width, height: logo.height });
+  const nameX = logo ? left + logo.width + 12 : left;
+  text(ctx.orgName || 'Stories', nameX, y, { size: 16, f: bold });
+  text(ctx.branchName, nameX, y - 16, { color: muted });
   text(`Payslip for ${monthName}`, right, y, { size: 13, f: bold, alignRight: true });
   if (ctx.draft) text('DRAFT - not yet approved', right, y - 16, { f: bold, color: rgb(0.7, 0.2, 0.1), alignRight: true });
-  y -= 34;
-  rule(y);
+  y -= logo ? Math.max(34, logo.height - 4) : 34;
+  if (brand.color) page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 1.6, color: brandRgb(brand.color, line) });
+  else rule(y);
   y -= 18;
 
   const days = (slip.days ?? {}) as Record<string, number>;

@@ -26,14 +26,17 @@ export const cardInfo = (m: Membership): SavedCard => ({
   code: m.member.code,
   validUntil: currentTerm(m) ? m.member.renewalDueAt : null,
   guardianName: m.member.guardian?.name ?? null,
+  brand: m.branding ?? null,
 });
 
 export function saveCards(uid: string, cards: SavedCard[]) {
   const saved: Saved = {
     uid,
     savedAt: new Date().toISOString(),
-    cards: cards.map(({ memberId, orgName, branchName, branchPhone, fullName, code, validUntil, guardianName }) => ({
+    cards: cards.map(({ memberId, orgName, branchName, branchPhone, fullName, code, validUntil, guardianName, brand }) => ({
       memberId, orgName, branchName, branchPhone: branchPhone ?? null, fullName, code, validUntil: validUntil ?? null, guardianName: guardianName ?? null,
+      // The organization's look only (logo address, colour, short name), so the saved card looks like the live one.
+      brand: brand ? { shortName: brand.shortName ?? null, color: brand.color ?? null, logoUrl: brand.logoUrl ?? null } : null,
     })),
   };
   try {

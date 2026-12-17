@@ -579,7 +579,7 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "messaging.manage": "WhatsApp connection, templates and log",
       "audit.view": "See the audit log",
       "reports.view": "See reports",
-      "config.manage": "Master control: library rules",
+      "config.manage": "Master control: branding and library rules",
       "org.manage": "Organizations"
     }
   }

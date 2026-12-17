@@ -173,8 +173,12 @@ line per failed document (`path`). Useful Cloud Logging filters: `jsonPayload.fn
 | `users-ensureProfile` | signed in | — (query) |
 | `platform-bootstrapSuperAdmin` | configured owner email, verified, once | — |
 | `orgs-create` / `orgs-update` | Super Admin | `name, type` / `orgId, name?, status?` |
-| `branches-create` | `branches.manage` | `orgId, code, name, address, contact, operatingHours, weeklyOffs` |
-| `branches-update` / `branches-archive` | `branches.manage` (at branch) | `orgId, branchId, …` / `orgId, branchId, reason` |
+| `orgs-setBranding` | `config.manage` with all branches | `orgId, shortName` (`''` = none, ≤ 24 characters), `color` (`#rrggbb` or `null` for Stories' own) (docs/CONFIGURATION.md §Branding) |
+| `orgs-setLogo` | `config.manage` with all branches | `orgId, image` (base64 PNG or JPEG, ≤ 500 KB, checked by its first bytes; `null` removes it). Returns `logoUrl`; the replaced file is deleted after the commit |
+| `config-libraryRules` (query) / `config-setLibraryRules` | `config.manage` with all branches | `orgId` / `orgId, reservationHoldHours, makerCheckerThresholdMinor`. The query returns `rules`, `defaults` and each branch's own (`branches`) |
+| `config-setBranchLibraryRules` | `config.manage` (at the branch; all branches in practice) | `orgId, branchId, reservationHoldHours` (1–336 or `null`), `makerCheckerThresholdMinor` (paise or `null`); `null` = use the organization's (docs/DECISIONS.md D31) |
+| `branches-create` | `branches.manage` | `orgId, code, name, stateCode` (or `null`), `address, contact, operatingHours, weeklyOffs` |
+| `branches-update` / `branches-archive` | `branches.manage` (at branch) | `orgId, branchId, …` (a new `stateCode` marks the branch's draft payroll runs stale) / `orgId, branchId, reason` |
 | `departments-create` / `-rename` / `-archive` | `departments.manage` | `orgId, name, branchId?` / `…departmentId, name` / `…departmentId, reason` |
 | `orgs-setNumbering` | `branches.manage` across all branches | `orgId, employee, headOfficeCode` (head-office employee ID pattern and the code `{BRANCH}` stands for; `''` = default / HO) |
 | `branches-setNumbering` | `branches.manage` (at branch) | `orgId, branchId, copy, member, location, employee` (patterns, `''` = default; see NUMBERING.md) |
@@ -250,18 +254,18 @@ Rights are worked out across all of the caller's organizations (`rightsOf` in `f
 | Letters and templates | `letters-preview` (query), `letters-issue` (`kind` APPOINTMENT or CUSTOM, `templateId`, values the template uses); `letterTemplates-save/publish/archive`, `letterTemplates-preview` (query, sample values), `letterTemplates-defaults` (query: built-in wording and placeholders) | `letters.issue` at the employee's branch (never your own) for letters; `hr.config` for templates; `letterTemplates-defaults` any member |
 | | `documents-review` (`VERIFY` / `REJECT` with reason; never your own upload) | `documents.verify` |
 | | `documents-open` (query, audited) | as upload, or the employee |
-| Attendance | `shifts-save/archive`, `holidays-save/remove` | `hr.config` |
+| Attendance | `shifts-save/archive`, `holidays-save/remove`, `shifts-setBranchTimings` (`shiftId, branchId, timings` or `null` for the shift's own) | `hr.config` |
 | | `attendance-assignShift`, `attendance-adjust` (reason; never your own day) | `attendance.manage` at the employee's branch |
 | | `attendance-punch` (`punch: IN\|OUT`; own, or for someone else at the desk). Returns the day it wrote: `date` (a check-out can close yesterday's overnight day), `status`, `late`, `lateMinutes`, `earlyExit`, `missedCheckout`, `workedMinutes`, and `checkIn` / `checkOut` in milliseconds | the employee; `attendance.manage` for others |
 | | `attendance-requestCorrection` / `attendance-decideCorrection` | the employee, while still working here (`NOT_WORKING` once offboarded) / `corrections.approve` (never your own) |
 | | `attendance-finalize` (query; writes the month; refused while corrections or leave wait), `attendance-reopen` (refused while that month's payroll is submitted or approved) | `attendance.finalize` for the branch (org-wide for head office) |
-| Leave | `leaveTypes-save/archive` | `hr.config` |
+| Leave | `leaveTypes-save/archive`, `leaveTypes-setBranch` (`branchId, typeIds`: 1–50 active types, or `null` for every type) | `hr.config` |
 | | `leave-apply` (`typeId`, `from`, `to`, `halfDay: NONE\|FIRST\|SECOND`, reason; own, or `employeeId` for someone else; `approve: true` approves leave recorded for someone else in the same step, never your own). Returns `leaveId`, `days`, `status` | the employee; `leave.approve` at the branch for others |
 | | `leave-decide` (`APPROVE` / `REJECT` with note; never your own) | `leave.approve` at the employee's branch |
 | | `leave-cancel` (note required for someone else's) | the employee (waiting, or approved and not started); `leave.adjust` for any |
 | | `leave-adjust` (`typeId`, `year`, `days` ±, reason; never your own) | `leave.adjust` at the employee's branch |
 | | `leave-accrue` (query; credits a month, safe to repeat) | `leave.adjust` org-wide |
-| Payroll | `payrollSettings-save` (a version from a month) | `salary.edit` org-wide |
+| Payroll | `payrollSettings-save` (a version from a month; `ptStates`: slabs for some states, `[{state, enabled, slabs, februaryAmount}]`) | `salary.edit` org-wide |
 | | `salary-save` (a version from a month; reason; never your own) | `salary.edit` at the employee's branch |
 | | `payroll-setInputs` (TDS, other earnings and deductions for a month; never your own) | `payroll.run` at the employee's branch |
 | | `payroll-prepare` (query; writes the run and payslips), `payroll-submit` | `payroll.run` for the branch (org-wide for head office) |

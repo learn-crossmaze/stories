@@ -9,6 +9,7 @@ import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { LINKS, notify } from '../core/notify.js';
 import { db } from '../core/firebase.js';
+import { branchValues } from '../core/overrides.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { inChunks } from '../core/sweep.js';
@@ -59,11 +60,20 @@ export async function dayContext(tx: Transaction, orgId: string, employee: Docum
   return contextFrom(employee, day, shift, branch, holiday, isClosed(lock));
 }
 
+/**
+ * A shift's timings at a branch: the branch's own (Settings → Shifts and holidays, `branches.{branchId}` on the
+ * shift), else the shift's (docs/DECISIONS.md D31).
+ */
+export function shiftRules(shift: DocumentSnapshot, branchId: string | null): ShiftRules {
+  const own = branchValues(shift, branchId);
+  return (Object.keys(own).length ? own : shift.data()) as ShiftRules;
+}
+
 /** A day's context from documents already read: the employee's shift and branch, and the holiday document of that day. */
 export function contextFrom(employee: DocumentSnapshot, day: string, shift: DocumentSnapshot | null, branch: DocumentSnapshot | null, holiday: DocumentSnapshot, locked: boolean): DayContext {
   const branchId = (employee.get('branchId') as string | null) ?? null;
   return {
-    rules: shift?.exists ? (shift.data() as ShiftRules) : DEFAULT_RULES,
+    rules: shift?.exists ? shiftRules(shift, branchId) : DEFAULT_RULES,
     shiftId: shift?.exists ? shift.id : null,
     shiftName: shift?.exists ? (shift.get('name') as string) : null,
     weeklyOff: weeklyOffsOf(employee, branch).includes(weekdayOf(day)),
@@ -440,7 +450,7 @@ export const finalize = query(
         const results = [];
         for (const [i, day] of employed.entries()) {
           const ctx: DayContext = {
-            rules: shift ? (shift.data() as ShiftRules) : DEFAULT_RULES,
+            rules: shift ? shiftRules(shift, branchId) : DEFAULT_RULES,
             shiftId: shift ? shift.id : null,
             shiftName: shift ? (shift.get('name') as string) : null,
             weeklyOff: offs.includes(weekdayOf(day)),
