@@ -89,7 +89,7 @@ const holdersOf = (roleId: string) => db.collectionGroup('memberships').where('c
  */
 export const list = query('roles-list', z.strictObject({ orgId: id }), async ({ actor, input }) => {
   const { perms, branchIds } = await actor.permissions(input.orgId);
-  if (!actor.isSuperAdmin && !perms.has('roles.manage') && !perms.has('staff.manageRoles')) throw errors.forbidden();
+  if (!actor.asSuperAdmin() && !perms.has('roles.manage') && !perms.has('staff.manageRoles')) throw errors.forbidden();
   const [own, everyOrg, members] = await Promise.all([
     rolesCol().where('orgId', '==', input.orgId).get(),
     rolesCol().where('orgId', '==', null).get(),

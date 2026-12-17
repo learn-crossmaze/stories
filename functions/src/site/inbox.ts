@@ -17,7 +17,7 @@ import { coversBranch, holds, type Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { bucket } from '../catalogue/covers.js';
 import { ROLES } from '../generated/rbac.js';
-import { canEditBranch, rightsOf } from './admin.js';
+import { canEditBranch, editsBranches, isManager, requireManager, rightsOf } from './admin.js';
 
 // ------------------------------------------------------------------ public: forms
 
@@ -219,9 +219,8 @@ const iso = (t: Timestamp | null | undefined) => (t ? t.toDate().toISOString() :
 
 async function submissionRights(uid: string, actor: Parameters<typeof rightsOf>[0]) {
   const r = await rightsOf(actor);
-  const branchRoles = r.memberships.filter((m) => holds(m, 'website.branch'));
-  if (!r.manager && !branchRoles.length) throw errors.forbidden();
-  return { r, sees: (s: { orgId?: string | null; branchId?: string | null }) => !!r.manager || (!!s.orgId && !!s.branchId && canEditBranch(r, s.orgId, s.branchId)), uid };
+  if (!isManager(r) && !editsBranches(r)) throw errors.forbidden();
+  return { r, sees: (s: { orgId?: string | null; branchId?: string | null }) => isManager(r) || (!!s.orgId && !!s.branchId && canEditBranch(r, s.orgId, s.branchId)), uid };
 }
 
 /** An enquiry as the console gets it: dates as text, and of the CV only its name (never where it is stored). */
@@ -267,7 +266,7 @@ export const markHandled = command('site-markHandled', z.strictObject({ id, hand
   const snap = await tx.get(ref);
   if (!snap.exists) throw errors.notFound('Submission');
   const s = snap.data() as { orgId?: string; branchId?: string };
-  if (!r.manager && !(s.orgId && s.branchId && canEditBranch(r, s.orgId, s.branchId))) throw errors.forbidden();
+  if (!isManager(r) && !(s.orgId && s.branchId && canEditBranch(r, s.orgId, s.branchId))) throw errors.forbidden();
   tx.update(ref, { handled: input.handled, handledBy: input.handled ? { uid: actor.uid, name: actor.profile?.displayName || actor.email || 'Staff' } : null, handledAt: input.handled ? FieldValue.serverTimestamp() : null, ...(input.note === undefined ? {} : { note: input.note }) });
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, s.orgId ?? r.manager?.orgId ?? null, { action: `site.submission.${input.handled ? 'handled' : 'reopened'}`, entityType: 'siteSubmission', entityId: input.id, branchId: s.branchId ?? null });
   return { id: input.id };
@@ -275,13 +274,12 @@ export const markHandled = command('site-markHandled', z.strictObject({ id, hand
 
 /** Deletes an enquiry and its CV (website managers): for spam, or when someone asks to be forgotten. */
 export const deleteSubmission = command('site-deleteSubmission', z.strictObject({ id }), async ({ actor, input, requestId }, tx) => {
-  const r = await rightsOf(actor, tx);
-  if (!r.manager) throw errors.forbidden();
+  const manager = requireManager(await rightsOf(actor, tx));
   const ref = db.doc(`siteSubmissions/${input.id}`);
   const snap = await tx.get(ref);
   if (!snap.exists) return { id: input.id };
   tx.delete(ref);
-  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, r.manager.orgId, { action: 'site.submission.delete', entityType: 'siteSubmission', entityId: input.id });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, manager.orgId, { action: 'site.submission.delete', entityType: 'siteSubmission', entityId: input.id });
   return { id: input.id, resumePath: (snap.get('resume.path') as string | undefined) ?? null };
 }, async (result) => {
   if (result.resumePath) await bucket().file(result.resumePath).delete({ ignoreNotFound: true });
@@ -302,8 +300,7 @@ export const resumeFile = query('site-resume', z.strictObject({ id }), async ({ 
 
 /** Taps on call and WhatsApp buttons in the last 7, 30 or 90 days (website managers). */
 export const calls = query('site-calls', z.strictObject({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(7) }), async ({ actor, input }) => {
-  const r = await rightsOf(actor);
-  if (!r.manager) throw errors.forbidden();
+  requireManager(await rightsOf(actor));
   const since = Timestamp.fromMillis(Date.now() - input.days * 86_400_000);
   const snap = await db.collection('siteCalls').where('createdAt', '>=', since).orderBy('createdAt', 'desc').limit(5000).get();
   return { items: snap.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: iso(d.get('createdAt') as Timestamp), expireAt: undefined })) };
@@ -313,8 +310,7 @@ export const calls = query('site-calls', z.strictObject({ days: z.union([z.liter
 
 /** Outside services and who is told about new enquiries. */
 export const connections = query('site-connections', z.strictObject({}), async ({ actor }) => {
-  const r = await rightsOf(actor);
-  if (!r.manager) throw errors.forbidden();
+  requireManager(await rightsOf(actor));
   const [conn, branches] = await Promise.all([
     db.doc('siteContent/connections').get(),
     db.collection('orgs').where('status', '==', 'ACTIVE').get().then((orgs) => Promise.all(orgs.docs.map((o) => db.collection(`orgs/${o.id}/branches`).where('status', '==', 'ACTIVE').get()))),
@@ -334,10 +330,9 @@ export const saveConnections = command(
   'site-saveConnections',
   z.strictObject({ alerts: z.array(z.email().transform((e) => e.toLowerCase())).max(10), alertBranchManagers: z.boolean() }),
   async ({ actor, input, requestId, prepared }, tx) => {
-    const r = await rightsOf(actor, tx);
-    if (!r.manager) throw errors.forbidden();
+    const manager = requireManager(await rightsOf(actor, tx));
     const people = prepared as { email: string; uid: string }[];
-    const orgId = r.manager.orgId ?? (await tx.get(db.collection('orgs').where('type', '==', 'CORPORATE').limit(1))).docs[0]?.id ?? null;
+    const orgId = manager.orgId ?? (await tx.get(db.collection('orgs').where('type', '==', 'CORPORATE').limit(1))).docs[0]?.id ?? null;
     tx.set(db.doc('siteContent/connections'), { kind: 'connections', alerts: people.map((p) => ({ ...p, orgId })), alertBranchManagers: input.alertBranchManagers, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, { action: 'site.connections.save', entityType: 'site', entityId: 'connections', after: { alerts: input.alerts } });
     return { alerts: input.alerts };
@@ -346,8 +341,7 @@ export const saveConnections = command(
   {
     // Staff accounts by email (outside the transaction: it calls Firebase Auth).
     prepare: async ({ actor, input }) => {
-      const r = await rightsOf(actor);
-      if (!r.manager) throw errors.forbidden();
+      requireManager(await rightsOf(actor));
       return Promise.all(
         input.alerts.map(async (email) => {
           try {
@@ -365,8 +359,7 @@ export const saveConnections = command(
 
 /** Everyone who can change the website, and what they may do. */
 export const admins = query('site-admins', z.strictObject({}), async ({ actor }) => {
-  const r = await rightsOf(actor);
-  if (!r.manager) throw errors.forbidden();
+  requireManager(await rightsOf(actor));
   const orgs = await db.collection('orgs').where('status', '==', 'ACTIVE').get();
   const [members, supers, branches] = await Promise.all([
     Promise.all(orgs.docs.map((o) => db.collectionGroup('memberships').where('orgId', '==', o.id).where('status', '==', 'ACTIVE').get())),
@@ -405,7 +398,7 @@ export const admins = query('site-admins', z.strictObject({}), async ({ actor })
  * nobody at head office hears about a new enquiry.
  */
 export async function inboxCounts(r: Awaited<ReturnType<typeof rightsOf>>) {
-  if (!r.manager) {
+  if (!isManager(r)) {
     const branchRoles = r.memberships.filter((m) => holds(m, 'website.branch'));
     if (!branchRoles.length) return { newSubmissions: null, callsThisWeek: null, openJobs: null, alertRecipients: null };
     const open = await db.collection('siteSubmissions').where('handled', '==', false).limit(500).get();

@@ -263,6 +263,7 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
   const prepareId = randomUUID();
   const start = await db.runTransaction(async (tx) => {
     await requireFor(actor, 'payroll.run', orgId, branchId, tx);
+    actor.assertDecided();
     const [lock, run] = await Promise.all([tx.get(lockRef(orgId, m, branchId)), tx.get(ref)]);
     if (lock.get('status') !== 'FINALIZED') throw errors.conflict('ATTENDANCE_NOT_FINALIZED', `Finalize attendance for ${m} first; payroll is worked out from payable days.`);
     if (LOCKED.includes(run.get('status'))) throw errors.conflict('RUN_LOCKED', `Payroll for ${m} is ${statusWord(run)}.`);
@@ -532,6 +533,7 @@ export const downloadPayslip = query('payslips-download', z.strictObject({ orgId
   const branchId = (slip.get('branchId') as string | null | undefined) ?? null;
   const [staff, privateData] = await db.runTransaction(async (tx) => [await canFor(actor, 'payslips.viewAll', input.orgId, branchId, tx), own || (await canFor(actor, 'employees.privateData', input.orgId, branchId, tx))]);
   if (!(own && slip.get('published')) && !staff) throw errors.notFound('Payslip');
+  actor.assertDecided();
   const [run, branch, profile] = await Promise.all([
     runRef(input.orgId, input.month, branchId).get(),
     branchId ? db.doc(`orgs/${input.orgId}/branches/${branchId}`).get() : null,

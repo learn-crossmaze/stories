@@ -24,7 +24,7 @@ actions are rejected (`not-found`, "Unknown action.").
 | Kind | Helper | Pipeline |
 |---|---|---|
 | **Command** (changes data) | `command(name, schema, handler, after?, { prepare?, open? })` | signed in → zod validation (strict: unknown fields rejected) → optional `prepare` (network calls, outside the transaction; skipped on a replay; must decide who is asking, see below) → **one Firestore transaction**: idempotency lookup, read together with the caller's membership of `input.orgId`, while their profile loads (a disabled account is refused, also on a replay) → handler (permission check via `actor.require`, business rules, writes, `recordAudit`) → **the handler must have decided who may call it**, else the transaction is abandoned → store result under `idempotency/{name}:{uid}:{requestId}` → commit → `after` side effects (e.g. claims sync) |
-| **Query / idempotent op** | `query(name, schema, handler, { open? })` | signed in → validation → load the caller (with their membership of `input.orgId`, in the same read) → handler → **the handler must have decided who may call it**, else its answer is withheld |
+| **Query / idempotent op** | `query(name, schema, handler, { open? })` | signed in → validation → load the caller (with their membership of `input.orgId`, in the same read) → handler → **the handler must have decided who may call it**, else its answer is withheld (what it already did stays done: a query that writes or changes something elsewhere calls `actor.assertDecided()` before that step, see below) |
 
 - **`requestId`** (UUID, required on commands): the web client generates one per user action (`data/api.ts`
   `command()`); a retry with the same id returns the stored result instead of repeating the change. Records expire
@@ -43,21 +43,35 @@ actions are rejected (`not-found`, "Unknown action.").
   values with a `query` plus `recordAuditNow`.
 - **Permissions** are checked against the *authoritative* membership documents inside the transaction, not token
   claims (claims can lag a revocation).
-- **Fail closed: every action decides who may call it.** The caller's `Actor` (`core/rbac.ts`) records each permission
-  or ownership decision: `can`, `require`, `canCatalog`, `requireCatalog`, `permissions`, `membership` and
-  `requireSuperAdmin`, whatever they answered (a `can` that said no counts: the handler then acts on the no), a yes
-  from `asSuperAdmin`, and `recordDecision` where the decision is ownership rather than a permission (`requireOwner` in
-  `members/me.ts`, `isOwnRecord` in `hr/model.ts`, `rightsOf` in `site/admin.ts`). Helpers such as `requireFor`,
-  `canFor`, `requireSelfOr` and `requireBranch` go through these. A handler that finishes without any is refused with
-  `internal`/`NO_ACCESS_CHECK` and an error log line naming the action: a command inside its transaction, before
-  anything is written (no change, no audit entry, no idempotency record, no `after`); a query before its answer leaves.
-  Each attempt of a command's transaction decides afresh, and a `prepare` step must decide too (what it made is then
-  undone). An action meant for anyone signed in says so, with the reason, in its definition (`{ open: '…' }`); these
-  are exactly `copies-availability`, `copies-availabilityMany` (counts only), `me-overview`, `me-joinOptions`,
-  `me-join` (member self-service scoped to the caller), `users-ensureProfile` (their own profile) and
-  `platform-bootstrapSuperAdmin` (the configured email, once), plus the router's `ping`.
-  `functions/test/emulator/routesClosed.test.ts` calls every other action as a signed-in person with no role and no
-  membership, with made-up input that passes its validation, and fails if any answers or writes.
+- **Fail closed: every action decides who may call it.** The caller's `Actor` (`core/rbac.ts`) records each check
+  that tests a right: `can`, `require`, `canCatalog`, `requireCatalog`, `requireMember` (any active membership of the
+  organization), `requireSuperAdmin` and each `has` on the set `permissions` returns, whatever they answered (a `can`
+  that said no counts: the handler then acts on the no), a yes from `asSuperAdmin`, and `recordDecision` where the
+  decision is ownership rather than a permission (`requireOwner` in `members/me.ts`, `isOwnRecord` in `hr/model.ts`).
+  Loading rights is not deciding: `membership` and `permissions` record nothing until something is tested, and the
+  website's `rightsOf` (`site/admin.ts`) loads rights that its tests (`isManager`, `requireManager`, `editsBranches`,
+  `canEditBranch`, `canWrite` and those built on them) record as they run. Helpers such as `requireFor`, `canFor`,
+  `requireSelfOr` and `requireBranch` go through these. A handler that finishes without any is refused with
+  `internal`/`NO_ACCESS_CHECK` and an error log line naming the action. For a command that happens inside its
+  transaction, before anything is written (no change, no audit entry, no idempotency record, no `after`); each
+  attempt of the transaction decides afresh, and a `prepare` step must decide too (what it made is then undone). For
+  a query it happens only after the handler returned: the answer is withheld, but what the handler already wrote or
+  asked another service to do stays done. So every query that writes or changes something elsewhere calls
+  `actor.assertDecided()`, which refuses the same way, after its check and before its first such step:
+  `payments-createRequest`, `me-pay`, `payments-checkRequest`, `payments-cancelRequest`, `payments-refund`,
+  `payments-checkRefund`, `me-checkPayment`, `books-setCover`, `site-uploadImage`, `deliveries-book`,
+  `deliveries-sync`, `attendance-finalize`, `payroll-prepare`, `leave-accrue`, `members-indexList`, the
+  `whatsapp-submitTemplate` / `-syncTemplates` / `-sendTest` actions, and the audited reveals and downloads
+  (`employees-revealAadhaar`, `employees-revealBank`, `members-revealAadhaar`, `documents-open`, `offers-open`,
+  `payslips-download`). A new query of that kind does the same. An action meant for anyone signed in says so, with
+  the reason, in its definition (`{ open: '…' }`); these are exactly `copies-availability`, `copies-availabilityMany`
+  (counts only), `me-overview`, `me-joinOptions`, `me-join` (member self-service scoped to the caller),
+  `users-ensureProfile` (their own profile) and `platform-bootstrapSuperAdmin` (the configured email, once), plus the
+  router's `ping`. `functions/test/emulator/routesClosed.test.ts` calls every other action as a signed-in person with
+  no role and no membership, with made-up input that passes its validation, and fails if any answers, if any refuses
+  only because its handler checked nothing, or if any document or stored file changed while they tried (it lists the
+  whole database and bucket before and after). It cannot see calls to other services: the emulators have no gateway,
+  courier or WhatsApp account set up.
 - **Audit**: `recordAudit(tx, …)` writes `orgs/{o}/auditLogs` (or `platformAuditLogs`) in the same transaction, so a
   change can never commit without its audit entry.
 
@@ -134,7 +148,8 @@ line per failed document (`path`). Useful Cloud Logging filters: `jsonPayload.fn
 ## Website callables (docs/WEBSITE_ADMIN.md)
 
 Rights are worked out across all of the caller's organizations (`rightsOf` in `functions/src/site/admin.ts`), so no
-`orgId` is sent except for a branch page.
+`orgId` is sent except for a branch page. Each action tests them with `isManager`, `requireManager`, `editsBranches`,
+`canEditBranch` or `canWrite`, which record the permission decision (see Fail closed above).
 
 | Group | Callables | Permission |
 |---|---|---|

@@ -308,6 +308,7 @@ export const removeTemplate = command('whatsapp-removeTemplate', z.strictObject(
  */
 export const submitTemplate = query('whatsapp-submitTemplate', z.strictObject({ ...branchInput, event: z.enum(EVENT_KEYS) }), async ({ actor, input }) => {
   await requireBranch(actor, input.orgId, input.branchId);
+  actor.assertDecided();
   const conn = await loadConnection(input.orgId, input.branchId, { requireEnabled: false });
   const ref = templateRef(input.orgId, input.branchId, input.event);
   const t = templateOf(await ref.get(), input.event, conn.settings.language);
@@ -341,6 +342,7 @@ export const submitTemplate = query('whatsapp-submitTemplate', z.strictObject({ 
  */
 export const syncTemplates = query('whatsapp-syncTemplates', z.strictObject(branchInput), async ({ actor, input }) => {
   await requireBranch(actor, input.orgId, input.branchId);
+  actor.assertDecided();
   const conn = await loadConnection(input.orgId, input.branchId, { requireEnabled: false });
   let list: { data: { id: string; name: string; language: string; status: string; rejected_reason?: string }[] };
   try {
@@ -389,6 +391,7 @@ export const sendTest = query(
   z.strictObject({ ...branchInput, to: z.string().trim().min(10).max(20), event: z.enum(EVENT_KEYS).nullable().default(null) }),
   async ({ actor, input }) => {
     await requireBranch(actor, input.orgId, input.branchId);
+    actor.assertDecided();
     const conn = await loadConnection(input.orgId, input.branchId, { requireEnabled: false });
     const to = waNumber(input.to);
     if (!to) throw errors.invalid('Enter a mobile number, e.g. 98765 43210.');

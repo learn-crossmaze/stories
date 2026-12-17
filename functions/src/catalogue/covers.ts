@@ -132,6 +132,7 @@ export const setCover = query(
       await checkCoverRights(actor, tx, (snap.get('coverPath') as string | undefined) ?? null, removing);
       return snap;
     });
+    actor.assertDecided();
     const currentPath = (current.get('coverPath') as string | undefined) ?? null;
     if (currentPath?.startsWith(`covers/${input.bookId}/${input.requestId}.`)) {
       return { bookId: input.bookId, coverUrl: current.get('coverUrl') as string }; // this request already set it

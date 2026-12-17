@@ -127,6 +127,7 @@ export async function requestOnlinePayment(
     const [current, replay] = await Promise.all([subRef.get(), col.where('requestId', '==', input.requestId).limit(1).get()]);
     if (!current.exists) throw errors.notFound('Subscription');
     await authorize(current);
+    actor.assertDecided();
     if (!replay.empty) {
       if (replay.docs[0].get('subscriptionId') !== input.subscriptionId) {
         throw new AppError('invalid-argument', 'REQUEST_ID_REUSED', 'This request was already sent with different details. Close this window and start again.');
@@ -420,6 +421,7 @@ export const checkRequest = query('payments-checkRequest', z.strictObject({ orgI
   const req = await requestRef(input.orgId, input.paymentRequestId).get();
   if (!req.exists) throw errors.notFound('Payment request');
   await actor.require('payments.view', input.orgId, req.get('branchId'));
+  actor.assertDecided();
   if (req.get('status') !== 'OPEN') return { status: req.get('status') as string };
   const creds = await loadCredentials(null, input.orgId, req.get('branchId'), { requireEnabled: false });
   let paid: GatewayPayment | null = null;
@@ -447,6 +449,7 @@ export const cancelRequest = query(
     const req = await ref.get();
     if (!req.exists) throw errors.notFound('Payment request');
     await actor.require('payments.recordOffline', input.orgId, req.get('branchId'));
+    actor.assertDecided();
     if (req.get('status') === 'CANCELLED') return { requestId: req.id };
     if (req.get('status') !== 'OPEN') throw errors.conflict('NOT_OPEN', 'This payment request is no longer open.');
     const creds = await loadCredentials(null, input.orgId, req.get('branchId'), { requireEnabled: false });

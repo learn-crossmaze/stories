@@ -286,6 +286,7 @@ export const open = query('documents-open', z.strictObject({ orgId: id, employee
     if (!(await isDocumentStaff(actor, input.orgId, employee, tx)) && !isSelf(actor, employee)) throw errors.forbidden();
     return { employee, doc };
   });
+  actor.assertDecided();
   const stored = doc.get('storageBucket') as string | undefined;
   const [bytes] = await (stored ? getStorage().bucket(stored) : bucket()).file(doc.get('storagePath')).download();
   await recordAuditNow(auditCtx(actor), input.orgId, {

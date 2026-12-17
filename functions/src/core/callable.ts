@@ -65,13 +65,13 @@ function describeAction<F extends object>(fn: F, info: ActionInfo): F {
 /**
  * Fail closed: a handler that finished without deciding who may call it (no permission or ownership check, see
  * `Actor.decided`) is refused. For a command this runs inside the transaction, before anything is written, so nothing
- * it did commits. It is a bug in the action, never the caller's doing, so it is logged as an error with the action's
- * name and the caller sees only "something went wrong".
+ * it did commits. For a query it can only withhold the answer: what the handler already wrote or asked another
+ * service to do stays done, which is why such a query calls `actor.assertDecided()` itself before that step. Either
+ * way it is a bug in the action, never the caller's doing: `fail` logs it as an error with the action's name, and the
+ * caller sees only "something went wrong".
  */
-function requireDecision(actor: Actor, log: LogContext, open: string | undefined) {
-  if (open || actor.decided) return;
-  logger.error(`${log.fn}: refused, the handler made no permission or ownership check (fail closed)`, { ...log, security: true });
-  throw new AppError('internal', 'NO_ACCESS_CHECK', 'Something went wrong on our side. Please try again.');
+function requireDecision(actor: Actor, open: string | undefined) {
+  if (!open) actor.assertDecided();
 }
 
 export interface CommandOptions<I, P> extends Access {
@@ -174,7 +174,13 @@ const describe = (e: unknown) => (e instanceof Error ? { message: e.message, sta
  */
 function fail(e: unknown, log: LogContext): never {
   if (e instanceof AppError || e instanceof HttpsError) {
-    logger.info(`${log.fn}: ${e.code}`, { ...log, code: e.code, reason: (e.details as { reason?: string } | undefined)?.reason });
+    const reason = (e.details as { reason?: string } | undefined)?.reason;
+    if (reason === 'NO_ACCESS_CHECK') {
+      // A handler that decided nothing (requireDecision, Actor.assertDecided): a bug in this action, not a refusal.
+      logger.error(`${log.fn}: refused, the handler made no permission or ownership check (fail closed)`, { ...log, security: true });
+    } else {
+      logger.info(`${log.fn}: ${e.code}`, { ...log, code: e.code, reason });
+    }
     throw e;
   }
   const code = (e as { code?: unknown } | null)?.code;
@@ -190,7 +196,9 @@ function fail(e: unknown, log: LogContext): never {
  * Read-only or naturally idempotent callable: signed in → validate → load the
  * caller (and, when the input names an organization, their membership of it in
  * the same round trip) → handler → the handler must have decided who may call
- * it (`requireDecision`), or its answer is withheld.
+ * it (`requireDecision`), or its answer is withheld. That comes after the
+ * handler, so it undoes nothing: a query that writes or changes something
+ * elsewhere calls `actor.assertDecided()` before the first such step.
  */
 export function query<S extends z.ZodType, R>(
   name: string,
@@ -205,7 +213,7 @@ export function query<S extends z.ZodType, R>(
       const input = parse(schema, req.data);
       const actor = await loadActor(req, orgIdOf(input));
       const result = await handler({ actor, input });
-      requireDecision(actor, log, access.open);
+      requireDecision(actor, access.open);
       return result;
     } catch (e) {
       fail(e, log);
@@ -281,7 +289,7 @@ export function command<S extends z.ZodObject, R, P = unknown>(
           // The prepare step reaches other services before the transaction: it too must have checked who is asking.
           // If it did not, what it made is undone and the transaction never starts.
           try {
-            requireDecision(actor, log, options.open);
+            requireDecision(actor, options.open);
           } catch (e) {
             await discardPrepared();
             throw e;
@@ -310,7 +318,7 @@ export function command<S extends z.ZodObject, R, P = unknown>(
             // Every attempt decides afresh: a decision from the prepare step or an earlier attempt does not count.
             actor.resetDecisions();
             const result = await handler(ctx, tx);
-            requireDecision(actor, log, options.open);
+            requireDecision(actor, options.open);
             tx.create(idemRef, {
               fn: name,
               uid,

@@ -72,50 +72,84 @@ export interface SiteDoc {
 // ------------------------------------------------------------------ rights
 
 export interface Rights {
+  /** Whose rights these are: each test below records the call's permission decision on them. */
+  actor: Actor;
   /** May manage the whole website; the organization to file audit entries under (null: platform). */
   manager: { orgId: string | null } | null;
   memberships: Membership[];
 }
 
 /**
- * What the caller may do on the website, from all their active memberships (read here, not through `Actor`): the
- * permission decision of every website action, recorded as such (core/rbac.ts `Actor.decided`).
+ * What the caller may do on the website, from all their active memberships (read here, not through `Actor`). Loading
+ * them decides nothing: each test below (`isManager`, `requireManager`, `editsBranches`, `canEditBranch`, `canWrite`
+ * and those built on them) records the call's permission decision when it runs, whatever it answers (core/rbac.ts
+ * `Actor.decided`). `manager` and `memberships` are read directly only for data (whom to file an audit entry under,
+ * which branches to list), after a test.
  */
 export async function rightsOf(actor: Actor, tx?: Transaction): Promise<Rights> {
-  actor.recordDecision();
   const q = db.collection(`users/${actor.uid}/memberships`).where('status', '==', 'ACTIVE');
   const memberships = (tx ? await tx.get(q) : await q.get()).docs.map((d) => d.data() as Membership);
-  if (actor.isSuperAdmin) return { manager: { orgId: null }, memberships };
+  if (actor.isSuperAdmin) return { actor, manager: { orgId: null }, memberships };
   const m = memberships.find((x) => x.orgType === 'CORPORATE' && holds(x, 'website.manage'));
-  return { manager: m ? { orgId: m.orgId } : null, memberships };
+  return { actor, manager: m ? { orgId: m.orgId } : null, memberships };
 }
 
-export const canEditBranch = (r: Rights, orgId: string, branchId: string) =>
-  !!r.manager || r.memberships.some((m) => m.orgId === orgId && holds(m, 'website.branch') && coversBranch(m.branchIds, branchId));
-export const canWrite = (r: Rights) => !!r.manager || r.memberships.some((m) => holds(m, 'blog.write') || holds(m, 'website.branch'));
+/** Records that the caller's website rights were tested (see `rightsOf`). */
+const tested = (r: Rights) => r.actor.recordDecision();
+
+/** Whether the caller manages the whole website. */
+export function isManager(r: Rights): boolean {
+  tested(r);
+  return !!r.manager;
+}
+
+/** Refuses anyone but a website manager; returns whom to file their audit entries under. */
+export function requireManager(r: Rights): { orgId: string | null } {
+  tested(r);
+  if (!r.manager) throw errors.forbidden();
+  return r.manager;
+}
+
+/** Whether the caller may edit the page of some branch (`website.branch` anywhere). */
+export function editsBranches(r: Rights): boolean {
+  tested(r);
+  return r.memberships.some((m) => holds(m, 'website.branch'));
+}
+
+export function canEditBranch(r: Rights, orgId: string, branchId: string): boolean {
+  tested(r);
+  return !!r.manager || r.memberships.some((m) => m.orgId === orgId && holds(m, 'website.branch') && coversBranch(m.branchIds, branchId));
+}
+
+export function canWrite(r: Rights): boolean {
+  tested(r);
+  return !!r.manager || r.memberships.some((m) => holds(m, 'blog.write') || holds(m, 'website.branch'));
+}
 
 const postBranch = (d: Draft | null | undefined) => (d?.branch as PostDraft['branch'] | undefined) ?? null;
 /** Editing a post: website managers, its writer, and managers of the branch it is about. */
 function canEditPost(r: Rights, uid: string, doc: Pick<SiteDoc, 'draft' | 'createdBy'>) {
   const b = postBranch(doc.draft);
-  return !!r.manager || (doc.createdBy?.uid === uid && canWrite(r)) || (!!b && canEditBranch(r, b.orgId, b.branchId));
+  return isManager(r) || (doc.createdBy?.uid === uid && canWrite(r)) || (!!b && canEditBranch(r, b.orgId, b.branchId));
 }
 /** Publishing a post: website managers, and managers of the branch it is about. Writers send it for review. */
 function canPublishPost(r: Rights, draft: Draft) {
   const b = postBranch(draft);
-  return !!r.manager || (!!b && canEditBranch(r, b.orgId, b.branchId));
+  return isManager(r) || (!!b && canEditBranch(r, b.orgId, b.branchId));
 }
 
 function canEdit(r: Rights, uid: string, kind: Kind, doc: SiteDoc | null, itemId: string | null, orgId?: string | null): boolean {
+  tested(r);
   if (kind === 'post') return doc ? canEditPost(r, uid, doc) : canWrite(r);
   if (kind === 'branch') return !!itemId && !!orgId && canEditBranch(r, orgId, itemId);
-  return !!r.manager;
+  return isManager(r);
 }
 
 function canPublish(r: Rights, kind: Kind, doc: SiteDoc, itemId: string): boolean {
+  tested(r);
   if (kind === 'post') return canPublishPost(r, doc.draft);
   if (kind === 'branch') return !!doc.orgId && canEditBranch(r, doc.orgId, itemId);
-  return !!r.manager;
+  return isManager(r);
 }
 
 /** The organization an action is recorded under: the branch's, else the manager's, else the writer's. */
@@ -252,7 +286,7 @@ function viewOf(r: Rights, actor: Actor, kind: Kind, itemId: string, doc: SiteDo
     publishedAt: iso(doc.publishedAt),
     publishedBy: doc.publishedBy?.name ?? null,
     canPublish: canPublish(r, kind, doc, itemId),
-    canDelete: kind === 'post' ? !!r.manager || (doc.createdBy?.uid === actor.uid && !doc.isLive) : kind !== 'branch' && !SINGLETONS[kind] && !!r.manager,
+    canDelete: kind === 'post' ? isManager(r) || (doc.createdBy?.uid === actor.uid && !doc.isLive) : kind !== 'branch' && !SINGLETONS[kind] && isManager(r),
   };
 }
 
@@ -276,14 +310,14 @@ const resolveId = (k: Kind, itemId: string | undefined) => {
 /** The Website section's front page: what the caller may do, what waits to be published or reviewed, recent publishes. */
 export const overview = query('site-overview', z.strictObject({}), async ({ actor }) => {
   const r = await rightsOf(actor);
-  if (!r.manager && !canWrite(r) && !r.memberships.some((m) => holds(m, 'website.branch'))) throw errors.forbidden();
+  if (!isManager(r) && !canWrite(r) && !editsBranches(r)) throw errors.forbidden();
   const [changed, reviews, recent, counts] = await Promise.all([
     Promise.all(KINDS.filter((k) => !SINGLETONS[k] || k === 'settings').map((k) => db.collection(collectionOf[k]).where('changed', '==', true).limit(100).get())),
     db.collection('sitePosts').where('review', '!=', null).limit(50).get(),
     db.collection('sitePublishLog').orderBy('at', 'desc').limit(12).get(),
     inboxCounts(r),
   ]);
-  const visible = (k: Kind, d: SiteDoc, itemId: string) => (k === 'post' ? canEditPost(r, actor.uid, d) : k === 'branch' ? !!d.orgId && canEditBranch(r, d.orgId, itemId) : !!r.manager);
+  const visible = (k: Kind, d: SiteDoc, itemId: string) => (k === 'post' ? canEditPost(r, actor.uid, d) : k === 'branch' ? !!d.orgId && canEditBranch(r, d.orgId, itemId) : isManager(r));
   const pending = changed
     .flatMap((s) => s.docs)
     .map((d) => ({ id: d.id, doc: d.data() as SiteDoc }))
@@ -300,7 +334,7 @@ export const overview = query('site-overview', z.strictObject({}), async ({ acto
   return {
     counts,
     rights: {
-      manager: !!r.manager,
+      manager: isManager(r),
       canWrite: canWrite(r),
       branches: r.memberships.filter((m) => holds(m, 'website.branch')).map((m) => ({ orgId: m.orgId, branchIds: m.branchIds })),
     },
@@ -335,8 +369,8 @@ export const list = query('site-list', z.strictObject({ kind: z.enum(LISTS) }), 
   const today = todayInIndia();
   if (input.kind === 'branch') {
     // Someone who may edit no branch page gets a refusal, not an empty list.
-    if (!r.manager && !r.memberships.some((m) => holds(m, 'website.branch'))) throw errors.forbidden();
-    const orgs = r.manager
+    if (!isManager(r) && !editsBranches(r)) throw errors.forbidden();
+    const orgs = isManager(r)
       ? (await db.collection('orgs').where('status', '==', 'ACTIVE').get()).docs.map((o) => o.id)
       : [...new Set(r.memberships.filter((m) => holds(m, 'website.branch')).map((m) => m.orgId))];
     const [branches, pages] = await Promise.all([
@@ -365,7 +399,7 @@ export const list = query('site-list', z.strictObject({ kind: z.enum(LISTS) }), 
         .sort((a, b) => a.title.localeCompare(b.title)),
     };
   }
-  if (input.kind !== 'post' && !r.manager) throw errors.forbidden();
+  if (input.kind !== 'post' && !isManager(r)) throw errors.forbidden();
   if (input.kind === 'post' && !canWrite(r)) throw errors.forbidden();
   const snap = await db.collection(collectionOf[input.kind]).orderBy('updatedAt', 'desc').limit(300).select(...LIST_FIELDS).get();
   return {
@@ -397,7 +431,7 @@ export const get = query('site-get', z.strictObject({ ...itemRef, orgId: id.opti
   // A post not written yet: only what the caller may do with it.
   if (input.kind === 'post' && !input.id) {
     if (!canWrite(r)) throw errors.forbidden();
-    return { id: null, kind: 'post' as const, exists: false, draft: null, status: 'NONE', isLive: false, changed: true, canPublish: !!r.manager, canDelete: false };
+    return { id: null, kind: 'post' as const, exists: false, draft: null, status: 'NONE', isLive: false, changed: true, canPublish: isManager(r), canDelete: false };
   }
   const itemId = resolveId(input.kind, input.id);
   const snap = await refOf(input.kind, itemId).get();
@@ -438,8 +472,8 @@ export const get = query('site-get', z.strictObject({ ...itemRef, orgId: id.opti
     updatedBy: null,
     publishedAt: null,
     publishedBy: null,
-    canPublish: input.kind === 'branch' ? true : !!r.manager,
-    canDelete: input.kind !== 'branch' && !SINGLETONS[input.kind] && !!r.manager,
+    canPublish: input.kind === 'branch' ? true : isManager(r),
+    canDelete: input.kind !== 'branch' && !SINGLETONS[input.kind] && isManager(r),
   };
 });
 
@@ -478,7 +512,7 @@ export const save = command(
       // Writers may tie a post to a branch they work at; managers to any.
       const prior = postBranch(doc?.draft);
       const same = prior?.branchId === b.branchId;
-      if (!r.manager && !same && !r.memberships.some((m) => m.orgId === b.orgId && coversBranch(m.branchIds, b.branchId))) {
+      if (!isManager(r) && !same && !r.memberships.some((m) => m.orgId === b.orgId && coversBranch(m.branchIds, b.branchId))) {
         throw errors.forbidden('You can only write about a branch you work at.');
       }
     }
@@ -493,7 +527,7 @@ export const save = command(
     // Publishing too: who may publish is decided on the draft being saved (a post's branch can change with it).
     // The address was checked just above, as `site-publish` checks it.
     if (input.publish) {
-      const may = input.kind === 'post' ? canPublishPost(r, draft) : input.kind === 'branch' ? !!orgId && canEditBranch(r, orgId, itemId) : !!r.manager;
+      const may = input.kind === 'post' ? canPublishPost(r, draft) : input.kind === 'branch' ? !!orgId && canEditBranch(r, orgId, itemId) : isManager(r);
       if (!may) throw mayNotPublish(input.kind);
     }
 
@@ -614,7 +648,7 @@ export const discard = command('site-discard', itemInput, async ({ actor, input 
 export const remove = command('site-delete', z.strictObject({ kind: z.enum(['post', 'promotion', 'job', 'testimonial']), id }), async ({ actor, input, requestId }, tx) => {
   const r = await rightsOf(actor, tx);
   const doc = await load(tx, input.kind, input.id);
-  const allowed = input.kind !== 'post' ? !!r.manager : !!r.manager || (doc.createdBy?.uid === actor.uid && !doc.isLive);
+  const allowed = input.kind !== 'post' ? isManager(r) : isManager(r) || (doc.createdBy?.uid === actor.uid && !doc.isLive);
   if (!allowed) throw errors.forbidden(doc.isLive ? 'Take it off the website first, or ask the website team.' : undefined);
   tx.delete(refOf(input.kind, input.id));
   const by = personOf(actor);
@@ -651,7 +685,7 @@ export const publishAll = command('site-publishAll', z.strictObject({}), async (
     liveSlugs('branch'),
   ]);
   // Publishing is for website managers and branch page editors: anyone else is refused, not told "nothing to publish".
-  if (!r.manager && !r.memberships.some((m) => holds(m, 'website.branch'))) throw errors.forbidden();
+  if (!isManager(r) && !editsBranches(r)) throw errors.forbidden();
   const by = personOf(actor);
   const done: { kind: Kind; id: string; result: string }[] = [];
   const blocked: { kind: Kind; id: string; title: string; reason: string }[] = [];
@@ -699,7 +733,8 @@ export const uploadImage = query(
   z.strictObject({ image: z.string().max(Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 4), requestId: requestIdSchema }),
   async ({ actor, input }) => {
     const r = await rightsOf(actor);
-    if (!r.manager && !canWrite(r)) throw errors.forbidden();
+    if (!isManager(r) && !canWrite(r)) throw errors.forbidden();
+    actor.assertDecided();
     const bytes = Buffer.from(input.image, 'base64');
     const kindOf = IMAGE_TYPES.find((t) => t.matches(bytes));
     if (!kindOf) throw errors.invalid('The picture must be a JPEG, PNG or WebP image.');

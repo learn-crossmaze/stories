@@ -8,6 +8,7 @@ import { recordAudit } from '../../src/core/audit.js';
 import { command, query } from '../../src/core/callable.js';
 import { syncStaleClaims } from '../../src/core/claims.js';
 import { auth, db } from '../../src/core/firebase.js';
+import type { Actor } from '../../src/core/rbac.js';
 import { id } from '../../src/core/schemas.js';
 import { sweep } from '../../src/core/sweep.js';
 import * as branches from '../../src/organization/branches.js';
@@ -240,6 +241,20 @@ describe('command pipeline: a handler that checks nothing', () => {
   it('withholds a query’s answer', async () => {
     const unchecked = query('test-uncheckedQuery', z.strictObject({}), async () => ({ secret: 'everything' }));
     expect(await failure(call(unchecked, sa, {}, null))).toBe('NO_ACCESS_CHECK');
+  });
+
+  it('stops a query that writes at its own assertDecided, before the write: the answer alone comes too late', async () => {
+    const save = (checks: boolean) => async ({ actor }: { actor: Actor }) => {
+      if (checks) actor.requireSuperAdmin();
+      actor.assertDecided();
+      await db.doc(`tests/${checks ? 'checked' : 'unchecked'}Write`).set({ written: true });
+      return { ok: true };
+    };
+    const before = await written();
+    expect(await failure(call(query('test-uncheckedWrite', z.strictObject({}), save(false)), sa, {}, null))).toBe('NO_ACCESS_CHECK');
+    expect(await written()).toEqual(before);
+    expect(await call(query('test-checkedWrite', z.strictObject({}), save(true)), sa, {}, null)).toEqual({ ok: true });
+    expect((await db.doc('tests/checkedWrite').get()).exists).toBe(true);
   });
 
   it('counts any decision: a check that said no, an ownership check, a Super Admin let through', async () => {

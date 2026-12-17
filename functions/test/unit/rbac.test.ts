@@ -126,8 +126,8 @@ describe('the access decision a call has made (fail closed, core/callable.ts)', 
     const checks: ((a: Actor) => Promise<unknown>)[] = [
       (a) => a.can('loans.issue', 'orgA', undefined, tx),
       (a) => a.require('loans.issue', 'orgA', undefined, tx).catch(() => undefined),
-      (a) => a.permissions('orgA', tx),
-      (a) => a.membership('orgA', tx),
+      (a) => a.requireMember('orgA', tx).catch(() => undefined),
+      async (a) => (await a.permissions('orgA', tx)).perms.has('loans.issue'),
       async (a) => {
         try {
           a.requireSuperAdmin();
@@ -156,6 +156,24 @@ describe('the access decision a call has made (fail closed, core/callable.ts)', 
     expect(sa.decided).toBe(false); // reading it is not a decision
     expect(sa.asSuperAdmin()).toBe(true);
     expect(sa.decided).toBe(true);
+  });
+
+  it('is not made by loading rights without testing them', async () => {
+    const a = actor();
+    a.prime(tx, 'orgA', snap(m('orgA', ['LIBRARIAN'], ['*'])));
+    expect(await a.membership('orgA', tx)).not.toBeNull();
+    const { perms } = await a.permissions('orgA', tx);
+    expect([...perms].length).toBeGreaterThan(0); // listing them is not a test either
+    expect(a.decided).toBe(false);
+    expect(perms.has('payroll.run')).toBe(false);
+    expect(a.decided).toBe(true); // a test that said no still decides
+  });
+
+  it('can be required before a query writes: refused with NO_ACCESS_CHECK until a decision is made', async () => {
+    const a = actor();
+    expect(() => a.assertDecided()).toThrow(expect.objectContaining({ code: 'internal', details: { reason: 'NO_ACCESS_CHECK' } }));
+    await a.can('loans.issue', 'orgA', undefined, tx);
+    expect(() => a.assertDecided()).not.toThrow();
   });
 
   it('is forgotten when the pipeline starts another attempt', async () => {

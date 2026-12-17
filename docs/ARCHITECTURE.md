@@ -359,15 +359,23 @@ App Check (when enforced) → authenticated → zod-validate input (+ requestId)
 ```
 
 Queries run the same first steps (signed in, validated, the caller and their membership loaded together), then the
-handler; an answer whose handler decided nothing about the caller is withheld the same way.
+handler; an answer whose handler decided nothing about the caller is withheld. That check comes after the handler,
+so it undoes nothing the handler already did (see Fail closed below).
 
-- **Fail closed:** the caller's `Actor` (`core/rbac.ts`) records every permission check (`can`, `require`,
-  `canCatalog`, `permissions`, …, whatever it answered) and every ownership decision (`recordDecision`: a member's own
-  membership, an employee's own record). A command or query whose handler finished without one is refused with an
-  error log naming the action, a command before its transaction commits, so an action that forgets its check writes
-  and answers nothing. The few actions meant for anyone signed in declare it with the reason (`{ open: '…' }`; listed
-  in docs/API.md). An emulator test calls every other action as a signed-in person with no role and no membership
-  and fails if any answers (`functions/test/emulator/routesClosed.test.ts`).
+- **Fail closed:** the caller's `Actor` (`core/rbac.ts`) records every check that tests a right (`can`, `require`,
+  `canCatalog`, `requireMember`, `has` on the set `permissions` returns, the website's `isManager` / `canEditBranch` /
+  …, whatever it answered) and every ownership decision (`recordDecision`: a member's own membership, an employee's
+  own record). Loading rights (`membership`, `permissions`, the website's `rightsOf`) records nothing by itself, so a
+  handler that loads them and forgets to test them is still caught. A command whose handler finished without a
+  decision is refused with an error log naming the action, inside its transaction, so it writes nothing. A query
+  without one only has its answer withheld: whatever it wrote or asked another service to do before returning stays
+  done. Queries that write or change something elsewhere (refunds, payment requests, payroll and attendance runs,
+  uploads, audited reveals; listed in docs/API.md) therefore call `actor.assertDecided()` after their check and
+  before the first such step, which refuses the same way before anything happens. The few actions meant for anyone
+  signed in declare it with the reason (`{ open: '…' }`; listed in docs/API.md). An emulator test calls every other
+  action as a signed-in person with no role and no membership and fails if any answers or if any document or stored
+  file changes while it tries (`functions/test/emulator/routesClosed.test.ts`); it cannot see calls to other
+  services.
 - **Idempotency:** each command takes a client-generated `requestId`; the transaction creates
   `idempotency/{fn}:{uid}:{requestId}` with the result (TTL 30 days); a retry returns it. The web retries transient
   failures with the same id. Webhooks dedupe on the gateway's own ids; scheduled jobs use deterministic ids (e.g.

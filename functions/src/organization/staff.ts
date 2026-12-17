@@ -11,7 +11,6 @@ import {
   type Actor,
   type BranchScope,
   grantableBy,
-  holds,
   isOrgWideRole,
   isPlatformRole,
   type Membership,
@@ -57,7 +56,7 @@ async function authorize(
   if (actor.asSuperAdmin()) return;
   if (targetUid === actor.uid) throw errors.forbidden("You can't change your own roles. Ask another administrator.");
   const mine = await actor.membership(orgId, tx);
-  if (!mine || !holds(mine, 'staff.manageRoles')) throw errors.forbidden();
+  if (!mine || !(await actor.can('staff.manageRoles', orgId, undefined, tx))) throw errors.forbidden();
   const allowed = grantableBy(mine.roles);
   const myPerms = (await actor.permissions(orgId, tx)).perms;
   if (current?.roles.some((r) => !allowed.has(r)) || (current?.customPerms ?? []).some((p) => !myPerms.has(p))) {

@@ -1,5 +1,7 @@
+import type { CollectionReference } from 'firebase-admin/firestore';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { bucket } from '../../src/catalogue/covers.js';
 import { actionInfo } from '../../src/core/callable.js';
 import { db } from '../../src/core/firebase.js';
 import { API_ROUTES } from '../../src/routes.js';
@@ -7,10 +9,13 @@ import { call, createUser, resetEmulators, type TestUser } from './helpers.js';
 import { sampleInputs } from './sampleInput.js';
 
 /**
- * Every action refuses a signed-in person who holds no role and no membership: none answers them or writes for them.
- * Only the actions declared open (core/callable.ts `Access.open`) are skipped, and the list of those is pinned here,
- * so making one more open is a decision someone reads. A new action that forgets its permission check fails here,
- * and in production too (the pipeline refuses a handler that decided nothing). Synthetic data only.
+ * Every action refuses a signed-in person who holds no role and no membership: none answers them, and no document or
+ * stored file changes while they try. Only the actions declared open (core/callable.ts `Access.open`) are skipped, and
+ * the list of those is pinned here, so making one more open is a decision someone reads. A new action that forgets
+ * its permission check fails here. In production the pipeline refuses a handler that decided nothing: a command
+ * before anything commits, a query only by withholding its answer (what it already wrote or asked of another service
+ * stays done, unless it called `actor.assertDecided()` first). Calls to other services are not seen here: the
+ * emulators have no gateway or courier set up. Synthetic data only.
  */
 
 const OPEN = [
@@ -115,6 +120,29 @@ interface Outcome {
   outcome: string;
 }
 
+/** Every document in the database and every stored file, each with when it last changed. */
+async function everything(): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const walk = async (cols: CollectionReference[]): Promise<void> => {
+    for (const col of cols) {
+      const [docs, refs] = await Promise.all([col.get(), col.listDocuments()]);
+      for (const d of docs.docs) out.set(d.ref.path, d.updateTime.toDate().toISOString());
+      // Every document id, also those that exist only as the parent of a subcollection.
+      for (const ref of refs) await walk(await ref.listCollections());
+    }
+  };
+  await walk(await db.listCollections());
+  const [files] = await bucket().getFiles();
+  for (const f of files) out.set(`storage:${f.name}`, String(f.metadata.generation));
+  return out;
+}
+
+/** What changed between two `everything()` listings: paths added, removed or rewritten. */
+function changes(before: Map<string, string>, after: Map<string, string>): string[] {
+  const paths = new Set([...before.keys(), ...after.keys()]);
+  return [...paths].filter((p) => before.get(p) !== after.get(p)).sort();
+}
+
 /** What each action did when the person with no role called it. */
 async function probe(nobody: TestUser) {
   const outcomes: Outcome[] = [];
@@ -137,12 +165,15 @@ async function probe(nobody: TestUser) {
 
 let nobody: TestUser;
 let outcomes: Outcome[];
+let changed: string[];
 
 beforeAll(async () => {
   await resetEmulators();
   await seed();
   nobody = await createUser('nobody@stories.test');
+  const before = await everything();
   outcomes = await probe(nobody);
+  changed = changes(before, await everything());
 }, 300_000);
 
 describe('every action checks who is asking', () => {
@@ -170,13 +201,7 @@ describe('every action checks who is asking', () => {
     expect(outcomes.filter((o) => o.outcome === 'NO_ACCESS_CHECK').map((o) => `${o.action} ${o.input}`)).toEqual([]);
   });
 
-  it('nothing was written for them: no audit entry, no idempotency record', async () => {
-    const [audit, platformAudit, idempotency] = await Promise.all([
-      db.collectionGroup('auditLogs').where('actorUid', '==', nobody.uid).get(),
-      db.collection('platformAuditLogs').where('actorUid', '==', nobody.uid).get(),
-      db.collection('idempotency').where('uid', '==', nobody.uid).get(),
-    ]);
-    expect([...audit.docs, ...platformAudit.docs].map((d) => d.get('action'))).toEqual([]);
-    expect(idempotency.size).toBe(0);
+  it('nothing changed while they tried: no document written, changed or deleted, no file stored or removed', () => {
+    expect(changed).toEqual([]);
   });
 });

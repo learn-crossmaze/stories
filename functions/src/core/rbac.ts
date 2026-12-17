@@ -96,20 +96,30 @@ export class Actor {
   }
 
   /**
-   * Whether the handler made a permission or ownership decision: any check below (`can`, `require`, `canCatalog`,
-   * `requireCatalog`, `permissions`, `membership`, `requireSuperAdmin`), whatever it answered, a yes from
-   * `asSuperAdmin`, or `recordDecision`.
-   * The pipeline (core/callable.ts) refuses a call whose handler finished without one, so an action that forgets its
-   * check fails closed instead of answering anyone who is signed in.
+   * Whether the handler made a permission or ownership decision: a check below that tests a right (`can`, `require`,
+   * `canCatalog`, `requireCatalog`, `requireMember`, `requireSuperAdmin`, or `has` on what `permissions` returned),
+   * whatever it answered, a yes from `asSuperAdmin`, or `recordDecision`. Loading rights is not deciding: `membership`
+   * and `permissions` by themselves record nothing, so a handler that loads them and forgets to test them still fails
+   * closed. The pipeline (core/callable.ts) refuses a call whose handler finished without a decision.
    */
   get decided(): boolean {
     return this.decision;
   }
 
   /**
+   * Throws NO_ACCESS_CHECK unless the call has decided who may make it. The pipeline checks only once the handler has
+   * returned, which keeps a command's writes from committing but cannot undo what a query already did: a query that
+   * writes, or asks another service to change something, calls this before its first such step, so one that lost
+   * its check changes nothing.
+   */
+  assertDecided(): void {
+    if (!this.decision) throw errors.noAccessCheck();
+  }
+
+  /**
    * Records a decision made without the checks on this class: the caller owns the record (their own membership,
-   * their own employee file), or their rights were worked out from their memberships directly. Call it where that
-   * decision is made, before acting on it.
+   * their own employee file), or a right worked out from their memberships directly was tested (the website's, in
+   * site/admin.ts). Call it where that test is made, not where the record or the rights are loaded.
    */
   recordDecision(): void {
     this.decision = true;
@@ -159,10 +169,10 @@ export class Actor {
    * Reads through `tx` when given, so permission checks and writes see one
    * consistent snapshot. Nothing read through a transaction is kept beyond the
    * attempt: either the pipeline has just read it in this attempt (`prime`), or
-   * it is read here, and a retried transaction reads it again.
+   * it is read here, and a retried transaction reads it again. Reading it
+   * decides nothing (see `decided`): test it with `can`, `requireMember`, ….
    */
   async membership(orgId: string, tx?: Transaction): Promise<Membership | null> {
-    this.decision = true;
     if (tx && this.primed && this.primed.tx === tx && this.primed.orgId === orgId) return this.primed.membership;
     const ref = db.doc(`users/${this.uid}/memberships/${orgId}`);
     if (tx) return active(await tx.get(ref));
@@ -195,12 +205,17 @@ export class Actor {
     });
   }
 
-  /** What this person may do in an organization (every permission for a Super Admin). */
-  async permissions(orgId: string, tx?: Transaction): Promise<{ perms: Set<Permission>; branchIds: BranchScope }> {
-    this.decision = true;
-    if (this.isSuperAdmin) return { perms: new Set(Object.keys(PERMISSIONS) as Permission[]), branchIds: [ALL_BRANCHES] };
+  /**
+   * What this person may do in an organization (every permission for a Super Admin). Loading them decides nothing;
+   * each `perms.has(…)` is a test, recorded as the call's decision (see `decided`).
+   */
+  async permissions(orgId: string, tx?: Transaction): Promise<{ perms: ReadonlySet<Permission>; branchIds: BranchScope }> {
+    const tested = () => {
+      this.decision = true;
+    };
+    if (this.isSuperAdmin) return { perms: new TestedPermissions(Object.keys(PERMISSIONS) as Permission[], tested), branchIds: [ALL_BRANCHES] };
     const m = await this.membership(orgId, tx);
-    return { perms: m ? permissionsOf(m) : new Set(), branchIds: m?.branchIds ?? [] };
+    return { perms: new TestedPermissions(m ? permissionsOf(m) : [], tested), branchIds: m?.branchIds ?? [] };
   }
 
   async requireCatalog(perm: Permission, tx?: Transaction): Promise<void> {
@@ -209,6 +224,27 @@ export class Actor {
 
   async require(perm: Permission, orgId: string, branchId?: string, tx?: Transaction): Promise<void> {
     if (!(await this.can(perm, orgId, branchId, tx))) throw errors.forbidden();
+  }
+
+  /** Throws unless the caller belongs to the organization (an active membership, any role) or is a Super Admin. */
+  async requireMember(orgId: string, tx?: Transaction): Promise<void> {
+    this.decision = true;
+    if (!this.isSuperAdmin && !(await this.membership(orgId, tx))) throw errors.forbidden();
+  }
+}
+
+/** A permission set whose every `has` is a permission test, recorded as such (see `Actor.permissions`). */
+class TestedPermissions extends Set<Permission> {
+  constructor(
+    perms: Iterable<Permission>,
+    private readonly tested: () => void,
+  ) {
+    super(perms);
+  }
+
+  override has(perm: Permission): boolean {
+    this.tested();
+    return super.has(perm);
   }
 }
 

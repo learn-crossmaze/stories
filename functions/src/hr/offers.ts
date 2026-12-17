@@ -364,6 +364,7 @@ export const open = query('offers-open', z.strictObject({ orgId: id, offerId: id
   const own = !!letter.get('employeeUid') && letter.get('employeeUid') === actor.uid;
   const staff = await db.runTransaction((tx) => canFor(actor, permissionFor(kindOf(letter)), input.orgId, letter.get('branchId') ?? null, tx));
   if (!own && !staff) throw errors.notFound('Letter');
+  actor.assertDecided();
   const file = await db.doc(`orgs/${input.orgId}/employees/${letter.get('employeeId')}/documents/${letter.get('documentId')}`).get();
   const stored = file.get('storageBucket') as string | undefined;
   const [bytes] = await (stored ? getStorage().bucket(stored) : bucket()).file(file.get('storagePath')).download();

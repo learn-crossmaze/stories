@@ -251,6 +251,7 @@ export async function accrueMonth(orgId: string, m: string): Promise<{ employees
 /** HR runs accrual for a month by hand (a past month, or after adding staff); safe to repeat. */
 export const accrue = query('leave-accrue', z.strictObject({ orgId: id, month }), async ({ actor, input }) => {
   await db.runTransaction(async (tx) => requireFor(actor, 'leave.adjust', input.orgId, null, tx));
+  actor.assertDecided();
   if (input.month > monthOf(businessDate(Date.now()))) throw errors.invalid('Leave can be credited once the month has started.');
   const result = await accrueMonth(input.orgId, input.month);
   await recordAuditNow(auditCtx(actor), input.orgId, { action: 'leave.accrue', entityType: 'leaveMonth', entityId: input.month, after: result });

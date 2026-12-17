@@ -130,6 +130,7 @@ export const refundPayment = query('payments-refund', refundSchema, async ({ act
     const branchId = pay.get('branchId') as string;
     const memberId = pay.get('memberId') as string;
     await actor.require('payments.refund', input.orgId, branchId, tx);
+    actor.assertDecided();
     const [member, account] = await Promise.all([tx.get(db.doc(`orgs/${input.orgId}/members/${memberId}`)), tx.get(depositRef(input.orgId, memberId))]);
     if (pay.get('direction') !== 'IN' || !REFUNDABLE.includes(pay.get('status'))) throw errors.conflict('NOT_REFUNDABLE', 'Only a payment received from a member can be refunded.');
     const left = refundableOf(pay);
@@ -343,6 +344,7 @@ export const checkRefund = query('payments-checkRefund', z.strictObject({ orgId:
   const r = await ref.get();
   if (!r.exists || r.get('purpose') !== 'REFUND') throw errors.notFound('Refund');
   await actor.require('payments.view', input.orgId, r.get('branchId'));
+  actor.assertDecided();
   if (r.get('method') !== 'RAZORPAY' || !['PROCESSING', 'PENDING', 'FAILED'].includes(r.get('status'))) return describe(r);
   const creds = await loadCredentials(null, input.orgId, r.get('branchId'), { requireEnabled: false });
   let refund: RazorpayRefund | null = null;

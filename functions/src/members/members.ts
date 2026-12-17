@@ -269,6 +269,7 @@ export const revealAadhaar = query(
       await actor.require('members.manage', input.orgId, member.homeBranchId, tx);
       return { member, doc: await tx.get(aadhaarRef(input.orgId, input.memberId)) };
     });
+    actor.assertDecided();
     if (!doc.exists) throw errors.notFound('Aadhaar number');
     await recordAuditNow({ actorUid: actor.uid, actorEmail: actor.email, requestId: input.requestId }, input.orgId, {
       action: 'member.revealAadhaar', entityType: 'member', entityId: input.memberId, branchId: member.homeBranchId, memberId: input.memberId,
@@ -326,6 +327,7 @@ export const setStatus = command(
  */
 export const indexList = query('members-indexList', z.strictObject({ orgId: id, branchId: id }), async ({ actor, input }) => {
   await actor.require('members.view', input.orgId, input.branchId);
+  actor.assertDecided();
   const branchRef = db.doc(`orgs/${input.orgId}/branches/${input.branchId}`);
   const branch = await branchRef.get();
   if (!branch.exists) throw errors.notFound('Branch');

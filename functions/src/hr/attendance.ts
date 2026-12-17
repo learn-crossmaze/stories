@@ -374,6 +374,7 @@ export const finalize = query(
     const finalizeId = randomUUID();
     const previous = await db.runTransaction(async (tx) => {
       await requireFor(actor, 'attendance.finalize', orgId, branchId, tx);
+      actor.assertDecided();
       if (m >= monthOf(businessDate(Date.now()))) throw errors.invalid('A month can be finalized once it is over.');
       const [lock, pending, leave] = await Promise.all([
         tx.get(ref),

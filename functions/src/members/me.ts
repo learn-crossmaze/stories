@@ -309,6 +309,7 @@ export const checkPayment = query('me-checkPayment', z.strictObject({ orgId: id,
   const sub = await db.doc(`orgs/${input.orgId}/subscriptions/${input.subscriptionId}`).get();
   if (!sub.exists) throw errors.notFound('Subscription');
   await requireOwnerOf(actor, input.orgId, sub.get('memberId'));
+  actor.assertDecided();
   if (sub.get('status') === 'ACTIVE') return { paid: true };
   if (sub.get('status') !== 'PENDING_PAYMENT') return { paid: false };
   return { paid: await settleOpenRequests(input.orgId, input.subscriptionId) };

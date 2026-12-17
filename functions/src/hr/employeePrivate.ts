@@ -166,6 +166,7 @@ export const revealAadhaar = query('employees-revealAadhaar', z.strictObject({ o
     await requireSelfOr(actor, 'employees.privateData', input.orgId, employee, tx);
     return { employee, doc: await tx.get(aadhaarRef(input.orgId, input.employeeId)) };
   });
+  actor.assertDecided();
   if (!doc.exists) throw errors.notFound('Aadhaar number');
   await recordAuditNow(auditCtx(actor), input.orgId, { action: 'employee.revealAadhaar', entityType: 'employee', entityId: input.employeeId, branchId: employee.get('branchId') ?? null });
   return { aadhaar: doc.get('number') as string };
@@ -208,6 +209,7 @@ export const revealBank = query('employees-revealBank', z.strictObject({ orgId: 
     await requireFor(actor, 'employees.bank', input.orgId, employee.get('branchId'), tx);
     return { employee, bank: await tx.get(bankRef(input.orgId, input.employeeId)) };
   });
+  actor.assertDecided();
   if (!bank.exists) throw errors.notFound('Bank account');
   await recordAuditNow(auditCtx(actor), input.orgId, { action: 'employee.revealBank', entityType: 'employee', entityId: input.employeeId, branchId: employee.get('branchId') ?? null });
   return { accountNumber: bank.get('accountNumber') as string };

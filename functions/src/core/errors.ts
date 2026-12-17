@@ -19,4 +19,6 @@ export const errors = {
   invalid: (message: string) => new AppError('invalid-argument', 'INVALID_INPUT', message),
   notFound: (what: string) => new AppError('not-found', 'NOT_FOUND', `${what} was not found.`),
   conflict: (reason: string, message: string) => new AppError('failed-precondition', reason, message),
+  /** An action whose handler decided nothing about who may call it (core/rbac.ts `Actor.decided`): a bug in it, never the caller's doing. */
+  noAccessCheck: () => new AppError('internal', 'NO_ACCESS_CHECK', 'Something went wrong on our side. Please try again.'),
 };

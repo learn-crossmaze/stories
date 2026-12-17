@@ -103,6 +103,7 @@ export async function bookCourier(orgId: string, deliveryId: string): Promise<{ 
 export const book = query('deliveries-book', z.strictObject({ orgId: id, deliveryId: id }), async ({ actor, input }) => {
   const { ref, d } = await loadDelivery(null, input.orgId, input.deliveryId);
   await actor.require('delivery.assign', input.orgId, d.branchId);
+  actor.assertDecided();
   if (d.status !== 'OUT' || !isCourier(d.method) || !d.provider) throw errors.conflict('NOT_COURIER', 'Only a dispatched courier delivery can be booked.');
   if (d.provider.orderId && d.provider.status !== 'CANCELLED') throw errors.conflict('ALREADY_BOOKED', 'The courier is already booked for this delivery.');
   // The courier cancelled the last order: book afresh with a new request id.
@@ -198,6 +199,7 @@ export async function syncOne(
 /** Refreshes the branch's courier orders on the board (or one delivery), skipping those checked in the last minute. */
 export const sync = query('deliveries-sync', z.strictObject({ orgId: id, branchId: id, deliveryId: id.nullable().default(null) }), async ({ actor, input }) => {
   await actor.require('delivery.manage', input.orgId, input.branchId);
+  actor.assertDecided();
   let docs: DocumentSnapshot[];
   if (input.deliveryId) {
     const one = await deliveriesCol(input.orgId).doc(input.deliveryId).get();
