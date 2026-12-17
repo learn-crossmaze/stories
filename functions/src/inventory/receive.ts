@@ -82,7 +82,8 @@ export const receive = command(
         : { bookId, bookCode: snap!.get('code') as string, bookNumber: bookNumber(snap!), title: snap!.get('title') as string, quantity: l.quantity, acquisitionCostMinor: l.cost };
     });
     const plan = await planAcquisition(tx, { orgId: input.orgId, branch, locationId: input.locationId, condition: input.condition, actorUid: actor.uid, lines: acquisition });
-    if (books.writes + plan.writes + 2 > TRANSACTION_WRITE_LIMIT) {
+    // + 3: the audit line, its details (core/audit.ts keeps what changed apart) and the idempotency record.
+    if (books.writes + plan.writes + 3 > TRANSACTION_WRITE_LIMIT) {
       throw errors.conflict(
         'RECEIVE_TOO_LARGE',
         `This delivery adds ${acquisition.reduce((n, l) => n + l.quantity, 0)} copies${plan.allocated ? ` and hands ${plan.allocated} of them to members waiting for them` : ''}, which is too much to record in one go. Receive it in two or more parts.`,

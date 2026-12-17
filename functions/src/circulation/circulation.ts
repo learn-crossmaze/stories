@@ -25,7 +25,7 @@ const barcodes = barcodeList(10);
 
 /**
  * Books in one `circulation-return`: a pile from the drop box is bigger than what one member borrows.
- * Issue and exchange keep 10. (At 30 books of 30 members the call writes 181 documents; a transaction takes 500.)
+ * Issue and exchange keep 10. (At 30 books of 30 members the call writes 211 documents, audit details included; a transaction takes 500.)
  */
 export const RETURN_MAX = 30;
 const returnBarcodes = barcodeList(RETURN_MAX);

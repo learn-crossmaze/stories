@@ -17,7 +17,7 @@ import * as staff from '../../src/organization/staff.js';
 import * as plans from '../../src/billing/plans.js';
 import * as refunds from '../../src/billing/refunds.js';
 import * as subs from '../../src/billing/subscriptions.js';
-import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
 
 let sa: TestUser, lib: TestUser;
 let org: string, central: string, memberId: string, subscriptionId: string, due: number;
@@ -101,8 +101,10 @@ describe('Razorpay settings per branch', () => {
     // A new key ID needs its own secret.
     expect(await failure(gateway({ keyId: 'rzp_live_ZZZZZZZZ1234', keySecret: '' }))).toBe('INVALID_INPUT');
     expect(await failure(gateway({ keyId: 'not-a-key' }))).toBe('INVALID_INPUT');
-    const audit = await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'branch.paymentGateway').get();
-    expect(JSON.stringify(audit.docs.map((d) => d.data()))).not.toMatch(/sekret|whsec/);
+    // The line and its details (core/audit.ts keeps what changed apart): neither may hold a secret.
+    const audit = await auditEntries(org, 'branch.paymentGateway');
+    expect(audit.length).toBeGreaterThan(0);
+    expect(JSON.stringify(audit)).not.toMatch(/sekret|whsec/);
   });
 });
 

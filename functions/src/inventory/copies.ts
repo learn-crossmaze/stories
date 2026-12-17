@@ -136,7 +136,7 @@ export const inspect = command(
   },
 );
 
-/** Copies per `copies-inspectMany`: the Inspection list shows 50, and each copy writes at most 8 documents (a transaction takes 500). */
+/** Copies per `copies-inspectMany`: the Inspection list shows 50, and each copy writes at most 9 documents, its audit details included (a transaction takes 500). */
 export const INSPECT_MAX = 50;
 
 /**
