@@ -26,6 +26,17 @@ export interface Shift extends ShiftTimings {
   branches?: Record<string, ShiftTimings>;
 }
 
+/**
+ * A shift's timings for someone at a branch, the way the server works their days out (`shiftRules` in
+ * functions/src/hr/attendance.ts): the branch's own when it keeps them, else the shift's. Head office (null)
+ * always uses the shift's. Screens that fill in or show a person's shift hours use this, so a day corrected
+ * here is recorded with the hours the server will judge it by.
+ */
+export function timingsAt(shift: ShiftTimings & Pick<Shift, 'branches'>, branchId: string | null): ShiftTimings {
+  const own = branchId ? shift.branches?.[branchId] : undefined;
+  return own && Object.keys(own).length ? own : shift;
+}
+
 /** A branch's own timings for a shift, or null to use the shift's ("Use organisation setting"). */
 export const setBranchTimings = (orgId: string, shiftId: string, branchId: string, timings: ShiftTimings | null) =>
   command('shifts-setBranchTimings', { orgId, shiftId, branchId, timings });

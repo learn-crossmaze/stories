@@ -5,7 +5,9 @@ import { brandTokens, isBrandColor } from './brandColor';
 /**
  * Personal appearance settings (each person, remembered in this browser).
  * Applied as data-* attributes on <html>; styles.css maps them to tokens.
- * index.html applies the saved choice before the first paint (no flash) with the same rules.
+ * index.html applies the saved choice before the first paint (no flash) with the same rules. The organization's
+ * colour needs brandColor.ts to be made readable, so it follows when main.tsx applies everything, from the colour
+ * remembered on this device, before the app draws anything.
  *
  * The accent starts as the organization's own colour ('org': Master control → Branding; Stories' terracotta when it
  * has none). A colour someone picks here wins over it, for them, on this device (docs/DECISIONS.md D30).
@@ -113,9 +115,9 @@ export function applyAppearance(a: Appearance, root: HTMLElement = document.docu
 }
 
 /**
- * The colour of the organization now being worked in (null: it has none, or none is open), from the console's or
- * the member area's shell. Remembered on this device so the next visit opens in it; shown unless the person picked
- * an accent of their own.
+ * The colour of the organization now being worked in (null: it has none, or none is open), from the console's shell
+ * once its organizations are in (never while they load, which would forget the remembered one). Remembered on this
+ * device so the next visit opens in it; shown unless the person picked an accent of their own.
  */
 export function setOrgColor(color: string | null) {
   const next = isBrandColor(color) ? color.toLowerCase() : null;
@@ -128,6 +130,17 @@ export function setOrgColor(color: string | null) {
     /* storage unavailable: this visit only */
   }
   applyAppearance(loadAppearance());
+}
+
+/**
+ * Keeps the 'org' accent on the colour of the organization open in the console's shell. `known` is false while its
+ * organizations are on their way (or could not be read): nothing is open yet, and forgetting the colour remembered on
+ * this device would show Stories' own until the organization arrives.
+ */
+export function useOrgColor(color: string | null, known: boolean) {
+  useEffect(() => {
+    if (known) setOrgColor(color);
+  }, [known, color]);
 }
 
 /** The organization colour the 'org' accent shows now (for the Appearance page's swatch). */

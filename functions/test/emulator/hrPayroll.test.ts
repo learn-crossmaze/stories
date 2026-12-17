@@ -306,7 +306,7 @@ describe('who sees what, and who approves (franchise)', () => {
 });
 
 describe('professional tax by state and the letterhead (docs/DECISIONS.md D30, D31)', () => {
-  it('a branch pays its state’s slabs, else the organization’s; a new state marks its draft run stale but not a submitted one', async () => {
+  it('a branch pays its state’s slabs, else the organization’s; a new state marks its draft run stale and waits while a run is submitted', async () => {
     await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);
     // The worker's gross for the days worked is above ₹10,000 and ₹25,000; the others worked no days.
     for (const [e, basic] of [[workerId, 20000], [libId, 12000], [bmId, 25000]] as const) await salary(hr, e, basic);
@@ -318,7 +318,7 @@ describe('professional tax by state and the letterhead (docs/DECISIONS.md D30, D
     // Stored by state, slabs in order.
     expect((await db.doc(`orgs/${org}/payrollSettings/${lastMonth}`).get()).get('ptStates')).toEqual({ MH: { enabled: true, slabs: [{ from: 0, amount: 0 }, { from: 10000, amount: 175 }], februaryAmount: null } });
 
-    // No state set: the organization's slabs (₹200 from ₹25,000).
+    // Karnataka (named in its address) has no slabs of its own: the organization's (₹200 from ₹25,000).
     await call(payroll.prepare, hr, run(), null);
     expect(await slip(workerId)).toMatchObject({ pt: 200, ptState: null });
 
@@ -331,15 +331,54 @@ describe('professional tax by state and the letterhead (docs/DECISIONS.md D30, D
     expect(await slip(workerId)).toMatchObject({ pt: 175, ptState: 'MH' });
     expect(await runDoc()).toMatchObject({ stale: false, ptState: 'MH' });
 
-    // The same state again changes nothing; a submitted run keeps its figures.
+    // The same state again changes nothing.
     await call(branches.update, sa, { orgId: org, branchId: central, stateCode: 'MH', name: 'Central library' });
     expect((await runDoc()).stale).toBe(false);
+
+    // While the run waits for approval its payslips carry Maharashtra's tax: the state can't change, the rest can.
     await call(payroll.submit, hr, run());
-    await call(branches.update, sa, { orgId: org, branchId: central, stateCode: null });
+    expect(await failure(call(branches.update, sa, { orgId: org, branchId: central, stateCode: 'KA' }))).toBe('RUN_LOCKED');
+    await call(branches.update, sa, { orgId: org, branchId: central, name: 'Central' });
     expect(await runDoc()).toMatchObject({ status: 'SUBMITTED', stale: false });
-    const [entry] = (await expectDetailsApart(org, 'branch.update', null)).filter((e) => e.after?.stateCode === null);
+
+    // Sent back, it can change, and the run must be prepared again before it goes for approval once more.
+    await call(payroll.decide, fin, { ...run(), decision: 'REJECT', note: 'The branch moved' });
+    await call(branches.update, sa, { orgId: org, branchId: central, stateCode: 'KA' });
+    expect(await runDoc()).toMatchObject({ status: 'DRAFT', stale: true });
+    expect(await failure(call(payroll.submit, hr, run()))).toBe('RUN_STALE');
+    await call(payroll.prepare, hr, run(), null);
+    expect(await slip(workerId)).toMatchObject({ pt: 200, ptState: null });
+    await call(payroll.submit, hr, run());
+    const [entry] = (await expectDetailsApart(org, 'branch.update', null)).filter((e) => e.after?.stateCode === 'KA');
     expect(entry).toMatchObject({ before: { stateCode: 'MH' } });
   });
+
+  it('a branch saved before states could be chosen pays the state its address names', async () => {
+    await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);
+    for (const [e, basic] of [[workerId, 20000], [libId, 12000], [bmId, 25000]] as const) await salary(hr, e, basic);
+    const maharashtra = { state: 'MH', enabled: true, slabs: [{ from: 0, amount: 0 }, { from: 10000, amount: 175 }], februaryAmount: null };
+    await call(payroll.saveSettings, hr, { orgId: org, effectiveFrom: lastMonth, pf: { ...DEFAULT_SETTINGS.pf }, esi: { ...DEFAULT_SETTINGS.esi }, pt: { ...DEFAULT_SETTINGS.pt }, ptStates: [maharashtra] });
+    // Stored as such a branch is: no state chosen, the state written by hand in its address.
+    await db.doc(`orgs/${org}/branches/${central}`).update({ stateCode: FieldValue.delete(), 'address.state': ' maharashtra ' });
+    await call(payroll.prepare, hr, run(), null);
+    expect(await slip(workerId)).toMatchObject({ pt: 175, ptState: 'MH' });
+
+    // Choosing the state its address names changes nothing for payroll.
+    await call(branches.update, sa, { orgId: org, branchId: central, stateCode: 'MH' });
+    expect((await runDoc()).stale).toBe(false);
+    // An address sent without a state keeps naming the state chosen.
+    await call(branches.update, sa, { orgId: org, branchId: central, address: { ...address, state: 'Karnataka' } });
+    expect((await db.doc(`orgs/${org}/branches/${central}`).get()).get('address')).toMatchObject({ line1: address.line1, state: 'Maharashtra' });
+    expect((await runDoc()).stale).toBe(false);
+
+    // With no state chosen, the address decides: a new one there marks the draft run stale.
+    await db.doc(`orgs/${org}/branches/${central}`).update({ stateCode: FieldValue.delete(), 'address.state': 'Maharashtra' });
+    await call(branches.update, sa, { orgId: org, branchId: central, address: { ...address, state: 'Karnataka' } });
+    expect((await runDoc()).stale).toBe(true);
+    await call(payroll.prepare, hr, run(), null);
+    expect(await slip(workerId)).toMatchObject({ pt: 200, ptState: null });
+  });
+
 
   it('the payslip carries the organization’s logo when it has one', async () => {
     await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);

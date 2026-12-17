@@ -106,6 +106,19 @@ describe('organization branding', () => {
     expect((await auditEntries(org, 'org.logo.remove')).length).toBe(1);
   });
 
+  it('two replacements at the same time leave one logo, and only its file', async () => {
+    const files = async () => (await bucket().getFiles({ prefix: `branding/${org}/` }))[0].map((f) => f.name);
+    await call(branding.setLogo, owner, { orgId: org, image: PNG });
+    const first = (await db.doc(`orgs/${org}`).get()).get('branding.logoPath') as string;
+    // Each stores its own file before its transaction; the one that commits second deletes the other's afterwards.
+    const answers = await Promise.all([owner, sa].map((by) => call<{ logoUrl: string }>(branding.setLogo, by, { orgId: org, image: PNG })));
+    const stored = (await db.doc(`orgs/${org}`).get()).get('branding') as { logoPath: string; logoUrl: string };
+    expect(stored.logoPath).not.toBe(first);
+    expect(answers.map((a) => a.logoUrl)).toContain(stored.logoUrl);
+    expect(await files()).toEqual([stored.logoPath]);
+    expect(await auditEntries(org, 'org.logo.set')).toHaveLength(3);
+  });
+
   it('members see the logo, colour and short name, never where the file is kept', async () => {
     await call(members.register, owner, { orgId: org, homeBranchId: cen, fullName: 'Asha Rao', dob: '1990-05-01', phone: '9876500001', address, email: 'asha@stories.test' });
     const asha = await createUser('asha@stories.test');
@@ -166,12 +179,18 @@ describe('library rules a branch keeps of its own', () => {
 describe('a shift’s timings at a branch', () => {
   it('HR sets a branch’s own timings, which attendance there uses; "Use organisation setting" goes back to the shift’s', async () => {
     const { shiftId } = await call<{ shiftId: string }>(schedule.saveShift, hr, { orgId: org, name: 'Morning', start: '09:30', end: '18:00', breakMinutes: 30 });
-    const setFor = (by: TestUser, timings: Record<string, unknown> | null, branchId = cen) => call(schedule.setBranchTimings, by, { orgId: org, shiftId, branchId, timings });
+    const setFor = (by: TestUser, timings: Record<string, unknown> | null, branchId = cen, requestId?: string) =>
+      call(schedule.setBranchTimings, by, { orgId: org, shiftId, branchId, timings }, requestId);
     const rulesAt = async (branchId: string) => shiftRules(await db.doc(`orgs/${org}/shifts/${shiftId}`).get(), branchId);
 
     expect(await failure(setFor(branchOwner, { start: '10:00', end: '18:30' }))).toBe('FORBIDDEN');
     expect(await failure(setFor(hr, { start: '10:00', end: '10:00' }))).toBe('INVALID_INPUT');
-    await setFor(hr, { start: '10:00', end: '18:30', graceMinutes: 5 });
+    expect(await failure(setFor(hr, { start: '10:00', end: '18:30' }, 'no_such_branch'))).toBe('NOT_FOUND');
+    // A replay answers the same and records nothing more.
+    const requestId = randomUUID();
+    const answer = await setFor(hr, { start: '10:00', end: '18:30', graceMinutes: 5 }, cen, requestId);
+    expect(await setFor(hr, { start: '10:00', end: '18:30', graceMinutes: 5 }, cen, requestId)).toEqual(answer);
+    expect(await auditEntries(org, 'shift.branch')).toHaveLength(1);
     expect(await rulesAt(cen)).toEqual({ start: '10:00', end: '18:30', breakMinutes: 0, graceMinutes: 5, halfDayMinutes: 240, fullDayMinutes: 480 });
     expect(await rulesAt(nth)).toMatchObject({ start: '09:30', end: '18:00', breakMinutes: 30 });
     const [entry] = await expectDetailsApart(org, 'shift.branch', null);
@@ -183,8 +202,21 @@ describe('a shift’s timings at a branch', () => {
     await setFor(hr, null);
     expect((await rulesAt(cen)).start).toBe('09:00');
 
+    await call(branches.archive, sa, { orgId: org, branchId: nth, reason: 'Closed for good' });
+    expect(await failure(setFor(hr, { start: '10:00', end: '18:30' }, nth))).toBe('BRANCH_ARCHIVED');
     await call(schedule.archiveShift, hr, { orgId: org, shiftId, reason: 'No longer used' });
     expect(await failure(setFor(hr, { start: '10:00', end: '18:30' }))).toBe('ARCHIVED');
+  });
+
+  it('two branches set their timings for one shift at the same time and both keep them', async () => {
+    const { shiftId } = await call<{ shiftId: string }>(schedule.saveShift, hr, { orgId: org, name: 'Morning', start: '09:30', end: '18:00' });
+    await Promise.all([
+      call(schedule.setBranchTimings, hr, { orgId: org, shiftId, branchId: cen, timings: { start: '10:00', end: '18:30' } }),
+      call(schedule.setBranchTimings, hr, { orgId: org, shiftId, branchId: nth, timings: { start: '14:00', end: '22:00' } }),
+    ]);
+    const shift = await db.doc(`orgs/${org}/shifts/${shiftId}`).get();
+    expect([shiftRules(shift, cen).start, shiftRules(shift, nth).start]).toEqual(['10:00', '14:00']);
+    expect(await auditEntries(org, 'shift.branch')).toHaveLength(2);
   });
 });
 
@@ -196,14 +228,19 @@ describe('the leave types a branch uses', () => {
 
   it('staff of a branch apply for, and are credited, only its types; "Use organisation setting" offers every type again', async () => {
     const workerId = (await db.collection(`orgs/${org}/employees`).where('uid', '==', worker.uid).get()).docs[0].id;
-    const setFor = (by: TestUser, typeIds: string[] | null, branchId = cen) => call(leave.setBranchTypes, by, { orgId: org, branchId, typeIds });
+    const setFor = (by: TestUser, typeIds: string[] | null, branchId = cen, requestId?: string) => call(leave.setBranchTypes, by, { orgId: org, branchId, typeIds }, requestId);
     expect(await failure(setFor(branchOwner, ['sick']))).toBe('FORBIDDEN');
     expect(await failure(setFor(hr, ['sick', 'sick']))).toBe('INVALID_INPUT');
     expect(await failure(setFor(hr, ['no_such_type']))).toBe('INVALID_INPUT');
+    expect(await failure(setFor(hr, ['sick'], 'no_such_branch'))).toBe('NOT_FOUND');
     await call(leave.archiveType, hr, { orgId: org, typeId: 'earned', reason: 'Not offered' });
     expect(await failure(setFor(hr, ['earned']))).toBe('INVALID_INPUT');
 
-    await setFor(hr, ['sick', 'lop']);
+    // A replay answers the same and records nothing more.
+    const requestId = randomUUID();
+    expect(await setFor(hr, ['sick', 'lop'], cen, requestId)).toEqual({ branchId: cen, typeIds: ['sick', 'lop'] });
+    expect(await setFor(hr, ['sick', 'lop'], cen, requestId)).toEqual({ branchId: cen, typeIds: ['sick', 'lop'] });
+    expect(await auditEntries(org, 'leaveType.branch')).toHaveLength(1);
     expect(await failure(call(leave.apply, worker, { orgId: org, typeId: 'casual', from: day, to: day, reason: 'Family visit' }))).toBe('NOT_AT_BRANCH');
     await call(leave.adjust, hr, { orgId: org, employeeId: workerId, typeId: 'sick', year: day.slice(0, 4), days: 2, reason: 'Opening balance' });
     await call(leave.apply, worker, { orgId: org, typeId: 'sick', from: day, to: day, reason: 'Doctor visit' });
@@ -220,5 +257,18 @@ describe('the leave types a branch uses', () => {
     const nextDay = datesOfMonth(nextMonth).filter((d) => weekdayOf(d) !== 'SUN')[1];
     await call(leave.adjust, hr, { orgId: org, employeeId: workerId, typeId: 'casual', year: nextDay.slice(0, 4), days: 1, reason: 'Opening balance' });
     await call(leave.apply, worker, { orgId: org, typeId: 'casual', from: nextDay, to: nextDay, reason: 'Family visit' });
+
+    await call(branches.archive, sa, { orgId: org, branchId: nth, reason: 'Closed for good' });
+    expect(await failure(setFor(hr, ['sick'], nth))).toBe('BRANCH_ARCHIVED');
+  });
+
+  it('two branches set their leave types at the same time and both keep them', async () => {
+    await Promise.all([
+      call(leave.setBranchTypes, hr, { orgId: org, branchId: cen, typeIds: ['sick'] }),
+      call(leave.setBranchTypes, hr, { orgId: org, branchId: nth, typeIds: ['casual', 'lop'] }),
+    ]);
+    const config = await db.doc(`orgs/${org}/config/leave`).get();
+    expect(config.get('branches')).toEqual({ [cen]: { typeIds: ['sick'] }, [nth]: { typeIds: ['casual', 'lop'] } });
+    expect(await auditEntries(org, 'leaveType.branch')).toHaveLength(2);
   });
 });

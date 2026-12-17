@@ -47,9 +47,9 @@ export const RELEASES: Release[] = [
     for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'HR_ADMIN', 'FINANCE_ADMIN'],
     lines: [
       'A branch can have its own reserved-book hold time and its own amount above which deposit adjustments need a second approval (Master control → Library rules, Branch by branch).',
-      'A shift can have different timings at a branch (Shifts & holidays → At branches), and a branch can offer only some of the leave types (Leave types → Branch by branch). People at that branch can apply only for those types.',
+      'A shift can have different timings at a branch (Shifts & holidays → At branches): attendance there is timed by them, and adjusting a missed day there fills in those hours. A branch can offer only some of the leave types (Leave types → Branch by branch); people at that branch can apply only for those types.',
       'Each value says where it comes from: “Comes from: organisation” or “Comes from: this branch”. “Use organisation setting” drops the branch’s own value.',
-      'Every branch now has a state (Organization → Branches). Payroll settings can hold professional tax slabs for each state, and a branch’s staff pay their state’s slabs; branches in other states keep the organization’s slabs. Changing a branch’s state marks its draft payroll to prepare again.',
+      'Every branch now has a state (Organization → Branches); a branch saved before is in the state its address names until you choose one. Payroll settings can hold professional tax slabs for each state, and a branch’s staff pay their state’s slabs; branches in other states keep the organization’s slabs. Changing a branch’s state marks its draft payroll to prepare again; while its payroll waits for approval, approve it or send it back first.',
     ],
   },
   {

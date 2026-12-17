@@ -233,7 +233,9 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 - **A branch's own timings** (docs/DECISIONS.md D31): a shift may have different timings at a branch (Settings →
   Shifts & holidays → **At branches**; `shifts-setBranchTimings`, `hr.config` org-wide, the timings or `null` for
   **Use organisation setting**). Staff of that branch on that shift are timed by them (`attendance.ts` `shiftRules`);
-  head-office staff and other branches use the shift's own. Editing the shift keeps the branches' timings.
+  head-office staff and other branches use the shift's own. Editing the shift keeps the branches' timings. The
+  console works out the same hours (`timingsAt` in `apps/web/src/data/attendance.ts`): **Adjust** fills a missing
+  day from them, **Adjust selected** gives each person their own branch's, and choosing a shift shows them.
 
 **Flow**
 
@@ -418,10 +420,13 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   in whole numbers (no floating-point percentages, which put 8.33% of ₹15,000 a rupee short). Every rounding rule
   in Stories, payroll and billing, is listed in one place: `functions/src/core/money.ts`.
 - **PT** comes from the slab the month's gross reaches; some states set a different February amount. The slabs are
-  those of the branch's state (its `stateCode`, set in Organization → Branches) when the settings have slabs for
-  that state (`ptStates`), otherwise the organization's (`pt`); head-office staff use the organization's. Each
+  those of the branch's state when the settings have slabs for that state (`ptStates`), otherwise the
+  organization's (`pt`); head-office staff use the organization's. The branch's state is the one chosen in
+  Organization → Branches (`stateCode`), else the one its address names in full (branches saved before a state
+  could be chosen; `branchState` in `core/states.ts`, which the Branch dialog and Payroll settings show too). Each
   payslip and run records the state used (`ptState`, null for the organization's). Changing a branch's state marks
-  its draft runs stale.
+  its draft runs stale, and is refused (`RUN_LOCKED`) while one of its runs waits for approval: approve it or send
+  it back first (sent back, it is then stale and must be prepared again before it is submitted).
 - **TDS** is entered each month. Payroll does not work out income tax.
 - **Net pay** is gross minus PF, ESI, PT, TDS and other deductions. A negative net pay is a problem that stops
   the run.

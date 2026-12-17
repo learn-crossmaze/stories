@@ -5,7 +5,7 @@ import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
 import type { Branch, Weekday } from '../../data/org';
 import { PhoneLink } from '../../shared/PhoneLink';
-import { STATE_CODES, STATES, type StateCode } from '../../shared/states';
+import { branchState, STATE_CODES, STATES, type StateCode } from '../../shared/states';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
@@ -24,13 +24,6 @@ function initialHours(b?: Branch): Hours {
       return [d, h ? { open: h.open, close: h.close, closed: false } : { open: '10:00', close: '20:00', closed: !!b || d === 'MON' }];
     }),
   ) as Hours;
-}
-
-/** The branch's state: the one saved, else the one its address names (branches saved before states were chosen). */
-function stateOf(b?: Branch): StateCode | '' {
-  if (b?.stateCode && b.stateCode in STATES) return b.stateCode as StateCode;
-  const named = b?.address.state.trim().toLowerCase();
-  return STATE_CODES.find((c) => STATES[c].toLowerCase() === named) ?? '';
 }
 
 /** Client-side checks mirror the server schema so most mistakes show inline. */
@@ -54,7 +47,8 @@ function BranchDialog({ orgId, branch, onClose, onSaved }: { orgId: string; bran
     line1: branch?.address.line1 ?? '',
     line2: branch?.address.line2 ?? '',
     city: branch?.address.city ?? '',
-    stateCode: stateOf(branch),
+    // The state payroll goes by: the one saved, else the one the address names (branches saved before states were chosen).
+    stateCode: branchState(branch),
     postalCode: branch?.address.postalCode ?? '',
     phone: branch?.contact.phone ?? '',
     email: branch?.contact.email ?? '',

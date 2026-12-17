@@ -64,11 +64,13 @@ again; a page only says that one is set (docs/DECISIONS.md D23).
 An organization's **logo, brand colour and short name** (docs/DECISIONS.md D30) are set by its Owners with all
 branches in Master control → Branding, and show:
 
-- in the console: the menu's brand row (the logo in place of the "S" mark, the short name in place of "Stories")
-  and the accent of buttons and highlights, for everyone who hasn't picked an accent of their own in Appearance
-  (a personal accent wins, for that person);
-- in the member area: the logo and short name beside the website's name in the header;
-- on library ID cards (the band's colour, logo and short name; dark or white text, whichever reads on it);
+- in the console: the menu's brand row (the logo in place of the "S" mark, the short name in place of "Stories";
+  the organization's full name stays under it) and the accent of buttons and highlights, for everyone who hasn't
+  picked an accent of their own in Appearance (a personal accent wins, for that person);
+- in the member area: the logo and short name beside the website's name in the header (with a logo and no short
+  name, the organization's full name);
+- on library ID cards (the band's colour, logo and short name, "Stories" without one, beside the organization's
+  full name; dark or white text, whichever reads on it);
 - on payslip and letter PDFs (the logo beside the name at the top, the line under it in the brand colour).
 
 The colour is made readable before it is used (`apps/web/src/shared/brandColor.ts`): darkened (light theme) or
@@ -94,10 +96,12 @@ A few organization settings may differ by branch (docs/DECISIONS.md D31):
 
 A branch's own value is kept beside the organization's in the same document (`branches.{b}`). The server uses
 the branch's value if it has one, else the organization's, else the standard one (`functions/src/core/overrides.ts`),
-and so does every screen. Each value shows **Comes from: organisation** or **Comes from: this branch**; **Use
-organisation setting** removes the branch's own, so it follows the organization again. Changing a branch's state
-marks its payroll runs that are still drafts to be prepared again. Head-office staff (no branch) always use the
-organization's values.
+and so does every screen (a shift's hours at a branch: `timingsAt` in `apps/web/src/data/attendance.ts`, used by
+the attendance corrections too). Each value shows **Comes from: organisation** or **Comes from: this branch**;
+**Use organisation setting** removes the branch's own, so it follows the organization again. Changing a branch's
+state marks its payroll runs that are still drafts to be prepared again, and waits while one of its runs is waiting
+for approval. A branch saved before a state could be chosen is in the state its address names until one is chosen.
+Head-office staff (no branch) always use the organization's values.
 
 ## Settings outside the console (changed by the owner, then deployed)
 

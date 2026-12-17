@@ -178,7 +178,7 @@ line per failed document (`path`). Useful Cloud Logging filters: `jsonPayload.fn
 | `config-libraryRules` (query) / `config-setLibraryRules` | `config.manage` with all branches | `orgId` / `orgId, reservationHoldHours, makerCheckerThresholdMinor`. The query returns `rules`, `defaults` and each branch's own (`branches`) |
 | `config-setBranchLibraryRules` | `config.manage` (at the branch; all branches in practice) | `orgId, branchId, reservationHoldHours` (1–336 or `null`), `makerCheckerThresholdMinor` (paise or `null`); `null` = use the organization's (docs/DECISIONS.md D31) |
 | `branches-create` | `branches.manage` | `orgId, code, name, stateCode` (or `null`), `address, contact, operatingHours, weeklyOffs` |
-| `branches-update` / `branches-archive` | `branches.manage` (at branch) | `orgId, branchId, …` (a new `stateCode` marks the branch's draft payroll runs stale) / `orgId, branchId, reason` |
+| `branches-update` / `branches-archive` | `branches.manage` (at branch) | `orgId, branchId, …` (a new state, chosen or named in the address, marks the branch's draft payroll runs stale; refused with `RUN_LOCKED` while one of them is submitted) / `orgId, branchId, reason` |
 | `departments-create` / `-rename` / `-archive` | `departments.manage` | `orgId, name, branchId?` / `…departmentId, name` / `…departmentId, reason` |
 | `orgs-setNumbering` | `branches.manage` across all branches | `orgId, employee, headOfficeCode` (head-office employee ID pattern and the code `{BRANCH}` stands for; `''` = default / HO) |
 | `branches-setNumbering` | `branches.manage` (at branch) | `orgId, branchId, copy, member, location, employee` (patterns, `''` = default; see NUMBERING.md) |

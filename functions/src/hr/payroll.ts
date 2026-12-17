@@ -12,7 +12,7 @@ import { LINKS, notify, notifyNew } from '../core/notify.js';
 import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
-import { stateCode } from '../core/states.js';
+import { branchState, stateCode } from '../core/states.js';
 import { lockId, lockRef, ms } from './attendance.js';
 import { datesOfMonth } from './attendanceRules.js';
 import { auditCtx, last4, month } from './common.js';
@@ -313,7 +313,7 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
     if (stale.length) throw errors.conflict('ATTENDANCE_STALE', `Attendance for ${m} changed after it was finalized (${stale.length} ${stale.length === 1 ? 'person' : 'people'}). Finalize it again first.`);
     const inForceSettings = inForce(versions, m) ?? DEFAULT_SETTINGS;
     // Professional tax by the branch's state, if the settings have slabs for it (head office: the organization's).
-    const { pt, state: ptState } = ptFor(inForceSettings, (branch?.get('stateCode') as string | undefined) ?? null);
+    const { pt, state: ptState } = ptFor(inForceSettings, branchState(branch?.data()));
     const settings: StatutorySettings = { ...inForceSettings, pt };
     const inputsOf = new Map(inputs.docs.map((d) => [d.get('employeeId') as string, d]));
     const daysInMonth = datesOfMonth(m).length;

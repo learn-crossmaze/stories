@@ -7,7 +7,7 @@ import { rolesIn, staffHome } from '../auth/claims';
 import { brandingOf, myOwnRoleNames } from '../data/org';
 import { ROLES } from '../generated/rbac';
 import { paths } from '../paths';
-import { setOrgColor } from '../shared/appearance';
+import { useOrgColor } from '../shared/appearance';
 import { AskHost } from '../shared/Ask';
 import { versionOf } from '../shared/buildInfo';
 import { FileViewerHost } from '../shared/FileViewer';
@@ -281,7 +281,7 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
 
 function Shell() {
   const { claims } = useAuth();
-  const { org } = useWorkspace();
+  const { org, orgsLoading, orgsError } = useWorkspace();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuHidden, setMenuHidden] = useState(readHidden);
@@ -336,7 +336,7 @@ function Shell() {
   // The organization's own look (Master control → Branding): its logo instead of the "S" mark, its short name, and
   // its colour as the accent unless this person picked their own under Appearance.
   const brand = brandingOf(org);
-  useEffect(() => setOrgColor(brand.color), [brand.color]);
+  useOrgColor(brand.color, !orgsLoading && !orgsError);
   const title = brand.shortName ?? t.appTitle;
   const initial = title.charAt(0).toUpperCase();
   return (

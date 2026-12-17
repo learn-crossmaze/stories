@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { brandingOf, LOGO_TYPES, publicBranding } from '../../src/core/branding.js';
 import { allBranchValues, branchValues, inEffect } from '../../src/core/overrides.js';
-import { stateCode, STATES } from '../../src/core/states.js';
+import { branchState, stateCode, STATES } from '../../src/core/states.js';
 import { shiftRules } from '../../src/hr/attendance.js';
 import { brandRgb, embedLogo } from '../../src/hr/letterhead.js';
 import { branchTypeIds } from '../../src/hr/leave.js';
@@ -78,6 +78,18 @@ describe('branch settings (docs/DECISIONS.md D31)', () => {
     expect(listed).toEqual(STATES);
     expect(stateCode.safeParse('KA').success).toBe(true);
     expect(stateCode.safeParse('Karnataka').success).toBe(false);
+  });
+
+  it('a branch is in the state chosen for it, else the one its address names', () => {
+    expect(branchState({ stateCode: 'MH', address: { state: 'Karnataka' } })).toBe('MH');
+    // Branches saved before a state could be chosen.
+    expect(branchState({ address: { state: '  tamil nadu ' } })).toBe('TN');
+    expect(branchState({ stateCode: null, address: { state: 'Karnataka' } })).toBe('KA');
+    // Nothing payroll could go by: a short form, a misspelling, an unknown code, nothing at all.
+    expect(branchState({ address: { state: 'KA' } })).toBeNull();
+    expect(branchState({ address: { state: 'Karnatka' } })).toBeNull();
+    expect(branchState({ stateCode: 'constructor', address: { state: '' } })).toBeNull();
+    expect(branchState(undefined)).toBeNull();
   });
 });
 

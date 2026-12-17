@@ -46,3 +46,14 @@ export const STATE_CODES = Object.keys(STATES) as StateCode[];
 
 /** The state's name, or the code itself for one this list doesn't know. */
 export const stateName = (code: string | null | undefined): string => (code ? ((STATES as Record<string, string>)[code] ?? code) : '');
+
+/**
+ * The state a branch is in: the one chosen, else the one its address names by its full name (branches saved before a
+ * state could be chosen). The server goes by the same rule (`branchState` in functions/src/core/states.ts), so what a
+ * screen shows is the state payroll uses. Empty when neither says.
+ */
+export function branchState(b: { stateCode?: string | null; address?: { state?: string } } | undefined): StateCode | '' {
+  if (b?.stateCode && Object.hasOwn(STATES, b.stateCode)) return b.stateCode as StateCode;
+  const named = b?.address?.state?.trim().toLowerCase();
+  return STATE_CODES.find((c) => STATES[c].toLowerCase() === named) ?? '';
+}

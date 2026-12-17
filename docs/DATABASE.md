@@ -109,7 +109,7 @@ gets the branding without the path). Each part is null until set.
 
 | Subcollection | Key fields | Notes |
 |---|---|---|
-| `branches/{branchId}` | code, name, type (COMPANY_OWNED/FRANCHISE), stateCode (the state, e.g. `MH`; `address.state` holds its name; decides professional tax), address, geo, contact, timeZone, operatingHours[], weeklyOffs[], serviceablePostalCodes[], status | |
+| `branches/{branchId}` | code, name, type (COMPANY_OWNED/FRANCHISE), stateCode (the state, e.g. `MH`; `address.state` holds its name; decides professional tax; missing on branches saved before it, which go by the state `address.state` names), address, geo, contact, timeZone, operatingHours[], weeklyOffs[], serviceablePostalCodes[], status | |
 | `branches/{branchId}/locations/{locationId}` | code (e.g. `A-03-2`), label, kind (SHELF/DESK/BACKROOM) | |
 | `branches/{branchId}/availability/{bookId}` | availableCount, totalCount, reservedCount | **projection**, see §6 |
 | `branches/{branchId}/dailyStats/{dateKey}` | issued, returned, exchanges, deliveries, tasksDone… | projection for dashboards |

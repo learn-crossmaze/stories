@@ -6,7 +6,7 @@ import { command } from '../../data/api';
 import { monthIST } from '../../shared/dates';
 import type { Branch } from '../../data/org';
 import { DEFAULT_SETTINGS, listSettings, type ProfessionalTax, type StatutorySettings } from '../../data/payroll';
-import { STATE_CODES, stateName, type StateCode } from '../../shared/states';
+import { branchState, STATE_CODES, stateName, type StateCode } from '../../shared/states';
 import { ErrorState, Icon, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -224,7 +224,10 @@ function PtByBranch({ settings }: { settings: StatutorySettings }) {
   const { branches } = useWorkspace();
   const active = branches.filter((b) => b.status === 'ACTIVE');
   if (!active.length) return null;
-  const ownOf = (b: Branch) => (b.stateCode ? settings.ptStates?.[b.stateCode] : undefined);
+  const ownOf = (b: Branch) => {
+    const state = branchState(b);
+    return state ? settings.ptStates?.[state] : undefined;
+  };
   return (
     <section className="section" aria-labelledby="pt-by-branch">
       <h2 id="pt-by-branch">{ht.ptByBranch}</h2>
@@ -241,10 +244,11 @@ function PtByBranch({ settings }: { settings: StatutorySettings }) {
           <tbody>
             {active.map((b) => {
               const own = ownOf(b);
+              const state = branchState(b);
               return (
                 <tr key={b.id}>
                   <td>{b.name}</td>
-                  <td>{b.stateCode ? stateName(b.stateCode) : <span className="muted">{ht.ptNoState}</span>}</td>
+                  <td>{state ? stateName(state) : <span className="muted">{ht.ptNoState}</span>}</td>
                   <td>
                     {ht.ptSummary(own ?? settings.pt)}
                     <div>

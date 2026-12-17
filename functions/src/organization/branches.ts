@@ -6,7 +6,7 @@ import { command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { address, contact, id, name, operatingHours, reason, weekday } from '../core/schemas.js';
-import { stateCode, STATES, type StateCode } from '../core/states.js';
+import { branchState, stateCode, STATES, type StateCode } from '../core/states.js';
 
 const code = z
   .string()
@@ -84,9 +84,14 @@ const partial = z.strictObject({
   stateCode: stateCode.nullable().optional(),
 });
 
+/** "March 2026" for "2026-03". */
+const monthLabel = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
 /**
  * Edits branch details. Code, type and org are immutable. A new state changes the professional tax of the branch's
- * payroll, so its runs not yet submitted are marked to be prepared again.
+ * payroll: its draft runs are marked to be prepared again, and the change is refused while a run waits for approval
+ * (its payslips carry the old state's tax, and sending it back would not make anyone prepare it again), as payroll
+ * refuses any change that feeds a submitted run.
  */
 export const update = command('branches-update', partial, async ({ actor, input, requestId }, tx) => {
   await actor.require('branches.manage', input.orgId, input.branchId, tx);
@@ -95,15 +100,22 @@ export const update = command('branches-update', partial, async ({ actor, input,
   if (!snap.exists) throw errors.notFound('Branch');
   if (snap.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot be edited.');
   const { orgId, branchId, ...changes } = input;
-  const set: Record<string, unknown> = Object.fromEntries(Object.entries(withState(changes, changes.stateCode)).filter(([, v]) => v !== undefined));
+  // A new address names the state chosen for the branch, now or before, so the two never disagree.
+  const chosen = changes.stateCode !== undefined ? changes.stateCode : (stateCode.safeParse(snap.get('stateCode')).data ?? null);
+  const set: Record<string, unknown> = Object.fromEntries(Object.entries(withState(changes, chosen)).filter(([, v]) => v !== undefined));
   if (!Object.keys(set).length) throw errors.invalid('Nothing to update.');
-  const stateChanged = changes.stateCode !== undefined && changes.stateCode !== ((snap.get('stateCode') as string | undefined) ?? null);
   if (changes.stateCode && !changes.address) set['address.state'] = STATES[changes.stateCode];
-  const runs = stateChanged ? await tx.get(db.collection(`orgs/${orgId}/payrollRuns`).where('branchId', '==', branchId)) : null;
+  // The state payroll goes by, before and after: the one chosen, else the one the address names (core/states.ts).
+  const stateBefore = branchState(snap.data());
+  const stateAfter = branchState({ stateCode: chosen, address: { state: set['address.state'] ?? (set.address as { state?: string } | undefined)?.state ?? snap.get('address.state') } });
+  const runs = stateBefore !== stateAfter ? await tx.get(db.collection(`orgs/${orgId}/payrollRuns`).where('branchId', '==', branchId)) : null;
+  const waiting = runs?.docs.find((r) => r.get('status') === 'SUBMITTED');
+  if (waiting)
+    throw errors.conflict('RUN_LOCKED', `Payroll for ${monthLabel(waiting.get('month') as string)} is waiting for approval. Approve it or send it back before changing the branch's state.`);
   const before = Object.fromEntries(Object.keys(set).map((k) => [k, snap.get(k) ?? null]));
   tx.update(ref, { ...set, updatedAt: FieldValue.serverTimestamp() });
   for (const run of runs?.docs ?? []) {
-    // Submitted and approved runs keep their figures (they changed only by being rejected and prepared again).
+    // Approved runs keep their figures: their payslips record the state they were worked out for.
     if (run.get('status') === 'DRAFT' || run.get('status') === 'PREPARING') tx.update(run.ref, { stale: true, version: FieldValue.increment(1) });
   }
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {

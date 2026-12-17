@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { applyAppearance, DEFAULT_APPEARANCE, loadAppearance, setOrgColor } from '../shared/appearance';
+import { applyAppearance, DEFAULT_APPEARANCE, loadAppearance, setOrgColor, useOrgColor } from '../shared/appearance';
 import { AppearanceSettings } from '../shared/AppearanceSettings';
 
 const root = document.documentElement;
@@ -71,5 +71,23 @@ describe('appearance settings', () => {
     setOrgColor(null);
     expect(root.style.getPropertyValue('--primary')).toBe('');
     expect(localStorage.getItem('stories.orgColor')).toBeNull();
+  });
+
+  it('keeps the remembered colour while the console’s organizations load, and follows the one that opens', () => {
+    applyAppearance({ ...DEFAULT_APPEARANCE, theme: 'light' });
+    setOrgColor('#1f6f8b');
+    const remembered = root.style.getPropertyValue('--primary');
+    // Loading: no organization is open yet, so nothing is known about its colour.
+    const shell = renderHook(({ color, known }) => useOrgColor(color, known), { initialProps: { color: null as string | null, known: false } });
+    expect(localStorage.getItem('stories.orgColor')).toBe('#1f6f8b');
+    expect(root.style.getPropertyValue('--primary')).toBe(remembered);
+
+    shell.rerender({ color: '#2e7d32', known: true });
+    expect(localStorage.getItem('stories.orgColor')).toBe('#2e7d32');
+    expect(root.style.getPropertyValue('--primary')).not.toBe(remembered);
+    // An organization with no colour of its own, once it is open: Stories' own.
+    shell.rerender({ color: null, known: true });
+    expect(localStorage.getItem('stories.orgColor')).toBeNull();
+    expect(root.style.getPropertyValue('--primary')).toBe('');
   });
 });

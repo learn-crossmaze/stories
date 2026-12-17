@@ -222,6 +222,49 @@ describe('the day board', () => {
     expect(screen.getByRole('button', { name: ht.adjustSelected(2) })).toBeEnabled();
   });
 
+  it("gives each person the hours of their own branch where it keeps its own for the shift (the server judges the day by those)", async () => {
+    const evening = { start: '14:00', end: '22:00', breakMinutes: 30, graceMinutes: 10, halfDayMinutes: 240, fullDayMinutes: 540 };
+    world.shifts = [{ ...morning, branches: { b2: evening } }];
+    world.people = [person(0, 'Me Manager', { uid: 'me' }), asha, person(2, 'Bela Shah', { branchId: 'b2' })];
+    const user = await openBoard();
+    await goTo(past);
+    await user.click(screen.getByRole('checkbox', { name: ht.selectForAdjust('Asha Rao') }));
+    await user.click(screen.getByRole('checkbox', { name: ht.selectForAdjust('Bela Shah') }));
+    await user.click(screen.getByRole('button', { name: ht.adjustSelected(2) }));
+    const dialog = screen.getByRole('dialog', { name: ht.adjustManyTitle(2, past) });
+    expect(within(dialog).getByText('09:30–18:00')).toBeInTheDocument();
+    expect(within(dialog).getByText('14:00–22:00')).toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText(t.reasonLabel));
+    await user.type(within(dialog).getByLabelText(t.reasonLabel), 'Biometric was down');
+    await user.click(within(dialog).getByRole('button', { name: ht.adjustSelected(2) }));
+
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls.map((c) => [c.employeeId, c.checkIn, c.checkOut])).toEqual([
+      ['e1', '09:30', '18:00'],
+      ['e2', '14:00', '22:00'],
+    ]);
+  });
+
+  it("starts one person's missing day from their branch's hours, and names those", async () => {
+    world.shifts = [{ ...morning, branches: { b2: { start: '14:00', end: '22:00', breakMinutes: 30, graceMinutes: 10, halfDayMinutes: 240, fullDayMinutes: 480 } } }];
+    world.people = [person(0, 'Me Manager', { uid: 'me' }), asha, person(2, 'Bela Shah', { branchId: 'b2' })];
+    const user = await openBoard();
+    await goTo(past);
+    await user.click(screen.getByRole('button', { name: `${ht.adjust} Bela Shah` }));
+    const dialog = screen.getByRole('dialog', { name: ht.adjustTitle('Bela Shah', past) });
+    expect(within(dialog).getByLabelText(ht.checkInTime)).toHaveValue('14:00');
+    expect(within(dialog).getByLabelText(ht.checkOutTime)).toHaveValue('22:00');
+    expect(within(dialog).getByText(ht.adjustShiftFilled('14:00', '22:00'))).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: t.cancel }));
+
+    // Choosing a shift shows the hours at the person's branch too.
+    await user.click(screen.getByRole('button', { name: `${ht.setShift} Bela Shah` }));
+    expect(screen.getByRole('option', { name: ht.shiftTimes('Morning', '14:00', '22:00') })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: t.cancel }));
+    await user.click(screen.getByRole('button', { name: `${ht.setShift} Asha Rao` }));
+    expect(screen.getByRole('option', { name: ht.shiftTimes('Morning', '09:30', '18:00') })).toBeInTheDocument();
+  });
+
   it('"everyone" is switched off on a holiday', async () => {
     world.holidays = [{ id: past, date: past, name: 'Founders day', branchIds: [] } as Holiday];
     await openBoard();

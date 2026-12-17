@@ -2,7 +2,7 @@
 import { useState } from 'react';
 
 import { ApiError, command, errorText } from '../../data/api';
-import { type AttendanceRecord, type Correction, hhmm, hours, type Shift, timeOf, type Weekday, WEEKDAYS } from '../../data/attendance';
+import { type AttendanceRecord, type Correction, hhmm, hours, type Shift, timeOf, timingsAt, type Weekday, WEEKDAYS } from '../../data/attendance';
 import type { Employee } from '../../data/hr';
 import { todayIST } from '../../shared/dates';
 import { t } from '../../strings';
@@ -255,7 +255,13 @@ export function ShiftDialog({ orgId, employee, shifts, onClose, onDone }: { orgI
           onChange={setShiftId}
           options={[
             { value: '', label: ht.noShift },
-            ...shifts.filter((s) => s.status === 'ACTIVE' || s.id === shiftId).map((s) => ({ value: s.id, label: ht.shiftTimes(s.name, s.start, s.end) })),
+            // Each shift's hours at this person's branch, the ones they would work.
+            ...shifts
+              .filter((s) => s.status === 'ACTIVE' || s.id === shiftId)
+              .map((s) => {
+                const at = timingsAt(s, employee.branchId);
+                return { value: s.id, label: ht.shiftTimes(s.name, at.start, at.end) };
+              }),
           ]}
         />
         <fieldset className="choices">

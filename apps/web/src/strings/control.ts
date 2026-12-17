@@ -173,7 +173,8 @@ export const ct = {
   brandIntro:
     'Your organization’s logo, colour and short name. They show in the staff console’s menu, the member area, ID cards, and on payslips and letters.',
   brandShortName: 'Short name',
-  brandShortNameHint: 'A few words where the full name doesn’t fit: the menu, ID cards, the member area. Leave empty to use the full name.',
+  brandShortNameHint:
+    'A few words where the full name doesn’t fit: the menu, ID cards, the member area. Left empty, the menu and ID cards say “Stories” with your full name, and the member area shows your full name beside your logo.',
   brandShortNameError: 'Use 24 characters or fewer.',
   brandColor: 'Brand colour',
   brandColorHint:

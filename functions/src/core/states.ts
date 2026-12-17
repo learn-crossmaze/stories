@@ -47,3 +47,23 @@ export const STATES = {
 export type StateCode = keyof typeof STATES;
 export const STATE_CODES = Object.keys(STATES) as [StateCode, ...StateCode[]];
 export const stateCode = z.enum(STATE_CODES, 'must be a state of India');
+
+const isCode = (v: unknown): v is StateCode => typeof v === 'string' && Object.hasOwn(STATES, v);
+
+/** The state an address names by its full name (any letter case, spaces around ignored), or null. */
+export function stateNamed(name: unknown): StateCode | null {
+  if (typeof name !== 'string') return null;
+  const named = name.trim().toLowerCase();
+  return STATE_CODES.find((c) => STATES[c].toLowerCase() === named) ?? null;
+}
+
+/**
+ * The state a branch is in: the one chosen (`stateCode`), else the one its address names. Branches saved before a
+ * state could be chosen have only the address, and their staff pay that state's professional tax all the same. The
+ * console's Branch dialog starts from the same state (apps/web/src/admin/organization/Branches.tsx `stateOf`), so
+ * what it shows is what payroll uses.
+ */
+export function branchState(branch: { stateCode?: unknown; address?: { state?: unknown } | null } | undefined): StateCode | null {
+  if (isCode(branch?.stateCode)) return branch.stateCode;
+  return stateNamed(branch?.address?.state);
+}
