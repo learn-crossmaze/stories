@@ -171,7 +171,7 @@ describe('stored secrets', () => {
     await gateway({}, north);
     await privateDoc(north, 'razorpay').set((await privateDoc(central, 'razorpay').get()).data()!);
     await expect(loadCredentials(null, org, north)).rejects.toThrow(/does not open/);
-    expect(await failure(call(online.testGateway, sa, { orgId: org, branchId: north }, null))).toBe('internal');
+    expect(await failure(call(online.testGateway, sa, { orgId: org, branchId: north }, null))).toBe('INTERNAL');
     await expect(razorpayHook(RZP.webhookSecret, north)).rejects.toThrow(/does not open/);
     // Central, where they were sealed, is untouched.
     expect((await loadCredentials(null, org, central)).keySecret).toBe(RZP.keySecret);

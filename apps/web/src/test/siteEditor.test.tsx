@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Item, ItemView } from '../data/site';
+import type { Item, ItemView, SettingsDraft } from '../data/site';
 import { st } from '../strings/site';
 
 // A Website editor (the shared hook and its bar) with the server faked at the data layer.
@@ -24,6 +24,9 @@ vi.mock('../data/site', async (importOriginal) => ({
 }));
 
 const { PublishBar, useSiteItem } = await import('../admin/website/kit');
+const { SiteSettingsPage } = await import('../admin/website/Settings');
+const { ApiError } = await import('../data/api');
+const { t } = await import('../strings');
 
 const view = (over: Partial<ItemView> = {}): ItemView => ({
   id: 'p1', exists: true, status: 'CHANGED', isLive: true, changed: true, liveSlug: null, liveOn: null, previewToken: null, review: null,
@@ -203,5 +206,45 @@ describe('a Website editor', () => {
     getSite.mockResolvedValueOnce({ ...stored({ title: '', hidden: false }), exists: false, draft: null });
     open('/offers/gone');
     expect(await screen.findByRole('alert')).toHaveTextContent(st.notFound);
+  });
+});
+
+describe('the site settings', () => {
+  const settings: SettingsDraft = {
+    contact: { phone: '+91 80 4000 0000', whatsapp: '', email: 'hello@', franchiseEmail: '', careersEmail: '' },
+    banner: { heading: '', highlight: '', intro: '' },
+    showTeam: true,
+    about: { heading: '', intro: '', body: '', photos: [], facts: [] },
+    team: [{ name: 'A', role: 'Founder', photo: null, bio: '' }],
+    social: { instagram: '', facebook: '', youtube: '', x: '' },
+  };
+
+  it('shows each problem the server found at its field, the bar pointing at them', async () => {
+    const user = userEvent.setup();
+    getSite.mockResolvedValue({ ...stored(settings as never), kind: 'settings' });
+    render(
+      <MemoryRouter>
+        <SiteSettingsPage />
+      </MemoryRouter>,
+    );
+    const email = await screen.findByLabelText(st.generalEmail);
+    await user.type(email, 'stories.in');
+    saveSite.mockRejectedValueOnce(
+      new ApiError('Please correct 2 fields.', 'INVALID_INPUT', [
+        { path: 'draft.contact.email', label: 'Email', message: 'Enter a valid email address.' },
+        { path: 'draft.team.0.name', label: 'Team 1 name', message: 'Enter at least 2 characters.' },
+      ]),
+    );
+    await user.click(button(st.save));
+
+    expect(await screen.findByText('Enter a valid email address.')).toBeInTheDocument();
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByDisplayValue('A')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent(t.fixMarkedFields);
+    await waitFor(() => expect(email).toHaveFocus());
+
+    await user.type(email, 'x');
+    expect(screen.queryByText('Enter a valid email address.')).toBeNull();
+    expect(screen.getByText('Enter at least 2 characters.')).toBeInTheDocument();
   });
 });

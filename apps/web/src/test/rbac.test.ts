@@ -155,9 +155,10 @@ describe('toApiError', () => {
       details: { reason: 'RATE_LIMITED' },
     });
     expect(toApiError(limited)).toMatchObject({ message: 'Too many tries. Please wait a while and try again.', reason: 'RATE_LIMITED' });
-    // The same code without the server's reason is the platform shedding load (a 429): its text is not for users.
+    // The same code without the server's reason is the platform shedding load (a 429): its text is not for users, and
+    // its reason is one of the closed list (src/generated/errors.ts), BUSY, as the server's own for an overload.
     const shed = new FirebaseError('functions/resource-exhausted', 'resource-exhausted [429]');
-    expect(toApiError(shed)).toMatchObject({ message: 'Something went wrong on our side. Please try again.', reason: 'RESOURCE-EXHAUSTED' });
+    expect(toApiError(shed)).toMatchObject({ message: 'Something went wrong on our side. Please try again.', reason: 'BUSY' });
   });
 
   it('explains a 404 from an outdated backend instead of showing "not found"', async () => {

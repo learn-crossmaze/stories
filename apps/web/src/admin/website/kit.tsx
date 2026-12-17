@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { errorText } from '../../data/api';
+import { errorText, type FieldIssue } from '../../data/api';
 import { type Book, getBook, searchBooks } from '../../data/catalogue';
 import {
   type BookRef, deleteSite, discardSite, getSite, type Item, type ItemView, type Kind, type ListKind, publishSite, requestReview, saveSite, type SiteImage,
@@ -14,6 +14,7 @@ import { BookCover } from '../../shared/BookCover';
 import { reportError } from '../../shared/reportError';
 import { Badge, Icon, type Tone } from '../../shared/ui';
 import { TextField } from '../../shared/fields';
+import { issuesOf, useFieldIssue, useFormMessage } from '../../shared/formIssues';
 import { t } from '../../strings';
 import { st } from '../../strings/site';
 import './website.css';
@@ -203,16 +204,34 @@ export function WordsField({ label, value, onChange, hint, max }: { label: strin
 }
 
 /** Text with the website's little formatting, and a reminder of it. */
-export function RichField({ label, value, onChange, rows = 6, hint }: { label: string; value: string; onChange: (v: string) => void; rows?: number; hint?: string }) {
+export function RichField({ label, value, onChange, rows = 6, hint, name }: { label: string; value: string; onChange: (v: string) => void; rows?: number; hint?: string; name?: string }) {
   const id = useId();
+  // The server's problem with it, in an editor that shows them (see shared/formIssues.tsx).
+  const issue = useFieldIssue(name);
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <textarea id={id} rows={rows} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={`${id}-hint`} />
+      <textarea
+        id={id}
+        name={name}
+        rows={rows}
+        value={value}
+        onChange={(e) => {
+          issue.edit();
+          onChange(e.target.value);
+        }}
+        aria-invalid={!!issue.message}
+        aria-describedby={issue.message ? `${id}-hint ${id}-error` : `${id}-hint`}
+      />
       <span id={`${id}-hint`} className="field-hint">
         {hint ? `${hint} ` : ''}
         {st.richHint}
       </span>
+      {issue.message && (
+        <span id={`${id}-error`} className="field-error">
+          {issue.message}
+        </span>
+      )}
     </div>
   );
 }
@@ -320,6 +339,9 @@ export function PublishBar({ kind, state, onSave, onPublish, onUnpublish, onDisc
   message?: { tone: 'ok' | 'error'; text: string } | null;
 }) {
   const { status, dirty, busy, canPublish, isLive, changed } = state;
+  // Inside an IssuesScope, a refused save points at the fields marked below rather than repeating each problem.
+  const problem = useFormMessage(message?.tone === 'error' ? message.text : null);
+  const text = message?.tone === 'ok' ? message.text : problem;
   return (
     <div className="publish-bar" role="region" aria-label={st.publishing}>
       <div className="publish-state">
@@ -368,11 +390,13 @@ export function PublishBar({ kind, state, onSave, onPublish, onUnpublish, onDisc
           )
         )}
       </div>
-      {message && <p className={`notice notice-${message.tone === 'ok' ? 'ok' : 'error'} publish-message`} role={message.tone === 'error' ? 'alert' : 'status'}>{message.text}</p>}
+      {message && text && <p className={`notice notice-${message.tone === 'ok' ? 'ok' : 'error'} publish-message`} role={message.tone === 'error' ? 'alert' : 'status'}>{text}</p>}
       <span className="sr-only">{kind}</span>
     </div>
   );
 }
+
+const NO_ISSUES: readonly FieldIssue[] = [];
 
 /** Editor state shared by every editor: the draft, whether it was changed, and the actions with their messages. */
 export function useEditor<D>(initial: D | null = null) {
@@ -380,6 +404,9 @@ export function useEditor<D>(initial: D | null = null) {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  // What the server found wrong with the fields at the last refused action; each goes once its field is changed
+  // (an IssuesScope around the editor shows them), all of them at the next action.
+  const [issues, setIssues] = useState<readonly FieldIssue[]>(NO_ISSUES);
   // Counts changes to the draft, so a save that ends after more typing does not call that typing saved.
   const edits = useRef(0);
   // Leaving with unsaved changes asks first.
@@ -403,6 +430,7 @@ export function useEditor<D>(initial: D | null = null) {
     edits.current += 1;
     setDraft(next);
     setDirty(false);
+    setIssues(NO_ISSUES);
   };
   /** Call before sending the draft; call what it returns once the save is through: "unsaved" clears unless something changed meanwhile. */
   const mark = () => {
@@ -414,18 +442,20 @@ export function useEditor<D>(initial: D | null = null) {
   const run = async (key: string, fn: () => Promise<unknown>, ok?: string) => {
     setBusy(key);
     setMessage(null);
+    setIssues(NO_ISSUES);
     try {
       await fn();
       if (ok) setMessage({ tone: 'ok', text: ok });
       return true;
     } catch (e) {
       setMessage({ tone: 'error', text: errorText(e) });
+      setIssues(issuesOf(e));
       return false;
     } finally {
       setBusy(null);
     }
   };
-  return { draft, update, reset, mark, dirty, busy, run, message, setMessage };
+  return { draft, update, reset, mark, dirty, busy, run, message, setMessage, issues };
 }
 
 /** What an editor knows of its item besides the draft, which the editor itself holds. */

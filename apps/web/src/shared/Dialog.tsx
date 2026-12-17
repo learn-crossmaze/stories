@@ -1,7 +1,8 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 
-import { ApiError, errorText } from '../data/api';
+import { ApiError, errorText, type FieldIssue } from '../data/api';
 import { t } from '../strings';
+import { issuesOf, useFormMessage } from './formIssues';
 import { reportError } from './reportError';
 import { Icon } from './ui';
 
@@ -129,13 +130,18 @@ function failureText(err: unknown): string {
   return errorText(err);
 }
 
+const NO_ISSUES: readonly FieldIssue[] = [];
+
 /**
  * Form wrapper for a server command: disables double submits, keeps input on
- * failure and shows the server's user-facing message.
+ * failure and shows the server's user-facing message. `issues` are the server's
+ * problems with each field when it refused the input: give them to the <Form>
+ * (shared/formIssues.tsx) so each shows at its field.
  */
 export function useSubmit(action: () => Promise<void>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [issues, setIssues] = useState(NO_ISSUES);
   // A ref, not state: two clicks in the same frame both see busy === false.
   const running = useRef(false);
   const submit = async (e?: FormEvent) => {
@@ -144,16 +150,18 @@ export function useSubmit(action: () => Promise<void>) {
     running.current = true;
     setBusy(true);
     setError(null);
+    setIssues(NO_ISSUES);
     try {
       await action();
     } catch (err) {
       setError(failureText(err));
+      setIssues(issuesOf(err));
     } finally {
       running.current = false;
       setBusy(false);
     }
   };
-  return { busy, error, submit };
+  return { busy, error, issues, submit };
 }
 
 /**
@@ -184,10 +192,15 @@ export function useAction() {
   return { busy: pending !== null, pending, error, setError, run };
 }
 
+/**
+ * The form's message. Inside a <Form> whose fields show the server's problems, it says so, and lists only the
+ * problems no field on the screen shows (shared/formIssues.tsx).
+ */
 export function FormError({ error }: { error: string | null }) {
+  const message = useFormMessage(error);
   return (
     <p className="form-error" role="alert">
-      {error}
+      {message}
     </p>
   );
 }

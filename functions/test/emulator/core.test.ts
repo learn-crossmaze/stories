@@ -167,6 +167,23 @@ describe('command pipeline', () => {
     vi.restoreAllMocks();
   });
 
+  it('refuses an invalid input naming every field that is wrong, each with a plain message', async () => {
+    const refused = (await call(orgs.create, sa, { name: 'X', type: 'PETS', colour: 'red' }).catch((e: unknown) => e)) as { code: string; message: string; details: unknown };
+    expect(refused.code).toBe('invalid-argument');
+    expect(refused.details).toEqual({
+      reason: 'INVALID_INPUT',
+      issues: [
+        { path: 'name', label: 'Name', message: 'Enter at least 2 characters.' },
+        { path: 'type', label: 'Type', message: 'Choose one of the options.' },
+        { path: '', label: '', message: 'Not expected here: colour.' },
+      ],
+    });
+    expect(refused.message).toBe('Please correct 3 fields. Name: Enter at least 2 characters. Type: Choose one of the options. Not expected here: colour.');
+    // A command's requestId is checked with the rest.
+    const noId = (await call(orgs.create, sa, { name: 'Good Org', type: 'CORPORATE' }, 'not-a-uuid').catch((e: unknown) => e)) as { details: unknown };
+    expect(noId.details).toEqual({ reason: 'INVALID_INPUT', issues: [{ path: 'requestId', label: 'Request', message: 'This value is not accepted.' }] });
+  });
+
   it('reports Firestore contention as a retryable BUSY error', async () => {
     const busy = command('test-busy', z.strictObject({}), async () => {
       throw Object.assign(new Error('10 ABORTED: too much contention'), { code: 10 });

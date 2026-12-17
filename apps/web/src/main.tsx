@@ -11,10 +11,13 @@ import { initFirebase } from './config/firebase';
 import { setServices } from './data/services';
 import { routes } from './routes';
 import { listenForInstall } from './shared/InstallApp';
-import { installGlobalErrorReporting, reportError } from './shared/reportError';
+import { installGlobalErrorReporting, reportError, sendErrorsToServer } from './shared/reportError';
 import { installChunkReload } from './shared/staleChunks';
 
 installGlobalErrorReporting();
+// Failures people meet are sent to the server's error reports (masked; shared/reportError.ts). Production only:
+// development has no /api/client-error (no Hosting in front of Vite).
+if (import.meta.env.PROD) sendErrorsToServer({ app: 'staff', routes });
 installChunkReload();
 listenForInstall();
 

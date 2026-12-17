@@ -35,8 +35,9 @@ const discount = z
     durations: z.array(z.enum(DURATION_KEYS)).max(4).default([]),
     label: z.string().trim().max(40).default(''),
   })
-  .refine((d) => d.from <= d.to, 'the discount must end after it starts')
-  .refine((d) => d.type !== 'PERCENT' || d.value <= 90, 'a percentage discount is at most 90%');
+  // At the field to change, so the form shows each next to it.
+  .refine((d) => d.from <= d.to, { message: 'the discount must end after it starts', path: ['to'] })
+  .refine((d) => d.type !== 'PERCENT' || d.value <= 90, { message: 'a percentage discount is at most 90%', path: ['value'] });
 export type Discount = z.infer<typeof discount>;
 
 const terms = {
@@ -115,10 +116,10 @@ function checkDiscount(input: PlanTerms) {
   if (!d) return;
   const offered = input.options.map((o) => o.duration);
   const missing = d.durations.filter((x) => !offered.includes(x));
-  if (missing.length) throw errors.invalid('The discount names a billing period this plan does not offer.');
+  if (missing.length) throw errors.invalid('The discount names a billing period this plan does not offer.', 'discount.durations');
   if (d.type === 'AMOUNT') {
     const covered = input.options.filter((o) => !d.durations.length || d.durations.includes(o.duration));
-    if (covered.some((o) => d.value >= o.priceMinor)) throw errors.invalid('The discount must be less than the price of every option it applies to.');
+    if (covered.some((o) => d.value >= o.priceMinor)) throw errors.invalid('The discount must be less than the price of every option it applies to.', 'discount.value');
   }
 }
 

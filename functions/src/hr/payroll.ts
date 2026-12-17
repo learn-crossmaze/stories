@@ -116,7 +116,7 @@ const settingsSchema = z.strictObject({
 export const saveSettings = command('payrollSettings-save', settingsSchema, async ({ actor, input, requestId }, tx) => {
   await requireFor(actor, 'salary.edit', input.orgId, null, tx);
   const { orgId, ...settings } = input;
-  if (settings.pf.epsRate > settings.pf.employerRate) throw errors.invalid('The pension share cannot be more than the employer PF rate.');
+  if (settings.pf.epsRate > settings.pf.employerRate) throw errors.invalid('The pension share cannot be more than the employer PF rate.', 'pf.epsRate');
   const ref = settingsRef(orgId, settings.effectiveFrom);
   const [before, versions] = await Promise.all([tx.get(ref), tx.get(db.collection(`orgs/${orgId}/payrollSettings`))]);
   const staleRuns = await affectedRuns(tx, orgId, settings.effectiveFrom, nextVersion(versions.docs.map((d) => d.id), settings.effectiveFrom));

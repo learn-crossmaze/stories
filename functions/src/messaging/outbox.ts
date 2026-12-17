@@ -6,7 +6,7 @@ import type { Request } from 'firebase-functions/v2/https';
 import { safeEqual } from '../core/crypto.js';
 import { holdersAt, LINKS, notifyNew } from '../core/notify.js';
 import { backoffMs, transientStatus } from '../core/retry.js';
-import { AppError } from '../core/errors.js';
+import { AppError, type Reason } from '../core/errors.js';
 import { db, REGION } from '../core/firebase.js';
 import { SEALING_KEY } from '../core/secrets.js';
 import { sweep } from '../core/sweep.js';
@@ -67,7 +67,7 @@ async function staffBranch(orgId: string, uid: string | null, event: string): Pr
 }
 
 /** The branch can't send this event at all (WhatsApp not set up, switched off, or the event is off): nothing to keep. */
-const NOT_SENDABLE = new Set(['WHATSAPP_NOT_CONFIGURED', 'WHATSAPP_DISABLED', 'NOT_FOUND']);
+const NOT_SENDABLE = new Set<Reason>(['WHATSAPP_NOT_CONFIGURED', 'WHATSAPP_DISABLED', 'NOT_FOUND']);
 
 /** Tries a message gets in all (the first, then four more), over about six hours. */
 export const MAX_SEND_ATTEMPTS = 5;
@@ -167,10 +167,10 @@ export async function deliver(orgId: string, outboxId: string, now = Date.now())
     const branchId = (message.get('branchId') as string | null) ?? (await staffBranch(orgId, message.get('uid') as string | null, event));
     let conn;
     try {
-      if (!branchId) throw new AppError('not-found', 'NOT_FOUND', 'No branch');
+      if (!branchId) throw new AppError('NOT_FOUND', 'No branch');
       conn = await loadConnection(orgId, branchId);
     } catch (e) {
-      if (!(e instanceof AppError && NOT_SENDABLE.has((e.details as { reason?: string }).reason ?? ''))) throw e;
+      if (!(e instanceof AppError && NOT_SENDABLE.has(e.reason))) throw e;
       // WhatsApp is not set up (or is off) for this branch: nothing to send or keep.
       await ref.delete();
       return 'DROPPED';

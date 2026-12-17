@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
 import { type CallContext, command, query, requestIdSchema } from '../core/callable.js';
-import { AppError, errors } from '../core/errors.js';
+import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { id } from '../core/schemas.js';
 import { inspectSecret, readSecret, sealSecret } from '../core/secrets.js';
@@ -144,7 +144,7 @@ export async function requestOnlinePayment(
     actor.assertDecided();
     if (!replay.empty) {
       if (replay.docs[0].get('subscriptionId') !== input.subscriptionId) {
-        throw new AppError('invalid-argument', 'REQUEST_ID_REUSED', 'This request was already sent with different details. Close this window and start again.');
+        throw errors.requestIdReused();
       }
       return describe(replay.docs[0]);
     }

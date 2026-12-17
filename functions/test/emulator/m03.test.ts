@@ -35,7 +35,10 @@ describe('callable pipeline', () => {
   });
 
   it('rejects invalid input with a readable message', async () => {
-    await expect(call(branches.create, sa, { orgId: corp, code: '!', name: 'B', address, contact })).rejects.toThrow(/code/);
+    // Every field that is wrong, by its name for people, each with a plain sentence (core/issues.ts).
+    await expect(call(branches.create, sa, { orgId: corp, code: '!', name: 'B', address, contact })).rejects.toThrow(
+      'Please correct 2 fields. Code: Must be 2–8 letters or digits. Name: Enter at least 2 characters.',
+    );
   });
 
   it('requires a requestId on commands', async () => {

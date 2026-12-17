@@ -1,8 +1,6 @@
 // What visitors send from the website (as on crossmaze.in): enquiry forms (/api/submit) and taps on call and
 // WhatsApp buttons (/api/tap), both public POSTs to the sitePublic function; and the console's Submissions,
 // Calls, Connections and Admins pages (site-* actions).
-import { createHash } from 'node:crypto';
-
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import type { Request } from 'firebase-functions/v2/https';
@@ -12,7 +10,7 @@ import { recordAudit } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { auth, db } from '../core/firebase.js';
-import { type Limit, noteFilled, readLimits, take } from '../core/limits.js';
+import { type Limit, noteFilled, readLimits, take, visitorKey } from '../core/limits.js';
 import { notifyNew } from '../core/notify.js';
 import { coversBranch, holds, type Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
@@ -53,15 +51,6 @@ const RESUME_TYPES = [
   { ext: 'docx', type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', matches: (b: Buffer) => b[0] === 0x50 && b[1] === 0x4b },
   { ext: 'doc', type: 'application/msword', matches: (b: Buffer) => b.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0])) },
 ];
-
-/** The visitor's address, hashed with the day so nothing that identifies them is kept. */
-function visitorKey(req: Pick<Request, 'headers' | 'ip'>, scope: string) {
-  // Behind Hosting the left-most X-Forwarded-For entry is the visitor; which later hop is trustworthy isn't
-  // documented, and guessing wrong would put every visitor under one limit. A caller who forges this entry to
-  // dodge the limit is stopped by the site-wide cap instead (SITE_LIMITS).
-  const ip = String(req.headers['x-forwarded-for'] ?? req.ip ?? 'unknown').split(',')[0].trim();
-  return createHash('sha256').update(`${scope}|${ip}|${new Date().toISOString().slice(0, 10)}`).digest('hex').slice(0, 40);
-}
 
 /**
  * What the website takes in per clock hour (core/limits.ts): per visitor (their claimed address, see `visitorKey`)

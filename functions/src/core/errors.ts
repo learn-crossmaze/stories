@@ -1,26 +1,266 @@
-import { HttpsError, type FunctionsErrorCode } from 'firebase-functions/v2/https';
+import { type FunctionsErrorCode, HttpsError } from 'firebase-functions/v2/https';
+
+import { type FieldIssue, fieldLabel, issuesSummary } from './issues.js';
+
+export type { FieldIssue } from './issues.js';
 
 /**
- * Domain failure with a message safe to show to users. `reason` is a stable
- * machine code the client can branch on. Never put internal details here.
+ * Every reason an action can refuse, the one closed list. A reason is a stable machine code the web app may branch on
+ * (`e.reason === 'NOT_PENDING'`); `kind` is the callable error code it travels as (what the HTTP status and the web's
+ * "is this message written for people?" follow); `message` is what people are told when the place that refuses has
+ * nothing more particular to say. Messages are plain words, written for whoever pressed the button.
+ *
+ * `AppError` takes only a reason from this list, so a reason that isn't here does not compile. The web app gets a copy
+ * (apps/web/src/generated/errors.ts, written by `npm run gen:errors`; `npm run errors:check` and a unit test fail when
+ * it is out of date). Add a reason here, never as a bare string; removing one the web still names breaks its build.
+ *
+ * Grouped by what they are about. Everything refused for a business rule is `failed-precondition` (`errors.conflict`).
+ */
+export const REASONS = {
+  // ---- The call itself: who is asking, what they sent, the pipeline (core/callable.ts, core/router.ts).
+  UNAUTHENTICATED: { kind: 'unauthenticated', message: 'Please sign in to continue.' },
+  USER_INACTIVE: { kind: 'permission-denied', message: 'Your account is not active. Please contact Stories support.' },
+  FORBIDDEN: { kind: 'permission-denied', message: "You don't have permission to perform this action." },
+  INVALID_INPUT: { kind: 'invalid-argument', message: 'Please check the details entered.' },
+  NOT_FOUND: { kind: 'not-found', message: 'This was not found. It may have been removed.' },
+  /** The router does not serve the action: a web app newer than the backend. Old web builds recognise this exact text. */
+  UNKNOWN_ACTION: { kind: 'not-found', message: 'Unknown action.' },
+  RATE_LIMITED: { kind: 'resource-exhausted', message: 'Too many tries. Please wait a while and try again.' },
+  REQUEST_ID_REUSED: { kind: 'invalid-argument', message: 'This request was already sent with different details. Close this window and start again.' },
+  /** Firestore contention or overload; the web retries with the same requestId. */
+  BUSY: { kind: 'aborted', message: 'Stories is busy right now. Please try again in a moment.' },
+  /** The change committed but its after step failed; a retry with the same requestId finishes it. */
+  AFTER_PENDING: { kind: 'aborted', message: 'The change was saved, but finishing it took longer than expected. Please try again.' },
+  /** A handler that decided nothing about who may call it (core/rbac.ts): a bug in the action, never the caller's doing. */
+  NO_ACCESS_CHECK: { kind: 'internal', message: 'Something went wrong on our side. Please try again.' },
+  /** Anything unexpected; the details are logged, never sent. */
+  INTERNAL: { kind: 'internal', message: 'Something went wrong on our side. Please try again.' },
+  RETRY: { kind: 'failed-precondition', message: 'Something went wrong on our side. Please try again.' },
+  REQUEST_IN_PROGRESS: { kind: 'failed-precondition', message: 'This is being done right now. Try again in a moment.' },
+  /** A status change its record's state machine does not declare (docs/STATE_MACHINES.md). */
+  INVALID_TRANSITION: { kind: 'failed-precondition', message: "This can't change that way from its current status." },
+  CODE_TAKEN: { kind: 'failed-precondition', message: 'The numbering pattern made a code that is already in use. Change the pattern in the numbering settings.' },
+  ARCHIVED: { kind: 'failed-precondition', message: 'This is archived and no longer in use.' },
+  DUPLICATE: { kind: 'failed-precondition', message: 'One with this name already exists.' },
+  ALREADY_DECIDED: { kind: 'failed-precondition', message: 'This has already been decided.' },
+  NOT_PENDING: { kind: 'failed-precondition', message: 'This is no longer waiting. It may have been dealt with already.' },
+  NOT_OPEN: { kind: 'failed-precondition', message: 'This is already closed.' },
+  NOT_DRAFT: { kind: 'failed-precondition', message: 'This is no longer a draft.' },
+
+  // ---- Accounts, staff and roles.
+  ALREADY_BOOTSTRAPPED: { kind: 'failed-precondition', message: 'Administration has already been set up.' },
+  EMAIL_NOT_VERIFIED: { kind: 'failed-precondition', message: 'Verify your email address first, then try again.' },
+  NO_PROFILE: { kind: 'failed-precondition', message: 'This person needs to sign in to Stories once first.' },
+  USER_NOT_FOUND: { kind: 'failed-precondition', message: 'No Stories account uses this email. Ask the person to sign up first, then try again.' },
+  ROLE_HELD: { kind: 'failed-precondition', message: 'Someone still holds this role. Take it away from them in Staff first.' },
+  ROLE_HELD_ELSEWHERE: { kind: 'failed-precondition', message: 'Someone holds this role outside the branches chosen. Change their roles first.' },
+  ROLE_NAME_TAKEN: { kind: 'failed-precondition', message: 'A role with this name already exists. Choose another name.' },
+  TOO_MANY_ROLES: { kind: 'failed-precondition', message: 'This person has roles in too many organizations or branches to add more.' },
+  EMPLOYEE_OFFBOARDED: { kind: 'failed-precondition', message: 'This person has been offboarded. Rehire them in People before granting roles.' },
+
+  // ---- Organizations and branches.
+  ORG_INACTIVE: { kind: 'failed-precondition', message: 'This organization is not active.' },
+  BRANCH_ARCHIVED: { kind: 'failed-precondition', message: 'This branch is archived and cannot change.' },
+  BRANCH_CODE_TAKEN: { kind: 'failed-precondition', message: 'This branch code is already used in the organization.' },
+
+  // ---- Catalogue, copies and shelves.
+  BOOK_IN_USE: { kind: 'failed-precondition', message: 'Copies, loans or reservations still refer to this title, so it stays archived.' },
+  BOOK_NOT_ARCHIVED: { kind: 'failed-precondition', message: 'Archive the title first.' },
+  COVER_UNAVAILABLE: { kind: 'failed-precondition', message: "The cover couldn't be downloaded. Add it from a photo instead." },
+  DUPLICATE_ISBN: { kind: 'failed-precondition', message: 'A book with this ISBN is already in the catalogue.' },
+  DUPLICATE_NAME: { kind: 'failed-precondition', message: 'An entry with this name already exists.' },
+  LOOKUP_UNAVAILABLE: { kind: 'failed-precondition', message: "Book search isn't available right now. Fill in the details by hand, or try again later." },
+  DUPLICATE_BARCODE: { kind: 'failed-precondition', message: 'This barcode is already used by another copy.' },
+  DUPLICATE_LOCATION: { kind: 'failed-precondition', message: 'This location already exists in the branch.' },
+  COPY_STATE: { kind: 'failed-precondition', message: "This copy can't do that in its current state." },
+  OTHER_BRANCH: { kind: 'failed-precondition', message: 'This copy is not at this branch.' },
+  RECEIVE_TOO_LARGE: { kind: 'failed-precondition', message: 'This delivery is too large to record in one go. Receive it in two or more parts.' },
+  UNKNOWN_BARCODE: { kind: 'failed-precondition', message: 'No copy has this barcode in this organization.' },
+
+  // ---- Members.
+  ALREADY_MEMBER: { kind: 'failed-precondition', message: 'You are already a member of this library.' },
+  ALREADY_REGISTERED: { kind: 'failed-precondition', message: 'The library has already registered this email. Reload the page to see your membership.' },
+  DUPLICATE_AADHAAR: { kind: 'failed-precondition', message: 'Another member is already registered with this Aadhaar number.' },
+  DUPLICATE_PHONE: { kind: 'failed-precondition', message: 'Another member already uses this mobile number.' },
+  GUARDIAN_MINOR: { kind: 'failed-precondition', message: 'The guardian must be an adult member.' },
+  GUARDIAN_REQUIRED: { kind: 'failed-precondition', message: 'Members under 18 need a guardian. Register the parent or guardian first.' },
+  MEMBER_CLOSED: { kind: 'failed-precondition', message: 'This membership is closed and cannot change.' },
+  MEMBER_INACTIVE: { kind: 'failed-precondition', message: 'This membership is not active.' },
+  TOO_MANY_CHILDREN: { kind: 'failed-precondition', message: 'This account has as many children as it can hold. Ask at your branch to add more.' },
+  DEPOSIT_HELD: { kind: 'failed-precondition', message: 'Settle and refund the security deposit first.' },
+
+  // ---- Plans and subscriptions.
+  PLAN_ARCHIVED: { kind: 'failed-precondition', message: 'Archived plans cannot be edited.' },
+  PLAN_NOT_ELIGIBLE: { kind: 'failed-precondition', message: "This plan isn't available for this member." },
+  PENDING_EXISTS: { kind: 'failed-precondition', message: 'A subscription is already waiting for payment. Record or cancel it first.' },
+  RENEWAL_EXISTS: { kind: 'failed-precondition', message: 'This member has already renewed for the next term.' },
+  TOO_EARLY: { kind: 'failed-precondition', message: 'Renewal is not open yet for this term.' },
+  NO_ACTIVE_SUBSCRIPTION: { kind: 'failed-precondition', message: 'There is no active subscription. Renew to borrow again.' },
+  CANNOT_ACTIVATE: { kind: 'failed-precondition', message: "The payment can't be taken now." },
+  NOT_AN_UPGRADE: { kind: 'failed-precondition', message: 'That plan is not an upgrade for this member.' },
+  UPGRADE_NOT_POSSIBLE: { kind: 'failed-precondition', message: 'This membership cannot be upgraded now.' },
+  UPGRADE_STALE: { kind: 'failed-precondition', message: 'This upgrade price has lapsed. Take a fresh quote.' },
+  SUBSCRIPTION_ACTIVE: { kind: 'failed-precondition', message: 'The subscription is still active. Settlement starts after it ends.' },
+
+  // ---- Deposits, payments and refunds.
+  ADJUSTMENTS_PENDING: { kind: 'failed-precondition', message: 'Approve or reject the pending deposit adjustments first.' },
+  DEPOSIT_CLOSED: { kind: 'failed-precondition', message: 'The deposit has been settled and the account is closed.' },
+  DEPOSIT_INSUFFICIENT: { kind: 'failed-precondition', message: 'The deposit balance is not enough for this.' },
+  DEPOSIT_SETTLING: { kind: 'failed-precondition', message: 'The deposit is being settled. Finish the settlement first.' },
+  NO_DEPOSIT: { kind: 'failed-precondition', message: 'This member has no deposit account.' },
+  NOT_SETTLING: { kind: 'failed-precondition', message: 'Start the settlement first.' },
+  LOANS_OUTSTANDING: { kind: 'failed-precondition', message: 'All borrowed books must be returned first.' },
+  FULLY_REFUNDED: { kind: 'failed-precondition', message: 'This payment has already been refunded in full.' },
+  NOT_REFUNDABLE: { kind: 'failed-precondition', message: 'Only a payment received from a member can be refunded.' },
+  REFUND_UNCONFIRMED: { kind: 'failed-precondition', message: "Razorpay hasn't confirmed this refund yet. Check its status in a few minutes, and don't refund it again." },
+  GATEWAY_DISABLED: { kind: 'failed-precondition', message: 'Online payments are switched off for this branch.' },
+  GATEWAY_ERROR: { kind: 'failed-precondition', message: "Razorpay couldn't complete this. Please try again." },
+  GATEWAY_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Online payments are not set up for this branch.' },
+
+  // ---- Lending and reservations.
+  ALREADY_RESERVED: { kind: 'failed-precondition', message: 'This member already has a reservation for this title.' },
+  COPY_NOT_AVAILABLE: { kind: 'failed-precondition', message: 'This copy is not available.' },
+  HOLD_NOT_READY: { kind: 'failed-precondition', message: 'A reserved book is no longer waiting at this branch.' },
+  LIMIT_REACHED: { kind: 'failed-precondition', message: 'The plan allows no more books at a time. Return a book first.' },
+  NOT_ACTIVE: { kind: 'failed-precondition', message: 'This loan is no longer active.' },
+  /** D11: members borrow and reserve at their home branch only. */
+  NOT_HOME_BRANCH: { kind: 'failed-precondition', message: 'Members borrow and reserve at their home branch only.' },
+  NOT_ON_LOAN: { kind: 'failed-precondition', message: 'This copy is not on loan.' },
+  OTHER_MEMBER: { kind: 'failed-precondition', message: 'This copy is on loan to another member.' },
+  RESERVATION_LIMIT: { kind: 'failed-precondition', message: 'The plan allows no more reservations at a time.' },
+  RESERVED_FOR_OTHER: { kind: 'failed-precondition', message: 'This copy is being held for another member.' },
+  WRONG_BRANCH: { kind: 'failed-precondition', message: "This copy belongs on another branch's shelf." },
+
+  // ---- Transfers between branches.
+  ALREADY_RECEIVED: { kind: 'failed-precondition', message: 'This copy was already received.' },
+  NOT_IN_TRANSFER: { kind: 'failed-precondition', message: 'This copy is not part of this transfer.' },
+  TRANSFER_STATE: { kind: 'failed-precondition', message: "This transfer can't do that in its current state." },
+
+  // ---- Home delivery.
+  ALREADY_BOOKED: { kind: 'failed-precondition', message: 'The courier is already booked for this delivery.' },
+  CANNOT_CANCEL: { kind: 'failed-precondition', message: 'This delivery can no longer be cancelled.' },
+  COURIER_ERROR: { kind: 'failed-precondition', message: "The courier couldn't take this booking. Please try again." },
+  COURIER_OFF: { kind: 'failed-precondition', message: 'This courier is not set up for this branch.' },
+  COURIER_ONE_WAY: { kind: 'failed-precondition', message: 'This courier carries one way only.' },
+  DELIVERY_OFF: { kind: 'failed-precondition', message: 'Home delivery is not offered at this branch.' },
+  DELIVERY_OPEN: { kind: 'failed-precondition', message: 'This member already has a home delivery booked.' },
+  METHOD_OFF: { kind: 'failed-precondition', message: 'This delivery method is switched off in Settings → Delivery.' },
+  NO_BRANCH_LOCATION: { kind: 'failed-precondition', message: 'Set the branch’s map location in Settings → Delivery first.' },
+  NO_FEE_DUE: { kind: 'failed-precondition', message: 'No delivery fee is due on this delivery.' },
+  NO_MEMBER_LOCATION: { kind: 'failed-precondition', message: 'Add the member’s map location to the delivery address first.' },
+  NOT_COURIER: { kind: 'failed-precondition', message: 'Only a dispatched courier delivery can be booked.' },
+  NOT_DELIVERED: { kind: 'failed-precondition', message: 'The fee is taken only for a visit that happened.' },
+  NOT_OUT: { kind: 'failed-precondition', message: 'This delivery is not out for delivery.' },
+  NOT_REQUESTED: { kind: 'failed-precondition', message: 'This delivery has already been dispatched or closed.' },
+  NOT_RETURNING: { kind: 'failed-precondition', message: 'There is nothing to receive for this delivery.' },
+  NOT_SERVICEABLE: { kind: 'failed-precondition', message: 'The branch does not deliver to this PIN code yet.' },
+  PLAN_NO_DELIVERY: { kind: 'failed-precondition', message: 'This plan does not include home delivery.' },
+  RIDER_NOT_AT_BRANCH: { kind: 'failed-precondition', message: 'Choose someone who works at this branch.' },
+
+  // ---- Staff HR: employees, attendance, leave, documents, letters, payroll.
+  ALREADY_LINKED: { kind: 'failed-precondition', message: 'This employee is already linked to a Stories account.' },
+  BANK_ON_FILE: { kind: 'failed-precondition', message: 'Your salary account is already recorded. Ask HR to change it.' },
+  CHECKLIST_OPEN: { kind: 'failed-precondition', message: 'Finish the checklist first.' },
+  DUPLICATE_EMPLOYEE: { kind: 'failed-precondition', message: 'Someone else already uses this email or account.' },
+  EMPLOYEE_ID_TAKEN: { kind: 'failed-precondition', message: 'This employee ID already belongs to someone else in this organization.' },
+  INVALID_STATE: { kind: 'failed-precondition', message: 'This checklist is closed.' },
+  NOT_STARTED: { kind: 'failed-precondition', message: 'Start onboarding first.' },
+  NOT_WORKING: { kind: 'failed-precondition', message: 'This person is not currently employed here.' },
+  OFFBOARDED: { kind: 'failed-precondition', message: 'Offboarded records are kept as they were. Rehire the person to change them.' },
+  NO_EMPLOYEE_RECORD: { kind: 'failed-precondition', message: "You don't have an employee record in this organization. Ask HR to add you." },
+  ALREADY_IN: { kind: 'failed-precondition', message: 'Already checked in today.' },
+  ALREADY_OUT: { kind: 'failed-precondition', message: 'Already checked out today.' },
+  NOT_IN: { kind: 'failed-precondition', message: 'Check in first.' },
+  ALREADY_REQUESTED: { kind: 'failed-precondition', message: 'A correction for this day is already waiting for approval.' },
+  CORRECTIONS_PENDING: { kind: 'failed-precondition', message: 'Decide the corrections waiting for approval first.' },
+  LEAVE_PENDING: { kind: 'failed-precondition', message: 'Decide the leave requests waiting for approval first.' },
+  FINALIZE_INTERRUPTED: { kind: 'failed-precondition', message: 'Someone else finalized this month meanwhile. Check it before trying again.' },
+  MONTH_FINALIZED: { kind: 'failed-precondition', message: 'Attendance for this month is finalized. Ask HR to reopen it.' },
+  MONTH_FINALIZING: { kind: 'failed-precondition', message: 'This month is being finalized. Try again in a few minutes.' },
+  NOT_FINALIZED: { kind: 'failed-precondition', message: 'This month is not finalized.' },
+  INSUFFICIENT_BALANCE: { kind: 'failed-precondition', message: 'Not enough leave is left for this.' },
+  OVERLAPS: { kind: 'failed-precondition', message: 'Leave already covers some of these dates.' },
+  LETTER_CHANGED: { kind: 'failed-precondition', message: 'Something this letter depends on changed while it was being prepared. Please try again.' },
+  NOT_OFFERABLE: { kind: 'failed-precondition', message: 'Offer letters can only be released to employees who are in draft, onboarding or active.' },
+  NOT_RELEASED: { kind: 'failed-precondition', message: 'Only a released letter can be withdrawn.' },
+  TEMPLATE_ARCHIVED: { kind: 'failed-precondition', message: 'Archived templates cannot be changed.' },
+  TEMPLATE_PUBLISHED: { kind: 'failed-precondition', message: 'The letter type and branch of a published template are fixed. Make a new template instead.' },
+  ATTENDANCE_NOT_FINALIZED: { kind: 'failed-precondition', message: 'Finalize attendance for the month first.' },
+  ATTENDANCE_STALE: { kind: 'failed-precondition', message: 'Attendance changed after it was finalized. Finalize it again first.' },
+  PAYROLL_LOCKED: { kind: 'failed-precondition', message: 'Payroll for this month is approved or waiting for approval, so attendance can no longer change.' },
+  PREPARE_INTERRUPTED: { kind: 'failed-precondition', message: 'Payroll was prepared again meanwhile. Check it before trying again.' },
+  RUN_LOCKED: { kind: 'failed-precondition', message: 'Payroll for this month can no longer change.' },
+  RUN_PREPARING: { kind: 'failed-precondition', message: 'Payroll is being prepared. Try again in a few minutes.' },
+  RUN_PROBLEMS: { kind: 'failed-precondition', message: 'Fix the problems listed and prepare the run again.' },
+  RUN_STALE: { kind: 'failed-precondition', message: 'Something changed since this run was prepared. Prepare it again first.' },
+  NOT_SUBMITTED: { kind: 'failed-precondition', message: 'This run is not waiting for approval.' },
+
+  // ---- The website and WhatsApp.
+  NOTHING_TO_REVIEW: { kind: 'failed-precondition', message: 'There are no changes to review.' },
+  NOT_PUBLISHED: { kind: 'failed-precondition', message: 'This has never been published.' },
+  SLUG_TAKEN: { kind: 'failed-precondition', message: 'Another item already uses this address. Choose another.' },
+  WHATSAPP_DISABLED: { kind: 'failed-precondition', message: 'WhatsApp messages are switched off for this branch.' },
+  WHATSAPP_ERROR: { kind: 'failed-precondition', message: "WhatsApp couldn't send this. Please try again." },
+  WHATSAPP_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'WhatsApp is not set up for this branch.' },
+} as const satisfies Record<string, { kind: FunctionsErrorCode; message: string }>;
+
+export type Reason = keyof typeof REASONS;
+/** The callable error codes reasons travel as. */
+export type ErrorKind = (typeof REASONS)[Reason]['kind'];
+/** The reasons of a refusal for a business rule (`errors.conflict`). */
+export type RuleReason = { [R in Reason]: (typeof REASONS)[R]['kind'] extends 'failed-precondition' ? R : never }[Reason];
+
+/** Whether `value` is one of the reasons in the list. */
+export const isReason = (value: unknown): value is Reason => typeof value === 'string' && Object.hasOwn(REASONS, value);
+
+/** What a refusal carries besides its message: the reason, and for INVALID_INPUT the problem with each field. */
+export interface ErrorDetails {
+  reason: Reason;
+  issues?: FieldIssue[];
+}
+
+/**
+ * A refusal with a message safe to show to users: the reason from the list (which also gives its callable code), and
+ * a message, by default the reason's own. Never put internal details here.
  */
 export class AppError extends HttpsError {
-  constructor(code: FunctionsErrorCode, reason: string, message: string) {
-    super(code, message, { reason });
+  declare readonly details: ErrorDetails;
+  readonly reason: Reason;
+  constructor(reason: Reason, message: string = REASONS[reason].message, issues?: FieldIssue[]) {
+    // `issues` only when there are some: tests and older web builds compare details as `{ reason }`.
+    super(REASONS[reason].kind, message, issues?.length ? { reason, issues } : { reason });
+    this.reason = reason;
   }
 }
 
+/** The one problem of a refusal about the field at `path` ("" for the input as a whole); none without a path. */
+const issueAt = (path: string | undefined, message: string): FieldIssue[] | undefined =>
+  path === undefined ? undefined : [{ path, label: fieldLabel(path ? path.split('.') : []), message }];
+
 export const errors = {
-  unauthenticated: () => new AppError('unauthenticated', 'UNAUTHENTICATED', 'Please sign in to continue.'),
-  inactiveUser: () =>
-    new AppError('permission-denied', 'USER_INACTIVE', 'Your account is not active. Please contact Stories support.'),
-  forbidden: (message = "You don't have permission to perform this action.") =>
-    new AppError('permission-denied', 'FORBIDDEN', message),
-  invalid: (message: string) => new AppError('invalid-argument', 'INVALID_INPUT', message),
-  notFound: (what: string) => new AppError('not-found', 'NOT_FOUND', `${what} was not found.`),
-  conflict: (reason: string, message: string) => new AppError('failed-precondition', reason, message),
+  unauthenticated: () => new AppError('UNAUTHENTICATED'),
+  inactiveUser: () => new AppError('USER_INACTIVE'),
+  forbidden: (message?: string) => new AppError('FORBIDDEN', message),
+  /**
+   * An input the handler refuses after it parsed (a rule across fields, a lookup). With `path` (e.g. "address.postalCode")
+   * the problem is shown at that field too.
+   */
+  invalid: (message: string, path?: string) => new AppError('INVALID_INPUT', message, issueAt(path, message)),
+  /** An input that failed its schema: every field's problem (core/issues.ts), summed up in the message. */
+  invalidFields: (issues: FieldIssue[]) => new AppError('INVALID_INPUT', issuesSummary(issues), issues),
+  notFound: (what: string) => new AppError('NOT_FOUND', `${what} was not found.`),
+  /**
+   * A business rule refuses; the message, when given, says what is wrong here and what to do. With `path`, the rule is
+   * about that field (a mobile number another member uses, a branch code taken) and the form shows it there too.
+   */
+  conflict: (reason: RuleReason, message?: string, path?: string) => new AppError(reason, message, issueAt(path, message ?? REASONS[reason].message)),
   /** An hourly limit is used up (core/limits.ts). */
-  rateLimited: () => new AppError('resource-exhausted', 'RATE_LIMITED', 'Too many tries. Please wait a while and try again.'),
+  rateLimited: () => new AppError('RATE_LIMITED'),
   /** An action whose handler decided nothing about who may call it (core/rbac.ts `Actor.decided`): a bug in it, never the caller's doing. */
-  noAccessCheck: () => new AppError('internal', 'NO_ACCESS_CHECK', 'Something went wrong on our side. Please try again.'),
+  noAccessCheck: () => new AppError('NO_ACCESS_CHECK'),
+  busy: () => new AppError('BUSY'),
+  afterPending: () => new AppError('AFTER_PENDING'),
+  requestIdReused: (message?: string) => new AppError('REQUEST_ID_REUSED', message),
+  unknownAction: () => new AppError('UNKNOWN_ACTION'),
+  internal: () => new AppError('INTERNAL'),
 };

@@ -142,6 +142,8 @@ h2 { font-size: 22px; line-height: 1.25; }
 .field-error, .form-error { color: var(--danger); font-size: 14px; font-weight: 400; margin: 0; }
 .form-notice { color: var(--success); font-size: 14px; margin: 0; }
 .form-error:empty, .form-notice:empty { display: none; }
+/* An editor's fields that show the server's problems (shared/formIssues.tsx): a scope, not a box of its own. */
+.issues-scope { display: contents; }
 .divider { display: flex; align-items: center; gap: 12px; color: var(--on-surface-muted); font-size: 14px; }
 .divider::before, .divider::after { content: ''; flex: 1; border-top: 1px solid var(--outline); }
 

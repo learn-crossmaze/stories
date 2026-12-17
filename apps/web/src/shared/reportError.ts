@@ -1,11 +1,19 @@
+import { matchRoutes, type RouteObject } from 'react-router';
+
+import { readBuild } from './buildInfo';
+
 // Client error reporting. Every unexpected failure the app sees goes through
 // reportError(): the route error screen, failed reads (useAsync), failed
 // actions that aren't a server's user-facing answer (useSubmit, useAction),
 // and uncaught errors and promise rejections.
 //
-// For now a report is logged to the console as one structured object and kept
-// in a small in-memory buffer (recentErrors()). To send reports somewhere,
-// change `sink` below (e.g. to a callable or Sentry's captureException).
+// A report is logged to the console as one structured object and kept in a
+// small in-memory buffer (recentErrors()). In production builds the staff
+// console and the member app also send it to the server (`sendErrorsToServer`,
+// called at startup): POST /api/client-error, which logs it to Cloud Error
+// Reporting (functions/src/platform/clientErrors.ts). What leaves the browser is
+// masked: no addresses with their query, emails, ids or long numbers, the
+// route's pattern rather than its address, and the stack's first lines only.
 
 export interface ErrorReport {
   at: string;
@@ -53,6 +61,8 @@ function describe(error: unknown): Pick<ErrorReport, 'name' | 'message' | 'code'
 }
 
 let last: { key: string; at: number } | null = null;
+/** Sends a report to the server, once `sendErrorsToServer` was called. */
+let server: ((report: ErrorReport) => void) | null = null;
 
 /** Records an unexpected failure. Never throws. */
 export function reportError(error: unknown, source: string, context?: Record<string, unknown>): ErrorReport | null {
@@ -72,6 +82,7 @@ export function reportError(error: unknown, source: string, context?: Record<str
     buffer.push(report);
     if (buffer.length > LIMIT) buffer.shift();
     sink(report, error);
+    server?.(report);
     return report;
   } catch {
     return null;
@@ -89,4 +100,99 @@ export function installGlobalErrorReporting(target: Window = window) {
     reportError(e.error ?? e.message, 'window', e.filename ? { file: e.filename, line: e.lineno, column: e.colno } : undefined);
   });
   target.addEventListener('unhandledrejection', (e) => reportError(e.reason, 'promise'));
+}
+
+// ------------------------------------------------------------------ to the server
+
+/** What the server is sent (functions/src/platform/clientErrors.ts checks and masks it again). */
+export interface ClientErrorBody {
+  app: 'staff' | 'member';
+  message: string;
+  stack: string;
+  route: string;
+  build: string;
+  where: string;
+}
+
+/** The endpoint, on the same site as each app (a Hosting rewrite to the sitePublic function). */
+export const CLIENT_ERROR_URL = '/api/client-error';
+/** Reports one page load sends at most: an error in a loop must not flood the server, or use the visitor's limit. */
+export const MAX_SENT_PER_PAGE = 5;
+const STACK_LINES = 10;
+
+/**
+ * Text with what could identify a person or open something taken out, before it leaves the browser: the query and
+ * fragment of any address, email addresses, ids and tokens (long runs of letters and digits), long numbers (phones,
+ * Aadhaar). A stack's line and column numbers (after a colon) stay. The server masks the same again.
+ */
+export function maskText(text: string): string {
+  return text
+    .replace(/(https?:\/\/[^\s?#()'"]+)[?#][^\s()'":]*/g, '$1')
+    .replace(/[^\s@()<>'"]+@[^\s@()<>'"]+\.[A-Za-z]{2,}/g, '<email>')
+    .replace(/[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}/g, '<token>')
+    .replace(/[A-Za-z0-9_-]{20,}/g, (m) => (/\d/.test(m) && /[A-Za-z]/.test(m) ? '<id>' : m))
+    .replace(/(?<![\w:.])\+?\d[\d -]{4,}\d(?!\w)/g, (m) => (m.replace(/\D/g, '').length >= 6 ? '<number>' : m));
+}
+
+/**
+ * The route a path is on, as its pattern ("/members/:memberId"): the app's own routes say which segments are ids.
+ * A path they don't match keeps only segments that look like words.
+ */
+export function routePattern(routes: RouteObject[], pathname: string, basename = ''): string {
+  const matches = matchRoutes(routes, pathname, basename || undefined);
+  if (matches?.length) {
+    const pattern = matches.reduce((at, m) => {
+      const path = m.route.path;
+      if (!path) return at;
+      return path.startsWith('/') ? path : `${at.replace(/\/$/, '')}/${path}`;
+    }, '');
+    return `${basename}${pattern || '/'}`;
+  }
+  const words = pathname
+    .split(/[?#]/)[0]
+    .split('/')
+    .filter(Boolean)
+    .map((s) => (/^[a-z][a-z-]*$/i.test(s) && s.length < 30 ? s : ':id'));
+  return `/${words.join('/')}`;
+}
+
+/** The body sent for a report. */
+export function clientErrorBody(report: ErrorReport, app: ClientErrorBody['app'], route: string, build: string): ClientErrorBody {
+  const message = maskText(`${report.name}: ${report.message}`).slice(0, 500);
+  const stack = maskText(report.stack ?? '')
+    .split('\n')
+    .slice(0, STACK_LINES)
+    .join('\n')
+    .slice(0, 4000);
+  return { app, message, stack, route, build, where: report.source.slice(0, 60) };
+}
+
+/** Posts a body; sendBeacon outlives a page that is closing (its text/plain needs no preflight), else fetch. */
+function post(body: string) {
+  if (typeof navigator !== 'undefined' && navigator.sendBeacon?.(CLIENT_ERROR_URL, body)) return;
+  void fetch(CLIENT_ERROR_URL, { method: 'POST', body, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => undefined);
+}
+
+/**
+ * From now on, reports also go to the server: each different failure once, at most MAX_SENT_PER_PAGE per page load,
+ * and none while the device is offline (the failure is likely the connection). `routes` (and `basename`) give the
+ * route patterns; `send` is for tests.
+ */
+export function sendErrorsToServer({ app, routes, basename = '', send = post }: { app: ClientErrorBody['app']; routes: RouteObject[]; basename?: string; send?: (body: string) => void }) {
+  const sent = new Set<string>();
+  server = (report) => {
+    if (sent.size >= MAX_SENT_PER_PAGE) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const route = routePattern(routes, typeof location === 'undefined' ? '/' : location.pathname, basename);
+    const body = clientErrorBody(report, app, route, readBuild().id);
+    const key = `${body.where}|${body.message}|${body.stack.split('\n')[1] ?? ''}`;
+    if (sent.has(key)) return;
+    sent.add(key);
+    send(JSON.stringify(body));
+  };
+}
+
+/** Stops sending (tests). */
+export function stopSendingErrors() {
+  server = null;
 }

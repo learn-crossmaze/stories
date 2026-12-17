@@ -331,11 +331,11 @@ export const apply = command(
     ensureWorking(employee);
     const type = await loadType(tx, input.orgId, input.typeId);
     if (type.status !== 'ACTIVE') throw errors.conflict('ARCHIVED', `${type.name} is no longer offered.`);
-    if (input.halfDay !== 'NONE' && !type.allowHalfDay) throw errors.invalid(`${type.name} can't be taken for half a day.`);
+    if (input.halfDay !== 'NONE' && !type.allowHalfDay) throw errors.invalid(`${type.name} can't be taken for half a day.`, 'halfDay');
     const joined = (employee.get('joiningDate') as string | null) ?? null;
-    if (joined && input.from < joined) throw errors.invalid('Leave cannot start before the joining date.');
+    if (joined && input.from < joined) throw errors.invalid('Leave cannot start before the joining date.', 'from');
     const span = (Date.parse(input.to) - Date.parse(input.from)) / 86_400_000 + 1;
-    if (span > MAX_SPAN) throw errors.invalid(`Apply for at most ${MAX_SPAN} days at a time.`);
+    if (span > MAX_SPAN) throw errors.invalid(`Apply for at most ${MAX_SPAN} days at a time.`, 'to');
     const y = input.from.slice(0, 4);
 
     const [branch, holidays, balance, mine] = await Promise.all([

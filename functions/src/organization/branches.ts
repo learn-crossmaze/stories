@@ -41,7 +41,7 @@ export const create = command(
     const org = await activeOrg(tx, input.orgId);
     const codeRef = db.doc(`orgs/${input.orgId}/branchCodes/${input.code}`);
     if ((await tx.get(codeRef)).exists) {
-      throw errors.conflict('BRANCH_CODE_TAKEN', `Branch code ${input.code} is already used in this organization.`);
+      throw errors.conflict('BRANCH_CODE_TAKEN', `Branch code ${input.code} is already used in this organization.`, 'code');
     }
     const ref = db.collection(`orgs/${input.orgId}/branches`).doc();
     const { orgId, ...fields } = input;

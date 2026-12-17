@@ -103,9 +103,26 @@ actions are rejected (`not-found`, "Unknown action.").
 
 ## Errors
 
-Domain failures throw `AppError(code, reason, message)`: `message` is written for end users, `reason` is a stable
-machine code (`FORBIDDEN`, `INVALID_INPUT`, `NOT_FOUND`, `BRANCH_CODE_TAKEN`, `USER_NOT_FOUND`,
-`EMAIL_NOT_VERIFIED`, `ALREADY_BOOTSTRAPPED`, …). A status change its record's state machine doesn't declare
+Domain failures throw `AppError(reason, message?)` (`functions/src/core/errors.ts`), mostly through the `errors`
+helpers. Every reason is in one closed list there, `REASONS`: each with its kind (the HTTPS error code it is sent
+with: `failed-precondition` for a business rule, `invalid-argument`, `not-found`, …) and a default message in plain
+words. The type system holds every thrown reason to that list (`errors.conflict` takes only the business-rule ones), and
+a unit test fails if a listed reason is no longer thrown anywhere. The answer carries `details: { reason }`;
+`message` is written for end users, `reason` is the stable code to branch on (`FORBIDDEN`, `INVALID_INPUT`,
+`NOT_FOUND`, `BRANCH_CODE_TAKEN`, `USER_NOT_FOUND`, `EMAIL_NOT_VERIFIED`, `ALREADY_BOOTSTRAPPED`, …). A new reason
+goes into `REASONS`, then `npm run gen:errors` writes the web's copy, `apps/web/src/generated/errors.ts` (as the RBAC
+table is generated; `npm run errors:check` in CI fails while it is out of date). The web's `ApiError.reason` is one of
+those reasons, or the app's own (`NETWORK`, `SERVER_OUTDATED`, `UNKNOWN`) for a failure no server reason explains.
+
+Input that does not match an action's schema returns `invalid-argument`/`INVALID_INPUT` with **every** problem, not
+only the first: `details.issues` lists them, one per field, as `{ path, label, message }`, e.g.
+`{ path: "address.postalCode", label: "PIN code", message: "Enter a valid PIN code." }` (`core/issues.ts` maps zod's
+issues: `path` is the input path, dots between parts and list positions from 0; `label` the field's name for people,
+list items counted from 1, "Option 2 price"; `message` a plain sentence). The message sums them up ("Please correct 3
+fields. Name: …"). A handler's own check of one field says which (`errors.invalid(message, 'phone')`,
+`errors.conflict('DUPLICATE_PHONE', message, 'phone')`), so the same `issues` carry it. The web shows each at its
+field (`apps/web/src/shared/formIssues.tsx`: a form gives its fields a `name` that is their input path) and says the
+rest above the buttons. A status change its record's state machine doesn't declare
 (docs/STATE_MACHINES.md) returns `failed-precondition`/`INVALID_TRANSITION` with a plain message (e.g. "Copy C-0042
 is retired and can't become available."); most commands check the status first and give a reason of their own
 (`NOT_PENDING`, `TRANSFER_STATE`…), so this is the reason when nothing else caught it (e.g. `members-setStatus` to
@@ -114,7 +131,7 @@ overload returns `aborted`/`BUSY` (retryable). An hourly limit used up returns `
 while and try again." (not retried by the web; see Limits). The web shows that message only when the error carries
 the server's reason: the same code without one is the platform shedding load (a 429, "resource-exhausted"), shown as
 the generic message. Unexpected errors are logged server-side and returned
-as a generic "Something went wrong" — internals never reach the client. An action whose handler checked nothing returns the same generic message with the reason
+as a generic "Something went wrong" (`INTERNAL`) — internals never reach the client. An action whose handler checked nothing returns the same generic message with the reason
 `NO_ACCESS_CHECK` (a bug in that action; its log line says `refused, the handler made no permission or ownership
 check`, with `security: true`).
 

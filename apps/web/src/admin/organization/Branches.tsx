@@ -7,7 +7,7 @@ import type { Branch, Weekday } from '../../data/org';
 import { PhoneLink } from '../../shared/PhoneLink';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
-import { ConfirmWithReason, Dialog, DialogActions, FormError, TextField, useSubmit } from '../components/Dialog';
+import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, IssueAt, TextField, useSubmit } from '../components/Dialog';
 import { lt } from '../../strings/library';
 import { BranchNumberingDialog, HeadOfficeNumberingDialog } from './NumberingDialogs';
 import { PaymentGatewayDialog } from '../members/OnlinePayments';
@@ -58,7 +58,7 @@ function BranchDialog({ orgId, branch, onClose, onSaved }: { orgId: string; bran
   const set = (k: keyof typeof f) => (v: string) => setF((s) => ({ ...s, [k]: v }));
   const err = (k: string) => (touched ? errors[k] : undefined);
 
-  const { busy, error, submit } = useSubmit(async () => {
+  const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
     if (Object.keys(errors).length || hoursInvalid) return;
     const body = {
@@ -76,16 +76,16 @@ function BranchDialog({ orgId, branch, onClose, onSaved }: { orgId: string; bran
 
   return (
     <Dialog title={branch ? t.branchEdit : t.branchNew} onClose={onClose} busy={busy}>
-      <form onSubmit={submit} noValidate className="form-grid">
-        <TextField label={t.branchCode} value={f.code} onChange={set('code')} hint={branch ? undefined : t.branchCodeHint} error={err('code')} disabled={!!branch} />
-        <TextField label={t.branchName} value={f.name} onChange={set('name')} error={err('name')} />
-        <TextField label={t.addressLine1} value={f.line1} onChange={set('line1')} error={err('line1')} autoComplete="address-line1" />
-        <TextField label={t.addressLine2} value={f.line2} onChange={set('line2')} autoComplete="address-line2" />
-        <TextField label={t.city} value={f.city} onChange={set('city')} error={err('city')} />
-        <TextField label={t.state} value={f.state} onChange={set('state')} error={err('state')} />
-        <TextField label={t.postalCode} value={f.postalCode} onChange={set('postalCode')} error={err('postalCode')} />
-        <TextField label={t.phone} type="tel" value={f.phone} onChange={set('phone')} error={err('phone')} />
-        <TextField label={t.contactEmail} type="email" value={f.email} onChange={set('email')} error={err('email')} />
+      <Form onSubmit={submit} issues={issues} className="form-grid">
+        <TextField name="code" label={t.branchCode} value={f.code} onChange={set('code')} hint={branch ? undefined : t.branchCodeHint} error={err('code')} disabled={!!branch} />
+        <TextField name="name" label={t.branchName} value={f.name} onChange={set('name')} error={err('name')} />
+        <TextField name="address.line1" label={t.addressLine1} value={f.line1} onChange={set('line1')} error={err('line1')} autoComplete="address-line1" />
+        <TextField name="address.line2" label={t.addressLine2} value={f.line2} onChange={set('line2')} autoComplete="address-line2" />
+        <TextField name="address.city" label={t.city} value={f.city} onChange={set('city')} error={err('city')} />
+        <TextField name="address.state" label={t.state} value={f.state} onChange={set('state')} error={err('state')} />
+        <TextField name="address.postalCode" label={t.postalCode} value={f.postalCode} onChange={set('postalCode')} error={err('postalCode')} />
+        <TextField name="contact.phone" label={t.phone} type="tel" value={f.phone} onChange={set('phone')} error={err('phone')} />
+        <TextField name="contact.email" label={t.contactEmail} type="email" value={f.email} onChange={set('email')} error={err('email')} />
         <fieldset className="hours span-2">
           <legend>{t.hoursTitle}</legend>
           {DAYS.map((d) => (
@@ -103,13 +103,13 @@ function BranchDialog({ orgId, branch, onClose, onSaved }: { orgId: string; bran
               )}
             </div>
           ))}
-          {touched && hoursInvalid && <span className="field-error">Opening time must be before closing time.</span>}
+          {touched && hoursInvalid ? <span className="field-error">Opening time must be before closing time.</span> : <IssueAt name="operatingHours" />}
         </fieldset>
         <div className="span-2">
           <FormError error={error} />
           <DialogActions busy={busy} submitLabel={branch ? t.save : t.create} onCancel={onClose} />
         </div>
-      </form>
+      </Form>
     </Dialog>
   );
 }

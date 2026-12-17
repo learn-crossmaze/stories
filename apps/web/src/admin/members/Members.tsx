@@ -15,7 +15,7 @@ import { reportError } from '../../shared/reportError';
 import { paths } from '../../paths';
 import { t } from '../../strings';
 import { Badge, EmptyState, ErrorState, Icon, SkeletonRows, StatusBadge, TableWrap, type Tone } from '../../shared/ui';
-import { Dialog, DialogActions, FormError, TextField, useSubmit } from '../components/Dialog';
+import { Dialog, DialogActions, Form, FormError, IssueAt, TextField, useSubmit } from '../components/Dialog';
 import { NeedBranch } from '../components/kit';
 import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
@@ -81,7 +81,7 @@ export function MemberDialog({ orgId, branchId, member, onClose, onSaved }: { or
     guardian: minor && !guardian ? lt.guardianHint : undefined,
     aadhaar: aadhaarError(f.aadhaar) || undefined,
   };
-  const { busy, error, submit } = useSubmit(async () => {
+  const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
     if (Object.values(errors).some(Boolean)) return;
     const body = {
@@ -101,14 +101,14 @@ export function MemberDialog({ orgId, branchId, member, onClose, onSaved }: { or
   const err = (k: keyof typeof errors) => (touched ? errors[k] : undefined);
   return (
     <Dialog title={member ? t.edit : lt.registerMember} onClose={onClose} busy={busy}>
-      <form onSubmit={submit} noValidate className="form-grid">
+      <Form onSubmit={submit} issues={issues} className="form-grid">
         <div className="span-2">
-          <TextField label={lt.fullName} value={f.fullName} onChange={set('fullName')} error={err('fullName')} autoComplete="off" />
+          <TextField name="fullName" label={lt.fullName} value={f.fullName} onChange={set('fullName')} error={err('fullName')} autoComplete="off" />
         </div>
-        <TextField label={lt.dob} type="date" value={f.dob} onChange={set('dob')} error={err('dob')} />
-        <TextField label={lt.mobile} type="tel" value={f.phone} onChange={set('phone')} hint={minor ? undefined : lt.mobileHint} error={err('phone')} />
+        <TextField name="dob" label={lt.dob} type="date" value={f.dob} onChange={set('dob')} error={err('dob')} />
+        <TextField name="phone" label={lt.mobile} type="tel" value={f.phone} onChange={set('phone')} hint={minor ? undefined : lt.mobileHint} error={err('phone')} />
         <div className="span-2">
-          <TextField label={lt.email} type="email" value={f.email} onChange={set('email')} />
+          <TextField name="email" label={lt.email} type="email" value={f.email} onChange={set('email')} />
         </div>
         <div className="span-2">
           {member && (
@@ -116,7 +116,7 @@ export function MemberDialog({ orgId, branchId, member, onClose, onSaved }: { or
               <input type="checkbox" checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} /> {lt.whatsappUpdates}
             </label>
           )}
-          <TextField label={lt.aadhaar} value={f.aadhaar} onChange={set('aadhaar')} autoComplete="off" hint={aadhaarHint(member?.aadhaarLast4)} error={f.aadhaar ? errors.aadhaar : err('aadhaar')} />
+          <TextField name="aadhaar" label={lt.aadhaar} value={f.aadhaar} onChange={set('aadhaar')} autoComplete="off" hint={aadhaarHint(member?.aadhaarLast4)} error={f.aadhaar ? errors.aadhaar : err('aadhaar')} />
         </div>
         {minor && (
           <div className="span-2 guardian-box">
@@ -130,15 +130,15 @@ export function MemberDialog({ orgId, branchId, member, onClose, onSaved }: { or
             ) : (
               <MemberPicker orgId={orgId} branchId={branchId} adultsOnly label={lt.guardian} onPick={(m) => setGuardian({ id: m.id, name: m.fullName })} />
             )}
-            {touched && errors.guardian && <span className="field-error">{errors.guardian}</span>}
-            <TextField label={lt.relationship} value={f.relationship} onChange={set('relationship')} hint="e.g. Mother, Father, Guardian" />
+            {touched && errors.guardian ? <span className="field-error">{errors.guardian}</span> : <IssueAt name="guardianMemberId" />}
+            <TextField name="guardianRelationship" label={lt.relationship} value={f.relationship} onChange={set('relationship')} hint="e.g. Mother, Father, Guardian" />
           </div>
         )}
         <div className="span-2">
           <FormError error={error} />
           <DialogActions busy={busy} submitLabel={member ? t.save : lt.registerMember} onCancel={onClose} />
         </div>
-      </form>
+      </Form>
     </Dialog>
   );
 }

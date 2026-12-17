@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
+// Messages are shown under the field they are about (core/issues.ts); without one, the plain default says how long.
 export const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be a valid id');
-export const name = z.string().trim().min(2, 'is too short').max(80, 'is too long');
-export const reason = z.string().trim().min(3, 'please give a reason').max(500);
+export const name = z.string().trim().min(2).max(80);
+export const reason = z.string().trim().min(3, 'Please give a reason.').max(500);
 
 export const address = z.strictObject({
   line1: z.string().trim().min(3).max(120),

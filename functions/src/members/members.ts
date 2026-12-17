@@ -58,17 +58,17 @@ async function checkPerson(
   const age = ageOn(input.dob, new Date());
   const minor = age < ADULT_AGE;
   const phone = input.phone ? normalizePhone(input.phone) : null;
-  if (input.phone && !phone) throw errors.invalid('Enter a valid mobile number, e.g. 98765 43210.');
-  if (!minor && !phone) throw errors.invalid('Adult members need a mobile number.');
+  if (input.phone && !phone) throw errors.invalid('Enter a valid mobile number, e.g. 98765 43210.', 'phone');
+  if (!minor && !phone) throw errors.invalid('Adult members need a mobile number.', 'phone');
 
   let guardian: Member['guardian'] = null;
   if (minor) {
     if (!input.guardianMemberId) {
-      throw errors.conflict('GUARDIAN_REQUIRED', 'Members under 18 need a guardian. Register the parent or guardian first.');
+      throw errors.conflict('GUARDIAN_REQUIRED', 'Members under 18 need a guardian. Register the parent or guardian first.', 'guardianMemberId');
     }
     const g = await tx.get(memberRef(orgId, input.guardianMemberId));
     if (!g.exists || g.get('status') !== 'ACTIVE') throw errors.notFound('Guardian member');
-    if (g.get('isMinor')) throw errors.conflict('GUARDIAN_MINOR', 'The guardian must be an adult member.');
+    if (g.get('isMinor')) throw errors.conflict('GUARDIAN_MINOR', 'The guardian must be an adult member.', 'guardianMemberId');
     guardian = { memberId: g.id, name: g.get('fullName'), relationship: input.guardianRelationship || 'Guardian' };
   }
 
@@ -76,7 +76,7 @@ async function checkPerson(
   if (phoneRef) {
     const owner = await tx.get(phoneRef);
     if (owner.exists && owner.get('memberId') !== selfId) {
-      throw errors.conflict('DUPLICATE_PHONE', 'Another member already uses this mobile number.');
+      throw errors.conflict('DUPLICATE_PHONE', 'Another member already uses this mobile number.', 'phone');
     }
   }
   return { age, minor, phone, phoneRef, guardian };
@@ -102,7 +102,7 @@ async function planAadhaar(tx: Transaction, orgId: string, memberId: string, num
   const legacyRef = aadhaarIndexRef(orgId, legacyAadhaarKey(orgId, number));
   const [keyed, legacy, old] = await Promise.all([tx.get(keyedRef), tx.get(legacyRef), isNew ? Promise.resolve(null) : tx.get(aadhaarRef(orgId, memberId))]);
   if ([keyed, legacy].some((owner) => owner.exists && owner.get('memberId') !== memberId)) {
-    throw errors.conflict('DUPLICATE_AADHAAR', 'Another member is already registered with this Aadhaar number.');
+    throw errors.conflict('DUPLICATE_AADHAAR', 'Another member is already registered with this Aadhaar number.', 'aadhaar');
   }
   const previous = old?.exists ? (old.get('number') as string) : null;
   return (actorUid: string) => {

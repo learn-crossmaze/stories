@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { type AfterContext, pendingStep, registerAfterStep, stepDone } from './afterSteps.js';
 import { AppError, errors } from './errors.js';
 import { db, ENFORCE_APP_CHECK, REGION } from './firebase.js';
+import { fieldIssues, plainErrors } from './issues.js';
 import { type Limit, type RouteLimit, routeLimits, take } from './limits.js';
 import { Actor, type UserProfile } from './rbac.js';
 import { RetryLater } from './retry.js';
@@ -182,13 +183,13 @@ function orgIdOf(input: unknown): string | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
+/**
+ * The validated input, or INVALID_INPUT naming every field that is wrong and what is wrong with it, in plain words
+ * (core/issues.ts), so a form can show each problem at its field.
+ */
 function parse<S extends z.ZodType>(schema: S, data: unknown): z.infer<S> {
-  const result = schema.safeParse(data);
-  if (!result.success) {
-    const issue = result.error.issues[0];
-    const field = issue?.path.join('.') || 'input';
-    throw errors.invalid(`Please check ${field}: ${issue?.message ?? 'invalid value'}.`);
-  }
+  const result = schema.safeParse(data, { error: plainErrors });
+  if (!result.success) throw errors.invalidFields(fieldIssues(result.error.issues));
   return result.data;
 }
 
@@ -230,15 +231,14 @@ const orgOf = (data: unknown) => (data && typeof data === 'object' ? (data as { 
 const describe = (e: unknown) => (e instanceof Error ? { message: e.message, stack: e.stack } : { message: String(e) });
 
 /**
- * Turns any failure into what the caller may see. Domain errors pass through
- * (logged at info level with their reason, for "who hits which rule");
- * Firestore contention/overload becomes a retryable `aborted` (the web retries
- * it with the same requestId); anything else is logged with full context and
- * hidden behind a generic message.
+ * Turns any failure into what the caller may see, always with a reason from the closed list (core/errors.ts).
+ * Refusals (`AppError`) pass through (logged at info level with their reason, for "who hits which rule");
+ * Firestore contention/overload becomes a retryable `aborted`/`BUSY` (the web retries it with the same requestId);
+ * anything else is logged with full context and hidden behind `INTERNAL`'s generic message.
  */
 function fail(e: unknown, log: LogContext): never {
-  if (e instanceof AppError || e instanceof HttpsError) {
-    const reason = (e.details as { reason?: string } | undefined)?.reason;
+  if (e instanceof AppError) {
+    const { reason } = e;
     if (reason === 'NO_ACCESS_CHECK') {
       // A handler that decided nothing (requireDecision, Actor.assertDecided): a bug in this action, not a refusal.
       logger.error(`${log.fn}: refused, the handler made no permission or ownership check (fail closed)`, { ...log, security: true });
@@ -250,10 +250,11 @@ function fail(e: unknown, log: LogContext): never {
   const code = (e as { code?: unknown } | null)?.code;
   if (typeof code === 'number' && TRANSIENT.has(code)) {
     logger.warn(`${log.fn}: transient Firestore error`, { ...log, grpcCode: code, ...describe(e) });
-    throw new AppError('aborted', 'BUSY', 'Stories is busy right now. Please try again in a moment.');
+    throw errors.busy();
   }
-  logger.error(`${log.fn} failed`, { ...log, ...describe(e) });
-  throw new HttpsError('internal', 'Something went wrong on our side. Please try again.');
+  // An HttpsError made without a reason (by a library, say) is no answer the web can rely on: it is hidden like any other.
+  logger.error(`${log.fn} failed`, { ...log, ...describe(e), ...(e instanceof HttpsError && { code: e.code }) });
+  throw errors.internal();
 }
 
 /**
@@ -400,7 +401,7 @@ export function command<S extends z.ZodObject, R, P = unknown>(
               // records from before it was keyed carry the plain hash (legacyInputHash).
               const stored = prior.get('inputHash') as string | undefined;
               if (stored && stored !== hash && stored !== legacyInputHash(replayKey)) {
-                throw new AppError('invalid-argument', 'REQUEST_ID_REUSED', 'This request was already sent with different details. Close this window and start again.');
+                throw errors.requestIdReused();
               }
               // Answered even when the limit is used up: the change was made when it still had room.
               return { result: prior.get('result') as R, replayed: true, afterPending: prior.get('afterPending') === true };
@@ -439,7 +440,7 @@ export function command<S extends z.ZodObject, R, P = unknown>(
         } catch (e) {
           if (!(e instanceof RetryLater)) {
             logger.error(`${name}: step after the commit failed; a retry with the same requestId runs it again`, { ...log, ...describe(e) });
-            throw new AppError('aborted', 'AFTER_PENDING', 'The change was saved, but finishing it took longer than expected. Please try again.');
+            throw errors.afterPending();
           }
           // Nothing the caller must wait for: the call succeeds, and the record stays pending for the sweep.
           done = false;

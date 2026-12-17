@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { money } from '../catalogue/model.js';
 import { recordAudit } from '../core/audit.js';
 import { query, requestIdSchema } from '../core/callable.js';
-import { AppError, errors } from '../core/errors.js';
+import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { id, reason } from '../core/schemas.js';
 import { refundMachine } from '../machines/billing.js';
@@ -121,7 +121,7 @@ export const refundPayment = query('payments-refund', refundSchema, async ({ act
     // requestId for another payment is a mistake, not a retry. Still only for someone who may refund there.
     if (prior.exists) {
       if (prior.get('refundOf') !== input.paymentId) {
-        throw new AppError('invalid-argument', 'REQUEST_ID_REUSED', 'This refund was already sent for another payment. Close this window and start again.');
+        throw errors.requestIdReused('This refund was already sent for another payment. Close this window and start again.');
       }
       await actor.require('payments.refund', input.orgId, prior.get('branchId'), tx);
       return { replay: prior };

@@ -11,7 +11,7 @@ import { useAsync } from '../../shared/useAsync';
 import { paths } from '../../paths';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
-import { Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
+import { Dialog, DialogActions, Form, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { ht } from '../../strings/hr';
 import { Notice } from '../components/kit';
 import { lt } from '../../strings/library';
@@ -106,7 +106,7 @@ export function EmployeeDialog({
   const listsMissing = !lists.data;
   const managersMissing = !hasDirectory && listsMissing;
 
-  const { busy, error, submit } = useSubmit(async () => {
+  const { busy, error, issues, submit } = useSubmit(async () => {
     // Read before anything is awaited: the other button may be pressed meanwhile.
     const again = another.current && !employee;
     setTouched(true);
@@ -150,20 +150,21 @@ export function EmployeeDialog({
   return (
     // Escape and a click outside wait for a save on its way, as the buttons do: the person being added is still said here.
     <Dialog title={employee ? ht.editDetails : ht.addEmployee} onClose={onClose} busy={busy}>
-      <form
+      <Form
         ref={form}
+        issues={issues}
         onSubmit={(e) => {
           // Enter and the main button: add (or save) and close, as before.
           another.current = false;
           void submit(e);
         }}
-        noValidate
       >
         {addedNote && <Notice tone="ok">{addedNote}</Notice>}
         <div className="form-grid">
-          <TextField label={ht.fullName} value={fullName} onChange={setFullName} error={touched ? errors.fullName : undefined} autoComplete="off" />
+          <TextField name="fullName" label={ht.fullName} value={fullName} onChange={setFullName} error={touched ? errors.fullName : undefined} autoComplete="off" />
           {employee ? (
             <TextField
+              name="email"
               label={ht.workEmail}
               type="email"
               value={email}
@@ -174,6 +175,7 @@ export function EmployeeDialog({
             />
           ) : (
             <TextField
+              name="email"
               label={ht.workEmail}
               type="email"
               value={email}
@@ -182,11 +184,12 @@ export function EmployeeDialog({
               error={touched ? errors.email : undefined}
             />
           )}
-          <TextField label={ht.phone} type="tel" value={phone} onChange={setPhone} error={touched ? errors.phone : undefined} />
+          <TextField name="phone" label={ht.phone} type="tel" value={phone} onChange={setPhone} error={touched ? errors.phone : undefined} />
           {!employee && (
-            <TextField label={lt.employeeId} value={code} onChange={setCode} hint={ht.employeeIdHint} error={touched ? errors.code : undefined} />
+            <TextField name="employeeId" label={lt.employeeId} value={code} onChange={setCode} hint={ht.employeeIdHint} error={touched ? errors.code : undefined} />
           )}
           <SelectField
+            name="branchId"
             label={ht.branch}
             value={branchId}
             onChange={(v) => {
@@ -196,6 +199,7 @@ export function EmployeeDialog({
             options={[...(scope === 'ALL' ? [{ value: '', label: ht.headOffice }] : []), ...branchChoices.map((b) => ({ value: b.id, label: b.name }))]}
           />
           <SelectField
+            name="departmentId"
             label={ht.department}
             value={departmentId}
             onChange={setDepartmentId}
@@ -203,6 +207,7 @@ export function EmployeeDialog({
             options={withCurrent([{ value: '', label: ht.none }, ...departments.map((d) => ({ value: d.id, label: d.name }))], listsMissing, employee?.departmentId, employee?.departmentName)}
           />
           <SelectField
+            name="designationId"
             label={ht.designation}
             value={designationId}
             onChange={setDesignationId}
@@ -210,6 +215,7 @@ export function EmployeeDialog({
             options={withCurrent([{ value: '', label: ht.none }, ...designations.map((d) => ({ value: d.id, label: d.name }))], listsMissing, employee?.designationId, employee?.designationName)}
           />
           <SelectField
+            name="managerId"
             label={ht.manager}
             value={managerId}
             onChange={setManagerId}
@@ -217,16 +223,17 @@ export function EmployeeDialog({
             options={withCurrent([{ value: '', label: ht.none }, ...managers.map((p) => ({ value: p.id, label: `${p.fullName} (${p.code})` }))], managersMissing, employee?.managerId, employee?.managerName)}
           />
           <SelectField
+            name="employmentType"
             label={ht.employmentTypeLabel}
             value={employmentType}
             onChange={setEmploymentType}
             options={EMPLOYMENT_TYPES.map((v) => ({ value: v, label: ht.employmentType[v] }))}
           />
-          <TextField label={ht.joiningDate} type="date" value={joiningDate} onChange={setJoiningDate} error={touched ? errors.joiningDate : undefined} />
+          <TextField name="joiningDate" label={ht.joiningDate} type="date" value={joiningDate} onChange={setJoiningDate} error={touched ? errors.joiningDate : undefined} />
           {employee && (
             <>
-              <TextField label={ht.effectiveDate} type="date" value={effectiveDate} onChange={setEffectiveDate} hint={ht.effectiveHint} />
-              <TextField label={ht.changeNote} value={note} onChange={setNote} />
+              <TextField name="effectiveDate" label={ht.effectiveDate} type="date" value={effectiveDate} onChange={setEffectiveDate} hint={ht.effectiveHint} />
+              <TextField name="note" label={ht.changeNote} value={note} onChange={setNote} />
             </>
           )}
         </div>
@@ -254,7 +261,7 @@ export function EmployeeDialog({
         ) : (
           <DialogActions busy={busy} submitLabel={employee ? t.save : ht.addEmployee} onCancel={onClose} />
         )}
-      </form>
+      </Form>
     </Dialog>
   );
 }

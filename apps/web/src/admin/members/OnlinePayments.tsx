@@ -2,7 +2,7 @@ import { doc, type DocumentSnapshot, getDoc, onSnapshot } from 'firebase/firesto
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState } from 'react';
 
-import { ApiError, call, command, errorText } from '../../data/api';
+import { ApiError, type ApiReason, call, command, errorText } from '../../data/api';
 import type { Branch } from '../../data/org';
 import { services } from '../../data/services';
 import { money, when } from '../../shared/format';
@@ -155,8 +155,11 @@ interface PaymentRequest {
  * first after `first`, then every `fast` until `slowAfter`, every `slow` until `stopAfter`, then no more.
  */
 export const AUTO_CHECK = { first: 4_000, fast: 3_000, slowAfter: 60_000, slow: 6_000, stopAfter: 120_000 };
-/** Answers after which asking again is pointless (no right to see payments here, the request or the gateway is gone). */
-const AUTO_CHECK_GIVE_UP = new Set(['FORBIDDEN', 'PERMISSION-DENIED', 'NOT_FOUND', 'NOT-FOUND', 'UNAUTHENTICATED', 'GATEWAY_NOT_CONFIGURED', 'SERVER_OUTDATED']);
+/**
+ * Answers after which asking again is pointless (no right to see payments here, the request or the gateway is gone).
+ * A platform refusal without a reason arrives as the nearest one (data/api.ts), so FORBIDDEN and NOT_FOUND cover it.
+ */
+const AUTO_CHECK_GIVE_UP = new Set<ApiReason>(['FORBIDDEN', 'NOT_FOUND', 'UNAUTHENTICATED', 'GATEWAY_NOT_CONFIGURED', 'SERVER_OUTDATED']);
 const AUTO_CHECK_MAX_FAILURES = 3;
 
 /** Member page → "Collect online": send a Razorpay payment link or show a UPI QR code, then watch for the payment. */

@@ -2,11 +2,13 @@ import { useId, useState } from 'react';
 
 import { Dialog, DialogActions, FormError, useAction, useSubmit } from '../../shared/Dialog';
 import { TextField } from '../../shared/fields';
+import { useFieldIssue } from '../../shared/formIssues';
 import { t } from '../../strings';
 
 // The dialog and form pieces live in src/shared (the member app uses them too); re-exported for the console.
 export { Dialog, DialogActions, FormError, useAction, useBusyReport, useSubmit } from '../../shared/Dialog';
 export { SelectField, TextArea, TextField } from '../../shared/fields';
+export { Form, IssueAt, IssuesScope, useFieldIssue } from '../../shared/formIssues';
 
 /** Confirmation for destructive actions; the reason goes into the audit log. */
 export function ConfirmWithReason({
@@ -52,7 +54,8 @@ export function MultiPick({
   value,
   onChange,
   max,
-  error,
+  error: ownError,
+  name,
   onAdd,
 }: {
   legend: string;
@@ -61,14 +64,21 @@ export function MultiPick({
   onChange: (v: string[]) => void;
   max?: number;
   error?: string;
+  /** The input path, to show the server's problem with the choice here (in a Form; see shared/formIssues.tsx). */
+  name?: string;
   onAdd?: (name: string) => Promise<void>;
 }) {
+  const issue = useFieldIssue(name);
+  const error = ownError ?? issue.message;
   const [filter, setFilter] = useState('');
   const add = useAction();
   const matching = options.filter((o) => value.includes(o.value) || o.label.toLowerCase().includes(filter.toLowerCase()));
   const shown = matching.slice(0, PICK_SHOWN);
   const hintId = useId();
-  const toggle = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : max && value.length >= max ? value : [...value, v]);
+  const toggle = (v: string) => {
+    issue.edit();
+    onChange(value.includes(v) ? value.filter((x) => x !== v) : max && value.length >= max ? value : [...value, v]);
+  };
   return (
     <fieldset className="choices">
       <legend>{legend}</legend>

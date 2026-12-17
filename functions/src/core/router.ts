@@ -1,4 +1,4 @@
-import { type CallableFunction, type CallableOptions, type CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
+import { type CallableFunction, type CallableOptions, type CallableRequest, onCall } from 'firebase-functions/v2/https';
 
 import { errors } from './errors.js';
 import { db, ENFORCE_APP_CHECK, REGION } from './firebase.js';
@@ -41,7 +41,7 @@ export function router(routes: Record<string, CallableFunction<any, any>>, opts:
       return { ok: true };
     }
     const route = typeof action === 'string' && Object.hasOwn(routes, action) ? routes[action] : undefined;
-    if (!route) throw new HttpsError('not-found', 'Unknown action.');
+    if (!route) throw errors.unknownAction();
     return route.run({ ...req, data });
   });
   // onCall has no setting for the preflight's max age, and its CORS step answers OPTIONS itself, so the header

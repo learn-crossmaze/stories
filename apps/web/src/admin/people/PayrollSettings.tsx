@@ -8,7 +8,7 @@ import { ErrorState, Icon, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { ht } from '../../strings/hr';
-import { Dialog, DialogActions, FormError, TextField, useSubmit } from '../components/Dialog';
+import { Dialog, DialogActions, Form, FormError, IssueAt, TextField, useSubmit } from '../components/Dialog';
 
 const num = (v: string) => /^\d+(\.\d+)?$/.test(v.trim());
 const whole = (v: string) => /^\d+$/.test(v.trim());
@@ -31,7 +31,7 @@ function SettingsDialog({ orgId, current, onClose, onSaved }: { orgId: string; c
     slabs.length > 0 &&
     slabs.every((s) => whole(s.from) && whole(s.amount)) &&
     (feb === '' || whole(feb));
-  const { busy, error, submit } = useSubmit(async () => {
+  const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
     if (!valid) return;
     await command('payrollSettings-save', {
@@ -51,16 +51,16 @@ function SettingsDialog({ orgId, current, onClose, onSaved }: { orgId: string; c
   );
   return (
     <Dialog title={ht.settingsTitle} onClose={onClose} busy={busy}>
-      <form onSubmit={submit} noValidate>
-        <TextField label={ht.salaryFrom} type="month" value={from} onChange={setFrom} error={touched && !/^\d{4}-\d{2}$/.test(from) ? t.required : undefined} />
+      <Form onSubmit={submit} issues={issues}>
+        <TextField name="effectiveFrom" label={ht.salaryFrom} type="month" value={from} onChange={setFrom} error={touched && !/^\d{4}-\d{2}$/.test(from) ? t.required : undefined} />
         <fieldset className="choices">
           <legend>{ht.pfSection}</legend>
           {check(ht.enabled, pf.enabled, (v) => setPf({ ...pf, enabled: v }))}
           <div className="form-grid">
-            <TextField label={ht.employeeRate} value={pf.employeeRate} onChange={(v) => setPf({ ...pf, employeeRate: v })} error={err(num(pf.employeeRate))} />
-            <TextField label={ht.employerRate} value={pf.employerRate} onChange={(v) => setPf({ ...pf, employerRate: v })} error={err(num(pf.employerRate))} />
-            <TextField label={ht.epsRate} value={pf.epsRate} onChange={(v) => setPf({ ...pf, epsRate: v })} error={err(num(pf.epsRate))} />
-            <TextField label={ht.wageCeiling} value={pf.wageCeiling} onChange={(v) => setPf({ ...pf, wageCeiling: v })} error={err(whole(pf.wageCeiling))} />
+            <TextField name="pf.employeeRate" label={ht.employeeRate} value={pf.employeeRate} onChange={(v) => setPf({ ...pf, employeeRate: v })} error={err(num(pf.employeeRate))} />
+            <TextField name="pf.employerRate" label={ht.employerRate} value={pf.employerRate} onChange={(v) => setPf({ ...pf, employerRate: v })} error={err(num(pf.employerRate))} />
+            <TextField name="pf.epsRate" label={ht.epsRate} value={pf.epsRate} onChange={(v) => setPf({ ...pf, epsRate: v })} error={err(num(pf.epsRate))} />
+            <TextField name="pf.wageCeiling" label={ht.wageCeiling} value={pf.wageCeiling} onChange={(v) => setPf({ ...pf, wageCeiling: v })} error={err(whole(pf.wageCeiling))} />
           </div>
           {check(ht.capAtCeiling, pf.capAtCeiling, (v) => setPf({ ...pf, capAtCeiling: v }))}
         </fieldset>
@@ -68,9 +68,9 @@ function SettingsDialog({ orgId, current, onClose, onSaved }: { orgId: string; c
           <legend>{ht.esiSection}</legend>
           {check(ht.enabled, esi.enabled, (v) => setEsi({ ...esi, enabled: v }))}
           <div className="form-grid">
-            <TextField label={ht.employeeRate} value={esi.employeeRate} onChange={(v) => setEsi({ ...esi, employeeRate: v })} error={err(num(esi.employeeRate))} />
-            <TextField label={ht.employerRate} value={esi.employerRate} onChange={(v) => setEsi({ ...esi, employerRate: v })} error={err(num(esi.employerRate))} />
-            <TextField label={ht.grossLimit} value={esi.grossLimit} onChange={(v) => setEsi({ ...esi, grossLimit: v })} error={err(whole(esi.grossLimit))} />
+            <TextField name="esi.employeeRate" label={ht.employeeRate} value={esi.employeeRate} onChange={(v) => setEsi({ ...esi, employeeRate: v })} error={err(num(esi.employeeRate))} />
+            <TextField name="esi.employerRate" label={ht.employerRate} value={esi.employerRate} onChange={(v) => setEsi({ ...esi, employerRate: v })} error={err(num(esi.employerRate))} />
+            <TextField name="esi.grossLimit" label={ht.grossLimit} value={esi.grossLimit} onChange={(v) => setEsi({ ...esi, grossLimit: v })} error={err(whole(esi.grossLimit))} />
           </div>
         </fieldset>
         <fieldset className="choices">
@@ -78,8 +78,8 @@ function SettingsDialog({ orgId, current, onClose, onSaved }: { orgId: string; c
           {check(ht.enabled, ptOn, setPtOn)}
           {slabs.map((s, i) => (
             <div key={i} className="line-row">
-              <TextField label={ht.ptSlabFrom} value={s.from} onChange={(v) => setSlabs(slabs.map((x, j) => (j === i ? { ...x, from: v } : x)))} error={err(whole(s.from))} />
-              <TextField label={ht.ptSlabAmount} value={s.amount} onChange={(v) => setSlabs(slabs.map((x, j) => (j === i ? { ...x, amount: v } : x)))} error={err(whole(s.amount))} />
+              <TextField name={`pt.slabs.${i}.from`} label={ht.ptSlabFrom} value={s.from} onChange={(v) => setSlabs(slabs.map((x, j) => (j === i ? { ...x, from: v } : x)))} error={err(whole(s.from))} />
+              <TextField name={`pt.slabs.${i}.amount`} label={ht.ptSlabAmount} value={s.amount} onChange={(v) => setSlabs(slabs.map((x, j) => (j === i ? { ...x, amount: v } : x)))} error={err(whole(s.amount))} />
               <button type="button" className="btn btn-text" disabled={slabs.length === 1} onClick={() => setSlabs(slabs.filter((_, j) => j !== i))} aria-label={`${ht.removeLine} ${ht.ptSlabFrom} ${s.from}`}>
                 {ht.removeLine}
               </button>
@@ -88,11 +88,12 @@ function SettingsDialog({ orgId, current, onClose, onSaved }: { orgId: string; c
           <button type="button" className="btn btn-text" onClick={() => setSlabs([...slabs, { from: '', amount: '' }])}>
             {ht.addSlab}
           </button>
-          <TextField label={ht.februaryAmount} value={feb} onChange={setFeb} error={touched && feb !== '' && !whole(feb) ? 'Enter a number.' : undefined} />
+          <IssueAt name="pt.slabs" />
+          <TextField name="pt.februaryAmount" label={ht.februaryAmount} value={feb} onChange={setFeb} error={touched && feb !== '' && !whole(feb) ? 'Enter a number.' : undefined} />
         </fieldset>
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={t.save} onCancel={onClose} />
-      </form>
+      </Form>
     </Dialog>
   );
 }

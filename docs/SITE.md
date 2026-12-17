@@ -67,6 +67,17 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   traffic. A tap is counted and saved in one transaction, so it is kept exactly when it was counted; a tap that can't
   be saved (many at once) is dropped with a warning, never answered with an error. A log line
   (`hourly limit reached: site-tap:all`, warning) marks the moment a cap fills.
+- **Browser error reports:** the staff console and the member area (`/account`) post the failures people meet to
+  `/api/client-error`, a rewrite to `sitePublic` on both Hosting sites (so it is same-origin, inside each CSP's
+  `connect-src 'self'`; `functions/src/platform/clientErrors.ts`). The browser sends at most 5 per page load, each
+  different failure once, and none while offline (`apps/web/src/shared/reportError.ts`, production builds only):
+  the app (`staff` or `member`), the message and the stack's first 10 lines, the route's pattern (`/members/:memberId`,
+  never the address with its ids or query) and the build id from the page's `stories-build` meta tag. Emails, long
+  numbers, ids, tokens and the query of addresses are masked in the browser and again on the server. Each report is
+  one Cloud Error Reporting event (a `ReportedErrorEvent` log entry), grouped under the service `stories-staff` or
+  `stories-member` and the build as its version. Limits: 30 an hour per visitor (as above) and 600 an hour from
+  everyone together (`CLIENT_ERROR_LIMITS`); over them the report is dropped. The answer is always `204` (`405` for
+  anything but POST), and nothing is stored but the limit counters.
 - **Menu (phones):** a solid panel over a dimmed page; Escape, a tap outside or choosing a page closes it.
 - **Settings** (`apps/site/.env`): `VITE_APP_URL` (where *Become a member* and *Sign in* go) and
   `VITE_CONTACT_EMAIL` (shown on Contact and Franchise; empty hides it and points people to the branches).

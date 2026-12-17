@@ -84,13 +84,13 @@ async function resolvePlacement(
   if (branch && (!branch.exists || branch.get('status') !== 'ACTIVE')) throw errors.notFound('Branch');
   if (dept && (!dept.exists || dept.get('status') !== 'ACTIVE')) throw errors.notFound('Department');
   if (dept && dept.get('branchId') && dept.get('branchId') !== p.branchId) {
-    throw errors.invalid('This department belongs to another branch.');
+    throw errors.invalid('This department belongs to another branch.', 'departmentId');
   }
   if (desig && (!desig.exists || desig.get('status') !== 'ACTIVE')) throw errors.notFound('Designation');
   if (manager) {
     if (!manager.exists || manager.get('status') === 'OFFBOARDED') throw errors.notFound('Reporting manager');
-    if (manager.id === self) throw errors.invalid("An employee can't report to themselves.");
-    if (self && manager.get('managerId') === self) throw errors.invalid('These two would report to each other. Choose another manager.');
+    if (manager.id === self) throw errors.invalid("An employee can't report to themselves.", 'managerId');
+    if (self && manager.get('managerId') === self) throw errors.invalid('These two would report to each other. Choose another manager.', 'managerId');
   }
   return {
     branch,
@@ -133,7 +133,7 @@ export const create = command(
     let current: string | null = null;
     if (input.email) {
       const dup = await tx.get(employeesCol(input.orgId).where('emailLower', '==', input.email).limit(1));
-      if (!dup.empty) throw errors.conflict('DUPLICATE_EMPLOYEE', `${dup.docs[0].get('fullName')} (${dup.docs[0].get('code')}) already uses this email.`);
+      if (!dup.empty) throw errors.conflict('DUPLICATE_EMPLOYEE', `${dup.docs[0].get('fullName')} (${dup.docs[0].get('code')}) already uses this email.`, 'email');
       const account = await accountFor(input.email);
       if (account) {
         if (await findEmployeeFor(tx, input.orgId, account.uid, null)) {
@@ -184,7 +184,7 @@ export const update = command(
     const email = linked ? snap.get('email') : input.email || null;
     if (email && email !== snap.get('email')) {
       const dup = await tx.get(employeesCol(input.orgId).where('emailLower', '==', email).limit(1));
-      if (!dup.empty && dup.docs[0].id !== input.employeeId) throw errors.conflict('DUPLICATE_EMPLOYEE', `${dup.docs[0].get('fullName')} already uses this email.`);
+      if (!dup.empty && dup.docs[0].id !== input.employeeId) throw errors.conflict('DUPLICATE_EMPLOYEE', `${dup.docs[0].get('fullName')} already uses this email.`, 'email');
     }
 
     const next: Record<string, unknown> = { ...fields, fullName: input.fullName, phone: input.phone, email, emailLower: email?.toLowerCase() ?? null, employmentType: input.employmentType, joiningDate: input.joiningDate };

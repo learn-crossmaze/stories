@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { Timestamp, type Transaction } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 
+import type { Request } from 'firebase-functions/v2/https';
+
 import { db } from './firebase.js';
 import type { Actor } from './rbac.js';
 
@@ -15,8 +17,8 @@ import type { Actor } from './rbac.js';
  * A limit is checked and counted in one transaction, so a burst of calls made at the same moment cannot all slip past
  * a counter that each of them read before any had written. A full limit writes nothing.
  *
- * Used by the action pipeline (`limit` on `command` and `query`, core/callable.ts) and by the website's public forms
- * and taps (site/inbox.ts).
+ * Used by the action pipeline (`limit` on `command` and `query`, core/callable.ts), by the website's public forms
+ * and taps (site/inbox.ts) and by the browser apps' error reports (platform/clientErrors.ts).
  */
 
 const COLLECTION = 'rateLimits';
@@ -31,6 +33,18 @@ export interface Limit {
   key: string;
   /** How many tries a clock hour allows. */
   max: number;
+}
+
+/**
+ * Who is calling a public endpoint (the website's forms and taps, browser error reports), for a per-visitor limit:
+ * their address, hashed with `scope` and the day so nothing that identifies them is kept.
+ */
+export function visitorKey(req: Pick<Request, 'headers' | 'ip'>, scope: string) {
+  // Behind Hosting the left-most X-Forwarded-For entry is the visitor; which later hop is trustworthy isn't
+  // documented, and guessing wrong would put every visitor under one limit. A caller who forges this entry to
+  // dodge the limit is stopped by the endpoint's cap on everyone together instead (each endpoint has one).
+  const ip = String(req.headers['x-forwarded-for'] ?? req.ip ?? 'unknown').split(',')[0].trim();
+  return createHash('sha256').update(`${scope}|${ip}|${new Date().toISOString().slice(0, 10)}`).digest('hex').slice(0, 40);
 }
 
 /** The counter of `key` for the clock hour holding `at`. */

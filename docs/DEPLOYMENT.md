@@ -139,7 +139,7 @@ every action of the app (512 MiB); the 7 older routers (`admin`, `catalogue`, `i
 `circulation`, `hr`), kept for one release so that open browser tabs and a web build that goes out before or after the backend keep working (remove them from
 `functions/src/index.ts` in a later release; the deploy then asks to delete them, and 13 services remain);
 3 webhooks (`razorpayWebhook`, `whatsappWebhook`, `deliveryWebhook`), the public website's
-data endpoint `sitePublic` and its server-rendered pages `sitePages` (blog, branch pages, About, sitemap), the `whatsapp-send`
+data endpoint `sitePublic` (which also takes both apps' browser error reports, `/api/client-error` on both sites) and its server-rendered pages `sitePages` (blog, branch pages, About, sitemap), the `whatsapp-send`
 trigger and 6 scheduled jobs (`expireSubscriptions` hourly, `expireHolds` and `maintenance` every 15 minutes,
 `expireDocuments`, `accrueLeave` and `paymentsNightly` daily). `maintenance` finishes interrupted work: token updates
 after role changes (users marked `claimsStale`), commands' steps after the commit that failed (docs/API.md), WhatsApp
@@ -306,7 +306,7 @@ What the policies allow, and why:
 | Directive | Allows | For |
 |---|---|---|
 | `script-src` | `'self'`, one `sha256-…` per inline script; apps also `apis.google.com` and reCAPTCHA | The theme/appearance script in each page's head; Google sign-in; App Check if turned on |
-| `connect-src` | site: `'self'` only. Apps: Identity Toolkit, Secure Token, Firestore, `*.cloudfunctions.net`, Firebase Storage, App Check; staff also `ifsc.razorpay.com` | `/api/public`; Firebase; the bank-branch lookup |
+| `connect-src` | site: `'self'` only. Apps: `'self'`, Identity Toolkit, Secure Token, Firestore, `*.cloudfunctions.net`, Firebase Storage, App Check; staff also `ifsc.razorpay.com` | `/api/public`; `/api/client-error` (both apps' error reports, docs/SITE.md); Firebase; the bank-branch lookup |
 | `frame-src` | site: Google Maps embeds. Apps: `stories-by-crossmaze.firebaseapp.com` (sign-in), reCAPTCHA; staff also Firebase Storage (document previews) | |
 | `img-src` | `'self' data: blob: https:` | Book covers come from Google Books, Open Library (and archive.org) and Firebase Storage |
 | `style-src` | `'self' 'unsafe-inline'` | A few inline `style` attributes (and React styles); inline styles can't run code |

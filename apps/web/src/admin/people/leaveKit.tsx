@@ -9,7 +9,7 @@ import { paths } from '../../paths';
 import { day as dayFmt } from '../../shared/format';
 import { t } from '../../strings';
 import { ht } from '../../strings/hr';
-import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
+import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { makeStatusBadge, TableWrap } from '../../shared/ui';
 import { useDecisions, type useTicks } from './decisions';
 
@@ -74,7 +74,7 @@ export function ApplyLeaveDialog({
     halfDay: halfDay !== 'NONE' && from !== to ? ht.halfDayHint : undefined,
     reason: reason.trim().length >= 3 ? undefined : t.required,
   };
-  const { busy, error, submit } = useSubmit(async () => {
+  const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
     if (Object.values(errors).some(Boolean)) return;
     const res = await applyLeave({ orgId, ...(employee ? { employeeId: employee.id } : {}), typeId, from, to, halfDay, reason: reason.trim(), approve: !!employee && approve });
@@ -85,8 +85,9 @@ export function ApplyLeaveDialog({
   const left = type && !type.unlimited && balance?.year === from.slice(0, 4) ? available(balance.types[type.id]) : null;
   return (
     <Dialog title={employee ? ht.applyLeaveFor(employee.fullName) : ht.applyLeave} onClose={onClose} narrow busy={busy}>
-      <form onSubmit={submit} noValidate>
+      <Form onSubmit={submit} issues={issues}>
         <SelectField
+          name="typeId"
           label={ht.leaveType}
           value={typeId}
           onChange={setTypeId}
@@ -95,6 +96,7 @@ export function ApplyLeaveDialog({
         {left !== null && <p className="muted small">{ht.balanceLeft(String(left))}</p>}
         <div className="form-grid">
           <TextField
+            name="from"
             label={ht.leaveFrom}
             type="date"
             value={from}
@@ -104,10 +106,11 @@ export function ApplyLeaveDialog({
             }}
             error={e('from')}
           />
-          <TextField label={ht.leaveTo} type="date" value={to} onChange={setTo} error={e('to')} />
+          <TextField name="to" label={ht.leaveTo} type="date" value={to} onChange={setTo} error={e('to')} />
         </div>
         {type?.allowHalfDay && (
           <SelectField
+            name="halfDay"
             label={ht.leaveHalfDay}
             value={halfDay}
             onChange={(v) => setHalfDay(v as HalfDay)}
@@ -116,7 +119,7 @@ export function ApplyLeaveDialog({
             error={e('halfDay')}
           />
         )}
-        <TextField label={ht.leaveReason} value={reason} onChange={setReason} error={e('reason')} />
+        <TextField name="reason" label={ht.leaveReason} value={reason} onChange={setReason} error={e('reason')} />
         {employee && (
           <>
             <label className="check">
@@ -129,7 +132,7 @@ export function ApplyLeaveDialog({
         )}
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={employee ? ht.applyOnBehalf : ht.applyLeave} onCancel={onClose} />
-      </form>
+      </Form>
     </Dialog>
   );
 }

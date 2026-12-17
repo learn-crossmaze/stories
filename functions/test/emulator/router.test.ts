@@ -30,9 +30,11 @@ describe('api, the one function for every action', () => {
   });
 
   it('rejects unknown actions', async () => {
-    expect(await failure(call(fns.api, sa, { action: 'nope' }))).toBe('not-found');
-    expect(await failure(call(fns.api, sa, { action: 'toString' }))).toBe('not-found');
-    expect(await failure(call(fns.api, sa, {}))).toBe('not-found');
+    expect(await failure(call(fns.api, sa, { action: 'nope' }))).toBe('UNKNOWN_ACTION');
+    expect(await failure(call(fns.api, sa, { action: 'toString' }))).toBe('UNKNOWN_ACTION');
+    expect(await failure(call(fns.api, sa, {}))).toBe('UNKNOWN_ACTION');
+    // Web builds from before the closed reason list recognise a backend older than themselves by this code and text.
+    await expect(call(fns.api, sa, { action: 'nope' })).rejects.toMatchObject({ code: 'not-found', message: 'Unknown action.' });
   });
 
   it('a request repeated on an older router returns the first result instead of running again', async () => {
@@ -67,10 +69,10 @@ describe('routers', () => {
   });
 
   it('reject unknown actions and actions that belong to another router', async () => {
-    expect(await failure(call(fns.admin, sa, { action: 'nope' }))).toBe('not-found');
-    expect(await failure(call(fns.admin, sa, { action: 'books-create' }))).toBe('not-found');
-    expect(await failure(call(fns.admin, sa, { action: 'toString' }))).toBe('not-found');
-    expect(await failure(call(fns.hr, sa, { action: 'books-create' }))).toBe('not-found');
+    expect(await failure(call(fns.admin, sa, { action: 'nope' }))).toBe('UNKNOWN_ACTION');
+    expect(await failure(call(fns.admin, sa, { action: 'books-create' }))).toBe('UNKNOWN_ACTION');
+    expect(await failure(call(fns.admin, sa, { action: 'toString' }))).toBe('UNKNOWN_ACTION');
+    expect(await failure(call(fns.hr, sa, { action: 'books-create' }))).toBe('UNKNOWN_ACTION');
   });
 
   it('route HR actions through the hr router', async () => {

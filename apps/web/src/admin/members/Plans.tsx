@@ -9,7 +9,7 @@ import { useAsync } from '../../shared/useAsync';
 import { money, toMinor } from '../../shared/format';
 import { t } from '../../strings';
 import { Badge, EmptyState, ErrorState, Icon, SkeletonRows, StatusBadge } from '../../shared/ui';
-import { ConfirmWithReason, Dialog, DialogActions, FormError, MultiPick, SelectField, TextField, useSubmit } from '../components/Dialog';
+import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, IssueAt, MultiPick, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
 
@@ -68,7 +68,7 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
     audiences: f.audiences.length ? undefined : 'Choose at least one.',
     discount: discountErr,
   };
-  const { busy, error, submit } = useSubmit(async () => {
+  const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
     if (Object.values(errors).some(Boolean)) return;
     const body = {
@@ -88,9 +88,9 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
   const err = (k: keyof typeof errors) => (touched ? errors[k] : undefined);
   return (
     <Dialog title={plan ? lt.editPlan : lt.newPlan} onClose={onClose} busy={busy}>
-      <form onSubmit={submit} noValidate className="form-grid">
-        <TextField label={lt.planName} hint={lt.planNameHint} value={f.name} onChange={set('name')} error={err('name')} />
-        <TextField label={lt.maxBooks} type="number" value={f.maxBooks} onChange={set('maxBooks')} error={err('maxBooks')} />
+      <Form onSubmit={submit} issues={issues} className="form-grid">
+        <TextField name="name" label={lt.planName} hint={lt.planNameHint} value={f.name} onChange={set('name')} error={err('name')} />
+        <TextField name="maxSimultaneousBooks" label={lt.maxBooks} type="number" value={f.maxBooks} onChange={set('maxBooks')} error={err('maxBooks')} />
         <fieldset className="choices span-2">
           <legend>{lt.billingOptions}</legend>
           <p className="muted small">{lt.billingOptionsHint}</p>
@@ -100,16 +100,23 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
                 <label className="check">
                   <input type="checkbox" checked={rows[k].on} onChange={(e) => setRow(k, { on: e.target.checked })} /> {DURATION_LABELS[k]}
                 </label>
-                <TextField label={lt.optionPrice(DURATION_LABELS[k])} value={rows[k].price} disabled={!rows[k].on} onChange={(v) => setRow(k, { price: v })} />
+                <TextField
+                  // Sent in the order offered, so the server names a price by its place in that list.
+                  name={rows[k].on ? `options.${offered.indexOf(k)}.priceMinor` : undefined}
+                  label={lt.optionPrice(DURATION_LABELS[k])}
+                  value={rows[k].price}
+                  disabled={!rows[k].on}
+                  onChange={(v) => setRow(k, { price: v })}
+                />
               </div>
             ))}
           </div>
-          {err('options') && <span className="field-error">{errors.options}</span>}
+          {err('options') ? <span className="field-error">{errors.options}</span> : <IssueAt name="options" />}
         </fieldset>
-        <TextField label={lt.depositAmount} value={f.deposit} onChange={set('deposit')} error={err('deposit')} />
-        <TextField label={lt.renewalWindow} type="number" value={f.renewalWindowDays} onChange={set('renewalWindowDays')} />
+        <TextField name="depositMinor" label={lt.depositAmount} value={f.deposit} onChange={set('deposit')} error={err('deposit')} />
+        <TextField name="renewalWindowDays" label={lt.renewalWindow} type="number" value={f.renewalWindowDays} onChange={set('renewalWindowDays')} />
         <div className="span-2">
-          <MultiPick legend={lt.audiences} options={AGE_GROUPS.map((a) => ({ value: a, label: label(a) }))} value={f.audiences} onChange={(v) => set('audiences')(v as typeof f.audiences)} error={err('audiences')} />
+          <MultiPick legend={lt.audiences} options={AGE_GROUPS.map((a) => ({ value: a, label: label(a) }))} value={f.audiences} onChange={(v) => set('audiences')(v as typeof f.audiences)} error={err('audiences')} name="audiences" />
           <label className="check">
             <input type="checkbox" checked={f.deliveryEligible} onChange={(e) => set('deliveryEligible')(e.target.checked)} />
             {lt.deliveryEligible}
@@ -119,6 +126,7 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
           <legend>{lt.discount}</legend>
           <div className="form-grid">
             <SelectField
+              name="discount.type"
               label={lt.discountType}
               value={f.discountType}
               onChange={set('discountType')}
@@ -129,11 +137,11 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
               ]}
             />
             {discounted && (
-              <TextField label={f.discountType === 'AMOUNT' ? lt.discountAmountValue : lt.discountPercentValue} value={f.discountValue} onChange={set('discountValue')} />
+              <TextField name="discount.value" label={f.discountType === 'AMOUNT' ? lt.discountAmountValue : lt.discountPercentValue} value={f.discountValue} onChange={set('discountValue')} />
             )}
-            {discounted && <TextField label={lt.promoFrom} type="date" value={f.discountFrom} onChange={set('discountFrom')} />}
-            {discounted && <TextField label={lt.promoTo} type="date" value={f.discountTo} onChange={set('discountTo')} />}
-            {discounted && <TextField label={lt.discountLabel} hint={lt.discountLabelHint} value={f.discountLabel} onChange={set('discountLabel')} />}
+            {discounted && <TextField name="discount.from" label={lt.promoFrom} type="date" value={f.discountFrom} onChange={set('discountFrom')} />}
+            {discounted && <TextField name="discount.to" label={lt.promoTo} type="date" value={f.discountTo} onChange={set('discountTo')} />}
+            {discounted && <TextField name="discount.label" label={lt.discountLabel} hint={lt.discountLabelHint} value={f.discountLabel} onChange={set('discountLabel')} />}
           </div>
           {discounted && (
             <div role="group" aria-label={lt.discountAppliesTo}>
@@ -144,16 +152,17 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
                 </label>
               ))}
               <p className="muted small">{lt.discountAllHint}</p>
+              <IssueAt name="discount.durations" />
             </div>
           )}
-          {err('discount') && <span className="field-error">{errors.discount}</span>}
+          {err('discount') ? <span className="field-error">{errors.discount}</span> : <IssueAt name="discount" />}
         </fieldset>
         <div className="span-2">
-          <TextField label={lt.description} value={f.description} onChange={set('description')} />
+          <TextField name="description" label={lt.description} value={f.description} onChange={set('description')} />
           <FormError error={error} />
           <DialogActions busy={busy} submitLabel={plan ? t.save : t.create} onCancel={onClose} />
         </div>
-      </form>
+      </Form>
     </Dialog>
   );
 }

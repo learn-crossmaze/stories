@@ -64,7 +64,10 @@ export const whatsappWebhook = onRequest(WEBHOOK, (req, res) => handleWhatsAppWe
 /** Courier status updates for home delivery (Porter…); URL per branch: …/deliveryWebhook?o=<orgId>&b=<branchId>&t=<token>. */
 export const deliveryWebhook = onRequest(WEBHOOK, (req, res) => handleDeliveryWebhook(req, res).then(() => undefined));
 
-/** Public website data (apps/site): branches, plans and prices; served as /api/public on the website through a Hosting rewrite. */
+/**
+ * Public website data (apps/site): branches, plans and prices; served as /api/public on the website through a Hosting
+ * rewrite. Also the website's forms and taps, and both apps' browser error reports (/api/client-error, on both sites).
+ */
 export const sitePublic = onRequest(SITE, (req, res) => handleSitePublic(req, res));
 
 /** The website's server-rendered pages (blog, branch pages, About, previews): /blog/**, /branches/*, /about, /preview/** through Hosting rewrites. */

@@ -36,6 +36,13 @@
       ],
       "rewrites": [
         {
+          "source": "/api/client-error",
+          "function": {
+            "functionId": "sitePublic",
+            "region": "asia-south1"
+          }
+        },
+        {
           "source": "/!(assets)",
           "destination": "/index.html"
         },
@@ -186,6 +193,13 @@
         },
         {
           "source": "/api/tap",
+          "function": {
+            "functionId": "sitePublic",
+            "region": "asia-south1"
+          }
+        },
+        {
+          "source": "/api/client-error",
           "function": {
             "functionId": "sitePublic",
             "region": "asia-south1"

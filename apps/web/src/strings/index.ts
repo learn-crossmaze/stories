@@ -188,6 +188,9 @@ export const t = {
     "This feature needs the latest server update, which hasn't been deployed yet. Ask the administrator to run `npm run deploy:backend`, then try again.",
   errorIndex: 'This list is still being set up on the server (a database index is building). Try again in a few minutes; if it persists, run the backend deploy again.',
   errorForbidden: "You don't have permission to see this.",
+  // A form the server refused (shared/formIssues.tsx): each problem is shown at its field.
+  fixMarkedFields: 'Please correct the fields marked below.',
+  fixFieldsAndThese: 'Please correct the fields marked below, and also:',
   retry: 'Try again',
   updateTitle: 'A new version is available',
   updateBody: 'Stories was updated since this page was opened. Reload to get the latest version.',

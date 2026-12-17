@@ -1,5 +1,6 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { FirebaseError } from 'firebase/app';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Plan } from '../data/billing';
@@ -14,6 +15,8 @@ const world = vi.hoisted(() => ({
   calls: [] as unknown[],
   plans: [] as unknown[],
   reads: 0,
+  /** The server's answer to a command: its data, or an error it fails with. */
+  respond: (() => ({})) as (data: never) => unknown,
   claims: { v: 1, sa: true, o: {} } as { v: number; sa: boolean; o: Record<string, { r: string[]; b: string[]; p?: string }> },
 }));
 const calls = world.calls as Sent[];
@@ -21,7 +24,9 @@ const calls = world.calls as Sent[];
 vi.mock('firebase/functions', () => ({
   httpsCallable: () => async (data: Sent) => {
     world.calls.push(data);
-    return { data: {} };
+    const answer = world.respond(data as never);
+    if (answer instanceof Error) throw answer;
+    return { data: answer };
   },
 }));
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
@@ -49,6 +54,7 @@ beforeEach(() => {
   cleanup();
   world.calls.length = 0;
   world.reads = 0;
+  world.respond = () => ({});
   world.plans = [plan()];
   world.claims = { v: 1, sa: true, o: {} };
 });
@@ -89,6 +95,33 @@ describe('Plans page', () => {
     await user.type(deposit, '750');
     await user.click(within(dialog).getByRole('button', { name: t.save }));
     await waitFor(() => expect(calls.find((c) => c.action === 'plans-update')).toMatchObject({ orgId: 'o1', planId: 'pl1', depositMinor: 75000, options: [{ duration: 'MONTHLY', priceMinor: 30000 }] }));
+  });
+
+  it('shows what the server found wrong at each field, and the rest above the buttons', async () => {
+    const user = userEvent.setup();
+    world.respond = () =>
+      Object.assign(new FirebaseError('functions/invalid-argument', 'Please correct 3 fields. [400]'), {
+        details: {
+          reason: 'INVALID_INPUT',
+          issues: [
+            { path: 'options.0.priceMinor', label: 'Option 1 price', message: 'Enter ₹1 or more.' },
+            { path: 'maxSimultaneousBooks', label: 'Books at a time', message: 'Enter 20 or less.' },
+            { path: 'discount.durations', label: 'Discount durations', message: 'The discount names a billing period this plan does not offer.' },
+          ],
+        },
+      });
+    render(<PlansPage />);
+    await user.click(await screen.findByRole('button', { name: t.edit }));
+    const dialog = await screen.findByRole('dialog', { name: lt.editPlan });
+    await user.click(within(dialog).getByRole('button', { name: t.save }));
+
+    const price = within(dialog).getByLabelText(lt.optionPrice(DURATION_LABELS.MONTHLY), { exact: false });
+    await waitFor(() => expect(price.getAttribute('aria-invalid')).toBe('true'));
+    expect(within(dialog).getByText('Enter ₹1 or more.').id).toBe(price.getAttribute('aria-describedby'));
+    expect(within(dialog).getByLabelText(lt.maxBooks, { exact: false }).getAttribute('aria-invalid')).toBe('true');
+    // No discount on screen to mark: said in words, with the field's name.
+    expect(within(dialog).getByRole('alert').textContent).toBe(`${t.fixFieldsAndThese} Discount durations: The discount names a billing period this plan does not offer.`);
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
   it('stops selling a plan only with a reason', async () => {

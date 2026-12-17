@@ -118,11 +118,12 @@ describe('employee documents', () => {
       },
       async ({ actor, input }, tx, path) => {
         await actor.require('documents.verify', org, undefined, tx);
-        if (input.fail) throw errors.conflict('REFUSED', 'Refused after staging.');
+        // Any reason from the closed list (core/errors.ts) will do: what matters is that it refuses after staging.
+        if (input.fail) throw errors.conflict('NOT_PENDING', 'Refused after staging.');
         return { path };
       },
     );
-    expect(await failure(call(fn, hr, { fail: true }))).toBe('REFUSED');
+    expect(await failure(call(fn, hr, { fail: true }))).toBe('NOT_PENDING');
     expect((await bucket().getFiles({ prefix }))[0]).toHaveLength(0);
     const requestId = randomUUID();
     const done = await call<{ path: string }>(fn, hr, { fail: false }, requestId);

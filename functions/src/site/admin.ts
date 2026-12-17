@@ -12,6 +12,7 @@ import { recordAudit } from '../core/audit.js';
 import { command, query, requestIdSchema } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { fieldIssues, plainErrors } from '../core/issues.js';
 import { notify } from '../core/notify.js';
 import { type Actor, coversBranch, holds, type Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
@@ -177,12 +178,10 @@ export const sameContent = (a: unknown, b: unknown) => JSON.stringify(stable(a))
 /** Whether there is something to publish: the draft differs from live (a hidden draft that isn't live: nothing). */
 const isChanged = (draft: Draft, live: Draft | null) => (draft.hidden === true && !live ? false : !sameContent(draft, live));
 
+/** The draft as its kind's schema reads it, or INVALID_INPUT naming every field that is wrong (at `draft.…`, its input path). */
 function parseDraft(kind: Kind, draft: unknown): Draft {
-  const result = draftSchema[kind].safeParse(draft);
-  if (!result.success) {
-    const issue = result.error.issues[0];
-    throw errors.invalid(`Please check ${issue?.path.join('.') || 'the form'}: ${issue?.message ?? 'invalid value'}.`);
-  }
+  const result = draftSchema[kind].safeParse(draft, { error: plainErrors });
+  if (!result.success) throw errors.invalidFields(fieldIssues(result.error.issues, 'draft'));
   return result.data as Draft;
 }
 
@@ -518,7 +517,7 @@ export const save = command(
     }
     if (input.kind === 'post' || input.kind === 'branch') {
       if (await slugTaken(tx, input.kind, draft.slug as string, itemId)) {
-        throw errors.conflict('SLUG_TAKEN', `Another ${input.kind === 'post' ? 'post' : 'branch page'} already uses the address “${String(draft.slug)}”. Please choose another.`);
+        throw errors.conflict('SLUG_TAKEN', `Another ${input.kind === 'post' ? 'post' : 'branch page'} already uses the address “${String(draft.slug)}”. Please choose another.`, 'draft.slug');
       }
     }
     if (input.kind === 'promotion' && (draft.branchIds as string[]).length) {

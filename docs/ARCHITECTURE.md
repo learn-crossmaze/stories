@@ -164,14 +164,15 @@ stories/
 │     │  ├─ components/             # Dialog, kit, CameraScanner, scan.ts, barcode (+ worker)
 │     │  ├─ dashboard/  catalogue/  inventory/  circulation/  members/  organization/  people/
 │     ├─ generated/rbac.ts          # generated from permissions.json (never edit)
+│     ├─ generated/errors.ts        # the server's error reasons, from functions/src/core/errors.ts (npm run gen:errors)
 │     └─ test/
 ├─ functions/                       # Cloud Functions v2, TypeScript, Node 22
 │  ├─ src/
 │  │  ├─ index.ts                   # deployed functions only (api, webhooks, scheduled jobs)
 │  │  ├─ routes.ts                  # every domain's actions joined for `api` (and the older routers, kept one release)
-│  │  ├─ core/                      # callable pipeline, router, RBAC actor, audit, errors, numbering, counters, state machines
+│  │  ├─ core/                      # callable pipeline, router, RBAC actor, audit, errors (the closed list of reasons) and input issues, numbering, counters, state machines
 │  │  ├─ machines/                  # every declared status machine (docs/STATE_MACHINES.md is generated from them)
-│  │  ├─ platform/                  # user profiles, Super Admin bootstrap
+│  │  ├─ platform/                  # user profiles, Super Admin bootstrap, browser error reports (/api/client-error)
 │  │  ├─ organization/              # orgs, branches, numbering, departments, staff
 │  │  ├─ catalogue/                 # books, covers, ISBN lookup, search tokens
 │  │  ├─ inventory/                 # copies, copy statuses and conditions, locations
@@ -180,7 +181,7 @@ stories/
 │  │  ├─ circulation/               # issue/return/exchange, reservations, transfers
 │  │  ├─ hr/                        # employees, lifecycle, HR settings
 │  │  ├─ generated/rbac.ts
-│  │  └─ tools/                     # seed.ts (emulator demo data), stateMachineDocs.ts, one-off migrations
+│  │  └─ tools/                     # seed.ts (emulator demo data), stateMachineDocs.ts, errorReasons.ts, one-off migrations
 │  └─ test/  unit/  emulator/
 ├─ firebase/                        # rules (generated from rules-src), indexes, storage rules, rules tests
 ├─ tools/rbac/generate.mjs          # permissions.json → rules, functions and web RBAC

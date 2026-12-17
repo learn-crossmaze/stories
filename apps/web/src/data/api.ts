@@ -1,18 +1,63 @@
 import { FirebaseError } from 'firebase/app';
 import { type Functions, httpsCallable } from 'firebase/functions';
 
+import { type FieldIssue, isReason, type Reason } from '../generated/errors';
 import { justAsked, waitingFor } from '../shared/loadingBar';
 import { t } from '../strings';
 import { services } from './services';
 
-/** A failure safe to show to the user; `reason` is the server's stable code. */
+export type { FieldIssue, Reason } from '../generated/errors';
+
+/** Reasons the app gives failures the server never answered: no connection, a backend older than the app, … */
+export type ClientReason = 'NETWORK' | 'SERVER_OUTDATED' | 'UNKNOWN' | 'NO_PAYMENT_LINK';
+/** Why something failed: one of the server's reasons (src/generated/errors.ts, from the server's closed list) or the app's own. */
+export type ApiReason = Reason | ClientReason;
+
+/**
+ * A failure safe to show to the user; `reason` is a stable code to branch on. For INVALID_INPUT, `issues` says what is
+ * wrong with each field (shared/formIssues.tsx shows each at its field).
+ */
 export class ApiError extends Error {
   constructor(
     message: string,
-    readonly reason: string,
+    readonly reason: ApiReason,
+    readonly issues: readonly FieldIssue[] = [],
   ) {
     super(message);
   }
+}
+
+/**
+ * The reason for an answer that carries none this app knows: a platform error (the function shedding load, say), or a
+ * backend newer than the app with a reason added since. The server's message still shows when it is written for people.
+ */
+function reasonForCode(code: string): ApiReason {
+  switch (code) {
+    case 'unauthenticated':
+      return 'UNAUTHENTICATED';
+    case 'permission-denied':
+      return 'FORBIDDEN';
+    case 'not-found':
+      return 'NOT_FOUND';
+    case 'invalid-argument':
+      return 'INVALID_INPUT';
+    case 'aborted':
+    case 'resource-exhausted':
+      return 'BUSY';
+    case 'internal':
+      return 'INTERNAL';
+    default:
+      return 'UNKNOWN';
+  }
+}
+
+/** The field problems an INVALID_INPUT answer carries, kept only if they are what the server sends (a path and plain text). */
+function issuesIn(details: { issues?: unknown } | undefined): FieldIssue[] {
+  if (!Array.isArray(details?.issues)) return [];
+  return details.issues
+    .filter((i): i is FieldIssue => !!i && typeof i === 'object' && typeof i.path === 'string' && typeof i.message === 'string' && typeof (i.label ?? '') === 'string')
+    .slice(0, 50)
+    .map((i) => ({ path: i.path, label: i.label ?? '', message: i.message }));
 }
 
 /** Codes whose server message is written for users (`resource-exhausted`: an hourly limit, "Too many tries…"; see `writtenForUsers`). */
@@ -29,13 +74,14 @@ const writtenForUsers = (code: string, serverReason: string | undefined) => pass
 export function toApiError(e: unknown): ApiError {
   if (e instanceof FirebaseError) {
     const code = e.code.replace(/^functions\//, '');
-    const serverReason = (e as FirebaseError & { details?: { reason?: string } }).details?.reason;
-    const reason = serverReason ?? code.toUpperCase();
+    const details = (e as FirebaseError & { details?: { reason?: unknown; issues?: unknown } }).details;
+    const serverReason = isReason(details?.reason) ? details.reason : undefined;
+    const reason = serverReason ?? reasonForCode(code);
     // The SDK appends the HTTP status (" [400]") to server messages; users don't need it.
     const message = e.message.replace(/\s*\[\d{3}\]$/, '');
     // The web app is newer than the deployed backend: the router doesn't know the action (or the function is missing).
     if (code === 'not-found' && /^(unknown action\.?|not[ _-]?found)$/i.test(message)) return new ApiError(t.errorServerOutdated, 'SERVER_OUTDATED');
-    if (writtenForUsers(code, serverReason) && message) return new ApiError(message, reason);
+    if (writtenForUsers(code, serverReason) && message) return new ApiError(message, reason, issuesIn(details));
     if (code === 'unavailable' || code === 'deadline-exceeded') return new ApiError(t.errorNetwork, 'NETWORK');
     return new ApiError(t.errorGeneric, reason);
   }
