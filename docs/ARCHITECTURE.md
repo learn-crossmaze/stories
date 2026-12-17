@@ -298,8 +298,10 @@ stories/
   shells show a skeleton meanwhile. Firebase and React are built into their own files (`vite.config.ts`) so they
   stay cached across deploys. The barcode decoder (ZXing) loads only inside its Web Worker.
   - **Top loading bar** (`shared/TopLoader.tsx`, `shared/loadingBar.ts`): a thin bar across the console while a
-    command, a read started within a second of a click, key or page change, or a page's code takes longer than
-    150 ms. Background refreshes don't move it. Hidden from screen readers; it doesn't slide with reduced motion.
+    command, a page's code, or a read takes longer than 150 ms. A read counts when it starts within a second of a
+    click, key or page change, or while a command, page or counted read is still running or within a second of its
+    end (the list read again after a save, a page's reads after its slow code). Background refreshes, on their own
+    clock, don't move it. Hidden from screen readers; it doesn't slide with reduced motion.
   - **First screen:** the console's code (`AdminApp`) starts downloading when `routes.tsx` loads, while sign-in is
     still being checked; `index.html` opens the connections to sign-in and the database early (`preconnect`).
     Later pages are not fetched ahead: a speculative fetch that fails in a tab from before a deploy would reload
@@ -320,7 +322,9 @@ stories/
 - **Staff sessions** (`auth/session.ts`, limits in `SESSION_LIMITS`): "Keep me signed in" on the staff sign-in,
   ticked by default, keeps the sign-in on the device for up to 30 days; unticked (a shared counter computer) it
   ends with the browser and 12 hours after signing in at most. The console checks when it opens, on focus and every
-  5 minutes, signs out when the time is up, and the sign-in page says why.
+  5 minutes, signs out when the time is up, and the sign-in page says why. A kept sign-in stays where Firebase
+  starts every tab (IndexedDB), so tabs share it and a sign-out reaches them all; the choice is tied to the sign-in
+  it was made for (who and when), so one left behind by an earlier sign-in never applies to a later one.
 
 ---
 

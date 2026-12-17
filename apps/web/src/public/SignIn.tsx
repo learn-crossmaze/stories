@@ -5,7 +5,7 @@ import { useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { AuthFailure } from '../auth/models';
 import type { AuthRepository } from '../auth/repository';
-import { clearSessionEnded, rememberKeep, SESSION_LIMITS, sessionEnded } from '../auth/session';
+import { clearSessionEnded, forgetKeep, rememberKeep, SESSION_LIMITS, sessionEnded } from '../auth/session';
 import { env } from '../config/env';
 import { authErrorMessage, t } from '../strings';
 import { reportError } from '../shared/reportError';
@@ -66,15 +66,20 @@ export function SignInPage({ staff = true, websiteUrl }: { staff?: boolean; webs
 
   /**
    * A sign-in (not a password reset). Staff: "Keep me signed in" is applied first, without waiting for it, so a
-   * sign-in window still opens straight from the click (Firebase applies it before the sign-in it precedes).
+   * sign-in window still opens straight from the click (Firebase applies it before the sign-in it precedes). When no
+   * sign-in comes of it, the choice is forgotten, so it can't be taken for a later one.
    */
   function signIn(action: (r: AuthRepository) => Promise<boolean | void>) {
-    return run((r) => {
-      if (staff) {
-        rememberKeep(keep);
-        r.keepSignedIn(keep).catch((e: unknown) => reportError(e, 'auth', { keep }));
+    return run(async (r) => {
+      if (!staff) return action(r);
+      rememberKeep(keep);
+      r.keepSignedIn(keep).catch((e: unknown) => reportError(e, 'auth', { keep }));
+      try {
+        return await action(r);
+      } catch (e) {
+        if ((await r.signedInAt().catch(() => null)) === null) forgetKeep(keep);
+        throw e;
       }
-      return action(r);
     });
   }
 

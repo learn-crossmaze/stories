@@ -275,7 +275,8 @@ async function runCommand<R>(name: string, data: Record<string, unknown>, reques
 
 /**
  * Calls an action once (reads, and jobs that are safe to repeat); failures arrive as ApiError. The top loading bar
- * shows while a read the person just asked for runs, not while a page refreshes itself in the background.
+ * shows while a read the person is waiting for runs (asked for just now, or following on from a save, a page's code
+ * or another read: `justAsked`), not while a page refreshes itself in the background.
  */
 export async function call<R = unknown>(action: string, data: Record<string, unknown>): Promise<R> {
   const done = justAsked() ? waitingFor() : null;

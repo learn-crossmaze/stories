@@ -4,6 +4,7 @@ import {
   browserLocalPersistence,
   browserSessionPersistence,
   createUserWithEmailAndPassword,
+  indexedDBLocalPersistence,
   GoogleAuthProvider,
   linkWithCredential,
   type OAuthCredential,
@@ -95,6 +96,14 @@ function zohoProvider() {
   return provider;
 }
 
+/**
+ * Where a kept sign-in is stored: where getAuth() starts every tab, IndexedDB (localStorage only in a browser
+ * without it, where getAuth() falls back to it too). It must be the same store: each tab watches the one it started
+ * on, so a sign-in kept anywhere else is moved back by the next tab that opens and signs out the first, and a
+ * sign-out then clears one store and leaves the other tabs signed in.
+ */
+const keptPersistence = () => (typeof indexedDB === 'undefined' ? browserLocalPersistence : indexedDBLocalPersistence);
+
 export function firebaseAuthRepository(auth: Auth, db: Firestore, fns: Functions): AuthRepository {
   /** A Zoho sign-in refused because the email already has an account, waiting to be linked. */
   let pendingZoho: { credential: OAuthCredential; email: string } | null = null;
@@ -152,7 +161,7 @@ export function firebaseAuthRepository(auth: Auth, db: Firestore, fns: Functions
         }
       }),
     sendPasswordReset: (email) => guard(() => sendPasswordResetEmail(auth, email.trim())),
-    keepSignedIn: (keep) => setPersistence(auth, keep ? browserLocalPersistence : browserSessionPersistence),
+    keepSignedIn: (keep) => setPersistence(auth, keep ? keptPersistence() : browserSessionPersistence),
     signedInAt: async () => {
       if (!auth.currentUser) return null;
       // auth_time: the moment of signing in, unchanged when the token is refreshed.

@@ -41,25 +41,78 @@ const storage = (kind: 'local' | 'session'): Store | null => {
 };
 
 /**
- * Remembers the choice made at sign-in, where the sign-in itself is kept: in this tab only when not kept (it goes
- * with the tab), on the device when kept.
+ * The choice made at sign-in. `uid` and `at` (the sign-in's auth_time) name the sign-in it was made for: the console
+ * fills them in when it first sees that sign-in (`keptSignedIn`), so a choice left behind by an earlier sign-in, in
+ * this tab or on this device, never applies to a later one.
  */
-export function rememberKeep(keep: boolean): void {
+interface KeepChoice {
+  keep: boolean;
+  uid?: string;
+  at?: number;
+}
+
+function readChoice(kind: 'local' | 'session'): KeepChoice | null {
   try {
-    storage(keep ? 'session' : 'local')?.removeItem(KEEP_KEY);
-    storage(keep ? 'local' : 'session')?.setItem(KEEP_KEY, keep ? '1' : '0');
+    const raw = storage(kind)?.getItem(KEEP_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Partial<Record<keyof KeepChoice, unknown>> | null;
+    if (typeof v?.keep !== 'boolean') return null;
+    return typeof v.uid === 'string' && typeof v.at === 'number' ? { keep: v.keep, uid: v.uid, at: v.at } : { keep: v.keep };
+  } catch {
+    return null;
+  }
+}
+
+function writeChoice(kind: 'local' | 'session', choice: KeepChoice): void {
+  try {
+    storage(kind)?.setItem(KEEP_KEY, JSON.stringify(choice));
   } catch {
     // Storage switched off: the session counts as kept, the longer limit.
   }
 }
 
-/** Whether this session was kept signed in. A sign-in from before the choice existed was kept (it was the only way). */
-export function keptSignedIn(): boolean {
-  try {
-    return (storage('session')?.getItem(KEEP_KEY) ?? storage('local')?.getItem(KEEP_KEY)) !== '0';
-  } catch {
-    return true;
+/** The store a choice is kept in: where the sign-in itself is kept, this tab when not kept, the device when kept. */
+const storeFor = (keep: boolean) => (keep ? 'local' : 'session');
+
+/** Remembers the choice made at sign-in, waiting for the sign-in it precedes (see `keptSignedIn`). */
+export function rememberKeep(keep: boolean): void {
+  // This tab's earlier choice goes: a kept sign-in replaces whatever this tab had.
+  if (keep) {
+    try {
+      storage('session')?.removeItem(KEEP_KEY);
+    } catch {
+      // Nothing to forget.
+    }
   }
+  writeChoice(storeFor(keep), { keep });
+}
+
+/** The sign-in didn't happen after all (a wrong password, a closed window): its choice waits for no other. */
+export function forgetKeep(keep: boolean): void {
+  const kind = storeFor(keep);
+  if (readChoice(kind)?.uid !== undefined) return;
+  try {
+    storage(kind)?.removeItem(KEEP_KEY);
+  } catch {
+    // Nothing to forget.
+  }
+}
+
+/**
+ * Whether the sign-in `uid` made at `signedInAt` (its auth_time, ms) was kept signed in: the choice tied to it, or
+ * else the choice still waiting for its sign-in (this tab's own first), which is then tied to it. A choice tied to
+ * any other sign-in is an earlier one's and is passed over. With no choice the sign-in was kept: before the choice
+ * existed, that was the only way.
+ */
+export function keptSignedIn(uid: string, signedInAt: number): boolean {
+  const kinds = ['session', 'local'] as const;
+  const found = kinds.map((kind) => ({ kind, choice: readChoice(kind) }));
+  const mine = found.find(({ choice }) => choice?.uid === uid && choice.at === signedInAt)?.choice;
+  if (mine) return mine.keep;
+  const waiting = found.find(({ choice }) => choice && choice.uid === undefined);
+  if (!waiting?.choice) return true;
+  writeChoice(waiting.kind, { keep: waiting.choice.keep, uid, at: signedInAt });
+  return waiting.choice.keep;
 }
 
 export type SessionEnd = 'kept' | 'notKept';
@@ -105,7 +158,7 @@ export function useSessionLimit(): void {
       repo.signedInAt().then(
         (at) => {
           if (!live || at === null) return;
-          const kept = keptSignedIn();
+          const kept = keptSignedIn(uid, at);
           if (!sessionOver(at, kept)) return;
           live = false;
           noteSessionEnded(kept);

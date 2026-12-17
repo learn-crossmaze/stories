@@ -12,12 +12,12 @@ export function fakeAuth(initial: AppUser | null = null, claims: StoriesClaims =
     claims: StoriesClaims;
     /** What each sign-in asked for (keepSignedIn), in order. */
     kept: boolean[];
-    /** When the session began (ms); now, unless a test says otherwise. */
+    /** When the session began (ms): set at each sign-in (and at the start, for `initial`), like a real auth_time. */
     signedInAtMs: number | null;
   } = {
     claims,
     kept: [],
-    signedInAtMs: null,
+    signedInAtMs: initial ? Date.now() : null,
     onChange(cb) {
       listeners.add(cb);
       cb(user);
@@ -26,11 +26,13 @@ export function fakeAuth(initial: AppUser | null = null, claims: StoriesClaims =
     async signInWithEmail(email) {
       if (repo.fail) throw repo.fail;
       user = { uid: 'u1', email, displayName: null, emailVerified: true };
+      repo.signedInAtMs = Date.now();
       emit();
     },
     async createAccount(fullName, email) {
       if (repo.fail) throw repo.fail;
       user = { uid: 'u1', email, displayName: fullName, emailVerified: false };
+      repo.signedInAtMs = Date.now();
       emit();
     },
     async signInWithGoogle() {
@@ -39,6 +41,7 @@ export function fakeAuth(initial: AppUser | null = null, claims: StoriesClaims =
     async signInWithZoho() {
       if (repo.fail) throw repo.fail;
       user = { uid: 'u1', email: 'staff@storiesforall.in', displayName: 'Staff', emailVerified: true };
+      repo.signedInAtMs = Date.now();
       emit();
     },
     async sendPasswordReset() {
@@ -48,10 +51,11 @@ export function fakeAuth(initial: AppUser | null = null, claims: StoriesClaims =
       repo.kept.push(keep);
     },
     async signedInAt() {
-      return user ? (repo.signedInAtMs ?? Date.now()) : null;
+      return user ? repo.signedInAtMs : null;
     },
     async signOut() {
       user = null;
+      repo.signedInAtMs = null;
       emit();
     },
     getClaims: async () => repo.claims,
