@@ -54,8 +54,8 @@ npx firebase init hosting:github
 
 Answers: repository `learn-crossmaze/stories`; run a build script → **Yes**, `npm ci && npm run build`; deploy on
 merge → **Yes**, branch `main`. This stores a deploy key as a GitHub secret and writes the workflows to
-`.github/workflows/`. Commit them. It also writes a pull-request preview workflow; delete
-`firebase-hosting-pull-request.yml` if you don't want preview links on PRs.
+`.github/workflows/`. It also writes a pull-request preview workflow: delete it, because `ci.yml` already builds
+PR previews, and only after the tests pass.
 
 From then on: **merge to `main` → site is live.** Hosting deploys from GitHub; Security Rules and indexes are
 deployed with `npx firebase deploy --only firestore` when they change (or `npm run deploy` for everything).

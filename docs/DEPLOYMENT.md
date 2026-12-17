@@ -10,7 +10,7 @@ Blaze plan, region `asia-south1`. The app is at `https://app.storiesforall.in`, 
 | Backend: Cloud Functions, Firestore rules, indexes and TTL policies, Storage rules | `deploy.yml` → *Backend* job once `DEPLOY_BACKEND` is on (§1); otherwise `npm run deploy:backend` by hand | every push to `main` |
 | Web app (Hosting target `app`) | `deploy.yml` → *Web app* job | every push to `main`, **after** the tests pass and the backend deployed |
 | Public website (Hosting target `site`) | `deploy.yml` → *Public website* job, once `DEPLOY_SITE` is on (docs/SITE.md); or `npm run deploy:site` | every push to `main`, after the tests and the backend |
-| PR previews | `firebase-hosting-pull-request.yml` | every pull request from this repo |
+| PR previews | `ci.yml` → *Preview channel* job, after every test passed | every pull request from this repo (not forks or Dependabot) |
 
 `deploy.yml` runs one deploy at a time (a newer merge waits for the running one) and never publishes a site whose tests
 failed or whose backend deploy failed, so the site can't get ahead of the backend ("the server is out of date").

@@ -76,8 +76,9 @@ else if (!dryRun) {
     if (!latest) fail('GitHub has no Deploy run for this commit yet: wait for it to start, then run again (or add --skip-ci-check).');
     const jobs = JSON.parse(output(`gh run view ${latest.databaseId} --json jobs`) || '{"jobs":[]}').jobs.filter((j) => /^ci \//.test(j.name));
     const unfinished = jobs.filter((j) => j.status !== 'completed');
-    const failed = jobs.filter((j) => j.status === 'completed' && j.conclusion !== 'success');
-    if (!jobs.length || unfinished.length) fail('GitHub is still testing this commit: wait for the tests in Actions → Deploy, then run again.');
+    // A skipped job passed nothing and failed nothing (the PR preview job is skipped on every push to main).
+    const failed = jobs.filter((j) => j.status === 'completed' && !['success', 'skipped'].includes(j.conclusion));
+    if (!jobs.some((j) => j.conclusion === 'success') || unfinished.length) fail('GitHub is still testing this commit: wait for the tests in Actions → Deploy, then run again.');
     if (failed.length) fail(`GitHub’s tests failed for this commit (${failed.map((j) => j.name).join(', ')}): fix them before deploying the backend.`);
     console.log('GitHub’s tests passed for this commit.');
   }
