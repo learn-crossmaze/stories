@@ -1214,3 +1214,33 @@ main h1[tabindex='-1']:focus { outline: none; }
 .release-for { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 13.5px; }
 .release ul { margin: 0; padding-left: 20px; }
 .release li + li { margin-top: 4px; }
+
+/* ---------- The file viewer (shared/FileViewer.tsx) ---------- */
+.dialog-wide { width: min(1120px, 100%); }
+.file-viewer { display: flex; flex-direction: column; gap: 12px; }
+.fv-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.fv-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fv-end { margin-left: auto; }
+.fv-zoom { min-width: 64px; font-variant-numeric: tabular-nums; }
+.fv-stage { position: relative; display: grid; height: min(68vh, 760px); min-height: 240px; overflow: auto; background: var(--surface-dim); border: 1px solid var(--outline); border-radius: var(--radius-md); }
+.fv-stage:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.fv-stage iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.fv-stage > .empty-state { place-self: center; }
+.fv-message { place-self: center; display: grid; justify-items: center; gap: 12px; margin: 0; padding: 24px; text-align: center; }
+.fv-image { display: grid; place-items: center; min-width: 100%; min-height: 100%; padding: 12px; box-sizing: border-box; width: max-content; }
+.fv-image-frame { position: relative; display: grid; place-items: center; }
+.fv-image img { display: block; max-width: 100%; max-height: calc(min(68vh, 760px) - 26px); background: #fff; box-shadow: 0 2px 10px rgb(20 16 8 / 16%); }
+.fv-keys { margin: 0; }
+@media (max-width: 600px) { .fv-stage { height: 62vh; } .fv-end { margin-left: 0; } }
+
+/* ---------- Export a list as Excel or CSV (admin/components/ExportMenu.tsx) ---------- */
+.export { position: relative; display: inline-flex; flex-direction: column; align-items: flex-end; }
+.export-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; min-width: 200px; display: flex; flex-direction: column; padding: 6px; background: var(--surface-raised); border: 1px solid var(--l-line, var(--outline)); border-radius: var(--l-radius-md, var(--radius-md)); box-shadow: 0 12px 32px rgb(20 16 8 / 14%); }
+.export-menu button { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--l-radius-sm, 6px); background: none; color: var(--on-surface); font: 500 14.5px var(--font-text); text-align: left; cursor: pointer; }
+.export-menu button:hover, .export-menu button:focus-visible { background: var(--l-hover, var(--primary-container)); }
+.export-menu .icon { width: 18px; height: 18px; color: var(--on-surface-muted); }
+.export-note { margin: 6px 0 0; max-width: 36rem; font-size: 13.5px; color: var(--on-surface-muted); text-align: right; }
+.export-note.form-error { color: var(--danger); }
+.list-actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.export-menu[hidden] { display: none; }
+.export-note:empty { margin: 0; }

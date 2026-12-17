@@ -9,6 +9,7 @@ import { ROLES } from '../generated/rbac';
 import { paths } from '../paths';
 import { AskHost } from '../shared/Ask';
 import { versionOf } from '../shared/buildInfo';
+import { FileViewerHost } from '../shared/FileViewer';
 import { InstallApp } from '../shared/InstallApp';
 import { track } from '../shared/loadingBar';
 import { NewVersionBar } from '../shared/NewVersionBar';
@@ -422,6 +423,8 @@ function Shell() {
             </PageErrorBoundary>
           </main>
         </div>
+        {/* Files opened in the console's own viewer, over the page and its dialogs (shared/fileView.ts). */}
+        <FileViewerHost resetKey={pathname} />
         {/* Questions asked with confirmAsk, over everything else. */}
         <AskHost resetKey={pathname} />
       </div>

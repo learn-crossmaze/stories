@@ -14,11 +14,14 @@ import {
   ChartColumn,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Compass,
   CreditCard,
   Download,
+  ExternalLink,
+  FileSpreadsheet,
   Folder,
   History,
   House,
@@ -39,6 +42,7 @@ import {
   Plus,
   Printer,
   RefreshCw,
+  RotateCw,
   ScanBarcode,
   Search,
   SlidersHorizontal,
@@ -52,6 +56,8 @@ import {
   Users,
   Wallet,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 
 // Small shared UI pieces. Icons are lucide outline icons (ISC licence), as in LITMUS; named imports keep the bundle
@@ -105,6 +111,12 @@ const icons = {
   phone: Phone,
   download: Download,
   versions: Tag,
+  chevronLeft: ChevronLeft,
+  zoomIn: ZoomIn,
+  zoomOut: ZoomOut,
+  rotate: RotateCw,
+  external: ExternalLink,
+  sheet: FileSpreadsheet,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;

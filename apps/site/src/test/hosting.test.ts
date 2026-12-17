@@ -65,6 +65,8 @@ describe('website headers', () => {
     expect(directive(staff, 'worker-src')).toContain("'self'");
     expect(directive(staff, 'connect-src')).toContain("'self'");
     expect(directive(staff, 'manifest-src')).toContain("'self'");
+    // The file viewer shows a PDF with the browser's own viewer, in a frame of the file held in memory (a blob: address).
+    expect(directive(headersFor('app', '/people/documents')['Content-Security-Policy-Report-Only'], 'frame-src')).toContain('blob:');
     // The offline page carries no script, so the policy needs no hash for it.
     expect(read('apps/web/public/offline.html')).not.toMatch(/<script/i);
   });

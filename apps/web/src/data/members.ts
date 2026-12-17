@@ -165,10 +165,10 @@ export function renewalState(m: Pick<Member, 'renewalDueAt'>): Exclude<RenewalFi
 }
 
 /**
- * The branch's members, 50 at a time: alphabetical, or by renewal date when
+ * The branch's members, 50 at a time (`size`: an export reads more): alphabetical, or by renewal date when
  * filtering by subscription (soonest first; most recently lapsed first for expired).
  */
-export async function listMembers(orgId: string, branchId: string, f: MemberFilters, after?: DocumentSnapshot): Promise<Page<Member>> {
+export async function listMembers(orgId: string, branchId: string, f: MemberFilters, after?: DocumentSnapshot, size = 50): Promise<Page<Member>> {
   const due = renewalWindow();
   const { now } = due;
   const c: QueryConstraint[] = [where('homeBranchId', '==', branchId)];
@@ -179,7 +179,7 @@ export async function listMembers(orgId: string, branchId: string, f: MemberFilt
   else if (f.renewal === 'EXPIRED') c.push(where('renewalDueAt', '<', now), orderBy('renewalDueAt', 'desc'));
   else if (f.renewal === 'NONE') c.push(where('renewalDueAt', '==', null), orderBy('fullName'));
   else c.push(orderBy('fullName'));
-  return page<Member>(`orgs/${orgId}/members`, c, 50, after);
+  return page<Member>(`orgs/${orgId}/members`, c, size, after);
 }
 
 /** Member counts per subscription bucket at a branch (count queries: one read per 1000 members). */

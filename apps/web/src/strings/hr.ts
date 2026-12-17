@@ -491,7 +491,7 @@ export const ht = {
   lineName: 'Description',
   lineAmount: 'Amount (₹)',
   removeLine: 'Remove',
-  downloadPayslip: 'Payslip PDF',
+  registerOf: (month: string, where: string) => `salary register, ${month}, ${where}`,
   downloadPayslipFor: (name: string, m: string) => `Payslip PDF for ${name}, ${m}`,
   noPayslips: 'No payslips yet.',
   noRunYet: 'Payroll for this month has not been prepared.',

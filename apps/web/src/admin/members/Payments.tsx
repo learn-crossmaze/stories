@@ -16,11 +16,60 @@ import { lt } from '../../strings/library';
 import { Dialog, DialogActions, FormError, SelectField, TextField } from '../components/Dialog';
 import { NeedBranch, Notice, TabPanel, Tabs } from '../components/kit';
 import { useWorkspace } from '../Workspace';
+import type { Sheet } from '../../shared/xlsx';
+import { ft } from '../../strings/files';
+import { ExportMenu } from '../components/ExportMenu';
+import { exportName, inRupees, stampOf } from '../exports';
 
 /** "UPI", "Razorpay link"… */
 export const methodLabel = (m: string) => lt.paymentMethods[m] ?? label(m.replace(/^(OFFLINE|ONLINE)_/, ''));
 /** Refund status in words: always text, never colour alone. */
 export const RefundBadge = makeStatusBadge<string>({ SUCCESS: 'ok', PENDING: 'info', PROCESSING: 'info', FAILED: 'danger', NEEDS_ATTENTION: 'warn' }, (s) => lt.refundStatus[s] ?? label(s));
+
+const viewName = (view: PaymentView) => ({ RECEIVED: lt.paymentsReceived, ATTENTION: lt.paymentsAttention, REFUNDS: lt.paymentsRefunds })[view];
+
+/** The payments a tab lists, as a sheet: received (or needing attention) with what was refunded, or the refunds. */
+export function paymentSheet(view: PaymentView, rows: Payment[]): Sheet {
+  const name = viewName(view);
+  if (view === 'REFUNDS')
+    return {
+      name,
+      rows: [
+        [ft.date, ft.memberCode, ft.memberName, ft.amount, ft.depositPart, ft.method, ft.reference, ft.status, ft.note, ft.reason, ft.recordedBy],
+        ...rows.map((p) => [
+          stampOf(p.at),
+          p.memberCode ?? '',
+          p.memberName ?? '',
+          inRupees(p.amountMinor),
+          inRupees(p.depositMinor),
+          methodLabel(p.method),
+          p.reference ?? '',
+          lt.refundStatus[p.status] ?? label(p.status),
+          p.failure || p.note || '',
+          p.reason ?? '',
+          p.recordedByEmail ?? '',
+        ]),
+      ],
+    };
+  return {
+    name,
+    rows: [
+      [ft.date, ft.memberCode, ft.memberName, ft.paidFor, ft.method, ft.reference, ft.amount, ft.refunded, ft.status, ft.note],
+      ...rows.map((p) => [
+        stampOf(p.at),
+        p.memberCode ?? '',
+        p.memberName ?? '',
+        p.lines.map((l) => label(l.type)).join(' + '),
+        methodLabel(p.method),
+        p.reference ?? '',
+        inRupees(p.amountMinor),
+        inRupees(p.refundedMinor),
+        label(p.status),
+        p.status === 'NEEDS_ATTENTION' ? (p.note ?? '') : '',
+      ]),
+    ],
+  };
+}
 
 /**
  * Refunds (part of) a payment. A Razorpay payment goes back through Razorpay
@@ -136,6 +185,7 @@ export function RefundDialog({ orgId, payment, memberName, onClose, onDone }: { 
 
 function BranchPayments({ orgId, branchId }: { orgId: string; branchId: string }) {
   const { claims } = useAuth();
+  const { branchName } = useWorkspace();
   const canRefund = can(claims, 'payments.refund', orgId, branchId);
   const [view, setView] = useState<PaymentView>('RECEIVED');
   const tabsId = useId();
@@ -185,6 +235,17 @@ function BranchPayments({ orgId, branchId }: { orgId: string; branchId: string }
         {notice && <Notice tone="ok">{notice}</Notice>}
         <FormError error={error} />
         {view === 'ATTENTION' && <p className="muted small">{lt.paymentsAttentionHint}</p>}
+        {/* The file holds the rows this tab lists. */}
+        {!list.loading && rows.length > 0 && (
+          <div className="toolbar">
+            <div className="list-actions">
+              <ExportMenu
+                what={`${lt.paymentsTitle}: ${viewName(view)}`}
+                build={() => ({ baseName: exportName(view === 'REFUNDS' ? 'refunds' : view === 'ATTENTION' ? 'payments-attention' : 'payments', branchName(branchId)), sheet: paymentSheet(view, rows) })}
+              />
+            </div>
+          </div>
+        )}
         {list.loading ? (
           <SkeletonRows rows={5} />
         ) : list.error ? (

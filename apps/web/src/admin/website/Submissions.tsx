@@ -2,7 +2,8 @@ import { type ReactNode, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { errorText } from '../../data/api';
-import { deleteSubmission, downloadCsv, downloadResume, type Form, getSubmission, listSubmissions, markHandled, type Submission } from '../../data/site';
+import { deleteSubmission, downloadCsv, downloadResume, fetchResume, type Form, getSubmission, listSubmissions, markHandled, type Submission } from '../../data/site';
+import { viewFiles } from '../../shared/fileView';
 import { paths } from '../../paths';
 import { confirmAsk } from '../../shared/Ask';
 import { PhoneLink, telLink, whatsappLink } from '../../shared/PhoneLink';
@@ -11,6 +12,7 @@ import { useAsync } from '../../shared/useAsync';
 import { Badge, EmptyState, ErrorState, Icon, SkeletonRows, TableWrap } from '../../shared/ui';
 import { TextArea } from '../../shared/fields';
 import { t } from '../../strings';
+import { ft } from '../../strings/files';
 import { st } from '../../strings/site';
 
 const FORMS: Form[] = ['MEMBERSHIP', 'CONTACT', 'FRANCHISE', 'JOB'];
@@ -203,9 +205,20 @@ export function SubmissionPage() {
             </>
           )}
           {s.resume && (
-            <button type="button" className="btn btn-outlined align-start" disabled={busy} onClick={() => void act(() => downloadResume(s.id))}>
-              <Icon name="folder" /> {st.downloadCv(s.resume.name)}
-            </button>
+            <p className="row">
+              {/* In the console's viewer (a PDF shows there; a Word file offers its download). */}
+              <button
+                type="button"
+                className="btn btn-outlined"
+                disabled={busy}
+                onClick={() => void act(() => viewFiles([{ key: `cv:${s.id}`, name: ft.cvName(s.name), load: () => fetchResume(s.id) }]))}
+              >
+                <Icon name="folder" /> {ft.viewCv(s.resume.name)}
+              </button>
+              <button type="button" className="btn btn-text" disabled={busy} aria-label={st.downloadCv(s.resume.name)} onClick={() => void act(() => downloadResume(s.id))}>
+                <Icon name="download" /> {ft.downloadCv}
+              </button>
+            </p>
           )}
         </section>
         <aside className="editor-side">

@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command, errorText } from '../../data/api';
-import { type AttendanceRecord, type Correction, dayRecords, finalizeMonth, type Holiday, hours, listHolidays, listShifts, monthLock, monthSummaries, pendingCorrections, previousMonth, punch, timeOf } from '../../data/attendance';
+import { type AttendanceRecord, type Correction, dayRecords, finalizeMonth, type Holiday, hours, listHolidays, listShifts, monthLock, type MonthSummary, monthSummaries, pendingCorrections, previousMonth, punch, timeOf } from '../../data/attendance';
 import { monthIST, todayIST } from '../../shared/dates';
 import { type Employee, listEmployees } from '../../data/hr';
 import { pendingLeave } from '../../data/leave';
@@ -20,6 +20,10 @@ import { ConfirmWithReason, Dialog, DialogActions, FormError, useSubmit } from '
 import { Notice, TabPanel, Tabs } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 import { AdjustDialog, AdjustManyDialog, DayBadge, DayFlags, ShiftDialog, type ShiftHours, useCorrectionDecision } from './attendanceKit';
+import type { Sheet } from '../../shared/xlsx';
+import { ft } from '../../strings/files';
+import { ExportMenu } from '../components/ExportMenu';
+import { exportName } from '../exports';
 import { DecideButtons, DecisionNotices, useHidden, useTicks } from './decisions';
 
 type Tab = 'day' | 'month' | 'corrections';
@@ -249,6 +253,36 @@ function DayBoard({ orgId, scope }: { orgId: string; scope: string[] | 'ALL' }) 
   );
 }
 
+/** A month's summaries for a branch (or head office) as a sheet: the columns of the table and the rest of each summary. */
+export function attendanceSheet(month: string, where: string, rows: MonthSummary[]): Sheet {
+  const c = ht.summaryCols;
+  return {
+    name: `${ht.navAttendance} ${month}`,
+    rows: [
+      [ft.employeeCode, ft.name, ft.branch, ft.month, c.present, c.halfDays, c.absent, c.weeklyOffs, c.holidays, c.leaveDays, ft.paidLeave, c.lateDays, ft.missedCheckouts, ft.hoursWorked, c.payableDays, ft.daysInMonth, ft.outOfDate],
+      ...rows.map((s) => [
+        s.employeeCode,
+        s.employeeName,
+        where,
+        s.month,
+        s.present,
+        s.halfDays,
+        s.absent,
+        s.weeklyOffs,
+        s.holidays,
+        s.leaveDays,
+        s.paidLeaveDays,
+        s.lateDays,
+        s.missedCheckouts,
+        Math.round(((s.workedMinutes ?? 0) / 60) * 100) / 100,
+        s.payableDays,
+        s.days,
+        s.stale ? ft.yes : '',
+      ]),
+    ],
+  };
+}
+
 /**
  * Summaries, finalize and reopen. `corrections` is the page's list of corrections still waiting (undefined
  * when it could not be read): what waits for this month and branch is said before Finalize is pressed. It is a
@@ -322,6 +356,15 @@ function MonthView({ orgId, scope, corrections, onLook, goToCorrections }: { org
           <button type="button" className="btn btn-outlined" onClick={() => setReopening(true)}>
             {ht.reopen}
           </button>
+        )}
+        {/* The summaries on screen: the month and the place picked. */}
+        {!data.loading && !!data.data?.summaries.length && (
+          <div className="list-actions">
+            <ExportMenu
+              what={`${ht.tabMonth} · ${month} · ${whereLabel}`}
+              build={() => ({ baseName: exportName('attendance', month, whereLabel), sheet: attendanceSheet(month, whereLabel, data.data?.summaries ?? []) })}
+            />
+          </div>
         )}
       </div>
       {notice && <Notice tone="ok">{notice}</Notice>}

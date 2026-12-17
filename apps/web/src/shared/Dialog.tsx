@@ -20,7 +20,7 @@ const isNewest = (dialog: object) => openDialogs[openDialogs.length - 1] === dia
  * in, stays in (Tab wraps) and returns on close.
  * Focus starts on the first control of the body, or on the one marked `data-autofocus` (a scan field, say).
  * With dialogs on top of one another, Escape and Tab belong to the newest.
- * Forms get room for two columns; `narrow` suits a short confirmation or a single field.
+ * Forms get room for two columns; `narrow` suits a short confirmation or a single field, `wide` a file or a picture.
  * While `busy` (a save under way) neither Escape, the close button nor a click outside closes it: what was sent
  * would carry on with nobody to see how it ended. Its own buttons are the caller's to hold back (DialogActions does).
  */
@@ -30,6 +30,7 @@ export function Dialog({
   onClose,
   children,
   narrow,
+  wide,
   busy,
 }: {
   title: string;
@@ -38,6 +39,7 @@ export function Dialog({
   onClose: () => void;
   children: ReactNode;
   narrow?: boolean;
+  wide?: boolean;
   busy?: boolean;
 }) {
   const titleId = useId();
@@ -92,7 +94,7 @@ export function Dialog({
   }, [previous]);
   return (
     <div className="dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className={narrow ? 'dialog dialog-narrow' : 'dialog'} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={busy || undefined} ref={ref}>
+      <div className={narrow ? 'dialog dialog-narrow' : wide ? 'dialog dialog-wide' : 'dialog'} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={busy || undefined} ref={ref}>
         <div className="dialog-head">
           <div className="dialog-titles">
             <h2 id={titleId}>{title}</h2>
