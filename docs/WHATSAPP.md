@@ -254,7 +254,7 @@ latest reason. It is not sent on WhatsApp, which may be what is failing. Look at
 
 ## Deploying
 
-`npm run deploy:backend` deploys two new functions: `whatsapp-send` (a Firestore trigger) and `whatsappWebhook`.
+The backend deploy (`npm run publish:all`, docs/DEPLOYMENT.md §2) deploys two new functions: `whatsapp-send` (a Firestore trigger) and `whatsappWebhook`.
 
 - **First deploy:** it can take a few minutes longer. The Firebase CLI turns on the *Eventarc* API for the Firestore
   trigger; if it reports that Eventarc permissions are still propagating, wait a few minutes and run it again.

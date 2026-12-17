@@ -51,7 +51,7 @@ function once(seen: Set<string>, snap: DocumentSnapshot) {
   seen.add(snap.id);
 }
 
-/** BUSINESS_RULES D11: in the MVP a member borrows and reserves at their home branch only (returns go anywhere). */
+/** docs/DECISIONS.md D11: in the MVP a member borrows and reserves at their home branch only (returns go anywhere). */
 export function requireHomeBranch(member: Pick<Member, 'homeBranchId' | 'fullName'>, branchId: string) {
   if (member.homeBranchId !== branchId) {
     throw errors.conflict('NOT_HOME_BRANCH', `${member.fullName} is a member of another branch, and borrows and reserves there only.`);

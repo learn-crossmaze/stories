@@ -1,0 +1,88 @@
+# Stories — Backend modules
+
+The backend (`functions/src`) is organized by domain, one folder each. A module that only builds on the ones below
+it can be changed, tested and reviewed without touching the others; two modules that need each other have to be
+changed together, and a mistake in one breaks both. This page says what the rule is, how it is checked and how to
+work on one module. Who depends on whom today is generated: [MODULES_MAP.md](MODULES_MAP.md).
+
+## The modules
+
+| Module | Holds |
+|---|---|
+| `core` | the `command()` / `query()` pipeline (`callable.ts`), the router, the caller's rights (`rbac.ts`), audit, limits, idempotency, sealed secrets, money, numbering helpers, notifications, sweeps |
+| `generated` | `rbac.ts`, written by `npm run gen:rbac` from `firebase/rules-src/permissions.json`; counts as core |
+| `platform` | bootstrap of the first Super Admin, users, the maintenance job, the sealing check |
+| `organization` | organizations, branches, departments, staff and roles, library rules, numbering patterns |
+| `catalogue` | books, covers, ISBN look-ups, search tokens |
+| `inventory` | copies, locations, receiving, shelving, the copy state machine |
+| `members` | members and guardians, member self-service (`me.ts`) |
+| `billing` | plans, subscriptions, payments (offline and Razorpay), deposits, refunds |
+| `circulation` | the desk (issue, return, exchange), reservations, transfers |
+| `delivery` | home deliveries, couriers, fees, the courier webhook |
+| `hr` | employees, documents, attendance, leave, payroll, letters, offers |
+| `messaging` | WhatsApp settings, the outbox and its webhook |
+| `site` | the public website's content, pages and inbox |
+| `tools` | scripts run by hand (seed, one-off migrations); nothing imports them |
+
+`functions/src/index.ts` (the deployed functions, schedules and webhooks) and `functions/src/routes.ts` (every action
+of the `api` router) join all modules together: they are the composition root and may import anything.
+
+## The rules (checked in CI; docs/DECISIONS.md D27)
+
+1. **The core never imports a domain module.** Everything builds on the core; a core that needs a module makes
+   every module depend on that one. A module adds to the core by passing what it needs in (a callback, a registered
+   handler), or the shared part moves into the core.
+2. **No loops between modules.** A module may build on another in one direction only. When two modules need each
+   other, move what both need into the one that owns it, or into the core (types, schemas, small helpers), or call
+   through the module that owns the data.
+
+`npm run modules:check` (part of `npm run ci` and of CI) reads every relative import in `functions/src` (type-only
+ones too: they tie modules together all the same; `tools/check-modules.mjs`) and fails on:
+
+- an import that closes a loop between modules, or a core import of a module, that is **not** in
+  `tools/modules-allowlist.json`;
+- an entry of that list that no longer exists: remove it, so the list can only shrink;
+- a stale [MODULES_MAP.md](MODULES_MAP.md) (`npm run modules:map` rewrites it).
+
+The list was frozen on 2026-12-18 with what the code did then: one loop through eight modules (`billing`,
+`catalogue`, `circulation`, `delivery`, `hr`, `inventory`, `members`, `organization`; 20 imports) and one core import
+(`core -> messaging`: `core/notify.ts` queues WhatsApp messages through `messaging/whatsapp.ts`). **Never add to it**:
+a new dependency between modules goes one way, or the check fails.
+
+## Making the list shorter
+
+Each removed edge is a small pull request of its own, with no change in behaviour. Good first ones, where the
+dependency is only a shared helper or type:
+
+- `billing -> catalogue`: billing uses only the `money` schema and `AGE_GROUPS` from `catalogue/model.ts`, which
+  belong in `core/schemas.ts`.
+- `hr -> catalogue`: hr uses only the Storage helpers in `catalogue/covers.ts` (`bucket`, `downloadUrl`,
+  `IMAGE_TYPES`), which belong in the core.
+- `core -> messaging`: let `messaging` register its WhatsApp sender with `core/notify.ts` when the functions start.
+
+Moving something from one module of the loop into another one only turns the arrow round, and the check refuses
+the new edge: move it into the core, or into a module outside the loop. Run `npm run modules:check` after the move:
+it names the entries that are gone, to remove from the list.
+
+## Working on one module
+
+- While working: `npm run test:module -- <area>` (e.g. `hr`, `delivery`, `billing`; `npm run test:module -- --list`
+  shows every area and its test files): the module rules, the type checks, then that area's unit, web and emulator
+  tests (`tools/test-module.mjs`). `--no-emulator` skips the emulator suites for a quicker loop.
+- Before the pull request: `npm run ci` (everything; CI runs the same checks), see [TESTING.md](TESTING.md).
+- A change that needs another module changed too: change that module through what it exports, or first move the
+  shared part (its own small pull request).
+
+## Where a module's pieces are
+
+| Piece | Where |
+|---|---|
+| Actions (commands and queries) | `functions/src/<module>/*.ts`, listed in `functions/src/<module>/index.ts`; routed in `functions/src/routes.ts` |
+| Scheduled jobs, webhooks, triggers | exported by the module's `index.ts`, deployed from `functions/src/index.ts` |
+| Permissions | `firebase/rules-src/permissions.json`, then `npm run gen:rbac` ([RBAC.md](RBAC.md), [RBAC_TABLE.md](RBAC_TABLE.md)) |
+| Security Rules (client reads) | `firebase/rules-src/firestore.rules.tmpl`, then `npm run gen:rbac` |
+| Indexes and TTL policies | `firebase/firestore.indexes.json` |
+| Web app: data layer, pages, text | `apps/web/src/data/<module>.ts`, `apps/web/src/admin/<area>/`, `apps/web/src/strings/<area>.ts` |
+| Tests | `functions/test/unit/`, `functions/test/emulator/` (plus a sample input in `sampleInput.ts` for each new action), `apps/web/src/test/` |
+| Docs | the module's page in `docs/` (e.g. [HRMS.md](HRMS.md), [DELIVERY.md](DELIVERY.md)), [API.md](API.md), [DECISIONS.md](DECISIONS.md) |
+| What staff notice | `apps/web/src/admin/changelog.ts` (Versions page) |

@@ -1,6 +1,6 @@
 # Stories — Payments
 
-## Phase 1: counter payments (BUSINESS_RULES D1)
+## Phase 1: counter payments (DECISIONS D1)
 
 Until the online gateway arrives (Phase 2, Razorpay), subscriptions and deposits are paid at the counter and
 **recorded** by staff with `payments.recordOffline`:

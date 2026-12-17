@@ -1,4 +1,4 @@
-// Master control → Library rules (docs/BUSINESS_RULES.md D3, and the deposit sign-off limit in docs/PAYMENTS.md):
+// Master control → Library rules (docs/DECISIONS.md D3, and the deposit sign-off limit in docs/PAYMENTS.md):
 // the organization's settings that were only defaults in code. Stored where the code already reads them
 // (orgs/{o}/config/circulation and orgs/{o}/config/deposits).
 import { FieldValue } from 'firebase-admin/firestore';

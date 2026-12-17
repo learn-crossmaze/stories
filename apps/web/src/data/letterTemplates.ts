@@ -66,6 +66,6 @@ export const archiveTemplate = (orgId: string, templateId: string, reason: strin
 export const previewTemplate = (orgId: string, t: Omit<TemplateText, 'kind'> & { branchId: string | null }) =>
   openFile('letterTemplates-preview', { orgId, name: t.name, subject: t.subject, body: t.body, acceptance: t.acceptance, branchId: t.branchId });
 
-const TOKEN = /\{\{\s*([A-Za-z]+)\s*\}\}/g;
+const TOKEN = /\{\{\s*([A-Z]+)\s*\}\}/gi;
 /** Placeholders a text uses. */
 export const usedPlaceholders = (text: string) => [...new Set([...text.matchAll(TOKEN)].map((m) => m[1]))];

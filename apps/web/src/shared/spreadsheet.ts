@@ -89,7 +89,7 @@ async function readXlsx(bytes: Uint8Array): Promise<string[][]> {
 
 /** CSV (comma, semicolon or tab separated, quotes allowed), as Excel saves it. */
 export function parseCsv(src: string): string[][] {
-  const body = src.replace(/^﻿/, '');
+  const body = src.replace(/^\ufeff/, '');
   const firstLine = body.split(/\r?\n/, 1)[0] ?? '';
   const sep = [',', ';', '\t'].sort((a, b) => firstLine.split(b).length - firstLine.split(a).length)[0];
   const rows: string[][] = [];

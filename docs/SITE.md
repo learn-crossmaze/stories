@@ -127,8 +127,9 @@ Tests and build: `npm run test:site`, `npm run build:site` (CI runs both).
 1. **Create the Hosting site:** Firebase console → Hosting → *Add another site* → site ID `storiesforall-website`. Site IDs
    are unique across all of Firebase; if it's taken, pick another (e.g. `storiesforall-in`) and change `"site"` in
    `.firebaserc` → `targets` to that ID.
-2. **Deploy the backend** (adds the `sitePublic` function): `npm run deploy:backend`.
-3. **Deploy the site once by hand:** `npm run deploy:site`. It's then live at `https://storiesforall-website.web.app` (or
+2. **Deploy the backend** (adds the `sitePublic` function): `npm run publish:all` (docs/DEPLOYMENT.md §2).
+3. **Deploy the site once by hand:** `npm run deploy:site` (from an up-to-date `main` whose GitHub tests passed:
+   the deploy guard, docs/DEPLOYMENT.md §2). It's then live at `https://storiesforall-website.web.app` (or
    your site ID). Check the pages and that plans and branches load.
 4. **Automatic deploys:** GitHub → Settings → Secrets and variables → Actions → **Variables** → `DEPLOY_SITE` =
    `true`. From then on every merge to `main` deploys the site after the tests (and the backend, when automatic).

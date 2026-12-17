@@ -1,7 +1,7 @@
 # Stories — Business Rules
 
-> Status: rules 1–37 are **final** (from the product brief). Decisions D1–D11 in section 3 were **accepted by the
-> product owner on 2026-09-27** and are now binding for implementation.
+> Status: rules 1–37 are **final** (from the product brief). Decisions D1–D11 (docs/DECISIONS.md) were **accepted by
+> the product owner on 2026-09-27** and are now binding for implementation.
 
 ## 1. Final rules (current version)
 
@@ -62,23 +62,11 @@ state; the copy moves `ISSUED → UNDER_INSPECTION`. Any transition not drawn ab
 
 **Condition** (`NEW, GOOD, FAIR, DAMAGED, UNUSABLE`) changes are recorded as copy events, never silently overwritten.
 
-## 3. Interpretations & decisions (accepted 2026-09-27)
+## 3. Interpretations & decisions
 
 Implementation notes (Phase 1): an **exchange** is counted when books are returned and others issued in one desk
 transaction (count = min(returned, issued)); separate return and issue visits are not counted as exchanges.
 Guardians are required for everyone **under 18** (D8); children (<13) have no login of their own.
 
-
-| # | Topic | Proposed rule | Why |
-|---|---|---|---|
-| D1 | Payments before Phase 2 | In Phase 1, subscriptions and deposits are activated by **staff-recorded offline payments** (cash/UPI/card at counter) — a real `payments` record with `method=OFFLINE_*`, recorded by an authorized user and audited. Online gateway (Razorpay) arrives in Phase 2. | Phase 1 includes subscriptions/deposits but payments are Phase 2; this avoids fake payments. |
-| D2 | Do allocated reservations count toward the borrowing limit? | **Yes** for `ALLOCATED` (a copy is set aside for the member); **no** for `WAITING` in queue. Max waiting reservations per member configurable (default = plan limit). | Prevents members hoarding copies beyond their plan. |
-| D3 | Reservation pickup window | Allocated copy held for a configurable window (default 48h, branch-local), then released to next in queue. | Otherwise copies are stranded. |
-| D4 | Expired subscription + delivery | Members with expired subscriptions may book a **return pickup** (charged) but not delivery of new books. | Follows rule "can return books". |
-| D5 | Lost/damaged charges | Charge = configurable policy per book (default: acquisition cost or catalogue replacement price) × condition factor; applied via deposit **deduction** (maker-checker) or a separate payment. | Needed for deposit settlement. |
-| D6 | Renewal timing | Renewal before expiry creates a new subscription starting at the old `endAt` (no gap, no overlap); after expiry it starts on payment. Loans carry over to the new term automatically (loan keeps original `subscriptionId`; limit counted against the active term). | Preserves history, continuous borrowing. |
-| D7 | Plan changes mid-term (upgrade/downgrade) | **Upgrade:** allowed any time, pro-rated — the new plan starts on payment for its full period and the unused days of the current term are credited (price × unused days ÷ term days, whole rupees down); see SUBSCRIPTIONS.md. **Downgrade:** at renewal only. Downgrade below current loan count allowed but blocks new issues until under the new limit. | Members pay only for what they use; no refunds needed for upgrades. |
-| D8 | Minimum member age for own login | Children (< 13, configurable) have no login; guardian manages them. Teens may get own login linked to guardian (configurable). | Privacy / consent. |
-| D9 | Catalogue ownership | Single Stories-wide catalogue managed by head office; franchises own copies. Franchise-specific titles later via `visibility`. | Avoids duplicate titles; consistent discovery. |
-| D10 | Region/currency/jurisdiction | India: `asia-south1`, INR, Indian payroll statutory components as configurable rules. | Implied by PF/ESI/PT/TDS. |
-| D11 | Branch a member borrows from | MVP: member's home branch (and its delivery zones). Cross-branch borrowing is a future phase. | Brief §57. |
+The decisions D1–D11 (accepted by the product owner on 2026-09-27) and every later one are in
+[DECISIONS.md](DECISIONS.md), with the same numbers.

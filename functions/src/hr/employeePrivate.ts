@@ -51,7 +51,7 @@ function tickFromDetails(tx: Transaction, snap: DocumentSnapshot, keys: string[]
   if (ticks) tx.update(snap.ref, { ...ticks, updatedAt: FieldValue.serverTimestamp() });
 }
 
-const pan = z.union([z.literal(''), z.string().trim().toUpperCase().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'must be a valid PAN (ABCDE1234F)')]).default('');
+const pan = z.union([z.literal(''), z.string().trim().toUpperCase().regex(/^[A-Z]{5}\d{4}[A-Z]$/, 'must be a valid PAN (ABCDE1234F)')]).default('');
 const text = (max: number) => z.string().trim().max(max).default('');
 
 /** Personal and statutory details (orgs/{o}/employees/{e}/private/profile). */

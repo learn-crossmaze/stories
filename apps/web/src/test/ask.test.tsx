@@ -152,7 +152,7 @@ describe('no browser boxes', () => {
       text
         .split('\n')
         .map((line, i) => ({ file, line: i + 1, text: line.trim() }))
-        .filter(({ text }) => /(^|[^.\w])(window\.)?(confirm|alert|prompt)\(/.test(text) && !text.startsWith('//') && !text.startsWith('*')),
+        .filter(({ text }) => /(?:^|[^.\w])(?:window\.)?(?:confirm|alert|prompt)\(/.test(text) && !text.startsWith('//') && !text.startsWith('*')),
     );
     expect(calls).toEqual([]);
   });

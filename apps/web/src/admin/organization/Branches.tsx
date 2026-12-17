@@ -28,14 +28,14 @@ function initialHours(b?: Branch): Hours {
 /** Client-side checks mirror the server schema so most mistakes show inline. */
 function validate(f: Record<string, string>, creating: boolean) {
   const e: Record<string, string> = {};
-  if (creating && !/^[A-Za-z0-9]{2,8}$/.test(f.code)) e.code = t.branchCodeHint;
+  if (creating && !/^[A-Z0-9]{2,8}$/i.test(f.code)) e.code = t.branchCodeHint;
   if (f.name.trim().length < 2) e.name = t.required;
   if (f.line1.trim().length < 3) e.line1 = t.required;
   if (f.city.trim().length < 2) e.city = t.required;
   if (f.state.trim().length < 2) e.state = t.required;
   if (!/^\d{6}$/.test(f.postalCode.trim())) e.postalCode = 'Enter a 6-digit PIN code.';
   if (!/^\+?[0-9 ]{8,16}$/.test(f.phone.trim())) e.phone = 'Enter a valid phone number.';
-  if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) e.email = 'Enter a valid email address.';
+  if (f.email.trim() && !/^[^@\s]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(f.email.trim())) e.email = 'Enter a valid email address.';
   return e;
 }
 

@@ -10,7 +10,7 @@ import { ht } from '../../strings/hr';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, TextField, useAction, useSubmit } from '../components/Dialog';
 import { useWorkspace } from '../Workspace';
 
-const isTime = (v: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+const isTime = (v: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
 const isCount = (v: string, max: number) => /^\d+$/.test(v) && Number(v) <= max;
 
 function ShiftDialog({ orgId, shift, onClose, onSaved }: { orgId: string; shift?: Shift; onClose: () => void; onSaved: () => void }) {

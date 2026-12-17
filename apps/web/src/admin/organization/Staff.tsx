@@ -63,7 +63,7 @@ export function RolesDialog({
   const orgWide = roles.some(isOrgWide) || (own.data ?? []).some((r) => r.wholeOrg && custom.includes(r.id));
   const all = orgWide || allBranches;
   const errors = {
-    email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) ? undefined : 'Enter a valid email address.',
+    email: /^[^@\s]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(email.trim()) ? undefined : 'Enter a valid email address.',
     roles: roles.length || custom.length ? undefined : 'Choose at least one role.',
     branches: all || picked.length ? undefined : 'Choose at least one branch.',
   };

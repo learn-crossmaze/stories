@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be a valid id');
+export const id = z.string().regex(/^[\w-]{1,64}$/, 'must be a valid id');
 export const name = z.string().trim().min(2, 'is too short').max(80, 'is too long');
 export const reason = z.string().trim().min(3, 'please give a reason').max(500);
 

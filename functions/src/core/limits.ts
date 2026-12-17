@@ -24,7 +24,7 @@ const HOUR_MS = 3_600_000;
 /** A counter stays an hour past its own, then the TTL policy deletes it (within a day or so). */
 const KEEP_MS = 2 * HOUR_MS;
 /** What may go into a document id as it is; anything else is hashed. */
-const SAFE_KEY = /^[A-Za-z0-9_.:-]{1,300}$/;
+const SAFE_KEY = /^[\w.:-]{1,300}$/;
 
 export interface Limit {
   /** What is counted, e.g. `me-join:uid:<uid>` or `site-tap:all`. */

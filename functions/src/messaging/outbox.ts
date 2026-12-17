@@ -312,7 +312,7 @@ const STATUS_RANK: Record<string, number> = { sent: 1, delivered: 2, read: 3, fa
 export async function handleWebhook(req: Request, res: { status: (n: number) => { send: (b?: unknown) => void } }) {
   const orgId = String(req.query.o ?? '');
   const branchId = String(req.query.b ?? '');
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(orgId) || !/^[A-Za-z0-9_-]{1,64}$/.test(branchId)) return res.status(400).send('missing branch');
+  if (!/^[\w-]{1,64}$/.test(orgId) || !/^[\w-]{1,64}$/.test(branchId)) return res.status(400).send('missing branch');
   let conn;
   try {
     conn = await loadConnection(orgId, branchId, { requireEnabled: false });

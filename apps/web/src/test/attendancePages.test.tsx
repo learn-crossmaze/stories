@@ -411,7 +411,7 @@ describe('corrections', () => {
     world.leave = [{ id: 'l1', branchId: 'b1', employeeUid: 'u1', dates: [`${lastMonth}-10`, `${lastMonth}-11`] } as LeaveRequest, { id: 'l2', branchId: 'b2', employeeUid: 'u2', dates: [`${lastMonth}-10`] } as LeaveRequest];
     const user = await openBoard();
     await user.click(screen.getByRole('tab', { name: ht.tabMonth }));
-    expect(await screen.findByText(new RegExp(ht.finalizeWaiting(1, 1).replace(/[.]/g, '\\.')))).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(ht.finalizeWaiting(1, 1).replace(/\./g, '\\.')))).toBeInTheDocument();
     // Finalize stays available: the server decides.
     expect(screen.getByRole('button', { name: ht.finalize })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: ht.openCorrections }));

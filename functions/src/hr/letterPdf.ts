@@ -125,11 +125,11 @@ export async function letterPdf(letter: RenderedLetter, context: { orgName: stri
     if (!line) continue;
     if (inList && !line.startsWith('- ')) y -= 4;
     inList = line.startsWith('- ');
-    const fact = /^\*\s+([^:]+):\s*(.*)$/.exec(line);
+    const fact = /^\*\s+([^:\s][^:]*):(.*)$/.exec(line);
     if (fact) {
       if (!inFacts) y -= 2;
       inFacts = true;
-      const values = wrap(fact[2], width - 170, font, 10);
+      const values = wrap(fact[2].trim(), width - 170, font, 10);
       room(values.length * 14 + 2);
       text(fact[1].trim(), left + 12, { size: 10, color: muted });
       values.forEach((v, i) => {

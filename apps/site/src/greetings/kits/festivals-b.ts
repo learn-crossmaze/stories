@@ -966,7 +966,7 @@ const holly: Piece = (r) => {
 
 /** One present. */
 const present: Piece = (r, p) => {
-  const body = pick(r, [...p.acc, XRED]), yellow = /^#(ff[bcd]|d8b)/i.test(body);
+  const body = pick(r, [...p.acc, XRED]), yellow = /^#(?:ff[bcd]|d8b)/i.test(body);
   return gift(-70, -40, 140, 116, body, yellow ? XRED : pick(r, [CREAM, GOLD])) + sparkle(78, -70, 12, GOLD);
 };
 

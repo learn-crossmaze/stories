@@ -11,6 +11,7 @@ export function QrCode({ value, className }: { value: string; className?: string
       live = false;
     };
   }, [value]);
+  // eslint-disable-next-line no-restricted-syntax -- the qrcode library draws only numbers and paths; the value itself is never in the SVG
   return <span className={`qr ${className ?? ''}`} role="img" aria-label={`QR code ${value}`} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 

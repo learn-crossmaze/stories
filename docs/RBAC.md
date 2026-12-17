@@ -55,9 +55,11 @@ Besides the ready-made roles, **Super Admins and Branch Owners make roles**, per
 
 Each permission, its wording in the role editor (`areas`) and which ready-made roles hold it are in
 `firebase/rules-src/permissions.json` — the single source consumed by (a) Cloud Functions (`Actor.require()` and
-`permissionsOf()` in `functions/src/core/rbac.ts`), (b) the generated `perms()` map in `firebase/firestore.rules`, and
-(c) the web app's `can()` (UI only). `npm run gen:rbac` regenerates all of them; CI runs
-`tools/rbac/generate.mjs --check` and fails if any is stale. Master control → Roles shows the same list, area by area.
+`permissionsOf()` in `functions/src/core/rbac.ts`), (b) the generated `perms()` map in `firebase/firestore.rules`,
+(c) the web app's `can()` (UI only), and (d) the role × permission table people read,
+[RBAC_TABLE.md](RBAC_TABLE.md). `npm run gen:rbac` regenerates all of them; CI runs `tools/rbac/generate.mjs --check`
+and fails if any is stale, so no document can keep an old list of who holds what: point to the table instead of
+copying it. Master control → Roles shows the same list, area by area.
 
 Two rules apply whatever role gives a permission:
 

@@ -41,7 +41,7 @@ export const submission = z.strictObject({
   readers: line(40),
   /** Job applications: years of experience. */
   experience: line(60),
-  page: z.string().max(200).regex(/^\/[^\s]*$/).or(z.literal('')).default(''),
+  page: z.string().max(200).regex(/^\/\S*$/).or(z.literal('')).default(''),
   /** A field people can't see: robots fill it in. */
   website: z.string().max(200).default(''),
   /** Job applications: a CV (PDF or Word), base64. */
@@ -185,7 +185,7 @@ const tap = z.object({
   channel: z.enum(['phone', 'whatsapp']),
   number: z.string().transform((v) => v.replace(/\D/g, '')).pipe(z.string().min(6).max(15)),
   branch: z.string().max(80).default(''),
-  page: z.string().max(200).regex(/^\/[^\s]*$/).or(z.literal('')).default(''),
+  page: z.string().max(200).regex(/^\/\S*$/).or(z.literal('')).default(''),
   place: z.string().max(120).default(''),
   source: z.string().max(120).default(''),
   visit: z.string().regex(/^[a-z0-9]{6,32}$/i).or(z.literal('')).default(''),

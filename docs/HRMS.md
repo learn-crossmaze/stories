@@ -76,22 +76,16 @@ DRAFT ──start onboarding──▶ ONBOARDING ──mark as joined──▶ A
 
 ## 4. Permissions
 
-| Permission | Roles |
-|---|---|
-| employees.view | HO, HR, FO, BM (own branches) |
-| employees.edit | HO, HR, FO |
-| employees.add | HO, HR, FO, BM (own branches; head-office staff need all branches) |
-| employees.lifecycle | HO, HR, FO |
-| employees.privateData | HR, FIN |
-| employees.bank | HR, FIN |
-| hr.config | HO, HR, FO |
-| documents.verify | HR, FO (Phase 2) |
-| offers.release | HR, FO, BM (own branches); never your own letter (§12) |
-| letters.issue | HR, FO, BM (own branches): appointment and custom letters; never your own (§13) |
-| attendance.view / attendance.finalize | HO, HR, FO, BM, FIN / HR, FO (Phase 3) |
-| leave.adjust / leave.approve | HR, FO / HR, FO, BM (Phase 4) |
-| salary.view / salary.edit / payslips.viewAll | HR, FIN, FO / HR, FO / HR, FIN, FO (Phase 5) |
-| payroll.run / payroll.approve | HR, FO / FIN, FO (Phase 5) |
+Which role holds each HR permission (Staff, Payroll and Tasks areas) is in the generated table,
+[RBAC_TABLE.md](RBAC_TABLE.md), made from `firebase/rules-src/permissions.json` and checked in CI, so it is always
+current. What the table can't show:
+
+- Branch roles hold a permission at their own branches only; the organization-wide ones (¹ in the table: editing
+  employees, private and bank details, the employee lifecycle, HR settings, documents' verification, finalizing
+  attendance, leave adjustments, salaries and payroll) count only for someone whose access covers all branches.
+- Nobody releases their own offer letter (§12) or issues their own letter (§13).
+- `employees.privateData` and `employees.bank` open the private and bank details; every reveal of a full Aadhaar or
+  account number is audited (§1).
 
 Records without a branch (head office staff) need the permission across all branches.
 

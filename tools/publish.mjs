@@ -12,12 +12,15 @@
 //
 // Options (after `--`, e.g. `npm run publish:all -- --dry-run`):
 //   --dry-run       show the steps without doing them
-//   --no-pull       deploy this copy as it is, without git pull
+//   --no-pull       deploy this copy without git pull (the deploy guard still wants it to be GitHub's main)
 //   --no-install    skip npm ci (faster when nothing changed in package-lock.json)
-//   --skip-ci-check deploy even if GitHub's tests for this commit haven't passed (or can't be checked)
+//   --skip-ci-check deploy even if GitHub's tests for this commit haven't passed (or can't be checked): sets
+//                   STORIES_DEPLOY_FORCE=1 for the deploy guard (tools/guard-deploy.mjs), which then only warns
 // Works the same in PowerShell, cmd, macOS and Linux.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+
+import { ciStatus } from './ci-status.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const PROJECT = 'stories-for-all';
@@ -63,25 +66,15 @@ if (!flag('no-pull')) {
 }
 console.log(`Deploying ${output('git log -1 --format="%h %s"')}`);
 
-// The backend should only go out once GitHub's tests passed for this exact commit (the Deploy workflow runs
-// them as its "ci" jobs). Needs the GitHub CLI (`gh`, signed in); without it this is a warning, not a stop.
-if (flag('skip-ci-check')) console.log(colour('33', 'Not checking GitHub’s tests (--skip-ci-check).'));
+// The backend goes out only once GitHub's tests passed for this exact commit (the Deploy workflow runs them as its
+// "ci" jobs; tools/ci-status.mjs, which needs the GitHub CLI `gh`, signed in). The deploy guard checks the same
+// before Firebase deploys anything; asking here first saves installing for nothing.
+const force = flag('skip-ci-check');
+if (force) console.log(colour('33', 'Not checking GitHub’s tests (--skip-ci-check): the deploy guard will only warn.'));
 else if (!dryRun) {
-  const sha = output('git rev-parse HEAD');
-  const runs = output(`gh run list --commit ${sha} --workflow Deploy --limit 1 --json databaseId,status`);
-  if (!runs) {
-    console.log(colour('33', 'Couldn’t ask GitHub whether the tests passed (is the GitHub CLI `gh` installed and signed in?). Going on.'));
-  } else {
-    const [latest] = JSON.parse(runs);
-    if (!latest) fail('GitHub has no Deploy run for this commit yet: wait for it to start, then run again (or add --skip-ci-check).');
-    const jobs = JSON.parse(output(`gh run view ${latest.databaseId} --json jobs`) || '{"jobs":[]}').jobs.filter((j) => /^ci \//.test(j.name));
-    const unfinished = jobs.filter((j) => j.status !== 'completed');
-    // A skipped job passed nothing and failed nothing (the PR preview job is skipped on every push to main).
-    const failed = jobs.filter((j) => j.status === 'completed' && !['success', 'skipped'].includes(j.conclusion));
-    if (!jobs.some((j) => j.conclusion === 'success') || unfinished.length) fail('GitHub is still testing this commit: wait for the tests in Actions → Deploy, then run again.');
-    if (failed.length) fail(`GitHub’s tests failed for this commit (${failed.map((j) => j.name).join(', ')}): fix them before deploying the backend.`);
-    console.log('GitHub’s tests passed for this commit.');
-  }
+  const ci = ciStatus(output('git rev-parse HEAD'), root);
+  if (ci.state !== 'passed') fail(`${ci.message}${ci.state === 'failed' ? '' : ' (Or add --skip-ci-check, in an emergency.)'}`);
+  console.log(ci.message);
 }
 
 // ------------------------------------------------------------------ 2. install
@@ -100,7 +93,10 @@ else run('npx firebase login', { what: 'Firebase sign-in' });
 // ------------------------------------------------------------------ 4. backend
 step(4, 'Deploying the backend (functions, Firestore rules and indexes, Storage rules)');
 // Loading the functions code can take longer than Firebase's default 10 seconds on Windows.
-run(`npx firebase deploy --only firestore,functions,storage --project ${PROJECT}`, { env: { FUNCTIONS_DISCOVERY_TIMEOUT: '60' }, what: 'The backend deploy' });
+run(`npx firebase deploy --only firestore,functions,storage --project ${PROJECT}`, {
+  env: { FUNCTIONS_DISCOVERY_TIMEOUT: '60', ...(force ? { STORIES_DEPLOY_FORCE: '1' } : {}) },
+  what: 'The backend deploy',
+});
 
 if (dryRun) {
   console.log(`\n${colour('1;32', 'Dry run:')} nothing was installed or deployed.`);

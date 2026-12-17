@@ -4,9 +4,11 @@ node_modules/
 .firebase/
 dist/
 
-# Local AI-agent skills installed by `firebase init` (per-developer, not project code)
+# Local AI-agent skills installed by `firebase init` (per-developer, not project code); the team's own slash
+# commands in .claude/commands/ are project code and are kept
 .agents/
-.claude/
+.claude/*
+!.claude/commands/
 skills-lock.json
 
 # Per-project function settings (e.g. GOOGLE_BOOKS_API_KEY); never committed

@@ -47,7 +47,7 @@ export const PLACEHOLDERS: Record<string, string> = {
   signatoryTitle: 'job title of the person issuing the letter',
 };
 
-const TOKEN = /\{\{\s*([A-Za-z]+)\s*\}\}/g;
+const TOKEN = /\{\{\s*([A-Z]+)\s*\}\}/gi;
 
 /** Placeholders a text uses. */
 export const usedPlaceholders = (text: string) => [...new Set([...text.matchAll(TOKEN)].map((m) => m[1]))];

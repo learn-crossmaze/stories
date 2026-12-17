@@ -90,9 +90,9 @@ export function EmployeeDialog({
   const linked = !!employee?.uid;
   const errors = {
     fullName: fullName.trim().length >= 2 ? undefined : t.required,
-    email: !email.trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) ? undefined : 'Enter a valid email address.',
+    email: !email.trim() || /^[^@\s]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(email.trim()) ? undefined : 'Enter a valid email address.',
     phone: !phone.trim() || /^\+?[0-9 ]{8,16}$/.test(phone.trim()) ? undefined : 'Enter a valid phone number.',
-    code: !code.trim() || /^[A-Za-z0-9-]{2,24}$/.test(code.trim()) ? undefined : 'Use 2–24 letters, digits or dashes.',
+    code: !code.trim() || /^[A-Z0-9-]{2,24}$/i.test(code.trim()) ? undefined : 'Use 2–24 letters, digits or dashes.',
     joiningDate: !joiningDate || isDate(joiningDate) ? undefined : 'Enter a date.',
   };
   const branchChoices = branches.filter((b) => b.status === 'ACTIVE' && (scope === 'ALL' || scope.includes(b.id)));

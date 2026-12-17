@@ -30,7 +30,7 @@ import {
 // Settings → WhatsApp, per branch: the connection (three values from Meta),
 // one template per event, test sends and the message log (docs/WHATSAPP.md).
 
-const LANGUAGE = z.string().trim().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, 'must be a WhatsApp language code such as en, en_US or hi');
+const LANGUAGE = z.string().trim().regex(/^[a-z]{2,3}(?:_[A-Z][A-Z])?$/, 'must be a WhatsApp language code such as en, en_US or hi');
 const branchInput = { orgId: id, branchId: id };
 
 async function requireBranch(actor: Actor, orgId: string, branchId: string, tx?: Transaction) {

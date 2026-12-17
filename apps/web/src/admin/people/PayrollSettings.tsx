@@ -10,7 +10,7 @@ import { t } from '../../strings';
 import { ht } from '../../strings/hr';
 import { Dialog, DialogActions, FormError, TextField, useSubmit } from '../components/Dialog';
 
-const num = (v: string) => /^\d+(\.\d+)?$/.test(v.trim());
+const num = (v: string) => /^(?:\d+|\d+\.\d+)$/.test(v.trim());
 const whole = (v: string) => /^\d+$/.test(v.trim());
 type Str<T> = { [K in keyof T]: T[K] extends number ? string : T[K] extends boolean ? boolean : T[K] };
 

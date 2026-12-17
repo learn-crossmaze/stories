@@ -9,7 +9,7 @@ import { t } from '../../strings';
 import { ht } from '../../strings/hr';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
 
-const isDays = (v: string) => /^\d+(\.\d+)?$/.test(v) && Number(v) <= 365;
+const isDays = (v: string) => /^(?:\d+|\d+\.\d+)$/.test(v) && Number(v) <= 365;
 
 function LeaveTypeDialog({ orgId, type, onClose, onSaved }: { orgId: string; type?: LeaveType; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState({

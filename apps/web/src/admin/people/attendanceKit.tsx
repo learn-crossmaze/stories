@@ -22,7 +22,7 @@ export function DayFlags({ r }: { r: Pick<AttendanceRecord, 'late' | 'lateMinute
   return flags.length ? <div className="small warn-text">{flags.join(' · ')}</div> : null;
 }
 
-const timeOk = (v: string) => !v || /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+const timeOk = (v: string) => !v || /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
 
 /** A shift's hours as the dialogs need them. */
 export type ShiftHours = Pick<Shift, 'start' | 'end'>;
