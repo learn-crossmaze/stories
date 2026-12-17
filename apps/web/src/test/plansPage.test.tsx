@@ -124,6 +124,29 @@ describe('Plans page', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
+  it('lets a price’s problem go when the periods offered change, rather than show it under another price', async () => {
+    const user = userEvent.setup();
+    world.respond = () =>
+      Object.assign(new FirebaseError('functions/invalid-argument', 'Option 2 price: Enter ₹1 or more. [400]'), {
+        details: { reason: 'INVALID_INPUT', issues: [{ path: 'options.1.priceMinor', label: 'Option 2 price', message: 'Enter ₹1 or more.' }] },
+      });
+    render(<PlansPage />);
+    await user.click(await screen.findByRole('button', { name: t.edit }));
+    const dialog = await screen.findByRole('dialog', { name: lt.editPlan });
+    await user.click(within(dialog).getByRole('checkbox', { name: DURATION_LABELS.ANNUAL }));
+    const yearly = within(dialog).getByLabelText(lt.optionPrice(DURATION_LABELS.ANNUAL));
+    await user.type(yearly, '0.5');
+    await user.click(within(dialog).getByRole('button', { name: t.save }));
+    // Sent second (Monthly, then Yearly): the server's options.1 is the yearly price.
+    await waitFor(() => expect(yearly.getAttribute('aria-invalid')).toBe('true'));
+
+    // Quarterly now comes second in the list sent: the yearly price's problem must not move under it.
+    await user.click(within(dialog).getByRole('checkbox', { name: DURATION_LABELS.QUARTERLY }));
+    expect(within(dialog).queryByText('Enter ₹1 or more.')).toBeNull();
+    expect(within(dialog).getByLabelText(lt.optionPrice(DURATION_LABELS.QUARTERLY), { exact: false }).getAttribute('aria-invalid')).toBe('false');
+    expect(yearly.getAttribute('aria-invalid')).toBe('false');
+  });
+
   it('stops selling a plan only with a reason', async () => {
     const user = userEvent.setup();
     render(<PlansPage />);

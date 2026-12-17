@@ -69,10 +69,15 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   (`hourly limit reached: site-tap:all`, warning) marks the moment a cap fills.
 - **Browser error reports:** the staff console and the member area (`/account`) post the failures people meet to
   `/api/client-error`, a rewrite to `sitePublic` on both Hosting sites (so it is same-origin, inside each CSP's
-  `connect-src 'self'`; `functions/src/platform/clientErrors.ts`). The browser sends at most 5 per page load, each
-  different failure once, and none while offline (`apps/web/src/shared/reportError.ts`, production builds only):
-  the app (`staff` or `member`), the message and the stack's first 10 lines, the route's pattern (`/members/:memberId`,
-  never the address with its ids or query) and the build id from the page's `stories-build` meta tag. Emails, long
+  `connect-src 'self'`; `functions/src/platform/clientErrors.ts`). The browser sends faults only, at most 5 per page
+  load, each different failure once, and none while offline (`apps/web/src/shared/reportError.ts`, production builds
+  only). The server's own answers (no permission, not found, too many tries, a business rule) and a lost connection
+  are what the app expects and tells the person about, so they are not sent; an error on the server's side
+  (`INTERNAL`, `NO_ACCESS_CHECK`), an answer the app can't read and an action the deployed server lacks are. A report
+  holds the app (`staff` or `member`), the message and the stack's first 10 lines, the route's pattern
+  (`/ops/members/:memberId`, never the address with its ids or query) and the build id from the page's
+  `stories-build` meta tag. The console's page patterns come with its code (`admin/AdminApp.tsx` adds them); a failure
+  before that is named by its section (`/ops/*`), the server keeps the `*`. Emails, long
   numbers, ids, tokens and the query of addresses are masked in the browser and again on the server. Each report is
   one Cloud Error Reporting event (a `ReportedErrorEvent` log entry), grouped under the service `stories-staff` or
   `stories-member` and the build as its version. Limits: 30 an hour per visitor (as above) and 600 an hour from

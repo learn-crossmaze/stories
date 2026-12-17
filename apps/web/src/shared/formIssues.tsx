@@ -1,4 +1,4 @@
-import { createContext, type FormEvent, type ReactNode, type Ref, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, type FormEvent, type ReactNode, type Ref, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { ApiError, type FieldIssue } from '../data/api';
 import { t } from '../strings';
@@ -10,8 +10,11 @@ import { t } from '../strings';
 //   gets the focus;
 // - FormError says "Please correct the fields marked below." when every problem is at a field, and lists the ones
 //   no field on the screen shows (with the server's name for them);
-// - a problem goes away as soon as its field is changed.
-// A custom field uses `useFieldIssue(name)` for the same.
+// - a problem goes away as soon as its field is changed, and so do the problems with the group the field is in
+//   ("pt.slabs" when "pt.slabs.0.from" changes) and with its parts ("options.1.priceMinor" when "options" changes:
+//   list positions may have moved).
+// A custom field uses `useFieldIssue(name)` for the same. A control that is not a field (a list of choices, a picker,
+// rows of inputs) shows its problem with <IssueAt name value>: the problem goes when `value` changes.
 
 const NONE: readonly FieldIssue[] = [];
 
@@ -51,11 +54,16 @@ export class FormFields {
     };
   }
 
-  /** The field at this path was changed: its problem is no longer shown. */
+  /**
+   * The field at this path was changed: its problem is no longer shown, nor those of the groups it is part of (a rule
+   * about the whole list may hold now) or of its own parts (a list's items may have moved). A problem with the input
+   * as a whole (path "") stays until the next try.
+   */
   edit(issues: readonly FieldIssue[], name: string) {
-    const issue = this.at(issues, name);
-    if (!issue) return;
-    this.edited.add(issue);
+    const related = (path: string) => path === name || (path !== '' && name.startsWith(`${path}.`)) || path.startsWith(`${name}.`);
+    const gone = issues.filter((i) => !this.edited.has(i) && related(i.path));
+    if (!gone.length) return;
+    gone.forEach((i) => this.edited.add(i));
     this.edits++;
     this.changed();
   }
@@ -87,7 +95,10 @@ export function useFieldIssue(name: string | undefined): { message: string | und
   // A layout effect, so FormError knows which problems are at a field before the screen shows it.
   useLayoutEffect(() => (form && name ? form.fields.register(name) : undefined), [form, name]);
   const message = form && name ? form.fields.at(form.issues, name)?.message : undefined;
-  return { message, edit: () => form && name && form.fields.edit(form.issues, name) };
+  const edit = useCallback(() => {
+    if (form && name) form.fields.edit(form.issues, name);
+  }, [form, name]);
+  return { message, edit };
 }
 
 /** What the form's message should say: `error`, or with field problems, the ones no field shows. */
@@ -157,12 +168,33 @@ export function IssuesScope({ issues = NONE, children }: { issues?: readonly Fie
   );
 }
 
-/** The server's problem with a field that is not one of the shared fields (a list of choices, a picker), under it. */
-export function IssueAt({ name, id }: { name: string; id?: string }) {
-  const { message } = useFieldIssue(name);
+/**
+ * The server's problem with a control that is not one of the shared fields (a list of choices, a picker, rows of
+ * inputs), under it. `value` is what the control holds: when it changes, the problem goes (with those of the
+ * control's parts, see FormFields.edit). `error`, the form's own check, comes first, as on the shared fields.
+ */
+export function IssueAt({ name, id, value, error }: { name: string; id?: string; value?: unknown; error?: string }) {
+  const issue = useFieldIssue(name);
+  useEditWhenChanged(value, issue.edit);
+  const message = error ?? issue.message;
   return message ? (
     <span id={id} className="field-error">
       {message}
     </span>
   ) : null;
+}
+
+/**
+ * Calls `edit` once `value` differs from what it was. Compared as JSON: a list or an object is built anew on each
+ * render, and only what it holds counts. A layout effect, so the old problem is gone before the screen shows the
+ * change (a list's problems must not show, even for a frame, under the item that moved into their place).
+ */
+function useEditWhenChanged(value: unknown, edit: () => void) {
+  const key = JSON.stringify(value ?? null);
+  const last = useRef(key);
+  useLayoutEffect(() => {
+    if (last.current === key) return;
+    last.current = key;
+    edit();
+  }, [key, edit]);
 }

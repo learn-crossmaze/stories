@@ -103,7 +103,7 @@ function BranchDialog({ orgId, branch, onClose, onSaved }: { orgId: string; bran
               )}
             </div>
           ))}
-          {touched && hoursInvalid ? <span className="field-error">Opening time must be before closing time.</span> : <IssueAt name="operatingHours" />}
+          <IssueAt name="operatingHours" value={hours} error={touched && hoursInvalid ? t.hoursInvalid : undefined} />
         </fieldset>
         <div className="span-2">
           <FormError error={error} />

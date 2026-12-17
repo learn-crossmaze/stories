@@ -54,17 +54,27 @@ export function maskText(text: string): string {
     .replace(/(?<![\w:.])\+?\d[\d -]{4,}\d(?!\w)/g, (m) => (m.replace(/\D/g, '').length >= 6 ? '<number>' : m));
 }
 
-/** A route as a pattern: no query or fragment, and any segment that looks like an id or a number becomes ":id". */
+/**
+ * A route as a pattern: no query or fragment, and any segment that looks like an id or a number becomes ":id". A
+ * splat ("*", the rest of a path no page pattern names) stays, so "/ops/*" is not logged as "/ops/".
+ */
 export function maskRoute(route: string): string {
   const path = route.split(/[?#]/)[0] || '/';
   const looksLikeId = (s: string) => /\d/.test(s) && (/^\d+$/.test(s) || s.length >= 12 || /^[A-Z]{1,4}-?\d+/.test(s));
+  const segment = (s: string) => {
+    if (s === '*') return s;
+    if (s.startsWith(':')) return s.replace(/[^\w:]/g, '').slice(0, 30);
+    return looksLikeId(s) || s.includes('@') ? ':id' : s.replace(/[^\w.-]/g, '').slice(0, 40);
+  };
   return (
     '/' +
     path
       .split('/')
       .filter(Boolean)
       .slice(0, 8)
-      .map((s) => (s.startsWith(':') ? s.replace(/[^\w:]/g, '').slice(0, 30) : looksLikeId(s) || s.includes('@') ? ':id' : s.replace(/[^\w.-]/g, '').slice(0, 40)))
+      .map(segment)
+      // A segment of nothing but other characters says nothing: dropped rather than logged as an empty one.
+      .filter(Boolean)
       .join('/')
   );
 }

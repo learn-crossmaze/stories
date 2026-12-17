@@ -381,6 +381,7 @@ export const t = {
   contactEmail: 'Email (optional)',
   hoursTitle: 'Opening hours',
   closedDay: 'Closed',
+  hoursInvalid: 'Opening time must be before closing time.',
   branchesEmpty: 'No branches yet.',
   branchesMine: 'The branches you work at.',
   branchArchiveTitle: (name: string) => `Archive ${name}?`,

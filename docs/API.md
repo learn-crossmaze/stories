@@ -116,13 +116,15 @@ those reasons, or the app's own (`NETWORK`, `SERVER_OUTDATED`, `UNKNOWN`) for a 
 
 Input that does not match an action's schema returns `invalid-argument`/`INVALID_INPUT` with **every** problem, not
 only the first: `details.issues` lists them, one per field, as `{ path, label, message }`, e.g.
-`{ path: "address.postalCode", label: "PIN code", message: "Enter a valid PIN code." }` (`core/issues.ts` maps zod's
+`{ path: "address.postalCode", label: "Address PIN code", message: "Must be a 6-digit PIN code." }` (`core/issues.ts` maps zod's
 issues: `path` is the input path, dots between parts and list positions from 0; `label` the field's name for people,
 list items counted from 1, "Option 2 price"; `message` a plain sentence). The message sums them up ("Please correct 3
 fields. Name: …"). A handler's own check of one field says which (`errors.invalid(message, 'phone')`,
 `errors.conflict('DUPLICATE_PHONE', message, 'phone')`), so the same `issues` carry it. The web shows each at its
-field (`apps/web/src/shared/formIssues.tsx`: a form gives its fields a `name` that is their input path) and says the
-rest above the buttons. A status change its record's state machine doesn't declare
+field (`apps/web/src/shared/formIssues.tsx`: a form gives its fields a `name` that is their input path; a control
+that is not a field, such as a picker or a list of rows, shows its problem with `<IssueAt name value>`) and says the
+rest above the buttons. A problem goes once its field changes, with those of the lists the field is in and of the
+field's own parts (a list's positions may have moved). A status change its record's state machine doesn't declare
 (docs/STATE_MACHINES.md) returns `failed-precondition`/`INVALID_TRANSITION` with a plain message (e.g. "Copy C-0042
 is retired and can't become available."); most commands check the status first and give a reason of their own
 (`NOT_PENDING`, `TRANSFER_STATE`…), so this is the reason when nothing else caught it (e.g. `members-setStatus` to

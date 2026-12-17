@@ -1,8 +1,14 @@
+import { FirebaseError } from 'firebase/app';
 import type { RouteObject } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+// Loading the console's chunk adds its page patterns to what error reports know, as in the app.
+import { consolePatterns } from '../admin/AdminApp';
+import { ApiError } from '../data/api';
+import { routes as appRoutes } from '../routes';
 import {
-  type ClientErrorBody, clientErrorBody, type ErrorReport, MAX_SENT_PER_PAGE, maskText, reportError, routePattern, sendErrorsToServer, setErrorSink, stopSendingErrors,
+  type ClientErrorBody, clientErrorBody, type ErrorReport, isFault, MAX_SENT_PER_PAGE, maskText, reportError, routePattern, sendErrorsToServer, setErrorSink,
+  stopSendingErrors,
 } from '../shared/reportError';
 
 // What the browser apps send to the server's error reports (POST /api/client-error): masked, each failure once, a
@@ -64,12 +70,51 @@ describe('sending browser errors to the server', () => {
     const online = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine');
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
     try {
-      reportError(boom('Failed to fetch'), 'load');
+      reportError(boom('Cannot read properties of undefined'), 'load');
     } finally {
       delete (navigator as { onLine?: boolean }).onLine;
       if (online) Object.defineProperty(Navigator.prototype, 'onLine', online);
     }
     expect(sent).toHaveLength(0);
+  });
+
+  it('sends faults only: not the server’s refusals or a lost connection, which use up none of the budget', () => {
+    for (let n = 0; n < 10; n++) reportError(new ApiError(`Not found ${n}`, 'NOT_FOUND'), 'load');
+    reportError(new ApiError('You don’t have permission to perform this action.', 'FORBIDDEN'), 'load');
+    reportError(new ApiError('Too many tries. Please wait a while and try again.', 'RATE_LIMITED'), 'action');
+    reportError(new ApiError('Couldn’t reach Stories.', 'NETWORK'), 'load');
+    reportError(new ApiError('This copy can’t do that in its current state.', 'COPY_STATE'), 'action');
+    reportError(Object.assign(new Error('Could not reach Cloud Firestore backend.'), { code: 'unavailable' }), 'load');
+    reportError(new FirebaseError('functions/deadline-exceeded', 'deadline-exceeded'), 'load');
+    reportError(new FirebaseError('auth/network-request-failed', 'Firebase: Error (auth/network-request-failed).'), 'auth');
+    expect(sent).toHaveLength(0);
+
+    reportError(new ApiError('Something went wrong on our side. Please try again.', 'INTERNAL'), 'load');
+    reportError(new ApiError('Something went wrong on our side. Please try again.', 'NO_ACCESS_CHECK'), 'action');
+    reportError(new ApiError('This version of Stories is newer than the server.', 'SERVER_OUTDATED'), 'load');
+    // A read the database rules refuse is the app asking for what it may not: a fault to fix.
+    reportError(Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }), 'load');
+    reportError(boom('x is undefined'), 'page');
+    expect(sent.map((b) => b.where)).toEqual(['load', 'action', 'load', 'load', 'page']);
+    expect(isFault(new ApiError('Unexpected answer', 'UNKNOWN'))).toBe(true);
+    expect(isFault(new TypeError('Failed to fetch'))).toBe(true);
+  });
+
+  it('names a console page by its own pattern, not the section the app’s route table knows', () => {
+    stopSendingErrors();
+    sendErrorsToServer({ app: 'staff', routes: appRoutes, send: (body) => sent.push(JSON.parse(body) as ClientErrorBody) });
+    history.replaceState(null, '', '/ops/members/Xk3PqR8sT1uVw2Yz9aBc?tab=loans');
+    reportError(boom('Cannot read properties of undefined (reading "plan")'), 'page');
+    expect(sent.map((b) => b.route)).toEqual(['/ops/members/:memberId']);
+
+    const all = [...appRoutes, ...consolePatterns().map((path) => ({ path }))];
+    expect(routePattern(all, '/ops/books/b123/')).toBe('/ops/books/:bookId');
+    expect(routePattern(all, '/admin/settings/payroll')).toBe('/admin/settings/payroll');
+    expect(routePattern(all, '/website/offers/p1')).toBe('/website/offers/:promotionId');
+    expect(routePattern(all, '/admin')).toBe('/admin');
+    expect(routePattern(all, '/sign-in')).toBe('/sign-in');
+    // Before the console's code arrives, only its section is known (the server keeps the "*").
+    expect(routePattern(appRoutes, '/ops/members/Xk3PqR8sT1uVw2Yz9aBc')).toBe('/ops/*');
   });
 
   it('names routes by their pattern, in the member app under its base', () => {

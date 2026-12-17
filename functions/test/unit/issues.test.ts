@@ -68,6 +68,22 @@ describe('a refused input names every field and says what is wrong in plain word
     expect(twice).toEqual([{ path: 'code', label: 'Code', message: 'Enter at least 3 characters.' }]);
   });
 
+  it('asks for a whole number when a fraction is given where only whole numbers go', () => {
+    const issues = issuesFor(member.pick({ maxSimultaneousBooks: true, options: true }), {
+      maxSimultaneousBooks: 2.5,
+      options: [{ duration: 'MONTHLY', priceMinor: 15050.5 }],
+    });
+    expect(issues).toEqual([
+      { path: 'maxSimultaneousBooks', label: 'Books at a time', message: 'Enter a whole number.' },
+      // Paise with a fraction: rupees with more than two decimals.
+      { path: 'options.0.priceMinor', label: 'Option 1 price', message: 'Enter a valid amount.' },
+    ]);
+    // Text where a number goes is still asked for as a number.
+    expect(issuesFor(member.pick({ maxSimultaneousBooks: true }), { maxSimultaneousBooks: 'three' })).toEqual([
+      { path: 'maxSimultaneousBooks', label: 'Books at a time', message: 'Enter a number.' },
+    ]);
+  });
+
   it('a rule across fields is reported where the schema puts it', () => {
     const range = z
       .strictObject({ from: z.iso.date(), to: z.iso.date() })

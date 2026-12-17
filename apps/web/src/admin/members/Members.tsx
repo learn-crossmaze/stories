@@ -130,7 +130,7 @@ export function MemberDialog({ orgId, branchId, member, onClose, onSaved }: { or
             ) : (
               <MemberPicker orgId={orgId} branchId={branchId} adultsOnly label={lt.guardian} onPick={(m) => setGuardian({ id: m.id, name: m.fullName })} />
             )}
-            {touched && errors.guardian ? <span className="field-error">{errors.guardian}</span> : <IssueAt name="guardianMemberId" />}
+            <IssueAt name="guardianMemberId" value={guardian?.id ?? null} error={touched ? errors.guardian : undefined} />
             <TextField name="guardianRelationship" label={lt.relationship} value={f.relationship} onChange={set('relationship')} hint="e.g. Mother, Father, Guardian" />
           </div>
         )}

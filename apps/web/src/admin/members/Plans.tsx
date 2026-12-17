@@ -111,7 +111,8 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
               </div>
             ))}
           </div>
-          {err('options') ? <span className="field-error">{errors.options}</span> : <IssueAt name="options" />}
+          {/* Ticking or unticking a period moves the prices' places in the list: their problems go with it. */}
+          <IssueAt name="options" value={offered} error={err('options')} />
         </fieldset>
         <TextField name="depositMinor" label={lt.depositAmount} value={f.deposit} onChange={set('deposit')} error={err('deposit')} />
         <TextField name="renewalWindowDays" label={lt.renewalWindow} type="number" value={f.renewalWindowDays} onChange={set('renewalWindowDays')} />
@@ -152,10 +153,10 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
                 </label>
               ))}
               <p className="muted small">{lt.discountAllHint}</p>
-              <IssueAt name="discount.durations" />
+              <IssueAt name="discount.durations" value={f.discountOn} />
             </div>
           )}
-          {err('discount') ? <span className="field-error">{errors.discount}</span> : <IssueAt name="discount" />}
+          <IssueAt name="discount" error={err('discount')} />
         </fieldset>
         <div className="span-2">
           <TextField name="description" label={lt.description} value={f.description} onChange={set('description')} />

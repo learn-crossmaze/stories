@@ -9,7 +9,7 @@ import { ApiError, type FieldIssue, toApiError } from '../data/api';
 import { REASONS } from '../generated/errors';
 import { FormError, useSubmit } from '../shared/Dialog';
 import { SelectField, TextField } from '../shared/fields';
-import { Form, IssueAt, issuesOf } from '../shared/formIssues';
+import { Form, FormFields, IssueAt, issuesOf } from '../shared/formIssues';
 import { t } from '../strings';
 
 // The server's problems with a form, each at its field: what INVALID_INPUT carries, how a form shows it, and how the
@@ -154,5 +154,98 @@ describe('a form showing the server’s problems', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByText('Required.')).toBeNull());
     expect(screen.queryByRole('alert')?.textContent ?? '').toBe('');
+  });
+});
+
+/** Controls that are not fields, as the console's forms have them: a picker, and rows of inputs that make a list. */
+function Slabs({ answer }: { answer: () => Promise<void> }) {
+  const [guardian, setGuardian] = useState<string | null>(null);
+  const [slabs, setSlabs] = useState(['0', '0']);
+  const { error, issues, submit } = useSubmit(answer);
+  return (
+    <Form onSubmit={submit} issues={issues}>
+      <button type="button" onClick={() => setGuardian('m2')}>
+        Pick Asha
+      </button>
+      <IssueAt name="guardianMemberId" value={guardian} />
+      {slabs.map((from, i) => (
+        <TextField key={i} name={`slabs.${i}.from`} label={`Slab ${i + 1} from`} value={from} onChange={(v) => setSlabs(slabs.map((x, j) => (j === i ? v : x)))} />
+      ))}
+      <button type="button" onClick={() => setSlabs([...slabs, ''])}>
+        Add slab
+      </button>
+      <IssueAt name="slabs" value={slabs.length} error={slabs.length > 3 ? 'Four slabs at most.' : undefined} />
+      <FormError error={error} />
+      <button type="submit">Save</button>
+    </Form>
+  );
+}
+
+describe('problems with controls that are not fields', () => {
+  it('lets a picker’s problem go once something else is picked', async () => {
+    const user = userEvent.setup();
+    render(<Slabs answer={() => refusal([issue('guardianMemberId', 'Guardian', 'The guardian must be an adult member.')])} />);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('The guardian must be an adult member.')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe(t.fixMarkedFields);
+
+    await user.click(screen.getByRole('button', { name: 'Pick Asha' }));
+    expect(screen.queryByText('The guardian must be an adult member.')).toBeNull();
+    expect(screen.queryByRole('alert')?.textContent ?? '').toBe('');
+  });
+
+  it('lets a list’s problem go once one of its rows changes, and every row’s once a row is added', async () => {
+    const user = userEvent.setup();
+    const answer = () =>
+      refusal([issue('slabs', 'Slab', 'Has two slabs starting at the same amount.'), issue('slabs.0.from', 'Slab 1 from', 'Enter a whole number.')]);
+    render(<Slabs answer={answer} />);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Has two slabs starting at the same amount.')).toBeTruthy();
+    await user.type(screen.getByLabelText('Slab 2 from'), '5');
+    expect(screen.queryByText('Has two slabs starting at the same amount.')).toBeNull();
+    // The other row's own problem stays: only the list's rule may hold now.
+    expect(screen.getByText('Enter a whole number.')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Has two slabs starting at the same amount.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Add slab' }));
+    expect(screen.queryByText('Has two slabs starting at the same amount.')).toBeNull();
+    expect(screen.queryByText('Enter a whole number.')).toBeNull();
+    expect(screen.queryByRole('alert')?.textContent ?? '').toBe('');
+  });
+
+  it('shows the form’s own check first, as the shared fields do', async () => {
+    const user = userEvent.setup();
+    render(<Slabs answer={() => Promise.resolve()} />);
+    await user.click(screen.getByRole('button', { name: 'Add slab' }));
+    await user.click(screen.getByRole('button', { name: 'Add slab' }));
+    expect(screen.getByText('Four slabs at most.')).toBeTruthy();
+  });
+});
+
+describe('which problems a change lets go', () => {
+  const issues = [
+    issue('pt.slabs', 'PT slab', 'Has two slabs starting at the same amount.'),
+    issue('pt.slabs.1.from', 'PT slab 2 from', 'Enter a whole number.'),
+    issue('pt.februaryAmount', 'PT february amount', 'Enter a number.'),
+    issue('options.1.priceMinor', 'Option 2 price', 'Enter ₹1 or more.'),
+    issue('optionsNote', 'Options note', 'Required.'),
+    issue('', '', 'Not expected here: colour.'),
+  ];
+  const open = (fields: FormFields) => fields.open(issues).elsewhere.map((i) => i.path);
+
+  it('a field’s own problem and those of the lists it is in, not its neighbours’ or the whole input’s', () => {
+    const fields = new FormFields();
+    fields.edit(issues, 'pt.slabs.0.from');
+    expect(open(fields)).toEqual(['pt.slabs.1.from', 'pt.februaryAmount', 'options.1.priceMinor', 'optionsNote', '']);
+    fields.edit(issues, 'pt.slabs.1.from');
+    expect(open(fields)).toEqual(['pt.februaryAmount', 'options.1.priceMinor', 'optionsNote', '']);
+  });
+
+  it('a list changed as a whole lets its items’ problems go: their places may have moved', () => {
+    const fields = new FormFields();
+    fields.edit(issues, 'options');
+    expect(open(fields)).toEqual(['pt.slabs', 'pt.slabs.1.from', 'pt.februaryAmount', 'optionsNote', '']);
+    expect(fields.at(issues, 'options.1.priceMinor')).toBeUndefined();
   });
 });

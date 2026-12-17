@@ -107,6 +107,9 @@ export const plainErrors: z.core.$ZodErrorMap = (issue) => {
   switch (issue.code) {
     case 'invalid_type':
       if (issue.input === undefined || issue.input === null) return 'Required.';
+      // zod reports a fraction given to .int() as the wrong type, yet the person did enter a number: say which kind.
+      // An amount in paise with a fraction is rupees with more than two decimals.
+      if (issue.expected === 'int' && typeof issue.input === 'number') return isMoney(path) ? 'Enter a valid amount.' : 'Enter a whole number.';
       if (issue.expected === 'number' || issue.expected === 'int' || issue.expected === 'bigint') return 'Enter a number.';
       if (issue.expected === 'boolean') return 'Choose yes or no.';
       if (issue.expected === 'array') return 'Choose from the list.';

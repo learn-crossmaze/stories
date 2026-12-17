@@ -88,7 +88,9 @@ function SettingsDialog({ orgId, current, onClose, onSaved }: { orgId: string; c
           <button type="button" className="btn btn-text" onClick={() => setSlabs([...slabs, { from: '', amount: '' }])}>
             {ht.addSlab}
           </button>
-          <IssueAt name="pt.slabs" />
+          {/* A changed slab lets the list's problem go by itself (its fields are in the list); a slab added or removed
+              moves the others' places, so their problems go too. */}
+          <IssueAt name="pt.slabs" value={slabs.length} />
           <TextField name="pt.februaryAmount" label={ht.februaryAmount} value={feb} onChange={setFeb} error={touched && feb !== '' && !whole(feb) ? 'Enter a number.' : undefined} />
         </fieldset>
         <FormError error={error} />

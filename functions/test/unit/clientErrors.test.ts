@@ -28,6 +28,10 @@ describe('masking a browser error report', () => {
     expect(maskRoute('/members/M-00012/edit')).toBe('/members/:id/edit');
     expect(maskRoute('/find/asha@example.com')).toBe('/find/:id');
     expect(maskRoute('')).toBe('/');
+    // A splat route (a section of the console whose page pattern the browser did not know) keeps its "*".
+    expect(maskRoute('/ops/*')).toBe('/ops/*');
+    expect(maskRoute('/*')).toBe('/*');
+    expect(maskRoute('/ops/%%/x')).toBe('/ops/x');
     expect(maskRoute('/a/b/c/d/e/f/g/h/i/j')).toBe('/a/b/c/d/e/f/g/h');
   });
 

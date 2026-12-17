@@ -7,6 +7,7 @@ import { navItemFor, type Requirement } from './nav';
 import { paths } from '../paths';
 import { AppearanceSettings } from '../shared/AppearanceSettings';
 import { track } from '../shared/loadingBar';
+import { addRoutePatterns } from '../shared/reportError';
 import { t } from '../strings';
 
 /** A page loaded on first visit (each page is its own chunk); the top loading bar shows while its code arrives. */
@@ -173,6 +174,22 @@ function allRoutes(): [string, ReactNode][] {
   ];
 }
 
+/** The section start pages the shell shows itself, by their address. */
+function homeRoutes(): [string, ReactNode][] {
+  return [
+    [paths.admin, <DashboardPage />],
+    [paths.web, guard(paths.adminWebsite, <WebsiteOverviewPage />)],
+    [paths.staff, <MyProfilePage />],
+  ];
+}
+
+/** The address pattern of every console page ("/ops/members/:memberId"). */
+export const consolePatterns = (): string[] => [...homeRoutes(), ...allRoutes()].map(([path]) => path);
+
+// The app's route table (routes.tsx) knows only the console's sections ("/ops/*"): an error report names the page
+// that failed by its own pattern once this chunk has loaded (shared/reportError.ts).
+addRoutePatterns(consolePatterns());
+
 /**
  * The staff console (lazy-loaded chunk): one shell with one menu (nav.ts) for every staff page. Each page is guarded
  * by the rule of its menu item; the server enforces the real permission regardless.
@@ -182,10 +199,7 @@ export default function AdminApp() {
   return (
     <Routes>
       <Route element={<AdminShell />}>
-        <Route path={rel(paths.admin)} element={<DashboardPage />} />
-        <Route path={rel(paths.web)} element={guard(paths.adminWebsite, <WebsiteOverviewPage />)} />
-        <Route path={rel(paths.staff)} element={<MyProfilePage />} />
-        {allRoutes().map(([path, element]) => (
+        {[...homeRoutes(), ...allRoutes()].map(([path, element]) => (
           <Route key={path} path={rel(path)} element={element} />
         ))}
         <Route path="*" element={<NoAccess />} />

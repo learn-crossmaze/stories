@@ -30,7 +30,7 @@ export const RELEASES: Release[] = [
     lines: [
       'When a form can’t be saved, every problem is now shown under the field it is about, not just the first one in a message at the bottom. The first field to fix gets the cursor, and each message goes away as soon as you change that field.',
       'This is in registering and editing a member, adding and editing an employee, plans, branches, payroll settings, applying for leave and the website’s Site settings.',
-      'Messages are in plain words, e.g. “Enter a valid PIN code.” or “Enter at least 2 characters.”, and a problem with something not on the screen is named in the message above the buttons.',
+      'Messages are in plain words, e.g. “Enter a valid email address.” or “Enter at least 2 characters.”, and a problem with something not on the screen is named in the message above the buttons.',
       'When something goes wrong in the console or the member area, the details are sent to the team that looks after Stories (without names, phone numbers, emails or record ids), so it can be fixed sooner.',
     ],
   },
