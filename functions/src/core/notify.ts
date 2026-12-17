@@ -122,4 +122,6 @@ export const LINKS = {
   payroll: '/admin/payroll',
   whatsappLog: '/admin/settings/whatsapp',
   payments: '/ops/payments',
+  /** A member's page is this, then `/` and their id. */
+  members: '/ops/members',
 };

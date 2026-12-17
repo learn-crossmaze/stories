@@ -374,7 +374,10 @@ export async function applyGatewayPayment(orgId: string, gatewayId: string, paid
         method, reference: paid.paymentId, gateway: { provider: 'razorpay', requestId: gatewayId, paymentId: paid.paymentId, channel },
         status: 'NEEDS_ATTENTION', note: problem, recordedBy: system.uid, at: FieldValue.serverTimestamp(),
       });
-      tx.update(ref, { status: 'PAID', paidAt: FieldValue.serverTimestamp(), paymentId: payRef.id, gatewayPaymentId: paid.paymentId, needsAttention: problem });
+      // Paid after all: there is nothing left for the nightly check to close (gatewayCancelFailedAt).
+      tx.update(ref, {
+        status: 'PAID', paidAt: FieldValue.serverTimestamp(), paymentId: payRef.id, gatewayPaymentId: paid.paymentId, needsAttention: problem, gatewayCancelFailedAt: FieldValue.delete(),
+      });
       recordAudit(tx, { actorUid: system.uid, actorEmail: null }, orgId, {
         action: 'payment.onlineUnapplied', entityType: 'subscription', entityId: s.subscriptionId, branchId: s.branchId, memberId: s.memberId,
         after: { gatewayPaymentId: paid.paymentId, amountMinor: paid.amountMinor, problem },
@@ -388,13 +391,19 @@ export async function applyGatewayPayment(orgId: string, gatewayId: string, paid
       reference: paid.paymentId,
       gateway: { provider: 'razorpay', requestId: gatewayId, paymentId: paid.paymentId, channel },
     }, system, undefined);
-    tx.update(ref, { status: 'PAID', paidAt: FieldValue.serverTimestamp(), paymentId: r.paymentId, gatewayPaymentId: paid.paymentId, paidWith: paid.method });
+    tx.update(ref, { status: 'PAID', paidAt: FieldValue.serverTimestamp(), paymentId: r.paymentId, gatewayPaymentId: paid.paymentId, paidWith: paid.method, gatewayCancelFailedAt: FieldValue.delete() });
     markRequestsCancelled(tx, others, system.uid, 'Paid through another request');
     return { applied: true, paymentId: r.paymentId, cancelledRequestIds: others.map((d) => d.id) };
   });
   if (result.cancelledRequestIds?.length) await cancelAtGateway(orgId, result.cancelledRequestIds);
   const { cancelledRequestIds: _c, ...shown } = result;
   return shown;
+}
+
+/** The captured payment on a payment link Razorpay has marked paid (null if none). */
+function linkPayment(link: PaymentLink): GatewayPayment | null {
+  const p = link.status === 'paid' ? link.payments?.find((i) => i.status === 'captured') : undefined;
+  return p ? { paymentId: p.payment_id, amountMinor: p.amount, method: p.method ?? null } : null;
 }
 
 /** Captured payment for a request, straight from Razorpay (null if not paid yet). */
@@ -404,9 +413,7 @@ async function fetchPaid(creds: Awaited<ReturnType<typeof loadCredentials>>, cha
     const p = list.items.find((i) => i.status === 'captured');
     return p ? { paymentId: p.id, amountMinor: p.amount, method: p.method ?? null } : null;
   }
-  const link = await rzp<PaymentLink>(creds, 'GET', `/payment_links/${gatewayId}`);
-  const p = link.status === 'paid' ? link.payments?.find((i) => i.status === 'captured') : undefined;
-  return p ? { paymentId: p.payment_id, amountMinor: p.amount, method: p.method ?? null } : null;
+  return linkPayment(await rzp<PaymentLink>(creds, 'GET', `/payment_links/${gatewayId}`));
 }
 
 /**
@@ -438,6 +445,28 @@ export async function recheckRequest(orgId: string, req: FirebaseFirestore.Docum
   const creds = await loadCredentials(null, orgId, req.get('branchId'), { requireEnabled: false });
   const paid = await fetchPaid(creds, req.get('channel'), req.id);
   return paid ? applyGatewayPayment(orgId, req.id, paid, source) : null;
+}
+
+/**
+ * Asks Razorpay about a request cancelled here that it may not have closed (the nightly check: billing/nightly.ts).
+ * A member may have paid it just as it was cancelled (Razorpay then refuses to cancel it), and the webhook may have
+ * been lost: a captured payment is recorded as any payment for a cancelled request is, for finance's attention
+ * (`settled`). `open` says whether Razorpay would still take a payment on it. Razorpay's errors are thrown as they
+ * come (`RazorpayError`).
+ */
+export async function recheckCancelled(orgId: string, req: FirebaseFirestore.DocumentSnapshot) {
+  const creds = await loadCredentials(null, orgId, req.get('branchId'), { requireEnabled: false });
+  let paid: GatewayPayment | null;
+  let open: boolean;
+  if (req.get('channel') === 'QR') {
+    paid = await fetchPaid(creds, 'QR', req.id);
+    open = !paid && (await rzp<QrCode>(creds, 'GET', `/payments/qr_codes/${req.id}`)).status === 'active';
+  } else {
+    const link = await rzp<PaymentLink>(creds, 'GET', `/payment_links/${req.id}`);
+    paid = linkPayment(link);
+    open = link.status === 'created' || link.status === 'partially_paid';
+  }
+  return { open, settled: paid ? await applyGatewayPayment(orgId, req.id, paid, 'nightly') : null };
 }
 
 /** Asks Razorpay whether a request has been paid (for when the webhook isn't set up or is delayed). */

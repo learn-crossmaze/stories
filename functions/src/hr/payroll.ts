@@ -510,11 +510,14 @@ export const decide = command(
   },
   // Tells each employee their payslip is ready (after the commit: a run can hold more payslips than one transaction
   // can also notify). Each notice is keyed by this request, so a step run again after failing part way writes only
-  // the ones still missing, and nobody is told twice.
-  async (result, { uid, orgId, requestId }) => {
+  // the ones still missing, and nobody is told twice. A result stored by the release before kept no month: it is
+  // read from the run.
+  async (result: { runId: string; month?: string; status: string }, { uid, orgId, requestId }) => {
     if (result.status !== 'APPROVED') return;
+    const month = result.month ?? ((await db.doc(`orgs/${orgId}/payrollRuns/${result.runId}`).get()).get('month') as string | undefined);
+    if (!month) throw new Error(`Payroll run ${result.runId} has no month.`);
     const slips = (await db.collection(`orgs/${orgId}/payslips`).where('runId', '==', result.runId).get()).docs.filter((s) => s.get('published'));
-    const when = monthLabel(result.month);
+    const when = monthLabel(month);
     await notifyNew(
       slips.map((s) => ({
         uid: s.get('employeeUid') as string | null,

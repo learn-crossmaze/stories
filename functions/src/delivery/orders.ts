@@ -433,7 +433,11 @@ export const cancel = command(
   'deliveries-cancel',
   z.strictObject({ orgId: id, deliveryId: id, reason }),
   (ctx, tx) => cancelDelivery(ctx, tx, (d) => ctx.actor.require('delivery.manage', ctx.input.orgId, d.branchId, tx)),
-  async (r, { orgId }) => {
-    if (!(await cancelAtCourier(orgId, r.deliveryId, r.cancelCourier))) throw new RetryLater('The courier did not answer the cancellation.');
+  async (r: { deliveryId?: string; cancelCourier: { key: string; orderId: string; branchId: string } | null }, { orgId }) => {
+    if (!r.cancelCourier) return;
+    // A result stored by the release before kept no deliveryId: the delivery is found by its courier order.
+    const deliveryId = r.deliveryId ?? (await deliveriesCol(orgId).where('provider.orderId', '==', r.cancelCourier.orderId).limit(1).get()).docs[0]?.id;
+    if (!deliveryId) throw new Error(`No delivery has the courier order ${r.cancelCourier.orderId}.`);
+    if (!(await cancelAtCourier(orgId, deliveryId, r.cancelCourier))) throw new RetryLater('The courier did not answer the cancellation.');
   },
 );

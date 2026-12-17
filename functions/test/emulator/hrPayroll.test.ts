@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
 
+import { FieldValue } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { retryAfterSteps } from '../../src/core/afterSteps.js';
@@ -129,8 +130,25 @@ describe('payroll runs', () => {
     // The payslip notices run again (as the maintenance job would after a failure part way): nobody is told twice.
     const told = async () => (await Promise.all([worker, bm, lib].map(kinds))).flat().filter((k) => k === 'payslip.published').length;
     expect(await told()).toBe(3);
-    await db.doc(`idempotency/payroll-decide:${fin.uid}:${approval}`).update({ afterPending: true, afterDueAt: new Date(Date.now() - 1000) });
+    const idem = db.doc(`idempotency/payroll-decide:${fin.uid}:${approval}`);
+    await idem.update({ afterPending: true, afterDueAt: new Date(Date.now() - 1000) });
     expect(await retryAfterSteps()).toEqual({ finished: 1, retrying: 0, gaveUp: 0 });
+    expect(await told()).toBe(3);
+
+    // A record the release before the sweep left pending: no requestId, organization or due time, and a result
+    // without the month. The sweep takes it up (the organization from the audit log) and reads the month from the run.
+    const { month: _month, ...oldResult } = (await idem.get()).get('result') as Record<string, unknown>;
+    await idem.update({
+      result: oldResult, afterPending: true, createdAt: new Date(Date.now() - 3_600_000),
+      requestId: FieldValue.delete(), afterOrgId: FieldValue.delete(), afterAttempts: FieldValue.delete(), afterDueAt: FieldValue.delete(),
+    });
+    const workerSlips = db.collection(`users/${worker.uid}/notifications`).where('kind', '==', 'payslip.published');
+    await Promise.all((await workerSlips.get()).docs.map((d) => [d.ref.delete(), db.doc(`orgs/${org}/whatsappOutbox/staff_${d.id}`).delete()]).flat());
+    expect(await retryAfterSteps()).toEqual({ finished: 1, retrying: 0, gaveUp: 0 });
+    expect((await idem.get()).data()).toMatchObject({ afterPending: false, requestId: approval, afterOrgId: org, afterAttempts: 1 });
+    const [ready] = (await workerSlips.get()).docs;
+    const label = new Date(`${lastMonth}-01T12:00:00Z`).toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    expect(ready.get('title')).toBe(`Your payslip for ${label} is ready`);
     expect(await told()).toBe(3);
     expect(await failure(call(payroll.prepare, hr, run(), null))).toBe('RUN_LOCKED');
 

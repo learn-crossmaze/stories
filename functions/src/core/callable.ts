@@ -331,7 +331,7 @@ export function command<S extends z.ZodObject, R, P = unknown>(
   options: CommandOptions<z.infer<S>, P> = {},
 ) {
   const withRequestId = schema.extend({ requestId: requestIdSchema });
-  if (after) registerAfterStep(name, after);
+  if (after) registerAfterStep(name, after, 'orgId' in schema.shape);
   const fn = onCall({ region: REGION, enforceAppCheck: ENFORCE_APP_CHECK }, async (req) => {
     const started = Date.now();
     const log: LogContext = { fn: name, uid: req.auth?.uid, orgId: orgOf(req.data), phase: 'handler' };

@@ -573,20 +573,22 @@ describe('after Razorpay misses an answer', () => {
   it('a refusal is not tried again by the call: the nightly check tries it, and tells payment handlers after a day', async () => {
     await gateway();
     let answer = (): { status?: number; json: unknown } => ({ status: 400, json: { error: { code: 'BAD_REQUEST_ERROR', description: 'The id provided does not exist' } } });
-    fakeRazorpay({ ...link, [cancelRoute]: () => answer() });
+    let linkStatus = 'created';
+    fakeRazorpay({ ...link, [cancelRoute]: () => answer(), 'GET /payment_links/plink_1': () => ({ json: { id: 'plink_1', status: linkStatus, payments: [] } }) });
     await createReq('LINK');
     const requestId = randomUUID();
     await call(subs.cancelPending, lib, { orgId: org, subscriptionId, reason: 'Chose another plan' }, requestId);
     expect((await db.doc(`idempotency/subscriptions-cancelPending:${lib.uid}:${requestId}`).get()).get('afterPending')).toBe(false);
     expect((await requestDoc().get()).get('gatewayCancelError')).toBe('The id provided does not exist');
 
-    expect(await checkPayments(Date.now() + 16 * 60_000)).toMatchObject({ cancelsRetried: 1, cancelsClosed: 0, alerts: 0 });
+    expect(await checkPayments(Date.now() + 16 * 60_000)).toMatchObject({ cancelsChecked: 1, cancelsRetried: 1, cancelsClosed: 0, alerts: 0 });
     const tomorrow = hours(25);
     expect(await checkPayments(tomorrow)).toMatchObject({ cancelsRetried: 1, cancelsClosed: 0, alerts: 1 });
     const [notice] = await stuckNotices();
+    // Named, with what to do about it: no button in the app closes a cancelled request.
     expect(notice.data()).toMatchObject({
-      orgId: org, title: 'Payments at Central need a look', link: '/ops/payments',
-      body: "1 cancelled payment request Razorpay hasn't closed: the member could still pay. Open Payments & refunds and use Check status.",
+      orgId: org, title: 'Payment requests at Central need a look', link: `/ops/members/${memberId}`,
+      body: expect.stringMatching(/^Razorpay still takes payment on 1 cancelled payment request, so it could still be paid: Asha Rao \(\S+\), plink_1\. Cancel it in the Razorpay Dashboard/),
     });
     expect(await checkPayments(tomorrow)).toMatchObject({ alerts: 0 }); // once a day
     expect(await stuckNotices()).toHaveLength(1);
@@ -594,18 +596,87 @@ describe('after Razorpay misses an answer', () => {
     answer = cancelled;
     expect(await checkPayments(tomorrow)).toMatchObject({ cancelsRetried: 1, cancelsClosed: 1, alerts: 0 });
     expect((await requestDoc().get()).get('gatewayCancelFailedAt')).toBeUndefined();
-    expect(await checkPayments(hours(50))).toMatchObject({ cancelsRetried: 0, alerts: 0 });
+    expect(await checkPayments(hours(50))).toMatchObject({ cancelsChecked: 0, alerts: 0 });
+
+    // Closed at Razorpay some other way (the dashboard): nothing left to close or to tell anyone.
+    answer = () => ({ status: 400, json: { error: { code: 'BAD_REQUEST_ERROR', description: 'The id provided does not exist' } } });
+    await requestDoc().update({ gatewayCancelFailedAt: new Date() });
+    linkStatus = 'cancelled';
+    expect(await checkPayments(hours(50))).toMatchObject({ cancelsChecked: 1, cancelsRetried: 0, cancelsClosed: 1, alerts: 0 });
+    expect((await requestDoc().get()).get('gatewayCancelFailedAt')).toBeUndefined();
   });
 
   it('stops trying to close a cancelled request once it has lapsed', async () => {
     await gateway();
-    const calls = fakeRazorpay({ ...link, [cancelRoute]: () => ({ status: 503, json: { error: { description: 'Service unavailable' } } }) });
+    let get = (): { status?: number; json: unknown } => ({ status: 503, json: { error: { description: 'Service unavailable' } } });
+    const calls = fakeRazorpay({ ...link, [cancelRoute]: () => ({ status: 503, json: { error: { description: 'Service unavailable' } } }), 'GET /payment_links/plink_1': () => get() });
     await createReq('LINK');
     await call(subs.cancelPending, lib, { orgId: org, subscriptionId, reason: 'Chose another plan' });
     await requestDoc().update({ expiresAt: new Date(Date.now() + 3_600_000) });
-    expect(await checkPayments(hours(2))).toMatchObject({ cancelsRetried: 0, alerts: 0 });
+    // Lapsed, but whether the member paid it before that is still asked, until a day after it lapsed.
+    expect(await checkPayments(hours(2))).toMatchObject({ cancelsChecked: 1, cancelsRetried: 0, alerts: 0 });
+    expect((await requestDoc().get()).get('gatewayCancelFailedAt')).toBeDefined();
+    expect(await checkPayments(hours(26))).toMatchObject({ cancelsChecked: 1, cancelsRetried: 0, alerts: 0 });
+    expect((await requestDoc().get()).get('gatewayCancelFailedAt')).toBeUndefined(); // given up (logged)
+
+    await requestDoc().update({ gatewayCancelFailedAt: new Date() });
+    get = () => ({ json: { id: 'plink_1', status: 'expired', payments: [] } });
+    expect(await checkPayments(hours(2))).toMatchObject({ cancelsChecked: 1, cancelsRetried: 0, cancelsClosed: 1 });
     expect((await requestDoc().get()).get('gatewayCancelFailedAt')).toBeUndefined();
     expect(calls.filter((c) => c.path === '/payment_links/plink_1/cancel')).toHaveLength(1);
+  });
+
+  it('a cancelled request the member paid after all, whose webhook was lost, is recorded for finance by the nightly check', async () => {
+    await gateway();
+    const paidAnswer = { json: { id: 'plink_1', status: 'paid', payments: [{ payment_id: 'pay_7', amount: due, status: 'captured', method: 'upi' }] } };
+    const calls = fakeRazorpay({
+      ...link,
+      [cancelRoute]: () => ({ status: 400, json: { error: { code: 'BAD_REQUEST_ERROR', description: 'Payment link cannot be cancelled as it is already paid' } } }),
+      'GET /payment_links/plink_1': () => paidAnswer,
+    });
+    await createReq('LINK');
+    await call(subs.cancelPending, lib, { orgId: org, subscriptionId, reason: 'Chose another plan' });
+    expect((await requestDoc().get()).get('gatewayCancelFailedAt')).toBeDefined();
+
+    expect(await checkPayments(hours(25))).toMatchObject({ cancelsChecked: 1, cancelledPaid: 1, cancelsRetried: 0, alerts: 0 });
+    expect((await requestDoc().get()).data()).toMatchObject({ status: 'PAID', needsAttention: 'The payment request had been cancelled.' });
+    expect((await requestDoc().get()).get('gatewayCancelFailedAt')).toBeUndefined();
+    const pay = await db.collection(`orgs/${org}/payments`).where('memberId', '==', memberId).get();
+    expect(pay.docs.map((d) => [d.get('status'), d.get('recordedBy'), d.get('amountMinor')])).toEqual([['NEEDS_ATTENTION', 'razorpay:nightly', due]]);
+    expect(await stuckNotices()).toHaveLength(0);
+    expect(await checkPayments(hours(49))).toMatchObject({ cancelsChecked: 0 });
+    expect(calls.filter((c) => c.path === '/payment_links/plink_1/cancel')).toHaveLength(1);
+  });
+
+  it('a cancelled request whose payment the webhook recorded is not closed again', async () => {
+    await gateway();
+    const calls = fakeRazorpay({
+      ...link,
+      [cancelRoute]: () => ({ status: 400, json: { error: { code: 'BAD_REQUEST_ERROR', description: 'Payment link cannot be cancelled as it is already paid' } } }),
+    });
+    await createReq('LINK');
+    await call(subs.cancelPending, lib, { orgId: org, subscriptionId, reason: 'Chose another plan' });
+    expect((await webhook(paidLink(due))).body).toBe('NEEDS_ATTENTION');
+    expect((await requestDoc().get()).get('gatewayCancelFailedAt')).toBeUndefined();
+    // One marked before the payment was (a cancel that failed just after the webhook): cleared, not closed again.
+    await requestDoc().update({ gatewayCancelFailedAt: new Date() });
+    expect(await checkPayments(hours(25))).toMatchObject({ cancelsChecked: 0, cancelsRetried: 0, alerts: 0 });
+    expect((await requestDoc().get()).get('gatewayCancelFailedAt')).toBeUndefined();
+    expect(calls.filter((c) => c.path === '/payment_links/plink_1/cancel')).toHaveLength(1);
+    expect(await stuckNotices()).toHaveLength(0);
+  });
+
+  it('names open requests Razorpay could not be asked about, apart from refunds', async () => {
+    await gateway();
+    fakeRazorpay({ ...link, 'GET /payment_links/plink_1': () => ({ status: 401, json: { error: { code: 'BAD_REQUEST_ERROR', description: 'Authentication failed' } } }) });
+    await createReq('LINK');
+    expect(await checkPayments(Date.now() + 16 * 60_000)).toMatchObject({ requestsChecked: 1, alerts: 0 });
+    expect(await checkPayments(hours(25))).toMatchObject({ requestsChecked: 1, alerts: 1 });
+    const [notice] = await stuckNotices();
+    expect(notice.data()).toMatchObject({
+      title: 'Payment requests at Central need a look', link: `/ops/members/${memberId}`,
+      body: expect.stringMatching(/^Razorpay couldn't be asked about 1 payment request: Asha Rao \(\S+\), plink_1\. What went wrong: Razorpay rejected the key ID or key secret\. Look it up in the Razorpay Dashboard/),
+    });
   });
 
   it('the nightly check records a payment whose webhook never came, as the console check would', async () => {
@@ -652,7 +723,10 @@ describe('after Razorpay misses an answer', () => {
     const tomorrow = hours(25);
     expect(await checkPayments(tomorrow)).toMatchObject({ refundsChecked: 1, refundsChanged: 0, alerts: 1 });
     const [notice] = await stuckNotices();
-    expect(notice.get('body')).toBe("1 refund Razorpay hasn't confirmed for over a day. Open Payments & refunds and use Check status.");
+    expect(notice.data()).toMatchObject({
+      title: 'Refunds at Central need a look', link: '/ops/payments',
+      body: "1 refund Razorpay hasn't confirmed for over a day. Open Payments & refunds and use Check status on it.",
+    });
 
     list = () => ({ json: { items: [{ id: 'rfnd_5', amount: 50000, status: 'processed', receipt: refundId, speed_processed: 'normal' }] } });
     expect(await checkPayments(tomorrow)).toMatchObject({ refundsChecked: 1, refundsChanged: 1, alerts: 0 });

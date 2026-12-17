@@ -311,12 +311,12 @@ describe('sending', () => {
     expect(await reapOutbox(Date.now() + 16 * 60_000)).toEqual({ resent: 1, closed: 0 });
     expect((await queued.ref.get()).get('attempts')).toBe(2);
     expect(await waitAfter()).toBe(45);
-    // So is no answer at all.
+    // So is Meta that couldn't be reached at all (the message never went).
     answer = () => {
-      throw new TypeError('fetch failed');
+      throw new TypeError('fetch failed', { cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }) });
     };
     expect(await deliver(org, queued.id, Date.now() + 46 * 60_000)).toBe('RETRY');
-    expect((await queued.ref.get()).get('error')).toMatch(/^WhatsApp \(Meta\) didn't answer\./);
+    expect((await queued.ref.get()).get('error')).toMatch(/^WhatsApp \(Meta\) couldn't be reached\./);
     expect(await waitAfter()).toBe(135);
     answer = slowDown;
     expect(await deliver(org, queued.id, Date.now() + 136 * 60_000)).toBe('RETRY');
@@ -328,6 +328,24 @@ describe('sending', () => {
     expect(m.nextAttemptAt).toBeUndefined();
     expect(sends()).toBe(5);
     expect(await reapOutbox(Date.now() + 24 * 3_600_000)).toEqual({ resent: 0, closed: 0 });
+  });
+
+  it('does not send a message again when Meta did not answer in time: it may have gone out', async () => {
+    const calls = fakeMeta({
+      [`POST /${CONN.phoneNumberId}/messages`]: () => {
+        throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      },
+    });
+    await connect();
+    await template('member_welcome');
+    await call(members.register, lib, { orgId: org, homeBranchId: central, fullName: 'Asha Rao', dob: '1990-05-01', phone: '98765 43210' });
+    const [queued] = await outbox();
+    expect(await deliver(org, queued.id)).toBe('FAILED');
+    expect((await queued.ref.get()).data()).toMatchObject({
+      status: 'FAILED', attempts: 1, error: "WhatsApp (Meta) didn't answer in time. It was not sent again, in case the message went out.", failedAt: expect.any(Timestamp),
+    });
+    expect(await reapOutbox(Date.now() + 86_400_000)).toEqual({ resent: 0, closed: 0 });
+    expect(calls.filter((c) => c.path === `/${CONN.phoneNumberId}/messages`)).toHaveLength(1);
   });
 
   it("fails a message at once when Meta refuses it for good, and doesn't send it again", async () => {

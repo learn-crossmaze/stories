@@ -93,6 +93,16 @@ export class MetaError extends Error {
   }
 }
 
+/** Network error codes that mean the request never reached Meta (it couldn't connect): asking again can't make Meta act twice. */
+const NOT_REACHED = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
+
+/**
+ * MetaError codes when Meta gave no answer: `NETWORK`, it couldn't be reached (the request never went); `NO_ANSWER`,
+ * our timeout ran out or the connection broke after the request went, so Meta may have acted on it (a message may
+ * have been sent).
+ */
+export const NO_ANSWER = 'NO_ANSWER';
+
 /** Calls the Graph API with the branch's access token. */
 export async function graph<T>(token: string, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   let res: Response;
@@ -103,8 +113,11 @@ export async function graph<T>(token: string, method: 'GET' | 'POST', path: stri
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch {
-    throw new MetaError(0, 'NETWORK', "WhatsApp (Meta) didn't answer. Try again in a minute.");
+  } catch (e) {
+    const code = (e as { cause?: { code?: unknown } }).cause?.code;
+    if (typeof code === 'string' && NOT_REACHED.has(code)) throw new MetaError(0, 'NETWORK', "WhatsApp (Meta) couldn't be reached. Try again in a minute.");
+    // A timeout (AbortSignal.timeout), or anything else that may have happened after the request went.
+    throw new MetaError(0, NO_ANSWER, "WhatsApp (Meta) didn't answer. Try again in a minute.");
   }
   const json = (await res.json().catch(() => ({}))) as { error?: { code?: number; error_subcode?: number; message?: string; error_user_msg?: string } };
   if (!res.ok) {

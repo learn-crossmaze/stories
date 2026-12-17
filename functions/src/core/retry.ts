@@ -6,7 +6,9 @@
 /**
  * Whether an HTTP failure may pass if tried again: no answer (0: the network, a timeout on our side), a timeout
  * (408), too many requests (429) or a server error (5xx). Any other 4xx is a refusal that asking again won't change
- * (a bad token, a wrong number, a closed link), so it is not retried.
+ * (a bad token, a wrong number, a closed link), so it is not retried. Where doing it twice would do harm, a caller
+ * tells a request that never went (it couldn't connect) apart from one that timed out after it went: the WhatsApp
+ * outbox doesn't send again after a timeout (messaging/outbox.ts worthRetrying).
  */
 export const transientStatus = (status: number) => status === 0 || status === 408 || status === 429 || status >= 500;
 

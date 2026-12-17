@@ -12,7 +12,7 @@ import { SEALING_KEY } from '../core/secrets.js';
 import { sweep } from '../core/sweep.js';
 import { dateKeyIST } from '../core/time.js';
 import { eventFor, placeholders } from './events.js';
-import { loadConnection, MetaError, outboxCol, queueWhatsApp, sendTemplate, switchboardRef, templateOf, templateRef, verifyMetaSignature, waNumber } from './whatsapp.js';
+import { loadConnection, MetaError, NO_ANSWER, outboxCol, queueWhatsApp, sendTemplate, switchboardRef, templateOf, templateRef, verifyMetaSignature, waNumber } from './whatsapp.js';
 
 const dateFmt = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' });
 export const dateIN = (d: Date) => dateFmt.format(d);
@@ -77,11 +77,13 @@ export const retryDelayMs = (attempts: number) => backoffMs(attempts, 15 * 60_00
 const META_TRY_LATER = new Set([2, 4, 80007, 130429, 131016, 131056]);
 
 /**
- * Whether Meta may take the message if asked again: it didn't answer, timed out, asked us to slow down, or failed on
- * its side. Any other refusal (a bad token, a template that isn't approved, a number not on WhatsApp) stays the same
- * however often it is sent, so the message fails at once.
+ * Whether Meta may take the message if asked again: it couldn't be reached, timed out on its side (408), asked us to
+ * slow down, or failed on its side. Any other refusal (a bad token, a template that isn't approved, a number not on
+ * WhatsApp) stays the same however often it is sent, so the message fails at once. So does a send that got no answer
+ * after it went (`NO_ANSWER`: our timeout, a broken connection): Meta may have sent it, and a second try would send
+ * it twice.
  */
-export const worthRetrying = (e: MetaError) => transientStatus(e.status) || META_TRY_LATER.has(Number(e.code));
+export const worthRetrying = (e: MetaError) => e.code !== NO_ANSWER && (transientStatus(e.status) || META_TRY_LATER.has(Number(e.code)));
 
 const timeFmt = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
@@ -117,10 +119,12 @@ async function failedTry(ref: FirebaseFirestore.DocumentReference, attempts: num
  * that is due is sent, and claiming it counts the try). Messages for a branch
  * without WhatsApp, or an event it has switched off, are deleted; anything
  * that can't go out is kept as SKIPPED or FAILED with the reason, for the
- * branch's message log. A try that fails in a way that may pass (Meta didn't
- * answer, asked us to slow down or failed on its side, or an error on our side
- * before Meta was asked) is queued again with `nextAttemptAt`, up to
+ * branch's message log. A try that fails in a way that may pass (Meta couldn't
+ * be reached, asked us to slow down or failed on its side, or an error on our
+ * side before Meta was asked) is queued again with `nextAttemptAt`, up to
  * MAX_SEND_ATTEMPTS tries; the maintenance job sends it then (`reapOutbox`).
+ * A send that got no answer after it went (our timeout) is FAILED, not tried
+ * again: Meta may have sent it, so a retry could send it twice.
  * A message is never left SENDING: an unexpected error marks it for a retry
  * (or SENT once Meta took it) and is rethrown for the logs. `now` is the time
  * a retry must be due by (tests pass a later one).
@@ -181,7 +185,8 @@ export async function deliver(orgId: string, outboxId: string, now = Date.now())
       if (!(e instanceof MetaError)) throw e;
       const retry = worthRetrying(e);
       logger.warn('whatsapp: Meta refused a message', { orgId, outboxId, event, metaCode: e.code, status: e.status, attempts, retry });
-      return await failedTry(ref, attempts, e.message, retry, shown);
+      const why = e.code === NO_ANSWER ? "WhatsApp (Meta) didn't answer in time. It was not sent again, in case the message went out." : e.message;
+      return await failedTry(ref, attempts, why, retry, shown);
     }
     sent = true;
     await ref.update({ status: 'SENT', wamid, ...shown, sentAt: FieldValue.serverTimestamp(), error: null, nextAttemptAt: FieldValue.delete() });

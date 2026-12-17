@@ -225,11 +225,12 @@ links them.
 - **Failed**, with Meta's reason;
 - **Not sent**, with the reason: no mobile number, or the member opted out.
 
-**Tries again by itself.** When Meta doesn't answer, asks Stories to slow down, or fails on its side (a timeout, 429
-"too many messages", a 5xx, or a "temporarily unavailable" error code), Stories tries the message again: after 15
-minutes, then 45 minutes, 2¼ hours and 3 hours, five tries in all over about six hours. A refusal that won't change
-by asking again (a bad token, a template that isn't approved, a number not on WhatsApp) fails at once, with Meta's
-reason. A message that failed for good stays in the log as **Failed** ("… Gave up after 5 tries." when it ran out of
+**Tries again by itself.** When Meta can't be reached, asks Stories to slow down, or fails on its side (a 408
+timeout, 429 "too many messages", a 5xx, or a "temporarily unavailable" error code), Stories tries the message again:
+after 15 minutes, then 45 minutes, 2¼ hours and 3 hours, five tries in all over about six hours. A refusal that won't
+change by asking again (a bad token, a template that isn't approved, a number not on WhatsApp) fails at once, with
+Meta's reason. So does a message Meta didn't answer about in time after it was sent ("… It was not sent again, in
+case the message went out."): Meta may have sent it, and trying again could send it twice. A message that failed for good stays in the log as **Failed** ("… Gave up after 5 tries." when it ran out of
 tries); nothing sends it again by itself.
 
 **When messages keep failing.** If 5 or more of a branch's messages fail within 24 hours, the people who manage
@@ -293,12 +294,15 @@ latest reason. It is not sent on WhatsApp, which may be what is failing. Look at
   Queued messages keep `expireAt` (+90 days): a Firestore TTL policy on `whatsappOutbox.expireAt` (deployed from
   `firebase/firestore.indexes.json`) clears old ones.
 - **Retries and the dead letter:** claiming a message counts the try (`attempts`). A failed try is sorted by
-  `worthRetrying` (`core/retry.ts transientStatus`: no answer, 408, 429 or 5xx; or one of Meta's throttling and
-  "temporarily unavailable" codes): while tries are left (`MAX_SEND_ATTEMPTS` = 5) the message goes back to QUEUED
-  with `nextAttemptAt` (15 minutes, then ×3, at most 3 hours) and the reason with the time of the next try in
-  `error`; otherwise it is FAILED with `failedAt`. An error on our side before Meta was asked counts as a try worth
-  retrying; once Meta accepted the message it is never sent again. `deliver` leaves a message whose `nextAttemptAt`
-  has not come (`NOT_DUE`), so the trigger and the maintenance job can't send it early.
+  `worthRetrying` (`core/retry.ts transientStatus`: Meta couldn't be reached, 408, 429 or 5xx; or one of Meta's
+  throttling and "temporarily unavailable" codes): while tries are left (`MAX_SEND_ATTEMPTS` = 5) the message goes
+  back to QUEUED with `nextAttemptAt` (15 minutes, then ×3, at most 3 hours) and the reason with the time of the
+  next try in `error`; otherwise it is FAILED with `failedAt`. An error on our side before Meta was asked counts as
+  a try worth retrying. A send that got no answer after it went (our 10-second timeout, or a connection that broke:
+  `graph` reports `NO_ANSWER`, apart from `NETWORK` for a connection that never opened) is FAILED at once and not
+  sent again, since Meta may have sent it; so once Meta may have accepted a message it is never sent again.
+  `deliver` leaves a message whose `nextAttemptAt` has not come (`NOT_DUE`), so the trigger and the maintenance job
+  can't send it early.
 - **Maintenance (every 15 minutes, `platform/maintenance.ts`):** `reapOutbox` sends QUEUED messages whose trigger
   never ran (after 10 minutes) and retries that are due, and marks sends interrupted for 15 minutes FAILED (not
   retried: the message may have gone out). Then `alertFailures` counts FAILED messages per branch with `failedAt` in

@@ -95,8 +95,9 @@ Amounts are integers in **paise**; currency INR.
   payment), mark the subscription's open requests CANCELLED in the same transaction and then cancel them at Razorpay
   after the commit. A failure is logged and saved on the request (`gatewayCancelError`, `gatewayCancelFailedAt`)
   until a later try works. When Razorpay didn't answer or failed on its side, the call still succeeds and the
-  maintenance job tries again (the command's step after the commit, docs/API.md); a refusal is left to the nightly
-  check (below). A payment that still arrives on one is flagged `NEEDS_ATTENTION`, never applied.
+  maintenance job tries again (the command's step after the commit, docs/API.md); a refusal (such as Razorpay's
+  "already paid", when the member paid just as it was cancelled) is left to the nightly check (below). A payment
+  that still arrives on one is flagged `NEEDS_ATTENTION`, never applied, and the request is no longer marked.
 - **Paying cancels the other links.** A counter payment (`payments-recordOffline`) marks the subscription's open
   links and QR codes CANCELLED in its transaction and cancels them at Razorpay after the commit (its result lists
   them as `cancelledRequestIds`); a payment applied online does the same for the subscription's other open
@@ -164,14 +165,27 @@ asks Razorpay itself, through the same code as those buttons, and applies what i
   took payment for is recorded and the subscription activated, exactly as *Check payment status* does.
 - **Razorpay refunds still PROCESSING or PENDING** (more than 15 minutes old): moved on as *Check status* does
   (settled, completed, or released when Razorpay refused it or has no record of it).
-- **Cancelled requests Razorpay hasn't closed** (`gatewayCancelFailedAt`): asked again; once a request has lapsed
-  Razorpay takes no payment on it, so it is no longer tried.
+- **Cancelled requests Razorpay didn't close** (`gatewayCancelFailedAt`, CANCELLED requests only; the mark is
+  dropped from one that was paid meanwhile). Razorpay refuses to cancel a request that was paid, so it is first
+  asked whether the member paid: a captured payment whose webhook was lost is recorded as `NEEDS_ATTENTION` (as any
+  payment for a cancelled request), for finance to refund or apply. One Razorpay has closed, or that has lapsed,
+  needs nothing more. One it still holds open is cancelled again. One Razorpay can't be asked about is asked again
+  each night until a day after it lapses, then given up (logged).
 
 Changes are recorded as the buttons record them (payments, audit entries), by `razorpay:nightly`. What is still
-stuck after more than a day (a refund Razorpay never confirmed, a cancelled request it won't close, an open
-request it couldn't be asked about) is told, in the app, to the people who may refund payments at the branch
-(`payments.refund`), at most once a day per branch, with a link to Payments & refunds. The job's log line
-(`payments.nightly: done`) has the counts.
+stuck after more than a day is told, in the app, to the people who may refund payments at the branch
+(`payments.refund`), at most one notice of each kind a day per branch:
+
+- *Refunds at … need a look*: refunds Razorpay never confirmed. It links to Payments & refunds, where *Check
+  status* asks again.
+- *Payment requests at … need a look*: cancelled requests Razorpay still takes payment on (they could still be
+  paid), and open or cancelled requests it couldn't be asked about, with what went wrong. No button in the app acts
+  on these (Check status only acts on open requests, and it would fail the same way), so the notice names the
+  member and the request (up to three, then how many more) and says what to do in the Razorpay Dashboard: cancel
+  the link or QR code there, or look it up to see whether the member paid, and check the branch's Razorpay
+  settings. When all are one member's, it links to that member's page.
+
+The job's log line (`payments.nightly: done`) has the counts.
 
 ## Later
 

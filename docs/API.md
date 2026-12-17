@@ -46,6 +46,12 @@ actions are rejected (`not-found`, "Unknown action.").
     `afterError` and `afterGaveUpAt`, and the log has `afterStep: GAVE_UP` at error level. Every command's `after`
     is registered by name as its module loads (the maintenance job imports `routes.ts`); a record whose action no
     longer has one is given up at once.
+  - **Records from before the sweep** (`adoptOldRecords`) kept only the action, the caller and the result, so the
+    sweep's query can't see them. Each run of the job takes them up once: the requestId from the record's id, the
+    organization from the audit entry the command wrote with that requestId, due once its 5 minutes have passed.
+    One whose action takes an `orgId` but whose organization can't be found is given up (logged). Steps whose
+    result has since grown read what an old result lacks: `payroll-decide` the run's month, `deliveries-cancel` the
+    delivery by its courier order.
   - **`throw new RetryLater(why)`** (`core/retry.ts`) when the work failed in a way that may pass and the caller
     need not wait (Razorpay didn't answer about closing a link, a courier cancel, a cover file to delete): the call
     succeeds, `afterError` is saved, and the record is left pending for the maintenance job. Any other error answers

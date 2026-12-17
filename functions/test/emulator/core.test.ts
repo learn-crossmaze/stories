@@ -129,6 +129,44 @@ describe('command pipeline', () => {
     expect((await ref.get()).data()).toMatchObject({ afterAttempts: 1, afterError: 'test-retired has no step after the commit any more.', afterGaveUpAt: expect.anything() });
   });
 
+  it('takes up steps the release before the sweep left pending, finding their organization in the audit log', async () => {
+    const seen: unknown[] = [];
+    const open = { open: 'A test action for the step after the commit; it checks no access.' };
+    command('test-old', z.strictObject({ orgId: id }), async ({ input }) => ({ orgId: input.orgId }), async (result, ctx) => void seen.push({ result, ctx }), open);
+    command('test-oldPlain', z.strictObject({ n: z.number() }), async ({ input }) => ({ n: input.n }), async (result, ctx) => void seen.push({ result, ctx }), open);
+    await Promise.all(['orgOld', 'orgOther'].map((o) => db.doc(`orgs/${o}`).set({ name: o })));
+    await Promise.all(['req-old', 'req-recent'].map((requestId) => db.collection('orgs/orgOld/auditLogs').add({ requestId, action: 'test.old' })));
+    // What those records kept: the action, the caller and the result.
+    const old = (fn: string, requestId: string, result: unknown, minutesAgo = 60) =>
+      db.doc(`idempotency/${fn}:${sa.uid}:${requestId}`).set({ fn, uid: sa.uid, inputHash: 'h', result, afterPending: true, createdAt: new Date(Date.now() - minutesAgo * 60_000) });
+    await old('test-old', 'req-old', { orgId: 'orgOld' });
+    await old('test-oldPlain', 'req-plain', { n: 1 });
+    await old('test-old', 'req-lost', { orgId: 'orgGone' }); // no audit entry: its organization can't be told
+    await old('test-old', 'req-recent', { orgId: 'orgOld' }, 1); // still within the call's own grace
+    const errors = vi.spyOn(logger, 'error');
+
+    expect(await retryAfterSteps()).toEqual({ finished: 2, retrying: 0, gaveUp: 0 });
+    expect(seen).toEqual(
+      expect.arrayContaining([
+        { result: { orgId: 'orgOld' }, ctx: { uid: sa.uid, requestId: 'req-old', orgId: 'orgOld' } },
+        { result: { n: 1 }, ctx: { uid: sa.uid, requestId: 'req-plain', orgId: null } },
+      ]),
+    );
+    expect(seen).toHaveLength(2);
+    const record = async (fn: string, requestId: string) => (await db.doc(`idempotency/${fn}:${sa.uid}:${requestId}`).get()).data()!;
+    expect(await record('test-old', 'req-old')).toMatchObject({ afterPending: false, requestId: 'req-old', afterOrgId: 'orgOld', afterAttempts: 1 });
+    expect(await record('test-old', 'req-lost')).toMatchObject({ afterPending: true, requestId: 'req-lost', afterGaveUpAt: expect.anything(), afterError: expect.stringMatching(/organization/) });
+    expect(errors).toHaveBeenCalledWith(expect.stringContaining('gave up'), expect.objectContaining({ fn: 'test-old', requestId: 'req-lost', afterStep: 'GAVE_UP' }));
+    expect(await record('test-old', 'req-recent')).toMatchObject({ afterPending: true, requestId: 'req-recent', afterOrgId: 'orgOld', afterAttempts: 0 });
+
+    // Taken up once: later runs see them as any other record (the one given up stays given up).
+    expect(await retryAfterSteps(Date.now() + 5 * 60_000)).toEqual({ finished: 1, retrying: 0, gaveUp: 0 });
+    expect(seen.at(-1)).toEqual({ result: { orgId: 'orgOld' }, ctx: { uid: sa.uid, requestId: 'req-recent', orgId: 'orgOld' } });
+    expect(await retryAfterSteps(Date.now() + 60 * 60_000)).toEqual({ finished: 0, retrying: 0, gaveUp: 0 });
+    expect(seen).toHaveLength(3);
+    vi.restoreAllMocks();
+  });
+
   it('reports Firestore contention as a retryable BUSY error', async () => {
     const busy = command('test-busy', z.strictObject({}), async () => {
       throw Object.assign(new Error('10 ABORTED: too much contention'), { code: 10 });
