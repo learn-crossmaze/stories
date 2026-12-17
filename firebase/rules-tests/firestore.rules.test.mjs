@@ -69,6 +69,18 @@ beforeEach(async () => {
     await put(`orgs/${CORP}/auditLogs/a-nth`, { action: 'x', branchId: 'nth' });
     await put(`orgs/${CORP}/auditLogs/a-org`, { action: 'x', branchId: null });
     await put(`orgs/${FRAN}/auditLogs/f1`, { action: 'x', branchId: 'fr1' });
+    // Audit details (core/audit.ts decides `need`): pay, a member's details, an employee's contact details, a bank
+    // account, a setting; one at another branch, one at head office, one whose need names no permission.
+    const details = (branchId, need, after) => ({ branchId, need, before: null, after });
+    await put(`orgs/${CORP}/auditDetails/salary-cen`, details('cen', 'salary.view', { effectiveFrom: '2026-10', monthlyGross: 30000 }));
+    await put(`orgs/${CORP}/auditDetails/salary-ho`, details(null, 'salary.view', { effectiveFrom: '2026-10', monthlyGross: 90000 }));
+    await put(`orgs/${CORP}/auditDetails/member-cen`, details('cen', 'members.view', { fullName: 'Asha', phone: '+919800000001' }));
+    await put(`orgs/${CORP}/auditDetails/member-nth`, details('nth', 'members.view', { fullName: 'Ravi', phone: '+919800000002' }));
+    await put(`orgs/${CORP}/auditDetails/contact-cen`, details('cen', 'employees.view', { phone: '+919800000003', email: 'alice@stories.test' }));
+    await put(`orgs/${CORP}/auditDetails/bank-cen`, details('cen', 'employees.bank', { bankName: 'Canara', ifsc: 'CNRB0000001', last4: '7890' }));
+    await put(`orgs/${CORP}/auditDetails/setting-cen`, details('cen', null, { enabled: true }));
+    await put(`orgs/${CORP}/auditDetails/odd-cen`, details('cen', 'no.suchPermission', { x: 1 }));
+    await put(`orgs/${FRAN}/auditDetails/member-fr1`, details('fr1', 'members.view', { fullName: 'Fatima' }));
     // Phase 1 library data
     await put('books/b1', { title: 'Treasure Island', status: 'ACTIVE' });
     await put('isbnIndex/9780306406157', { bookId: 'b1' });
@@ -246,6 +258,83 @@ describe('audit log', () => {
   it('roles without audit.view are denied', async () => {
     const lib = as('alice', claims({ [CORP]: { r: ['LIB'], b: ['cen'] } }));
     await assertFails(getDoc(doc(lib, `orgs/${CORP}/auditLogs/a-cen`)));
+  });
+});
+
+describe('audit details', () => {
+  const read = (who, id, org = CORP) => getDoc(doc(who, `orgs/${org}/auditDetails/${id}`));
+
+  it('a Senior Librarian reads member and settings details at their branch, never pay, bank or another branch', async () => {
+    const slib = as('bea', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
+    await assertSucceeds(read(slib, 'member-cen'));
+    await assertSucceeds(read(slib, 'contact-cen'));
+    await assertSucceeds(read(slib, 'setting-cen'));
+    await assertFails(read(slib, 'salary-cen'));
+    await assertFails(read(slib, 'bank-cen'));
+    await assertFails(read(slib, 'member-nth'));
+    await assertFails(read(slib, 'salary-ho'));
+  });
+
+  it('a Branch Owner on chosen branches has no pay details: salary.view counts only with all branches', async () => {
+    const own = as('olga', claims({ [CORP]: { r: ['OWN'], b: ['cen'] } }));
+    await assertSucceeds(read(own, 'member-cen'));
+    await assertFails(read(own, 'salary-cen'));
+  });
+
+  it('an HR Admin reads pay, bank and staff details, never a member’s', async () => {
+    const hr = as('hira', claims({ [CORP]: { r: ['HR'], b: ['*'] } }));
+    await assertSucceeds(read(hr, 'salary-cen'));
+    await assertSucceeds(read(hr, 'salary-ho'));
+    await assertSucceeds(read(hr, 'bank-cen'));
+    await assertSucceeds(read(hr, 'contact-cen'));
+    await assertFails(read(hr, 'member-cen'));
+    await assertFails(read(hr, 'member-nth'));
+  });
+
+  it('a Finance Admin reads pay, bank and member details, never an employee’s contact details', async () => {
+    const fin = as('fina', claims({ [CORP]: { r: ['FIN'], b: ['*'] } }));
+    await assertSucceeds(read(fin, 'salary-cen'));
+    await assertSucceeds(read(fin, 'bank-cen'));
+    await assertSucceeds(read(fin, 'member-cen'));
+    await assertFails(read(fin, 'contact-cen'));
+    await assertFails(read(fin, 'member-fr1', FRAN));
+  });
+
+  it('a Branch Owner with all branches reads pay, member, staff and settings details', async () => {
+    const own = as('hana', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    for (const id of ['salary-cen', 'salary-ho', 'member-cen', 'member-nth', 'contact-cen', 'setting-cen']) await assertSucceeds(read(own, id));
+    // Bank accounts are HR's and Finance's (employees.bank), not the owner's.
+    await assertFails(read(own, 'bank-cen'));
+  });
+
+  it('needs audit.view as well as the record’s permission, in a role of one’s own too', async () => {
+    const lib = as('alice', claims({ [CORP]: { r: ['LIB'], b: ['cen'] } }));
+    await assertFails(read(lib, 'member-cen'));
+    await assertFails(read(lib, 'setting-cen'));
+    const auditor = as('aud', claims({ [CORP]: { b: ['cen'], x: ['audit.view'] } }));
+    await assertSucceeds(read(auditor, 'setting-cen'));
+    await assertFails(read(auditor, 'member-cen'));
+    const both = as('aud2', claims({ [CORP]: { b: ['cen'], x: ['audit.view', 'members.view'] } }));
+    await assertSucceeds(read(both, 'member-cen'));
+    await assertFails(read(both, 'member-nth'));
+  });
+
+  it('a need that names no permission is refused to all but Super Admins; a missing entry reads as refused', async () => {
+    const own = as('hana', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    await assertFails(read(own, 'odd-cen'));
+    await assertFails(read(own, 'nothing-here'));
+    await assertSucceeds(read(as('root', claims({}, true)), 'odd-cen'));
+  });
+
+  it('is read one entry at a time, and nobody writes it', async () => {
+    const own = as('hana', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    await assertFails(getDocs(collection(own, `orgs/${CORP}/auditDetails`)));
+    await assertFails(getDocs(query(collection(own, `orgs/${CORP}/auditDetails`), where('branchId', '==', 'cen'))));
+    await assertFails(setDoc(doc(own, `orgs/${CORP}/auditDetails/new`), { branchId: 'cen', need: null, before: null, after: {} }));
+    await assertFails(updateDoc(doc(own, `orgs/${CORP}/auditDetails/setting-cen`), { need: null }));
+    await assertFails(deleteDoc(doc(own, `orgs/${CORP}/auditDetails/salary-cen`)));
+    const root = as('root', claims({}, true));
+    await assertFails(setDoc(doc(root, `orgs/${CORP}/auditDetails/salary-cen`), { branchId: 'cen', need: null, before: null, after: {} }));
   });
 });
 

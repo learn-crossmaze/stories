@@ -19,7 +19,7 @@ import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
 import { clearSwitchboardCache } from '../../src/messaging/whatsapp.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
 
 // Home delivery, the faster paths: the waiting counts, the board without its closed list, the address remembered
 // for the next booking, a morning run dispatched (and bags received) side by side, and courier orders refreshed together.
@@ -32,7 +32,7 @@ const home = { ...address, landmark: 'Opposite the park', geo: { lat: 12.9716, l
 /** The address as it is stored: the schema fills the empty second line. */
 const stored = (a: Record<string, unknown>) => ({ line2: '', ...a });
 const delivery = (id: string) => get(`deliveries/${id}`);
-const audits = async (action: string) => (await db.collection(`orgs/${org}/auditLogs`).where('action', '==', action).get()).docs.map((d) => d.data());
+const audits = (action: string) => auditEntries(org, action);
 
 async function acquire(title: string) {
   const { bookId } = await call<{ bookId: string }>(catalog.create, sa, {

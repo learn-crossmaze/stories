@@ -1,5 +1,7 @@
-import { FieldValue, type Transaction } from 'firebase-admin/firestore';
+import { type DocumentData, type DocumentReference, FieldValue, type Transaction } from 'firebase-admin/firestore';
+import { logger } from 'firebase-functions';
 
+import type { Permission } from '../generated/rbac.js';
 import { db } from './firebase.js';
 
 export interface AuditEntry {
@@ -20,8 +22,105 @@ export interface AuditContext {
   requestId?: string;
 }
 
-/** The stored audit record (one shape for every writer). */
-function auditDoc(ctx: AuditContext, entry: AuditEntry) {
+/**
+ * Who may read an entry's details (its before and after) in an organization's log, by the entry's action. Everyone
+ * with `audit.view` at the entry's branch sees the line itself (who did what to which record, when, where, and the
+ * reason given); the details hold the same private values as the record they describe (a salary, a member's phone
+ * number, a payment reference, the books someone borrowed), so they are for those who may also open that kind of
+ * record there: the permission named here, at that branch (firestore.rules, `auditDetails`). Decided by action, not
+ * entity type, because one entity type covers very different records (an `employee` entry may be a salary, a bank
+ * account or a day's attendance).
+ *
+ * A key ending in "." covers every action starting with it, an exact key one action; the longest key that matches
+ * wins. null: settings, which every audit reader may see. An action that matches nothing keeps its details for Super
+ * Admins (`UNLISTED`); a unit test checks that every action the code records in an organization's log matches, and
+ * that every key is used. (The platform log, with the shared catalogue's entries, keeps its details: see `write`.)
+ */
+export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
+  // Pay: salaries, monthly inputs (TDS) and payroll runs' totals; payslips; payroll settings are rates, read by all.
+  'salary.': 'salary.view',
+  'payroll.': 'salary.view',
+  'payroll.settings': null,
+  'payslip.': 'payslips.viewAll',
+  // Employees: bank accounts and private details first, then documents, letters, and the record itself.
+  'employee.setBank': 'employees.bank',
+  'employee.revealBank': 'employees.bank',
+  'employee.setPrivate': 'employees.privateData',
+  'employee.revealAadhaar': 'employees.privateData',
+  'employee.document.': 'documents.verify',
+  'employee.offer.': 'offers.release',
+  'employee.letter.': 'letters.issue',
+  'employee.': 'employees.view',
+  'staff.': 'staff.view',
+  'attendance.': 'attendance.view',
+  'leave.': 'attendance.view',
+  // Members and lending: their details, subscriptions, loans and reservations (reading history).
+  'member.': 'members.view',
+  'subscription.': 'members.view',
+  'circulation.': 'members.view',
+  'loan.': 'members.view',
+  'reservation.': 'members.view',
+  // Home deliveries (the visit, rider, books carried): for those who run the branch's deliveries.
+  'delivery.': 'delivery.manage',
+  // Money: payments, online payment requests, refunds, delivery fees, deposits.
+  'payment.': 'payments.view',
+  'delivery.fee': 'payments.view',
+  'deposit.': 'deposits.view',
+  // Copies and their moves (codes, costs): for those who see the branch's stock.
+  'copies.': 'books.view',
+  'copy.': 'books.view',
+  'location.': 'books.view',
+  'transfer.': 'books.view',
+  // Settings: every audit reader.
+  'branch.': null,
+  'whatsapp.': null,
+  'plan.': null,
+  'department.': null,
+  'designation.': null,
+  'documentType.': null,
+  'leaveType.': null,
+  'letterTemplate.': null,
+  'shift.': null,
+  'holiday.': null,
+  'hr.': null,
+  'config.': null,
+  'org.': null,
+  'roles.': null,
+  'site.': null,
+};
+
+/** The need of an action the list doesn't know: only Super Admins hold it (permissions.json, superAdminOnly). */
+export const UNLISTED: Permission = 'org.manage';
+
+/** The key of `AUDIT_DETAIL_NEEDS` that decides an action (null: none matches). */
+export function auditNeedKey(action: string): string | null {
+  let best: string | null = null;
+  for (const key of Object.keys(AUDIT_DETAIL_NEEDS)) {
+    const hit = key.endsWith('.') ? action.startsWith(key) : action === key;
+    if (hit && (best === null || key.length > best.length)) best = key;
+  }
+  return best;
+}
+
+/** The permission that, with `audit.view`, opens an entry's details at its branch (null: `audit.view` alone). */
+export function auditNeed(action: string): Permission | null {
+  const key = auditNeedKey(action);
+  return key === null ? UNLISTED : AUDIT_DETAIL_NEEDS[key];
+}
+
+/** What an organization's entry keeps apart from its line (`orgs/{o}/auditDetails/{same id}`); null when nothing changed. */
+export function auditDetails(entry: Pick<AuditEntry, 'action' | 'branchId' | 'before' | 'after'>) {
+  const before = entry.before ?? null;
+  const after = entry.after ?? null;
+  if (before === null && after === null) return null;
+  return { branchId: entry.branchId ?? null, need: auditNeed(entry.action), before, after };
+}
+
+/** Where an organization entry's details live: beside the log, under the entry's own id. */
+export const auditDetailsRef = (orgId: string, auditId: string) => db.doc(`orgs/${orgId}/auditDetails/${auditId}`);
+
+/** The line every audit reader sees (one shape for every writer). */
+function auditLine(ctx: AuditContext, entry: AuditEntry) {
   return {
     actorUid: ctx.actorUid,
     actorEmail: ctx.actorEmail ?? null,
@@ -31,8 +130,6 @@ function auditDoc(ctx: AuditContext, entry: AuditEntry) {
     entityId: entry.entityId,
     branchId: entry.branchId ?? null,
     memberId: entry.memberId ?? null,
-    before: entry.before ?? null,
-    after: entry.after ?? null,
     reason: entry.reason ?? null,
     at: FieldValue.serverTimestamp(),
   };
@@ -40,16 +137,41 @@ function auditDoc(ctx: AuditContext, entry: AuditEntry) {
 
 const auditCol = (orgId: string | null) => (orgId ? db.collection(`orgs/${orgId}/auditLogs`) : db.collection('platformAuditLogs'));
 
+/** A transaction or a batch: both create documents the same way. */
+interface Writer {
+  create(ref: DocumentReference, data: DocumentData): unknown;
+}
+
+/**
+ * Writes the entry. In an organization the line and its details are two documents, so the rules can give them to
+ * different readers (see `AUDIT_DETAIL_NEEDS`); `hasDetails` tells the console there is something to open. The
+ * platform log is read by nobody through the rules, so it keeps everything on one document.
+ */
+function write(w: Writer, ctx: AuditContext, orgId: string | null, entry: AuditEntry) {
+  const ref = auditCol(orgId).doc();
+  if (!orgId) {
+    w.create(ref, { ...auditLine(ctx, entry), before: entry.before ?? null, after: entry.after ?? null });
+    return;
+  }
+  const details = auditDetails(entry);
+  if (details && auditNeedKey(entry.action) === null) logger.warn('audit: an action not in AUDIT_DETAIL_NEEDS; its details are for Super Admins only', { action: entry.action });
+  w.create(ref, { ...auditLine(ctx, entry), hasDetails: details !== null });
+  if (details) w.create(auditDetailsRef(orgId, ref.id), details);
+}
+
 /**
  * Records an audit entry inside the same transaction as the change, so a
- * change can never commit without its audit trail. `orgId: null` writes to
- * the platform log (actions that are not inside one organization).
+ * change can never commit without its audit trail (nor its line without its
+ * details). `orgId: null` writes to the platform log (actions that are not
+ * inside one organization).
  */
 export function recordAudit(tx: Transaction, ctx: AuditContext, orgId: string | null, entry: AuditEntry) {
-  tx.create(auditCol(orgId).doc(), auditDoc(ctx, entry));
+  write(tx, ctx, orgId, entry);
 }
 
 /** Records an audit entry outside a transaction (for reads worth tracing, e.g. opening a private document). */
 export async function recordAuditNow(ctx: AuditContext, orgId: string, entry: AuditEntry) {
-  await auditCol(orgId).doc().create(auditDoc(ctx, entry));
+  const batch = db.batch();
+  write(batch, ctx, orgId, entry);
+  await batch.commit();
 }

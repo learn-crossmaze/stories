@@ -16,7 +16,7 @@ import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as roles from '../../src/organization/roles.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
 
 // Transfers between branches: sent in one command from copy ids, received against the transfer's own copies,
 // shelved on receipt, and the copies held for waiting members named.
@@ -28,7 +28,7 @@ const get = async (p: string) => (await db.doc(`orgs/${org}/${p}`).get()).data()
 const count = async (p: string) => (await db.collection(`orgs/${org}/${p}`).get()).size;
 const events = async (copyId: string, type: string) =>
   (await db.collection(`orgs/${org}/copies/${copyId}/events`).where('type', '==', type).get()).docs.map((d) => d.data());
-const audit = async (action: string) => (await db.collection(`orgs/${org}/auditLogs`).where('action', '==', action).get()).docs.map((d) => d.data());
+const audit = (action: string) => auditEntries(org, action);
 
 async function newBook(title: string) {
   return (await call<{ bookId: string }>(catalog.create, sa, {

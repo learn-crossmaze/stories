@@ -1439,6 +1439,16 @@
       "indexes": []
     },
     {
+      "collectionGroup": "auditDetails",
+      "fieldPath": "before",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "auditDetails",
+      "fieldPath": "after",
+      "indexes": []
+    },
+    {
       "collectionGroup": "books",
       "fieldPath": "synopsis",
       "indexes": []

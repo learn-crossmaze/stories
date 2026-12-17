@@ -22,7 +22,7 @@ import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
 import { clearSwitchboardCache } from '../../src/messaging/whatsapp.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
 
 let sa: TestUser, bm: TestUser, lib: TestUser, rider: TestUser, rider2: TestUser;
 let org: string, central: string, deliveryPlan: string, counterPlan: string, authorId: string;
@@ -359,8 +359,8 @@ describe('several things wrong at once', () => {
     expect(await get(`loans/${labelledLoan}`)).toMatchObject({ status: 'RETURNED', returnBranchId: central });
     expect((await copyByCode(labelled)).data()).toMatchObject({ status: 'UNDER_INSPECTION', activeLoanId: null });
     expect(await get(`members/${memberId}`)).toMatchObject({ activeLoanCount: 0 });
-    const audit = await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'delivery.receive').get();
-    expect(audit.docs.map((a) => a.get('after'))).toEqual([{ status: 'COMPLETED', returned: [labelled] }]);
+    const audit = await auditEntries(org, 'delivery.receive');
+    expect(audit.map((a) => a.after)).toEqual([{ status: 'COMPLETED', returned: [labelled] }]);
     expect(await failure(call(orders.receive, lib, { orgId: org, deliveryId }))).toBe('NOT_RETURNING');
   });
 
@@ -525,5 +525,9 @@ describe('delivery fee', () => {
     const done = await delivery(third);
     expect(done.fee).toMatchObject({ status: 'PAID', method: 'OFFLINE_CASH' });
     expect(await get(`payments/${done.fee.paymentId}`)).toMatchObject({ purpose: 'DELIVERY_FEE', amountMinor: 5000, deliveryId: third });
+    // The fee and its payment are in the entry's details, for those who see payments; the visit's for delivery staff.
+    const [fee] = await expectDetailsApart(org, 'delivery.fee', 'payments.view');
+    expect(fee.after).toMatchObject({ fee: 'PAID', method: 'OFFLINE_CASH', paymentId: done.fee.paymentId });
+    await expectDetailsApart(org, 'delivery.delivered', 'delivery.manage');
   });
 });

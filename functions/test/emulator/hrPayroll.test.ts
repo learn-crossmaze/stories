@@ -12,7 +12,7 @@ import * as schedule from '../../src/hr/schedule.js';
 import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
 
 let sa: TestUser, hr: TestUser, fin: TestUser, bm: TestUser, lib: TestUser, worker: TestUser;
 let org: string, central: string, workerId: string, libId: string, bmId: string, hrId: string;
@@ -63,11 +63,16 @@ describe('salary structures and settings', () => {
     expect(await failure(salary(hr, hrId, 20000))).toBe('FORBIDDEN');
     expect(await failure(call(payroll.saveSalary, hr, { orgId: org, employeeId: workerId, effectiveFrom: '2025-04', earnings: [{ code: 'HRA', name: 'HRA', amount: 1000 }], pf: true, esi: true, pt: true, reason: 'x x' }))).toBe('INVALID_INPUT');
     expect(await salary(hr, workerId, 20000)).toMatchObject({ monthlyGross: 34000 });
+    // The pay is in the entry's details, for salary viewers only; the line (seen by every auditor) says what and who.
+    const [saved] = await expectDetailsApart(org, 'salary.save', 'salary.view');
+    expect(saved).toMatchObject({ entityId: workerId, branchId: central, reason: 'Offer letter', after: { effectiveFrom: '2025-04', monthlyGross: 34000 } });
 
     const settings = { orgId: org, effectiveFrom: lastMonth, pf: { ...DEFAULT_SETTINGS.pf }, esi: { ...DEFAULT_SETTINGS.esi }, pt: { ...DEFAULT_SETTINGS.pt, enabled: false } };
     expect(await failure(call(payroll.saveSettings, bm, settings))).toBe('FORBIDDEN');
     await call(payroll.saveSettings, hr, settings);
     expect((await db.doc(`orgs/${org}/payrollSettings/${lastMonth}`).get()).get('pt.enabled')).toBe(false);
+    // Rates, which every auditor may see.
+    await expectDetailsApart(org, 'payroll.settings', null);
   });
 });
 
@@ -126,6 +131,17 @@ describe('payroll runs', () => {
     await call(payroll.downloadPayslip, fin, { orgId: org, employeeId: workerId, month: lastMonth }, null);
     const opened = await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'payslip.open').get();
     expect(opened.size).toBe(1);
+
+    // Monthly TDS and the branch's net pay are in the entries' details, for salary viewers only.
+    const [inputs] = await expectDetailsApart(org, 'payroll.inputs', 'salary.view');
+    expect(inputs.after).toMatchObject({ month: lastMonth, tds: 500 });
+    const net = (await runDoc()).totals.net;
+    for (const action of ['payroll.prepare', 'payroll.submit', 'payroll.approve', 'payroll.reject']) {
+      const entries = await expectDetailsApart(org, action, 'salary.view');
+      expect(entries.every((e) => typeof (e.after as { net: unknown }).net === 'number'), action).toBe(true);
+    }
+    expect((await expectDetailsApart(org, 'payroll.approve', 'salary.view'))[0].after).toMatchObject({ net });
+    await expectDetailsApart(org, 'payslip.open', 'payslips.viewAll');
   });
 
   it('the approver must not be the person who prepared or submitted', async () => {

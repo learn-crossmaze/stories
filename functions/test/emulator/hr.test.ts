@@ -10,7 +10,7 @@ import * as hrSettings from '../../src/hr/settings.js';
 import * as numbering from '../../src/organization/numbering.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
 
 let sa: TestUser, hr: TestUser, fin: TestUser, bm: TestUser, lib: TestUser;
 let org: string, central: string, north: string;
@@ -163,6 +163,11 @@ describe('employee records', () => {
     expect(history[0]).toMatchObject({ effectiveDate: '2026-10-01', note: 'Promotion', changes: { branchId: { from: central, to: north }, designationId: { from: null, to: 'Senior Librarian' } } });
     // A branch manager can't edit records (view only).
     expect(await failure(call(emp.update, bm, { orgId: org, employeeId, fullName: 'X Y', branchId: north }))).toBe('FORBIDDEN');
+
+    // Contact details changed are in the entry's details, for employee viewers only (not Finance, say).
+    await call(emp.update, hr, { orgId: org, employeeId, fullName: 'Meera Iyer', phone: '+91 98450 12345', email: 'meera@stories.test', branchId: north, departmentId, designationId });
+    const entries = await expectDetailsApart(org, 'employee.update', 'employees.view');
+    expect(entries.find((e) => e.after.phone)).toMatchObject({ branchId: north, after: { phone: '+91 98450 12345', email: 'meera@stories.test' } });
   });
 });
 
@@ -272,8 +277,10 @@ describe('self-onboarding', () => {
     // A second bank change goes through HR; HR can still change it.
     expect(await failure(call(priv.setBank, newcomer, { orgId: org, employeeId, ...bank, accountNumber: '999999999999' }))).toBe('BANK_ON_FILE');
     await call(priv.setBank, fin, { orgId: org, employeeId, ...bank, accountNumber: '111122223333' });
-    const audit = await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'employee.setBank').get();
-    expect(audit.docs.map((d) => d.get('after.self')).sort()).toEqual([false, true]);
+    // Who holds the account and where, kept apart for those who may see bank accounts.
+    const audit = await expectDetailsApart(org, 'employee.setBank', 'employees.bank');
+    expect(audit.map((e) => e.after.self).sort()).toEqual([false, true]);
+    expect(audit[0].after).toMatchObject({ accountHolder: 'Divya Nair', last4: expect.any(String) });
   });
 
   it("only lets people edit their own record, and only HR sets the mandatory fields", async () => {

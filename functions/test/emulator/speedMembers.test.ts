@@ -13,7 +13,7 @@ import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as roles from '../../src/organization/roles.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, call, contact, createUser, failure, resetEmulators, type TestUser, withDetails } from './helpers.js';
 
 // The counter's one-step sale: subscriptions-create with `payment` sells or renews a plan and
 // takes the counter payment in the same transaction (the two-step path stays, see phase1 and payments).
@@ -35,7 +35,7 @@ const sell = (memberId: string, payment: Record<string, unknown>, by = lib, requ
   call<Sale>(subs.create, by, { orgId: org, memberId, planId, payment }, requestId);
 /** The audit entries of the sale, by action (their order within one commit is not defined). */
 const saleAudit = async () =>
-  (await all('auditLogs')).map((d) => d.data()).filter((a) => ['subscription.create', 'payment.recordOffline'].includes(a.action));
+  (await withDetails(org, await all('auditLogs'))).filter((a) => ['subscription.create', 'payment.recordOffline'].includes(a.action));
 /** What a sale writes, counted: for "nothing was written" checks. */
 const written = async () => ({ subscriptions: (await all('subscriptions')).length, payments: (await all('payments')).length, audit: (await saleAudit()).length });
 const ledgerOf = async (memberId: string) => (await path(`depositAccounts/${memberId}`).collection('transactions').get()).docs.map((d) => d.data());

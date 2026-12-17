@@ -14,7 +14,7 @@ import * as staff from '../../src/organization/staff.js';
 import * as plans from '../../src/billing/plans.js';
 import * as refunds from '../../src/billing/refunds.js';
 import * as subs from '../../src/billing/subscriptions.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
 
 let sa: TestUser, lib: TestUser;
 let org: string, central: string, memberId: string, subscriptionId: string, due: number;
@@ -117,6 +117,9 @@ describe('collecting a subscription payment online', () => {
     expect((await createReq('LINK', rid)).requestId).toBe('plink_1'); // retried call
     expect((await createReq('LINK')).requestId).toBe('plink_1'); // still open: reused
     expect(calls).toHaveLength(1);
+    // Where the link went and for how much: in the entry's details, for those who see payments.
+    const [entry] = await expectDetailsApart(org, 'payment.requestOnline', 'payments.view');
+    expect(entry.after).toMatchObject({ channel: 'LINK', gatewayId: 'plink_1', amountMinor: due, sentTo: { sms: '+919876500001', email: 'asha@example.com' } });
   });
 
   it('answers a repeated requestId only to someone allowed, and only for the subscription it was made for', async () => {
@@ -376,8 +379,9 @@ describe('refunds', () => {
     expect(r).toMatchObject({ status: 'NEEDS_ATTENTION', depositTakenMinor: 20000, gateway: { refundId: 'rfnd_late' } });
     expect((await db.doc(`orgs/${org}/payments/${paymentId}`).get()).get('refundedMinor')).toBe(30000);
     expect(await deposit()).toBe(80000);
-    const audit = await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'payment.refundRevived').get();
-    expect(audit.size).toBe(1);
+    const audit = await expectDetailsApart(org, 'payment.refundRevived', 'payments.view');
+    expect(audit).toHaveLength(1);
+    expect(audit[0].after).toMatchObject({ gatewayRefundId: 'rfnd_late', depositTakenMinor: 20000 });
   });
 
   it('two calls with the same request id make one refund', async () => {
@@ -405,8 +409,9 @@ describe('refunds', () => {
     const r = await refundOf(paymentId, { method: 'RAZORPAY', amountMinor: 10000 });
     await refundHook('rfnd_p', r.refundId, 'processed', 10000);
     expect((await db.doc(`orgs/${org}/payments/${r.refundId}`).get()).get('status')).toBe('SUCCESS');
-    const audit = await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'payment.refundProcessed').get();
-    expect(audit.docs.map((d) => d.get('after.refundId'))).toEqual([r.refundId]);
+    const audit = await expectDetailsApart(org, 'payment.refundProcessed', 'payments.view');
+    expect(audit.map((e) => e.after.refundId)).toEqual([r.refundId]);
+    await expectDetailsApart(org, 'payment.refund', 'payments.view');
   });
 });
 

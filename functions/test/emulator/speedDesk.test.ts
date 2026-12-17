@@ -14,7 +14,7 @@ import * as members from '../../src/members/members.js';
 import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
 
 // The desk's bigger steps: a pile of returns in one call, many inspections passed at once,
 // and the shelf a copy is issued from remembered for putting it back.
@@ -45,8 +45,7 @@ const issue = (memberId: string, barcodes: string[]) => call(circ.issue, lib, { 
 const giveBack = (barcodes: string[]) => call<{ loanIds: string[] }>(circ.returnCopies, lib, { orgId: org, branchId: central, barcodes });
 const passMany = (copyIds: string[], by = lib, branchId = central) =>
   call<{ passed: string[]; skipped: string[] }>(copies.inspectMany, by, { orgId: org, branchId, copyIds });
-const audits = async (action: string) =>
-  (await db.collection(`orgs/${org}/auditLogs`).where('action', '==', action).get()).docs.map((d) => d.data());
+const audits = (action: string) => auditEntries(org, action);
 
 beforeEach(async () => {
   await resetEmulators();

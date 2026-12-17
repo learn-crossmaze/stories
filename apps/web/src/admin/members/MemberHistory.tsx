@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { memberAudit, type AuditEntry } from '../../data/org';
+import { type AuditDetails, type AuditEntry, memberAudit } from '../../data/org';
 import { memberPayments, type Payment, refundable, type Subscription } from '../../data/billing';
 import { type Loan } from '../../data/circulation';
 import { label, planWithOption } from '../../data/common';
@@ -10,6 +10,7 @@ import { t } from '../../strings';
 import { ErrorState, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
 import { lt } from '../../strings/library';
 import { Notice } from '../components/kit';
+import { AuditChanges } from '../organization/AuditChanges';
 import { methodLabel, RefundBadge, RefundDialog } from './Payments';
 
 type Scope = string[] | 'ALL';
@@ -167,37 +168,42 @@ export function LoanHistory({ loans }: { loans: Loan[] }) {
 const list = (v: unknown) => (Array.isArray(v) ? v.join(', ') : '');
 const get = (v: unknown, k: string) => (v && typeof v === 'object' ? (v as Record<string, unknown>)[k] : undefined);
 
-/** One line describing an audit entry in plain words. */
-export function describe(e: AuditEntry): string {
-  const a = e.after;
+/**
+ * One line describing an audit entry in plain words. What it changed (amounts, titles) is in its details, read only
+ * when someone opens them: until then (or for a reader who may not see them) the line says what happened without it.
+ */
+export function describe(e: AuditEntry, details?: AuditDetails | null): string {
+  const a = details?.after ?? null;
   switch (e.action) {
     case 'member.register':
       return lt.actRegistered;
     case 'member.update':
       return lt.actUpdated;
     case 'member.setStatus':
-      return lt.actStatus(label(String(get(a, 'status') ?? '')));
+      return a ? lt.actStatus(label(String(get(a, 'status') ?? ''))) : lt.actStatusChanged;
     case 'subscription.create':
-      return lt.actSubscribed(money(Number(get(get(a, 'amountDue'), 'totalMinor') ?? 0)));
+      return a ? lt.actSubscribed(money(Number(get(get(a, 'amountDue'), 'totalMinor') ?? 0))) : lt.actSubscribedPlain;
     case 'subscription.cancel':
       return lt.actSubCancelled;
     case 'subscription.expire':
       return lt.actSubExpired;
     case 'payment.requestOnline':
-      return lt.actOnlineRequested(String(get(a, 'channel') ?? '') === 'LINK' ? lt.olLink.toLowerCase() : lt.olQr.toLowerCase());
+      return a ? lt.actOnlineRequested(String(get(a, 'channel') ?? '') === 'LINK' ? lt.olLink.toLowerCase() : lt.olQr.toLowerCase()) : lt.actOnlineRequestedPlain;
     case 'payment.requestCancelled':
       return lt.actOnlineCancelled;
     case 'payment.onlineUnapplied':
-      return lt.actOnlineUnapplied(money(Number(get(a, 'amountMinor') ?? 0)));
+      return a ? lt.actOnlineUnapplied(money(Number(get(a, 'amountMinor') ?? 0))) : lt.actOnlineUnappliedPlain;
     case 'payment.online':
     case 'payment.recordOffline':
-      return lt.actPaid(money(Number(get(a, 'amountMinor') ?? 0)), label(String(get(a, 'method') ?? '').replace(/^OFFLINE_/, '')), day(get(a, 'endAt') ? new Date(String(get(a, 'endAt'))) : null));
+      return a
+        ? lt.actPaid(money(Number(get(a, 'amountMinor') ?? 0)), label(String(get(a, 'method') ?? '').replace(/^OFFLINE_/, '')), day(get(a, 'endAt') ? new Date(String(get(a, 'endAt'))) : null))
+        : lt.actPaidPlain;
     case 'circulation.issue':
-      return lt.actIssued(list(get(a, 'titles')) || list(get(a, 'copies')));
+      return a ? lt.actIssued(list(get(a, 'titles')) || list(get(a, 'copies'))) : lt.actIssuedPlain;
     case 'circulation.return':
-      return lt.actReturned(list(get(a, 'titles')) || list(get(a, 'copies')));
+      return a ? lt.actReturned(list(get(a, 'titles')) || list(get(a, 'copies'))) : lt.actReturnedPlain;
     case 'circulation.exchange':
-      return lt.actExchanged(list(get(a, 'returned')), list(get(a, 'issued')));
+      return a ? lt.actExchanged(list(get(a, 'returned')), list(get(a, 'issued'))) : lt.actExchangedPlain;
     case 'loan.declareLost':
       return lt.actLost;
     case 'reservation.place':
@@ -207,7 +213,7 @@ export function describe(e: AuditEntry): string {
     case 'reservation.expire':
       return lt.actReservationExpired;
     case 'deposit.propose':
-      return lt.actDepositProposed(money(Math.abs(Number(get(a, 'deltaMinor') ?? 0))));
+      return a ? lt.actDepositProposed(money(Math.abs(Number(get(a, 'deltaMinor') ?? 0)))) : lt.actDepositProposedPlain;
     case 'deposit.approve':
       return lt.actDepositApproved;
     case 'deposit.reject':
@@ -223,7 +229,25 @@ export function describe(e: AuditEntry): string {
   }
 }
 
-/** The member's audit trail: who did what, when, with the recorded details. */
+/** One entry of the trail; opening its details also fills in its line (the amount paid, the titles borrowed). */
+function TrailEntry({ orgId, entry: e, branchName }: { orgId: string; entry: AuditEntry; branchName: (id: string) => string }) {
+  const [details, setDetails] = useState<AuditDetails | null>(null);
+  return (
+    <li>
+      <div>
+        <strong>{describe(e, details)}</strong>
+        {e.reason && <span className="muted"> · {e.reason}</span>}
+      </div>
+      <div className="muted small">
+        {when(e.at)} · {e.actorEmail ?? t.auditSystem}
+        {e.branchId && ` · ${branchName(e.branchId)}`}
+      </div>
+      <AuditChanges orgId={orgId} entry={e} withReason={false} summaryClassName="small" onLoaded={setDetails} />
+    </li>
+  );
+}
+
+/** The member's audit trail: who did what, when; what each entry changed is read when its details are opened. */
 export function MemberAudit({ orgId, memberId, scope, branchName, reloadKey }: { orgId: string; memberId: string; scope: Scope; branchName: (id: string) => string; reloadKey: number }) {
   const trail = useAsync(() => memberAudit(orgId, memberId, scope), [orgId, memberId, JSON.stringify(scope), reloadKey]);
   if (trail.loading) return <SkeletonRows rows={3} />;
@@ -232,23 +256,7 @@ export function MemberAudit({ orgId, memberId, scope, branchName, reloadKey }: {
   return (
     <ol className="timeline">
       {trail.data.map((e) => (
-        <li key={e.id}>
-          <div>
-            <strong>{describe(e)}</strong>
-            {e.reason && <span className="muted"> · {e.reason}</span>}
-          </div>
-          <div className="muted small">
-            {when(e.at)} · {e.actorEmail ?? t.auditSystem}
-            {e.branchId && ` · ${branchName(e.branchId)}`}
-          </div>
-          {(e.before != null || e.after != null) && (
-            <details>
-              <summary className="small">{t.auditDetails}</summary>
-              {e.before != null && <pre>{JSON.stringify(e.before, null, 2)}</pre>}
-              {e.after != null && <pre>{JSON.stringify(e.after, null, 2)}</pre>}
-            </details>
-          )}
-        </li>
+        <TrailEntry key={e.id} orgId={orgId} entry={e} branchName={branchName} />
       ))}
     </ol>
   );

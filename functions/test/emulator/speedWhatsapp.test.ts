@@ -10,7 +10,7 @@ import { clearSwitchboardCache } from '../../src/messaging/whatsapp.js';
 import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
 
 // Setting a branch's WhatsApp notifications up in one go: several added at once (switched off, default wording)
 // and several switched on or off at once.
@@ -50,7 +50,7 @@ const turn = (events: string[], enabled: boolean, by = bm, requestId: string = r
 const templates = async (branchId = central) =>
   Object.fromEntries((await db.collection(`orgs/${org}/branches/${branchId}/whatsappTemplates`).get()).docs.map((d) => [d.id, d.data()]));
 const switchboard = async () => (await db.doc(`orgs/${org}/config/whatsapp`).get()).get(`branches.${central}`) as string[] | undefined;
-const audits = async (action: string) => (await db.collection(`orgs/${org}/auditLogs`).where('action', '==', action).get()).docs.map((d) => d.data());
+const audits = (action: string) => auditEntries(org, action);
 
 beforeEach(async () => {
   await resetEmulators();

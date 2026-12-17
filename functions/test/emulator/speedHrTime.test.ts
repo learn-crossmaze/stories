@@ -11,7 +11,7 @@ import * as schedule from '../../src/hr/schedule.js';
 import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
 
 // Faster attendance and leave: the punch answers with the day it wrote, several decisions run side by side,
 // leave is recorded and approved in one step, and finalizing reads and writes a month in batches.
@@ -40,7 +40,7 @@ const path = (p: string) => db.doc(`orgs/${org}/${p}`);
 const rec = async (employeeId: string, day: string) => (await path(`attendance/${employeeId}_${day}`).get()).data();
 const balance = async (y: string) => (await path(`leaveBalances/${workerId}_${y}`).get()).data()!;
 const kinds = async (u: TestUser) => (await db.collection(`users/${u.uid}/notifications`).get()).docs.map((d) => d.get('kind') as string).sort();
-const audits = async (action: string) => (await db.collection(`orgs/${org}/auditLogs`).where('action', '==', action).get()).docs.map((d) => d.data());
+const audits = (action: string) => auditEntries(org, action);
 const opening = (typeId: string, y: string, days: number) => call(leave.adjust, hr, { orgId: org, employeeId: workerId, typeId, year: y, days, reason: 'Opening balance' });
 const lock = (month: string) => path(`attendanceLocks/${month}_${central}`);
 const close = (month: string) => lock(month).set({ orgId: org, month, branchId: central, status: 'FINALIZED' });

@@ -86,6 +86,10 @@ export interface StaffMembership {
   employeeId?: string | null;
 }
 
+/**
+ * One line of the audit log: who did what to which record, when, where and why. What changed (before and after) is
+ * kept apart, for fewer readers (`getAuditDetails`); `hasDetails` says there is some.
+ */
 export interface AuditEntry {
   id: string;
   actorUid: string;
@@ -95,10 +99,15 @@ export interface AuditEntry {
   entityId: string;
   branchId: string | null;
   memberId?: string | null;
-  before: unknown;
-  after: unknown;
+  hasDetails?: boolean;
   reason: string | null;
   at: Date | null;
+}
+
+/** What an audit entry changed. */
+export interface AuditDetails {
+  before: unknown;
+  after: unknown;
 }
 
 const withId = <T>(snap: DocumentSnapshot) => ({ id: snap.id, ...snap.data() }) as T;
@@ -197,6 +206,21 @@ export async function memberAudit(orgId: string, memberId: string, scope: string
     byId.set(d.id, { ...data, id: d.id, at: toDate(data.at) } as AuditEntry);
   }
   return [...byId.values()].sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0)).slice(0, 100);
+}
+
+/**
+ * What one audit entry changed, read when someone opens it. It holds the record's private values, so the rules give it
+ * only to those who may also open that kind of record at the entry's branch (a salary to salary viewers, a member's
+ * details to those who see members): null when they refuse.
+ */
+export async function getAuditDetails(orgId: string, auditId: string): Promise<AuditDetails | null> {
+  try {
+    const snap = await getDoc(doc(services().db, `orgs/${orgId}/auditDetails/${auditId}`));
+    return snap.exists() ? { before: snap.get('before') ?? null, after: snap.get('after') ?? null } : null;
+  } catch (e) {
+    if ((e as { code?: unknown } | null)?.code === 'permission-denied') return null;
+    throw e;
+  }
 }
 
 /** The names of the roles of the organization's own that you hold there (your membership; the token holds only codes). */

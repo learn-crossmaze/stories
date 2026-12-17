@@ -15,7 +15,7 @@ import * as members from '../../src/members/members.js';
 import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
 
 // Reservations read what they need in two waves instead of one read after another. These tests pin what must
 // not move with that: who is refused, for which reason, in which order, and what a cancelled hold passes on.
@@ -29,7 +29,7 @@ type Placed = { reservationId: string; status: string; copyCode: string | null }
 const path = (p: string) => db.doc(`orgs/${org}/${p}`);
 const get = async (p: string) => (await path(p).get()).data()!;
 const count = async (collection: string) => (await db.collection(`orgs/${org}/${collection}`).get()).size;
-const audit = async (action: string) => (await db.collection(`orgs/${org}/auditLogs`).where('action', '==', action).get()).docs.map((d) => d.data());
+const audit = (action: string) => auditEntries(org, action);
 
 /** The refusal's reason and its words: two "not found" refusals differ only in what was not found. */
 async function refusal(p: Promise<unknown>) {

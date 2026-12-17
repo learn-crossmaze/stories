@@ -74,7 +74,9 @@ actions are rejected (`not-found`, "Unknown action.").
   (see Limits: a refused try counts too), which it checks is there for each of those. It cannot see calls to other
   services: the emulators have no gateway, courier or WhatsApp account set up.
 - **Audit**: `recordAudit(tx, …)` writes `orgs/{o}/auditLogs` (or `platformAuditLogs`) in the same transaction, so a
-  change can never commit without its audit entry.
+  change can never commit without its audit entry. In an organization, `before`/`after` go to
+  `orgs/{o}/auditDetails/{same id}` with the permission needed to read them, decided from the action in
+  `core/audit.ts` (`AUDIT_DETAIL_NEEDS`); a new action needs its line there (a unit test checks; docs/RBAC.md §5.1).
 
 ## Errors
 

@@ -387,7 +387,13 @@ so it undoes nothing the handler already did (see Fail closed below).
   failures with the same id. Webhooks dedupe on the gateway's own ids; scheduled jobs use deterministic ids (e.g.
   one renewal reminder per plan and threshold).
 - **Audit:** `recordAudit(tx, …)` is called *inside* the same transaction as the change, so an audited change can
-  never commit without its audit entry.
+  never commit without its audit entry. In an organization an entry is two documents: the line
+  (`orgs/{o}/auditLogs/{id}`: who, what, which record, when, where, why), read by every `audit.view` holder at the
+  branch, and its details (`orgs/{o}/auditDetails/{same id}`: before and after), read only by those who also hold the
+  permission that opens that kind of record there (`need`, decided centrally from the action in `core/audit.ts`;
+  docs/RBAC.md §5.1). Rules can't hide fields, hence two documents. The console reads the details only when an
+  entry's Details are opened. The platform log (`platformAuditLogs`, read by nobody through the rules) keeps both on
+  one document.
 - **Callable vs HTTPS:** callables for app operations; HTTPS only for the Razorpay, WhatsApp (Meta) and courier
   webhooks, each verified (HMAC signature or per-branch token, compared in constant time via `core/crypto.ts`).
 - **Scheduled jobs** (`core/sweep.ts`: paged, one failing document never blocks the rest, 540 s timeout, one summary

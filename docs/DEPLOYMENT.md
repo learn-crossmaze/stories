@@ -128,6 +128,28 @@ Without a key Google Books' shared anonymous quota is usually exhausted, and the
    `apps/web/.env.production`, then set `ENFORCE_APP_CHECK=true` in `functions/.env.stories-for-all` (and in the
    `FUNCTIONS_ENV` secret, §1) and redeploy.
 
+## One-off: audit details (once, after the deploy that keeps them apart)
+
+Since this release an audit entry's details (what changed: before and after) live beside it in
+`orgs/{o}/auditDetails`, for those who may open that kind of record (docs/RBAC.md §5.1). Entries written before still
+carry them on the line, where every audit reader sees them, and the console shows no Details for them. Move them
+once, right after the backend deploy, from your computer with your own Google sign-in (an Owner or Editor of the
+project). It needs the Google Cloud CLI (`gcloud`; https://cloud.google.com/sdk/docs/install):
+
+```bash
+gcloud auth application-default login
+gcloud auth application-default set-quota-project stories-by-crossmaze
+npm --prefix functions ci
+npm --prefix functions run migrate:audit-details -- --project stories-for-all           # dry run: counts only
+npm --prefix functions run migrate:audit-details -- --project stories-for-all --apply   # moves them
+```
+
+The dry run writes nothing and prints, per organization, how many entries it would move; `--apply` moves them, 200
+entries per batch (each entry's details and its line change together). It is safe to stop and run again: an entry
+already moved is skipped, so a second run reports everything as already done. A line "action no longer listed" names
+an action the code no longer records: its details stay readable by Super Admins only. The script is
+`functions/src/tools/moveAuditDetails.ts`; it costs one read per entry and two writes per entry moved.
+
 ## Monitoring
 
 Create these log-based alerts once (Cloud Logging → Logs Explorer → *Create alert*), sending to the owner's email:

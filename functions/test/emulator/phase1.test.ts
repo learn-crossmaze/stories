@@ -26,7 +26,7 @@ import * as subs from '../../src/billing/subscriptions.js';
 import { prorate, quoteValidUntil } from '../../src/billing/upgrade.js';
 import { expireDueSubscriptions } from '../../src/billing/sweep.js';
 import { clearSwitchboardCache } from '../../src/messaging/whatsapp.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser, withDetails } from './helpers.js';
 
 let sa: TestUser, lib: TestUser, lib2: TestUser, fin: TestUser, fin2: TestUser, bm: TestUser;
 let org: string, central: string, north: string, authorId: string, bookId: string, planId: string;
@@ -618,6 +618,8 @@ describe('member self-service', () => {
     const typo = await createUser('meeera@stories.test');
     await call(me.overview, typo, {}, null);
     expect((await get(`members/${m}`)).accountHolderUid).toBe(typo.uid);
+    // The account's email is in the entry's details, for those who may see members.
+    expect((await expectDetailsApart(org, 'member.linkAccount', 'members.view'))[0].after).toMatchObject({ email: 'meeera@stories.test' });
     const base = { orgId: org, memberId: m, fullName: 'Meera Rao', dob: '1990-05-01', phone: (await get(`members/${m}`)).phone };
 
     // Only the case changed: the same account, still linked.
@@ -626,9 +628,12 @@ describe('member self-service', () => {
 
     await call(members.update, lib, { ...base, email: 'meera@stories.test' });
     expect((await get(`members/${m}`)).accountHolderUid).toBe(null);
-    const log = await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'member.update').get();
-    const last = log.docs.map((d) => d.data()).find((d) => d.after.email === 'meera@stories.test')!;
+    // The member's details, before and after, are kept apart from the line for those who may see members.
+    const log = await expectDetailsApart(org, 'member.update', 'members.view');
+    const last = log.find((d) => d.after.email === 'meera@stories.test')!;
     expect(last).toMatchObject({ before: { email: 'Meeera@Stories.test', accountHolderUid: typo.uid }, after: { accountHolderUid: null } });
+    const lines = (await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'member.update').get()).docs.map((d) => JSON.stringify(d.data()));
+    expect(lines.some((l) => /meera|Meera Rao|\+91/i.test(l))).toBe(false);
     expect((await call<Overview>(me.overview, typo, {}, null)).memberships).toEqual([]);
     const meera = await createUser('meera@stories.test');
     expect((await call<Overview>(me.overview, meera, {}, null)).linked).toBe(1);
@@ -870,7 +875,7 @@ describe('M1.6 reservations and transfers', () => {
     expect(await get(`copies/${copyId}`)).toMatchObject({ status: 'AVAILABLE', condition: 'FAIR' });
     const { locationId } = await call<{ locationId: string }>(locations.create, lib, { orgId: org, branchId: central, code: 'KID-1', label: 'Children, bay 1', kind: 'SHELF' });
     await call(locations.archive, lib, { orgId: org, branchId: central, locationId });
-    const audit = (await db.collection(`orgs/${org}/auditLogs`).get()).docs.map((d) => d.data());
+    const audit = await withDetails(org, (await db.collection(`orgs/${org}/auditLogs`).get()).docs);
     expect(audit.find((e) => e.action === 'copy.repair')).toMatchObject({ entityId: copyId, after: { status: 'AVAILABLE', condition: 'FAIR' } });
     expect(audit.find((e) => e.action === 'copy.inspected')).toMatchObject({ entityId: copyId, after: { status: 'AVAILABLE' } });
     expect(audit.find((e) => e.action === 'location.create')).toMatchObject({ entityId: locationId, after: { code: 'KID-1' } });
@@ -907,8 +912,14 @@ describe('member audit trail', () => {
       (await db.collection(`orgs/${org}/auditLogs`).where('memberId', '==', m).orderBy('at', 'asc').get()).docs.map((d) => d.get('action'));
     expect(await trail(a)).toEqual(['member.register', 'subscription.create', 'payment.recordOffline', 'circulation.issue', 'circulation.return']);
     expect(await trail(r)).toEqual(['member.register', 'subscription.create', 'payment.recordOffline', 'circulation.issue', 'circulation.return']);
-    const ret = await db.collection(`orgs/${org}/auditLogs`).where('memberId', '==', a).where('action', '==', 'circulation.return').get();
-    expect(ret.docs[0].get('after').copies).toEqual([c1]);
+    const ret = await withDetails(org, (await db.collection(`orgs/${org}/auditLogs`).where('memberId', '==', a).where('action', '==', 'circulation.return').get()).docs);
+    expect(ret[0].after.copies).toEqual([c1]);
+    // What each member borrowed and gave back (their reading history), and what they paid, are for those who may
+    // see members and payments; the lines show only that it happened.
+    for (const action of ['member.register', 'subscription.create', 'circulation.issue', 'circulation.return']) await expectDetailsApart(org, action, 'members.view');
+    await expectDetailsApart(org, 'payment.recordOffline', 'payments.view');
+    const lines = (await db.collection(`orgs/${org}/auditLogs`).where('memberId', '==', a).get()).docs.map((d) => JSON.stringify(d.data()));
+    expect(lines.some((l) => l.includes(c1))).toBe(false);
   });
 });
 

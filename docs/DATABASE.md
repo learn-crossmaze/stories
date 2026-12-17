@@ -152,7 +152,8 @@ Global catalogue: Book ─N:M─ Author, Book ─N:1─ Publisher, Book ─N:M�
 | `taskInstances/{id}/responses/{employeeId}` | checklist answers, evidencePaths[], submittedAt | |
 | `taskInstances/{id}/log/{id}` | reminders, escalations, reassignments, approvals | |
 | `notifications/{id}` | built as `users/{uid}/notifications/{id}` (docs/HRMS.md §11): orgId, kind, title, body, link, read, at, TTL `expireAt` (+90 days) | owner may only set `read` to true; push/email channels not built |
-| `auditLogs/{id}` | actorUid, actorRoles, action, entityType, entityId, branchId, memberId (member-related entries), before, after, reason, requestId, ip/device (where relevant), at | function-only write; no client update/delete |
+| `auditLogs/{id}` | actorUid, actorEmail, action, entityType, entityId, branchId, memberId (member-related entries), reason, requestId, hasDetails, at | function-only write; no client update/delete; every `audit.view` reader at the branch |
+| `auditDetails/{same id as the auditLogs entry}` | branchId, need (permission name or null), before, after | written with the entry, only when something changed; read only with `audit.view` and `need` (docs/RBAC.md §5.1) |
 | `idempotency/{fn:requestId}` | result, createdAt, TTL `expireAt` (+30 days) | Firestore TTL policy |
 | `rateLimits/{key}@{YYYY-MM-DDTHH}` | count (tries in that clock hour, UTC), TTL `expireAt` (an hour after the hour ends) | hourly limits (`core/limits.ts`; docs/API.md, Limits); keys such as `me-join:uid:{uid}`, `me-join:org:{orgId}`, `site-tap:all`; clients denied |
 | `config/{key}` | versioned business settings | audited |

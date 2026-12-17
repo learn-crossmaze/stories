@@ -28,6 +28,7 @@ letter templates, one payroll settings row, one salary row), in the shape the co
 | `orgs/{o}` | any role in `o` (`get`); Super Admin (`list`) | functions |
 | `orgs/{o}/branches/*`, `orgs/{o}/departments/*` | any role in `o` | functions |
 | `orgs/{o}/auditLogs/*` | `audit.view` in `o`; branch-scoped auditors only entries with their `branchId` | never (functions only) |
+| `orgs/{o}/auditDetails/*` | one at a time (`get`): `audit.view` and the entry's `need` (the permission that opens that kind of record; null: none more) in `o`, at the entry's `branchId` (null: all-branches readers only); docs/RBAC.md §5.1 | never (functions only) |
 | `idempotency/*`, `rateLimits/*`, `platform/*`, `platformAuditLogs/*`, `orgs/{o}/branchCodes/*` | nobody | functions |
 
 ### Phase 1
@@ -64,4 +65,4 @@ to both ends, no client writes.
 single-field index on `orgId`; `auditLogs(branchId, at DESC)`, `(entityId, at DESC)`, `(entityId, branchId, at DESC)`,
 `(memberId, at DESC)` and `(memberId, branchId, at DESC)` (the Audit log page filters by branch and by record, a member's
 history by member; a branch-scoped reader must always send the `branchId` filter); index exemptions for audit
-`before`/`after`.
+`before`/`after` (`auditDetails`, and `auditLogs` for the entries written before they moved).

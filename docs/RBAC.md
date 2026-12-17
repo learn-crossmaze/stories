@@ -136,6 +136,62 @@ resource ownership          → member/employee self-access  (privacy)
   `employees/*/private`, documents, or payroll entries of franchise orgs unless the franchise agreement grants it
   (configurable, Phase 7).
 
+### 5.1 The audit log: the line for every auditor, the details for fewer
+
+`audit.view` (Branch Owner, Senior Librarian, HR Admin, Finance Admin) opens an organization's audit log at the
+holder's branches (all-branches holders also see entries without a branch). Each entry is two documents, written in
+the same transaction as the change (`functions/src/core/audit.ts`):
+
+- **The line**, `orgs/{o}/auditLogs/{id}`: who did it, the action, the record (kind and id), when, the branch, the
+  member it concerns, the reason typed, and `hasDetails`. Every `audit.view` holder at the branch reads it.
+- **The details**, `orgs/{o}/auditDetails/{same id}`: `{ branchId, need, before, after }`, what changed. They hold
+  the record's own private values (a salary, a member's phone number, a payment reference, the books someone borrowed)
+  and rules can't hide fields, so they are a document of their own, written only when there is something in them.
+  The reader needs `audit.view` **and** `need` at the entry's branch (`need` null: `audit.view` alone). Read one
+  entry at a time (`get`; no list queries), never written by a client.
+
+`need` is decided from the action (`AUDIT_DETAIL_NEEDS`; the longest matching key wins), as the permission that
+opens that kind of record in the rules:
+
+| Actions | `need` |
+|---|---|
+| `salary.*`, `payroll.*` (salary changes, monthly inputs such as TDS, runs and their net pay) | `salary.view` |
+| `payslip.*` | `payslips.viewAll` |
+| `employee.setBank`, `employee.revealBank` | `employees.bank` |
+| `employee.setPrivate`, `employee.revealAadhaar` | `employees.privateData` |
+| `employee.document.*` | `documents.verify` |
+| `employee.offer.*`, `employee.letter.*` | `offers.release`, `letters.issue` |
+| every other `employee.*` (the record, contact details, lifecycle, checklist, shift) | `employees.view` |
+| `staff.*` (roles given and taken) | `staff.view` |
+| `attendance.*`, `leave.*` | `attendance.view` |
+| `member.*`, `subscription.*`, `circulation.*`, `loan.*`, `reservation.*` (details, reading history) | `members.view` |
+| `delivery.*` | `delivery.manage` |
+| `payment.*` (payments, online requests, refunds), `delivery.fee` | `payments.view` |
+| `deposit.*` | `deposits.view` |
+| `copies.*`, `copy.*`, `location.*`, `transfer.*` | `books.view` |
+| settings: `branch.*` (incl. gateway, delivery, WhatsApp, numbering), `whatsapp.*`, `plan.*`, `department.*`, `designation.*`, `documentType.*`, `leaveType.*`, `letterTemplate.*`, `shift.*`, `holiday.*`, `hr.*`, `payroll.settings`, `config.*`, `org.*`, `roles.*`, `site.*` | none: `audit.view` alone |
+
+An action that matches no key keeps its details for Super Admins (`org.manage`, which no role holds); a unit test
+(`functions/test/unit/audit.test.ts`) finds every action the code records and fails on one that isn't listed, so a new
+action gets its line in the table. The rule (`seesAuditDetails` in the rules template) reads the claims like every
+other rule: organization-wide permissions are in them only with all branches (§3), so a Branch Owner on chosen
+branches holds `audit.view` but not `salary.view`, and sees that a salary changed, by whom and why, but not the
+amount. With the ready-made roles:
+
+- **Senior Librarian, Branch Owner on chosen branches:** members, money, copies, deliveries, staff records and the
+  letters they issue, roles, attendance and leave, settings, at their branches; never salaries and payroll, payslips,
+  bank, private or document details.
+- **HR Admin:** staff records, documents, letters, attendance and leave, pay, bank and private details, settings;
+  never a member's details, lending, payments, deposits, deliveries or copies.
+- **Finance Admin:** pay, payslips, bank and private details, attendance, members, money and copies; never employee
+  records (contact details), documents, letters, roles given or deliveries.
+- **Branch Owner with all branches:** everything but bank accounts and private details (HR's and Finance's).
+
+The console's Audit log and a member's History read an entry's details only when its **Details** are opened; a refused
+read says "Details hidden: you don't have access to this kind of record." The platform log (`platformAuditLogs`: the
+shared catalogue, the first Super Admin) is read by nobody through the rules and keeps its details on the line.
+Entries written before the details moved are moved once by `migrate:audit-details` (docs/DEPLOYMENT.md).
+
 ## 6. Firestore rules pattern
 
 ```js
@@ -157,6 +213,10 @@ match /orgs/{o}/notifications/{id} {
                 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt']);
 }
 match /orgs/{o}/auditLogs/{id} { allow read: if can(o, 'audit.view'); allow write: if false; }
+match /orgs/{o}/auditDetails/{id} {               // what an entry changed (§5.1)
+  allow get: if seesAuditDetails(o, resource.data.branchId, resource.data.need);   // audit.view + need, at the branch
+  allow write: if false;
+}
 ```
 
 No `allow read, write: if request.auth != null` anywhere; a lint step greps generated rules for it.
@@ -194,4 +254,6 @@ Sensitive files are served via short-lived signed URLs from a callable when fine
   is available", not the amount), URLs, or error messages.
 - Bank account numbers stored masked + reference; full value only in `employees/{id}/private` with field-level
   read restriction (HR/Finance/self).
+- The audit log's lines carry no changed values: what changed is in each entry's details, for those who may open that
+  kind of record (§5.1).
 - Crashlytics: custom keys limited to role and screen; user identifier = opaque uid.

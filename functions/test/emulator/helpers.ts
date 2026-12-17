@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
+import type { DocumentData, QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import type { CallableFunction, CallableRequest } from 'firebase-functions/v2/https';
+import { expect } from 'vitest';
 
 import { auth, db } from '../../src/core/firebase.js';
 import { counterRef } from '../../src/core/limits.js';
+import type { Permission } from '../../src/generated/rbac.js';
 
 const PROJECT = 'demo-stories';
 
@@ -78,4 +81,36 @@ export async function tries(key: string): Promise<number> {
 export async function awayFromTheHour(seconds = 20) {
   const left = 3_600_000 - (Date.now() % 3_600_000);
   if (left < seconds * 1000) await new Promise((resolve) => setTimeout(resolve, left + 100));
+}
+
+/**
+ * Audit entries of an organization with their details (`orgs/{o}/auditDetails`, core/audit.ts) read back onto them as
+ * `before` and `after`, for tests that check what an entry recorded. The line itself holds neither.
+ */
+export async function withDetails(orgId: string, lines: QueryDocumentSnapshot[]): Promise<DocumentData[]> {
+  if (!lines.length) return [];
+  const details = await db.getAll(...lines.map((l) => db.doc(`orgs/${orgId}/auditDetails/${l.id}`)));
+  return lines.map((l, i) => ({ ...l.data(), before: details[i].get('before') ?? null, after: details[i].get('after') ?? null }));
+}
+
+/** An organization's audit entries for one action, details included (see `withDetails`). */
+export const auditEntries = async (orgId: string, action: string) =>
+  withDetails(orgId, (await db.collection(`orgs/${orgId}/auditLogs`).where('action', '==', action).get()).docs);
+
+/**
+ * Checks that an action's entries keep what changed apart from the line every audit reader sees: no `before` or
+ * `after` on the line, which says it has details, and details at the line's branch for those holding `need`.
+ * Resolves to the entries with their details (see `withDetails`).
+ */
+export async function expectDetailsApart(orgId: string, action: string, need: Permission | null): Promise<DocumentData[]> {
+  const lines = (await db.collection(`orgs/${orgId}/auditLogs`).where('action', '==', action).get()).docs;
+  expect(lines.length, `no ${action} entry`).toBeGreaterThan(0);
+  for (const line of lines) {
+    expect(Object.keys(line.data()), action).not.toContain('before');
+    expect(Object.keys(line.data()), action).not.toContain('after');
+    expect(line.get('hasDetails'), action).toBe(true);
+    const details = await db.doc(`orgs/${orgId}/auditDetails/${line.id}`).get();
+    expect(details.data(), action).toMatchObject({ branchId: line.get('branchId'), need });
+  }
+  return withDetails(orgId, lines);
 }

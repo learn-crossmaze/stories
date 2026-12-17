@@ -167,6 +167,20 @@ service cloud.firestore {
         && ('*' in c.b || b in c.b));
     }
 
+    // An audit entry's details (orgs/{o}/auditDetails): audit.view and the entry's `need` (the name of the
+    // permission that opens that kind of record, or null for audit.view alone), both held in organization o, and
+    // branch b in the caller's scope (null = head office: all-branches callers only). Organization-wide permissions
+    // are in the claims only for someone with all branches (docs/RBAC.md §3), as everywhere. A `need` that names no
+    // permission fails the lookup, which refuses the read. Builds the permission map once (see canAtEither).
+    function seesAuditDetails(o, b, need) {
+      let p = perms();
+      let c = orgClaims(o);
+      return isSA() || (signedIn() && c != null
+        && holds(c, p['audit.view'])
+        && (need == null || holds(c, p[need]))
+        && ('*' in c.b || b in c.b));
+    }
+
     // ---------------------------------------------------------------- users
     // Profile: owner reads it; created/maintained by functions only.
     match /users/{uid} {
@@ -496,6 +510,15 @@ service cloud.firestore {
       match /auditLogs/{id} {
         allow read: if can(o, 'audit.view')
           && (allBranches(o) || inBranch(o, resource.data.get('branchId', '')));
+        allow write: if false;
+      }
+
+      // What an entry changed (before and after), under the entry's own id. It holds the record's private values (a
+      // salary, a member's phone number, a payment reference), which rules can't hide field by field, so it is apart
+      // from the line and goes only to those who may also open that kind of record at the entry's branch
+      // (seesAuditDetails; core/audit.ts decides `need`). Read one entry at a time, as the console opens it.
+      match /auditDetails/{id} {
+        allow get: if seesAuditDetails(o, resource.data.get('branchId', null), resource.data.get('need', null));
         allow write: if false;
       }
     }
