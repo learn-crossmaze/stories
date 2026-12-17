@@ -12,6 +12,7 @@ import { recordAudit } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { auth, db } from '../core/firebase.js';
+import { type Limit, noteFilled, readLimits, take } from '../core/limits.js';
 import { notify } from '../core/notify.js';
 import { coversBranch, holds, type Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
@@ -57,27 +58,19 @@ const RESUME_TYPES = [
 function visitorKey(req: Pick<Request, 'headers' | 'ip'>, scope: string) {
   // Behind Hosting the left-most X-Forwarded-For entry is the visitor; which later hop is trustworthy isn't
   // documented, and guessing wrong would put every visitor under one limit. A caller who forges this entry to
-  // dodge the limit is stopped by the site-wide cap instead (SITE_SUBMIT_PER_HOUR).
+  // dodge the limit is stopped by the site-wide cap instead (SITE_LIMITS).
   const ip = String(req.headers['x-forwarded-for'] ?? req.ip ?? 'unknown').split(',')[0].trim();
   return createHash('sha256').update(`${scope}|${ip}|${new Date().toISOString().slice(0, 10)}`).digest('hex').slice(0, 40);
 }
 
-/** All website forms together, per hour: real enquiries are a few a day, so this only bounds a flood (and the résumé uploads it would bring) from callers who vary their claimed address. */
-const SITE_SUBMIT_PER_HOUR = 60;
-
-/** At most `max` per key per hour. */
-async function withinLimit(key: string, max: number) {
-  const ref = db.doc(`siteRate/${key}`);
-  return db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    const now = Date.now();
-    const start = (snap.get('start') as number | undefined) ?? 0;
-    const count = now - start > 3_600_000 ? 0 : ((snap.get('count') as number | undefined) ?? 0);
-    if (count >= max) return false;
-    tx.set(ref, { start: count === 0 ? now : start, count: count + 1, expireAt: Timestamp.fromMillis(now + 2 * 86_400_000) });
-    return true;
-  });
-}
+/**
+ * What the website takes in per clock hour (core/limits.ts): per visitor (their claimed address, see `visitorKey`)
+ * and from everyone together. A caller can claim any address, so only the site-wide caps bound a flood (and, for
+ * forms, the CV uploads it would bring); they sit far above what real visitors send.
+ */
+export const SITE_LIMITS = { submitPerVisitor: 8, submitAll: 60, tapPerVisitor: 60, tapAll: 1500 } as const;
+/** The counters of the site-wide caps. */
+export const SITE_KEYS = { submitAll: 'site-submit:all', tapAll: 'site-tap:all' } as const;
 
 type Res = { status: (n: number) => Res; set: (k: string, v: string) => Res; json: (b: unknown) => void; send: (b?: unknown) => void };
 
@@ -100,11 +93,10 @@ export async function handleSubmit(req: Request, res: Res) {
   }
   // A robot filled in the hidden field: thank it and keep nothing.
   if (body.website) return res.status(200).json({ ok: true });
-  if (!(await withinLimit(visitorKey(req, 'submit'), 8))) return res.status(429).json({ ok: false, error: 'Too many messages from here. Please call us instead.' });
-  if (!(await withinLimit('submit-all', SITE_SUBMIT_PER_HOUR))) {
-    logger.warn('site submit: site-wide hourly cap reached', { cap: SITE_SUBMIT_PER_HOUR });
-    return res.status(429).json({ ok: false, error: 'We are receiving a lot of messages right now. Please call us instead.' });
-  }
+  const visitor: Limit = { key: `site-submit:visitor:${visitorKey(req, 'submit')}`, max: SITE_LIMITS.submitPerVisitor };
+  const full = await take([visitor, { key: SITE_KEYS.submitAll, max: SITE_LIMITS.submitAll }]);
+  if (full?.key === visitor.key) return res.status(429).json({ ok: false, error: 'Too many messages from here. Please call us instead.' });
+  if (full) return res.status(429).json({ ok: false, error: 'We are receiving a lot of messages right now. Please call us instead.' });
 
   const ref = db.collection('siteSubmissions').doc();
   let resume: { path: string; name: string; type: string } | null = null;
@@ -198,7 +190,10 @@ const tap = z.object({
   device: z.enum(['Phone', 'Tablet', 'Computer', '']).default(''),
 });
 
-/** POST /api/tap: someone tapped a call or WhatsApp button (nothing that identifies them is kept). */
+/**
+ * POST /api/tap: someone tapped a call or WhatsApp button (nothing that identifies them is kept). The page doesn't
+ * wait for the answer, so it is always 204: a tap over the limits, or one that could not be saved, is just not kept.
+ */
 export async function handleTap(req: Request, res: Res) {
   let body: unknown;
   try {
@@ -208,8 +203,23 @@ export async function handleTap(req: Request, res: Res) {
   }
   const parsed = tap.safeParse(body);
   if (!parsed.success) return res.status(204).send();
-  if (!(await withinLimit(visitorKey(req, 'tap'), 60))) return res.status(204).send();
-  await db.collection('siteCalls').add({ ...parsed.data, createdAt: FieldValue.serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + 400 * 86_400_000) });
+  const limits: Limit[] = [
+    { key: `site-tap:visitor:${visitorKey(req, 'tap')}`, max: SITE_LIMITS.tapPerVisitor },
+    { key: SITE_KEYS.tapAll, max: SITE_LIMITS.tapAll },
+  ];
+  try {
+    // Counted and kept in one transaction: a tap is kept exactly when it was counted.
+    const filled = await db.runTransaction(async (tx) => {
+      const tally = await readLimits(tx, limits);
+      if (tally.full) return [];
+      tx.create(db.collection('siteCalls').doc(), { ...parsed.data, createdAt: FieldValue.serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + 400 * 86_400_000) });
+      return tally.count();
+    });
+    noteFilled(filled);
+  } catch (e) {
+    // Many taps at once contend for the site-wide counter; losing a few of them is fine, an error page is not.
+    logger.warn('site: tap not saved', { error: e instanceof Error ? e.message : String(e) });
+  }
   return res.status(204).send();
 }
 

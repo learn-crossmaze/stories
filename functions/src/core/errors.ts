@@ -19,6 +19,8 @@ export const errors = {
   invalid: (message: string) => new AppError('invalid-argument', 'INVALID_INPUT', message),
   notFound: (what: string) => new AppError('not-found', 'NOT_FOUND', `${what} was not found.`),
   conflict: (reason: string, message: string) => new AppError('failed-precondition', reason, message),
+  /** An hourly limit is used up (core/limits.ts). */
+  rateLimited: () => new AppError('resource-exhausted', 'RATE_LIMITED', 'Too many tries. Please wait a while and try again.'),
   /** An action whose handler decided nothing about who may call it (core/rbac.ts `Actor.decided`): a bug in it, never the caller's doing. */
   noAccessCheck: () => new AppError('internal', 'NO_ACCESS_CHECK', 'Something went wrong on our side. Please try again.'),
 };

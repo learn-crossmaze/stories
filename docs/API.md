@@ -23,8 +23,8 @@ actions are rejected (`not-found`, "Unknown action.").
 
 | Kind | Helper | Pipeline |
 |---|---|---|
-| **Command** (changes data) | `command(name, schema, handler, after?, { prepare?, open? })` | signed in → zod validation (strict: unknown fields rejected) → optional `prepare` (network calls, outside the transaction; skipped on a replay; must decide who is asking, see below) → **one Firestore transaction**: idempotency lookup, read together with the caller's membership of `input.orgId`, while their profile loads (a disabled account is refused, also on a replay) → handler (permission check via `actor.require`, business rules, writes, `recordAudit`) → **the handler must have decided who may call it**, else the transaction is abandoned → store result under `idempotency/{name}:{uid}:{requestId}` → commit → `after` side effects (e.g. claims sync) |
-| **Query / idempotent op** | `query(name, schema, handler, { open? })` | signed in → validation → load the caller (with their membership of `input.orgId`, in the same read) → handler → **the handler must have decided who may call it**, else its answer is withheld (what it already did stays done: a query that writes or changes something elsewhere calls `actor.assertDecided()` before that step, see below) |
+| **Command** (changes data) | `command(name, schema, handler, after?, { prepare?, open?, limit? })` | signed in → zod validation (strict: unknown fields rejected) → with a `limit`, the try is counted (see Limits below) → optional `prepare` (network calls, outside the transaction; skipped on a replay; must decide who is asking, see below) → **one Firestore transaction**: idempotency lookup, read together with the caller's membership of `input.orgId`, while their profile loads (a disabled account is refused, also on a replay) → handler (permission check via `actor.require`, business rules, writes, `recordAudit`) → **the handler must have decided who may call it**, else the transaction is abandoned → store result under `idempotency/{name}:{uid}:{requestId}` → commit → `after` side effects (e.g. claims sync) |
+| **Query / idempotent op** | `query(name, schema, handler, { open?, limit? })` | signed in → validation → load the caller (with their membership of `input.orgId`, in the same read; with a `limit`, the try is counted meanwhile) → handler → **the handler must have decided who may call it**, else its answer is withheld (what it already did stays done: a query that writes or changes something elsewhere calls `actor.assertDecided()` before that step, see below) |
 
 - **`requestId`** (UUID, required on commands): the web client generates one per user action (`data/api.ts`
   `command()`); a retry with the same id returns the stored result instead of repeating the change. Records expire
@@ -70,8 +70,9 @@ actions are rejected (`not-found`, "Unknown action.").
   router's `ping`. `functions/test/emulator/routesClosed.test.ts` calls every other action as a signed-in person with
   no role and no membership, with made-up input that passes its validation, and fails if any answers, if any refuses
   only because its handler checked nothing, or if any document or stored file changed while they tried (it lists the
-  whole database and bucket before and after). It cannot see calls to other services: the emulators have no gateway,
-  courier or WhatsApp account set up.
+  whole database and bucket before and after), bar the count of their own tries at the actions with an hourly limit
+  (see Limits: a refused try counts too), which it checks is there for each of those. It cannot see calls to other
+  services: the emulators have no gateway, courier or WhatsApp account set up.
 - **Audit**: `recordAudit(tx, …)` writes `orgs/{o}/auditLogs` (or `platformAuditLogs`) in the same transaction, so a
   change can never commit without its audit entry.
 
@@ -80,10 +81,47 @@ actions are rejected (`not-found`, "Unknown action.").
 Domain failures throw `AppError(code, reason, message)`: `message` is written for end users, `reason` is a stable
 machine code (`FORBIDDEN`, `INVALID_INPUT`, `NOT_FOUND`, `BRANCH_CODE_TAKEN`, `USER_NOT_FOUND`,
 `EMAIL_NOT_VERIFIED`, `ALREADY_BOOTSTRAPPED`, …). Firestore contention or overload returns `aborted`/`BUSY`
-(retryable). Unexpected errors are logged server-side and returned as a generic "Something went wrong" — internals
-never reach the client. An action whose handler checked nothing returns the same generic message with the reason
+(retryable). An hourly limit used up returns `resource-exhausted`/`RATE_LIMITED`, "Too many tries. Please wait a
+while and try again." (not retried by the web; see Limits). Unexpected errors are logged server-side and returned
+as a generic "Something went wrong" — internals never reach the client. An action whose handler checked nothing returns the same generic message with the reason
 `NO_ACCESS_CHECK` (a bug in that action; its log line says `refused, the handler made no permission or ownership
 check`, with `security: true`).
+
+## Limits
+
+Sign-up is open, so anyone with an account can call the member self-service actions. Each of them has an hourly limit
+per caller (their uid), declared on the action (`limit: { perUser, perOrg? }` on `command` / `query`, the values in
+`functions/src/members/limits.ts`, `ME_LIMITS`), and sign-up also one per library for everyone together:
+
+| Action | Tries per caller per hour | Also |
+|---|---|---|
+| `me-overview` | 240 | |
+| `me-joinOptions` | 60 | |
+| `me-join` | 10 | 300 per hour per library (`orgId`), all callers together |
+| `me-addChild` | 10 | at most 8 children per membership (`TOO_MANY_CHILDREN`; closed ones don't count; staff can register more) |
+| `me-subscribe`, `me-upgradeQuote`, `me-upgrade`, `me-cancelPending` | 30 each | |
+| `me-pay` | 20 | each opens (or reuses) a Razorpay payment page |
+| `me-checkPayment` | 60 | each asks Razorpay |
+| `me-reserve`, `me-cancelReservation` | 30 each | |
+| `me-requestDelivery`, `me-cancelDelivery` | 20 each | |
+
+- **How it counts** (`functions/src/core/limits.ts`): one counter per action, key (`uid` or `orgId`) and clock hour
+  (UTC), `rateLimits/{action}:uid:{uid}@{YYYY-MM-DDTHH}` (or `:org:{orgId}`), deleted by a TTL policy on `expireAt`
+  an hour after its hour ends. Clients can neither read nor write them.
+- **Every try counts, refused ones too**, before the handler runs, in a transaction of its own: a count kept only with
+  a change that commits would let refused tries through without end, and those are the ones that probe (`me-join`
+  answers `DUPLICATE_PHONE` / `DUPLICATE_AADHAAR`, so the library-wide cap stops many new accounts from testing
+  number after number). Being its own transaction, a burst of calls at the same moment can't slip past a counter
+  they all read before any had written. The count runs alongside the caller's profile load (and, for a command, the
+  idempotency read), so it adds about one round trip.
+- **Once a limit is used up** the call is refused before its handler (`resource-exhausted`/`RATE_LIMITED`) and
+  nothing is written, not even to the counters. A retry of a command that already went through (same `requestId`)
+  still gets its stored answer; it counts as a try while there is room.
+- A try the handler refuses (a number already registered, say) still counts, against the caller and, for `me-join`,
+  the library. The library-wide cap is shared: when it is reached, self sign-up at that library pauses for everyone
+  until the hour turns (staff can still register people at the branch). A log line (`hourly limit reached: <key>`,
+  warning) marks each counter the moment it fills.
+- The website's public forms and taps have their own hourly limits on the same counters (docs/SITE.md).
 
 ## Logs
 
@@ -142,7 +180,7 @@ line per failed document (`path`). Useful Cloud Logging filters: `jsonPayload.fn
 | | `deliveries-create` (`branchId, memberId, kind DELIVER\|PICKUP\|EXCHANGE, date, slot, address{…, geo}, note, holdIds, collectLoanIds`; the address is also kept on the member as `deliveryAddress` for the next booking), `deliveries-list` (query: `branchId, closed?`; returns `{open, closed}`, with `closed` empty unless `closed: true` asks for the visits closed in the last 14 days), `deliveries-counts` (query: `branchId`; returns `{requested, returning}`, the visits to dispatch and the bags to receive), `deliveries-get` (query; also the assigned rider while they hold `delivery.execute` at the delivery's branch), `deliveries-receive`, `deliveries-cancel` (`reason`), `deliveries-recordFee` (`method` OFFLINE_* or WAIVED), `deliveries-sync` (query: `branchId, deliveryId?`; courier statuses of up to 10 orders asked together, or of one delivery of that branch) | `delivery.manage` at the branch |
 | | `deliveries-dispatch` (`barcodes, method OWN\|MANUAL\|PORTER, riderUid, courier{name, reference, trackingUrl}, waiveFee`; books are issued, a courier app is booked after commit), `deliveries-quote` (query: `courier`), `deliveries-book` (query: book the courier again) | `delivery.assign` at the branch |
 | | `deliveries-mine` (query: the caller's run, only at branches where they still hold `delivery.execute` or `delivery.manage`; refused to anyone holding neither, so a rider whose role or branch was taken away sees none, even while still assigned), `deliveries-report` (`outcome DELIVERED\|FAILED, collectedLoanIds, failReason, handedTo, fee{method, reference}`) | the assigned rider (`delivery.execute` at the delivery's branch), or `delivery.manage` there |
-| | `me-requestDelivery`, `me-cancelDelivery` (member self-service) | the member's account holder or guardian; plan must include home delivery |
+| | `me-requestDelivery`, `me-cancelDelivery` (member self-service; hourly limits, see Limits) | the member's account holder or guardian; plan must include home delivery |
 | | `deliveryWebhook` (HTTPS, courier status updates) | the branch's token in `?o=&b=&t=` |
 
 ## Website callables (docs/WEBSITE_ADMIN.md)

@@ -374,8 +374,13 @@ so it undoes nothing the handler already did (see Fail closed below).
   before the first such step, which refuses the same way before anything happens. The few actions meant for anyone
   signed in declare it with the reason (`{ open: '…' }`; listed in docs/API.md). An emulator test calls every other
   action as a signed-in person with no role and no membership and fails if any answers or if any document or stored
-  file changes while it tries (`functions/test/emulator/routesClosed.test.ts`); it cannot see calls to other
-  services.
+  file changes while it tries, other than the count of their own tries at actions with an hourly limit
+  (`functions/test/emulator/routesClosed.test.ts`); it cannot see calls to other services.
+- **Hourly limits:** an action may declare how often one caller (and, optionally, everyone within one organization)
+  may call it per clock hour (`limit` on `command` / `query`; `core/limits.ts`). Every try counts, refused ones too,
+  in a transaction of its own before the handler; once a limit is used up the call is refused with
+  `resource-exhausted`/`RATE_LIMITED` and nothing is written. The member self-service actions have them, as do the
+  website's public forms and taps (docs/API.md, Limits; docs/SITE.md).
 - **Idempotency:** each command takes a client-generated `requestId`; the transaction creates
   `idempotency/{fn}:{uid}:{requestId}` with the result (TTL 30 days); a retry returns it. The web retries transient
   failures with the same id. Webhooks dedupe on the gateway's own ids; scheduled jobs use deterministic ids (e.g.

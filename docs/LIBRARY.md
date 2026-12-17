@@ -342,9 +342,12 @@ organizations), enter name, date of birth and mobile, and `me-join` creates thei
 (numbered with the branch's member pattern, `accountHolderUid` = them, email = their sign-in email, `source: SELF`,
 audited as `member.selfRegister`). They then choose a plan and billing option and pay online or at the branch, as
 below. Rules: adults only (a child is added by a parent); one own membership per organization; an email the branch
-already registered is linked instead (reload); the mobile number must not belong to another member.
+already registered is linked instead (reload); the mobile number must not belong to another member. Sign-up takes
+10 tries per account per hour and 300 per library per hour from everyone together (refused tries count too: the
+answers say whether a number is registered), then "Too many tries" until the hour turns (docs/API.md, Limits).
 **Add a child** (Membership page, own adult membership): `me-addChild` creates the child's record at the same branch
-with the member as guardian; the child appears in the switcher with their plans to buy.
+with the member as guardian; the child appears in the switcher with their plans to buy. Up to 8 children per
+membership (closed ones don't count); more are registered at the branch.
 
 - **Home**: plan, renewal date, books with them (of the plan limit), deposit; prompts for an unpaid plan, a held
   reservation ready to collect, or a plan ending within 15 days.

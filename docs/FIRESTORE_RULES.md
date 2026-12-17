@@ -28,7 +28,7 @@ letter templates, one payroll settings row, one salary row), in the shape the co
 | `orgs/{o}` | any role in `o` (`get`); Super Admin (`list`) | functions |
 | `orgs/{o}/branches/*`, `orgs/{o}/departments/*` | any role in `o` | functions |
 | `orgs/{o}/auditLogs/*` | `audit.view` in `o`; branch-scoped auditors only entries with their `branchId` | never (functions only) |
-| `idempotency/*`, `platform/*`, `platformAuditLogs/*`, `orgs/{o}/branchCodes/*` | nobody | functions |
+| `idempotency/*`, `rateLimits/*`, `platform/*`, `platformAuditLogs/*`, `orgs/{o}/branchCodes/*` | nobody | functions |
 
 ### Phase 1
 

@@ -7,15 +7,19 @@ import { z } from 'zod';
 
 import { AppError, errors } from './errors.js';
 import { db, ENFORCE_APP_CHECK, REGION } from './firebase.js';
+import { type Limit, type RouteLimit, routeLimits, take } from './limits.js';
 import { Actor, type UserProfile } from './rbac.js';
 import { id } from './schemas.js';
 
 const IDEMPOTENCY_TTL_DAYS = 30;
 
-/** A failed read of the caller's profile, kept apart from the transaction's own errors (see command()). */
-class ActorLoadFailure extends Error {
+/**
+ * A failed step started before a command's transaction and awaited inside it (reading the caller's profile, counting
+ * the try against the action's limit), kept apart from the transaction's own errors (see command()).
+ */
+class EarlyStepFailure extends Error {
   constructor(readonly cause: unknown) {
-    super('The profile could not be read.');
+    super('A step before the transaction failed.');
   }
 }
 /** gRPC codes Firestore uses for contention and overload: DEADLINE_EXCEEDED, ABORTED, UNAVAILABLE. */
@@ -38,6 +42,13 @@ export interface Access {
    * pipeline refuses it (`requireDecision`). Leave unset unless the action is meant to be open.
    */
   open?: string;
+  /**
+   * How often a caller may make this call per clock hour, and optionally everyone together within the input's
+   * organization (core/limits.ts). Every try counts, refused ones too, before the handler runs; once a limit is used
+   * up the call is refused (`resource-exhausted`/`RATE_LIMITED`) and nothing is written, but a retry of a command that
+   * already went through still gets its answer.
+   */
+  limit?: RouteLimit;
 }
 
 /** What the pipeline knows of an action, for the checks that walk every route (test/emulator/routesClosed.test.ts). */
@@ -48,6 +59,8 @@ export interface ActionInfo {
   input: z.ZodType;
   /** Set for an action declared open (see `Access.open`). */
   open?: string;
+  /** Set for an action with hourly limits (see `Access.limit`). */
+  limit?: RouteLimit;
 }
 
 const ACTIONS = new WeakMap<object, ActionInfo>();
@@ -55,11 +68,28 @@ const ACTIONS = new WeakMap<object, ActionInfo>();
 /** How a routed callable was defined (undefined: not made by `query` or `command`). */
 export const actionInfo = (fn: object): ActionInfo | undefined => ACTIONS.get(fn);
 
-function describeAction<F extends object>(fn: F, info: ActionInfo): F {
+function describeAction<F extends object>(fn: F, info: ActionInfo, access: Access): F {
   // An empty reason would read as "not open" and fail every call: refuse it when the module loads instead.
-  if (info.open !== undefined && !info.open.trim()) throw new Error(`${info.name}: an open action must say why it is open.`);
-  ACTIONS.set(fn, info);
+  if (access.open !== undefined && !access.open.trim()) throw new Error(`${info.name}: an open action must say why it is open.`);
+  // Likewise a limit that could never be counted: a broken one would refuse every call, or none.
+  const { limit } = access;
+  if (limit) {
+    const counts = (n: number | undefined) => n === undefined || (Number.isInteger(n) && n > 0);
+    if (!counts(limit.perUser) || !counts(limit.perOrg)) throw new Error(`${info.name}: a limit must be a whole number of tries above 0.`);
+    if (limit.perOrg !== undefined && !(info.input instanceof z.ZodObject && 'orgId' in info.input.shape)) {
+      throw new Error(`${info.name}: an organization-wide limit needs an orgId in the input.`);
+    }
+  }
+  ACTIONS.set(fn, { ...info, ...(access.open !== undefined ? { open: access.open } : {}), ...(limit ? { limit } : {}) });
   return fn;
+}
+
+/**
+ * Counts this try against the action's hourly limits (none: nothing to do). Resolves to the limit that was already
+ * used up, in which case nothing was counted and the call must be refused, or null.
+ */
+async function takeTry(name: string, limit: RouteLimit | undefined, uid: string, orgId: string | undefined): Promise<Limit | null> {
+  return limit ? take(routeLimits(name, limit, uid, orgId)) : null;
 }
 
 /**
@@ -195,10 +225,11 @@ function fail(e: unknown, log: LogContext): never {
 /**
  * Read-only or naturally idempotent callable: signed in → validate → load the
  * caller (and, when the input names an organization, their membership of it in
- * the same round trip) → handler → the handler must have decided who may call
- * it (`requireDecision`), or its answer is withheld. That comes after the
- * handler, so it undoes nothing: a query that writes or changes something
- * elsewhere calls `actor.assertDecided()` before the first such step.
+ * the same round trip; with a `limit`, the try is counted meanwhile, and the
+ * call refused if the limit was used up) → handler → the handler must have
+ * decided who may call it (`requireDecision`), or its answer is withheld. That
+ * comes after the handler, so it undoes nothing: a query that writes or changes
+ * something elsewhere calls `actor.assertDecided()` before the first such step.
  */
 export function query<S extends z.ZodType, R>(
   name: string,
@@ -211,7 +242,10 @@ export function query<S extends z.ZodType, R>(
     try {
       if (!req.auth) throw errors.unauthenticated();
       const input = parse(schema, req.data);
-      const actor = await loadActor(req, orgIdOf(input));
+      const orgId = orgIdOf(input);
+      // The try is counted while the caller loads, and before the handler does any work.
+      const [actor, full] = await Promise.all([loadActor(req, orgId), takeTry(name, access.limit, req.auth.uid, orgId)]);
+      if (full) throw errors.rateLimited();
       const result = await handler({ actor, input });
       requireDecision(actor, access.open);
       return result;
@@ -219,7 +253,7 @@ export function query<S extends z.ZodType, R>(
       fail(e, log);
     }
   });
-  return describeAction(fn, { name, kind: 'query', input: schema, ...(access.open !== undefined ? { open: access.open } : {}) });
+  return describeAction(fn, { name, kind: 'query', input: schema }, access);
 }
 
 /**
@@ -236,7 +270,10 @@ export function query<S extends z.ZodType, R>(
  * caller's membership of `input.orgId` (reads inside a transaction queue behind
  * its first one, so they only save time in the same read). That membership is
  * handed to the actor for this attempt (`Actor.prime`), which is what the
- * handler's `actor.require(perm, input.orgId, branchId, tx)` then uses.
+ * handler's `actor.require(perm, input.orgId, branchId, tx)` then uses. An
+ * action with a `limit` counts the try in a transaction of its own, alongside
+ * that read; a new request (not a replay) is refused before the handler when
+ * the limit was already used up.
  *
  * `after` runs post-commit side effects (claims sync, notifications, calls to
  * other services). It must be idempotent: until it succeeds, the stored record
@@ -263,16 +300,22 @@ export function command<S extends z.ZodObject, R, P = unknown>(
       log.requestId = requestId;
       // Not awaited yet: it loads alongside the read below. A refusal (a disabled account) can land before anyone
       // awaits it, so it gets a no-op catch here; everyone who needs the actor still awaits `loading` and is refused.
-      // A profile read that fails is wrapped: left as it is, a "try again" database error would make the transaction
-      // below retry, each attempt awaiting this same failed read. It is unwrapped again where the error is reported.
-      const loading = loadActor(req).catch((e: unknown) => {
-        throw e instanceof AppError ? e : new ActorLoadFailure(e);
-      });
+      // A profile read that fails is wrapped (so is a failed count of the try, below): left as it is, a "try again"
+      // database error would make the transaction below retry, each attempt awaiting this same failed step. It is
+      // unwrapped again where the error is reported.
+      const early = (e: unknown) => {
+        throw e instanceof AppError ? e : new EarlyStepFailure(e);
+      };
+      const loading = loadActor(req).catch(early);
       loading.catch(() => {});
       const idemRef = db.doc(`idempotency/${name}:${uid}:${requestId}`);
       const hash = inputHash(options.replayKey ? options.replayKey(input) : input);
       const orgId = orgIdOf(input);
       const memRef = orgId ? membershipRef(uid, orgId) : null;
+      // The try is counted (in a transaction of its own, so a refusal by the handler can't undo it) alongside the
+      // reads below; what it found is looked at only once this is known not to be a replay.
+      const taking = takeTry(name, options.limit, uid, orgId).catch(early);
+      taking.catch(() => {});
 
       let ctx: CallContext<z.infer<S>, P> | undefined;
       const discardPrepared = async () => {
@@ -280,10 +323,11 @@ export function command<S extends z.ZodObject, R, P = unknown>(
         await options.discard(ctx.prepared).catch((e: unknown) => logger.error(`${name}: could not undo the prepare step`, { ...log, ...describe(e) }));
       };
       if (options.prepare) {
-        const [loaded, prior] = await Promise.all([loading, idemRef.get()]);
+        const [loaded, prior, full] = await Promise.all([loading, idemRef.get(), taking]);
         actor = loaded;
         ctx = { actor, input, requestId };
         if (!prior.exists) {
+          if (full) throw errors.rateLimited();
           log.phase = 'prepare';
           ctx.prepared = await options.prepare(ctx);
           // The prepare step reaches other services before the transaction: it too must have checked who is asking.
@@ -303,7 +347,7 @@ export function command<S extends z.ZodObject, R, P = unknown>(
         outcome = await db
           .runTransaction(async (tx) => {
             // Runs again on every attempt of the transaction, so a retry re-reads the membership like any other read.
-            const [[prior, membership], loaded] = await Promise.all([tx.getAll(idemRef, ...(memRef ? [memRef] : [])), loading]);
+            const [[prior, membership], loaded, full] = await Promise.all([tx.getAll(idemRef, ...(memRef ? [memRef] : [])), loading, taking]);
             actor = loaded;
             ctx ??= { actor, input, requestId };
             if (prior.exists) {
@@ -312,8 +356,10 @@ export function command<S extends z.ZodObject, R, P = unknown>(
               if (stored && stored !== hash) {
                 throw new AppError('invalid-argument', 'REQUEST_ID_REUSED', 'This request was already sent with different details. Close this window and start again.');
               }
+              // Answered even when the limit is used up: the change was made when it still had room.
               return { result: prior.get('result') as R, replayed: true, afterPending: prior.get('afterPending') === true };
             }
+            if (full) throw errors.rateLimited();
             if (orgId && membership) actor.prime(tx, orgId, membership);
             // Every attempt decides afresh: a decision from the prepare step or an earlier attempt does not count.
             actor.resetDecisions();
@@ -352,8 +398,8 @@ export function command<S extends z.ZodObject, R, P = unknown>(
       logger.info(`${name} ok`, { ...log, replayed, ms: Date.now() - started });
       return result;
     } catch (e) {
-      fail(e instanceof ActorLoadFailure ? e.cause : e, log);
+      fail(e instanceof EarlyStepFailure ? e.cause : e, log);
     }
   });
-  return describeAction(fn, { name, kind: 'command', input: schema, ...(options.open !== undefined ? { open: options.open } : {}) });
+  return describeAction(fn, { name, kind: 'command', input: schema }, options);
 }

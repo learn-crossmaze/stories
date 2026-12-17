@@ -10,7 +10,8 @@ import { sampleInputs } from './sampleInput.js';
 
 /**
  * Every action refuses a signed-in person who holds no role and no membership: none answers them, and no document or
- * stored file changes while they try. Only the actions declared open (core/callable.ts `Access.open`) are skipped, and
+ * stored file changes while they try, but for the count of their own tries at the actions with an hourly limit (which
+ * counts refused tries too, core/limits.ts). Only the actions declared open (core/callable.ts `Access.open`) are skipped, and
  * the list of those is pinned here, so making one more open is a decision someone reads. A new action that forgets
  * its permission check fails here. In production the pipeline refuses a handler that decided nothing: a command
  * before anything commits, a query only by withholding its answer (what it already wrote or asked of another service
@@ -137,6 +138,9 @@ async function everything(): Promise<Map<string, string>> {
   return out;
 }
 
+/** The action whose hourly limit counts `uid`'s tries in this document (`rateLimits/{action}:uid:{uid}@{hour}`), if it is one. */
+const triesCounted = (path: string, uid: string) => new RegExp(`^rateLimits/([A-Za-z]+-[A-Za-z]+):uid:${uid}@`).exec(path)?.[1];
+
 /** What changed between two `everything()` listings: paths added, removed or rewritten. */
 function changes(before: Map<string, string>, after: Map<string, string>): string[] {
   const paths = new Set([...before.keys(), ...after.keys()]);
@@ -202,6 +206,12 @@ describe('every action checks who is asking', () => {
   });
 
   it('nothing changed while they tried: no document written, changed or deleted, no file stored or removed', () => {
-    expect(changed).toEqual([]);
+    // Bar one thing: a try at an action with an hourly limit counts, refused or not (core/limits.ts). That count, kept
+    // under their own uid, is all such a refused try writes, and every limited action they tried kept one.
+    const counts = changed.filter((p) => triesCounted(p, nobody.uid));
+    expect(changed.filter((p) => !counts.includes(p))).toEqual([]);
+    const limited = Object.entries(API_ROUTES).filter(([, fn]) => actionInfo(fn)!.limit && !actionInfo(fn)!.open).map(([action]) => action);
+    expect(limited.length).toBeGreaterThan(5);
+    expect([...new Set(counts.map((p) => triesCounted(p, nobody.uid)))].sort()).toEqual(limited.sort());
   });
 });

@@ -533,6 +533,12 @@ describe('default deny', () => {
   it('unlisted collections are closed, even to super admins from the client', async () => {
     const root = as('root', claims({}, true));
     await assertFails(getDocs(collection(root, 'idempotency')));
+    // The hourly limits' counters (functions/src/core/limits.ts): only the functions read and count them.
+    const nobody = as('nobody', claims());
+    await assertFails(getDocs(collection(nobody, 'rateLimits')));
+    await assertFails(getDoc(doc(nobody, 'rateLimits/me-join:uid:nobody@2026-12-17T09')));
+    await assertFails(setDoc(doc(nobody, 'rateLimits/me-join:uid:nobody@2026-12-17T09'), { count: 0 }));
+    await assertFails(deleteDoc(doc(root, 'rateLimits/me-join:uid:nobody@2026-12-17T09')));
     await assertFails(getDoc(doc(root, 'platform/state')));
     await assertFails(getDocs(collection(root, `orgs/${CORP}/branchCodes`)));
   });

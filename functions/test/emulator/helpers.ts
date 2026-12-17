@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { CallableFunction, CallableRequest } from 'firebase-functions/v2/https';
 
 import { auth, db } from '../../src/core/firebase.js';
+import { counterRef } from '../../src/core/limits.js';
 
 const PROJECT = 'demo-stories';
 
@@ -59,3 +60,22 @@ export async function failure(p: Promise<unknown>): Promise<string> {
 
 export const address = { line1: '12 MG Road', city: 'Bengaluru', state: 'Karnataka', postalCode: '560001' };
 export const contact = { phone: '+91 80 1234 5678' };
+
+/**
+ * Uses up an hourly limit (core/limits.ts), as `max` tries would, for this clock hour and the next: a test that
+ * crosses the turn of the hour still meets a full counter.
+ */
+export async function useUp(key: string, max: number) {
+  await Promise.all([Date.now(), Date.now() + 3_600_000].map((at) => counterRef(key, at).set({ count: max })));
+}
+
+/** How many tries `key` has counted this clock hour. */
+export async function tries(key: string): Promise<number> {
+  return ((await counterRef(key).get()).get('count') as number | undefined) ?? 0;
+}
+
+/** Waits out the last seconds of a clock hour, so the tries a test counts all land in one hour's counter. */
+export async function awayFromTheHour(seconds = 20) {
+  const left = 3_600_000 - (Date.now() % 3_600_000);
+  if (left < seconds * 1000) await new Promise((resolve) => setTimeout(resolve, left + 100));
+}

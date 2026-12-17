@@ -35,15 +35,17 @@ Editor role on Organization → Roles & access.
 ## Forms and calls
 
 - The website's forms post to `/api/submit` (served by `sitePublic`): saved first (`siteSubmissions`), then the
-  alerts go out. A hidden field catches robots; each visitor may send 8 an hour. CVs (PDF or Word, 2 MB) are kept in
+  alerts go out. A hidden field catches robots; each visitor may send 8 an hour, and the website takes 60 an hour in
+  all (docs/SITE.md, Forms and taps). CVs (PDF or Word, 2 MB) are kept in
   Cloud Storage (`submissions/<id>/`), never public: the console downloads them through `site-resume`.
 - The console reads enquiries through `site-submissions`: with `open: true` (the list's "To follow up") only those
   not handled yet, the same query the menu's count uses; otherwise the newest 500, handled or not. An enquiry's own
   page (where a notification lands) reads that one enquiry with `site-submission` (`id`); another branch's enquiry
   reads as not found. `site-markHandled` (`id`, `handled`, `note?`) changes the note only when one is sent, so the
   list's button never wipes a note written on the enquiry's page.
-- Taps on call and WhatsApp buttons post to `/api/tap` (`siteCalls`, kept 400 days). Nothing that identifies the
-  visitor is stored: the visit code is random and forgotten when the tab closes.
+- Taps on call and WhatsApp buttons post to `/api/tap` (`siteCalls`, kept 400 days): 60 an hour from one visitor and
+  1,500 an hour in all are kept, the rest quietly dropped. Nothing that identifies the visitor is stored: the visit
+  code is random and forgotten when the tab closes.
 
 ## Save, preview, publish
 

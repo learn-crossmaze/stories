@@ -1,0 +1,69 @@
+import type { Transaction } from 'firebase-admin/firestore';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import { command, query } from '../../src/core/callable.js';
+import { counterRef, readLimits, routeLimits } from '../../src/core/limits.js';
+
+const AT = Date.parse('2026-12-17T09:59:59.999Z');
+
+/** A transaction stand-in that serves counts from `stored` and keeps what is written. */
+function fakeTx(stored: Record<string, number>) {
+  const written: Record<string, unknown> = {};
+  const tx = {
+    getAll: async (...refs: { path: string }[]) => refs.map((r) => ({ get: (field: string) => (field === 'count' ? stored[r.path] : undefined) })),
+    set: (ref: { path: string }, data: unknown) => {
+      written[ref.path] = data;
+    },
+  } as unknown as Transaction;
+  return { tx, written };
+}
+
+describe('hourly limits (core/limits.ts)', () => {
+  it('keeps one counter per key and clock hour (UTC)', () => {
+    expect(counterRef('me-join:uid:abc', AT).path).toBe('rateLimits/me-join:uid:abc@2026-12-17T09');
+    expect(counterRef('me-join:uid:abc', AT + 1).path).toBe('rateLimits/me-join:uid:abc@2026-12-17T10');
+    // A key that can't be a document id as it is (a slash would make a path) is hashed.
+    expect(counterRef('site/../x', AT).path).toMatch(/^rateLimits\/[0-9a-f]{64}@2026-12-17T09$/);
+  });
+
+  it('counts per caller, and per organization when asked', () => {
+    expect(routeLimits('me-pay', { perUser: 20 }, 'u1', 'o1')).toEqual([{ key: 'me-pay:uid:u1', max: 20 }]);
+    expect(routeLimits('me-join', { perUser: 10, perOrg: 300 }, 'u1', 'o1')).toEqual([
+      { key: 'me-join:uid:u1', max: 10 },
+      { key: 'me-join:org:o1', max: 300 },
+    ]);
+    expect(() => routeLimits('me-join', { perUser: 10, perOrg: 300 }, 'u1', undefined)).toThrow('orgId');
+  });
+
+  it('counts a try in every counter while each has room, and names the one it fills', async () => {
+    const limits = [{ key: 'a', max: 3 }, { key: 'b', max: 10 }];
+    const { tx, written } = fakeTx({ 'rateLimits/a@2026-12-17T09': 2 });
+    const tally = await readLimits(tx, limits, AT);
+    expect(tally.full).toBeNull();
+    expect(tally.count()).toEqual([limits[0]]);
+    expect(written).toEqual({
+      'rateLimits/a@2026-12-17T09': { count: 3, expireAt: expect.anything() },
+      'rateLimits/b@2026-12-17T09': { count: 1, expireAt: expect.anything() },
+    });
+    // Kept until an hour after its own hour ends.
+    expect((written['rateLimits/b@2026-12-17T09'] as { expireAt: { toMillis(): number } }).expireAt.toMillis()).toBe(Date.parse('2026-12-17T11:00:00Z'));
+  });
+
+  it('refuses once any counter is full, and then counts nothing', async () => {
+    const limits = [{ key: 'a', max: 3 }, { key: 'b', max: 10 }];
+    const { tx, written } = fakeTx({ 'rateLimits/a@2026-12-17T09': 1, 'rateLimits/b@2026-12-17T09': 10 });
+    const tally = await readLimits(tx, limits, AT);
+    expect(tally.full).toBe(limits[1]);
+    expect(() => tally.count()).toThrow('used up');
+    expect(written).toEqual({});
+  });
+
+  it('refuses a limit that could never be counted, when the action is defined', () => {
+    const noOrg = z.strictObject({ memberId: z.string() });
+    expect(() => command('test-noOrg', noOrg, async () => null, null, { limit: { perUser: 5, perOrg: 50 } })).toThrow('orgId');
+    expect(() => query('test-zero', noOrg, async () => null, { limit: { perUser: 0 } })).toThrow('above 0');
+    expect(() => query('test-half', noOrg, async () => null, { limit: { perUser: 2.5 } })).toThrow('above 0');
+    expect(() => command('test-org', z.strictObject({ orgId: z.string() }), async () => null, null, { limit: { perUser: 5, perOrg: 50 } })).not.toThrow();
+  });
+});

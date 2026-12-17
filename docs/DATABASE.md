@@ -154,6 +154,7 @@ Global catalogue: Book ─N:M─ Author, Book ─N:1─ Publisher, Book ─N:M�
 | `notifications/{id}` | built as `users/{uid}/notifications/{id}` (docs/HRMS.md §11): orgId, kind, title, body, link, read, at, TTL `expireAt` (+90 days) | owner may only set `read` to true; push/email channels not built |
 | `auditLogs/{id}` | actorUid, actorRoles, action, entityType, entityId, branchId, memberId (member-related entries), before, after, reason, requestId, ip/device (where relevant), at | function-only write; no client update/delete |
 | `idempotency/{fn:requestId}` | result, createdAt, TTL `expireAt` (+30 days) | Firestore TTL policy |
+| `rateLimits/{key}@{YYYY-MM-DDTHH}` | count (tries in that clock hour, UTC), TTL `expireAt` (an hour after the hour ends) | hourly limits (`core/limits.ts`; docs/API.md, Limits); keys such as `me-join:uid:{uid}`, `me-join:org:{orgId}`, `site-tap:all`; clients denied |
 | `config/{key}` | versioned business settings | audited |
 
 ## 4. Index plan (initial — only for known queries)

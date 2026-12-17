@@ -10,7 +10,7 @@ import { handleSitePublic } from '../../src/site/public.js';
 import { todayInIndia } from '../../src/site/content.js';
 import { readLiveSite } from '../../src/site/live.js';
 import { fill, resolvePage, sitemapXml } from '../../src/site/pages.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, awayFromTheHour, call, contact, createUser, failure, resetEmulators, tries, type TestUser, useUp } from './helpers.js';
 
 let sa: TestUser, editor: TestUser, bm: TestUser, lib: TestUser, otherBm: TestUser;
 let org: string, central: string, north: string;
@@ -211,11 +211,27 @@ describe('website: enquiries, calls, jobs, testimonials, sections', () => {
   });
 
   it('turns enquiries away once the whole website reached its hourly cap, whatever address the caller claims', async () => {
-    await db.doc('siteRate/submit-all').set({ start: Date.now(), count: 60 });
+    await useUp(inbox.SITE_KEYS.submitAll, inbox.SITE_LIMITS.submitAll);
     const { r, res } = reply();
     await handleSitePublic(post('/api/submit', { form: 'CONTACT', name: 'Asha Rao', phone: '+91 72599 21508' }, '203.0.113.99'), res as never);
-    expect(r.code).toBe(429);
+    expect(r).toMatchObject({ code: 429, body: { ok: false, error: 'We are receiving a lot of messages right now. Please call us instead.' } });
     expect((await db.collection('siteSubmissions').get()).size).toBe(0);
+    expect(await tries(inbox.SITE_KEYS.submitAll)).toBe(inbox.SITE_LIMITS.submitAll);
+  });
+
+  it('takes 8 enquiries an hour from one address, and counts a refused one nowhere', async () => {
+    await awayFromTheHour();
+    const send = async (ip: string) => {
+      const { r, res } = reply();
+      await handleSitePublic(post('/api/submit', { form: 'CONTACT', name: 'Asha Rao', phone: '+91 72599 21508' }, ip), res as never);
+      return r;
+    };
+    for (let n = 0; n < inbox.SITE_LIMITS.submitPerVisitor; n++) expect((await send('203.0.113.5')).code).toBe(200);
+    expect(await send('203.0.113.5')).toMatchObject({ code: 429, body: { error: 'Too many messages from here. Please call us instead.' } });
+    // Someone else is still heard; the refused enquiry was not kept, nor counted against the whole website.
+    expect((await send('198.51.100.20')).code).toBe(200);
+    expect((await db.collection('siteSubmissions').get()).size).toBe(inbox.SITE_LIMITS.submitPerVisitor + 1);
+    expect(await tries(inbox.SITE_KEYS.submitAll)).toBe(inbox.SITE_LIMITS.submitPerVisitor + 1);
   });
 
   it('keeps job applications with their CV private, and lists the jobs on Careers', async () => {
@@ -250,6 +266,34 @@ describe('website: enquiries, calls, jobs, testimonials, sections', () => {
     expect(items[0].number).toBe('917259921508');
     expect(JSON.stringify(items)).not.toContain('203.0.113.7');
     expect(await failure(call(inbox.calls, bm, { days: 7 }, null))).toBe('FORBIDDEN');
+  });
+
+  it('stops keeping taps once the whole website reached its hourly cap, whatever address the caller claims', async () => {
+    await awayFromTheHour();
+    const tapFrom = async (ip: string) => {
+      const { r, res } = reply();
+      await handleSitePublic(post('/api/tap', { channel: 'phone', number: '+91 72599 21508', page: '/contact' }, ip), res as never);
+      expect(r.code).toBe(204);
+    };
+    await tapFrom('203.0.113.8');
+    expect((await db.collection('siteCalls').get()).size).toBe(1);
+    expect(await tries(inbox.SITE_KEYS.tapAll)).toBe(1);
+    await useUp(inbox.SITE_KEYS.tapAll, inbox.SITE_LIMITS.tapAll);
+    // A new address each time, as a flood would claim: none is kept, and nothing is counted past the cap.
+    for (const ip of ['198.51.100.1', '198.51.100.2', '198.51.100.3']) await tapFrom(ip);
+    expect((await db.collection('siteCalls').get()).size).toBe(1);
+    expect(await tries(inbox.SITE_KEYS.tapAll)).toBe(inbox.SITE_LIMITS.tapAll);
+  });
+
+  it('keeps 60 taps an hour from one address', async () => {
+    await awayFromTheHour();
+    const tapFrom = async (ip: string) => {
+      const { res } = reply();
+      await handleSitePublic(post('/api/tap', { channel: 'whatsapp', number: '917259921508' }, ip), res as never);
+    };
+    for (let n = 0; n <= inbox.SITE_LIMITS.tapPerVisitor; n++) await tapFrom('203.0.113.9');
+    await tapFrom('203.0.113.10');
+    expect((await db.collection('siteCalls').get()).size).toBe(inbox.SITE_LIMITS.tapPerVisitor + 1);
   });
 
   it('publishes testimonials, page sections and contact details to the website', async () => {

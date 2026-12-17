@@ -14,7 +14,8 @@ export class ApiError extends Error {
   }
 }
 
-const passThrough = new Set(['invalid-argument', 'failed-precondition', 'permission-denied', 'not-found', 'unauthenticated', 'aborted']);
+/** Codes whose server message is written for users (`resource-exhausted`: an hourly limit, "Too many tries…"). */
+const passThrough = new Set(['invalid-argument', 'failed-precondition', 'permission-denied', 'not-found', 'unauthenticated', 'aborted', 'resource-exhausted']);
 
 /** Maps a Functions error to an ApiError. Server messages for domain errors are written for users. */
 export function toApiError(e: unknown): ApiError {

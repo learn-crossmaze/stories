@@ -52,6 +52,21 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
 - **Branches** show the phone as read aloud (+91 72599 21508), *Call*, *WhatsApp* (Indian mobile numbers),
   *Directions* and email. A single branch sits beside a Google map (no key needed). Contact lists the same for
   every branch.
+- **Forms and taps:** enquiry forms post to `/api/submit` and taps on *Call* / *WhatsApp* buttons to `/api/tap`, both
+  served by `sitePublic` (`functions/src/site/inbox.ts`; what the console does with them: WEBSITE_ADMIN.md). Each
+  has hourly limits (`SITE_LIMITS`, on the shared counters of `functions/src/core/limits.ts`), per visitor and for
+  the whole website:
+
+  | | Per visitor per hour | Whole website per hour | Over the limit |
+  |---|---|---|---|
+  | `/api/submit` | 8 | 60 | `429` with a plain message asking them to call instead; nothing is kept |
+  | `/api/tap` | 60 | 1,500 | still `204` (the page doesn't wait for it); the tap is not kept |
+
+  A visitor is their address as the first `X-Forwarded-For` entry, hashed with the day (nothing that identifies them
+  is kept). Anyone can claim any address there, so only the whole-website caps bound a flood; they sit far above real
+  traffic. A tap is counted and saved in one transaction, so it is kept exactly when it was counted; a tap that can't
+  be saved (many at once) is dropped with a warning, never answered with an error. A log line
+  (`hourly limit reached: site-tap:all`, warning) marks the moment a cap fills.
 - **Menu (phones):** a solid panel over a dimmed page; Escape, a tap outside or choosing a page closes it.
 - **Settings** (`apps/site/.env`): `VITE_APP_URL` (where *Become a member* and *Sign in* go) and
   `VITE_CONTACT_EMAIL` (shown on Contact and Franchise; empty hides it and points people to the branches).

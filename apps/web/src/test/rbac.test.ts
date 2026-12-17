@@ -150,6 +150,11 @@ describe('toApiError', () => {
     });
     expect(toApiError(e)).toMatchObject({ message: 'Branch code NTH is already used.', reason: 'BRANCH_CODE_TAKEN' });
     expect(toApiError(new FirebaseError('functions/internal', 'stack trace here')).message).toMatch(/Something went wrong/);
+    // An hourly limit used up says so, in the server's words.
+    const limited = Object.assign(new FirebaseError('functions/resource-exhausted', 'Too many tries. Please wait a while and try again. [429]'), {
+      details: { reason: 'RATE_LIMITED' },
+    });
+    expect(toApiError(limited)).toMatchObject({ message: 'Too many tries. Please wait a while and try again.', reason: 'RATE_LIMITED' });
   });
 
   it('explains a 404 from an outdated backend instead of showing "not found"', async () => {

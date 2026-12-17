@@ -8,6 +8,7 @@ import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { cancelReservation, placeReservation } from '../circulation/reservations.js';
+import { MAX_CHILDREN_PER_MEMBER, ME_LIMITS } from './limits.js';
 import { ADULT_AGE, ageOn, type Member } from './model.js';
 import { createMember, profile } from './members.js';
 import { requestOnlinePayment, settleOpenRequests } from '../billing/online.js';
@@ -181,7 +182,7 @@ export const overview = query('me-overview', z.strictObject({}), async ({ actor 
   );
   result.sort((a, b) => Number(b.self) - Number(a.self) || String((a.member as { fullName: string }).fullName).localeCompare(String((b.member as { fullName: string }).fullName)));
   return { linked, emailVerified: actor.emailVerified, email: actor.email, memberships: result };
-}, { open: "Scoped to the caller: only the memberships linked to their own account (or their verified email) and their wards'." });
+}, { open: "Scoped to the caller: only the memberships linked to their own account (or their verified email) and their wards'.", limit: ME_LIMITS.overview });
 
 /**
  * Libraries a signed-in person can join: every active branch of every active
@@ -202,7 +203,7 @@ export const joinOptions = query('me-joinOptions', z.strictObject({}), async () 
     }),
   );
   return { organizations: result.filter((o) => o.branches.length).sort((x, y) => x.orgName.localeCompare(y.orgName)) };
-}, { open: 'Any signed-in user: the names and cities of the libraries open to self sign-up, nothing private.' });
+}, { open: 'Any signed-in user: the names and cities of the libraries open to self sign-up, nothing private.', limit: ME_LIMITS.joinOptions });
 
 /**
  * Self sign-up: an adult with a verified sign-in email becomes a member of a
@@ -238,10 +239,13 @@ export const join = command(
     );
   },
   null,
-  { open: "Self sign-up: makes the caller's own membership, linked to their verified email; refuses anyone already registered." },
+  { open: "Self sign-up: makes the caller's own membership, linked to their verified email; refuses anyone already registered.", limit: ME_LIMITS.join },
 );
 
-/** A member adds their child (under 18) as a member of the same branch, with themselves as guardian. */
+/**
+ * A member adds their child (under 18) as a member of the same branch, with themselves as guardian: up to
+ * MAX_CHILDREN_PER_MEMBER children in all (closed memberships not counted); staff can register more at the branch.
+ */
 export const addChild = command(
   'me-addChild',
   z.strictObject({ orgId: id, guardianMemberId: id, fullName: profile.fullName, dob: profile.dob, relationship: z.string().trim().min(2).max(30) }),
@@ -251,6 +255,11 @@ export const addChild = command(
     actor.recordDecision();
     if (guardian.get('status') !== 'ACTIVE') throw errors.conflict('MEMBER_INACTIVE', 'Your membership is not active.');
     if (ageOn(input.dob, new Date()) >= ADULT_AGE) throw errors.invalid('Adults sign up for their own membership with their own email.');
+    // Every child this member is guardian of, however they were added (a family has a few).
+    const children = await tx.get(db.collection(`orgs/${input.orgId}/members`).where('guardian.memberId', '==', guardian.id).select('status'));
+    if (children.docs.filter((c) => c.get('status') !== 'CLOSED').length >= MAX_CHILDREN_PER_MEMBER) {
+      throw errors.conflict('TOO_MANY_CHILDREN', `You can add up to ${MAX_CHILDREN_PER_MEMBER} children here. To add more, please ask at your branch.`);
+    }
     return createMember(
       tx,
       {
@@ -267,21 +276,34 @@ export const addChild = command(
       { actorUid: actor.uid, actorEmail: actor.email, requestId, accountHolderUid: null, source: 'SELF' },
     );
   },
+  null,
+  { limit: ME_LIMITS.addChild },
 );
 
 /** A member (or their guardian) chooses a plan: a subscription waiting for payment is created. */
-export const subscribe = command('me-subscribe', createSchema, (ctx, tx) =>
-  startSubscription(ctx, tx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId, tx)),
+export const subscribe = command(
+  'me-subscribe',
+  createSchema,
+  (ctx, tx) => startSubscription(ctx, tx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId, tx)),
+  null,
+  { limit: ME_LIMITS.subscribe },
 );
 
 /** What upgrading now would cost, with the credit for the days left on the current plan. */
-export const upgradeQuoteForMember = query('me-upgradeQuote', quoteSchema, (ctx) =>
-  upgradeQuote(ctx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId)),
+export const upgradeQuoteForMember = query(
+  'me-upgradeQuote',
+  quoteSchema,
+  (ctx) => upgradeQuote(ctx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId)),
+  { limit: ME_LIMITS.upgradeQuote },
 );
 
 /** A member (or their guardian) upgrades mid-term: a pro-rated upgrade waiting for payment is created. */
-export const upgrade = command('me-upgrade', upgradeSchema, (ctx, tx) =>
-  startUpgrade(ctx, tx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId, tx)),
+export const upgrade = command(
+  'me-upgrade',
+  upgradeSchema,
+  (ctx, tx) => startUpgrade(ctx, tx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId, tx)),
+  null,
+  { limit: ME_LIMITS.upgrade },
 );
 
 /** Drops the member's own unpaid subscription (to choose a different plan). */
@@ -293,6 +315,7 @@ export const cancelPending = command(
       requireOwnerOf(ctx.actor, ctx.input.orgId, sub.get('memberId'), tx),
     ),
   afterCancel,
+  { limit: ME_LIMITS.cancelPending },
 );
 
 /**
@@ -300,8 +323,11 @@ export const cancelPending = command(
  * branch must have online payments on). The app opens the returned URL; the
  * webhook, or me-checkPayment on return, activates the subscription.
  */
-export const pay = query('me-pay', z.strictObject({ orgId: id, subscriptionId: id, requestId: requestIdSchema }), (ctx) =>
-  requestOnlinePayment({ ...ctx, input: { ...ctx.input, channel: 'LINK' } }, (sub) => requireOwnerOf(ctx.actor, ctx.input.orgId, sub.get('memberId')), false),
+export const pay = query(
+  'me-pay',
+  z.strictObject({ orgId: id, subscriptionId: id, requestId: requestIdSchema }),
+  (ctx) => requestOnlinePayment({ ...ctx, input: { ...ctx.input, channel: 'LINK' } }, (sub) => requireOwnerOf(ctx.actor, ctx.input.orgId, sub.get('memberId')), false),
+  { limit: ME_LIMITS.pay },
 );
 
 /** After returning from the payment page: asks Razorpay and activates the subscription if paid. */
@@ -313,14 +339,23 @@ export const checkPayment = query('me-checkPayment', z.strictObject({ orgId: id,
   if (sub.get('status') === 'ACTIVE') return { paid: true };
   if (sub.get('status') !== 'PENDING_PAYMENT') return { paid: false };
   return { paid: await settleOpenRequests(input.orgId, input.subscriptionId) };
-});
+}, { limit: ME_LIMITS.checkPayment });
 
 /** Reserves a title for the member at a branch of their library. */
-export const reserve = command('me-reserve', z.strictObject({ orgId: id, memberId: id, bookId: id, branchId: id }), (ctx, tx) =>
-  placeReservation(ctx, tx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId, tx)),
+export const reserve = command(
+  'me-reserve',
+  z.strictObject({ orgId: id, memberId: id, bookId: id, branchId: id }),
+  (ctx, tx) => placeReservation(ctx, tx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId, tx)),
+  null,
+  { limit: ME_LIMITS.reserve },
 );
 
 /** Cancels the member's own reservation (a held copy goes to the next person waiting). */
-export const cancelReservationByMember = command('me-cancelReservation', z.strictObject({ orgId: id, reservationId: id }), (ctx, tx) =>
-  cancelReservation({ ...ctx, input: { ...ctx.input, reason: MEMBER_REASON } }, tx, (res) => requireOwnerOf(ctx.actor, ctx.input.orgId, res.get('memberId'), tx)),
+export const cancelReservationByMember = command(
+  'me-cancelReservation',
+  z.strictObject({ orgId: id, reservationId: id }),
+  (ctx, tx) =>
+    cancelReservation({ ...ctx, input: { ...ctx.input, reason: MEMBER_REASON } }, tx, (res) => requireOwnerOf(ctx.actor, ctx.input.orgId, res.get('memberId'), tx)),
+  null,
+  { limit: ME_LIMITS.cancelReservation },
 );

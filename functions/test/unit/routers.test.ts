@@ -75,6 +75,28 @@ describe('routers', () => {
     expect(open.sort()).toEqual(['copies-availability', 'copies-availabilityMany', 'me-join', 'me-joinOptions', 'me-overview', 'platform-bootstrapSuperAdmin', 'users-ensureProfile']);
   });
 
+  it('every member self-service action has an hourly limit per caller, as docs/API.md lists them', () => {
+    const limits = Object.fromEntries(Object.entries(API_ROUTES).filter(([, fn]) => actionInfo(fn)?.limit).map(([action, fn]) => [action, actionInfo(fn)!.limit]));
+    expect(limits).toEqual({
+      'me-overview': { perUser: 240 },
+      'me-joinOptions': { perUser: 60 },
+      'me-join': { perUser: 10, perOrg: 300 },
+      'me-addChild': { perUser: 10 },
+      'me-subscribe': { perUser: 30 },
+      'me-upgradeQuote': { perUser: 30 },
+      'me-upgrade': { perUser: 30 },
+      'me-cancelPending': { perUser: 30 },
+      'me-pay': { perUser: 20 },
+      'me-checkPayment': { perUser: 60 },
+      'me-reserve': { perUser: 30 },
+      'me-cancelReservation': { perUser: 30 },
+      'me-requestDelivery': { perUser: 20 },
+      'me-cancelDelivery': { perUser: 20 },
+    });
+    const selfService = Object.keys(API_ROUTES).filter((action) => action.startsWith('me-'));
+    expect(Object.keys(limits).sort()).toEqual(selfService.sort());
+  });
+
   it('`ping` is the router\'s own and no action of that name exists', () => {
     for (const routes of [API_ROUTES, ...Object.values(ROUTES)]) expect(Object.hasOwn(routes, 'ping')).toBe(false);
   });

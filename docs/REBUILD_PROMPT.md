@@ -67,6 +67,9 @@ changes money, stock or membership state runs in **Cloud Functions inside Firest
   side effect post-commit (idempotent; retried with the same requestId until it succeeds). An optional `prepare`
   step does network work before the transaction (`discard` undoes it if the transaction doesn't commit). The web
   `command()` retries transient failures with the same requestId. App Check enforcement behind `ENFORCE_APP_CHECK`.
+  An optional `limit: { perUser, perOrg? }` counts every try (refused ones too) per clock hour in its own transaction
+  before the handler (`rateLimits/{key}@{hour}`, TTL), refusing with `resource-exhausted`/`RATE_LIMITED` once used
+  up; every `me-*` action has one (docs/API.md, Limits).
 - **Router:** every action is served by one deployed callable, `api` (512 MiB), called as
   `{ action: 'books-create', ...data }`, so any call keeps the whole backend awake (separate functions each go
   cold on their own). `routes.ts` joins the domains' action tables and refuses a duplicate name. The router also
@@ -264,8 +267,8 @@ account holder), never staff permissions, and reuse the staff cores via an `auth
 (`startSubscription`, `cancelPendingSubscription`, `requestOnlinePayment`, `placeReservation`, `cancelReservation`).
 
 - **Self sign-up:** a verified account without a membership sees **Become a member**: pick library and branch,
-  name, date of birth, mobile (`me-join`, adults only, one per org); **Add a child** (`me-addChild`) from
-  Membership. Then choose a plan and billing option and pay online or at the branch.
+  name, date of birth, mobile (`me-join`, adults only, one per org; 10 tries per account and 300 per library an
+  hour); **Add a child** (`me-addChild`, up to 8 per membership) from Membership. Then choose a plan and billing option and pay online or at the branch.
 - **Home:** plan, renewal date, books with them of the limit, deposit; prompts for an unpaid plan, a hold ready to
   collect (with deadline) or a plan ending within 15 days; borrowed books; link to the ID card. Switcher between
   own and children's memberships.
