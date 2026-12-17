@@ -86,6 +86,14 @@ body { background: var(--m-flow); background-color: var(--surface); }
 .m-btn-text { border-color: transparent; background: none; }
 .m-btn-text:hover { text-decoration: underline; }
 @media (max-width: 899px) { .m-site-links { display: none; } }
+/* Install app (shared/InstallApp.tsx): on an iPhone its steps open under the button; on small phones only its icon
+   shows (the name stays for screen readers). */
+.m-header-actions .install-app { position: relative; }
+.m-header-actions .install-steps { position: absolute; right: 0; top: calc(100% + 8px); z-index: 25; width: min(18rem, calc(100vw - 32px)); margin: 0; padding: 12px 14px 12px 32px; border: 1px solid var(--outline); border-radius: 18px; background: var(--surface-raised); box-shadow: var(--m-shadow); text-align: left; }
+@media (max-width: 479px) {
+  .m-install { padding-inline: 10px; }
+  .m-install .install-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 
 .m-tabs { border-top: 1px solid var(--outline); }
 .m-tabs-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-block: 8px; }

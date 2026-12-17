@@ -2,6 +2,8 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 
+import { buildStamp, staffBuildFiles } from './buildStamp.ts';
+
 const required = ['VITE_FIREBASE_PROJECT_ID', 'VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_APP_ID'];
 
 export default defineConfig(({ command, mode }) => {
@@ -17,8 +19,11 @@ export default defineConfig(({ command, mode }) => {
       );
     }
   }
+  // One stamp for the whole build: the app's copy and /version.json must match.
+  const stamp = buildStamp();
   return {
-    plugins: [react()],
+    plugins: [react(), staffBuildFiles(stamp)],
+    define: { __STORIES_BUILD__: JSON.stringify(stamp) },
     server: { port: 8081 },
     build: {
       // Source maps for reading error reports' stack traces, without the browser loading them

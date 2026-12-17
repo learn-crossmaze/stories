@@ -138,6 +138,26 @@ Create these log-based alerts once (Cloud Logging → Logs Explorer → *Create 
 
 Also set a **budget alert** (Billing → Budgets) if not done yet.
 
+## The staff app: installable, offline page, new versions
+
+- **Installable:** `apps/web/public/manifest.webmanifest` and a small service worker (`apps/web/src/sw.js`, served as
+  `/sw.js`, production builds only). Pages always come from the network (so a release shows at once and old code is
+  never served); without a connection the worker shows `public/offline.html`, which tries again by itself. Only the
+  offline page and the build's hashed files (`/assets/…`) are cached, in caches named after the build, which the
+  next release clears. Firebase, `/__/` and `/version.json` are never touched. *Install app* is in the account menu
+  where the browser offers it (Chrome, Edge, Android); on an iPhone or iPad it shows Safari's steps (Share → Add to
+  Home Screen). The member area has the same button in its header (`docs/SITE.md`).
+- **Which build is running:** `apps/web/buildStamp.ts` records the commit (`STORIES_COMMIT` if set, else git, else
+  `GITHUB_SHA`, else none: "local build") and the build time. The app shows it in the account menu; Super Admins
+  see it in full on **Master control → Versions**, with every release from `apps/web/src/admin/changelog.ts`.
+- **A release while a tab is open:** each build writes `/version.json` (the same stamp). Open tabs read it every
+  ten minutes and when they come back into view, and show *A new version is ready* with Reload. Nothing reloads by
+  itself, except a page whose code is gone (`shared/staleChunks.ts`).
+- `firebase.json` serves `/sw.js`, `/version.json`, `/offline.html` and the manifest with `Cache-Control: no-cache`;
+  the policy below already allows the worker (`worker-src 'self'`) and the version file (`connect-src 'self'`).
+- **With each release people will notice,** add its lines to `apps/web/src/admin/changelog.ts` (plain words, who it
+  affects, under the day it goes out).
+
 ## Backups
 
 Enable Firestore **point-in-time recovery** (Firestore → Disaster recovery) before real member data is entered.

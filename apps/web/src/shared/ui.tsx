@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { t } from '../strings';
+import { watchPhoneCards } from './phoneCards';
 
 import {
   Banknote,
@@ -17,6 +18,7 @@ import {
   Clock,
   Compass,
   CreditCard,
+  Download,
   Folder,
   History,
   House,
@@ -42,6 +44,7 @@ import {
   SlidersHorizontal,
   SquareTerminal,
   Store,
+  Tag,
   TriangleAlert,
   Truck,
   Upload,
@@ -100,6 +103,8 @@ const icons = {
   menuHide: PanelLeftClose,
   menuShow: PanelLeftOpen,
   phone: Phone,
+  download: Download,
+  versions: Tag,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;
@@ -143,12 +148,17 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 }
 
 /**
- * A table that scrolls sideways on narrow screens. While it does, it can take
- * keyboard focus, so it can be scrolled with the arrow keys.
+ * A table in its card. In the staff console on a phone (below 640px) each row becomes a card of its own, every value
+ * named by its column heading (phoneCards.ts); `cards={false}` keeps a very wide grid a table instead. A table that
+ * scrolls sideways can take keyboard focus while it does, so it can be scrolled with the arrow keys.
  */
-export function TableWrap({ label, children }: { label?: string; children: ReactNode }) {
+export function TableWrap({ label, cards = true, children }: { label?: string; cards?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    return el && cards ? watchPhoneCards(el) : undefined;
+  }, [cards]);
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -160,7 +170,7 @@ export function TableWrap({ label, children }: { label?: string; children: React
     return () => observer.disconnect();
   }, []);
   return (
-    <div ref={ref} className="table-wrap" {...(scrolls && { tabIndex: 0, role: 'region', 'aria-label': label ?? t.scrollingTable })}>
+    <div ref={ref} className={cards ? 'table-wrap phone-cards' : 'table-wrap'} {...(scrolls && { tabIndex: 0, role: 'region', 'aria-label': label ?? t.scrollingTable })}>
       {children}
     </div>
   );

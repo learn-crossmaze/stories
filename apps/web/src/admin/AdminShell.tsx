@@ -8,7 +8,10 @@ import { myOwnRoleNames } from '../data/org';
 import { ROLES } from '../generated/rbac';
 import { paths } from '../paths';
 import { AskHost } from '../shared/Ask';
+import { versionOf } from '../shared/buildInfo';
+import { InstallApp } from '../shared/InstallApp';
 import { track } from '../shared/loadingBar';
+import { NewVersionBar } from '../shared/NewVersionBar';
 import { PageErrorBoundary } from '../shared/PageErrorBoundary';
 import { TopLoader } from '../shared/TopLoader';
 import { Icon, SkeletonRows } from '../shared/ui';
@@ -78,7 +81,7 @@ function WorkspaceBar() {
   );
 }
 
-/** Name, roles and personal actions (my profile, appearance, member view, sign out) behind one button. */
+/** Name, roles, personal actions (my profile, appearance, member view, install, sign out) and the version, behind one button. */
 function AccountMenu() {
   const { user, claims, repo } = useAuth();
   const { org } = useWorkspace();
@@ -95,6 +98,12 @@ function AccountMenu() {
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase())
     .join('');
+
+  /** Closes the menu and puts the focus back on its button (the browser's install question takes over). */
+  const close = () => {
+    setOpen(false);
+    button.current?.focus();
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -147,9 +156,18 @@ function AccountMenu() {
           <a href={memberAreaUrl()} onClick={() => setOpen(false)}>
             <Icon name="home" /> {t.memberView}
           </a>
+          <InstallApp onPrompted={close} />
           <button type="button" onClick={() => repo.signOut()}>
             <Icon name="logout" /> {t.signOut}
           </button>
+          {/* Which build this is; Super Admins go on to every release (Master control → Versions). */}
+          {claims.sa ? (
+            <Link to={paths.adminVersions} className="account-version" onClick={() => setOpen(false)}>
+              {t.versionLine(versionOf())}
+            </Link>
+          ) : (
+            <p className="account-version">{t.versionLine(versionOf())}</p>
+          )}
         </div>
       )}
     </div>
@@ -391,6 +409,8 @@ function Shell() {
               <AccountMenu />
             </div>
           </header>
+          {/* A release published while this page is open: offered, never forced (shared/newVersion.ts). */}
+          <NewVersionBar />
           <main className="admin-main" id={MAIN_ID} tabIndex={-1}>
             <OfflineBanner />
             <OnboardingReminder />

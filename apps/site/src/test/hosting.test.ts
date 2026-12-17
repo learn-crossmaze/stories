@@ -55,6 +55,20 @@ describe('website headers', () => {
     expect(headersFor('site', '/account/assets/member-abc.js')['Cache-Control']).toContain('immutable');
   });
 
+  it("serves the staff app's service worker, version file and offline page uncached, so a release shows at once", () => {
+    for (const path of ['/sw.js', '/version.json', '/offline.html', '/manifest.webmanifest', '/index.html', '/']) {
+      expect(headersFor('app', path)['Cache-Control']).toBe('no-cache');
+    }
+    expect(headersFor('app', '/assets/index-abc.js')['Cache-Control']).toContain('immutable');
+    // The policy lets the worker register and the page read the version file (both from the app's own address).
+    const staff = headersFor('app', '/sw.js')['Content-Security-Policy-Report-Only'];
+    expect(directive(staff, 'worker-src')).toContain("'self'");
+    expect(directive(staff, 'connect-src')).toContain("'self'");
+    expect(directive(staff, 'manifest-src')).toContain("'self'");
+    // The offline page carries no script, so the policy needs no hash for it.
+    expect(read('apps/web/public/offline.html')).not.toMatch(/<script/i);
+  });
+
   it('reports (without blocking yet) anything outside the policy, with every inline script allowed by its hash', () => {
     const page = headersFor('site', '/plans')['Content-Security-Policy-Report-Only'];
     const member = headersFor('site', '/account/membership')['Content-Security-Policy-Report-Only'];

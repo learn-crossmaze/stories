@@ -89,6 +89,8 @@ password or Google; Zoho sign-in is for staff only). The backend is unchanged: t
   service worker (`src/member/sw.js`, production builds only: app shell network-first, hashed files cache-first,
   never Firebase or `/api`). Profile shows the last ID card saved on the device when the account can't load
   (`src/member/offlineCard.ts`: card fields only, cleared on sign-out). On phones the account tabs are a bottom bar.
+  The header has *Install app* where the browser offers it (on an iPhone, Safari's steps: Share → Add to Home
+  Screen; `src/shared/InstallApp.tsx`).
 - **Reservations** are placed at the member's home branch only (business rule D11); Explore shows other branches'
   shelves for information and *Reservations: n of max* (waiting + held, against the plan's books at a time).
 - **Sign-in needs the website's address authorized:** Firebase → Authentication → Settings → Authorized domains →

@@ -468,6 +468,19 @@ export const t = {
   offlineBanner: "No connection. Scans and searches can't reach the library's records until it's back.",
   pickShowing: (shown: number, total: number) => `Showing ${shown} of ${total}. Type to narrow the list.`,
   staffRecordsFailed: "The employee records couldn't be read, so names don't link to them.",
+
+  // Installing the app from the browser (shared/InstallApp.tsx): Chrome, Edge and Android ask; iPhone and iPad Safari
+  // add it from the Share menu.
+  installApp: 'Install app',
+  installIosShare: 'In Safari, tap Share (the square with an arrow pointing up).',
+  installIosAdd: 'Choose Add to Home Screen, then Add.',
+
+  // Which build this is (shared/buildInfo.ts), and a newer one published while the page is open (shared/newVersion.ts).
+  versionLine: (version: string) => `Version ${version}`,
+  localBuild: 'local build',
+  newVersionReady: 'A new version is ready',
+  newVersionHint: 'Reload when it suits you. Save what you are doing first.',
+  newVersionLater: 'Not now',
 } as const;
 
 export const authErrorMessage: Record<AuthFailureCode, string> = {

@@ -1151,3 +1151,66 @@ main h1[tabindex='-1']:focus { outline: none; }
 .keep-signed-in .check { font-weight: 500; }
 .keep-signed-in-hint { margin: 0 0 0 28px; color: var(--on-surface-muted); font-size: 13.5px; }
 .session-ended { margin: 0; padding: 12px 14px; border-radius: var(--radius-md); background: var(--primary-container); color: var(--on-primary-container); font-size: 14px; }
+
+/* ---------- Tables as cards on phones (shared/phoneCards.ts, as in LITMUS) ----------
+   Below 640px each row of a console table is a card in the table's frame, each value named by its column; a wide
+   grid can stay a table (<TableWrap cards={false}>). The headings stay for screen readers (the labels are only for
+   the eye); a heading with a control in it (tick all) stays in view, as the only part of its row. */
+@media (max-width: 640px) {
+  .admin .phone-cards > .table, .admin .phone-cards > .table > :is(tbody, tfoot), .admin .phone-cards > .table > :is(tbody, tfoot) > tr,
+  .admin .phone-cards > .table > :is(tbody, tfoot) > tr > :is(td, th) { display: block; width: auto; }
+  .admin .phone-cards > .table > thead { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .admin .phone-cards > .table > thead:has(input, button, select) { position: static; display: block; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; }
+  .admin .phone-cards > .table > thead:has(input, button, select) > tr { display: flex; justify-content: flex-end; background: var(--l-tint); border-bottom: 1px solid var(--l-line); }
+  .admin .phone-cards > .table > thead > tr > th:has(input, button, select) { width: auto; padding: 10px 16px; border: 0; background: none; }
+  .admin .phone-cards > .table > thead > tr > th:not(:has(input, button, select)) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .admin .phone-cards > .table > :is(tbody, tfoot) > tr { padding: 12px 16px; border-bottom: 1px solid var(--l-line); }
+  .admin .phone-cards > .table > :is(tbody, tfoot) > tr:last-child { border-bottom: 0; }
+  .admin .phone-cards > .table > :is(tbody, tfoot) > tr > :is(td, th),
+  .admin .table-wrap.phone-cards > .table.compact > tbody > tr > td { padding: 3px 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; background: none; }
+  .admin .phone-cards > .table > tbody > tr:hover > td { background: none; }
+  .admin .phone-cards > .table > tbody > tr:hover { background: color-mix(in srgb, var(--primary-container) 30%, transparent); }
+  .admin .phone-cards > .table > tbody > tr.row-selected { background: var(--primary-container); }
+  /* The first value heads its card (without its column's name); each other value follows its column's name. */
+  .admin .phone-cards > .table > tbody > tr > :is(td:first-child:not(.check-col), td.check-col:first-child + td) { font-weight: 600; }
+  .admin .phone-cards > .table td[data-label]::before { content: attr(data-label) ': '; content: attr(data-label) ': ' / ''; color: var(--on-surface-muted); font-size: 12.5px; font-weight: 500; }
+  .admin .phone-cards > .table > tbody > tr > :is(td:first-child:not(.check-col), td.check-col:first-child + td)::before { content: none; }
+  .admin .phone-cards > .table > tbody > tr > :is(td:first-child:not(.check-col), td.check-col:first-child + td) :is(.muted, .small) { font-weight: 400; }
+  .admin .phone-cards > .table td.check-col { float: right; margin: 0 0 4px 12px; }
+  .admin .phone-cards > .table td.cell-actions { padding-top: 8px; text-align: left; }
+  .admin .phone-cards > .table td.cell-actions:empty { display: none; }
+}
+
+/* ---------- A new version published while the page is open (shared/NewVersionBar.tsx) ---------- */
+.update-bar-region { position: fixed; left: 50%; bottom: 18px; z-index: 40; width: min(38rem, calc(100% - 24px)); transform: translateX(-50%); pointer-events: none; }
+.update-bar { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px 12px 16px; border: 1px solid var(--outline); border-left: 4px solid var(--primary); border-radius: var(--radius-lg); background: var(--surface-raised); color: var(--on-surface); box-shadow: 0 12px 32px rgb(20 16 8 / 18%); animation: update-bar-in .2s ease-out; }
+.update-bar-icon { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 999px; background: var(--primary-container); color: var(--on-primary-container); }
+.update-bar-icon .icon { width: 18px; height: 18px; }
+.update-bar-text { flex: 1 1 14rem; display: flex; flex-direction: column; gap: 1px; margin: 0; font-size: 14px; }
+.update-bar-text span { color: var(--on-surface-muted); font-size: 13px; }
+.update-bar-actions { display: flex; gap: 6px; margin-left: auto; }
+@keyframes update-bar-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .update-bar { animation: none; } }
+
+/* ---------- Install app (shared/InstallApp.tsx) and the version, in the account menu ---------- */
+.install-app { display: flex; flex-direction: column; }
+.install-steps { margin: 2px 0 6px; padding: 8px 12px 8px 30px; border-radius: var(--radius-md); background: var(--surface-dim); color: var(--on-surface); font-size: 13.5px; line-height: 1.45; }
+.install-steps[hidden] { display: none; }
+.install-steps li + li { margin-top: 4px; }
+.account-menu .account-version { display: block; margin: 4px 0 0; padding: 8px 12px 4px; border-top: 1px solid var(--l-line); color: var(--on-surface-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.account-menu a.account-version { min-height: 0; border-radius: 0; font-weight: 500; font-size: 12.5px; color: var(--on-surface-muted); }
+.account-menu a.account-version:hover { background: none; color: var(--on-surface); text-decoration: underline; }
+
+/* ---------- Master control → Versions (admin/control/Versions.tsx) ---------- */
+.version-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 14px 24px; margin: 0; }
+.version-facts div { min-width: 0; }
+.version-facts dt { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--on-surface-muted); }
+.version-facts dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.release-day { margin-bottom: 16px; }
+.release-day > h3 { margin: 0 0 6px; font-size: 18px; }
+.release { padding: 12px 0; border-top: 1px solid var(--l-line, var(--outline)); }
+.release:first-of-type { border-top: 0; }
+.release h4 { margin: 0 0 6px; font-size: 16px; }
+.release-for { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 13.5px; }
+.release ul { margin: 0; padding-left: 20px; }
+.release li + li { margin-top: 4px; }

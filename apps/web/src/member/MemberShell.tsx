@@ -6,6 +6,7 @@ import { isStaff, staffHome } from '../auth/claims';
 import { env } from '../config/env';
 import { paths } from '../paths';
 import { AskHost } from '../shared/Ask';
+import { InstallApp } from '../shared/InstallApp';
 import { PageErrorBoundary } from '../shared/PageErrorBoundary';
 import { Icon, type IconName, SkeletonRows } from '../shared/ui';
 import { useRouteFocus } from '../shared/useRouteFocus';
@@ -95,6 +96,7 @@ export function MemberShell() {
                 <Icon name="console" /> {t.staffConsole}
               </a>
             )}
+            <InstallApp className="m-btn m-btn-text m-install" />
             <button type="button" className="m-btn m-btn-text" onClick={signOut}>
               {t.signOut}
             </button>
