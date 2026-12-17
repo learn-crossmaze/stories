@@ -90,7 +90,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 - **Functions:** `members.register` (counter and self-service), `members.addChild` (guardian required for minors — D8), `members.update`, `members.setStatus`; phone uniqueness.
 - **Flutter:** counter registration flow for librarians; member search (code, phone, name prefix); member profile (staff view).
 - **Tests:** minor without guardian rejected, duplicate phone rejected, guardian sees child, other user doesn't.
-- **Docs:** MEMBERS section in LIBRARY.md; BUSINESS_RULES D8.
+- **Docs:** MEMBERS section in LIBRARY.md; DECISIONS.md D8.
 
 ### M1.4 Subscription plans, subscriptions, offline payments, deposits
 - **Objective:** activate a membership correctly, with deposit held separately in a ledger.
@@ -99,7 +99,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 - **Flutter:** plan admin (HQ), subscribe/renew at counter, record payment, member subscription & deposit panels, deposit ledger view, settlement wizard.
 - **Permissions:** `plans.manage`, `subscriptions.manage`, `payments.recordOffline`, `deposits.*`.
 - **Tests:** plan edit doesn't change existing subscription terms; payment recorded twice with same requestId → one activation; deposit balance == ledger sum; refund blocked with outstanding loan; same user can't propose and approve above threshold; expiry sweep idempotent.
-- **Docs:** SUBSCRIPTIONS.md, PAYMENTS.md (offline part), BUSINESS_RULES D1/D6.
+- **Docs:** SUBSCRIPTIONS.md, PAYMENTS.md (offline part), DECISIONS.md D1/D6.
 
 ### M1.5 Circulation: issue, return, exchange
 - **Objective:** the core Stories loop — borrow up to the plan limit, return, exchange unlimited times.

@@ -37,7 +37,8 @@ of the `api` router) join all modules together: they are the composition root an
    through the module that owns the data.
 
 `npm run modules:check` (part of `npm run ci` and of CI) reads every relative import in `functions/src` (type-only
-ones too: they tie modules together all the same; `tools/check-modules.mjs`) and fails on:
+ones too: they tie modules together all the same; `tools/check-modules.mjs`, with the rules in
+`tools/lib/modules.mjs`, tested by `npm run test:tools`) and fails on:
 
 - an import that closes a loop between modules, or a core import of a module, that is **not** in
   `tools/modules-allowlist.json`;
@@ -68,7 +69,8 @@ it names the entries that are gone, to remove from the list.
 
 - While working: `npm run test:module -- <area>` (e.g. `hr`, `delivery`, `billing`; `npm run test:module -- --list`
   shows every area and its test files): the module rules, the type checks, then that area's unit, web and emulator
-  tests (`tools/test-module.mjs`). `--no-emulator` skips the emulator suites for a quicker loop.
+  tests (`tools/test-module.mjs`; the areas are listed in `tools/lib/test-areas.mjs`). `--no-emulator` skips the
+  emulator suites for a quicker loop.
 - Before the pull request: `npm run ci` (everything; CI runs the same checks), see [TESTING.md](TESTING.md).
 - A change that needs another module changed too: change that module through what it exports, or first move the
   shared part (its own small pull request).

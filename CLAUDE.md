@@ -2,9 +2,12 @@
 
 Stories is a subscription library platform (members borrow, exchange and reserve books, with pickup or home
 delivery) that also runs its branches' staff HRMS. One web app on Firebase: the staff console in `apps/web`
-(app.storiesforall.in), the public website and member area in `apps/site` (storiesforall.in), Cloud Functions in
-`functions/` (Node 22, TypeScript), rules in `firebase/`, developer tools in `tools/`. One Firebase project, India
-region (docs/DECISIONS.md D10, D12).
+(app.storiesforall.in); the public website in `apps/site` (storiesforall.in); the member area at
+storiesforall.in/account, whose code is in `apps/web` too (`src/member`, `src/memberMain.tsx`,
+`vite.member.config.ts`; `npm run build:site` builds it into the website's `dist/account`, docs/SITE.md); Cloud
+Functions in `functions/` (Node 22, TypeScript), rules in `firebase/`, developer tools in `tools/` (the scripts;
+their rules in `tools/lib`, tested by `npm run test:tools`). One Firebase project, India region (docs/DECISIONS.md
+D10, D12).
 
 Read first: `README.md`, then `docs/ARCHITECTURE.md`, `docs/BUSINESS_RULES.md`, `docs/DECISIONS.md`, `docs/RBAC.md`,
 `docs/API.md`, `docs/MODULES.md` and, for screens, `docs/UI.md`. The area's own page (`docs/HRMS.md`,
@@ -37,9 +40,11 @@ Read first: `README.md`, then `docs/ARCHITECTURE.md`, `docs/BUSINESS_RULES.md`, 
   stored result and `AfterContext`, sends notices with `notifyNew` keyed by the `requestId`, and throws `RetryLater`
   for a failure that may pass. The maintenance job finishes what a caller left pending.
 - **Secrets (D23):** keys staff save are sealed with `core/secrets.ts` and never returned to a browser (screens learn
-  only that one is set). Never commit a secret: `functions/.env.stories-for-all`, `functions/.secret.local`, service
-  account files, `firebase.*.json` with local ports stay git-ignored; `npm run secrets:check` scans every committed
-  file, `.env` files included. `STORIES_SEALING_KEY` is never changed.
+  only that one is set). Never commit a secret: `functions/.env.stories-for-all`, `functions/.secret.local`,
+  `firebase.*.json` with local ports and service account keys under their usual names (`*-firebase-adminsdk-*.json`,
+  `service-account*.json` and the others `.gitignore` lists) stay git-ignored; a key under any other name is yours
+  to keep out of the repository. `npm run secrets:check` scans every file git doesn't ignore, `.env` files
+  included. `STORIES_SEALING_KEY` is never changed.
 - **Money (D25):** whole paise in billing, whole rupees in HR; rounding only through `core/money.ts`.
 - **Limits (D21):** member self-service and the website's public actions declare an hourly `limit`.
 - **Modules (D27):** the core never imports a domain module and modules don't form loops; `npm run modules:check`
@@ -73,6 +78,9 @@ for the rules tests).
 
 A dependency advisory that can't be fixed yet goes in `tools/audit-allowlist.json` with a reason and an expiry at
 most 90 days ahead; never longer.
+
+A check in `tools/` runs whenever its script is started: what its tests import goes in `tools/lib`, never behind an
+"is this the main module?" test, which a path through a symlink turns into a silent pass.
 
 ## Deploying
 

@@ -40,7 +40,7 @@ record the decision in [DECISIONS.md](DECISIONS.md).
 | Batch sizes (e.g. 100 copies received at once, 50 per transfer, 30 returns at once, 450 employees per payroll run) | the modules (`RECEIVE_MAX_COPIES`, `TRANSFER_MAX`, `RETURN_MAX`, `MAX_RUN`) | A Firestore transaction holds at most 500 writes. |
 | Money in whole paise or rupees, and its rounding rules (ESI rounded up by law) | `core/money.ts` | One set of rules for every amount (D25). |
 | Sealing of stored secrets and the keyed digests | `core/secrets.ts` | Security (D23). |
-| Guardian needed under 18 | `members/model.ts` (`ADULT_AGE`) | BUSINESS_RULES.md §3 (with D8): the age of majority in India, not a library choice. |
+| Guardian needed under 18 | `members/model.ts` (`ADULT_AGE`) | BUSINESS_RULES.md §3 (with DECISIONS.md D8): the age of majority in India, not a library choice. |
 
 ## Still fixed in code (could become settings) — open questions for the owner
 

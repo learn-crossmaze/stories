@@ -306,7 +306,7 @@ export const exchange = command(
 
 /**
  * A borrowed book is lost. The loan and copy become LOST, the member's slot is
- * freed, and a deposit deduction is *proposed* for approval (BUSINESS_RULES
+ * freed, and a deposit deduction is *proposed* for approval (docs/DECISIONS.md
  * D5) — charge = the title's replacement price, else the copy's cost.
  */
 export const declareLost = command(

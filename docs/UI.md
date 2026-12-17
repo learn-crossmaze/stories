@@ -70,5 +70,5 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   for typing to pause (`useDebounced`); a page coming back may paint its last answer while it reads again
   (`useAsync`'s `cache`), never for forms, availability, limits or money.
 
-The member area and the public website (`apps/site`, docs/SITE.md) share the tokens, fonts, dialogs and fields but
-have their own, simpler layout.
+The public website (`apps/site`) and the member area (`apps/web/src/member`, built into the website's `/account`;
+docs/SITE.md) share the tokens, fonts, dialogs and fields but have their own, simpler layout.

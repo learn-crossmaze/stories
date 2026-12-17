@@ -1,12 +1,15 @@
-// The developer checks' own rules (`npm run test:tools`, in CI): what makes the module check, the deploy guard,
-// GitHub's verdict and `npm run test:module` say yes or no. No git, GitHub or file system involved.
+// The developer checks' own rules (`npm run test:tools`, in CI): what makes the module check, the dependency audit,
+// the deploy guard, GitHub's verdict and `npm run test:module` say yes or no. No git, GitHub, npm or file system
+// involved: the rules live in tools/lib (and tools/ci-status.mjs) apart from the scripts that run them.
+// tools/test/guard.test.mjs runs the deploy guard itself, on a throwaway git copy.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { checkModules, loops } from '../check-modules.mjs';
 import { judgeJobs } from '../ci-status.mjs';
-import { deployProblems } from '../guard-deploy.mjs';
-import { matches, parseArgs, pick } from '../test-module.mjs';
+import { allowlistProblems, judgeAudit } from '../lib/audit.mjs';
+import { deployProblems } from '../lib/deploy.mjs';
+import { checkModules, loops } from '../lib/modules.mjs';
+import { matches, parseArgs, pick } from '../lib/test-areas.mjs';
 
 /** A module graph from "a -> b" lines (one importing file each). */
 const graphOf = (...edges) => {
@@ -46,6 +49,64 @@ describe('module boundaries', () => {
 
   it('lets modules build on the core and on each other one way', () => {
     assert.deepEqual(checkModules(graphOf('delivery -> members', 'members -> core', 'core -> generated'), none).problems, []);
+  });
+});
+
+describe('the dependency audit', () => {
+  const today = '2026-12-18';
+  const entry = { id: 'GHSA-m9gg-hp2v-232j', package: '@grpc/grpc-js', reason: 'Only a major upgrade fixes it.', expires: '2027-02-16' };
+  /** An `npm audit --json` report with these advisories, each reached through a parent package too. */
+  const report = (...advisories) => ({
+    auditReportVersion: 2,
+    vulnerabilities: Object.fromEntries(
+      advisories.flatMap(([id, name, severity]) => [
+        [name, { name, severity, via: [{ name, severity, range: '<2.0.0', title: `${name} flaw`, url: `https://github.com/advisories/${id}` }] }],
+        // npm also lists every package above it at the same severity, with only names in `via`: not counted again.
+        [`parent-of-${name}`, { name: `parent-of-${name}`, severity, via: [name] }],
+      ]),
+    ),
+  });
+  const judge = (allow, ...advisories) => judgeAudit([{ where: 'root workspace', report: report(...advisories) }], allow, today);
+
+  it('accepts a well-formed entry that runs at most 90 days', () => {
+    assert.deepEqual(allowlistProblems([entry], today), []);
+    assert.deepEqual(allowlistProblems([{ ...entry, expires: '2027-03-18' }], today), []);
+  });
+  it('fails on an expired entry, and on one more than 90 days ahead', () => {
+    assert.match(allowlistProblems([{ ...entry, expires: '2026-12-17' }], today).join(), /accepted until 2026-12-17: decide again/);
+    assert.match(allowlistProblems([{ ...entry, expires: '2027-03-19' }], today).join(), /more than 90 days away/);
+  });
+  it('fails on an entry without a GHSA id, a reason or a real date', () => {
+    assert.match(allowlistProblems([{ ...entry, id: 'CVE-2026-1234' }], today).join(), /GHSA id/);
+    assert.match(allowlistProblems([{ ...entry, reason: ' ' }], today).join(), /"reason" is missing/);
+    // Shaped like a date but none: compared as text it would stay in the future for ever.
+    assert.match(allowlistProblems([{ ...entry, expires: '2099-99-99' }], today).join(), /must be a date/);
+    assert.match(allowlistProblems([{ ...entry, expires: '2027-02-30' }], today).join(), /must be a date/);
+    assert.deepEqual(allowlistProblems({}, today), ['tools/audit-allowlist.json must be a list of entries']);
+  });
+  it('blocks a high or critical advisory the list does not accept, once, naming it', () => {
+    const verdict = judge([entry], ['GHSA-aaaa-bbbb-cccc', 'left-pad', 'high'], ['GHSA-dddd-eeee-ffff', 'right-pad', 'critical']);
+    assert.equal(verdict.problems.length, 2);
+    assert.match(verdict.problems[0], /^high left-pad <2\.0\.0: left-pad flaw \(GHSA-aaaa-bbbb-cccc\) in the root workspace/);
+    assert.match(verdict.problems[1], /^critical right-pad/);
+    assert.deepEqual(verdict.unused, ['GHSA-m9gg-hp2v-232j (@grpc/grpc-js)']);
+  });
+  it('lets an accepted high advisory through until its entry expires', () => {
+    const verdict = judge([entry], ['GHSA-m9gg-hp2v-232j', '@grpc/grpc-js', 'high']);
+    assert.deepEqual(verdict.problems, []);
+    assert.equal(verdict.accepted.length, 1);
+    assert.deepEqual(verdict.unused, []);
+    const expired = judge([{ ...entry, expires: '2026-12-01' }], ['GHSA-m9gg-hp2v-232j', '@grpc/grpc-js', 'high']);
+    assert.equal(expired.problems.length, 2); // the expired entry, and the advisory it no longer accepts
+  });
+  it('lists moderate and low advisories without blocking, and blocks a severity it does not know', () => {
+    const verdict = judge([], ['GHSA-aaaa-bbbb-cccc', 'glob', 'moderate'], ['GHSA-dddd-eeee-ffff', 'uuid', 'low']);
+    assert.deepEqual(verdict.problems, []);
+    assert.equal(verdict.minor.length, 2);
+    assert.equal(judge([], ['GHSA-aaaa-bbbb-cccc', 'glob', 'severe']).problems.length, 1);
+  });
+  it("fails on a report it can't read instead of finding nothing in it", () => {
+    assert.equal(judgeAudit([{ where: 'functions', report: { advisories: {} } }], [], today).problems.length, 1);
   });
 });
 

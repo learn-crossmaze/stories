@@ -44,7 +44,7 @@ const memberTokens = (fullName: string, code: string, phone: string | null) =>
 
 /**
  * Validates the person-level rules shared by register/update: adults need a
- * phone; anyone under 18 needs an active adult guardian member (BUSINESS_RULES
+ * phone; anyone under 18 needs an active adult guardian member (docs/DECISIONS.md
  * D8); a phone number belongs to one member per organization.
  */
 async function checkPerson(

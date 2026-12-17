@@ -8,7 +8,7 @@ import { queueWhatsApp } from '../messaging/whatsapp.js';
 
 export const DEFAULT_HOLD_HOURS = 48;
 
-/** Org circulation settings (orgs/{o}/config/circulation); defaults per BUSINESS_RULES D3. */
+/** Org circulation settings (orgs/{o}/config/circulation); defaults per docs/DECISIONS.md D3. */
 export async function readCirculationConfig(tx: Transaction, orgId: string) {
   const snap = await tx.get(db.doc(`orgs/${orgId}/config/circulation`));
   return { holdHours: (snap.get('reservationHoldHours') as number | undefined) ?? DEFAULT_HOLD_HOURS };

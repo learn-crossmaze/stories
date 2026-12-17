@@ -224,7 +224,7 @@ export const cancelPending = command(
 );
 
 /**
- * Records a counter payment (BUSINESS_RULES D1) and, in the same transaction,
+ * Records a counter payment (docs/DECISIONS.md D1) and, in the same transaction,
  * activates the subscription and collects the deposit into the ledger. The
  * amount must match what is due. A retried call (same requestId) replays;
  * a second payment for an already-active subscription is rejected.

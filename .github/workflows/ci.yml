@@ -74,7 +74,7 @@ jobs:
         run: npm run modules:check
       - name: Links between docs
         run: npm run docs:links
-      - name: Tools' own tests (module check, CI status, deploy guard, test areas)
+      - name: Tools' own tests (module check, dependency audit, CI status, deploy guard, test areas)
         run: npm run test:tools
 
   firebase-rules:

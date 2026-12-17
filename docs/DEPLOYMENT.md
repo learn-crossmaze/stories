@@ -102,11 +102,11 @@ The same routine as the crossmaze-website project:
 npm run publish:all
 ```
 
-It gets the latest code (refusing a copy with local edits), installs (`npm ci` for the apps and the functions),
-signs you in to Firebase if needed, and deploys `firestore,functions,storage` (with `FUNCTIONS_DISCOVERY_TIMEOUT`
-set for Windows). No tests and no site builds run on your computer: GitHub has done them. Options:
-`--dry-run`, `--no-pull`, `--no-install`, `--skip-ci-check` (emergency only, below). The script is
-`tools/publish.mjs`.
+It gets the latest code (refusing a copy with changes or new files, as the deploy guard below does, whatever the
+options), installs (`npm ci` for the apps and the functions), signs you in to Firebase if needed, and deploys
+`firestore,functions,storage` (with `FUNCTIONS_DISCOVERY_TIMEOUT` set for Windows). No tests and no site builds run
+on your computer: GitHub has done them. Options: `--dry-run`, `--no-pull`, `--no-install`, `--skip-ci-check`
+(emergency only, below). The script is `tools/publish.mjs`.
 
 If a deploy would delete a function, Firebase asks first: answer **yes** when the function was removed on purpose.
 
@@ -129,10 +129,14 @@ refuses unless:
 
 What goes live is then exactly what GitHub tested. When it refuses, it says which of these failed and what to do
 (usually `git checkout main && git pull`, or wait for Actions to finish). Inside GitHub Actions the workflows have
-already tested the commit, so the guard lets those deploys through (`GITHUB_ACTIONS=true`).
+already tested the commit, so the guard lets those deploys through (`GITHUB_ACTIONS=true`). The guard checks every
+time it is started, however its path is written (through a symlink or a Windows junction too): its rules are in
+`tools/lib/deploy.mjs`, and `npm run test:tools` runs it on a throwaway copy through a symlinked path.
 
-**Emergency only** (GitHub is down and production is broken): `npm run publish:all -- --skip-ci-check`, or set
-`STORIES_DEPLOY_FORCE=1` for one command (`STORIES_DEPLOY_FORCE=1 npm run deploy:backend`; in PowerShell
+**Emergency only** (GitHub is down and production is broken): commit the fix on `main` on your computer, then
+`npm run publish:all -- --no-pull --skip-ci-check` (`--no-pull`, because getting the latest code needs GitHub;
+`--skip-ci-check`, because so does asking whether the tests passed). Or set `STORIES_DEPLOY_FORCE=1` for one command
+(`STORIES_DEPLOY_FORCE=1 npm run deploy:backend`; in PowerShell
 `$env:STORIES_DEPLOY_FORCE=1; npm run deploy:backend; Remove-Item Env:STORIES_DEPLOY_FORCE`). The guard then prints a
 red warning listing what it skipped and lets the deploy go on. Tell the team why, and put the change through a pull
 request straight after, so `main` matches production again.

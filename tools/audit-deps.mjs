@@ -12,28 +12,14 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { judgeAudit } from './lib/audit.mjs';
+
+// Runs unconditionally; what passes and what fails is decided in tools/lib/audit.mjs, which the tools' tests cover.
 const root = fileURLToPath(new URL('..', import.meta.url));
-const SERIOUS = new Set(['high', 'critical']);
-const MAX_DAYS = 90;
-/** A GitHub advisory id: GHSA-xxxx-xxxx-xxxx. */
-const GHSA = /GHSA-[\da-z]{4}-[\da-z]{4}-[\da-z]{4}/;
 const today = new Date().toISOString().slice(0, 10);
-const daysFromToday = (iso) => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
-
 const allow = JSON.parse(readFileSync(new URL('./audit-allowlist.json', import.meta.url), 'utf8'));
-const problems = [];
-for (const a of allow) {
-  const where = `tools/audit-allowlist.json: ${a.id ?? '(no id)'}`;
-  if (GHSA.exec(a.id ?? '')?.[0] !== a.id) problems.push(`${where}: "id" must be the advisory's GHSA id`);
-  if (!a.package) problems.push(`${where}: "package" is missing`);
-  if (!(a.reason ?? '').trim()) problems.push(`${where}: "reason" is missing (why it cannot be fixed now, and what would fix it)`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(a.expires ?? '')) problems.push(`${where}: "expires" must be a date (YYYY-MM-DD)`);
-  else if (a.expires < today) problems.push(`${where} (${a.package}) was accepted until ${a.expires}: decide again (fix it, or renew it with a reason)`);
-  else if (daysFromToday(a.expires) > MAX_DAYS) problems.push(`${where}: "expires" is more than ${MAX_DAYS} days away; accept it for ${MAX_DAYS} days at most`);
-}
 
-const accepted = new Map();
-const minor = new Set();
+const reports = [];
 for (const [where, cwd] of [
   ['root workspace', root],
   ['functions', `${root}functions`],
@@ -50,29 +36,15 @@ for (const [where, cwd] of [
     console.error(`npm audit failed for the ${where}: ${report.error.summary ?? JSON.stringify(report.error)}`);
     process.exit(1);
   }
-  for (const v of Object.values(report.vulnerabilities ?? {})) {
-    // `via` holds the advisories themselves (objects) and the packages they reach this one through (names): only the
-    // advisories are counted, once each, at their own severity.
-    for (const via of v.via) {
-      if (typeof via !== 'object') continue;
-      const id = GHSA.exec(via.url ?? '')?.[0] ?? `${via.name}@${via.range}`;
-      const line = `${via.severity} ${via.name} ${via.range}: ${via.title} (${id}) in the ${where}`;
-      if (!SERIOUS.has(via.severity)) {
-        minor.add(line);
-        continue;
-      }
-      const ok = allow.find((a) => a.id === id && a.expires >= today);
-      if (ok) accepted.set(id, `${id} (${via.name}), accepted until ${ok.expires}: ${ok.reason}`);
-      else problems.push(`${line} ${via.url ?? ''}`.trim());
-    }
-  }
+  reports.push({ where, report });
 }
 
-for (const a of allow) if (a.expires >= today && !accepted.has(a.id)) console.log(`no longer reported: ${a.id} (${a.package}); remove it from tools/audit-allowlist.json`);
+const { problems, accepted, minor, unused } = judgeAudit(reports, allow, today);
+for (const entry of unused) console.log(`no longer reported: ${entry}; remove it from tools/audit-allowlist.json`);
 for (const line of minor) console.log(`not blocking  ${line}`);
-for (const line of accepted.values()) console.log(`accepted      ${line}`);
+for (const line of accepted) console.log(`accepted      ${line}`);
 if (problems.length) {
-  console.error(`\nHigh or critical vulnerabilities, or allow-list entries, to deal with:\n- ${[...new Set(problems)].join('\n- ')}`);
+  console.error(`\nHigh or critical vulnerabilities, or allow-list entries, to deal with:\n- ${problems.join('\n- ')}`);
   process.exit(1);
 }
 console.log('No high or critical vulnerability outside the accepted list.');

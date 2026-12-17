@@ -17,5 +17,19 @@ functions/.env.stories-by-crossmaze
 # The emulators' own sealing key (tools/emulator-key.mjs); never committed
 functions/.secret.local
 
+# Service account keys, under the names the Firebase and Google Cloud consoles download them with or people give
+# them; never committed (GitHub's deploy key is a repository secret and the functions use their runtime service
+# account, docs/DEPLOYMENT.md). A key under another name is not ignored: `npm run secrets:check` (in `npm run ci` and
+# in CI) is what catches it.
+*-firebase-adminsdk-*.json
+service-account*.json
+service_account*.json
+serviceAccount*.json
+*-service-account*.json
+*.sa.json
+sa-key*.json
+gcp-key*.json
+credentials.json
+
 # Local emulator configs with alternative ports (e.g. firebase.me.json), for running several suites at once
 /firebase.*.json
