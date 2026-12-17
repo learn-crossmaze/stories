@@ -242,7 +242,7 @@ export function queueWhatsApp(writer: Transaction | WriteBatch, m: QueuedMessage
     uid: m.uid ?? null,
     vars: textValues(m.vars),
     ref: m.ref ?? null,
-    status: whatsAppMachine.assert(null, 'QUEUED'),
+    status: whatsAppMachine.start('QUEUED'),
     at: FieldValue.serverTimestamp(),
     expireAt: Timestamp.fromMillis(Date.now() + 90 * 86_400_000),
   });

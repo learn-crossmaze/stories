@@ -166,3 +166,147 @@ export const employeeMachine = new StateMachine<EmployeeStatus>({
     { from: 'OFFBOARDED', to: 'ONBOARDING', note: 'Rehired: onboarding starts again.', permission: 'employees.lifecycle', action: moveAction('REHIRE') },
   ],
 });
+
+export const ATTENDANCE_MONTH_STATUSES = ['FINALIZING', 'FINALIZED', 'REOPENED'] as const;
+export type AttendanceMonthStatus = (typeof ATTENDANCE_MONTH_STATUSES)[number];
+
+/** A month of a branch's attendance, once someone finalizes it (its lock, hr/attendance.ts; docs/HRMS.md). */
+export const attendanceMonthMachine = new StateMachine<AttendanceMonthStatus>({
+  name: 'attendanceMonth',
+  title: 'attendance month',
+  collection: 'orgs/{orgId}/attendanceLocks',
+  summary:
+    "A month of a branch's attendance. A month with no lock is open: punches, corrections and leave change it freely. Finalizing closes it " +
+    'first (FINALIZING, so nothing changes while every day is worked out), then marks it finalized for payroll; a run that fails puts the ' +
+    'lock back as it was (an open month loses the lock). A finalized month is reopened to correct it, and finalized again.',
+  states: { FINALIZING: 'being finalized', FINALIZED: 'finalized', REOPENED: 'reopened for corrections' },
+  initial: ['FINALIZING'],
+  transitions: [
+    { from: 'FINALIZING', to: 'FINALIZED', note: 'Every day and summary was worked out: payroll can be prepared from it.', permission: 'attendance.finalize', action: 'attendance.finalize' },
+    {
+      from: 'FINALIZING',
+      to: 'FINALIZING',
+      note: 'Another run takes over one that stalled for 15 minutes (it keeps what the stalled run would have gone back to).',
+      permission: 'attendance.finalize',
+    },
+    { from: 'FINALIZING', to: 'REOPENED', note: 'Finalizing a reopened month failed: it is put back as it was.', permission: 'attendance.finalize' },
+    {
+      from: 'FINALIZED',
+      to: 'REOPENED',
+      note: 'Reopened with a reason, unless its payroll is submitted or approved: summaries and a draft payroll are marked out of date.',
+      permission: 'attendance.finalize',
+      action: 'attendance.reopen',
+    },
+    { from: 'REOPENED', to: 'FINALIZING', note: 'Finalized again (nothing may be waiting for a decision).', permission: 'attendance.finalize' },
+  ],
+});
+
+export const HR_DOCUMENT_STATUSES = ['PENDING', 'VERIFIED', 'REJECTED', 'EXPIRED', 'SUPERSEDED', 'REMOVED'] as const;
+export type HrDocumentStatus = (typeof HR_DOCUMENT_STATUSES)[number];
+
+/** A document on an employee's file (hr/documents.ts, offers.ts; docs/HRMS.md §7). */
+export const hrDocumentMachine = new StateMachine<HrDocumentStatus>({
+  name: 'employeeDocument',
+  title: 'employee document',
+  collection: 'orgs/{orgId}/employees/{employeeId}/documents',
+  summary:
+    "A document on an employee's file: an ID, a certificate, or a letter Stories issued. One uploaded by a verifier for someone else, or a " +
+    'letter issued, starts verified; one the employee uploads (or HR staff upload about themselves) waits for another person to verify it. ' +
+    'Documents are never deleted: one that leaves the file is kept as removed.',
+  states: {
+    PENDING: 'waiting to be verified',
+    VERIFIED: 'verified',
+    REJECTED: 'not accepted',
+    EXPIRED: 'expired',
+    SUPERSEDED: 'replaced by a newer copy',
+    REMOVED: 'removed from the file',
+  },
+  initial: ['PENDING', 'VERIFIED'],
+  transitions: [
+    { from: 'PENDING', to: 'VERIFIED', note: "Verified by someone other than who uploaded it; a matching onboarding step is ticked.", permission: 'documents.verify', action: 'employee.document.verify' },
+    { from: 'PENDING', to: 'REJECTED', note: 'Not accepted, with the reason; the employee uploads it again as a new document.', permission: 'documents.verify', action: 'employee.document.reject' },
+    {
+      from: 'VERIFIED',
+      to: 'EXPIRED',
+      note: 'Its expiry date passed (daily job).',
+      by: ['system'],
+      action: 'employee.document.expire',
+    },
+    {
+      from: 'VERIFIED',
+      to: 'SUPERSEDED',
+      note: 'A newer copy of the same type was verified, or a newer letter of the same kind was issued.',
+      permission: ['documents.verify', 'offers.release', 'letters.issue'],
+      action: ['employee.document.upload', 'employee.document.verify', 'employee.offer.release', 'employee.letter.issue'],
+    },
+    {
+      from: 'EXPIRED',
+      to: 'SUPERSEDED',
+      note: 'A newer copy of the same type was verified.',
+      permission: 'documents.verify',
+      action: ['employee.document.upload', 'employee.document.verify'],
+    },
+    {
+      from: 'PENDING',
+      to: 'REMOVED',
+      note: 'Removed with a reason, by HR or by the employee who uploaded it.',
+      permission: ['documents.verify', 'employees.edit'],
+      by: ['employee'],
+      action: 'employee.document.remove',
+    },
+    {
+      from: 'REJECTED',
+      to: 'REMOVED',
+      note: 'Removed with a reason, by HR or by the employee who uploaded it.',
+      permission: ['documents.verify', 'employees.edit'],
+      by: ['employee'],
+      action: 'employee.document.remove',
+    },
+    {
+      from: 'VERIFIED',
+      to: 'REMOVED',
+      note: 'Removed by HR with a reason, or the letter it holds was withdrawn.',
+      permission: ['documents.verify', 'employees.edit', 'offers.release', 'letters.issue'],
+      action: ['employee.document.remove', 'employee.offer.withdraw', 'employee.letter.withdraw'],
+    },
+    { from: 'EXPIRED', to: 'REMOVED', note: 'Removed by HR with a reason.', permission: ['documents.verify', 'employees.edit'], action: 'employee.document.remove' },
+    {
+      from: 'SUPERSEDED',
+      to: 'REMOVED',
+      note: 'Removed by HR with a reason, or the letter it holds was withdrawn.',
+      permission: ['documents.verify', 'employees.edit', 'offers.release', 'letters.issue'],
+      action: ['employee.document.remove', 'employee.offer.withdraw', 'employee.letter.withdraw'],
+    },
+  ],
+});
+
+export const LETTER_STATUSES = ['RELEASED', 'SUPERSEDED', 'WITHDRAWN'] as const;
+export type LetterStatus = (typeof LETTER_STATUSES)[number];
+
+/** An offer, appointment or custom letter issued to an employee (hr/offers.ts; docs/HRMS.md). */
+export const letterMachine = new StateMachine<LetterStatus>({
+  name: 'letter',
+  title: 'letter',
+  collection: 'orgs/{orgId}/offerLetters',
+  summary:
+    'An offer, appointment or custom letter issued to an employee, numbered and filed as a verified document on their file. Never by the ' +
+    'person it is for.',
+  states: { RELEASED: 'released to the employee', SUPERSEDED: 'replaced by a newer letter', WITHDRAWN: 'withdrawn' },
+  initial: ['RELEASED'],
+  transitions: [
+    {
+      from: 'RELEASED',
+      to: 'SUPERSEDED',
+      note: 'A newer letter of the same kind (and template, for a custom letter) was issued; its document is replaced too.',
+      permission: ['offers.release', 'letters.issue'],
+      action: ['employee.offer.release', 'employee.letter.issue'],
+    },
+    {
+      from: 'RELEASED',
+      to: 'WITHDRAWN',
+      note: "Withdrawn with a reason: its document leaves the employee's file.",
+      permission: ['offers.release', 'letters.issue'],
+      action: ['employee.offer.withdraw', 'employee.letter.withdraw'],
+    },
+  ],
+});

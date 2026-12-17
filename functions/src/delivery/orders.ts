@@ -145,7 +145,7 @@ export async function createDelivery(
     memberName: member.fullName,
     phone,
     kind: input.kind,
-    status: deliveryMachine.assert(null, 'REQUESTED'),
+    status: deliveryMachine.start('REQUESTED'),
     address: input.address,
     date: input.date,
     slot: input.slot,
@@ -247,7 +247,7 @@ export const dispatch = command(
       if (!(c.kinds as readonly string[]).includes(d.kind)) throw errors.conflict('COURIER_ONE_WAY', `${c.label} carries one way: send an exchange with your own staff, or as a delivery and a pickup.`);
       if (!s.location) throw errors.conflict('NO_BRANCH_LOCATION', `Set the branch’s map location in Settings → Delivery before booking ${c.label}.`);
       if (!d.address.geo) throw errors.conflict('NO_MEMBER_LOCATION', `${c.label} needs the member’s map location. Add it to the delivery address first.`);
-      return { rider: null, courier: null, provider: { key: method as never, orderId: null, status: courierMachine.assert(null, 'BOOKING'), raw: null, trackingUrl: null, fareMinor: null, partner: null, error: null } };
+      return { rider: null, courier: null, provider: { key: method as never, orderId: null, status: courierMachine.start('BOOKING'), raw: null, trackingUrl: null, fareMinor: null, partner: null, error: null } };
     };
     // Books going out are issued now (same rules and member counters as the desk).
     const readBooks = async () => {

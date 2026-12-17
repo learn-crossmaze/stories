@@ -338,6 +338,24 @@ describe('M1.3 members', () => {
     const phone = (await get(`members/${parent}`)).phone.replace('+91', '');
     expect(await failure(register('Twin', { phone }))).toBe('DUPLICATE_PHONE');
   });
+
+  it('changes a membership only along its state machine: asking for the status it has is refused and writes nothing', async () => {
+    const m = await register('Asha');
+    const audited = async () => (await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'member.setStatus').get()).size;
+    const setStatus = (status: string, reason: string) => call(members.setStatus, lib, { orgId: org, memberId: m, status, reason });
+    await expect(setStatus('ACTIVE', 'Checking')).rejects.toMatchObject({
+      details: { reason: 'INVALID_TRANSITION' },
+      message: "This membership is active and can't become active.",
+    });
+    expect(await audited()).toBe(0);
+    await setStatus('SUSPENDED', 'Card reported lost');
+    expect(await failure(setStatus('SUSPENDED', 'Again'))).toBe('INVALID_TRANSITION');
+    expect((await get(`members/${m}`)).status).toBe('SUSPENDED');
+    expect(await audited()).toBe(1);
+    await setStatus('CLOSED', 'Moved away');
+    expect((await get(`members/${m}`)).status).toBe('CLOSED');
+    expect(await failure(setStatus('ACTIVE', 'Came back'))).toBe('MEMBER_CLOSED');
+  });
 });
 
 describe('M1.4 subscriptions, payments, deposits', () => {

@@ -7,10 +7,10 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { renderMachines } from '../machines/docs.js';
-import { ALL_MACHINES } from '../machines/index.js';
+import { ALL_MACHINES, UNDECLARED } from '../machines/index.js';
 
 const out = resolve(dirname(fileURLToPath(import.meta.url)), '../../../docs/STATE_MACHINES.md');
-const text = renderMachines(ALL_MACHINES);
+const text = renderMachines(ALL_MACHINES, UNDECLARED);
 
 if (process.argv.includes('--check')) {
   if (!existsSync(out) || readFileSync(out, 'utf8') !== text) {

@@ -108,7 +108,8 @@ machine code (`FORBIDDEN`, `INVALID_INPUT`, `NOT_FOUND`, `BRANCH_CODE_TAKEN`, `U
 `EMAIL_NOT_VERIFIED`, `ALREADY_BOOTSTRAPPED`, …). A status change its record's state machine doesn't declare
 (docs/STATE_MACHINES.md) returns `failed-precondition`/`INVALID_TRANSITION` with a plain message (e.g. "Copy C-0042
 is retired and can't become available."); most commands check the status first and give a reason of their own
-(`NOT_PENDING`, `TRANSFER_STATE`…), so this is the reason when nothing else caught it. Firestore contention or
+(`NOT_PENDING`, `TRANSFER_STATE`…), so this is the reason when nothing else caught it (e.g. `members-setStatus` to
+the status the membership already has). Firestore contention or
 overload returns `aborted`/`BUSY` (retryable). An hourly limit used up returns `resource-exhausted`/`RATE_LIMITED`, "Too many tries. Please wait a
 while and try again." (not retried by the web; see Limits). The web shows that message only when the error carries
 the server's reason: the same code without one is the platform shedding load (a 429, "resource-exhausted"), shown as

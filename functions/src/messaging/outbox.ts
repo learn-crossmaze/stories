@@ -89,11 +89,16 @@ export const worthRetrying = (e: MetaError) => e.code !== NO_ANSWER && (transien
 const timeFmt = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
 /**
- * A send try's own moves start from the claim it holds: `deliver` set SENDING in its claim transaction and nothing
- * else moves a SENDING message until the 15-minute reaper, so these writes are checked from SENDING without
- * another read.
+ * Saves a send try's outcome, checked against the status stored now (machines/messaging.ts), not the claim the try
+ * started from: only a message still SENDING moves on. One the 15-minute reaper has meanwhile closed as FAILED is
+ * refused (INVALID_TRANSITION) and left as it is, so a late try never queues it again or marks it sent.
  */
-const fromClaim = (to: 'QUEUED' | 'SENT' | 'SKIPPED' | 'FAILED') => whatsAppMachine.assert('SENDING', to);
+function settle(ref: FirebaseFirestore.DocumentReference, to: 'QUEUED' | 'SENT' | 'SKIPPED' | 'FAILED', fields: Record<string, unknown>) {
+  return db.runTransaction(async (tx) => {
+    const m = await tx.get(ref);
+    tx.update(ref, { ...fields, status: whatsAppMachine.assert(m.get('status'), to) });
+  });
+}
 
 /**
  * A try that failed: queued again for later while tries are left and the failure may pass, else FAILED (the dead
@@ -104,17 +109,15 @@ async function failedTry(ref: FirebaseFirestore.DocumentReference, attempts: num
   const reason = /[.!?]$/.test(why.trim()) ? why.trim() : `${why.trim()}.`;
   if (retry && attempts < MAX_SEND_ATTEMPTS) {
     const next = Date.now() + retryDelayMs(attempts);
-    await ref.update({
+    await settle(ref, 'QUEUED', {
       ...extra,
-      status: fromClaim('QUEUED'),
       nextAttemptAt: Timestamp.fromMillis(next),
       error: `${reason} Trying again at ${timeFmt.format(next)} (try ${attempts + 1} of ${MAX_SEND_ATTEMPTS}).`,
     });
     return 'RETRY' as const;
   }
-  await ref.update({
+  await settle(ref, 'FAILED', {
     ...extra,
-    status: fromClaim('FAILED'),
     nextAttemptAt: FieldValue.delete(),
     error: retry ? `${reason} Gave up after ${attempts} tries.` : reason,
     failedAt: FieldValue.serverTimestamp(),
@@ -134,8 +137,11 @@ async function failedTry(ref: FirebaseFirestore.DocumentReference, attempts: num
  * A send that got no answer after it went (our timeout) is FAILED, not tried
  * again: Meta may have sent it, so a retry could send it twice.
  * A message is never left SENDING: an unexpected error marks it for a retry
- * (or SENT once Meta took it) and is rethrown for the logs. `now` is the time
- * a retry must be due by (tests pass a later one).
+ * (or SENT once Meta took it) and is rethrown for the logs. Each outcome is
+ * saved against the status stored then (`settle`): a message the maintenance
+ * job closed as FAILED meanwhile stays failed, and the late try throws
+ * INVALID_TRANSITION. `now` is the time a retry must be due by (tests pass a
+ * later one).
  */
 export async function deliver(orgId: string, outboxId: string, now = Date.now()) {
   const ref = outboxCol(orgId).doc(outboxId);
@@ -176,7 +182,7 @@ export async function deliver(orgId: string, outboxId: string, now = Date.now())
     }
     const who = await recipient(orgId, message);
     if ('skip' in who) {
-      await ref.update({ status: fromClaim('SKIPPED'), error: who.skip, nextAttemptAt: FieldValue.delete() });
+      await settle(ref, 'SKIPPED', { error: who.skip, nextAttemptAt: FieldValue.delete() });
       return 'SKIPPED';
     }
     const values: Record<string, string> = {
@@ -197,12 +203,12 @@ export async function deliver(orgId: string, outboxId: string, now = Date.now())
       return await failedTry(ref, attempts, why, retry, shown);
     }
     sent = true;
-    await ref.update({ status: fromClaim('SENT'), wamid, ...shown, sentAt: FieldValue.serverTimestamp(), error: null, nextAttemptAt: FieldValue.delete() });
+    await settle(ref, 'SENT', { wamid, ...shown, sentAt: FieldValue.serverTimestamp(), error: null, nextAttemptAt: FieldValue.delete() });
     return 'SENT';
   } catch (e) {
     logger.error('whatsapp: sending failed', { orgId, outboxId, event, attempts, error: e instanceof Error ? e.message : String(e) });
     // Meta took it: never send it again, whatever failed after that.
-    if (sent) await ref.update({ status: fromClaim('SENT'), sentAt: FieldValue.serverTimestamp(), error: null }).catch(() => undefined);
+    if (sent) await settle(ref, 'SENT', { sentAt: FieldValue.serverTimestamp(), error: null }).catch(() => undefined);
     else await failedTry(ref, attempts, 'Could not send (an error on our side).', true).catch(() => undefined);
     throw e;
   }
@@ -353,18 +359,23 @@ export async function handleWebhook(req: Request, res: { status: (n: number) => 
   }
   for (const change of body.entry?.flatMap((e) => e.changes ?? []) ?? []) {
     for (const s of change.value?.statuses ?? []) {
+      const to = s.status.toUpperCase();
+      if (!whatsAppMachine.has(to)) continue;
       const found = await outboxCol(orgId).where('wamid', '==', s.id).limit(1).get();
       const doc = found.docs[0];
       if (!doc) continue;
-      // Forward only (machines/messaging.ts): Meta's reports can arrive late, twice or out of order, and one that
-      // would take the message back (or isn't a status the log keeps) is skipped. A message read stays read.
-      const from = doc.get('status') as string;
-      const to = s.status.toUpperCase();
-      if (!whatsAppMachine.has(to) || !whatsAppMachine.canMove(from, to)) continue;
-      await doc.ref.update({
-        status: whatsAppMachine.assert(from, to),
-        [`${s.status}At`]: FieldValue.serverTimestamp(),
-        ...(s.status === 'failed' ? { error: s.errors?.[0]?.message ?? s.errors?.[0]?.title ?? 'Delivery failed' } : {}),
+      // Only the moves declared for Meta's reports (machines/messaging.ts), checked against the status stored when the
+      // report is saved: Meta sends "delivered" and "read" as separate calls that can run at once, late, twice or out
+      // of order, and one that would take the message back (or isn't a status the log keeps) is skipped. A message
+      // read stays read.
+      await db.runTransaction(async (tx) => {
+        const from = (await tx.get(doc.ref)).get('status') as string;
+        if (!whatsAppMachine.canMoveBy(from, to, 'report')) return;
+        tx.update(doc.ref, {
+          status: whatsAppMachine.assert(from, to),
+          [`${s.status}At`]: FieldValue.serverTimestamp(),
+          ...(s.status === 'failed' ? { error: s.errors?.[0]?.message ?? s.errors?.[0]?.title ?? 'Delivery failed' } : {}),
+        });
       });
     }
     // Meta's review of a template (field "message_template_status_update"): update every branch using it.

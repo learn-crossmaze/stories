@@ -157,10 +157,17 @@ from the member's delivery fee.
 - **Webhook**: `…/deliveryWebhook?o=<orgId>&b=<branchId>&t=<token>`. The token proves the call is for the branch.
   The body only tells Stories which order changed (`order_id`); Stories then asks Porter for the order itself, and
   falls back to the event's status if Porter cannot answer.
-- **Forward only**: webhooks can arrive late or out of order, so a report of an earlier step (e.g. *Rider on the way*
-  after *Picked up*, or anything after *Dropped*) is skipped and logged, never written back. The one step back is
-  Porter reopening an order whose rider dropped out before pickup (*Rider on the way* → *Finding a rider*). If staff
-  cancel a visit just as Porter reports the order dropped, the drop stands.
+- **Forward only**: webhooks can arrive late or out of order, so a courier's report makes only the moves declared for
+  reports (`courierReportMoves`, apart from the booking moves Stories and staff make). A report of an earlier step
+  (e.g. *Rider on the way* after *Picked up*, or anything after *Dropped*) is skipped and logged, never written back,
+  and a report never moves a cancelled order: a late *created* can't book it again under the old order number, which
+  would stop staff from booking it afresh. The one step back is Porter saying it **reopened** an order whose rider
+  dropped out before pickup (`order_reopened`, *Rider on the way* → *Finding a rider*); a plain *open* or *created*
+  after a rider accepted is taken as late and skipped, so the rider shown stays until the next rider accepts. If
+  staff cancel a visit just as Porter reports the order dropped, the drop stands.
+- **Saving a booking**: the courier's answer is saved in a transaction against the order's status as stored then. If
+  two tries run at once (the dispatch's own step and **Book again**), the booking saved first stands, and a try that
+  failed meanwhile never marks the booked order failed.
 - **Confirm with your credentials**: Porter shares its full API contract with business accounts only. The calls above
   follow that contract; if Porter's team gives you a different path or field, change it in one place
   (`couriers.ts`).

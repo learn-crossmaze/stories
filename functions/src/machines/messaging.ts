@@ -4,8 +4,9 @@ export const WHATSAPP_STATUSES = ['QUEUED', 'SENDING', 'SENT', 'DELIVERED', 'REA
 export type WhatsAppStatus = (typeof WHATSAPP_STATUSES)[number];
 
 /**
- * A WhatsApp message in the outbox (messaging/outbox.ts; docs/WHATSAPP.md). Meta's delivery reports only move it
- * forward: a late or repeated report is skipped (`canMove`), never written back.
+ * A WhatsApp message in the outbox (messaging/outbox.ts; docs/WHATSAPP.md). Meta's delivery reports make only the
+ * moves marked `by: ['report']`, checked against the status stored when the report is saved: a late or repeated
+ * report is skipped (`canMoveBy`), never written back.
  */
 export const whatsAppMachine = new StateMachine<WhatsAppStatus>({
   name: 'whatsapp',
@@ -14,7 +15,9 @@ export const whatsAppMachine = new StateMachine<WhatsAppStatus>({
   summary:
     'A WhatsApp message, queued in the same transaction as the change it reports and sent through Meta Cloud API. A message for a branch ' +
     'without WhatsApp, or for an event it has switched off, is deleted rather than kept. Meta reports delivery and reading through the ' +
-    "branch's webhook; a late or repeated report never takes a message back (a message read stays read).",
+    "branch's webhook, each checked against the message's status as stored when it is saved; a late, repeated or simultaneous report never " +
+    'takes a message back (a message read stays read). A send try saves its outcome the same way: a message the 15-minute check has ' +
+    'already closed as failed is never queued again or marked sent by a late try.',
   states: {
     QUEUED: 'waiting to be sent',
     SENDING: 'being sent',
@@ -48,10 +51,10 @@ export const whatsAppMachine = new StateMachine<WhatsAppStatus>({
         "Five failures at a branch in a day alert the branch's WhatsApp managers.",
       by: ['system'],
     },
-    { from: 'SENT', to: 'DELIVERED', note: 'Meta reports it delivered (webhook).', by: ['system'] },
-    { from: 'SENT', to: 'READ', note: 'Meta reports it read.', by: ['system'] },
-    { from: 'DELIVERED', to: 'READ', note: 'Meta reports it read.', by: ['system'] },
-    { from: 'SENT', to: 'FAILED', note: 'Meta reports it could not be delivered.', by: ['system'] },
-    { from: 'DELIVERED', to: 'FAILED', note: 'Meta reports it failed after all.', by: ['system'] },
+    { from: 'SENT', to: 'DELIVERED', note: 'Meta reports it delivered (webhook).', by: ['report'] },
+    { from: 'SENT', to: 'READ', note: 'Meta reports it read.', by: ['report'] },
+    { from: 'DELIVERED', to: 'READ', note: 'Meta reports it read.', by: ['report'] },
+    { from: 'SENT', to: 'FAILED', note: 'Meta reports it could not be delivered.', by: ['report'] },
+    { from: 'DELIVERED', to: 'FAILED', note: 'Meta reports it failed after all.', by: ['report'] },
   ],
 });

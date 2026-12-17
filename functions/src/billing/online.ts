@@ -284,7 +284,7 @@ async function makeRequest(
         memberName: member.get('fullName'),
         branchId,
         amountMinor: amount,
-        status: paymentRequestMachine.assert(null, pending ? 'OPEN' : 'CANCELLED'),
+        status: paymentRequestMachine.start(pending ? 'OPEN' : 'CANCELLED'),
         ...(pending ? {} : { cancelReason: 'The subscription was no longer waiting for payment', cancelledAt: FieldValue.serverTimestamp() }),
         sentTo,
         requestId: input.requestId,

@@ -157,7 +157,7 @@ export function newEmployee(fields: {
     joiningDate: fields.joiningDate ?? null,
     managerId: null,
     managerName: null,
-    status: employeeMachine.assert(null, fields.status),
+    status: employeeMachine.start(fields.status),
     noticeEndDate: null,
     exitDate: null,
     exitReason: null,

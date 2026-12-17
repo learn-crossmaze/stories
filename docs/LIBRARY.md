@@ -270,7 +270,10 @@ Physical copies live under the owning organization: `orgs/{o}/copies/{copyId}` w
 
 `orgs/{o}/members/{memberId}` — code `CEN-M000001` (branch-configurable), name, date of birth, audience (derived from age: under 13
 CHILDREN, 13–17 TEENS, 18+ ADULTS), mobile (E.164), home branch, status (ACTIVE / SUSPENDED / CLOSED) and the
-circulation counters (`activeLoanCount`, `allocatedCount`, `waitingCount`, lifetime loans/exchanges).
+circulation counters (`activeLoanCount`, `allocatedCount`, `waitingCount`, lifetime loans/exchanges). A status change
+(`members-setStatus`) moves only as declared in [STATE_MACHINES.md](STATE_MACHINES.md#membership-member): pause an
+active member, make a paused one active again, or close either; asking for the status the member already has, or
+changing a closed membership, is refused.
 
 - Registered at the counter (`members-register`, `members.manage`); self-service sign-up is Phase 2.
 - **Aadhaar number** (optional): typed at registration, on *Edit*, or by the member at sign-up; checked as 12 digits

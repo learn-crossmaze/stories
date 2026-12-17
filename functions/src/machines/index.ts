@@ -1,13 +1,15 @@
 /**
  * Every declared state machine, in the order of docs/STATE_MACHINES.md (generated from this list by
  * `npm run docs:generate`; `npm run docs:check` fails when the file is out of date). A new status field gets its
- * machine in this folder and a place here, and its writes go through `assert`.
+ * machine in this folder and a place here, and its writes go through `start` and `assert`. Statuses not declared yet
+ * are listed in `UNDECLARED` (shown in the docs), so a reader knows which ones no machine guards.
  */
-import { depositAdjustmentMachine, paymentRequestMachine, refundMachine, subscriptionMachine } from './billing.js';
+import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, subscriptionMachine } from './billing.js';
 import { loanMachine, reservationMachine, transferMachine } from './circulation.js';
 import { copyMachine } from './copies.js';
 import { courierMachine, deliveryMachine } from './delivery.js';
-import { correctionMachine, employeeMachine, leaveRequestMachine, payrollRunMachine } from './hr.js';
+import { attendanceMonthMachine, correctionMachine, employeeMachine, hrDocumentMachine, leaveRequestMachine, letterMachine, payrollRunMachine } from './hr.js';
+import { memberMachine } from './members.js';
 import { whatsAppMachine } from './messaging.js';
 
 export const ALL_MACHINES = [
@@ -15,15 +17,69 @@ export const ALL_MACHINES = [
   loanMachine,
   reservationMachine,
   transferMachine,
+  memberMachine,
   subscriptionMachine,
   paymentRequestMachine,
   refundMachine,
   depositAdjustmentMachine,
+  depositAccountMachine,
   deliveryMachine,
   courierMachine,
   whatsAppMachine,
   leaveRequestMachine,
   correctionMachine,
+  attendanceMonthMachine,
   payrollRunMachine,
   employeeMachine,
+  hrDocumentMachine,
+  letterMachine,
 ] as const;
+
+/** A status field no machine declares yet: its writes are checked by their commands alone. */
+export interface Undeclared {
+  what: string;
+  /** Where it is kept. */
+  where: string;
+  /** Its values. */
+  values: string;
+  /** Why it has no machine (yet), and where it is written. */
+  why: string;
+}
+
+/** Listed in docs/STATE_MACHINES.md, so the docs never claim more than the machines cover. */
+export const UNDECLARED: readonly Undeclared[] = [
+  { what: 'Organization', where: 'orgs/{orgId}', values: 'ACTIVE, SUSPENDED', why: 'Set by a Super Admin, either way (organization/orgs.ts).' },
+  { what: 'Branch', where: 'orgs/{orgId}/branches', values: 'ACTIVE, ARCHIVED', why: 'Archived once, never reopened (organization/branches.ts).' },
+  {
+    what: 'Staff access',
+    where: 'users/{uid}/memberships',
+    values: 'ACTIVE, REVOKED',
+    why: 'Given with roles, revoked when the roles are taken away or an employee is offboarded (organization/staff.ts, hr/employees.ts).',
+  },
+  {
+    what: 'Settings and catalogue entries',
+    where: 'plans, books, authors, publishers, categories, shelf locations, departments, designations, shifts, leave types, document types',
+    values: 'ACTIVE, ARCHIVED',
+    why: 'An on/off switch: archived entries are kept for the records that use them and hidden from new choices.',
+  },
+  { what: 'Letter template', where: 'orgs/{orgId}/letterTemplates', values: 'DRAFT, PUBLISHED, ARCHIVED', why: 'Publishing one archives the one it replaces (hr/letterTemplates.ts).' },
+  {
+    what: 'Payment',
+    where: 'orgs/{orgId}/payments',
+    values: 'SUCCESS, NEEDS_ATTENTION',
+    why: 'Written once, when the money is recorded. Refunds, kept in the same collection, have their machine (`refund`).',
+  },
+  { what: 'Delivery fee', where: '`fee.status` on orgs/{orgId}/deliveries', values: 'DUE, FREE, PAID', why: 'Set when the visit is asked for or dispatched, then paid or waived (delivery/fees.ts).' },
+  {
+    what: 'WhatsApp template',
+    where: 'orgs/{orgId}/branches/{branchId}/whatsappTemplates',
+    values: "NOT_SUBMITTED, then Meta's review status (PENDING, APPROVED, REJECTED, PAUSED and others)",
+    why: "Meta decides these, not Stories: its webhook and the template check record what Meta says (messaging/outbox.ts, settings.ts).",
+  },
+  {
+    what: 'Attendance day',
+    where: 'orgs/{orgId}/attendance',
+    values: 'PRESENT, HALF_DAY, ABSENT, WEEKLY_OFF, HOLIDAY, ON_LEAVE, IN_PROGRESS',
+    why: "Worked out again from the day's punches, leave and calendar each time, not moved from one to another (hr/attendanceRules.ts).",
+  },
+];

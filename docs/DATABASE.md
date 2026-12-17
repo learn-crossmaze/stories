@@ -10,6 +10,12 @@
 > - The **book limit is tracked on the member** (`activeLoanCount`, `allocatedCount`, `waitingCount`), so loans
 >   carry over renewals; the subscription keeps `exchangesThisTerm`.
 > - **Guardian** is stored on the child member (`guardian.memberId`); no `guardianships` collection.
+> - **Statuses**: where a record's status has a declared machine, [STATE_MACHINES.md](STATE_MACHINES.md) is the source
+>   of truth for its values and moves (generated from `functions/src/machines`); the lists below link to it. Statuses
+>   without a machine are listed at its end.
+> - **Home deliveries** are kept in `deliveries` (docs/DELIVERY.md §6), not `deliveryOrders`; their `status` and the
+>   courier's `provider.status` follow the [delivery](STATE_MACHINES.md#delivery-delivery) and
+>   [courier](STATE_MACHINES.md#courier-order-courier) machines.
 > - Circulation dashboards use count queries instead of `dailyStats` for now.
 > - Details per module: [LIBRARY.md](LIBRARY.md), [CIRCULATION.md](CIRCULATION.md), [SUBSCRIPTIONS.md](SUBSCRIPTIONS.md).
 
@@ -112,40 +118,40 @@ Global catalogue: Book ─N:M─ Author, Book ─N:1─ Publisher, Book ─N:M�
 | `departments/{id}` | branchId?, name, status | |
 | `counters/{scope}` | next | code allocation |
 | `barcodes/{barcode}` | copyId | uniqueness index |
-| `copies/{copyId}` | code, barcode, bookId, bookTitle, owningBranchId, currentBranchId, locationId, lastLocationId (the shelf it was last issued from; absent until then, never cleared), status, condition, acquiredAt, acquisitionCost, activeLoanId, activeReservationId, transferId, lifetimeLoans | status ∈ AVAILABLE, RESERVED, ISSUED, IN_TRANSIT, UNDER_INSPECTION, DAMAGED, LOST, RETIRED |
+| `copies/{copyId}` | code, barcode, bookId, bookTitle, owningBranchId, currentBranchId, locationId, lastLocationId (the shelf it was last issued from; absent until then, never cleared), status, condition, acquiredAt, acquisitionCost, activeLoanId, activeReservationId, transferId, lifetimeLoans | status ∈ AVAILABLE, RESERVED, ISSUED, IN_TRANSIT, UNDER_INSPECTION, DAMAGED, LOST, RETIRED ([moves](STATE_MACHINES.md#copy-copy)) |
 | `copies/{copyId}/events/{eventId}` | type, fromStatus, toStatus, condition, actor, at, ref | append-only history |
-| `transfers/{transferId}` | fromBranchId, toBranchId, items[{copyId, code, barcode, bookTitle, received, conditionOut, conditionIn}], itemCount, note, status (DRAFT, IN_TRANSIT, RECEIVED, CANCELLED), createdBy/At, dispatchedBy/At, receivedBy/At | `barcode` is kept on the item because the destination can't read a copy while it travels; `conditionOut` is set at dispatch (null on a draft), `conditionIn` on receipt. A transfer can be created already IN_TRANSIT |
+| `transfers/{transferId}` | fromBranchId, toBranchId, items[{copyId, code, barcode, bookTitle, received, conditionOut, conditionIn}], itemCount, note, status (DRAFT, IN_TRANSIT, RECEIVED, CANCELLED; [moves](STATE_MACHINES.md#transfer-transfer)), createdBy/At, dispatchedBy/At, receivedBy/At | `barcode` is kept on the item because the destination can't read a copy while it travels; `conditionOut` is set at dispatch (null on a draft), `conditionIn` on receipt. A transfer can be created already IN_TRANSIT |
 | `plans/{planId}` | name, duration (MONTHLY/QUARTERLY/HALF_YEARLY/ANNUAL), durationMonths, price, depositAmount, maxSimultaneousBooks, memberCategory, ageGroups[], deliveryEligible, deliveryRules, promo{price, from, to}, renewalRules, effectiveFrom, version, status | edits create a new version; old versions kept |
-| `members/{memberId}` | code, accountHolderUid, isMinor, dob, audience, homeBranchId, status, aadhaarLast4 (full number in `private/aadhaar`, functions only; duplicates checked via `orgs/{o}/aadhaarIndex/{keyed digest}`, docs/LIBRARY.md), activeSubscriptionId, activeLoanCount (projection), lifetimeExchanges, deliveryAddress (where the last home delivery was booked to, with landmark and map pin; a prefill for the next booking, removed when the profile address changes), householdId (**null in MVP — family-membership seam**) | |
+| `members/{memberId}` | code, accountHolderUid, isMinor, dob, audience, homeBranchId, status (ACTIVE, SUSPENDED, CLOSED; [moves](STATE_MACHINES.md#membership-member)), aadhaarLast4 (full number in `private/aadhaar`, functions only; duplicates checked via `orgs/{o}/aadhaarIndex/{keyed digest}`, docs/LIBRARY.md), activeSubscriptionId, activeLoanCount (projection), lifetimeExchanges, deliveryAddress (where the last home delivery was booked to, with landmark and map pin; a prefill for the next booking, removed when the profile address changes), householdId (**null in MVP — family-membership seam**) | |
 | `guardianships/{id}` | childMemberId, guardianUid, relationship, verifiedBy, status | required when `isMinor` |
-| `subscriptions/{subId}` | memberId, branchId, planId, planVersion, **planSnapshot**, status (PENDING_PAYMENT, ACTIVE, EXPIRED, CANCELLED, UPGRADED, CLOSED), kind (NEW, RENEWAL, UPGRADE), upgrade (credit breakdown, validUntil), startAt, endAt, endedAt / upgradedToSubscriptionId (upgraded), activeLoanCount, maxSimultaneousBooks, exchangesThisTerm, previousSubscriptionId, renewalSource, paymentIds[] | |
-| `depositAccounts/{memberId}` | balanceMinor, heldMinor, status (OPEN, SETTLING, CLOSED) | balance = Σ ledger |
+| `subscriptions/{subId}` | memberId, branchId, planId, planVersion, **planSnapshot**, status (PENDING_PAYMENT, ACTIVE, EXPIRED, UPGRADED, CANCELLED; [moves](STATE_MACHINES.md#subscription-subscription)), kind (NEW, RENEWAL, UPGRADE), upgrade (credit breakdown, validUntil), startAt, endAt, endedAt / upgradedToSubscriptionId (upgraded), activeLoanCount, maxSimultaneousBooks, exchangesThisTerm, previousSubscriptionId, renewalSource, paymentIds[] | |
+| `depositAccounts/{memberId}` | balanceMinor, heldMinor, status (OPEN, SETTLING, CLOSED; [moves](STATE_MACHINES.md#deposit-account-depositaccount)) | balance = Σ ledger |
 | `depositAccounts/{memberId}/transactions/{txId}` | type (COLLECTED, HOLD, DEDUCTION, REFUND, ADJUSTMENT), amountMinor, reason, reference, createdBy, approval{by, at}, balanceAfter | append-only |
-| `payments/{paymentId}` | memberId, purpose (SUBSCRIPTION, DEPOSIT, DELIVERY, CHARGE), lines[], amountMinor, currency, method (GATEWAY, OFFLINE_CASH, OFFLINE_UPI…), gateway, gatewayOrderId, gatewayPaymentId, status (INITIATED, PENDING, SUCCESS, FAILED, REFUNDED, PARTIALLY_REFUNDED), recordedBy | |
-| `paymentRequests/{razorpayId}` | gateway, mode, channel (LINK, QR, QR_LINK), url, qrImageUrl, subscriptionId, memberId, branchId, amountMinor, status (OPEN, PAID, CANCELLED), cancelReason, gatewayCancelError, gatewayCancelFailedAt (set while Razorpay hasn't closed a cancelled request; cleared once it is closed, lapses or is paid), sentTo, requestId, expiresAt, paymentId, gatewayPaymentId, needsAttention | function-only write; read with payments.view at the branch |
+| `payments/{paymentId}` | memberId, purpose (SUBSCRIPTION, DEPOSIT, DELIVERY, CHARGE), lines[], amountMinor, currency, method (GATEWAY, OFFLINE_CASH, OFFLINE_UPI…), gateway, gatewayOrderId, gatewayPaymentId, status (SUCCESS, NEEDS_ATTENTION; a refund kept here with purpose REFUND moves as its [machine](STATE_MACHINES.md#refund-refund) declares), recordedBy | |
+| `paymentRequests/{razorpayId}` | gateway, mode, channel (LINK, QR, QR_LINK), url, qrImageUrl, subscriptionId, memberId, branchId, amountMinor, status (OPEN, PAID, CANCELLED; [moves](STATE_MACHINES.md#payment-request-paymentrequest)), cancelReason, gatewayCancelError, gatewayCancelFailedAt (set while Razorpay hasn't closed a cancelled request; cleared once it is closed, lapses or is paid), sentTo, requestId, expiresAt, paymentId, gatewayPaymentId, needsAttention | function-only write; read with payments.view at the branch |
 | `paymentRequestLocks/{subscriptionId}_{LINK\|QR}` | requestId, expiresAt | functions only; held while one call asks Razorpay for a link/QR (docs/PAYMENTS.md) |
 | `branches/{b}/private/razorpay` | keySecret, webhookSecret (sealed, `core/secrets.ts`) | functions only; no client access |
 | `paymentEvents/{gatewayEventId}` | raw (redacted), processedAt, result | webhook dedupe |
-| `reservations/{resId}` | memberId, bookId, branchId, status (WAITING, ALLOCATED, FULFILLED, EXPIRED, CANCELLED), allocatedCopyId, queuedAt, holdUntil | |
-| `loans/{loanId}` | memberId, subscriptionId, copyId, bookId, branchId, status (ACTIVE, RETURNED, LOST, WRITTEN_OFF), issuedAt, issuedBy, channel (COUNTER, DELIVERY), returnedAt, returnedBy, returnCondition, exchangeId | no dueAt by design |
+| `reservations/{resId}` | memberId, bookId, branchId, status (WAITING, ALLOCATED, FULFILLED, EXPIRED, CANCELLED; [moves](STATE_MACHINES.md#reservation-reservation)), allocatedCopyId, queuedAt, holdUntil | |
+| `loans/{loanId}` | memberId, subscriptionId, copyId, bookId, branchId, status (ACTIVE, RETURNED, LOST; [moves](STATE_MACHINES.md#loan-loan)), issuedAt, issuedBy, channel (COUNTER, DELIVERY), returnedAt, returnedBy, returnCondition, exchangeId | no dueAt by design |
 | `exchanges/{exchangeId}` | memberId, returnLoanIds[], issueCopyIds[], status, deliveryOrderId | one exchange = N returns + M issues in one transaction |
 | `addresses/{id}` | memberId, lines, postalCode, geo, isDefault | |
 | `deliveryZones/{id}` | branchId, postalCodes[], charge, slots[], operatingDays[], version | |
-| `deliveryOrders/{id}` | memberId, branchId, addressSnapshot, type (DELIVERY, RETURN_PICKUP, EXCHANGE), chargeSnapshot, paymentId, status (CREATED, CONFIRMED, ASSIGNED, OUT_FOR_DELIVERY, DELIVERED, FAILED, RETURNED, CANCELLED), assigneeEmployeeId, slot, otpHash, proof{photoPath, at, geo} | |
+| `deliveryOrders/{id}` | memberId, branchId, addressSnapshot, type (DELIVERY, RETURN_PICKUP, EXCHANGE), chargeSnapshot, paymentId, status, assigneeEmployeeId, slot, otpHash, proof{photoPath, at, geo} | design only: as built, `deliveries` (see the note at the top) |
 | `deliveryOrders/{id}/items/{itemId}` | direction (OUT/IN), copyId, loanId, reservationId, status | |
-| `employees/{employeeId}` | code, uid, fullName, contact, dob, gender, employmentType, designation, reportingManagerId, dateOfJoining, lifecycle (ADDED, ONBOARDING, ACTIVE, NOTICE_PERIOD, OFFBOARDED), currentBranchId (projection), pfApplicable, esiApplicable, exit{} | public-within-org fields only |
+| `employees/{employeeId}` | code, uid, fullName, contact, dob, gender, employmentType, designation, reportingManagerId, dateOfJoining, status (DRAFT, ONBOARDING, ACTIVE, NOTICE_PERIOD, OFFBOARDING, OFFBOARDED; [moves](STATE_MACHINES.md#employee-employee)), currentBranchId (projection), pfApplicable, esiApplicable, exit{} | public-within-org fields only |
 | `employees/{id}/private/profile` | address, emergencyContact, bankAccount (masked + tokenized ref), PAN/UAN/ESIC numbers | HR/Finance + self only |
 | `employees/{id}/assignments/{id}` | branchId, departmentId, designation, effectiveFrom, effectiveTo | history preserved |
-| `employees/{id}/documents/{id}` | type, storagePath, verificationStatus, uploadedBy/At, verifiedBy/At | files under `private/` Storage paths |
+| `employees/{id}/documents/{id}` | type, storagePath, status (PENDING, VERIFIED, REJECTED, EXPIRED, SUPERSEDED, REMOVED; [moves](STATE_MACHINES.md#employee-document-employeedocument)), uploadedBy/At, verifiedBy/At | files under `private/` Storage paths |
 | `shifts/{shiftId}` | branchId, name, start, end, breakMins, graceMins, lateAfterMins, earlyExitBeforeMins, workingDays[], activeFrom/To | |
 | `shiftAssignments/{id}` | employeeId, shiftId, effectiveFrom/To | |
 | `holidays/{id}` | branchId \| null (org-wide), dateKey, name | |
 | `attendance/{employeeId_dateKey}` | branchId, dateKey, checkIn{at, method, device, geo}, checkOut{…}, status, lockedByPayrollRunId | deterministic ID |
-| `attendanceCorrections/{id}` | attendanceId, requested{}, reason, status, reviewer, reviewedAt | |
+| `attendanceCorrections/{id}` | attendanceId, requested{}, reason, status (PENDING, APPROVED, REJECTED; [moves](STATE_MACHINES.md#attendance-correction-attendancecorrection)), reviewer, reviewedAt | |
 | `branches/{id}/qrTokens/current` | secret rotation seed, validFrom | QR = signed rotating token |
 | `leavePolicies/{id}`, `leaveBalances/{employeeId_policyId_year}`, `leaveRequests/{id}` | configurable types, accrual, carry-forward, encashment, approval chain | |
 | `salaryStructures/{id}` | employeeId, components[], effectiveFrom | |
-| `payrollRuns/{id}`, `payrollRuns/{id}/entries/{employeeId}`, `payslips/{id}` | period, status (DRAFT, REVIEW, APPROVED, LOCKED, REOPENED), rulesSnapshot, inputs, outputs | |
+| `payrollRuns/{id}`, `payrollRuns/{id}/entries/{employeeId}`, `payslips/{id}` | period, status (PREPARING, DRAFT, SUBMITTED, APPROVED; [moves](STATE_MACHINES.md#payroll-run-payrollrun)), rulesSnapshot, inputs, outputs | |
 | `sops/{sopId}`, `sops/{sopId}/versions/{n}` | title, owner, status; version: steps[], media[], checklist[], effectiveFrom, approvedBy, publishedAt | versions immutable once PUBLISHED |
 | `taskTemplates/{id}` | title, priority, checklist[{id, text, mandatory, evidence}], sopId, evidenceRequired, requiresApproval, reminderPolicy, escalationPolicy | |
 | `taskSchedules/{id}` | templateId, branchId, frequency (ONE_TIME…CUSTOM), rrule, dueTimeLocal, target{type, id}, shiftAnchor, active | |

@@ -83,7 +83,7 @@ export const create = command(
     if (input.dispatch) sendCopies(tx, snaps, ref.id, input.toBranchId, actor.uid);
     tx.create(ref, {
       fromBranchId: input.fromBranchId, toBranchId: input.toBranchId, items, itemCount: items.length,
-      status: transferMachine.assert(null, input.dispatch ? 'IN_TRANSIT' : 'DRAFT'),
+      status: transferMachine.start(input.dispatch ? 'IN_TRANSIT' : 'DRAFT'),
       note: input.note || null, createdBy: actor.uid, createdAt: FieldValue.serverTimestamp(),
       ...(input.dispatch ? { dispatchedBy: actor.uid, dispatchedAt: FieldValue.serverTimestamp() } : {}),
       updatedAt: FieldValue.serverTimestamp(),

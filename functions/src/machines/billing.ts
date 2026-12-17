@@ -193,3 +193,36 @@ export const depositAdjustmentMachine = new StateMachine<DepositAdjustmentStatus
     { from: 'PENDING', to: 'REJECTED', note: 'Rejected: nothing is posted.', permission: 'deposits.approve', action: 'deposit.reject' },
   ],
 });
+
+export const DEPOSIT_ACCOUNT_STATUSES = ['OPEN', 'SETTLING', 'CLOSED'] as const;
+export type DepositAccountStatus = (typeof DEPOSIT_ACCOUNT_STATUSES)[number];
+
+/** A member's security deposit account, one per member (billing/ledger.ts, deposits.ts; docs/PAYMENTS.md). */
+export const depositAccountMachine = new StateMachine<DepositAccountStatus>({
+  name: 'depositAccount',
+  title: 'deposit account',
+  collection: 'orgs/{orgId}/depositAccounts',
+  summary:
+    "A member's security deposit: its balance always equals the sum of its ledger. It opens with the first deposit collected, is settled " +
+    'once the member is done (every book back, no plan running or waiting for payment), and opens again if the member comes back.',
+  states: { OPEN: 'open', SETTLING: 'being settled', CLOSED: 'settled and closed' },
+  initial: ['OPEN'],
+  transitions: [
+    {
+      from: 'OPEN',
+      to: 'SETTLING',
+      note: 'Settlement started: new plans are refused until it is done, and deductions still waiting are decided.',
+      permission: 'deposits.adjust',
+      action: 'deposit.startSettlement',
+    },
+    { from: 'SETTLING', to: 'CLOSED', note: 'The rest of the deposit was refunded (the balance is now zero).', permission: 'deposits.refund', action: 'deposit.refund' },
+    {
+      from: 'CLOSED',
+      to: 'OPEN',
+      note: 'The member came back: a new plan with a deposit was paid, at the counter or online.',
+      permission: 'payments.recordOffline',
+      by: ['system'],
+      action: ['payment.recordOffline', 'payment.online'],
+    },
+  ],
+});

@@ -2,6 +2,7 @@ import { FieldValue, type DocumentSnapshot, type Transaction } from 'firebase-ad
 
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { depositAccountMachine } from '../machines/billing.js';
 
 export type LedgerType = 'DEPOSIT_COLLECTED' | 'DEPOSIT_DEDUCTION' | 'DEPOSIT_REFUND' | 'DEPOSIT_ADJUSTMENT';
 
@@ -34,7 +35,7 @@ export function postLedger(
   if (balance < 0) throw errors.conflict('DEPOSIT_INSUFFICIENT', 'The deposit balance is not enough for this deduction.');
   const base = { memberId: entry.memberId, branchId: entry.branchId, balanceMinor: balance, updatedAt: FieldValue.serverTimestamp() };
   if (account.exists) tx.update(account.ref, base);
-  else tx.create(account.ref, { ...base, status: 'OPEN', createdAt: FieldValue.serverTimestamp() });
+  else tx.create(account.ref, { ...base, status: depositAccountMachine.start('OPEN'), createdAt: FieldValue.serverTimestamp() });
   tx.create(db.collection(`${account.ref.path}/transactions`).doc(), {
     type: entry.type,
     deltaMinor: entry.deltaMinor,

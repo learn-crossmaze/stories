@@ -6,14 +6,27 @@ import { describe, expect, it } from 'vitest';
 
 import { auditNeedKey } from '../../src/core/audit.js';
 import { actionsOf, StateMachine } from '../../src/core/stateMachine.js';
-import { depositAdjustmentMachine, paymentRequestMachine, refundMachine, subscriptionMachine } from '../../src/machines/billing.js';
+import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, subscriptionMachine } from '../../src/machines/billing.js';
 import { loanMachine, reservationMachine, transferMachine } from '../../src/machines/circulation.js';
 import { copyMachine } from '../../src/machines/copies.js';
 import { renderMachines } from '../../src/machines/docs.js';
-import { courierMachine, deliveryMachine } from '../../src/machines/delivery.js';
-import { correctionMachine, EMPLOYEE_MOVES, type EmployeeMove, employeeMachine, leaveRequestMachine, moveAction, payrollRunMachine } from '../../src/machines/hr.js';
-import { ALL_MACHINES } from '../../src/machines/index.js';
+import { courierMachine, courierReportMoves, deliveryMachine } from '../../src/machines/delivery.js';
+import {
+  attendanceMonthMachine,
+  correctionMachine,
+  EMPLOYEE_MOVES,
+  type EmployeeMove,
+  employeeMachine,
+  hrDocumentMachine,
+  leaveRequestMachine,
+  letterMachine,
+  moveAction,
+  payrollRunMachine,
+} from '../../src/machines/hr.js';
+import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
+import { memberMachine } from '../../src/machines/members.js';
 import { whatsAppMachine } from '../../src/machines/messaging.js';
+import { porterReopened } from '../../src/delivery/couriers.js';
 
 // The declared state machines (functions/src/machines, docs/STATE_MACHINES.md). Each machine's moves are written out
 // again here, independently of its declaration, and every from × to pair is checked against them: a move added to or
@@ -49,14 +62,17 @@ function checkPairs(m: StateMachine<string>, allowed: string[]) {
   expect(m.transitions.map((t) => `${t.from}>${t.to}`).sort()).toEqual([...moves].sort());
 }
 
-/** New records: only the initial statuses. */
+/** New records start only in the initial statuses; a stored record with no status is not a new one and moves nowhere. */
 function checkInitial(m: StateMachine<string>, initial: string[]) {
   for (const to of m.states) {
     const ok = initial.includes(to);
-    expect(m.canMove(null, to), `${m.name} new ${to}`).toBe(ok);
-    expect(m.canMove(undefined, to), `${m.name} new ${to}`).toBe(ok);
-    if (ok) expect(m.assert(null, to)).toBe(to);
-    else expect(refusal(() => m.assert(null, to))).toMatchObject(INVALID);
+    expect(m.canStart(to), `${m.name} new ${to}`).toBe(ok);
+    if (ok) expect(m.start(to)).toBe(to);
+    else expect(refusal(() => m.start(to))).toMatchObject(INVALID);
+    for (const missing of [null, undefined, '']) {
+      expect(m.canMove(missing as unknown as string, to), `${m.name} ${String(missing)}>${to}`).toBe(false);
+      expect(refusal(() => m.assert(missing as unknown as string, to)), `${m.name} ${String(missing)}>${to}`).toMatchObject(INVALID);
+    }
   }
 }
 
@@ -78,6 +94,7 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     moves: ['WAITING>ALLOCATED', 'WAITING>CANCELLED', 'ALLOCATED>FULFILLED', 'ALLOCATED>CANCELLED', 'ALLOCATED>EXPIRED'],
   },
   { machine: transferMachine, initial: ['DRAFT', 'IN_TRANSIT'], moves: ['DRAFT>IN_TRANSIT', 'DRAFT>CANCELLED', 'IN_TRANSIT>RECEIVED'] },
+  { machine: memberMachine, initial: ['ACTIVE'], moves: ['ACTIVE>SUSPENDED', 'SUSPENDED>ACTIVE', 'ACTIVE>CLOSED', 'SUSPENDED>CLOSED'] },
   {
     machine: subscriptionMachine,
     initial: ['PENDING_PAYMENT', 'ACTIVE'],
@@ -93,6 +110,7 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     ],
   },
   { machine: depositAdjustmentMachine, initial: ['PENDING'], moves: ['PENDING>APPROVED', 'PENDING>REJECTED'] },
+  { machine: depositAccountMachine, initial: ['OPEN'], moves: ['OPEN>SETTLING', 'SETTLING>CLOSED', 'CLOSED>OPEN'] },
   {
     machine: deliveryMachine,
     initial: ['REQUESTED'],
@@ -130,6 +148,11 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     moves: ['PENDING>APPROVED', 'PENDING>REJECTED', 'APPROVED>PENDING', 'REJECTED>PENDING'],
   },
   {
+    machine: attendanceMonthMachine,
+    initial: ['FINALIZING'],
+    moves: ['FINALIZING>FINALIZED', 'FINALIZING>FINALIZING', 'FINALIZING>REOPENED', 'FINALIZED>REOPENED', 'REOPENED>FINALIZING'],
+  },
+  {
     machine: payrollRunMachine,
     initial: ['PREPARING'],
     moves: ['PREPARING>DRAFT', 'PREPARING>PREPARING', 'DRAFT>PREPARING', 'DRAFT>SUBMITTED', 'SUBMITTED>APPROVED', 'SUBMITTED>DRAFT'],
@@ -142,6 +165,15 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
       'NOTICE_PERIOD>OFFBOARDING', 'OFFBOARDING>OFFBOARDED', 'OFFBOARDED>ONBOARDING',
     ],
   },
+  {
+    machine: hrDocumentMachine,
+    initial: ['PENDING', 'VERIFIED'],
+    moves: [
+      'PENDING>VERIFIED', 'PENDING>REJECTED', 'VERIFIED>EXPIRED', 'VERIFIED>SUPERSEDED', 'EXPIRED>SUPERSEDED',
+      'PENDING>REMOVED', 'REJECTED>REMOVED', 'VERIFIED>REMOVED', 'EXPIRED>REMOVED', 'SUPERSEDED>REMOVED',
+    ],
+  },
+  { machine: letterMachine, initial: ['RELEASED'], moves: ['RELEASED>SUPERSEDED', 'RELEASED>WITHDRAWN'] },
 ];
 
 describe('the state machine helper', () => {
@@ -161,7 +193,8 @@ describe('the state machine helper', () => {
 
   it('allows declared moves and returns the status to write', () => {
     expect(m.assert('A', 'B')).toBe('B');
-    expect(m.assert(null, 'A')).toBe('A');
+    expect(m.start('A')).toBe('A');
+    expect(m.canStart('A')).toBe(true);
     expect(m.canMove('B', 'C')).toBe(true);
     expect(m.next('B')).toEqual(['A', 'C']);
     expect(m.isFinal('C')).toBe(true);
@@ -172,10 +205,35 @@ describe('the state machine helper', () => {
   it('refuses anything else with a plain message', () => {
     expect(refusal(() => m.assert('A', 'C'))).toMatchObject({ ...INVALID, message: "This thing is new and can't become gone." });
     expect(refusal(() => m.assert('C', 'A', { subject: 'Thing 7' }))).toMatchObject({ ...INVALID, message: "Thing 7 is gone and can't become new." });
-    expect(refusal(() => m.assert(null, 'B'))).toMatchObject({ ...INVALID, message: "A new thing can't start as in use." });
+    expect(refusal(() => m.start('B'))).toMatchObject({ ...INVALID, message: "A new thing can't start as in use." });
+    // A stored record whose status is missing is refused, never taken for a new one (which may start as "new").
+    expect(m.canMove(undefined as unknown as string, 'A')).toBe(false);
+    expect(refusal(() => m.assert(undefined as unknown as string, 'A'))).toMatchObject({ ...INVALID, message: "This thing has no status, so it can't become new." });
     expect(refusal(() => m.assert('Z', 'B'))).toMatchObject({ ...INVALID, message: "This thing has a status Stories doesn't know (Z), so it can't become in use." });
     // A move to the same status is a move like any other: refused unless declared.
     expect(refusal(() => m.assert('A', 'A'))).toMatchObject(INVALID);
+  });
+
+  it('tells who may make a move apart: a report makes only the moves declared for it', () => {
+    const r = new StateMachine<'A' | 'B' | 'C'>({
+      name: 'order',
+      title: 'order',
+      collection: 'orders',
+      summary: 'A test machine.',
+      states: { A: 'open', B: 'taken', C: 'done' },
+      initial: ['A'],
+      transitions: [
+        { from: 'A', to: 'B', note: 'Taken.', by: ['report'] },
+        { from: 'B', to: 'A', note: 'Put back by staff.', permission: 'delivery.assign' },
+        { from: 'B', to: 'C', note: 'Done.', by: ['system', 'report'] },
+      ],
+    });
+    expect(r.canMoveBy('A', 'B', 'report')).toBe(true);
+    expect(r.canMoveBy('B', 'C', 'report')).toBe(true);
+    expect(r.canMoveBy('B', 'A', 'report')).toBe(false);
+    expect(r.canMoveBy('A', 'C', 'report')).toBe(false);
+    expect(r.canMoveBy('A', 'B', 'system')).toBe(false);
+    expect(r.canMoveBy('Z', 'B', 'report')).toBe(false);
   });
 
   it('pins a move to its audit action when asked', () => {
@@ -271,17 +329,30 @@ describe('specific rules', () => {
     });
   });
 
-  it('moves a courier order forward only, except a reopened order looking for another rider', () => {
+  it("lets a courier's report move an order forward only, back only when the courier says it reopened it", () => {
     const order = ['BOOKED', 'ASSIGNED', 'IN_TRANSIT', 'DELIVERED'];
     for (const [i, from] of order.entries()) {
       for (const [j, to] of order.entries()) {
-        const back = j < i && !(from === 'ASSIGNED' && to === 'BOOKED');
-        if (back || i === j) expect(courierMachine.canMove(from, to), `${from}>${to}`).toBe(false);
+        for (const reopened of [false, true]) {
+          const ok = j > i || (from === 'ASSIGNED' && to === 'BOOKED' && reopened);
+          expect(courierReportMoves(from, to, reopened), `${from}>${to} reopened=${reopened}`).toBe(ok);
+        }
+      }
+      expect(courierReportMoves(from, 'CANCELLED', false), `${from}>CANCELLED`).toBe(from !== 'DELIVERED');
+    }
+    // A report never moves a cancelled order (staff book it again), nor one still being booked.
+    for (const from of ['CANCELLED', 'BOOKING', 'BOOKING_FAILED']) {
+      for (const to of courierMachine.states) {
+        expect(courierReportMoves(from, to, true), `${from}>${to}`).toBe(false);
       }
     }
-    expect(courierMachine.canMove('ASSIGNED', 'BOOKED')).toBe(true);
+    // The staff moves stay declared: booking again after a cancellation or a failed booking.
+    expect(courierMachine.canMove('CANCELLED', 'BOOKED')).toBe(true);
+    expect(courierMachine.canMove('BOOKING_FAILED', 'BOOKED')).toBe(true);
     for (const to of courierMachine.states) expect(courierMachine.canMove('DELIVERED', to)).toBe(false);
-    expect(courierMachine.canMove('CANCELLED', 'DELIVERED')).toBe(false);
+    // Porter's names for a reopened order; a plain "open" or "created" is not one.
+    expect(['order_reopened', 'Reopened', 'order-reopened'].map(porterReopened)).toEqual([true, true, true]);
+    expect(['open', 'created', 'order_created', 'booked', 'accepted'].map(porterReopened)).toEqual([false, false, false, false, false]);
   });
 
   it('keeps a WhatsApp message read once read, and a failure recorded once', () => {
@@ -290,6 +361,19 @@ describe('specific rules', () => {
       expect(whatsAppMachine.canMove('FAILED', to)).toBe(false);
     }
     expect(whatsAppMachine.canMove('DELIVERED', 'SENT')).toBe(false);
+    // Meta's reports make only the delivery moves, never a send try's (a "sent" for a message still being sent).
+    const byMeta = whatsAppMachine.transitions.filter((t) => t.by?.includes('report')).map((t) => `${t.from}>${t.to}`);
+    expect(byMeta.sort()).toEqual(['DELIVERED>FAILED', 'DELIVERED>READ', 'SENT>DELIVERED', 'SENT>FAILED', 'SENT>READ']);
+    expect(whatsAppMachine.canMoveBy('SENDING', 'SENT', 'report')).toBe(false);
+  });
+
+  it('never moves a closed membership, a closed deposit only back to open, and a removed document nowhere', () => {
+    for (const to of memberMachine.states) expect(memberMachine.canMove('CLOSED', to)).toBe(false);
+    expect(memberMachine.canMove('ACTIVE', 'ACTIVE')).toBe(false);
+    expect(depositAccountMachine.next('CLOSED')).toEqual(['OPEN']);
+    expect(depositAccountMachine.canMove('OPEN', 'CLOSED')).toBe(false);
+    for (const to of hrDocumentMachine.states) expect(hrDocumentMachine.canMove('REMOVED', to)).toBe(false);
+    expect(attendanceMonthMachine.canMove('FINALIZED', 'FINALIZING')).toBe(false);
   });
 
   it("allows each employee step only from the statuses it always could (the old TRANSITIONS table)", () => {
@@ -320,14 +404,19 @@ describe('specific rules', () => {
 describe('docs/STATE_MACHINES.md', () => {
   it('is up to date with the machines (npm run docs:generate)', () => {
     const committed = readFileSync(fileURLToPath(new URL('../../../docs/STATE_MACHINES.md', import.meta.url)), 'utf8');
-    expect(committed).toBe(renderMachines(ALL_MACHINES));
+    expect(committed).toBe(renderMachines(ALL_MACHINES, UNDECLARED));
   });
 
   it('draws every machine with its moves', () => {
-    const text = renderMachines(ALL_MACHINES);
+    const text = renderMachines(ALL_MACHINES, UNDECLARED);
     for (const m of ALL_MACHINES) {
       expect(text).toContain(`(\`${m.name}\`)`);
       for (const t of m.transitions) expect(text).toContain(`  ${t.from} --> ${t.to}`);
     }
+    // It says which statuses no machine declares yet, rather than claiming every status has one.
+    expect(text).toContain('## Statuses without a machine');
+    for (const u of UNDECLARED) expect(text).toContain(`| ${u.what} |`);
+    const declared = new Set(ALL_MACHINES.map((m) => m.collection));
+    for (const u of UNDECLARED) expect(declared.has(u.where), u.what).toBe(false);
   });
 });

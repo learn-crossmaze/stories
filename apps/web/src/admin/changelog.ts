@@ -28,7 +28,9 @@ export const RELEASES: Release[] = [
     title: 'Steps that can’t happen are stopped, with the reason',
     for: ['ALL_STAFF'],
     lines: [
-      'Books, loans, reservations, transfers, plans, payments, refunds, deliveries, leave, attendance corrections, payroll and employee records each move only through the steps Stories allows. A step that doesn’t fit is stopped before anything changes, and the message says why, e.g. “Copy C-0042 is retired and can’t become available.”',
+      'Books, loans, reservations, transfers, memberships, plans, payments, refunds, deposits, deliveries, leave, attendance corrections, closing a month’s attendance, payroll, employee records, employee documents and letters each move only through the steps Stories allows. A step that doesn’t fit is stopped before anything changes, and the message says why, e.g. “Copy C-0042 is retired and can’t become available.”',
+      'Pausing a membership that is already paused, or reactivating one that is already active, is stopped with the reason; the member is no longer sent a message about a change that didn’t happen.',
+      'Issuing a new letter or withdrawing one no longer brings back a letter document that was removed from the employee’s file; it stays removed, with its reason.',
     ],
   },
   {
@@ -37,7 +39,8 @@ export const RELEASES: Release[] = [
     for: [...COUNTER, 'DELIVERY_PERSON'],
     lines: [
       'A courier update that arrives late no longer takes a delivery back a step on the Deliveries board (for example from Picked up to Rider on the way). If a visit is cancelled just as the courier reports it dropped, it stays dropped.',
-      'In the WhatsApp message log, a message that was read stays read, even if a late report from WhatsApp says otherwise.',
+      'A late courier update no longer reopens a cancelled courier booking, or takes the rider off a booking that already has one; only the courier saying the order was reopened does that.',
+      'In the WhatsApp message log, a message that was read stays read, even if a late report from WhatsApp says otherwise or both reports arrive at the same moment.',
     ],
   },
   {

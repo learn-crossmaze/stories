@@ -56,7 +56,7 @@ export async function planAcquisition(
   const results = opts.lines.map((l, i) => ({ bookId: l.bookId, codes: batch.codes[i], copyIds: batch.codes[i].map(() => db.collection(`orgs/${orgId}/copies`).doc().id) }));
 
   function write() {
-    const status = copyMachine.assert(null, 'AVAILABLE');
+    const status = copyMachine.start('AVAILABLE');
     batch.commit();
     opts.lines.forEach((l, i) => {
       const { codes, copyIds } = results[i];

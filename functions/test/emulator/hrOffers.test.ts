@@ -135,6 +135,24 @@ describe('offer letters', () => {
     expect(await docStatus(second.documentId)).toBe('REMOVED');
   });
 
+  it("leaves a letter's document alone once HR has removed it: a newer letter or a withdrawal never brings it back", async () => {
+    const workerId = await recordOf(worker);
+    const file = async (id: string) => (await db.doc(`orgs/${org}/employees/${workerId}/documents/${id}`).get()).data()!;
+    const status = async (id: string) => (await db.doc(`orgs/${org}/offerLetters/${id}`).get()).get('status');
+    const first = await release(hr, workerId);
+    await call(docs.remove, hr, { orgId: org, employeeId: workerId, documentId: first.documentId, reason: 'Filed by mistake' });
+    // The newer letter replaces the first; its document stays removed (a removed document never moves again).
+    const second = await release(bm, workerId, { annualCtc: 300000 });
+    expect(await status(first.offerId)).toBe('SUPERSEDED');
+    expect(await file(first.documentId)).toMatchObject({ status: 'REMOVED', removedReason: 'Filed by mistake' });
+    expect((await file(first.documentId)).supersededBy).toBeUndefined();
+    // Withdrawing a letter whose document HR removed already: the letter is withdrawn, the first removal stands.
+    await call(docs.remove, hr, { orgId: org, employeeId: workerId, documentId: second.documentId, reason: 'Duplicate' });
+    await call(offers.withdraw, bm, { orgId: org, offerId: second.offerId, reason: 'Position filled' });
+    expect(await status(second.offerId)).toBe('WITHDRAWN');
+    expect(await file(second.documentId)).toMatchObject({ status: 'REMOVED', removedReason: 'Duplicate' });
+  });
+
   it('refuses bad terms and people who have left', async () => {
     const workerId = await recordOf(worker);
     expect(await failure(release(hr, workerId, { acceptBy: inDays(-1) }))).toBe('INVALID_INPUT');

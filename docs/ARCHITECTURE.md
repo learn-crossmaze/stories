@@ -416,13 +416,17 @@ so it undoes nothing the handler already did (see Fail closed below).
   names, so throwaway accounts can't fill it); once a limit is used up the call is refused with
   `resource-exhausted`/`RATE_LIMITED` and nothing is written. The member self-service actions have them, as do the
   website's public forms and taps (docs/API.md, Limits; docs/SITE.md).
-- **Declared statuses:** every record with a status (copies, loans, reservations, transfers, subscriptions, payment
-  requests, refunds, deposit adjustments, deliveries and their courier orders, WhatsApp messages, leave requests,
-  attendance corrections, payroll runs, employees) has a machine in `functions/src/machines`, built with
-  `core/stateMachine.ts`. Every status write goes through its `assert`, which refuses an undeclared move with
-  `failed-precondition` / `INVALID_TRANSITION` before anything is written; reports from outside that may arrive late
-  (courier tracking, Meta's delivery reports) are skipped with `canMove` instead. docs/STATE_MACHINES.md is generated
-  from the machines (`npm run docs:generate`) and CI fails when it is stale (`npm run docs:check`).
+- **Declared statuses:** the records with a lifecycle (copies, loans, reservations, transfers, members,
+  subscriptions, payment requests, refunds, deposit adjustments and accounts, deliveries and their courier orders,
+  WhatsApp messages, leave requests, attendance corrections and months, payroll runs, employees, their documents and
+  letters) each have a machine in `functions/src/machines`, built with `core/stateMachine.ts`. A new record starts
+  through its `start`; every later status write goes through its `assert`, checked against the status stored at that
+  moment (in the same transaction), which refuses an undeclared move, or a missing or unknown status, with
+  `failed-precondition` / `INVALID_TRANSITION` before anything is written. Reports from outside that may arrive late,
+  twice or at once (courier tracking, Meta's delivery reports) make only the moves declared for them (`canMoveBy`,
+  mover `report`) and skip any other. The statuses that have no machine yet (on/off switches, payments, the delivery
+  fee, WhatsApp templates, attendance days) are listed in `UNDECLARED` and at the end of docs/STATE_MACHINES.md, which
+  is generated from the machines (`npm run docs:generate`); CI fails when it is stale (`npm run docs:check`).
 - **Idempotency:** each command takes a client-generated `requestId`; the transaction creates
   `idempotency/{fn}:{uid}:{requestId}` with the result (TTL 30 days); a retry returns it. The web retries transient
   failures with the same id. Webhooks dedupe on the gateway's own ids; scheduled jobs use deterministic ids (e.g.

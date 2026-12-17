@@ -220,7 +220,7 @@ links them.
 **Settings → WhatsApp → Message log** shows the latest 50 messages:
 
 - **Sent / Delivered / Read** (delivered and read need the webhook). Meta's reports only move a message forward: a
-  late or repeated one never takes it back, so a message read stays read;
+  late, repeated or simultaneous one never takes it back, so a message read stays read;
 - **Queued**, with a note such as "Meta answered 500. Trying again at 10:30 pm (try 2 of 5)." when a try failed in
   a way that may pass (see below);
 - **Failed**, with Meta's reason;
@@ -303,7 +303,9 @@ latest reason. It is not sent on WhatsApp, which may be what is failing. Look at
   `graph` reports `NO_ANSWER`, apart from `NETWORK` for a connection that never opened) is FAILED at once and not
   sent again, since Meta may have sent it; so once Meta may have accepted a message it is never sent again.
   `deliver` leaves a message whose `nextAttemptAt` has not come (`NOT_DUE`), so the trigger and the maintenance job
-  can't send it early.
+  can't send it early. Each outcome of a try (sent, skipped, queued again, failed) is saved in a transaction against
+  the status stored then, not the claim the try started from: a message the maintenance job has meanwhile closed as
+  FAILED is refused (`INVALID_TRANSITION`) and stays failed, so a late try never queues it again.
 - **Maintenance (every 15 minutes, `platform/maintenance.ts`):** `reapOutbox` sends QUEUED messages whose trigger
   never ran (after 10 minutes) and retries that are due, and marks sends interrupted for 15 minutes FAILED (not
   retried: the message may have gone out). Then `alertFailures` counts FAILED messages per branch with `failedAt` in
@@ -313,11 +315,14 @@ latest reason. It is not sent on WhatsApp, which may be what is failing. Look at
 - **Webhook:** `whatsappWebhook?o=<orgId>&b=<branchId>`.
   - GET answers Meta's verification with the branch's verify token.
   - POST checks `X-Hub-Signature-256` against the app secret and answers 401 when it doesn't match or no secret is
-    saved (`whatsapp-saveConnection` requires one). It records status updates by `wamid`, forward only: a report
-    the message's machine doesn't allow from its current status (an earlier step arriving late, a repeat, `failed`
-    after `read`) is skipped. It sets `whatsappOptOut` on members whose number replied STOP.
+    saved (`whatsapp-saveConnection` requires one). It records status updates by `wamid`, forward only, each in a
+    transaction that reads the message's status again: Meta sends "delivered" and "read" as separate calls that can
+    run at the same moment, and a report the machine doesn't declare for Meta from the status stored then (an
+    earlier step arriving late, a repeat, `failed` after `read`, `sent` for a message still being sent) is skipped.
+    It sets `whatsappOptOut` on members whose number replied STOP.
   - A message's statuses and moves are declared in `functions/src/machines/messaging.ts`
-    ([STATE_MACHINES.md](STATE_MACHINES.md#whatsapp-message-whatsapp)); every status write goes through it.
+    ([STATE_MACHINES.md](STATE_MACHINES.md#whatsapp-message-whatsapp)), with the moves Meta's reports may make marked
+    as theirs; every status write goes through it.
 - **Callables (admin router):** `whatsapp-overview`, `-saveConnection`, `-saveTemplate`, `-addTemplates`,
   `-switchTemplates`, `-removeTemplate`, `-submitTemplate`, `-syncTemplates`, `-sendTest` and `-log`, all requiring
   `messaging.manage` at the branch.

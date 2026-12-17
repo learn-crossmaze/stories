@@ -377,7 +377,7 @@ export const apply = command(
       days,
       year: y,
       reason: input.reason,
-      status: leaveRequestMachine.assert(null, approved ? 'APPROVED' : 'PENDING'),
+      status: leaveRequestMachine.start(approved ? 'APPROVED' : 'PENDING'),
       appliedBy: actor.uid,
       appliedAt: FieldValue.serverTimestamp(),
       decidedBy: approved ? actor.uid : null,

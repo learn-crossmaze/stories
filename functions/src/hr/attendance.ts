@@ -12,7 +12,7 @@ import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { inChunks } from '../core/sweep.js';
-import { correctionMachine } from '../machines/hr.js';
+import { attendanceMonthMachine, type AttendanceMonthStatus, correctionMachine } from '../machines/hr.js';
 import { atIST, businessDate, datesOfMonth, type DayLeave, DEFAULT_RULES, evaluateDay, monthOf, type ShiftRules, summarize, weekdayOf } from './attendanceRules.js';
 import { auditCtx, date, holidayApplies, month, time, WORKING, weeklyOffsOf } from './common.js';
 import { canFor, employeesCol, isOwnRecord, loadEmployee, requireFor } from './model.js';
@@ -260,7 +260,7 @@ export const requestCorrection = command(
       checkOut: input.checkOut,
       reason: input.reason,
       // One per person and day: asking again for a day already decided starts it over.
-      status: correctionMachine.assert(existing.exists ? existing.get('status') : null, 'PENDING'),
+      status: existing.exists ? correctionMachine.assert(existing.get('status'), 'PENDING') : correctionMachine.start('PENDING'),
       requestedAt: FieldValue.serverTimestamp(),
       decidedBy: null,
       decisionNote: null,
@@ -392,7 +392,8 @@ export const finalize = query(
       if (!leave.empty) throw errors.conflict('LEAVE_PENDING', `Decide the ${leave.size} leave request${leave.size === 1 ? '' : 's'} waiting for approval first.`);
       // What to go back to if this run fails (taking over a stalled run: what that run would have gone back to).
       const before = status === 'FINALIZING' ? ((lock.get('previousStatus') as string | null | undefined) ?? null) : status;
-      tx.set(ref, { orgId, month: m, branchId, status: 'FINALIZING', finalizeId, previousStatus: before, finalizingBy: actor.uid, finalizingAt: FieldValue.serverTimestamp() }, { merge: true });
+      const finalizing = lock.exists ? attendanceMonthMachine.assert(status ?? '', 'FINALIZING') : attendanceMonthMachine.start('FINALIZING');
+      tx.set(ref, { orgId, month: m, branchId, status: finalizing, finalizeId, previousStatus: before, finalizingBy: actor.uid, finalizingAt: FieldValue.serverTimestamp() }, { merge: true });
       return before;
     });
 
@@ -489,7 +490,7 @@ export const finalize = query(
         if (lock.get('status') !== 'FINALIZING' || lock.get('finalizeId') !== finalizeId)
           throw errors.conflict('FINALIZE_INTERRUPTED', 'Someone else finalized this month meanwhile. Check it before trying again.');
         tx.update(ref, {
-          status: 'FINALIZED',
+          status: attendanceMonthMachine.assert(lock.get('status'), 'FINALIZED'),
           employees: employees.length,
           finalizedBy: actor.uid,
           finalizedByEmail: actor.email,
@@ -521,7 +522,7 @@ async function restoreLock(ref: DocumentReference, finalizeId: string, previous:
       const lock = await tx.get(ref);
       if (lock.get('status') !== 'FINALIZING' || lock.get('finalizeId') !== finalizeId) return;
       if (previous === null) tx.delete(ref);
-      else tx.update(ref, { status: previous, previousStatus: FieldValue.delete(), finalizingBy: FieldValue.delete(), finalizingAt: FieldValue.delete() });
+      else tx.update(ref, { status: attendanceMonthMachine.assert(lock.get('status'), previous as AttendanceMonthStatus), previousStatus: FieldValue.delete(), finalizingBy: FieldValue.delete(), finalizingAt: FieldValue.delete() });
     });
   } catch (e) {
     logger.error(`attendance-finalize: could not restore ${ref.path} after a failure`, e);
@@ -542,7 +543,7 @@ export const reopen = command(
     const run = await tx.get(db.doc(`orgs/${input.orgId}/payrollRuns/${ref.id}`));
     if (run.exists && ['SUBMITTED', 'APPROVED'].includes(run.get('status'))) throw errors.conflict('PAYROLL_LOCKED', `Payroll for ${input.month} is ${run.get('status') === 'APPROVED' ? 'approved' : 'waiting for approval'}, so attendance can no longer change.`);
     if (run.exists) tx.update(run.ref, { stale: true, version: FieldValue.increment(1) });
-    tx.update(ref, { status: 'REOPENED', reopenedBy: actor.uid, reopenReason: input.reason, reopenedAt: FieldValue.serverTimestamp() });
+    tx.update(ref, { status: attendanceMonthMachine.assert(lock.get('status'), 'REOPENED'), reopenedBy: actor.uid, reopenReason: input.reason, reopenedAt: FieldValue.serverTimestamp() });
     for (const s of summaries.docs) tx.update(s.ref, { stale: true });
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
       action: 'attendance.reopen',

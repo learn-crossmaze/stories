@@ -8,7 +8,7 @@ import { AppError, errors } from '../core/errors.js';
 import { transientStatus } from '../core/retry.js';
 import { db } from '../core/firebase.js';
 import { id } from '../core/schemas.js';
-import { courierMachine, deliveryMachine } from '../machines/delivery.js';
+import { courierMachine, courierReportMoves, type CourierTrackingStatus, deliveryMachine } from '../machines/delivery.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
 import { type Connection, type CourierStatus, CourierError, courierFor, type Stop, type Tracking } from './couriers.js';
 import { queueOut, summary } from './messages.js';
@@ -62,14 +62,16 @@ const refused = (e: unknown) => e instanceof CourierError && e.status >= 400 && 
 /**
  * Books the courier for a dispatched delivery (after the dispatch commits).
  * A failure is saved on the delivery for staff to retry or switch method; it
- * never undoes the dispatch.
+ * never undoes the dispatch. The outcome is saved in a transaction against the
+ * order's status as stored then (machines/delivery.ts), not the one read before
+ * the courier was asked: a booking another try saved meanwhile stands.
  */
 export async function bookCourier(orgId: string, deliveryId: string): Promise<{ booked: boolean; error: string | null }> {
   const ref = deliveriesCol(orgId).doc(deliveryId);
   const snap = await ref.get();
   const d = snap.data() as Delivery & { provider: NonNullable<Delivery['provider']> };
   if (!snap.exists || d.status !== 'OUT' || !d.provider || d.provider.orderId) return { booked: false, error: null };
-  // Checked before the courier is asked: once an order is made, its booking must be saved.
+  // Checked before the courier is asked too: once an order is made, its booking must be saved.
   if (!courierMachine.canMove(d.provider.status, 'BOOKED')) return { booked: false, error: null };
   const courier = courierFor(d.provider.key)!;
   const attempts = (d.provider.attempts ?? 0) + 1;
@@ -80,24 +82,36 @@ export async function bookCourier(orgId: string, deliveryId: string): Promise<{ 
     const branch = await branchRef(orgId, d.branchId).get();
     sent = true;
     const booking = await courier.book(conn, { requestId, ...tripOf(d, branch) });
-    const batch = db.batch();
-    const provider = {
-      ...d.provider, orderId: booking.orderId, status: courierMachine.assert(d.provider.status, 'BOOKED'), trackingUrl: booking.trackingUrl, fareMinor: booking.fareMinor, error: null,
-      attempts, requestNo, requestSpent: false, syncedAt: FieldValue.serverTimestamp(),
-    };
-    batch.update(ref, { provider, updatedAt: FieldValue.serverTimestamp() });
-    queueOut(batch, orgId, deliveryId, { ...d, provider: { ...d.provider, trackingUrl: booking.trackingUrl } });
-    await batch.commit();
+    await db.runTransaction(async (tx) => {
+      const now = (await tx.get(ref)).data() as Delivery | undefined;
+      const p = now?.provider;
+      // Another try of the same request saved it first (the courier answers a repeated request id with the same order).
+      if (p?.orderId) {
+        if (p.orderId !== booking.orderId) logger.warn('courier booking: another order was saved first', { orgId, deliveryId, saved: p.orderId, booked: booking.orderId });
+        return;
+      }
+      const provider = {
+        ...p, orderId: booking.orderId, status: courierMachine.assert(p?.status ?? '', 'BOOKED'), trackingUrl: booking.trackingUrl, fareMinor: booking.fareMinor, error: null,
+        attempts, requestNo, requestSpent: false, syncedAt: FieldValue.serverTimestamp(),
+      };
+      tx.update(ref, { provider, updatedAt: FieldValue.serverTimestamp() });
+      queueOut(tx, orgId, deliveryId, { ...now!, provider: { ...p!, trackingUrl: booking.trackingUrl } });
+    });
     return { booked: true, error: null };
   } catch (e) {
     const known = e instanceof CourierError || e instanceof AppError;
     const error = known ? (e as Error).message : `Could not book ${courier.label}. Try again.`;
     if (!known) logger.error('courier booking', e);
-    await ref.update({
-      'provider.status': courierMachine.assert(d.provider.status, 'BOOKING_FAILED'), 'provider.error': error, 'provider.attempts': attempts,
-      // Not sent (e.g. the courier was switched off): the last request id is unchanged.
-      ...(sent ? { 'provider.requestNo': requestNo, 'provider.requestSpent': refused(e) } : {}),
-      updatedAt: FieldValue.serverTimestamp(),
+    await db.runTransaction(async (tx) => {
+      const p = (await tx.get(ref)).get('provider') as Delivery['provider'] | undefined;
+      // A booking saved meanwhile by another try stands.
+      if (p?.orderId) return;
+      tx.update(ref, {
+        'provider.status': courierMachine.assert(p?.status ?? '', 'BOOKING_FAILED'), 'provider.error': error, 'provider.attempts': attempts,
+        // Not sent (e.g. the courier was switched off): the last request id is unchanged.
+        ...(sent ? { 'provider.requestNo': requestNo, 'provider.requestSpent': refused(e) } : {}),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
     });
     return { booked: false, error };
   }
@@ -139,21 +153,25 @@ export const quote = query('deliveries-quote', z.strictObject({ orgId: id, deliv
 /**
  * Applies the courier's latest state. When the courier drops the books, a
  * delivery is done and a pickup's books are at the branch to be received.
- * Forward only (machines/delivery.ts): a late or repeated report of an earlier
- * step — webhooks can arrive out of order — is skipped, never written back.
+ * Only the moves declared for the courier's reports (machines/delivery.ts
+ * `courierReportMoves`): a late or repeated report of an earlier step —
+ * webhooks can arrive out of order — is skipped, never written back, and a
+ * report never books a cancelled order again (staff do, with a new request id).
  */
 export async function applyTracking(orgId: string, deliveryId: string, t: Tracking) {
   await db.runTransaction(async (tx) => {
     const { ref, d } = await loadDelivery(tx, orgId, deliveryId);
     if (!d.provider) return;
     const current = d.provider.status;
-    const late = t.status !== 'UNKNOWN' && t.status !== current && !courierMachine.canMove(current, t.status);
+    const moves = t.status !== 'UNKNOWN' && t.status !== current;
+    const reopened = courierFor(d.provider.key)?.reopened(t.raw) ?? false;
+    const late = moves && !courierReportMoves(current, t.status, reopened);
     if (late) logger.info('courier tracking: late report skipped', { orgId, deliveryId, current, reported: t.status, raw: t.raw });
     const provider = late
       ? { ...d.provider, syncedAt: FieldValue.serverTimestamp() }
       : {
           ...d.provider,
-          status: t.status === 'UNKNOWN' ? current : t.status,
+          status: moves ? courierMachine.assert(current, t.status as CourierTrackingStatus) : current,
           raw: t.raw || d.provider.raw,
           trackingUrl: t.trackingUrl ?? d.provider.trackingUrl,
           fareMinor: t.fareMinor ?? d.provider.fareMinor,

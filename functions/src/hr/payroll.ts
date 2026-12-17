@@ -277,7 +277,7 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
     if (LOCKED.includes(run.get('status'))) throw errors.conflict('RUN_LOCKED', `Payroll for ${m} is ${statusWord(run)}.`);
     if (run.get('status') === 'PREPARING' && Date.now() - (ms(run.get('preparingAt')) ?? 0) < PREPARING_TIMEOUT_MS)
       throw errors.conflict('RUN_PREPARING', `Payroll for ${m} is being prepared. Try again in a few minutes.`);
-    const status = payrollRunMachine.assert(run.exists ? run.get('status') : null, 'PREPARING');
+    const status = run.exists ? payrollRunMachine.assert(run.get('status'), 'PREPARING') : payrollRunMachine.start('PREPARING');
     tx.set(ref, { orgId, month: m, branchId, status, prepareId, preparingBy: actor.uid, preparingAt: FieldValue.serverTimestamp() }, { merge: true });
     // A run that existed keeps its last figures (marked stale) if this fails; a new one goes away.
     return { version: (run.get('version') as number | undefined) ?? 0, finalizeId: (lock.get('finalizeId') as string | undefined) ?? null, existed: run.get('employees') !== undefined };

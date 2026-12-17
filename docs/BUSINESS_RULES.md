@@ -45,11 +45,14 @@
 
 ## 2. Circulation state machines
 
-Every status in Stories — copies, loans, reservations, transfers, and the billing, delivery, messaging and HR records —
-moves only along the transitions declared in `functions/src/machines`. **[STATE_MACHINES.md](STATE_MACHINES.md)** has
-each one as a diagram and a table (who may make each move, its audit action, what happens); it is generated from the
-code (`npm run docs:generate`) and CI fails when it is out of date, so it is the reference rather than a chart here.
-Any move not declared there is refused before anything is written (`INVALID_TRANSITION`).
+The records with a lifecycle of their own — copies, loans, reservations, transfers, memberships, and the billing,
+delivery, messaging and HR records listed in **[STATE_MACHINES.md](STATE_MACHINES.md)** — move only along the
+transitions declared for them in `functions/src/machines`. That page has each one as a diagram and a table (who may
+make each move, its audit action, what happens); it is generated from the code (`npm run docs:generate`) and CI fails
+when it is out of date, so it is the reference rather than a chart here. Any move not declared there is refused before
+anything is written (`INVALID_TRANSITION`), and so is a record whose status is missing or unknown. A few simple
+statuses have no machine yet (on/off switches such as archived settings, payments, the delivery fee, WhatsApp
+templates, whose status Meta decides): the page lists them at the end, under *Statuses without a machine*.
 
 In short, for circulation:
 

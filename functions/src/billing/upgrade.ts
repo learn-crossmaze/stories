@@ -261,7 +261,7 @@ export async function startUpgrade(
     kind: 'UPGRADE',
     previousSubscriptionId: cur.subscriptionId,
     upgrade,
-    status: subscriptionMachine.assert(null, 'PENDING_PAYMENT'),
+    status: subscriptionMachine.start('PENDING_PAYMENT'),
     amountDue,
     startAt: null,
     endAt: null,

@@ -11,6 +11,7 @@ import { LINKS, notify } from '../core/notify.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { dateKeyIST } from '../core/time.js';
+import { hrDocumentMachine, letterMachine } from '../machines/hr.js';
 import { auditCtx, date } from './common.js';
 import { ROLES, type Permission, type Role } from '../generated/rbac.js';
 import { letterPdf } from './letterPdf.js';
@@ -39,6 +40,8 @@ const PREFIX: Record<LetterKind, string> = { OFFER: 'OL', APPOINTMENT: 'AL', CUS
 const OFFERABLE = ['DRAFT', 'ONBOARDING', 'ACTIVE'];
 
 const offersCol = (orgId: string) => db.collection(`orgs/${orgId}/offerLetters`);
+/** The document a letter is filed as, on the employee's file. */
+const documentOf = (orgId: string, employeeId: string, letter: DocumentSnapshot) => db.doc(`orgs/${orgId}/employees/${employeeId}/documents/${letter.get('documentId')}`);
 const kindOf = (letter: DocumentSnapshot) => ((letter.get('kind') as LetterKind | undefined) ?? 'OFFER');
 const permissionFor = (kind: LetterKind): Permission => (kind === 'OFFER' ? 'offers.release' : 'letters.issue');
 
@@ -234,9 +237,14 @@ async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: Off
     branchId: employee.get('branchId') ?? null,
   };
   const replaced = sameKind.filter((d) => d.get('status') === 'RELEASED');
-  for (const old of replaced) {
-    tx.update(old.ref, { status: 'SUPERSEDED', supersededBy: letterRef.id, updatedAt: FieldValue.serverTimestamp() });
-    tx.update(db.doc(`orgs/${input.orgId}/employees/${input.employeeId}/documents/${old.get('documentId')}`), { status: 'SUPERSEDED', supersededBy: docRef.id, updatedAt: FieldValue.serverTimestamp() });
+  const replacedDocs = await Promise.all(replaced.map((old) => tx.get(documentOf(input.orgId, input.employeeId, old))));
+  for (const [i, old] of replaced.entries()) {
+    tx.update(old.ref, { status: letterMachine.assert(old.get('status'), 'SUPERSEDED'), supersededBy: letterRef.id, updatedAt: FieldValue.serverTimestamp() });
+    // Its document is replaced too, unless it has already left the file (removed, or replaced by an upload of the same type).
+    const file = replacedDocs[i];
+    if (file.exists && hrDocumentMachine.canMove(file.get('status'), 'SUPERSEDED')) {
+      tx.update(file.ref, { status: hrDocumentMachine.assert(file.get('status'), 'SUPERSEDED'), supersededBy: docRef.id, updatedAt: FieldValue.serverTimestamp() });
+    }
   }
   tx.create(docRef, {
     ...copies,
@@ -251,7 +259,7 @@ async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: Off
     number,
     issuedOn: today,
     expiresOn: null,
-    status: 'VERIFIED',
+    status: hrDocumentMachine.start('VERIFIED'),
     uploadedBy: actor.uid,
     uploadedByEmail: actor.email,
     selfUploaded: false,
@@ -284,7 +292,7 @@ async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: Off
     workLocation: c.ctx.workLocation,
     signatoryName: c.ctx.signatoryName,
     signatoryTitle: c.ctx.signatoryTitle,
-    status: 'RELEASED',
+    status: letterMachine.start('RELEASED'),
     documentId: docRef.id,
     releasedBy: actor.uid,
     releasedByEmail: actor.email,
@@ -338,13 +346,17 @@ export const withdraw = command('offers-withdraw', z.strictObject({ orgId: id, o
   await requireIssuer(actor, input.orgId, employee, kind, tx);
   if (letter.get('status') !== 'RELEASED') throw errors.conflict('NOT_RELEASED', 'Only a released letter can be withdrawn.');
   const name = (letter.get('templateName') as string | undefined) ?? 'Offer letter';
-  tx.update(ref, { status: 'WITHDRAWN', withdrawnBy: actor.uid, withdrawnReason: input.reason, withdrawnAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-  tx.update(db.doc(`orgs/${input.orgId}/employees/${employee.id}/documents/${letter.get('documentId')}`), {
-    status: 'REMOVED',
-    removedBy: actor.uid,
-    removedReason: `${name} withdrawn: ${input.reason}`,
-    updatedAt: FieldValue.serverTimestamp(),
-  });
+  const file = await tx.get(documentOf(input.orgId, employee.id, letter));
+  tx.update(ref, { status: letterMachine.assert(letter.get('status'), 'WITHDRAWN'), withdrawnBy: actor.uid, withdrawnReason: input.reason, withdrawnAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  // Its document leaves the file, unless HR has removed it already (the first removal and its reason stand).
+  if (file.exists && file.get('status') !== 'REMOVED') {
+    tx.update(file.ref, {
+      status: hrDocumentMachine.assert(file.get('status'), 'REMOVED'),
+      removedBy: actor.uid,
+      removedReason: `${name} withdrawn: ${input.reason}`,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  }
   notify(tx, employee.get('uid'), { orgId: input.orgId, kind: kind === 'OFFER' ? 'offer.withdrawn' : 'letter.withdrawn', title: `Your ${name.toLowerCase()} was withdrawn`, body: input.reason, link: LINKS.me, key: requestId }, actor.uid);
   recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
     action: kind === 'OFFER' ? 'employee.offer.withdraw' : 'employee.letter.withdraw',

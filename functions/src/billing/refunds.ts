@@ -157,7 +157,7 @@ export const refundPayment = query('payments-refund', refundSchema, async ({ act
       ...(offline ? { depositTakenMinor: input.depositMinor } : {}),
       method: input.method, reference: input.reference || null, reason: input.reason,
       gateway: offline ? null : { provider: 'razorpay', paymentId: gatewayPaymentId, refundId: null, speed: input.speed },
-      status: refundMachine.assert(null, offline ? 'SUCCESS' : 'PROCESSING'), requestId: input.requestId, recordedBy: actor.uid, recordedByEmail: actor.email,
+      status: refundMachine.start(offline ? 'SUCCESS' : 'PROCESSING'), requestId: input.requestId, recordedBy: actor.uid, recordedByEmail: actor.email,
       at: FieldValue.serverTimestamp(),
     });
     tx.update(payRef, {

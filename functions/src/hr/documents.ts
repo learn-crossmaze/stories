@@ -13,6 +13,7 @@ import type { Actor } from '../core/rbac.js';
 import { id, name, reason } from '../core/schemas.js';
 import { JOB_OPTIONS, sweep } from '../core/sweep.js';
 import { dateKeyIST } from '../core/time.js';
+import { hrDocumentMachine, type HrDocumentStatus } from '../machines/hr.js';
 import { auditCtx, date } from './common.js';
 import { type ChecklistItem, canFor, loadEmployee } from './model.js';
 import { deleteFile, stagedCommand, storeNew } from './staged.js';
@@ -34,7 +35,8 @@ const FILE_TYPES: { type: string; ext: string; matches: (b: Buffer) => boolean }
 ];
 
 export const DOCUMENT_CATEGORIES = ['IDENTITY', 'ADDRESS', 'STATUTORY', 'CONTRACT', 'EDUCATION', 'EMPLOYMENT', 'OTHER'] as const;
-export type DocumentStatus = 'PENDING' | 'VERIFIED' | 'REJECTED' | 'EXPIRED' | 'SUPERSEDED' | 'REMOVED';
+/** A document's status: which moves are allowed is declared in machines/hr.ts (`hrDocumentMachine`). */
+export type DocumentStatus = HrDocumentStatus;
 
 export interface DocumentType {
   name: string;
@@ -94,7 +96,7 @@ const isSelf = (actor: Actor, employee: DocumentSnapshot) => !!employee.get('uid
 async function verifyEffects(tx: Transaction, actor: Actor, orgId: string, employee: DocumentSnapshot, typeId: string, type: DocumentType, keepId: string) {
   const older = await tx.get(documentsCol(orgId, employee.id).where('typeId', '==', typeId).where('status', 'in', ['VERIFIED', 'EXPIRED']));
   return () => {
-    for (const d of older.docs) if (d.id !== keepId) tx.update(d.ref, { status: 'SUPERSEDED', supersededBy: keepId, updatedAt: FieldValue.serverTimestamp() });
+    for (const d of older.docs) if (d.id !== keepId) tx.update(d.ref, { status: hrDocumentMachine.assert(d.get('status'), 'SUPERSEDED'), supersededBy: keepId, updatedAt: FieldValue.serverTimestamp() });
     const items = (employee.get('onboarding') ?? null) as ChecklistItem[] | null;
     if (type.checklistKey && employee.get('status') === 'ONBOARDING' && items?.some((i) => i.key === type.checklistKey && !i.done)) {
       const next = items.map((i) => (i.key === type.checklistKey ? { ...i, done: true, doneBy: actor.email ?? actor.uid, doneAt: new Date().toISOString() } : i));
@@ -176,7 +178,7 @@ export const upload = stagedCommand(
       number: input.number,
       issuedOn: input.issuedOn || null,
       expiresOn: input.expiresOn || null,
-      status: (verified ? 'VERIFIED' : 'PENDING') as DocumentStatus,
+      status: hrDocumentMachine.start(verified ? 'VERIFIED' : 'PENDING'),
       uploadedBy: actor.uid,
       uploadedByEmail: actor.email,
       selfUploaded: !staff,
@@ -213,7 +215,7 @@ export const review = command(
     if (input.decision === 'REJECT' && input.reason.length < 3) throw errors.invalid('Say why the document is rejected, so the employee can fix it.');
     const type = await loadType(tx, input.orgId, doc.get('typeId')).catch(() => null);
     const effects = input.decision === 'VERIFY' && type ? await verifyEffects(tx, actor, input.orgId, employee, doc.get('typeId'), type, doc.id) : null;
-    const status: DocumentStatus = input.decision === 'VERIFY' ? 'VERIFIED' : 'REJECTED';
+    const status = hrDocumentMachine.assert(doc.get('status'), input.decision === 'VERIFY' ? 'VERIFIED' : 'REJECTED');
     tx.update(ref, {
       status,
       verifiedBy: actor.uid,
@@ -261,7 +263,7 @@ export const remove = command(
     // Employees may withdraw their own upload until HR has accepted it.
     const ownDraft = isSelf(actor, employee) && doc.get('uploadedBy') === actor.uid && ['PENDING', 'REJECTED'].includes(doc.get('status'));
     if (!staff && !ownDraft) throw errors.forbidden();
-    tx.update(ref, { status: 'REMOVED', removedBy: actor.uid, removedReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(ref, { status: hrDocumentMachine.assert(doc.get('status'), 'REMOVED'), removedBy: actor.uid, removedReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
       action: 'employee.document.remove',
       entityType: 'employee',
@@ -370,7 +372,7 @@ export async function expireDocuments(now = new Date()): Promise<number> {
     db.runTransaction(async (tx) => {
       const snap = await tx.get(d.ref);
       if (snap.get('status') !== 'VERIFIED' || !(snap.get('expiresOn') < today)) return false;
-      tx.update(d.ref, { status: 'EXPIRED', expiredAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(d.ref, { status: hrDocumentMachine.assert(snap.get('status'), 'EXPIRED'), expiredAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
       recordAudit(tx, { actorUid: 'system' }, snap.get('orgId'), {
         action: 'employee.document.expire',
         entityType: 'employee',

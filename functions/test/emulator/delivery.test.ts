@@ -495,9 +495,33 @@ describe('courier apps (Porter)', () => {
 
     // Porter cancelled that order: booking again needs a fresh request id.
     await courier.applyTracking(org, deliveryId, { status: 'CANCELLED', raw: 'cancelled', trackingUrl: null, fareMinor: null, partner: null });
+    // A late "created" for the cancelled order (a retried webhook, read from the event when Porter's API is down) books
+    // nothing: only staff book a cancelled order again, so it doesn't stand in the way of that.
+    await courier.applyTracking(org, deliveryId, { status: 'BOOKED', raw: 'order_created', trackingUrl: null, fareMinor: null, partner: null });
+    expect((await delivery(deliveryId)).provider).toMatchObject({ status: 'CANCELLED', raw: 'cancelled', orderId: 'CRN1' });
     await call(courier.book, lib, { orgId: org, deliveryId }, null);
     expect(ids()).toEqual([deliveryId, deliveryId, deliveryId, `${deliveryId}-2`]);
     expect((await delivery(deliveryId)).provider).toMatchObject({ status: 'BOOKED', orderId: 'CRN2', requestNo: 2 });
+  });
+
+  it('two booking tries at once save one booking: a try that fails meanwhile never marks the booked order failed', async () => {
+    await settings({ couriers: { PORTER: { enabled: true, environment: 'LIVE', apiKey: 'porter-key-123' } } });
+    let n = 0;
+    const calls = fakeCourier({
+      // The dispatch's own booking fails; of the two tries after it, the first books and the second is refused.
+      'POST /v1/orders/create': () => (++n === 2 ? { json: { order_id: 'CRN5' } } : { status: 502, json: { message: 'Bad gateway' } }),
+    });
+    const memberId = await register('Asha Rao');
+    await subscribe(memberId);
+    const [a] = await acquire('The Blue Umbrella');
+    const { deliveryId } = await request(memberId);
+    await call(orders.dispatch, lib, { orgId: org, deliveryId, method: 'PORTER', barcodes: [a] });
+    expect((await delivery(deliveryId)).provider).toMatchObject({ status: 'BOOKING_FAILED', orderId: null });
+
+    const tries = await Promise.all([courier.bookCourier(org, deliveryId), courier.bookCourier(org, deliveryId)]);
+    expect(tries.map((t) => t.booked).sort()).toEqual([false, true]);
+    expect(calls.filter((c) => c.path === '/v1/orders/create').map((c) => c.body.request_id)).toEqual([deliveryId, deliveryId, deliveryId]);
+    expect((await delivery(deliveryId)).provider).toMatchObject({ status: 'BOOKED', orderId: 'CRN5', error: null });
   });
 
   it('tracking only moves forward: a late or repeated report is skipped, a reopened order finds another rider', async () => {
@@ -517,6 +541,10 @@ describe('courier apps (Porter)', () => {
     const provider = async () => (await delivery(deliveryId)).provider;
 
     await report('ASSIGNED', 'accepted', rider('Raju'));
+    // A late "open" or "created" from before the rider accepted is not a reopening: skipped, the rider stays.
+    await report('BOOKED', 'open');
+    await report('BOOKED', 'created');
+    expect(await provider()).toMatchObject({ status: 'ASSIGNED', raw: 'accepted', partner: { name: 'Raju' } });
     // The rider dropped out before pickup: Porter reopens the order and another rider takes it.
     await report('BOOKED', 'reopened');
     expect(await provider()).toMatchObject({ status: 'BOOKED', raw: 'reopened' });

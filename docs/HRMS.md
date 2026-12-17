@@ -157,6 +157,10 @@ Records without a branch (head office staff) need the permission across all bran
 | `orgs/{o}/employees/{e}/documents/{d}` | `typeId/typeName`, `fileName`, `contentType`, `size`, `storagePath`, `storageBucket`, `number`, `issuedOn`, `expiresOn`, `status`, uploader, verifier, `rejectReason`, and copies of `orgId`, `branchId`, `employeeUid`, `employeeName`, `employeeCode` for the queue | HR who may verify documents or edit employees, at the employee's branch; the employee |
 | Storage `hr/{orgId}/{employeeId}/{d}.{pdf,jpg,png}` | the file | nobody directly (Storage rules deny it); through `documents-open` only |
 
+A document's statuses (PENDING, VERIFIED, REJECTED, EXPIRED, SUPERSEDED, REMOVED) and the moves between them are
+declared in `functions/src/machines/hr.ts` ([STATE_MACHINES.md](STATE_MACHINES.md#employee-document-employeedocument)):
+a removed document never moves again, and one whose status is missing or unknown is refused (`INVALID_TRANSITION`).
+
 **Default types:** Aadhaar card, PAN card, bank proof, and signed offer letter are required. Address proof, photograph,
 education certificate and previous employment letter are optional. Driving licence and police verification have
 expiry dates. HR changes or adds types under **Settings → Document types**.
@@ -275,7 +279,9 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   - It closes the month first: one transaction checks nothing is waiting and sets the lock to FINALIZING. From then
     on punches, adjustments, corrections and leave decisions for the month are refused, exactly as for a finalized
     month. A last transaction sets FINALIZED. If finalizing fails, the lock goes back to what it was; a run that
-    never finished (a crash) is taken over by finalizing again after 15 minutes.
+    never finished (a crash) is taken over by finalizing again after 15 minutes. The lock's moves (finalizing,
+    finalized, reopened) are declared in `functions/src/machines/hr.ts`
+    ([STATE_MACHINES.md](STATE_MACHINES.md#attendance-month-attendancemonth)).
   - It covers the people at the branch now (employed at some point in the month) and reads each one's days by
     employee, so someone who moved branch during the month keeps the days recorded at their old branch.
   - Every employed day gets its final evaluation: days without a record become absent, weekly off or holiday, and a
@@ -563,12 +569,14 @@ a branch manager's own letter comes from HR or another manager at the branch. Th
   file if it does not commit):
   - files it in the employee's documents as a verified **Offer letter** (the letter and the document are created
     with that id, never over existing ones), so it shows under **My documents** in My employment at once;
-  - marks any earlier released letter, and its document, as replaced;
+  - marks any earlier released letter, and its document, as replaced (a document HR has already removed stays
+    removed);
   - notifies the employee (`offer.released`) and writes an `employee.offer.release` audit entry.
 - **Open** (`offers-open`): the letter for releasers at the branch or the employee, audited. The employee can also
   open it from My documents (`documents-open`).
 - **Withdraw** (`offers-withdraw`, with a reason): the offer becomes WITHDRAWN, its document is removed (kept for the
-  record), and the employee is told.
+  record; if HR removed it already, that removal and its reason stand), and the employee is told. A letter's moves
+  are declared in `functions/src/machines/hr.ts` ([STATE_MACHINES.md](STATE_MACHINES.md#letter-letter)).
 - Offers go to employees in draft, onboarding or active. The signed copy the employee returns is still uploaded
   under **Signed offer letter**, which ticks the onboarding item "Offer letter signed".
 

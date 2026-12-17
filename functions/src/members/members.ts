@@ -11,6 +11,7 @@ import { db } from '../core/firebase.js';
 import { branchPatterns, existingCodes, reserveCodes } from '../core/numbering.js';
 import { address, id, reason } from '../core/schemas.js';
 import { subscriptionMachine } from '../machines/billing.js';
+import { memberMachine } from '../machines/members.js';
 import { ageOn, audienceFor, ADULT_AGE, type Member, normalizePhone } from './model.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
 
@@ -164,7 +165,7 @@ export async function createMember(
     address: input.address,
     homeBranchId: input.homeBranchId,
     branchId: input.homeBranchId,
-    status: 'ACTIVE',
+    status: memberMachine.start('ACTIVE'),
     guardian: person.guardian,
     accountHolderUid: opts.accountHolderUid,
     householdId: null,
@@ -311,7 +312,7 @@ export const setStatus = command(
       : (await tx.get(db.collection(`orgs/${input.orgId}/subscriptions`).where('memberId', '==', input.memberId).where('status', '==', 'PENDING_PAYMENT'))).docs;
     const requests = await readOpenRequests(tx, input.orgId, pending.map((p) => p.id));
 
-    tx.update(snap.ref, { status: input.status, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(snap.ref, { status: memberMachine.assert(member.status, input.status), updatedAt: FieldValue.serverTimestamp() });
     if (input.status === 'CLOSED' && member.phone) tx.delete(db.doc(`orgs/${input.orgId}/phoneIndex/${member.phone}`));
     const why = `Membership ${input.status === 'CLOSED' ? 'closed' : 'suspended'}`;
     for (const p of pending) {

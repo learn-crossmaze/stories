@@ -2,14 +2,19 @@ import type { Permission } from '../generated/rbac.js';
 import { errors } from './errors.js';
 
 /**
- * Declared state machines (docs/STATE_MACHINES.md, generated from functions/src/machines). A record with a status
- * moves only along the transitions its machine declares: every status write goes through `assert`, which refuses
- * anything else with `failed-precondition` / INVALID_TRANSITION before a document is written. Commands keep their
- * own checks too (who may act, the reason a client branches on); the machine is what no path can get round.
+ * Declared state machines (docs/STATE_MACHINES.md, generated from functions/src/machines). A record with a declared
+ * machine moves only along the transitions it declares: a new record starts through `start`, every later status write
+ * goes through `assert` from the status stored now, and anything else is refused with `failed-precondition` /
+ * INVALID_TRANSITION before a document is written. Commands keep their own checks too (who may act, the reason a
+ * client branches on); the machine is what no path can get round.
  */
 
-/** Who besides a permission holder may make a move. */
-export type Mover = 'member' | 'employee' | 'system';
+/**
+ * Who besides a permission holder may make a move. `report` is a provider's report from outside (a courier's
+ * tracking, Meta's delivery reports): one may arrive late, twice or out of order, so a report makes only the moves
+ * declared for it (`canMoveBy`) and any other is skipped rather than refused.
+ */
+export type Mover = 'member' | 'employee' | 'system' | 'report';
 
 export interface Transition<S extends string> {
   from: S;
@@ -103,34 +108,55 @@ export class StateMachine<S extends string> {
     return !this.transitions.some((t) => t.from === s);
   }
 
-  /**
-   * Whether a record in `from` may move to `to` (`from` null or undefined: a new record starting in `to`). For screens
-   * deciding what to offer, and for updates from outside that are skipped rather than refused (a courier's or Meta's
-   * late report).
-   */
-  canMove(from: string | null | undefined, to: string): boolean {
-    if (from === null || from === undefined) return this.has(to) && this.initial.includes(to);
-    return this.moves.has(`${from}>${to}`);
+  /** Whether a new record may start in `to`. */
+  canStart(to: string): boolean {
+    return this.has(to) && this.initial.includes(to);
   }
 
   /**
-   * The status to write for a move from `from` to `to` (`from` null or undefined: a new record), or a refusal:
-   * `failed-precondition` / INVALID_TRANSITION with a plain message, thrown before anything is written. `subject`
-   * names the record in the message (default "This <title>"). `action` pins the move to the one audited as that
-   * action, where two named steps reach the same status (an employee's "mark as joined" and "withdraw resignation").
+   * The status a new record starts in, or a refusal (`failed-precondition` / INVALID_TRANSITION) when `to` isn't one
+   * of the machine's initial statuses. Only for a record being created: a write to one that exists goes through
+   * `assert` from its stored status, so a stored record with no status can never pass as new.
    */
-  assert(from: string | null | undefined, to: S, opts: { subject?: string; action?: string } = {}): S {
-    if (this.canMove(from, to)) {
-      const step = from === null || from === undefined ? undefined : this.find(from, to);
-      if (!opts.action || (step && actionsOf(step).includes(opts.action))) return to;
-    }
+  start(to: S): S {
+    if (this.canStart(to)) return to;
+    throw errors.conflict('INVALID_TRANSITION', `A new ${this.title} can't start as ${this.label(to)}.`);
+  }
+
+  /**
+   * Whether a record in `from` may move to `to`. A `from` the machine doesn't declare (missing, or a value it doesn't
+   * know) never moves. For screens deciding what to offer, and for a step that leaves a record alone when another
+   * path has already moved it.
+   */
+  canMove(from: string, to: string): boolean {
+    return this.has(from) && this.moves.has(`${from}>${to}`);
+  }
+
+  /**
+   * Whether `mover` may make the move from `from` to `to`: a declared move that names it in `by`. Reports from outside
+   * (`report`) use it to skip anything not declared for them, such as an earlier step arriving late.
+   */
+  canMoveBy(from: string, to: string, mover: Mover): boolean {
+    return this.canMove(from, to) && (this.find(from, to)?.by ?? []).includes(mover);
+  }
+
+  /**
+   * The status to write for a move from the stored status `from` to `to`, or a refusal: `failed-precondition` /
+   * INVALID_TRANSITION with a plain message, thrown before anything is written. A `from` the machine doesn't declare
+   * (a missing status included) is refused. `subject` names the record in the message (default "This <title>").
+   * `action` pins the move to the one audited as that action, where two named steps reach the same status (an
+   * employee's "mark as joined" and "withdraw resignation").
+   */
+  assert(from: string, to: S, opts: { subject?: string; action?: string } = {}): S {
+    const step = this.canMove(from, to) ? this.find(from, to) : undefined;
+    if (step && (!opts.action || actionsOf(step).includes(opts.action))) return to;
     throw errors.conflict('INVALID_TRANSITION', this.refusal(from, to, opts));
   }
 
-  private refusal(from: string | null | undefined, to: S, opts: { subject?: string; action?: string }): string {
+  private refusal(from: unknown, to: S, opts: { subject?: string; action?: string }): string {
     const subject = opts.subject ?? `This ${this.title}`;
-    if (from === null || from === undefined) return `A new ${this.title} can't start as ${this.label(to)}.`;
-    if (!this.has(from)) return `${subject} has a status Stories doesn't know (${from}), so it can't become ${this.label(to)}.`;
+    if (from === null || from === undefined || from === '') return `${subject} has no status, so it can't become ${this.label(to)}.`;
+    if (!this.has(from)) return `${subject} has a status Stories doesn't know (${String(from)}), so it can't become ${this.label(to)}.`;
     if (opts.action) return `This can't be done while the ${this.title} is ${this.label(from)}.`;
     return `${subject} is ${this.label(from)} and can't become ${this.label(to)}.`;
   }

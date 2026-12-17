@@ -73,7 +73,7 @@ export async function placeReservation(
       createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
     };
     const copy = shelf.docs[0];
-    const status = reservationMachine.assert(null, 'WAITING');
+    const status = reservationMachine.start('WAITING');
     tx.create(ref, { ...base, status, allocatedCopyId: null, allocatedCopyCode: null, holdUntil: null });
     if (copy) {
       // A copy is on the shelf: set it aside at once (the reservation never joins the queue).

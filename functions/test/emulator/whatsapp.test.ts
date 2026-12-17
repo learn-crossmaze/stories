@@ -19,11 +19,13 @@ let org: string, central: string;
 const CONN = { phoneNumberId: '1234567890', wabaId: '9876543210', accessToken: 'EAAG-test-token', appSecret: 'app-secret-1', language: 'en' };
 const GRAPH = 'https://graph.facebook.com/v23.0';
 
-/** Fake Graph API: records calls; `routes` answers by "METHOD path". Everything else (emulators) is real. */
-function fakeMeta(routes: Record<string, (body: Record<string, unknown>) => { status?: number; json: unknown }> = {}) {
+type Answer = { status?: number; json: unknown };
+
+/** Fake Graph API: records calls; `routes` answers by "METHOD path" (at once, or after something it waits for). Everything else (emulators) is real. */
+function fakeMeta(routes: Record<string, (body: Record<string, unknown>) => Answer | Promise<Answer>> = {}) {
   const calls: { method: string; path: string; body: Record<string, unknown>; auth: string | null }[] = [];
   const real = globalThis.fetch;
-  const all: Record<string, (body: Record<string, unknown>) => { status?: number; json: unknown }> = {
+  const all: Record<string, (body: Record<string, unknown>) => Answer | Promise<Answer>> = {
     [`GET /${CONN.phoneNumberId}`]: () => ({ json: { display_phone_number: '+91 98765 00000', verified_name: 'Stories Central' } }),
     [`GET /${CONN.wabaId}/phone_numbers`]: () => ({ json: { data: [{ id: CONN.phoneNumberId }] } }),
     [`POST /${CONN.phoneNumberId}/messages`]: () => ({ json: { messages: [{ id: `wamid.${calls.length}` }] } }),
@@ -38,7 +40,7 @@ function fakeMeta(routes: Record<string, (body: Record<string, unknown>) => { st
     calls.push({ method, path, body, auth: (init?.headers as Record<string, string>)?.Authorization ?? null });
     const route = all[`${method} ${path}`];
     if (!route) return Response.json({ error: { code: 100, message: 'Unsupported request' } }, { status: 400 });
-    const r = route(body);
+    const r = await route(body);
     return Response.json(r.json, { status: r.status ?? 200 });
   });
   return calls;
@@ -199,6 +201,47 @@ describe('sending', () => {
     expect((await webhook('POST', status('deleted'))).status).toBe(200);
     expect((await queued.ref.get()).data()).toMatchObject({ status: 'READ', error: null });
     expect((await queued.ref.get()).get('failedAt')).toBeUndefined();
+  });
+
+  it("saves Meta's reports against the status stored then: a read and a delivered report arriving together leave it read", async () => {
+    fakeMeta();
+    await connect();
+    await template('member_welcome');
+    await call(members.register, lib, { orgId: org, homeBranchId: central, fullName: 'Asha Rao', dob: '1990-05-01', phone: '98765 43210' });
+    await call(members.register, lib, { orgId: org, homeBranchId: central, fullName: 'Ravi Rao', dob: '1990-05-01', phone: '98111 22222' });
+    const messages = await outbox();
+    for (const m of messages) expect(await deliver(org, m.id)).toBe('SENT');
+    const status = (wamid: string, s: string) => ({ entry: [{ changes: [{ value: { statuses: [{ id: wamid, status: s }] } }] }] });
+    // Meta sends each report as its own call, and two can run at the same moment, in either order.
+    for (const [m, order] of [[messages[0], ['read', 'delivered']], [messages[1], ['delivered', 'read']]] as const) {
+      const wamid = (await m.ref.get()).get('wamid') as string;
+      const answers = await Promise.all(order.map((s) => webhook('POST', status(wamid, s))));
+      expect(answers.map((a) => a.status)).toEqual([200, 200]);
+      expect((await m.ref.get()).data()).toMatchObject({ status: 'READ', readAt: expect.any(Timestamp) });
+    }
+  });
+
+  it('leaves a message the maintenance job closed meanwhile as failed: a late send try never queues it again', async () => {
+    let meanwhile: () => Promise<unknown> = async () => undefined;
+    const calls = fakeMeta({
+      [`POST /${CONN.phoneNumberId}/messages`]: async () => {
+        await meanwhile();
+        return { status: 500, json: { error: { code: 1, message: 'An unknown error occurred' } } };
+      },
+    });
+    await connect();
+    await template('member_welcome');
+    await call(members.register, lib, { orgId: org, homeBranchId: central, fullName: 'Asha Rao', dob: '1990-05-01', phone: '98765 43210' });
+    const [queued] = await outbox();
+    // Meta answers so late that the maintenance job has already closed the send as interrupted (not resent: it may have gone).
+    meanwhile = async () => expect(await reapOutbox(Date.now() + 16 * 60_000)).toEqual({ resent: 0, closed: 1 });
+    await expect(deliver(org, queued.id)).rejects.toMatchObject({ details: { reason: 'INVALID_TRANSITION' } });
+    const m = (await queued.ref.get()).data()!;
+    expect(m).toMatchObject({ status: 'FAILED', attempts: 1, error: expect.stringMatching(/interrupted/) });
+    expect(m.nextAttemptAt).toBeUndefined();
+    meanwhile = async () => undefined;
+    expect(await reapOutbox(Date.now() + 24 * 3_600_000)).toEqual({ resent: 0, closed: 0 });
+    expect(calls.filter((c) => c.path === `/${CONN.phoneNumberId}/messages`)).toHaveLength(1);
   });
 
   it('drops messages for events a branch has switched off, and skips members who replied STOP', async () => {

@@ -8,7 +8,7 @@ import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { inOrder } from '../core/reads.js';
 import { id, reason } from '../core/schemas.js';
-import { depositAdjustmentMachine } from '../machines/billing.js';
+import { depositAccountMachine, depositAdjustmentMachine } from '../machines/billing.js';
 import { loadMember } from '../members/members.js';
 import { queueWhatsApp, rupeesText } from '../messaging/whatsapp.js';
 import { balanceOf, depositRef, postLedger } from './ledger.js';
@@ -46,7 +46,7 @@ export const proposeAdjustment = command(
     const adj = {
       memberId: input.memberId, memberCode: member.code, memberName: member.fullName, branchId: member.homeBranchId,
       kind: input.kind, deltaMinor: delta, reason: input.reason, reference: input.reference || null,
-      status: depositAdjustmentMachine.assert(null, 'PENDING'), proposedBy: actor.uid, proposedByEmail: actor.email,
+      status: depositAdjustmentMachine.start('PENDING'), proposedBy: actor.uid, proposedByEmail: actor.email,
     };
     tx.create(ref, { ...adj, createdAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
@@ -118,7 +118,7 @@ export const startSettlement = command(
     if (subs.some((s) => s.get('status') === 'ACTIVE' && s.get('endAt').toMillis() > Date.now())) {
       throw errors.conflict('SUBSCRIPTION_ACTIVE', 'The subscription is still active. Settlement starts after it ends.');
     }
-    tx.update(account.ref, { status: 'SETTLING', settlementStartedBy: actor.uid, settlementStartedAt: FieldValue.serverTimestamp() });
+    tx.update(account.ref, { status: depositAccountMachine.assert(account.get('status'), 'SETTLING'), settlementStartedBy: actor.uid, settlementStartedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'deposit.startSettlement', entityType: 'depositAccount', entityId: input.memberId, branchId: member.homeBranchId, memberId: input.memberId,
       before: { status: 'OPEN', balanceMinor: balanceOf(account) }, after: { status: 'SETTLING' },
@@ -156,7 +156,7 @@ export const refund = command(
         reference: { paymentId: payRef.id }, actorUid: actor.uid, approvedBy: actor.uid,
       });
     }
-    tx.update(account.ref, { status: 'CLOSED', closedAt: FieldValue.serverTimestamp() });
+    tx.update(account.ref, { status: depositAccountMachine.assert(account.get('status'), 'CLOSED'), closedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'deposit.refund', entityType: 'depositAccount', entityId: input.memberId, branchId: member.homeBranchId, memberId: input.memberId,
       before: { status: 'SETTLING', balanceMinor: amount }, after: { status: 'CLOSED', balanceMinor: 0, paymentId: payRef.id },

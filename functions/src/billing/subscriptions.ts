@@ -8,7 +8,7 @@ import { db } from '../core/firebase.js';
 import { inOrder } from '../core/reads.js';
 import { id, reason } from '../core/schemas.js';
 import { addMonths } from '../core/time.js';
-import { subscriptionMachine } from '../machines/billing.js';
+import { depositAccountMachine, subscriptionMachine } from '../machines/billing.js';
 import { loadMember } from '../members/members.js';
 import type { Member } from '../members/model.js';
 import { balanceOf, depositRef, postLedger } from './ledger.js';
@@ -124,7 +124,7 @@ export async function startSubscription(
       },
       kind,
       previousSubscriptionId: term ? term.snap.id : null,
-      status: subscriptionMachine.assert(null, 'PENDING_PAYMENT'),
+      status: subscriptionMachine.start('PENDING_PAYMENT'),
       amountDue: { subscriptionMinor: price, depositMinor: depositDue, totalMinor: price + depositDue },
       startAt: null,
       endAt: null,
@@ -360,7 +360,7 @@ export function writeSettlement(
     at: FieldValue.serverTimestamp(),
   });
   const activation = {
-    status: subscriptionMachine.assert(newSubscription ? null : s.status, 'ACTIVE'),
+    status: newSubscription ? subscriptionMachine.start('ACTIVE') : subscriptionMachine.assert(s.status ?? '', 'ACTIVE'),
     startAt: Timestamp.fromDate(start),
     endAt: Timestamp.fromDate(end),
     paymentId: payRef.id,
@@ -389,7 +389,7 @@ export function writeSettlement(
   }
   // A member coming back after their deposit was settled: the account opens again.
   const reopened = deposit.exists && deposit.get('status') === 'CLOSED';
-  if (reopened) tx.update(deposit.ref, { status: 'OPEN', reopenedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  if (reopened) tx.update(deposit.ref, { status: depositAccountMachine.assert(deposit.get('status'), 'OPEN'), reopenedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   queueWhatsApp(tx, {
     orgId, branchId, event: upgrading ? 'plan_upgraded' : 'subscription_active', memberId,
     vars: { plan_name: planName, amount: rupeesText(due.totalMinor), valid_until: dateIN(end) },

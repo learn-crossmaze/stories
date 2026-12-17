@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { FieldValue } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -157,6 +158,22 @@ describe('employee documents', () => {
     await call(docs.remove, hr, { orgId: org, employeeId: workerId, documentId: verified.documentId, reason: 'Duplicate' });
     expect((await docOf(pending.documentId)).status).toBe('REMOVED');
     expect((await docOf(verified.documentId)).status).toBe('REMOVED');
+  });
+
+  it('refuses to move a document whose status is missing or unknown (its state machine), and writes nothing', async () => {
+    const pan = await upload(hr, 'pan-card');
+    const ref = db.doc(`orgs/${org}/employees/${workerId}/documents/${pan.documentId}`);
+    const removals = async () => (await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'employee.document.remove').get()).size;
+    // A record with no status is not a new one: it can't be removed (or anything else) until someone looks at it.
+    await ref.update({ status: FieldValue.delete() });
+    await expect(call(docs.remove, hr, { orgId: org, employeeId: workerId, documentId: pan.documentId, reason: 'Duplicate' })).rejects.toMatchObject({
+      details: { reason: 'INVALID_TRANSITION' },
+      message: "This employee document has no status, so it can't become removed from the file.",
+    });
+    await ref.update({ status: 'ARCHIVED' });
+    expect(await failure(call(docs.remove, hr, { orgId: org, employeeId: workerId, documentId: pan.documentId, reason: 'Duplicate' }))).toBe('INVALID_TRANSITION');
+    expect((await docOf(pan.documentId)).status).toBe('ARCHIVED');
+    expect(await removals()).toBe(0);
   });
 
   it('the daily sweep marks expired documents; document types can be changed and archived', async () => {

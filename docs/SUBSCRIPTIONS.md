@@ -72,7 +72,8 @@ upgrade replaces it).
 
 ## Security deposit (BUSINESS_RULES 9–10, §28–29)
 
-`orgs/{o}/depositAccounts/{memberId}` (balance, status OPEN / SETTLING / CLOSED) with an append-only ledger
+`orgs/{o}/depositAccounts/{memberId}` (balance, status OPEN / SETTLING / CLOSED: the moves are declared in
+[STATE_MACHINES.md](STATE_MACHINES.md#deposit-account-depositaccount)) with an append-only ledger
 `transactions`: DEPOSIT_COLLECTED, DEPOSIT_DEDUCTION, DEPOSIT_ADJUSTMENT, DEPOSIT_REFUND — each with amount,
 balance after, reason, reference, created by, approved by. **The balance changes only in the same transaction as a
 ledger entry** (`functions/src/billing/ledger.ts`), so balance = Σ ledger (tested). DEPOSIT_HOLD is not

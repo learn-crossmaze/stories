@@ -139,7 +139,7 @@ export function writeIssue(
     tx.create(loanRef, {
       memberId, memberCode: member.code, memberName: member.fullName, subscriptionId: term.snap.id,
       copyId: snap.id, copyCode: copy.code, bookId: copy.bookId, bookTitle: copy.bookTitle, branchId,
-      status: loanMachine.assert(null, 'ACTIVE'), channel: opts.channel ?? 'COUNTER', ...(opts.deliveryId ? { deliveryId: opts.deliveryId } : {}), issuedAt: FieldValue.serverTimestamp(), issuedBy: actorUid,
+      status: loanMachine.start('ACTIVE'), channel: opts.channel ?? 'COUNTER', ...(opts.deliveryId ? { deliveryId: opts.deliveryId } : {}), issuedAt: FieldValue.serverTimestamp(), issuedBy: actorUid,
       returnedAt: null, returnedBy: null, returnBranchId: null, returnCondition: null, exchangeId,
       reservationId: reservation?.id ?? null,
     });
@@ -340,7 +340,7 @@ export const declareLost = command(
         memberId, memberCode: member.code, memberName: member.fullName, branchId: member.homeBranchId, kind: 'DEDUCTION',
         deltaMinor: -proposed, chargeMinor: charge, uncoveredMinor: charge - proposed,
         reason: `Lost book: ${copy.bookTitle} (${copy.code}). ${input.reason}`, reference: loan.id,
-        status: depositAdjustmentMachine.assert(null, 'PENDING'), proposedBy: actor.uid, proposedByEmail: actor.email, createdAt: FieldValue.serverTimestamp(),
+        status: depositAdjustmentMachine.start('PENDING'), proposedBy: actor.uid, proposedByEmail: actor.email, createdAt: FieldValue.serverTimestamp(),
       });
     }
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
