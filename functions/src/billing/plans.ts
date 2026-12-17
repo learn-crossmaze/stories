@@ -6,6 +6,7 @@ import { recordAudit } from '../core/audit.js';
 import { command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { percentOf } from '../core/money.js';
 import { dateKeyIST } from '../core/time.js';
 import { id, reason } from '../core/schemas.js';
 
@@ -94,7 +95,8 @@ export function priceFor(plan: Pick<Plan, 'options' | 'duration' | 'priceMinor' 
   let label: string | null = null;
   const d = plan.discount;
   if (d && today >= d.from && today <= d.to && (!d.durations.length || d.durations.includes(duration))) {
-    off = d.type === 'AMOUNT' ? d.value : Math.round((list * d.value) / 100 / 100) * 100;
+    // A percentage comes off to the nearest whole rupee (core/money.ts rule 1); `value` is whole percent.
+    off = d.type === 'AMOUNT' ? d.value : percentOf(list, d.value * 100, { step: 100 });
     label = d.label || (d.type === 'PERCENT' ? `${d.value}% off` : `Rs. ${(d.value / 100).toLocaleString('en-IN')} off`);
   } else if (!d && plan.promo && today >= plan.promo.from && today <= plan.promo.to) {
     // Older plans: a fixed promotional price.

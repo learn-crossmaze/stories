@@ -14,7 +14,8 @@ import { createMember, profile } from './members.js';
 import { requestOnlinePayment, settleOpenRequests } from '../billing/online.js';
 import { type Plan, pricesFor } from '../billing/plans.js';
 import { publicSettings, settingsOf } from '../delivery/model.js';
-import { afterCancel, cancelPendingSubscription, createSchema, startSubscription } from '../billing/subscriptions.js';
+import { afterCancel } from '../billing/requests.js';
+import { cancelPendingSubscription, createSchema, startSubscription } from '../billing/subscriptions.js';
 import { quoteSchema, startUpgrade, upgradeQuote, upgradeSchema } from '../billing/upgrade.js';
 
 // Member self-service ("me-*"): a signed-in member sees and acts on their own

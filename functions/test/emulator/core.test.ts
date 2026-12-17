@@ -1,16 +1,21 @@
 import { randomUUID } from 'node:crypto';
 
 import { FieldValue } from 'firebase-admin/firestore';
+import { logger } from 'firebase-functions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { MAX_AFTER_ATTEMPTS, retryAfterSteps } from '../../src/core/afterSteps.js';
 import { recordAudit } from '../../src/core/audit.js';
 import { command, inputHash, legacyInputHash, query } from '../../src/core/callable.js';
 import { syncStaleClaims } from '../../src/core/claims.js';
 import { auth, db } from '../../src/core/firebase.js';
+import { noticeId, notify, notifyNew } from '../../src/core/notify.js';
 import type { Actor } from '../../src/core/rbac.js';
+import { RetryLater } from '../../src/core/retry.js';
 import { id } from '../../src/core/schemas.js';
 import { sweep } from '../../src/core/sweep.js';
+import { clearSwitchboardCache } from '../../src/messaging/whatsapp.js';
 import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
@@ -48,6 +53,80 @@ describe('command pipeline', () => {
     expect((await idem.get()).get('afterPending')).toBe(false);
     await call(touch, sa, { n: 1 }, requestId);
     expect(afterRuns).toBe(2);
+  });
+
+  it('the maintenance job finishes a step the call could not, waiting longer each time, and gives up in the end', async () => {
+    let fail = true;
+    const seen: unknown[] = [];
+    const step = command('test-sweep', z.strictObject({ n: z.number() }), async ({ input }, tx) => {
+      tx.set(db.doc('tests/sweep'), { n: input.n });
+      return { n: input.n };
+    }, async (result, ctx) => {
+      seen.push({ result, ctx });
+      if (fail) throw new Error('token service unavailable');
+    }, { open: 'A test action for the step after the commit; it checks no access.' });
+    const minutes = (n: number) => Date.now() + n * 60_000;
+    const requestId = randomUUID();
+    expect(await failure(call(step, sa, { n: 2 }, requestId))).toBe('AFTER_PENDING');
+    const idem = db.doc(`idempotency/test-sweep:${sa.uid}:${requestId}`);
+    expect((await idem.get()).data()).toMatchObject({ afterPending: true, afterAttempts: 0, requestId, afterOrgId: null });
+    // Left alone for a few minutes: the call and the web's own retries come first.
+    expect(await retryAfterSteps()).toEqual({ finished: 0, retrying: 0, gaveUp: 0 });
+    expect(await retryAfterSteps(minutes(6))).toEqual({ finished: 0, retrying: 1, gaveUp: 0 });
+    const waiting = async () => Math.round(((await idem.get()).get('afterDueAt').toMillis() - Date.now()) / 60_000);
+    expect((await idem.get()).data()).toMatchObject({ afterPending: true, afterAttempts: 1, afterError: 'token service unavailable' });
+    expect(await waiting()).toBe(15);
+    expect(await retryAfterSteps(minutes(10))).toEqual({ finished: 0, retrying: 0, gaveUp: 0 }); // not due again yet
+    fail = false;
+    expect(await retryAfterSteps(minutes(16))).toEqual({ finished: 1, retrying: 0, gaveUp: 0 });
+    // It ran with the stored result and the caller, request and organization; the input is not kept.
+    expect(seen.at(-1)).toEqual({ result: { n: 2 }, ctx: { uid: sa.uid, requestId, orgId: null } });
+    const done = (await idem.get()).data()!;
+    expect(done).toMatchObject({ afterPending: false, afterAttempts: 2 });
+    expect([done.afterDueAt, done.afterError]).toEqual([undefined, undefined]);
+    await call(step, sa, { n: 2 }, requestId); // a retry of the call: nothing left to run
+    expect(seen).toHaveLength(3);
+
+    // A step that keeps failing is tried six times by the sweep, then given up on, at error level.
+    fail = true;
+    const errors = vi.spyOn(logger, 'error');
+    const other = randomUUID();
+    await failure(call(step, sa, { n: 3 }, other));
+    const ref = db.doc(`idempotency/test-sweep:${sa.uid}:${other}`);
+    const waits: number[] = [];
+    for (let i = 1; i < MAX_AFTER_ATTEMPTS; i++) {
+      expect(await retryAfterSteps(minutes(5 * 60))).toEqual({ finished: 0, retrying: 1, gaveUp: 0 });
+      waits.push(Math.round(((await ref.get()).get('afterDueAt').toMillis() - Date.now()) / 60_000));
+    }
+    expect(waits).toEqual([15, 30, 60, 120, 240]);
+    expect(await retryAfterSteps(minutes(5 * 60))).toEqual({ finished: 0, retrying: 0, gaveUp: 1 });
+    const gaveUp = (await ref.get()).data()!;
+    expect(gaveUp).toMatchObject({ afterPending: true, afterAttempts: MAX_AFTER_ATTEMPTS, afterError: 'token service unavailable', afterGaveUpAt: expect.anything() });
+    expect(gaveUp.afterDueAt).toBeUndefined();
+    expect(errors).toHaveBeenCalledWith(expect.stringContaining('gave up'), expect.objectContaining({ fn: 'test-sweep', requestId: other, afterStep: 'GAVE_UP' }));
+    expect(await retryAfterSteps(minutes(48 * 60))).toEqual({ finished: 0, retrying: 0, gaveUp: 0 });
+    vi.restoreAllMocks();
+  });
+
+  it('a step that asks to be tried later lets the call succeed and is left to the sweep', async () => {
+    let later = true;
+    const step = command('test-later', z.strictObject({ orgId: id }), async ({ input }) => ({ orgId: input.orgId }), async (_r, { orgId }) => {
+      if (later) throw new RetryLater(`Razorpay did not answer for ${orgId}`);
+    }, { open: 'A test action for the step after the commit; it checks no access.' });
+    const requestId = randomUUID();
+    expect(await call(step, sa, { orgId: 'orgLater' }, requestId)).toEqual({ orgId: 'orgLater' });
+    const idem = db.doc(`idempotency/test-later:${sa.uid}:${requestId}`);
+    expect((await idem.get()).data()).toMatchObject({ afterPending: true, afterOrgId: 'orgLater', afterError: 'Razorpay did not answer for orgLater' });
+    later = false;
+    expect(await retryAfterSteps(Date.now() + 6 * 60_000)).toEqual({ finished: 1, retrying: 0, gaveUp: 0 });
+    expect((await idem.get()).get('afterPending')).toBe(false);
+  });
+
+  it('gives up at once on a step whose action no longer exists', async () => {
+    const ref = db.doc(`idempotency/test-retired:${sa.uid}:${randomUUID()}`);
+    await ref.set({ fn: 'test-retired', uid: sa.uid, result: null, afterPending: true, afterAttempts: 0, requestId: 'r1', afterOrgId: null, afterDueAt: new Date(Date.now() - 1000) });
+    expect(await retryAfterSteps()).toEqual({ finished: 0, retrying: 0, gaveUp: 1 });
+    expect((await ref.get()).data()).toMatchObject({ afterAttempts: 1, afterError: 'test-retired has no step after the commit any more.', afterGaveUpAt: expect.anything() });
   });
 
   it('reports Firestore contention as a retryable BUSY error', async () => {
@@ -352,5 +431,35 @@ describe('sweep', () => {
     }, { pageSize: 3, concurrency: 2 });
     expect(seen.sort()).toEqual([0, 1, 3, 4, 5, 6]);
     expect(run).toEqual({ processed: 7, changed: 3, failed: 1, complete: true });
+  });
+});
+
+describe('notifications', () => {
+  it('the same notice (key, recipient and kind) is written once, with one WhatsApp copy, however often it is sent', async () => {
+    clearSwitchboardCache();
+    await db.doc('orgs/orgN/config/whatsapp').set({ branches: { b1: ['staff_alert'] } });
+    const emp = await createUser('emp@stories.test');
+    const notice = { orgId: 'orgN', kind: 'leave.approved', title: 'Your leave was approved', key: 'request-1' };
+    const id = noticeId('request-1', emp.uid, 'leave.approved');
+    const outbox = async () => (await db.collection('orgs/orgN/whatsappOutbox').get()).docs.map((d) => d.id);
+
+    expect(await notifyNew([{ uid: emp.uid, notice }, { uid: emp.uid, notice }, { uid: sa.uid, notice }], sa.uid)).toBe(1);
+    expect((await db.doc(`users/${emp.uid}/notifications/${id}`).get()).data()).toMatchObject({ orgId: 'orgN', kind: 'leave.approved', title: 'Your leave was approved', read: false });
+    expect(await outbox()).toEqual([`staff_${id}`]);
+    await db.doc(`users/${emp.uid}/notifications/${id}`).update({ read: true });
+    // Run again (a job or a step after the commit that failed part way): nothing new, nothing marked unread.
+    expect(await notifyNew([{ uid: emp.uid, notice }])).toBe(0);
+    expect((await db.collection(`users/${emp.uid}/notifications`).get()).size).toBe(1);
+    expect((await db.doc(`users/${emp.uid}/notifications/${id}`).get()).get('read')).toBe(true);
+    expect(await outbox()).toHaveLength(1);
+    // The WhatsApp copy is never written twice: a batch that would send it again fails rather than resend it.
+    const again = db.batch();
+    notify(again, emp.uid, notice);
+    await expect(again.commit()).rejects.toMatchObject({ code: 6 });
+
+    // Another request, or another kind of notice: a notice of its own. In-app only when asked.
+    expect(await notifyNew([{ uid: emp.uid, notice: { ...notice, key: 'request-2', whatsapp: false } }, { uid: emp.uid, notice: { ...notice, kind: 'leave.cancelled' } }])).toBe(2);
+    expect((await db.collection(`users/${emp.uid}/notifications`).get()).size).toBe(3);
+    expect(await outbox()).toHaveLength(2);
   });
 });

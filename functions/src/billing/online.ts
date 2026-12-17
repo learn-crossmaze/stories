@@ -343,7 +343,7 @@ export interface GatewayPayment {
  * whose webhook secret verified the call: a request of another branch is
  * refused (one branch's secret must not settle another branch's payments).
  */
-export async function applyGatewayPayment(orgId: string, gatewayId: string, paid: GatewayPayment, source: 'webhook' | 'check', branchId?: string) {
+export async function applyGatewayPayment(orgId: string, gatewayId: string, paid: GatewayPayment, source: 'webhook' | 'check' | 'nightly', branchId?: string) {
   const result: { applied: boolean; reason?: string; problem?: string; paymentId?: string; cancelledRequestIds?: string[] } = await db.runTransaction(async (tx) => {
     const ref = requestRef(orgId, gatewayId);
     const req = await tx.get(ref);
@@ -429,6 +429,17 @@ export async function settleOpenRequests(orgId: string, subscriptionId: string):
   return (await db.doc(`orgs/${orgId}/subscriptions/${subscriptionId}`).get()).get('status') === 'ACTIVE';
 }
 
+/**
+ * Asks Razorpay whether an open request has been paid and applies a captured payment (a status check from the
+ * console, or the nightly check: billing/nightly.ts). Null when it isn't paid yet; Razorpay's errors are thrown as
+ * they come (`RazorpayError`).
+ */
+export async function recheckRequest(orgId: string, req: FirebaseFirestore.DocumentSnapshot, source: 'check' | 'nightly') {
+  const creds = await loadCredentials(null, orgId, req.get('branchId'), { requireEnabled: false });
+  const paid = await fetchPaid(creds, req.get('channel'), req.id);
+  return paid ? applyGatewayPayment(orgId, req.id, paid, source) : null;
+}
+
 /** Asks Razorpay whether a request has been paid (for when the webhook isn't set up or is delayed). */
 export const checkRequest = query('payments-checkRequest', z.strictObject({ orgId: id, paymentRequestId: id }), async ({ actor, input }) => {
   const req = await requestRef(input.orgId, input.paymentRequestId).get();
@@ -436,16 +447,13 @@ export const checkRequest = query('payments-checkRequest', z.strictObject({ orgI
   await actor.require('payments.view', input.orgId, req.get('branchId'));
   actor.assertDecided();
   if (req.get('status') !== 'OPEN') return { status: req.get('status') as string };
-  const creds = await loadCredentials(null, input.orgId, req.get('branchId'), { requireEnabled: false });
-  let paid: GatewayPayment | null = null;
+  let r: Awaited<ReturnType<typeof recheckRequest>> = null;
   try {
-    paid = await fetchPaid(creds, req.get('channel'), req.id);
+    r = await recheckRequest(input.orgId, req, 'check');
   } catch (e) {
     gatewayError(e);
   }
-  if (!paid) return { status: 'OPEN' };
-  const r = await applyGatewayPayment(input.orgId, req.id, paid, 'check');
-  return { status: 'PAID', ...r };
+  return r ? { status: 'PAID', ...r } : { status: 'OPEN' };
 });
 
 /**

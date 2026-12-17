@@ -41,8 +41,8 @@ export const bootstrapSuperAdmin = command(
     });
     return { ok: true };
   },
-  async (_r, { actor }) => {
-    await syncClaims(actor.uid);
+  async (_r, { uid }) => {
+    await syncClaims(uid);
   },
   { open: 'Decided by the verified sign-in email matching BOOTSTRAP_SUPER_ADMIN_EMAIL, once, before any Super Admin exists.' },
 );

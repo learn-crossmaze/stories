@@ -8,6 +8,7 @@ import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { bookPattern, existingCodes, reserveCodes } from '../core/numbering.js';
 import { inOrder } from '../core/reads.js';
+import { RetryLater } from '../core/retry.js';
 import { id, name, reason } from '../core/schemas.js';
 import { bucket } from './covers.js';
 import { normalizeIsbn } from './isbn.js';
@@ -53,7 +54,8 @@ function refCommands(kind: RefKind) {
       });
       return { id: input.id };
     },
-    // Denormalized names on books are refreshed after commit (display + search only).
+    // Denormalized names on books are refreshed after commit (display + search only); the caller doesn't wait for a
+    // refresh that failed, the after-step sweep runs it again.
     async ({ id: refId }) => refreshBooksReferencing(kind, refId),
   );
 
@@ -494,8 +496,13 @@ export const remove = command(
     return { bookId: input.bookId, coverPath: (snap.get('coverPath') as string | undefined) ?? null };
   },
   async ({ coverPath }) => {
-    // Best effort: an orphaned image is harmless, a failed delete must not fail the call.
-    if (coverPath) await bucket().file(coverPath).delete({ ignoreNotFound: true }).catch(() => undefined);
+    // A failed delete must not fail the call (an orphaned image is harmless meanwhile): the after-step sweep tries again.
+    if (!coverPath) return;
+    try {
+      await bucket().file(coverPath).delete({ ignoreNotFound: true });
+    } catch (e) {
+      throw new RetryLater(`Could not delete the cover ${coverPath}: ${e instanceof Error ? e.message : String(e)}`);
+    }
   },
 );
 
@@ -509,8 +516,9 @@ export const REFRESH_PAGE = 400;
  * needed: books are read a page at a time and written in batches of up to
  * REFRESH_PAGE, each write conditional on the book not having changed since
  * it was read (an edit in between already computed fresh names; such a page
- * is redone book by book). Never throws: a failure is logged, and the next
- * edit or rename of the book puts it right.
+ * is redone book by book). Safe to run again (it writes the names as they
+ * are then). A failure is logged and thrown as `RetryLater`: the rename has
+ * committed, and the after-step sweep runs the refresh again.
  */
 async function refreshBooksReferencing(kind: RefKind, refId: string) {
   const field = kind === 'authors' ? 'authorIds' : kind === 'categories' ? 'categoryIds' : 'publisherId';
@@ -553,6 +561,8 @@ async function refreshBooksReferencing(kind: RefKind, refId: string) {
       last = page.docs[page.docs.length - 1];
     }
   } catch (e) {
-    logger.error(`${kind}-rename: refreshing names on books failed`, { kind, refId, refreshed, error: e instanceof Error ? e.message : String(e) });
+    const error = e instanceof Error ? e.message : String(e);
+    logger.error(`${kind}-rename: refreshing names on books failed`, { kind, refId, refreshed, error });
+    throw new RetryLater(`Refreshing the ${LABEL[kind].toLowerCase()} name on books failed: ${error}`);
   }
 }

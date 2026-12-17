@@ -2,7 +2,7 @@ import type { Transaction } from 'firebase-admin/firestore';
 import type { z } from 'zod';
 
 import { bucket } from '../catalogue/covers.js';
-import { type CallContext, command } from '../core/callable.js';
+import { type AfterContext, type CallContext, type CommandContext, command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 
 /** A file in the default bucket. */
@@ -30,8 +30,8 @@ export function stagedCommand<S extends z.ZodObject, R, P>(
   name: string,
   schema: S,
   stage: (ctx: CallContext<z.infer<S>>) => Promise<Staged<P>>,
-  handler: (ctx: CallContext<z.infer<S>>, tx: Transaction, staged: P) => Promise<R>,
-  after?: (result: R, ctx: CallContext<z.infer<S>>) => Promise<void>,
+  handler: (ctx: CommandContext<z.infer<S>>, tx: Transaction, staged: P) => Promise<R>,
+  after?: (result: R, ctx: AfterContext<z.infer<S>>) => Promise<void>,
 ) {
   return command<S, R, Staged<P>>(name, schema, (ctx, tx) => handler(ctx, tx, ctx.prepared!.value), after ?? null, {
     prepare: stage,

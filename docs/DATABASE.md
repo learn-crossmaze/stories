@@ -122,7 +122,7 @@ Global catalogue: Book ─N:M─ Author, Book ─N:1─ Publisher, Book ─N:M�
 | `depositAccounts/{memberId}` | balanceMinor, heldMinor, status (OPEN, SETTLING, CLOSED) | balance = Σ ledger |
 | `depositAccounts/{memberId}/transactions/{txId}` | type (COLLECTED, HOLD, DEDUCTION, REFUND, ADJUSTMENT), amountMinor, reason, reference, createdBy, approval{by, at}, balanceAfter | append-only |
 | `payments/{paymentId}` | memberId, purpose (SUBSCRIPTION, DEPOSIT, DELIVERY, CHARGE), lines[], amountMinor, currency, method (GATEWAY, OFFLINE_CASH, OFFLINE_UPI…), gateway, gatewayOrderId, gatewayPaymentId, status (INITIATED, PENDING, SUCCESS, FAILED, REFUNDED, PARTIALLY_REFUNDED), recordedBy | |
-| `paymentRequests/{razorpayId}` | gateway, mode, channel (LINK, QR, QR_LINK), url, qrImageUrl, subscriptionId, memberId, branchId, amountMinor, status (OPEN, PAID, CANCELLED), cancelReason, gatewayCancelError, sentTo, requestId, expiresAt, paymentId, gatewayPaymentId, needsAttention | function-only write; read with payments.view at the branch |
+| `paymentRequests/{razorpayId}` | gateway, mode, channel (LINK, QR, QR_LINK), url, qrImageUrl, subscriptionId, memberId, branchId, amountMinor, status (OPEN, PAID, CANCELLED), cancelReason, gatewayCancelError, gatewayCancelFailedAt (set while Razorpay hasn't closed a cancelled request), sentTo, requestId, expiresAt, paymentId, gatewayPaymentId, needsAttention | function-only write; read with payments.view at the branch |
 | `paymentRequestLocks/{subscriptionId}_{LINK\|QR}` | requestId, expiresAt | functions only; held while one call asks Razorpay for a link/QR (docs/PAYMENTS.md) |
 | `branches/{b}/private/razorpay` | keySecret, webhookSecret (sealed, `core/secrets.ts`) | functions only; no client access |
 | `paymentEvents/{gatewayEventId}` | raw (redacted), processedAt, result | webhook dedupe |
@@ -155,7 +155,7 @@ Global catalogue: Book ─N:M─ Author, Book ─N:1─ Publisher, Book ─N:M�
 | `notifications/{id}` | built as `users/{uid}/notifications/{id}` (docs/HRMS.md §11): orgId, kind, title, body, link, read, at, TTL `expireAt` (+90 days) | owner may only set `read` to true; push/email channels not built |
 | `auditLogs/{id}` | actorUid, actorEmail, action, entityType, entityId, branchId, memberId (member-related entries), reason, requestId, hasDetails, at | function-only write; no client update/delete; every `audit.view` reader at the branch |
 | `auditDetails/{same id as the auditLogs entry}` | branchId, need (permission name or null), before, after | written with the entry, only when something changed; read only with `audit.view` and `need` (docs/RBAC.md §5.1) |
-| `idempotency/{fn:requestId}` | result, createdAt, TTL `expireAt` (+30 days) | Firestore TTL policy |
+| `idempotency/{fn:requestId}` | result, createdAt, TTL `expireAt` (+30 days); for a command with a step after the commit: afterPending, requestId, afterOrgId, afterAttempts, afterDueAt (when the maintenance job may try it), afterError, afterGaveUpAt (docs/API.md) | Firestore TTL policy |
 | `rateLimits/{key}@{YYYY-MM-DDTHH}` | count (tries in that clock hour, UTC), TTL `expireAt` (an hour after the hour ends) | hourly limits (`core/limits.ts`; docs/API.md, Limits); keys such as `me-join:uid:{uid}`, `me-join:org:{orgId}`, `site-tap:all`; clients denied |
 | `config/{key}` | versioned business settings | audited |
 

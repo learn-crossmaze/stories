@@ -391,8 +391,8 @@ export const apply = command(
       tx,
       employee.get('uid'),
       approved
-        ? { orgId: input.orgId, kind: 'leave.approved', title: `${type.name} recorded for you and approved: ${span_(input.from, input.to)}`, link: LINKS.myLeave }
-        : { orgId: input.orgId, kind: 'leave.recorded', title: `${type.name} recorded for you: ${span_(input.from, input.to)}`, body: 'It is waiting for approval.', link: LINKS.myLeave },
+        ? { orgId: input.orgId, kind: 'leave.approved', title: `${type.name} recorded for you and approved: ${span_(input.from, input.to)}`, link: LINKS.myLeave, key: requestId }
+        : { orgId: input.orgId, kind: 'leave.recorded', title: `${type.name} recorded for you: ${span_(input.from, input.to)}`, body: 'It is waiting for approval.', link: LINKS.myLeave, key: requestId },
       actor.uid,
     );
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
@@ -512,6 +512,7 @@ export const decide = command(
         title: `${req.get('typeName')} ${span_(req.get('from'), req.get('to'))} ${approve ? 'approved' : 'not approved'}`,
         body: input.note || undefined,
         link: LINKS.myLeave,
+        key: requestId,
       },
       actor.uid,
     );
@@ -565,7 +566,7 @@ export const cancel = command('leave-cancel', z.strictObject({ orgId: id, leaveI
   notify(
     tx,
     req.get('employeeUid'),
-    { orgId: input.orgId, kind: 'leave.cancelled', title: `${req.get('typeName')} ${span_(req.get('from'), req.get('to'))} was cancelled`, body: input.note || undefined, link: LINKS.myLeave },
+    { orgId: input.orgId, kind: 'leave.cancelled', title: `${req.get('typeName')} ${span_(req.get('from'), req.get('to'))} was cancelled`, body: input.note || undefined, link: LINKS.myLeave, key: requestId },
     actor.uid,
   );
   if (status === 'APPROVED') ledger(tx, `${req.id}_returned`, input.orgId, employee, { year: y, typeId, kind: 'RETURNED', days, by: actor.uid, requestId: req.id, note: input.note || null });

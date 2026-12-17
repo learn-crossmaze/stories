@@ -11,7 +11,7 @@ import { addMonths } from '../core/time.js';
 import { loadMember } from '../members/members.js';
 import type { Member } from '../members/model.js';
 import { balanceOf, depositRef, postLedger } from './ledger.js';
-import { cancelAtGateway, markRequestsCancelled, readOpenRequests } from './requests.js';
+import { afterCancel, markRequestsCancelled, readOpenRequests } from './requests.js';
 import { DURATIONS, type Duration, planOptions, type Plan, priceFor } from './plans.js';
 import { currentTerm } from './term.js';
 import { quoteSchema, startUpgrade, upgradeProblem, upgradeQuote, upgradeSchema } from './upgrade.js';
@@ -215,9 +215,6 @@ export async function cancelPendingSubscription(
     });
     return { subscriptionId: input.subscriptionId, cancelledRequestIds: open.map((r) => r.id) };
 }
-
-/** After cancelling: closes the cancelled payment requests at Razorpay (best effort). */
-export const afterCancel = (r: { cancelledRequestIds?: string[] }, ctx: { input: { orgId: string } }) => cancelAtGateway(ctx.input.orgId, r.cancelledRequestIds ?? []);
 
 export const cancelPending = command(
   'subscriptions-cancelPending',

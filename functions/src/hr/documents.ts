@@ -232,6 +232,7 @@ export const review = command(
         title: status === 'VERIFIED' ? `${doc.get('typeName')} verified` : `${doc.get('typeName')} was not accepted`,
         body: input.decision === 'REJECT' ? `${input.reason} Upload it again from My profile.` : undefined,
         link: LINKS.me,
+        key: requestId,
       },
       actor.uid,
     );

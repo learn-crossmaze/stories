@@ -4,10 +4,13 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import type { Request } from 'firebase-functions/v2/https';
 
 import { safeEqual } from '../core/crypto.js';
+import { holdersAt, LINKS, notifyNew } from '../core/notify.js';
+import { backoffMs, transientStatus } from '../core/retry.js';
 import { AppError } from '../core/errors.js';
 import { db, REGION } from '../core/firebase.js';
 import { SEALING_KEY } from '../core/secrets.js';
 import { sweep } from '../core/sweep.js';
+import { dateKeyIST } from '../core/time.js';
 import { eventFor, placeholders } from './events.js';
 import { loadConnection, MetaError, outboxCol, queueWhatsApp, sendTemplate, switchboardRef, templateOf, templateRef, verifyMetaSignature, waNumber } from './whatsapp.js';
 
@@ -65,29 +68,85 @@ async function staffBranch(orgId: string, uid: string | null, event: string): Pr
 /** The branch can't send this event at all (WhatsApp not set up, switched off, or the event is off): nothing to keep. */
 const NOT_SENDABLE = new Set(['WHATSAPP_NOT_CONFIGURED', 'WHATSAPP_DISABLED', 'NOT_FOUND']);
 
+/** Tries a message gets in all (the first, then four more), over about six hours. */
+export const MAX_SEND_ATTEMPTS = 5;
+/** The wait after a failed try: 15 minutes, then 45, 2¼ hours and 3 hours (the maintenance job runs every 15 minutes). */
+export const retryDelayMs = (attempts: number) => backoffMs(attempts, 15 * 60_000, 3 * 3_600_000, 3);
+
+/** Meta's error codes for "too many messages, slow down" and "temporarily unavailable", whatever the HTTP status. */
+const META_TRY_LATER = new Set([2, 4, 80007, 130429, 131016, 131056]);
+
 /**
- * Sends one queued message (safe to run more than once: only QUEUED messages
- * are sent). Messages for a branch without WhatsApp, or an event it has
- * switched off, are deleted; anything that can't go out is kept as SKIPPED or
- * FAILED with the reason, for the branch's message log. A message is never
- * left SENDING: an unexpected error marks it FAILED (and is rethrown for the logs).
+ * Whether Meta may take the message if asked again: it didn't answer, timed out, asked us to slow down, or failed on
+ * its side. Any other refusal (a bad token, a template that isn't approved, a number not on WhatsApp) stays the same
+ * however often it is sent, so the message fails at once.
  */
-export async function deliver(orgId: string, outboxId: string) {
+export const worthRetrying = (e: MetaError) => transientStatus(e.status) || META_TRY_LATER.has(Number(e.code));
+
+const timeFmt = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+
+/**
+ * A try that failed: queued again for later while tries are left and the failure may pass, else FAILED (the dead
+ * letter, kept with the reason for the message log and counted by `alertFailures`).
+ */
+async function failedTry(ref: FirebaseFirestore.DocumentReference, attempts: number, why: string, retry: boolean, extra: Record<string, unknown> = {}) {
+  // Meta's own messages don't always end in a full stop; ours follow them.
+  const reason = /[.!?]$/.test(why.trim()) ? why.trim() : `${why.trim()}.`;
+  if (retry && attempts < MAX_SEND_ATTEMPTS) {
+    const next = Date.now() + retryDelayMs(attempts);
+    await ref.update({
+      ...extra,
+      status: 'QUEUED',
+      nextAttemptAt: Timestamp.fromMillis(next),
+      error: `${reason} Trying again at ${timeFmt.format(next)} (try ${attempts + 1} of ${MAX_SEND_ATTEMPTS}).`,
+    });
+    return 'RETRY' as const;
+  }
+  await ref.update({
+    ...extra,
+    status: 'FAILED',
+    nextAttemptAt: FieldValue.delete(),
+    error: retry ? `${reason} Gave up after ${attempts} tries.` : reason,
+    failedAt: FieldValue.serverTimestamp(),
+  });
+  return 'FAILED' as const;
+}
+
+/**
+ * Sends one queued message (safe to run more than once: only a QUEUED message
+ * that is due is sent, and claiming it counts the try). Messages for a branch
+ * without WhatsApp, or an event it has switched off, are deleted; anything
+ * that can't go out is kept as SKIPPED or FAILED with the reason, for the
+ * branch's message log. A try that fails in a way that may pass (Meta didn't
+ * answer, asked us to slow down or failed on its side, or an error on our side
+ * before Meta was asked) is queued again with `nextAttemptAt`, up to
+ * MAX_SEND_ATTEMPTS tries; the maintenance job sends it then (`reapOutbox`).
+ * A message is never left SENDING: an unexpected error marks it for a retry
+ * (or SENT once Meta took it) and is rethrown for the logs. `now` is the time
+ * a retry must be due by (tests pass a later one).
+ */
+export async function deliver(orgId: string, outboxId: string, now = Date.now()) {
   const ref = outboxCol(orgId).doc(outboxId);
   const claimed = await db.runTransaction(async (tx) => {
     const m = await tx.get(ref);
     if (!m.exists || m.get('status') !== 'QUEUED') return null;
-    tx.update(ref, { status: 'SENDING', attemptAt: FieldValue.serverTimestamp() });
-    return m;
+    const next = m.get('nextAttemptAt') as Timestamp | undefined;
+    if (next && next.toMillis() > now) return 'NOT_DUE' as const;
+    const attempts = ((m.get('attempts') as number | undefined) ?? 0) + 1;
+    tx.update(ref, { status: 'SENDING', attemptAt: FieldValue.serverTimestamp(), attempts });
+    return { m, attempts };
   });
   if (!claimed) return 'NOT_QUEUED';
-  const event = claimed.get('event') as string;
+  if (claimed === 'NOT_DUE') return 'NOT_DUE';
+  const { m: message, attempts } = claimed;
+  const event = message.get('event') as string;
+  let sent = false;
   try {
     if (!eventFor(event)) {
       await ref.delete();
       return 'DROPPED';
     }
-    const branchId = (claimed.get('branchId') as string | null) ?? (await staffBranch(orgId, claimed.get('uid') as string | null, event));
+    const branchId = (message.get('branchId') as string | null) ?? (await staffBranch(orgId, message.get('uid') as string | null, event));
     let conn;
     try {
       if (!branchId) throw new AppError('not-found', 'NOT_FOUND', 'No branch');
@@ -103,30 +162,35 @@ export async function deliver(orgId: string, outboxId: string) {
       await ref.delete();
       return 'DROPPED';
     }
-    const who = await recipient(orgId, claimed);
+    const who = await recipient(orgId, message);
     if ('skip' in who) {
-      await ref.update({ status: 'SKIPPED', error: who.skip });
+      await ref.update({ status: 'SKIPPED', error: who.skip, nextAttemptAt: FieldValue.delete() });
       return 'SKIPPED';
     }
     const values: Record<string, string> = {
       branch_name: (conn.branch.get('name') as string) ?? '',
       ...who.vars,
-      ...((claimed.get('vars') as Record<string, string>) ?? {}),
+      ...((message.get('vars') as Record<string, string>) ?? {}),
     };
     const params = placeholders(template.body).map((k) => values[k] ?? '');
+    const shown = { toMasked: mask(who.to), recipientName: who.name, templateName: template.name };
+    let wamid: string | null;
     try {
-      const wamid = await sendTemplate(conn, who.to, template, params);
-      await ref.update({ status: 'SENT', wamid, toMasked: mask(who.to), recipientName: who.name, templateName: template.name, sentAt: FieldValue.serverTimestamp(), error: null });
-      return 'SENT';
+      wamid = await sendTemplate(conn, who.to, template, params);
     } catch (e) {
       if (!(e instanceof MetaError)) throw e;
-      await ref.update({ status: 'FAILED', toMasked: mask(who.to), recipientName: who.name, templateName: template.name, error: e.message });
-      logger.warn('whatsapp: Meta refused a message', { orgId, outboxId, event, metaCode: e.code, status: e.status });
-      return 'FAILED';
+      const retry = worthRetrying(e);
+      logger.warn('whatsapp: Meta refused a message', { orgId, outboxId, event, metaCode: e.code, status: e.status, attempts, retry });
+      return await failedTry(ref, attempts, e.message, retry, shown);
     }
+    sent = true;
+    await ref.update({ status: 'SENT', wamid, ...shown, sentAt: FieldValue.serverTimestamp(), error: null, nextAttemptAt: FieldValue.delete() });
+    return 'SENT';
   } catch (e) {
-    logger.error('whatsapp: sending failed', { orgId, outboxId, event, error: e instanceof Error ? e.message : String(e) });
-    await ref.update({ status: 'FAILED', error: 'Could not send (an error on our side). It was not retried.' }).catch(() => undefined);
+    logger.error('whatsapp: sending failed', { orgId, outboxId, event, attempts, error: e instanceof Error ? e.message : String(e) });
+    // Meta took it: never send it again, whatever failed after that.
+    if (sent) await ref.update({ status: 'SENT', sentAt: FieldValue.serverTimestamp(), error: null }).catch(() => undefined);
+    else await failedTry(ref, attempts, 'Could not send (an error on our side).', true).catch(() => undefined);
     throw e;
   }
 }
@@ -137,15 +201,19 @@ const QUEUED_GRACE_MS = 10 * 60_000;
 const SENDING_GRACE_MS = 15 * 60_000;
 
 /**
- * Safety net run by the maintenance job: sends messages whose trigger never
- * ran (still QUEUED after 10 minutes) and closes sends that were interrupted
- * (SENDING after 15 minutes) as FAILED rather than risk a duplicate.
+ * Run by the maintenance job: sends messages whose trigger never ran (still QUEUED after 10 minutes) and messages
+ * whose retry is due (QUEUED with `nextAttemptAt` passed; `deliver` leaves one not yet due alone), and closes sends
+ * that were interrupted (SENDING after 15 minutes) as FAILED rather than risk a duplicate.
  */
 export async function reapOutbox(now = Date.now()) {
   const queued = await sweep(
     'whatsapp.reapQueued',
     db.collectionGroup('whatsappOutbox').where('status', '==', 'QUEUED').where('at', '<=', Timestamp.fromMillis(now - QUEUED_GRACE_MS)),
-    async (doc) => (await deliver(doc.ref.parent.parent!.id, doc.id)) !== 'NOT_QUEUED',
+    async (doc) => {
+      // A retry not yet due: skip it here, without a transaction.
+      if (((doc.get('nextAttemptAt') as Timestamp | undefined)?.toMillis() ?? 0) > now) return false;
+      return !['NOT_QUEUED', 'NOT_DUE'].includes(await deliver(doc.ref.parent.parent!.id, doc.id, now));
+    },
     { concurrency: 4, budgetMs: 120_000 },
   );
   const stuck = await sweep(
@@ -155,12 +223,68 @@ export async function reapOutbox(now = Date.now()) {
       db.runTransaction(async (tx) => {
         const m = await tx.get(doc.ref);
         if (m.get('status') !== 'SENDING') return false;
-        tx.update(doc.ref, { status: 'FAILED', error: 'Sending was interrupted. It was not retried, in case the message went out.' });
+        tx.update(doc.ref, { status: 'FAILED', error: 'Sending was interrupted. It was not retried, in case the message went out.', failedAt: FieldValue.serverTimestamp() });
         return true;
       }),
     { budgetMs: 60_000 },
   );
   return { resent: queued.changed, closed: stuck.changed };
+}
+
+/** Messages that failed at a branch within a day before its WhatsApp managers are told. */
+export const FAILING_AT = 5;
+
+/**
+ * Run by the maintenance job: when FAILING_AT or more of a branch's messages failed in the last 24 hours (after their
+ * retries, or reported failed by Meta's webhook), tells those who manage WhatsApp at the branch, in the app, at most
+ * once a day (the notice is keyed by branch and day). Not on WhatsApp: that may be what is failing. Staff notices
+ * carry no branch and appear in no branch's log, so they are not counted.
+ */
+export async function alertFailures(now = Date.now()) {
+  const failed = await db
+    .collectionGroup('whatsappOutbox')
+    .where('status', '==', 'FAILED')
+    .where('failedAt', '>=', Timestamp.fromMillis(now - 86_400_000))
+    .select('branchId', 'error', 'failedAt')
+    .limit(5000)
+    .get();
+  const branches = new Map<string, { orgId: string; branchId: string; count: number; latest: { at: number; error: string } }>();
+  for (const d of failed.docs) {
+    const branchId = d.get('branchId') as string | null;
+    if (!branchId) continue;
+    const orgId = d.ref.parent.parent!.id;
+    const b = branches.get(`${orgId}/${branchId}`) ?? { orgId, branchId, count: 0, latest: { at: 0, error: '' } };
+    b.count += 1;
+    const at = (d.get('failedAt') as Timestamp | undefined)?.toMillis() ?? 0;
+    if (at >= b.latest.at) b.latest = { at, error: String(d.get('error') ?? '') };
+    branches.set(`${orgId}/${branchId}`, b);
+  }
+  const day = dateKeyIST(new Date(now));
+  let alerts = 0;
+  for (const b of branches.values()) {
+    if (b.count < FAILING_AT) continue;
+    const [holders, branch] = await Promise.all([holdersAt(b.orgId, b.branchId, 'messaging.manage'), db.doc(`orgs/${b.orgId}/branches/${b.branchId}`).get()]);
+    const name = (branch.get('name') as string | undefined) ?? 'your branch';
+    const written = await notifyNew(
+      holders.map((uid) => ({
+        uid,
+        notice: {
+          orgId: b.orgId,
+          kind: 'whatsapp.failing',
+          title: `${b.count} WhatsApp messages could not be sent at ${name} today`,
+          body: `The latest: ${b.latest.error.slice(0, 200)} The message log under Settings → WhatsApp has each one.`,
+          link: LINKS.whatsappLog,
+          key: `whatsapp.failing:${b.branchId}:${day}`,
+          whatsapp: false,
+        },
+      })),
+    );
+    if (written) {
+      alerts += 1;
+      logger.warn('whatsapp: failures piling up, managers told', { orgId: b.orgId, branchId: b.branchId, failed: b.count, told: written });
+    }
+  }
+  return { alerts };
 }
 
 /** Sends each message as soon as it is queued (functions/src/index.ts deploys it); opens the branch's sealed token. */

@@ -8,8 +8,8 @@
   home-delivery eligibility, renewal window (days before expiry).
 - **Billing options** (`options`): one to four of MONTHLY (1 month), QUARTERLY (3), HALF_YEARLY (6) and ANNUAL
   (12, shown as *Yearly*), each with its own price for the whole period. Stored shortest first.
-- **Promotional discount** (`discount`, optional): `type` AMOUNT (paise off) or PERCENT (1–90 % off, rounded to whole
-  rupees), a date window `from`–`to` (IST), `durations` it applies to (empty = every option), and an optional
+- **Promotional discount** (`discount`, optional): `type` AMOUNT (paise off) or PERCENT (1–90 % off, rounded to the
+  nearest whole rupee; every rounding rule is listed in `functions/src/core/money.ts`), a date window `from`–`to` (IST), `durations` it applies to (empty = every option), and an optional
   `label` shown to members (default "10% off" / "Rs. 100 off"). An amount off must be less than the price of every
   option it covers. The price never goes below zero.
 - **Every edit is a new version** (`plans/{id}/versions/{n}`); archiving stops sales.

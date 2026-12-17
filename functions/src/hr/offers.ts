@@ -216,7 +216,7 @@ async function stageLetter(actor: Actor, kind: LetterKind, input: OfferTerms | L
  * replaces the earlier letter of the same kind (and template, for custom
  * letters), and tells the employee.
  */
-async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: OfferTerms | LetterInput, staged: StagedLetter, requestId?: string) {
+async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: OfferTerms | LetterInput, staged: StagedLetter, requestId: string) {
   const c = await compose(tx, actor, kind, input);
   const { employee, template, inputs, today, sameKind, number, content } = c;
   if (JSON.stringify(content) !== staged.content) throw errors.conflict('LETTER_CHANGED', 'Something this letter depends on changed while it was being prepared. Please try again.');
@@ -302,6 +302,7 @@ async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: Off
       title: `Your ${template.name.toLowerCase()} is ready`,
       body: kind === 'OFFER' ? `${inputs.designation}, joining on ${inputs.joiningDate}. Find it under My documents.` : 'Find it under My documents.',
       link: LINKS.me,
+      key: requestId,
     },
     actor.uid,
   );
@@ -344,7 +345,7 @@ export const withdraw = command('offers-withdraw', z.strictObject({ orgId: id, o
     removedReason: `${name} withdrawn: ${input.reason}`,
     updatedAt: FieldValue.serverTimestamp(),
   });
-  notify(tx, employee.get('uid'), { orgId: input.orgId, kind: kind === 'OFFER' ? 'offer.withdrawn' : 'letter.withdrawn', title: `Your ${name.toLowerCase()} was withdrawn`, body: input.reason, link: LINKS.me }, actor.uid);
+  notify(tx, employee.get('uid'), { orgId: input.orgId, kind: kind === 'OFFER' ? 'offer.withdrawn' : 'letter.withdrawn', title: `Your ${name.toLowerCase()} was withdrawn`, body: input.reason, link: LINKS.me, key: requestId }, actor.uid);
   recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
     action: kind === 'OFFER' ? 'employee.offer.withdraw' : 'employee.letter.withdraw',
     entityType: 'employee',

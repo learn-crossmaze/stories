@@ -9,6 +9,7 @@ import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { inOrder, readAll } from '../core/reads.js';
+import { RetryLater } from '../core/retry.js';
 import { id, reason } from '../core/schemas.js';
 import { copyRef } from '../inventory/copyOps.js';
 import { loadMember } from '../members/members.js';
@@ -284,8 +285,11 @@ export const dispatch = command(
     });
     return { deliveryId: input.deliveryId, loanIds: sent.map((x) => x.loanId), book: provider ? method : null };
   },
-  async (result, ctx) => {
-    if (result.book) await bookCourier(ctx.input.orgId, result.deliveryId);
+  // `bookCourier` asks the courier once: a failed booking is saved on the delivery for staff to book again or change
+  // the method (the time a courier is booked matters, so it isn't rebooked unasked), and the step ends. It throws
+  // only when the delivery itself can't be read or saved; a retry or the after-step sweep then books it.
+  async (result, { orgId }) => {
+    if (result.book) await bookCourier(orgId, result.deliveryId);
   },
 );
 
@@ -422,12 +426,14 @@ export async function cancelDelivery(
     before: { status: d.status, fee: d.fee.status }, after: { status, fee: waive ? 'FREE' : d.fee.status }, reason: input.reason,
   });
   const cancelCourier = d.status === 'OUT' && d.provider?.orderId && !['DELIVERED', 'CANCELLED'].includes(d.provider.status) ? d.provider : null;
-  return { status, cancelCourier: cancelCourier ? { key: cancelCourier.key, orderId: cancelCourier.orderId!, branchId: d.branchId } : null };
+  return { deliveryId: input.deliveryId, status, cancelCourier: cancelCourier ? { key: cancelCourier.key, orderId: cancelCourier.orderId!, branchId: d.branchId } : null };
 }
 
 export const cancel = command(
   'deliveries-cancel',
   z.strictObject({ orgId: id, deliveryId: id, reason }),
   (ctx, tx) => cancelDelivery(ctx, tx, (d) => ctx.actor.require('delivery.manage', ctx.input.orgId, d.branchId, tx)),
-  async (r, ctx) => cancelAtCourier(ctx.input.orgId, ctx.input.deliveryId, r.cancelCourier),
+  async (r, { orgId }) => {
+    if (!(await cancelAtCourier(orgId, r.deliveryId, r.cancelCourier))) throw new RetryLater('The courier did not answer the cancellation.');
+  },
 );

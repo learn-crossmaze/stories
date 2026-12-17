@@ -398,8 +398,9 @@ so it undoes nothing the handler already did (see Fail closed below).
   webhooks, each verified (HMAC signature or per-branch token, compared in constant time via `core/crypto.ts`).
 - **Scheduled jobs** (`core/sweep.ts`: paged, one failing document never blocks the rest, 540 s timeout, one summary
   log line): subscription expiry and renewal reminders (hourly), reservation holds (15 min), maintenance (15 min:
-  stale claims, stuck WhatsApp messages, the website's shelves, the sealing check value), document expiry and leave
-  accrual (daily). All idempotent.
+  stale claims, commands' steps after the commit that failed, stuck WhatsApp messages and their retries, the
+  website's shelves, the sealing check value), document expiry, leave accrual and the nightly payment check against
+  Razorpay (daily). All idempotent.
 - **Triggers:** one Firestore trigger, `whatsapp-send` (each queued message). Custom claims are synced by the
   role-changing commands after commit; users stay `claimsStale` until the token is updated, and the maintenance job
   finishes any sync that failed.

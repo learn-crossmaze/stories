@@ -5,10 +5,12 @@ import { logger } from 'firebase-functions';
 import { type CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { z } from 'zod';
 
+import { type AfterContext, pendingStep, registerAfterStep, stepDone } from './afterSteps.js';
 import { AppError, errors } from './errors.js';
 import { db, ENFORCE_APP_CHECK, REGION } from './firebase.js';
 import { type Limit, type RouteLimit, routeLimits, take } from './limits.js';
 import { Actor, type UserProfile } from './rbac.js';
+import { RetryLater } from './retry.js';
 import { id } from './schemas.js';
 import { keyedDigest } from './secrets.js';
 
@@ -35,6 +37,11 @@ export interface CallContext<I, P = unknown> {
   /** What the command's `prepare` step returned (network checks done before the transaction). */
   prepared?: P;
 }
+
+/** What a command's handler gets: a command always has its requestId. */
+export type CommandContext<I, P = unknown> = CallContext<I, P> & { requestId: string };
+
+export type { AfterContext } from './afterSteps.js';
 
 export interface Access {
   /**
@@ -194,6 +201,9 @@ interface LogContext {
   phase?: 'prepare' | 'handler' | 'after';
 }
 
+/** The `after` step of a command, run after its commit (see `command`). */
+type After<S extends z.ZodObject, R> = (result: R, ctx: AfterContext<z.infer<S>>) => Promise<void>;
+
 /** JSON with object keys sorted, so the same input always gives the same text. */
 function stableJson(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
@@ -303,18 +313,25 @@ export function query<S extends z.ZodType, R>(
  * was already used up.
  *
  * `after` runs post-commit side effects (claims sync, notifications, calls to
- * other services). It must be idempotent: until it succeeds, the stored record
- * stays `afterPending`, and a retry with the same requestId runs it again (the
- * web retries automatically on the `AFTER_PENDING` reason).
+ * other services). It gets the result and an `AfterContext` (caller,
+ * requestId, organization): all it may rely on, since it can run again later
+ * from the stored record alone. It must be idempotent: until it succeeds, the
+ * stored record stays `afterPending`, a retry with the same requestId runs it
+ * again (the web retries automatically on the `AFTER_PENDING` reason), and
+ * the maintenance job's after-step sweep finishes what callers gave up on
+ * (core/afterSteps.ts). A step that fails in a way the caller need not wait
+ * for (another service didn't answer) throws `RetryLater`: the call succeeds
+ * and the sweep tries the step again.
  */
 export function command<S extends z.ZodObject, R, P = unknown>(
   name: string,
   schema: S,
-  handler: (ctx: CallContext<z.infer<S>, P>, tx: Transaction) => Promise<R>,
-  after?: ((result: R, ctx: CallContext<z.infer<S>, P>) => Promise<void>) | null,
+  handler: (ctx: CommandContext<z.infer<S>, P>, tx: Transaction) => Promise<R>,
+  after?: After<S, R> | null,
   options: CommandOptions<z.infer<S>, P> = {},
 ) {
   const withRequestId = schema.extend({ requestId: requestIdSchema });
+  if (after) registerAfterStep(name, after);
   const fn = onCall({ region: REGION, enforceAppCheck: ENFORCE_APP_CHECK }, async (req) => {
     const started = Date.now();
     const log: LogContext = { fn: name, uid: req.auth?.uid, orgId: orgOf(req.data), phase: 'handler' };
@@ -345,7 +362,7 @@ export function command<S extends z.ZodObject, R, P = unknown>(
       const taking = takeTry(name, options.limit, uid, orgId, loading).catch(early);
       taking.catch(() => {});
 
-      let ctx: CallContext<z.infer<S>, P> | undefined;
+      let ctx: CommandContext<z.infer<S>, P> | undefined;
       const discardPrepared = async () => {
         if (!options.discard || ctx?.prepared === undefined) return;
         await options.discard(ctx.prepared).catch((e: unknown) => logger.error(`${name}: could not undo the prepare step`, { ...log, ...describe(e) }));
@@ -399,7 +416,7 @@ export function command<S extends z.ZodObject, R, P = unknown>(
               uid,
               inputHash: hash,
               result: result ?? null,
-              ...(after ? { afterPending: true } : {}),
+              ...(after ? pendingStep(requestId, orgId ?? null) : {}),
               createdAt: FieldValue.serverTimestamp(),
               expireAt: Timestamp.fromMillis(Date.now() + IDEMPOTENCY_TTL_DAYS * 86_400_000),
             });
@@ -416,13 +433,20 @@ export function command<S extends z.ZodObject, R, P = unknown>(
 
       if (after && afterPending) {
         log.phase = 'after';
+        let done = true;
         try {
-          await after(result, ctx!);
+          await after(result, { uid, requestId, orgId: orgId ?? null } as AfterContext<z.infer<S>>);
         } catch (e) {
-          logger.error(`${name}: step after the commit failed; a retry with the same requestId runs it again`, { ...log, ...describe(e) });
-          throw new AppError('aborted', 'AFTER_PENDING', 'The change was saved, but finishing it took longer than expected. Please try again.');
+          if (!(e instanceof RetryLater)) {
+            logger.error(`${name}: step after the commit failed; a retry with the same requestId runs it again`, { ...log, ...describe(e) });
+            throw new AppError('aborted', 'AFTER_PENDING', 'The change was saved, but finishing it took longer than expected. Please try again.');
+          }
+          // Nothing the caller must wait for: the call succeeds, and the record stays pending for the sweep.
+          done = false;
+          logger.warn(`${name}: step after the commit left for the sweep`, { ...log, ...describe(e) });
+          await idemRef.update({ afterError: e.message.slice(0, 500) }).catch(() => undefined);
         }
-        await idemRef.update({ afterPending: false }).catch((e: unknown) => logger.warn(`${name}: could not clear afterPending`, { ...log, ...describe(e) }));
+        if (done) await idemRef.update(stepDone()).catch((e: unknown) => logger.warn(`${name}: could not clear afterPending`, { ...log, ...describe(e) }));
       }
       logger.info(`${name} ok`, { ...log, replayed, ms: Date.now() - started });
       return result;

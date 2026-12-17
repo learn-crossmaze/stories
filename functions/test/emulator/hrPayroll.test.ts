@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { retryAfterSteps } from '../../src/core/afterSteps.js';
 import { db } from '../../src/core/firebase.js';
 import * as att from '../../src/hr/attendance.js';
 import { businessDate, datesOfMonth, weekdayOf } from '../../src/hr/attendanceRules.js';
@@ -117,12 +119,19 @@ describe('payroll runs', () => {
     expect(await kinds(hr)).toEqual(['payroll.rejected']);
     expect(await runDoc()).toMatchObject({ status: 'DRAFT', rejectNote: 'Check the bonus' });
     await call(payroll.submit, hr, run());
-    await call(payroll.decide, fin, { ...run(), decision: 'APPROVE' });
+    const approval = randomUUID();
+    await call(payroll.decide, fin, { ...run(), decision: 'APPROVE' }, approval);
     expect(await kinds(hr)).toEqual(['payroll.approved', 'payroll.rejected']);
     expect((await kinds(worker)).filter((k) => !k.startsWith('attendance.'))).toEqual(['payslip.published']);
     expect(await kinds(fin)).toEqual([]);
     expect(await runDoc()).toMatchObject({ status: 'APPROVED', approvedBy: fin.uid });
     expect((await slip(workerId)).published).toBe(true);
+    // The payslip notices run again (as the maintenance job would after a failure part way): nobody is told twice.
+    const told = async () => (await Promise.all([worker, bm, lib].map(kinds))).flat().filter((k) => k === 'payslip.published').length;
+    expect(await told()).toBe(3);
+    await db.doc(`idempotency/payroll-decide:${fin.uid}:${approval}`).update({ afterPending: true, afterDueAt: new Date(Date.now() - 1000) });
+    expect(await retryAfterSteps()).toEqual({ finished: 1, retrying: 0, gaveUp: 0 });
+    expect(await told()).toBe(3);
     expect(await failure(call(payroll.prepare, hr, run(), null))).toBe('RUN_LOCKED');
 
     const pdf = await call<{ content: string; fileName: string }>(payroll.downloadPayslip, worker, { orgId: org, employeeId: workerId, month: lastMonth }, null);

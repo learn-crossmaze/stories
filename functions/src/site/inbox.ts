@@ -13,7 +13,7 @@ import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { auth, db } from '../core/firebase.js';
 import { type Limit, noteFilled, readLimits, take } from '../core/limits.js';
-import { notify } from '../core/notify.js';
+import { notifyNew } from '../core/notify.js';
 import { coversBranch, holds, type Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { bucket } from '../catalogue/covers.js';
@@ -169,12 +169,14 @@ async function alert(submissionId: string, s: { form: Form; name: string; branch
     }
   }
   if (!recipients.size) return;
-  const batch = db.batch();
   const what = s.form === 'JOB' && s.jobTitle ? `Job application: ${s.jobTitle}` : FORM_LABEL[s.form];
-  for (const [uid, orgId] of recipients) {
-    notify(batch, uid, { orgId, kind: 'site.submission', title: `${what} from ${s.name}`, body: s.branchName ? `For ${s.branchName}` : 'From the website', link: `/website/submissions/${submissionId}` });
-  }
-  await batch.commit();
+  // Keyed by the enquiry: should this run again, nobody hears about it twice.
+  await notifyNew(
+    [...recipients].map(([uid, orgId]) => ({
+      uid,
+      notice: { orgId, kind: 'site.submission', title: `${what} from ${s.name}`, body: s.branchName ? `For ${s.branchName}` : 'From the website', link: `/website/submissions/${submissionId}`, key: submissionId },
+    })),
+  );
 }
 
 // ------------------------------------------------------------------ public: taps on call and WhatsApp buttons

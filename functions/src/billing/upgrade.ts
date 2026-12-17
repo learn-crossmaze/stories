@@ -5,6 +5,7 @@ import { recordAudit } from '../core/audit.js';
 import { type CallContext } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { prorate as share } from '../core/money.js';
 import { id } from '../core/schemas.js';
 import { addMonths, dateKeyIST } from '../core/time.js';
 import { loadMember } from '../members/members.js';
@@ -78,11 +79,14 @@ export function quoteValidUntil(now: Date): Date {
   return new Date(Date.UTC(y, m - 1, d + 2) - 330 * 60_000 - 1);
 }
 
-/** Unused value of a term: whole days left (today counts as used) × daily price, in whole rupees. */
+/**
+ * Unused value of a term: whole days left (today counts as used) × daily price, rounded down to whole rupees
+ * (core/money.ts rule 3: never more than the days were worth).
+ */
 export function prorate(priceMinor: number, startAt: Date, endAt: Date, now: Date) {
   const termDays = Math.max(1, Math.round((endAt.getTime() - startAt.getTime()) / DAY));
   const unusedDays = Math.min(termDays, Math.max(0, Math.floor((endAt.getTime() - now.getTime()) / DAY)));
-  const creditMinor = Math.floor((priceMinor * unusedDays) / termDays / 100) * 100;
+  const creditMinor = share(priceMinor, unusedDays, termDays, { rounding: 'down', step: 100 });
   return { termDays, unusedDays, creditMinor };
 }
 

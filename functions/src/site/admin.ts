@@ -571,7 +571,7 @@ export const save = command(
       recordAudit(tx, auditCtx, org, { action: `site.${input.kind}.${going.action}`, ...entity });
       // Tell the writer their post went live (a new post's writer is the person publishing: nobody to tell).
       if (input.kind === 'post' && going.action === 'publish' && doc?.createdBy && org) {
-        notify(tx, doc.createdBy.uid, { orgId: org, kind: 'site.post.published', title: `Your post “${titleOf('post', draft)}” is on the website`, link: `/website/blog/${itemId}` }, actor.uid);
+        notify(tx, doc.createdBy.uid, { orgId: org, kind: 'site.post.published', title: `Your post “${titleOf('post', draft)}” is on the website`, link: `/website/blog/${itemId}`, key: requestId }, actor.uid);
       }
     }
     return { ...viewOf(r, actor, input.kind, itemId, asWritten(doc, write), orgId), ...(input.publish ? { result: going.action } : {}) };
@@ -609,7 +609,7 @@ export const publish = command('site-publish', itemInput, async ({ actor, input,
     // Tell the writer their post went live.
     if (input.kind === 'post' && result === 'publish' && doc.createdBy) {
       const org = auditOrg(r, b?.orgId);
-      if (org) notify(tx, doc.createdBy.uid, { orgId: org, kind: 'site.post.published', title: `Your post “${titleOf('post', doc.draft)}” is on the website`, link: `/website/blog/${itemId}` }, actor.uid);
+      if (org) notify(tx, doc.createdBy.uid, { orgId: org, kind: 'site.post.published', title: `Your post “${titleOf('post', doc.draft)}” is on the website`, link: `/website/blog/${itemId}`, key: requestId }, actor.uid);
     }
   }
   return { ...viewOf(r, actor, input.kind, itemId, asWritten(doc, patch), doc.orgId ?? null), result };

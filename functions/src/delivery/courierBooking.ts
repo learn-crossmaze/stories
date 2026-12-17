@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { recordAudit } from '../core/audit.js';
 import { query } from '../core/callable.js';
 import { AppError, errors } from '../core/errors.js';
+import { transientStatus } from '../core/retry.js';
 import { db } from '../core/firebase.js';
 import { id } from '../core/schemas.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
@@ -223,13 +224,24 @@ export const sync = query('deliveries-sync', z.strictObject({ orgId: id, branchI
   return { updated, failed: failed.length };
 });
 
-/** After a cancel commits: cancels the courier's order (a failure is saved for staff to cancel it in the courier's app). */
-export async function cancelAtCourier(orgId: string, deliveryId: string, c: { key: string; orderId: string; branchId: string } | null) {
-  if (!c) return;
+/**
+ * After a cancel commits: cancels the courier's order. A failure is saved on the delivery for staff to cancel it in the
+ * courier's app; resolves to false when asking again may still work (the courier didn't answer, or failed on its
+ * side), so deliveries-cancel leaves it to the after-step sweep. Safe to run again: an order already cancelled is left.
+ */
+export async function cancelAtCourier(orgId: string, deliveryId: string, c: { key: string; orderId: string; branchId: string } | null): Promise<boolean> {
+  if (!c) return true;
+  const ref = deliveriesCol(orgId).doc(deliveryId);
+  // Already cancelled (an earlier try, or the courier's own update by webhook): nothing to do again.
+  if ((await ref.get()).get('provider.status') === 'CANCELLED') return true;
   try {
     await courierFor(c.key)!.cancel(await courierConnection(orgId, c.branchId, c.key), c.orderId);
-    await deliveriesCol(orgId).doc(deliveryId).update({ 'provider.status': 'CANCELLED', 'provider.error': null, 'provider.requestSpent': true });
+    await ref.update({ 'provider.status': 'CANCELLED', 'provider.error': null, 'provider.requestSpent': true });
+    return true;
   } catch (e) {
-    await deliveriesCol(orgId).doc(deliveryId).update({ 'provider.error': `Cancel it in ${courierFor(c.key)?.label ?? c.key} too: ${(e as Error).message}` });
+    await ref.update({ 'provider.error': `Cancel it in ${courierFor(c.key)?.label ?? c.key} too: ${(e as Error).message}` });
+    // The courier didn't answer, or failed on its side: worth asking again. A refusal (already picked up, a bad key)
+    // is left to staff, with the reason on the delivery.
+    return !(e instanceof CourierError && transientStatus(e.status));
   }
 }

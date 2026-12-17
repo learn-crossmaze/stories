@@ -1,5 +1,6 @@
 // Plans, subscriptions, counter and online payments, the deposit ledger (billing router).
 import * as deposits from './deposits.js';
+import * as nightly from './nightly.js';
 import * as online from './online.js';
 import * as plans from './plans.js';
 import * as refunds from './refunds.js';
@@ -27,4 +28,5 @@ export const routes = {
 };
 
 export const expireSubscriptions = sweep.expireSweep;
+export const paymentsNightly = nightly.nightlyCheck;
 export const handleRazorpayWebhook = online.handleWebhook;

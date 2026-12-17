@@ -10,7 +10,7 @@
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { onRequest } from 'firebase-functions/v2/https';
 
-import { expireSubscriptions, handleRazorpayWebhook } from './billing/index.js';
+import { expireSubscriptions, handleRazorpayWebhook, paymentsNightly } from './billing/index.js';
 import { expireHolds } from './circulation/index.js';
 import { REGION } from './core/firebase.js';
 import { SEALING_KEY } from './core/secrets.js';
@@ -73,5 +73,8 @@ export const sitePages = onRequest(SITE, (req, res) => handleSitePages(req, res)
 /** Sends each queued WhatsApp message (orgs/{o}/whatsappOutbox). */
 export const whatsapp = { send: sendWhatsApp };
 
-/** Scheduled jobs (idempotent). `maintenance` finishes interrupted work: claims syncs and WhatsApp sends. */
-export const scheduled = { expireSubscriptions, expireHolds, expireDocuments, accrueLeave, maintenance };
+/**
+ * Scheduled jobs (idempotent). `maintenance` finishes interrupted work: claims syncs, steps after a commit, WhatsApp
+ * sends and their retries. `paymentsNightly` asks Razorpay about payments and refunds its webhooks may have missed.
+ */
+export const scheduled = { expireSubscriptions, expireHolds, expireDocuments, accrueLeave, maintenance, paymentsNightly };

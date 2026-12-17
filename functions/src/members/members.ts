@@ -1,7 +1,7 @@
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
-import { cancelAtGateway, markRequestsCancelled, readOpenRequests } from '../billing/requests.js';
+import { afterCancel, markRequestsCancelled, readOpenRequests } from '../billing/requests.js';
 import { searchTokens } from '../catalogue/search.js';
 import { aadhaarInput, aadhaarKey, legacyAadhaarKey } from '../core/aadhaar.js';
 import { recordAudit, recordAuditNow } from '../core/audit.js';
@@ -325,7 +325,7 @@ export const setStatus = command(
     queueWhatsApp(tx, { orgId: input.orgId, branchId: member.homeBranchId, event: 'membership_status', memberId: input.memberId, vars: { status: statusText }, ref: { memberId: input.memberId } });
     return { memberId: input.memberId, cancelledRequestIds: requests.map((r) => r.id) };
   },
-  (r, ctx) => cancelAtGateway(ctx.input.orgId, r.cancelledRequestIds),
+  afterCancel,
 );
 
 /**

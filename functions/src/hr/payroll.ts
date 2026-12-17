@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { recordAudit, recordAuditNow } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
-import { LINKS, notify } from '../core/notify.js';
+import { LINKS, notify, notifyNew } from '../core/notify.js';
 import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
@@ -32,6 +32,13 @@ import { payslipPdf } from './payslipPdf.js';
  */
 
 const rupees = z.number().int('must be whole rupees').min(0).max(10_000_000);
+/** A rate in percent; payroll works it in basis points (core/money.ts), so two decimals at most (8.33, not 8.333). */
+const rate = (max: number) =>
+  z
+    .number()
+    .min(0)
+    .max(max)
+    .refine((r) => Math.abs(r * 100 - Math.round(r * 100)) < 1e-6, 'can have at most two decimals');
 const adjustment = z.strictObject({ name: z.string().trim().min(2).max(60), amount: rupees.min(1) });
 const note = z.string().trim().max(500).default('');
 /** 'September 2026'. */
@@ -82,13 +89,13 @@ const settingsSchema = z.strictObject({
   effectiveFrom: month,
   pf: z.strictObject({
     enabled: z.boolean(),
-    employeeRate: z.number().min(0).max(25),
-    employerRate: z.number().min(0).max(25),
-    epsRate: z.number().min(0).max(25),
+    employeeRate: rate(25),
+    employerRate: rate(25),
+    epsRate: rate(25),
     wageCeiling: rupees,
     capAtCeiling: z.boolean(),
   }),
-  esi: z.strictObject({ enabled: z.boolean(), employeeRate: z.number().min(0).max(10), employerRate: z.number().min(0).max(10), grossLimit: rupees }),
+  esi: z.strictObject({ enabled: z.boolean(), employeeRate: rate(10), employerRate: rate(10), grossLimit: rupees }),
   pt: z.strictObject({
     enabled: z.boolean(),
     slabs: z
@@ -481,7 +488,7 @@ export const decide = command(
       notify(
         tx,
         uid,
-        { orgId: input.orgId, kind: approve ? 'payroll.approved' : 'payroll.rejected', title: `Payroll for ${when} ${approve ? 'approved' : 'sent back'}`, body: input.note || undefined, link: LINKS.payroll },
+        { orgId: input.orgId, kind: approve ? 'payroll.approved' : 'payroll.rejected', title: `Payroll for ${when} ${approve ? 'approved' : 'sent back'}`, body: input.note || undefined, link: LINKS.payroll, key: requestId },
         actor.uid,
       );
     }
@@ -499,20 +506,22 @@ export const decide = command(
       after: { month: input.month, net: run.get('totals.net'), payslips: slips.length },
       reason: input.note || null,
     });
-    return { runId: run.id, status: approve ? 'APPROVED' : 'DRAFT' };
+    return { runId: run.id, month: input.month, status: approve ? 'APPROVED' : 'DRAFT' };
   },
-  // Tells each employee their payslip is ready (after the commit: a run can hold more payslips than one transaction can also notify).
-  async (result, { actor, input }) => {
+  // Tells each employee their payslip is ready (after the commit: a run can hold more payslips than one transaction
+  // can also notify). Each notice is keyed by this request, so a step run again after failing part way writes only
+  // the ones still missing, and nobody is told twice.
+  async (result, { uid, orgId, requestId }) => {
     if (result.status !== 'APPROVED') return;
-    const slips = (await db.collection(`orgs/${input.orgId}/payslips`).where('runId', '==', result.runId).get()).docs.filter((s) => s.get('published'));
-    const when = monthLabel(input.month);
-    for (let i = 0; i < slips.length; i += 400) {
-      const batch = db.batch();
-      for (const s of slips.slice(i, i + 400)) {
-        notify(batch, s.get('employeeUid'), { orgId: input.orgId, kind: 'payslip.published', title: `Your payslip for ${when} is ready`, body: `Net pay Rs. ${Number(s.get('net')).toLocaleString('en-IN')}.`, link: LINKS.myPayslips }, actor.uid);
-      }
-      await batch.commit();
-    }
+    const slips = (await db.collection(`orgs/${orgId}/payslips`).where('runId', '==', result.runId).get()).docs.filter((s) => s.get('published'));
+    const when = monthLabel(result.month);
+    await notifyNew(
+      slips.map((s) => ({
+        uid: s.get('employeeUid') as string | null,
+        notice: { orgId, kind: 'payslip.published', title: `Your payslip for ${when} is ready`, body: `Net pay Rs. ${Number(s.get('net')).toLocaleString('en-IN')}.`, link: LINKS.myPayslips, key: requestId },
+      })),
+      uid,
+    );
   },
 );
 

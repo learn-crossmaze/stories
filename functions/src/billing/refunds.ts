@@ -45,7 +45,7 @@ interface RazorpayRefund {
   speed_processed?: string;
 }
 
-type AuditActor = { actorUid: string; actorEmail: string | null; requestId?: string };
+export type AuditActor = { actorUid: string; actorEmail: string | null; requestId?: string };
 
 const refundSchema = z
   .strictObject({
@@ -338,6 +338,26 @@ async function applyRefundStatus(orgId: string, refundId: string, refund: Razorp
   if (status === 'PENDING' && refund.status === 'processed') return complete(orgId, refundId, system);
 }
 
+/**
+ * Asks Razorpay where a Razorpay refund stands and applies its answer (a status check from the console, or the
+ * nightly check: billing/nightly.ts). A refund still PROCESSING that Razorpay has no record of, RELEASE_AFTER_MS
+ * after it was made, was never made: it is released, recorded as by `by`. Razorpay's errors are thrown as they come.
+ */
+export async function recheckRefund(orgId: string, r: DocumentSnapshot, source: 'check' | 'nightly', by: AuditActor) {
+  const creds = await loadCredentials(null, orgId, r.get('branchId'), { requireEnabled: false });
+  let refund: RazorpayRefund | null = null;
+  const gatewayRefundId = r.get('gateway.refundId') as string | null;
+  if (gatewayRefundId) refund = await rzp<RazorpayRefund>(creds, 'GET', `/refunds/${gatewayRefundId}`);
+  else {
+    // Interrupted between asking Razorpay and saving its answer: find the refund by its receipt.
+    const list = await rzp<{ items: (RazorpayRefund & { receipt?: string })[] }>(creds, 'GET', `/payments/${r.get('gateway.paymentId')}/refunds`);
+    refund = list.items.find((i) => i.receipt === r.id) ?? null;
+  }
+  const age = Date.now() - ((r.get('at') as Timestamp | undefined)?.toMillis() ?? 0);
+  if (refund) await applyRefundStatus(orgId, r.id, refund, source);
+  else if (r.get('status') === 'PROCESSING' && age > RELEASE_AFTER_MS) await release(orgId, r.id, 'Razorpay has no record of this refund.', by);
+}
+
 /** Asks Razorpay where a refund stands (pending refunds usually complete within 5–7 working days). */
 export const checkRefund = query('payments-checkRefund', z.strictObject({ orgId: id, refundId: id }), async ({ actor, input }) => {
   const ref = db.doc(`orgs/${input.orgId}/payments/${input.refundId}`);
@@ -346,23 +366,10 @@ export const checkRefund = query('payments-checkRefund', z.strictObject({ orgId:
   await actor.require('payments.view', input.orgId, r.get('branchId'));
   actor.assertDecided();
   if (r.get('method') !== 'RAZORPAY' || !['PROCESSING', 'PENDING', 'FAILED'].includes(r.get('status'))) return describe(r);
-  const creds = await loadCredentials(null, input.orgId, r.get('branchId'), { requireEnabled: false });
-  let refund: RazorpayRefund | null = null;
   try {
-    const gatewayRefundId = r.get('gateway.refundId') as string | null;
-    if (gatewayRefundId) refund = await rzp<RazorpayRefund>(creds, 'GET', `/refunds/${gatewayRefundId}`);
-    else {
-      // Interrupted between asking Razorpay and saving its answer: find the refund by its receipt.
-      const list = await rzp<{ items: (RazorpayRefund & { receipt?: string })[] }>(creds, 'GET', `/payments/${r.get('gateway.paymentId')}/refunds`);
-      refund = list.items.find((i) => i.receipt === r.id) ?? null;
-    }
+    await recheckRefund(input.orgId, r, 'check', { actorUid: actor.uid, actorEmail: actor.email });
   } catch (e) {
     gatewayError(e);
-  }
-  const age = Date.now() - ((r.get('at') as Timestamp | undefined)?.toMillis() ?? 0);
-  if (refund) await applyRefundStatus(input.orgId, r.id, refund, 'check');
-  else if (r.get('status') === 'PROCESSING' && age > RELEASE_AFTER_MS) {
-    await release(input.orgId, r.id, 'Razorpay has no record of this refund.', { actorUid: actor.uid, actorEmail: actor.email });
   }
   return describe(await ref.get());
 });

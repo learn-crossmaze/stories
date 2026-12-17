@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 
+import { Timestamp } from 'firebase-admin/firestore';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as branches from '../../src/organization/branches.js';
@@ -9,7 +10,7 @@ import * as members from '../../src/members/members.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
 import * as settings from '../../src/messaging/settings.js';
-import { deliver, handleWebhook, queueRenewalReminders, reapOutbox } from '../../src/messaging/outbox.js';
+import { alertFailures, deliver, handleWebhook, queueRenewalReminders, reapOutbox } from '../../src/messaging/outbox.js';
 import { clearSwitchboardCache } from '../../src/messaging/whatsapp.js';
 import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
 
@@ -282,6 +283,102 @@ describe('sending', () => {
     expect(await reapOutbox(Date.now() + 11 * 60_000)).toEqual({ resent: 1, closed: 0 });
     expect((await queued.ref.get()).get('status')).toBe('SENT');
     expect(calls.filter((c) => c.path === `/${CONN.phoneNumberId}/messages`)).toHaveLength(1);
+  });
+
+  it('tries a message again, waiting longer each time, when Meta fails on its side, and gives up after five tries', async () => {
+    let answer = (): { status?: number; json: unknown } => ({ status: 500, json: { error: { code: 1, message: 'An unknown error occurred' } } });
+    const calls = fakeMeta({ [`POST /${CONN.phoneNumberId}/messages`]: () => answer() });
+    await connect();
+    await template('member_welcome');
+    await call(members.register, lib, { orgId: org, homeBranchId: central, fullName: 'Asha Rao', dob: '1990-05-01', phone: '98765 43210' });
+    const [queued] = await outbox();
+    const sends = () => calls.filter((c) => c.path === `/${CONN.phoneNumberId}/messages`).length;
+    const waitAfter = async () => {
+      const m = (await queued.ref.get()).data()!;
+      return Math.round(((m.nextAttemptAt as Timestamp).toMillis() - Date.now()) / 60_000);
+    };
+
+    expect(await deliver(org, queued.id)).toBe('RETRY');
+    expect((await queued.ref.get()).data()).toMatchObject({ status: 'QUEUED', attempts: 1, error: expect.stringMatching(/^An unknown error occurred\. Trying again at .+ \(try 2 of 5\)\.$/) });
+    expect(await waitAfter()).toBe(15);
+    // Not due yet: neither the trigger nor the maintenance job sends it early.
+    expect(await deliver(org, queued.id)).toBe('NOT_DUE');
+    expect(await reapOutbox(Date.now() + 11 * 60_000)).toEqual({ resent: 0, closed: 0 });
+    expect(sends()).toBe(1);
+    // Due: the maintenance job sends it. Meta asking us to slow down (429) is tried again too.
+    const slowDown = () => ({ status: 429, json: { error: { code: 130429, message: 'Rate limit hit' } } });
+    answer = slowDown;
+    expect(await reapOutbox(Date.now() + 16 * 60_000)).toEqual({ resent: 1, closed: 0 });
+    expect((await queued.ref.get()).get('attempts')).toBe(2);
+    expect(await waitAfter()).toBe(45);
+    // So is no answer at all.
+    answer = () => {
+      throw new TypeError('fetch failed');
+    };
+    expect(await deliver(org, queued.id, Date.now() + 46 * 60_000)).toBe('RETRY');
+    expect((await queued.ref.get()).get('error')).toMatch(/^WhatsApp \(Meta\) didn't answer\./);
+    expect(await waitAfter()).toBe(135);
+    answer = slowDown;
+    expect(await deliver(org, queued.id, Date.now() + 136 * 60_000)).toBe('RETRY');
+    expect(await waitAfter()).toBe(180);
+    // The fifth try is the last: the message fails for good (the dead letter), with the reason, for the message log.
+    expect(await deliver(org, queued.id, Date.now() + 181 * 60_000)).toBe('FAILED');
+    const m = (await queued.ref.get()).data()!;
+    expect(m).toMatchObject({ status: 'FAILED', attempts: 5, error: 'Rate limit hit. Gave up after 5 tries.', failedAt: expect.any(Timestamp) });
+    expect(m.nextAttemptAt).toBeUndefined();
+    expect(sends()).toBe(5);
+    expect(await reapOutbox(Date.now() + 24 * 3_600_000)).toEqual({ resent: 0, closed: 0 });
+  });
+
+  it("fails a message at once when Meta refuses it for good, and doesn't send it again", async () => {
+    const calls = fakeMeta({
+      [`POST /${CONN.phoneNumberId}/messages`]: () => ({ status: 400, json: { error: { code: 132001, message: 'Template name does not exist in the translation' } } }),
+    });
+    await connect();
+    await template('member_welcome');
+    await call(members.register, lib, { orgId: org, homeBranchId: central, fullName: 'Asha Rao', dob: '1990-05-01', phone: '98765 43210' });
+    const [queued] = await outbox();
+    expect(await deliver(org, queued.id)).toBe('FAILED');
+    expect((await queued.ref.get()).data()).toMatchObject({
+      status: 'FAILED', attempts: 1, error: 'Template name does not exist in the translation.', failedAt: expect.any(Timestamp), recipientName: 'Asha Rao',
+    });
+    expect(await deliver(org, queued.id, Date.now() + 86_400_000)).toBe('NOT_QUEUED');
+    expect(calls.filter((c) => c.path === `/${CONN.phoneNumberId}/messages`)).toHaveLength(1);
+  });
+
+  it("tells the branch's WhatsApp managers once a day when messages keep failing", async () => {
+    fakeMeta();
+    await connect();
+    const failed = (n: number, branchId: string | null = central) =>
+      Promise.all(
+        Array.from({ length: n }, (_, i) =>
+          db.collection(`orgs/${org}/whatsappOutbox`).add({
+            branchId, event: 'member_welcome', memberId: `m${i}`, uid: null, vars: {}, status: 'FAILED', at: new Date(), failedAt: new Date(Date.now() - i * 60_000),
+            error: i === 0 ? 'Meta rejected the access token (it may have expired).' : 'Older failure.',
+          }),
+        ),
+      );
+    const notices = async (u: TestUser) => (await db.collection(`users/${u.uid}/notifications`).where('kind', '==', 'whatsapp.failing').get()).docs;
+    await failed(4);
+    await failed(3, null); // staff notices: no branch, not counted
+    // Failures from yesterday don't count.
+    await db.collection(`orgs/${org}/whatsappOutbox`).add({ branchId: central, event: 'member_welcome', status: 'FAILED', error: 'Old', failedAt: new Date(Date.now() - 25 * 3_600_000) });
+    expect(await alertFailures()).toEqual({ alerts: 0 });
+
+    await failed(1);
+    const now = Date.now(); // one day's runs (the notice is keyed by the day in India)
+    expect(await alertFailures(now)).toEqual({ alerts: 1 });
+    const [notice] = await notices(bm);
+    expect(notice.data()).toMatchObject({
+      orgId: org, title: '5 WhatsApp messages could not be sent at Central today', link: '/admin/settings/whatsapp', read: false,
+      body: expect.stringContaining('Meta rejected the access token'),
+    });
+    expect(await notices(lib)).toHaveLength(0); // no messaging.manage
+    // Not on WhatsApp (that may be what is failing), and only once a day however often the job runs.
+    expect((await outbox()).filter((d) => d.get('event') === 'staff_alert')).toHaveLength(0);
+    await failed(2);
+    expect(await alertFailures(now)).toEqual({ alerts: 0 });
+    expect(await notices(bm)).toHaveLength(1);
   });
 
   it('drops a message for an event Stories no longer knows instead of failing on it', async () => {

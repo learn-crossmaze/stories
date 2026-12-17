@@ -140,10 +140,13 @@ every action of the app (512 MiB); the 7 older routers (`admin`, `catalogue`, `i
 `functions/src/index.ts` in a later release; the deploy then asks to delete them, and 12 services remain);
 3 webhooks (`razorpayWebhook`, `whatsappWebhook`, `deliveryWebhook`), the public website's
 data endpoint `sitePublic` and its server-rendered pages `sitePages` (blog, branch pages, About, sitemap), the `whatsapp-send`
-trigger and 5 scheduled jobs (`expireSubscriptions` hourly, `expireHolds` and `maintenance` every 15 minutes,
-`expireDocuments` and `accrueLeave` daily). `maintenance` finishes interrupted work: token updates after role changes
-(users marked `claimsStale`), WhatsApp messages whose send never ran or was cut off, and the website's book shelves
-(rebuilt every 6 hours). Don't split actions back into separate exported functions: a new action in its domain's
+trigger and 6 scheduled jobs (`expireSubscriptions` hourly, `expireHolds` and `maintenance` every 15 minutes,
+`expireDocuments`, `accrueLeave` and `paymentsNightly` daily). `maintenance` finishes interrupted work: token updates
+after role changes (users marked `claimsStale`), commands' steps after the commit that failed (docs/API.md), WhatsApp
+messages whose send never ran, was cut off or is due to be tried again (and tells a branch's WhatsApp managers when
+messages keep failing, docs/WHATSAPP.md), and the website's book shelves (rebuilt every 6 hours). `paymentsNightly`
+(02:10 India time) asks Razorpay about payments and refunds whose webhook may have been lost (docs/PAYMENTS.md
+§Nightly check). Don't split actions back into separate exported functions: a new action in its domain's
 `index.ts` is served by `api` (`functions/src/routes.ts`).
 
 `api` goes to sleep when nobody has called it for about 15 minutes, and the first call after that waits a few

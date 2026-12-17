@@ -220,8 +220,21 @@ links them.
 **Settings → WhatsApp → Message log** shows the latest 50 messages:
 
 - **Sent / Delivered / Read** (delivered and read need the webhook);
+- **Queued**, with a note such as "Meta answered 500. Trying again at 10:30 pm (try 2 of 5)." when a try failed in
+  a way that may pass (see below);
 - **Failed**, with Meta's reason;
 - **Not sent**, with the reason: no mobile number, or the member opted out.
+
+**Tries again by itself.** When Meta doesn't answer, asks Stories to slow down, or fails on its side (a timeout, 429
+"too many messages", a 5xx, or a "temporarily unavailable" error code), Stories tries the message again: after 15
+minutes, then 45 minutes, 2¼ hours and 3 hours, five tries in all over about six hours. A refusal that won't change
+by asking again (a bad token, a template that isn't approved, a number not on WhatsApp) fails at once, with Meta's
+reason. A message that failed for good stays in the log as **Failed** ("… Gave up after 5 tries." when it ran out of
+tries); nothing sends it again by itself.
+
+**When messages keep failing.** If 5 or more of a branch's messages fail within 24 hours, the people who manage
+WhatsApp at the branch (Branch Owner, Senior Librarian) get an in-app notification, once a day at most, with the
+latest reason. It is not sent on WhatsApp, which may be what is failing. Look at the log and the table below.
 
 | You see | What it means / what to do |
 |---|---|
@@ -279,6 +292,19 @@ links them.
 
   Queued messages keep `expireAt` (+90 days): a Firestore TTL policy on `whatsappOutbox.expireAt` (deployed from
   `firebase/firestore.indexes.json`) clears old ones.
+- **Retries and the dead letter:** claiming a message counts the try (`attempts`). A failed try is sorted by
+  `worthRetrying` (`core/retry.ts transientStatus`: no answer, 408, 429 or 5xx; or one of Meta's throttling and
+  "temporarily unavailable" codes): while tries are left (`MAX_SEND_ATTEMPTS` = 5) the message goes back to QUEUED
+  with `nextAttemptAt` (15 minutes, then ×3, at most 3 hours) and the reason with the time of the next try in
+  `error`; otherwise it is FAILED with `failedAt`. An error on our side before Meta was asked counts as a try worth
+  retrying; once Meta accepted the message it is never sent again. `deliver` leaves a message whose `nextAttemptAt`
+  has not come (`NOT_DUE`), so the trigger and the maintenance job can't send it early.
+- **Maintenance (every 15 minutes, `platform/maintenance.ts`):** `reapOutbox` sends QUEUED messages whose trigger
+  never ran (after 10 minutes) and retries that are due, and marks sends interrupted for 15 minutes FAILED (not
+  retried: the message may have gone out). Then `alertFailures` counts FAILED messages per branch with `failedAt` in
+  the last 24 hours; at 5 (`FAILING_AT`) it notifies the branch's `messaging.manage` holders in the app, keyed by
+  branch and day (`whatsapp.failing`), so a branch is told at most once a day. Messages Meta's webhook reports as
+  failed (after it accepted them) get `failedAt` too and count; staff notices carry no branch and don't.
 - **Webhook:** `whatsappWebhook?o=<orgId>&b=<branchId>`.
   - GET answers Meta's verification with the branch's verify token.
   - POST checks `X-Hub-Signature-256` against the app secret and answers 401 when it doesn't match or no secret is

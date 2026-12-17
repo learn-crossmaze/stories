@@ -38,6 +38,20 @@ actions are rejected (`not-found`, "Unknown action.").
   sale dialog keeps one requestId while the payment method or reference is corrected.
 - **`after` must be idempotent.** Until it succeeds the stored record stays `afterPending`; the caller gets
   `aborted`/`AFTER_PENDING` and a retry with the same requestId runs `after` again (the web retries automatically).
+  - `after(result, { uid, requestId, orgId })` gets only the stored result and that context (`AfterContext`), never
+    the input: the maintenance job may run it later from the record alone. Put what it needs in the result.
+  - **The maintenance job finishes it** (`core/afterSteps.ts retryAfterSteps`, every 15 minutes): a record still
+    `afterPending` 5 minutes after the commit (`afterDueAt`) is claimed, its try counted (`afterAttempts`), and the
+    step run again, up to 6 times, waiting 15 minutes, then 30, 1, 2 and 4 hours. Then it gives up: the record keeps
+    `afterError` and `afterGaveUpAt`, and the log has `afterStep: GAVE_UP` at error level. Every command's `after`
+    is registered by name as its module loads (the maintenance job imports `routes.ts`); a record whose action no
+    longer has one is given up at once.
+  - **`throw new RetryLater(why)`** (`core/retry.ts`) when the work failed in a way that may pass and the caller
+    need not wait (Razorpay didn't answer about closing a link, a courier cancel, a cover file to delete): the call
+    succeeds, `afterError` is saved, and the record is left pending for the maintenance job. Any other error answers
+    `AFTER_PENDING` as above.
+  - Notices sent from a step use `notifyNew` with `key: requestId` (`core/notify.ts`), so a step run again writes
+    only the ones still missing and nobody is told twice.
 - **Never call another service inside the transaction** (it re-runs on contention and holds the transaction open):
   use `prepare`, which must check permissions itself before reading anything private.
 - **The web client retries** `aborted`, `unavailable`, `deadline-exceeded` and dropped connections with the same
@@ -252,4 +266,4 @@ No action may take an input named `action`: the router uses that field for the a
 
 `staff-setRoles` links or creates the person's employee record, so nobody has two.
 
-Scheduled: `scheduled-expireSubscriptions` (hourly), `scheduled-expireHolds` (every 15 minutes), `scheduled-expireDocuments` (daily 00:30 IST), `scheduled-accrueLeave` (daily 00:45 IST), all idempotent.
+Scheduled: `scheduled-expireSubscriptions` (hourly), `scheduled-expireHolds` (every 15 minutes), `scheduled-maintenance` (every 15 minutes: stale claims, steps after a commit, WhatsApp sends and retries, the website's shelves), `scheduled-expireDocuments` (daily 00:30 IST), `scheduled-accrueLeave` (daily 00:45 IST), `scheduled-paymentsNightly` (daily 02:10 IST, docs/PAYMENTS.md §Nightly check), all idempotent.

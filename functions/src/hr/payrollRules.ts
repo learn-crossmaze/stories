@@ -1,7 +1,10 @@
 /**
  * Payroll arithmetic (docs/HRMS.md §10), free of Firestore so it can be unit
- * tested. Amounts are whole rupees per month. A month is 'YYYY-MM'.
+ * tested. Amounts are whole rupees per month. A month is 'YYYY-MM'. Every
+ * rupee is worked out in whole numbers by core/money.ts, which also lists the
+ * rounding rules.
  */
+import { allocate, bps, percentOf, prorate } from '../core/money.js';
 
 export interface Component {
   /** BASIC and DA make up PF wages; any other code is an allowance. */
@@ -93,7 +96,6 @@ export interface PayLine {
 }
 
 const PF_CODES = ['BASIC', 'DA'];
-const pct = (n: number, rate: number) => (n * rate) / 100;
 const sum = (xs: { amount: number }[]) => xs.reduce((n, x) => n + x.amount, 0);
 
 /** The version in force for a month: the latest `effectiveFrom` not after it. */
@@ -112,29 +114,33 @@ export function professionalTax(settings: StatutorySettings['pt'], gross: number
 }
 
 /**
- * One employee's month. Structure earnings are paid for payable days out of
- * the days in the month (rounded to the rupee); other earnings are paid as
- * entered. PF is on earned basic and DA; ESI (rounded up, as ESIC does) on the
- * earned gross for employees whose structure gross is within the limit; PT by
- * slab on the month's gross; TDS as entered.
+ * One employee's month. The structure's gross is paid for payable days out of
+ * the days in the month (half days exact, rounded once to the rupee) and split
+ * across its components in proportion (largest remainder, so they add up to
+ * it); other earnings are paid as entered. PF is on earned basic and DA,
+ * rounded to the rupee; ESI (rounded up, as ESIC does) on the earned gross for
+ * employees whose structure gross is within the limit; PT by slab on the
+ * month's gross; TDS as entered.
  */
 export function computePay(input: { structure: SalaryStructure; settings: StatutorySettings; month: string; payableDays: number; daysInMonth: number; inputs: MonthInputs }): PayLine {
   const { structure, settings, month, inputs } = input;
-  const ratio = input.daysInMonth > 0 ? Math.min(1, Math.max(0, input.payableDays / input.daysInMonth)) : 0;
-  const earnings = structure.earnings.map((c) => ({ ...c, full: c.amount, amount: Math.round(c.amount * ratio) }));
-  const earned = sum(earnings);
+  const full = monthlyGross(structure);
+  const payable = Math.min(input.daysInMonth, Math.max(0, input.payableDays));
+  const earned = input.daysInMonth > 0 && full > 0 ? prorate(full, payable, input.daysInMonth) : 0;
+  const parts = full > 0 ? allocate(earned, structure.earnings.map((c) => c.amount)) : structure.earnings.map(() => 0);
+  const earnings = structure.earnings.map((c, i) => ({ ...c, full: c.amount, amount: parts[i] }));
   const gross = earned + sum(inputs.otherEarnings);
 
   const pfOn = settings.pf.enabled && structure.pf;
   const pfWage = pfOn ? sum(earnings.filter((c) => PF_CODES.includes(c.code.toUpperCase()))) : 0;
   const pfBase = settings.pf.capAtCeiling ? Math.min(pfWage, settings.pf.wageCeiling) : pfWage;
-  const pfEmployee = Math.round(pct(pfBase, settings.pf.employeeRate));
-  const pfEmployer = Math.round(pct(pfBase, settings.pf.employerRate));
-  const eps = Math.min(pfEmployer, Math.round(pct(Math.min(pfWage, settings.pf.wageCeiling), settings.pf.epsRate)));
+  const pfEmployee = percentOf(pfBase, bps(settings.pf.employeeRate));
+  const pfEmployer = percentOf(pfBase, bps(settings.pf.employerRate));
+  const eps = Math.min(pfEmployer, percentOf(Math.min(pfWage, settings.pf.wageCeiling), bps(settings.pf.epsRate)));
 
-  const esiCovered = settings.esi.enabled && structure.esi && monthlyGross(structure) <= settings.esi.grossLimit;
-  const esiEmployee = esiCovered && earned > 0 ? Math.ceil(pct(earned, settings.esi.employeeRate)) : 0;
-  const esiEmployer = esiCovered && earned > 0 ? Math.ceil(pct(earned, settings.esi.employerRate)) : 0;
+  const esiCovered = settings.esi.enabled && structure.esi && full <= settings.esi.grossLimit;
+  const esiEmployee = esiCovered && earned > 0 ? percentOf(earned, bps(settings.esi.employeeRate), { rounding: 'up' }) : 0;
+  const esiEmployer = esiCovered && earned > 0 ? percentOf(earned, bps(settings.esi.employerRate), { rounding: 'up' }) : 0;
 
   const pt = structure.pt ? professionalTax(settings.pt, gross, month) : 0;
   const tds = Math.round(inputs.tds);

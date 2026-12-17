@@ -216,7 +216,7 @@ export const adjust = command(
     if (input.date > businessDate(Date.now())) throw errors.invalid('That day has not happened yet.');
     const { record, before, write } = await correctDay(tx, input.orgId, employee, input.date, input.checkIn, input.checkOut, 'ADJUSTED');
     write({ adjustedBy: actor.uid, adjustReason: input.reason });
-    notify(tx, employee.get('uid'), { orgId: input.orgId, kind: 'attendance.adjusted', title: `Your attendance for ${input.date} was changed`, body: input.reason, link: LINKS.myAttendance }, actor.uid);
+    notify(tx, employee.get('uid'), { orgId: input.orgId, kind: 'attendance.adjusted', title: `Your attendance for ${input.date} was changed`, body: input.reason, link: LINKS.myAttendance, key: requestId }, actor.uid);
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
       action: 'attendance.adjust',
       entityType: 'employee',
@@ -300,6 +300,7 @@ export const decideCorrection = command(
         title: `Correction for ${corr.get('date')} ${input.decision === 'APPROVE' ? 'approved' : 'not approved'}`,
         body: input.note || undefined,
         link: LINKS.myAttendance,
+        key: requestId,
       },
       actor.uid,
     );

@@ -395,11 +395,17 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 
 - A version (settings or salary) applies from its month until a later version.
 - **Earnings** are paid for payable days out of the days in the month (from the finalized attendance summary,
-  including paid leave), each component rounded to the rupee. Other earnings are paid as entered.
-- **PF** is on earned BASIC plus DA, up to the wage ceiling when capped. The employer share splits into pension
-  (EPS, on wages up to the ceiling) and EPF.
+  including paid leave): the monthly gross times payable days over days in the month, rounded once to the rupee
+  (half up), then split across the components in proportion to their monthly amounts so that they add up to that
+  gross exactly (the rupee left by rounding goes to the component that lost most). Other earnings are paid as
+  entered.
+- **PF** is on earned BASIC plus DA, up to the wage ceiling when capped, rounded to the rupee (half up). The
+  employer share splits into pension (EPS, on wages up to the ceiling) and EPF.
 - **ESI** covers employees whose salary gross is within the limit. It is worked out on the earned gross and rounded
-  up.
+  up to the next rupee, as ESIC requires.
+- Rates are percentages with at most two decimals (12, 0.75, 8.33); saving settings refuses more. The sums are done
+  in whole numbers (no floating-point percentages, which put 8.33% of ₹15,000 a rupee short). Every rounding rule
+  in Stories, payroll and billing, is listed in one place: `functions/src/core/money.ts`.
 - **PT** comes from the slab the month's gross reaches; some states set a different February amount.
 - **TDS** is entered each month. Payroll does not work out income tax.
 - **Net pay** is gross minus PF, ESI, PT, TDS and other deductions. A negative net pay is a problem that stops
@@ -474,6 +480,10 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   - **Payroll:** a run you prepared or submitted is approved or sent back. Each employee is also told their payslip
     is ready when a run is approved (sent after the approval commits).
 - Nothing is sent for your own actions, or to employees without an account.
+- **Never twice:** a notice's id comes from what caused it (the action's `requestId`, or for a job what it reports
+  on, such as a branch and a day), the recipient and the kind. Work that runs again (a retried call, the step after
+  an approval finished by the maintenance job, a scheduled job) writes the same notice instead of a second one, and
+  its WhatsApp copy (`staff_<id>` in the outbox) is never queued twice.
 - **Rules:** the owner reads their notifications and may only change `read` to true. Functions write them.
 - **Retention:** `expireAt` is 90 days out. A Firestore TTL policy on `notifications.expireAt` (deployed from
   `firebase/firestore.indexes.json`) deletes old ones.
