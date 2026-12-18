@@ -186,13 +186,20 @@ the job `summaryEmails` emails each summary still unread to its person (the **Da
   colour, and the branch in the footer when it is about one. Values an organization's own wording can use: `employee_name`, `branch_name`
   (their branch, "Central and North", or "All branches"), `date`, `summary`, `link`.
 - **Who gets it:** the person whose summary it is, at their sign-in email, only while it is unread in the console
-  and has something in it (an empty one is never shown, so never sent). Reading the email doesn't mark the summary
-  read: "Got it" in the console does.
+  and has something in it (an empty one is never shown, so never sent), and only while they are still on the staff
+  (membership `ACTIVE`), their account is switched on, and they have the same permissions and branches as when it
+  was written (the summary's `access`, compared in the claim's transaction). Someone removed, switched off, or given
+  other roles or branches since it was written gets no email: their summary may list what they no longer see. Reading the
+  email doesn't mark the summary read: "Got it" in the console does.
 - **When it goes out** (all of these; nothing is claimed otherwise, so the summary stays as it is):
   - email is set up and switched on (§1);
-  - the **Email** and **Daily summary** modules are On, and the organization (Master control → Notifications) has
-    the daily summary's email on, each **at the branch the email is about**: the person's branch when they work at
-    one, else the organization's (someone with several branches, or every branch);
+  - at one of the person's branches, the **Email** and **Daily summary** modules are On and the organization (or
+    that branch, Master control → Notifications) has the daily summary's email on. The first such branch is the one
+    the email is **about**: its outbox `branchId`, so the sender checks the same branch again and the email carries
+    that branch's name in the footer and its reply-to address. For someone with every branch the organization is
+    tried first (an email about no one branch), then each active branch by name. So a module tried at one branch
+    reaches everyone who works there, those with several branches or every branch included, as the console shows
+    them the summary;
   - it is 11 am or later (a run started earlier by hand sends nothing).
 - **Once, and after the commit (D24):** each summary is claimed (`markSummaryEmailed`, which sets its `emailedAt`)
   in one transaction with its email queued as `orgs/{o}/emailOutbox/summary_{summaryId}`; the sender (`email-send`)

@@ -121,11 +121,21 @@ describe('the daily summary by email', () => {
     expect(summaryText({ waiting: [{ key: 'unknown' as never, count: 4 }], happened: [] })).toBe('Nothing is waiting for you.\n\nNothing to report from yesterday.');
   });
 
-  it('is about the person’s one branch, else the organization; and names their branches', () => {
-    expect(emailBranchOf(['cen'])).toBe('cen');
-    expect(emailBranchOf(['*'])).toBeNull();
-    expect(emailBranchOf(['cen', 'nth'])).toBeNull();
-    expect(emailBranchOf([])).toBeNull();
+  it('is about the first of the person’s branches where it is wanted (with every branch, the organization first); and names their branches', async () => {
+    const every = ['cen', 'nth', 'sth'];
+    const at = (...wanted: (string | null)[]) => async (b: string | null) => wanted.includes(b);
+    // Wanted for the organization (and so at every branch that follows it).
+    const everywhere = at(null, 'cen', 'nth', 'sth');
+    expect(await emailBranchOf(['cen'], every, everywhere)).toBe('cen');
+    expect(await emailBranchOf(['nth', 'cen'], every, everywhere)).toBe('nth');
+    expect(await emailBranchOf(['*'], every, everywhere)).toBeNull();
+    // Tried at North only: those who work there, with other branches or with every branch, get it about North.
+    expect(await emailBranchOf(['cen'], every, at('nth'))).toBeUndefined();
+    expect(await emailBranchOf(['cen', 'nth'], every, at('nth'))).toBe('nth');
+    expect(await emailBranchOf(['*'], every, at('nth'))).toBe('nth');
+    // Wanted nowhere, or no branches at all: no email.
+    expect(await emailBranchOf(['*'], every, at())).toBeUndefined();
+    expect(await emailBranchOf([], every, everywhere)).toBeUndefined();
     const names = new Map([['cen', 'Central'], ['nth', 'North'], ['sth', 'South'], ['est', 'East']]);
     expect(branchesText(['cen'], names)).toBe('Central');
     expect(branchesText(['cen', 'nth'], names)).toBe('Central and North');

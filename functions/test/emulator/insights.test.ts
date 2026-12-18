@@ -619,6 +619,62 @@ describe('daily summary', () => {
       expect(await outbox()).toHaveLength(6);
       expect(await emailDailySummaries(at11())).toEqual(none);
     });
+
+    it('goes only to someone still on the staff, whose account is switched on, with the roles and branches it was written for', async () => {
+      await morning();
+      await setUpEmail();
+      await choose(true);
+      // After the morning's summaries: the Finance admin is removed from the staff, the second Owner now works at
+      // Central only, HR is a Librarian now, and the first Owner's account is switched off.
+      await call(staff.revoke, sa, { orgId: org, uid: fin.uid, reason: 'Left the organization' });
+      await give(owner2, ['BRANCH_OWNER'], [cen]);
+      await give(hr, ['LIBRARIAN'], ['*']);
+      await db.doc(`users/${owner.uid}`).update({ status: 'DISABLED' });
+      // Only those whose roles and branches are as they were get theirs: nothing is claimed for the others.
+      expect(await emailDailySummaries(at11())).toEqual({ emailed: 2, failed: 0 });
+      expect((await outbox()).map((d) => d.id).sort()).toEqual([branchOwner, librarian].map(emailIdOf).sort());
+      expect(await claimed(fin, owner2, hr, owner)).toEqual([false, false, false, false]);
+      // Two at once, or a claim on its own (as a retry would), for someone removed: still nothing.
+      const fins = summaryRef(org, dateKeyIST(new Date()), fin.uid).id;
+      expect(await Promise.all([markSummaryEmailed(org, fins), markSummaryEmailed(org, fins)])).toEqual([false, false]);
+
+      // The second Owner given every branch back, as when the summary was written: theirs goes, once.
+      await give(owner2, ['BRANCH_OWNER'], ['*']);
+      expect(await emailDailySummaries(at11())).toEqual({ emailed: 1, failed: 0 });
+      expect(await claimed(owner2)).toEqual([true]);
+      expect(await emailDailySummaries(at11())).toEqual(none);
+      expect(await outbox()).toHaveLength(3);
+    });
+
+    it('where it is tried at one branch, those who work there with other branches, or every branch, get it about that branch', async () => {
+      // The librarian works at both branches. The Daily summary and Email modules are On at North only.
+      await give(librarian, ['LIBRARIAN'], [cen, nth]);
+      await switchTo({ dailySummary: 'OFF', email: 'OFF' });
+      await switchTo({ dailySummary: 'ON', email: 'ON' }, nth);
+      await morning();
+      await setUpEmail();
+      await choose(true);
+      // Central's own people get no summary; the librarian and those with every branch do, as the console shows them.
+      expect([await docOf(branchOwner), await docOf(worker)]).toEqual([undefined, undefined]);
+      // North doesn't choose the email: nobody gets it (Central chooses it, but email is off there).
+      await choose(false, nth);
+      expect(await emailDailySummaries(at11())).toEqual(none);
+      expect(await outbox()).toHaveLength(0);
+
+      // North follows the organization's choice again: each is about North, whose switches the sender checks.
+      await choose(null, nth);
+      expect(await emailDailySummaries(at11())).toEqual({ emailed: 5, failed: 0 });
+      const queued = await outbox();
+      expect(queued.map((d) => d.id).sort()).toEqual([owner, owner2, librarian, hr, fin].map(emailIdOf).sort());
+      expect(queued.map((d) => d.get('branchId'))).toEqual([nth, nth, nth, nth, nth]);
+      const day = dateKeyIST(new Date());
+      expect(await deliverEmail(org, emailIdOf(librarian))).toBe('SENT');
+      expect(logOnlyEmail.sent[0]).toMatchObject({ to: librarian.email, subject: `Central and North: your summary for ${dayText(day)}` });
+      expect(logOnlyEmail.sent[0].text).toContain('- 1 book held for a member to collect');
+      expect(logOnlyEmail.sent[0].text).toContain('Stories Corporate · North');
+      expect(await deliverEmail(org, emailIdOf(hr))).toBe('SENT');
+      expect(logOnlyEmail.sent[1]).toMatchObject({ to: hr.email, subject: `All branches: your summary for ${dayText(day)}` });
+    });
   });
 });
 

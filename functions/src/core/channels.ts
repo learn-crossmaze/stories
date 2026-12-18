@@ -78,8 +78,9 @@ const PAGE = 200;
 
 /**
  * Queues events outside any transaction, a page at a time: for jobs and steps after a commit, which may run again
- * after failing part way (the daily summary, docs/EMAIL.md §6). Every message needs a fixed `id`: one already queued
- * on a channel is left alone, so nobody hears twice. Resolves to how many messages were newly queued on some channel.
+ * after failing part way (the hourly renewal reminders, messaging/outbox.ts `queueRenewalReminders`). Every message
+ * needs a fixed `id`: one already queued on a channel is left alone, so nobody hears twice. Resolves to how many
+ * messages were newly queued on some channel.
  */
 export async function queueEventsNow(list: (QueuedMessage & { id: string })[]): Promise<number> {
   await Promise.all([...new Set(list.map((m) => m.orgId))].map((o) => primeNotifySettings(o)));

@@ -6,8 +6,10 @@
 // summary still unread and not emailed is claimed with `markSummaryEmailed`, which queues its email in the same
 // transaction, and the email outbox's sender (`email-send`) sends it after that commits (D24). So a second run, a
 // retry or two runs at once queue nothing more, and nothing is marked emailed without its email. Nothing is claimed
-// where email can't go out: email not set up and switched on (Master control → Email), the Email or Daily summary
-// module not On, or the organization (or branch) not choosing the email (Master control → Notifications).
+// for someone no longer on the staff, or whose roles or branches changed since the summary was written (checked in
+// the claim), nor where email can't go out: email not set up and switched on (Master control → Email), or no branch of
+// the person's (for someone with every branch, the organization or any branch) where the Email and Daily summary
+// modules are On and the email is chosen (Master control → Notifications).
 //
 // The insights module calls the email channel here, never the other way round (docs/MODULES.md).
 import { logger } from 'firebase-functions';
@@ -75,10 +77,21 @@ const dayFmt = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone:
 export const dayText = (day: string) => dayFmt.format(new Date(`${day}T12:00:00+05:30`));
 
 /**
- * The branch a summary's email is about: the person's branch when they work at one, else none, so the organization's
- * switches and choices apply (as they do to the sender, which checks them again).
+ * The branch a summary's email is about, whose switches and choice the sender checks again: the first where `wanted`
+ * says the Daily summary and Email modules are On and the email is chosen. Someone with every branch: the organization
+ * first (an email about no one branch), then each of `everyBranch`; anyone else: each of their branches. So a module
+ * tried at one branch reaches those who work there, as the console shows them the summary. Undefined: nowhere, so no
+ * email.
  */
-export const emailBranchOf = (branchIds: readonly string[]): string | null => (branchIds.length === 1 && branchIds[0] !== ALL_BRANCHES ? branchIds[0] : null);
+export async function emailBranchOf(
+  branchIds: readonly string[],
+  everyBranch: readonly string[],
+  wanted: (branchId: string | null) => Promise<boolean>,
+): Promise<string | null | undefined> {
+  const tried: readonly (string | null)[] = branchIds.includes(ALL_BRANCHES) ? [null, ...everyBranch] : branchIds;
+  for (const b of tried) if (await wanted(b)) return b;
+  return undefined;
+}
 
 /** The person's branches, named: "Central", "Central and North", "Central, North and 2 more branches", "All branches". */
 export function branchesText(branchIds: readonly string[], names: ReadonlyMap<string, string>): string {
@@ -109,16 +122,22 @@ export async function emailOrgSummaries(orgId: string, now = new Date()): Promis
   // Read afresh to decide; the queue checks its own copy again (read first, as anything that queues outside a command).
   const [settings, branches] = await Promise.all([
     readNotifySettings(orgId),
-    db.collection(`orgs/${orgId}/branches`).select('name').get(),
+    db.collection(`orgs/${orgId}/branches`).select('name', 'status').get(),
     primeNotifySettings(orgId),
   ]);
   const names = new Map(branches.docs.map((b) => [b.id, String(b.get('name') ?? '')]));
+  const everyBranch = branches.docs
+    .filter((b) => b.get('status') === 'ACTIVE')
+    .map((b) => b.id)
+    .sort((a, b) => names.get(a)!.localeCompare(names.get(b)!));
+  const wanted = async (branchId: string | null) => (await summaryOn(orgId, branchId)) && (await emailOn(orgId, branchId)) && settings.channel(event, 'email', branchId).value;
   let emailed = 0;
   let failed = 0;
   await inChunks(unread, 8, async (s) => {
-    const branchId = emailBranchOf(s.branchIds);
     try {
-      if (!(await summaryOn(orgId, branchId)) || !(await emailOn(orgId, branchId)) || !settings.channel(event, 'email', branchId).value) return;
+      // The branches it was written for: the claim goes ahead only while the person still has them.
+      const branchId = await emailBranchOf(s.branchIds, everyBranch, wanted);
+      if (branchId === undefined) return;
       const claimed = await markSummaryEmailed(
         orgId,
         s.id,

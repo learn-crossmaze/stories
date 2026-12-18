@@ -148,7 +148,7 @@ the copy to the member it is held for, and when the hold runs out the copy goes 
 | WhatsApp sending (outbox) and the failure alerts | whatsapp | a queued message is dropped, not sent later (a reminder sent days late would mislead); no alerts for that branch |
 | Email sending (outbox) and the failure alert | email | a queued email is dropped where it is not On (its branch, else the organization), not sent later; no alert for the organization |
 | The morning's daily summaries (`dailySummaries`) | dailySummary | an organization where it is On nowhere is skipped; someone whose branches all have it off gets none (a summary already written is no longer shown) |
-| The daily summary's email at 11 am (`summaryEmails`) | dailySummary and email | not claimed or sent where either is not On at the branch it is about (the person's branch, else the organization's); it stays unread in the console |
+| The daily summary's email at 11 am (`summaryEmails`) | dailySummary and email | not claimed or sent unless both are On, and the email chosen, at one of the person's branches (with every branch: the organization or any branch), which the email is then about; it stays unread in the console |
 
 **Not switched:** the nightly payments check (`paymentsNightly`) keeps checking payments already taken and refunds
 under way while Online payments is off, so no money is left unrecorded.

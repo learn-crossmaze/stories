@@ -29,7 +29,7 @@ export const RELEASES: Release[] = [
     for: ['ALL_STAFF'],
     lines: [
       'If you have not read your daily summary in Stories by 11 am, it can now come to you by email, once: the same lines, your branches and the day, with a button to open Stories.',
-      'It is off until your organization switches on the Daily summary email under Master control → Notifications (for the organization or one branch), and needs email set up and the Email module on.',
+      'It is off until your organization switches on the Daily summary email under Master control → Notifications (for the organization or one branch), and needs email set up and the Email module on. If you work at several branches, it comes when it is on at any one of them.',
       'Nothing is emailed once you have pressed “Got it”. Reading the email does not mark it read: press “Got it” in Stories.',
     ],
   },

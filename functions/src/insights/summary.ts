@@ -14,7 +14,9 @@
 //
 // The summaries still unread at 11 am go out by email (`daily_summary`, docs/EMAIL.md §6): `summaryEmail.ts` finds them
 // through `unreadSummaries` and claims each with `markSummaryEmailed` below, which queues its email in the same
-// transaction.
+// transaction, and only while the person still has the roles and branches the summary was written for (`access`).
+import { createHash } from 'node:crypto';
+
 import { FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { z } from 'zod';
@@ -151,6 +153,17 @@ type Person = Pick<Membership, 'uid' | 'roles' | 'customPerms' | 'branchIds' | '
 
 const sum = async (branches: string[], one: (b: string) => Promise<number>) => (await Promise.all(branches.map(one))).reduce((n, v) => n + v, 0);
 
+/**
+ * What a summary was written for, in short: the person's permissions and branches. Its email goes only while they
+ * still have exactly these (`markSummaryEmailed`), so a role taken away or a branch less since the morning never sends
+ * lines they may no longer see.
+ */
+export const accessOf = (person: Person): string =>
+  createHash('sha256')
+    .update(JSON.stringify([[...permissionsOf(person)].sort(), [...person.branchIds].sort()]))
+    .digest('base64url')
+    .slice(0, 22);
+
 /** Whether the daily summary is On for someone: at one of their branches (with every branch: anywhere). */
 export function summaryOnFor(switches: ModuleConfig, branchIds: readonly string[]): boolean {
   if (branchIds.includes(ALL_BRANCHES)) return onSomewhere(switches, 'dailySummary');
@@ -254,6 +267,7 @@ export async function writeSummary(ctx: OrgDay, m: Person & Pick<Membership, 'di
       email: m.email ?? null,
       day: ctx.day,
       branchIds: m.branchIds,
+      access: accessOf(m),
       ...content,
       empty,
       waitingCount: content.waiting.reduce((n, l) => n + l.count, 0),
@@ -443,7 +457,7 @@ export interface UnreadSummary extends SummaryContent {
   name: string;
   email: string;
   day: string;
-  /** The person's branches when it was written (`*`: every branch). */
+  /** The person's branches when it was written (`*`: every branch); `markSummaryEmailed` claims it only while they still have these. */
   branchIds: string[];
   waitingCount: number;
 }
@@ -469,16 +483,26 @@ export async function unreadSummaries(orgId: string, day: string): Promise<Unrea
 }
 
 /**
- * Marks a summary emailed, so it goes out once: true only for one still unread and not marked before (a second call,
- * or one after the person read it in the console, changes nothing and says false). `queue` writes its email in the
- * same transaction (writes only), so a summary is never marked without its email nor emailed twice; when it says
- * nothing was queued (the email is switched off), the summary is left unmarked and this says false.
+ * Marks a summary emailed, so it goes out once: true only for one still unread and not marked before, whose person is
+ * still on the staff, with their account switched on and the permissions and branches it was written for (`access`:
+ * written before a change, it may show what they no longer see). Otherwise it changes nothing and says false: a
+ * second call, one after the person read it in the console, or one for someone removed, switched off or changed since.
+ * `queue` writes its email in the same transaction (writes only), so a summary is never marked without its email nor
+ * emailed twice; when it says nothing was queued (the email is switched off), the summary is left unmarked and this
+ * says false.
  */
 export async function markSummaryEmailed(orgId: string, summaryId: string, queue?: (tx: Transaction) => boolean): Promise<boolean> {
   const ref = summariesCol(orgId).doc(summaryId);
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists || snap.get('empty') || snap.get('readAt') || snap.get('emailedAt')) return false;
+    // Read in the transaction: a role taken away while it is claimed makes it try again, and then say false.
+    const uid = String(snap.get('uid'));
+    const [profile, membership] = await tx.getAll(db.doc(`users/${uid}`), db.doc(`users/${uid}/memberships/${orgId}`));
+    if (profile.exists && profile.get('status') !== 'ACTIVE') return false;
+    const m = membership.exists ? (membership.data() as Membership) : null;
+    // One written before `access` was kept can't be compared: it waits in the console.
+    if (m?.status !== 'ACTIVE' || snap.get('access') !== accessOf(m)) return false;
     if (queue && !queue(tx)) return false;
     tx.update(ref, { emailedAt: FieldValue.serverTimestamp() });
     return true;

@@ -150,10 +150,14 @@ the window, which sits outside the page's error boundary, draws nothing rather t
 (`unreadSummaries(orgId, day)`) to its person, with its lines in the console's words and a button to the Dashboard,
 in the organization's branding. Each is claimed with `markSummaryEmailed(orgId, id, queue)`, which sets `emailedAt`
 in one transaction with its email queued in the email outbox (`summary_{id}`), so it goes out once whatever runs
-again, and the outbox's sender sends it after that commits. It goes only where email is set up and switched on, the
-Email and Daily summary modules are On and the organization has the **Daily summary** email on under Master
-control → Notifications, each at the person's branch when they work at one, else the organization's; otherwise
-nothing is claimed. The details are in docs/EMAIL.md §6. The insights module calls the email channel
+again, and the outbox's sender sends it after that commits. It goes only where email is set up and switched on, and
+only to someone still on the staff, with their account switched on and the same permissions and branches as when it
+was written: each summary keeps its person's `access` (a short hash of their permissions and branches), compared in
+the claim's transaction, so a role taken away or a branch less since it was written never sends what they no longer see. The
+email is about the first of the person's branches (for someone with every branch, the organization, then each
+branch) where the Email and Daily summary modules are On and the **Daily summary** email is chosen under Master
+control → Notifications, so a module tried at one branch reaches those with several branches too; where there is
+none, nothing is claimed. The details are in docs/EMAIL.md §6. The insights module calls the email channel
 (`core/channels.ts`, `messaging/email.ts`); the messaging module never imports insights (docs/MODULES.md).
 
 ## 7. Charts

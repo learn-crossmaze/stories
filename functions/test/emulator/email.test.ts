@@ -8,7 +8,7 @@ import * as online from '../../src/billing/online.js';
 import * as plans from '../../src/billing/plans.js';
 import * as subs from '../../src/billing/subscriptions.js';
 import { command } from '../../src/core/callable.js';
-import { queueEvent, queueEventsNow } from '../../src/core/channels.js';
+import { queueEvent } from '../../src/core/channels.js';
 import { db } from '../../src/core/firebase.js';
 import { forgetModules } from '../../src/core/modules.js';
 import { noticeId, notifyNew, type Notice } from '../../src/core/notify.js';
@@ -416,15 +416,24 @@ describe('sending email', () => {
     expect((await db.doc(`orgs/${org}/whatsappOutbox/renewal_sub_r_7d`).get()).exists).toBe(true);
   });
 
-  it('the daily summary is an event of its own, off until switched on, that a job queues once per person and day', async () => {
-    const summary = (uid: string) => ({ id: `daily_${central}_2026-12-18_${uid}`, orgId: org, branchId: central, event: 'daily_summary', uid, vars: { date: '18 Dec 2026', summary: '12 books issued.' } });
-    expect(await queueEventsNow([summary(owner.uid)])).toBe(0);
+  // Which summaries go, when and once is the insights suite's (functions/test/emulator/insights.test.ts, "by email at 11 am").
+  it('the daily summary is an email of its own, off until the organization chooses it, worded with its values', async () => {
+    const summary = (uid: string) => ({ id: `summary_test_${uid}`, orgId: org, branchId: central, event: 'daily_summary', uid, vars: { date: '18 Dec 2026', branch_name: 'Central', summary: '12 books issued.' } });
+    // The settings read first, as the 11 am job reads them before it queues one.
+    const queue = async (uid: string) => {
+      await primeNotifySettings(org);
+      const batch = db.batch();
+      const { email } = queueEvent(batch, summary(uid));
+      await batch.commit();
+      return email;
+    };
+    expect(await queue(owner.uid)).toBe(false);
     await choose({ daily_summary: { email: true } });
-    expect(await queueEventsNow([summary(owner.uid), summary(bm.uid)])).toBe(2);
-    expect(await queueEventsNow([summary(owner.uid), summary(bm.uid)])).toBe(0);
+    expect(await queue(owner.uid)).toBe(true);
     await setUpEmail();
     expect(await deliverEmail(org, summary(owner.uid).id)).toBe('SENT');
     expect(logOnlyEmail.sent[0]).toMatchObject({ to: owner.email, subject: 'Central: your summary for 18 Dec 2026' });
+    expect(logOnlyEmail.sent[0].text).toContain('Your summary for 18 Dec 2026 (Central) is still unread in Stories:\n\n12 books issued.');
   });
 });
 
