@@ -31,6 +31,10 @@ export const AREAS = {
     'accessPanel', 'recordDelete', 'deleteRecord',
   ],
   messaging: ['whatsapp', 'email', 'notification'],
+  // Overviews, the monthly report, branches side by side and the daily summary (docs/INSIGHTS.md).
+  insights: ['insights'],
+  // The Help guides, Help for this page and the Training hub (docs/HELP.md).
+  training: ['training', 'help'],
   site: { match: ['site', 'website', 'blog'], site: true },
   console: [
     'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',

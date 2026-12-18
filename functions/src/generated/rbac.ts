@@ -177,6 +177,10 @@ export const PERMISSIONS = {
     "OWN",
     "FIN"
   ],
+  "feedback.manage": [
+    "OWN",
+    "SLIB"
+  ],
   "delivery.manage": [
     "OWN",
     "SLIB",
@@ -377,6 +381,13 @@ export const PERMISSIONS = {
   "config.manage": [
     "OWN"
   ],
+  "targets.manage": [
+    "OWN"
+  ],
+  "reviews.manage": [
+    "OWN",
+    "SLIB"
+  ],
   "org.manage": [],
   "records.delete": []
 } as const satisfies Record<string, readonly string[]>;
@@ -407,6 +418,7 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "deposits.adjust": "0j",
   "deposits.approve": "0k",
   "deposits.refund": "0l",
+  "feedback.manage": "16",
   "delivery.manage": "0m",
   "delivery.assign": "0n",
   "delivery.execute": "0o",
@@ -451,12 +463,14 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "audit.view": "11",
   "reports.view": "12",
   "config.manage": "13",
+  "targets.manage": "17",
+  "reviews.manage": "18",
   "org.manage": "14",
   "records.delete": "15"
 };
 
 /** Count only for someone whose access covers all branches. */
-export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage"];
+export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage"];
 
 /** Count only in the corporate organization (head office: the shared catalogue, the website). */
 export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete","website.manage"];
@@ -503,7 +517,8 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "deposits.view": "See deposits",
       "deposits.adjust": "Propose deposit deductions and adjustments",
       "deposits.approve": "Approve deposit adjustments (never your own)",
-      "deposits.refund": "Refund deposits"
+      "deposits.refund": "Refund deposits",
+      "feedback.manage": "Feedback forms for the branch (making, publishing, closing, results) and its QR posters"
     }
   },
   {
@@ -582,7 +597,9 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "roles.manage": "Make roles of their own (from permissions they hold)",
       "messaging.manage": "WhatsApp connection, templates and log",
       "audit.view": "See the audit log",
-      "reports.view": "See reports",
+      "reports.view": "See reports: the monthly branch report and, with every branch, branches side by side",
+      "targets.manage": "Set each branch's targets (new members, renewal rate, books issued)",
+      "reviews.manage": "Weekly branch reviews: the week's figures, minutes and action points",
       "config.manage": "Master control: branding, library rules, and seeing the module switches",
       "org.manage": "Organizations",
       "records.delete": "Delete a member, employee or copy added by mistake, before anything was done with it"

@@ -17,27 +17,10 @@ import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { ht } from '../../strings/hr';
 import { Stat } from '../components/kit';
+import { Bars } from '../insights/charts';
 import { useWorkspace } from '../Workspace';
 
 const WORKING = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING'];
-
-/** A labelled bar per row: the text carries the number, the bar only shows proportion. */
-function Bars({ rows, label }: { rows: { name: string; value: number; text?: string }[]; label: string }) {
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  return (
-    <ul className="bars" aria-label={label}>
-      {rows.map((r) => (
-        <li key={r.name}>
-          <span className="bar-label">{r.name}</span>
-          <span className="bar-track" aria-hidden="true">
-            <span className="bar-fill" style={{ width: `${(r.value / max) * 100}%` }} />
-          </span>
-          <span className="bar-value">{r.text ?? r.value}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 const tally = (names: string[]) => {
   const m = new Map<string, number>();

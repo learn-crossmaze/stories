@@ -26,7 +26,8 @@ export interface ModuleDef {
   /**
    * Added after module switches came in: Off in production until a Super Admin switches it on (On in the emulators,
    * where it is being built and tried). Every module listed before that is On unless switched, so nothing changed
-   * for the organizations already using Stories.
+   * for the organizations already using Stories; so is a later one that changes nothing anyone relies on until they
+   * open it (the Training hub, docs/DECISIONS.md D38).
    */
   isNew?: true;
   /**
@@ -41,8 +42,8 @@ export interface ModuleDef {
  * Every module, in the staff menu's order. The web app gets a copy (apps/web/src/generated/modules.ts, written by
  * `npm run gen:switches`; a unit test fails when it is out of date).
  *
- * To add one (enquiries, the cash book, expenses, purchasing, assets, tasks, feedback, reviews and training are to
- * come): list it here with `isNew: true`, run `npm run gen:switches`, declare its actions with `inModule` in its
+ * To add one (enquiries, the cash book, expenses, purchasing, assets and tasks are to come): list
+ * it here with `isNew: true`, run `npm run gen:switches`, declare its actions with `inModule` in its
  * domain's index.ts, give its menu items `module` (apps/web/src/admin/nav.ts), and gate its scheduled jobs with
  * `jobGate`. It stays Off in production until a Super Admin switches it on, for one branch to try or for everyone.
  */
@@ -64,6 +65,34 @@ export const MODULES = {
   leave: { label: 'Leave', about: 'Leave types, applying for leave and approving it, balances and the monthly credit.' },
   payroll: { label: 'Payroll', about: 'Salaries, payroll settings, preparing and approving payroll, and payslips.' },
   hrDocuments: { label: 'HR documents and letters', about: "Employees' documents and their checks, offer letters, other letters and their templates." },
+  insights: {
+    label: 'Overviews and reports',
+    about: "Branches side by side on the dashboard with each branch's targets, the members, lending and catalogue overviews, and the monthly branch report.",
+    isNew: true,
+  },
+  dailySummary: {
+    label: 'Daily summary',
+    about: 'A summary for each staff member at 10 am of what is waiting for them and what happened yesterday, and who has read it.',
+    isNew: true,
+  },
+  feedback: {
+    label: 'Feedback and QR posters',
+    about:
+      'Feedback forms published for chosen branches, answered by members in the member app or by anyone through a link or QR code, their results, and printable QR posters and flyers.',
+    member: true,
+    isNew: true,
+  },
+  reviews: {
+    label: 'Weekly branch reviews',
+    about: "One review per branch per week: an agenda filled from the week's figures, the minutes, and action points carried over until they are done.",
+    isNew: true,
+  },
+  // Came after the switches but On from the start (docs/DECISIONS.md D38): it shows each person only the slide decks
+  // of the Help guides, which are there for everyone anyway, and their own progress.
+  training: {
+    label: 'Training hub',
+    about: "Slide decks built from the Help guides, each person's progress through them, and their branch's progress for managers.",
+  },
 } as const satisfies Record<string, ModuleDef>;
 
 export type ModuleKey = keyof typeof MODULES;
@@ -243,6 +272,7 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['correctionId', 'attendanceCorrections', ['branchId']],
   ['offerId', 'offerLetters', ['branchId']],
   ['templateId', 'letterTemplates', ['branchId']],
+  ['actionId', 'reviewActions', ['branchId']],
 ];
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);

@@ -65,6 +65,7 @@ Stories answers them ([RBAC.md](RBAC.md) §4.2).
 | `deposits.adjust` | Propose deposit deductions and adjustments | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
 | `deposits.approve` ¹ | Approve deposit adjustments (never your own) | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `deposits.refund` ¹ | Refund deposits | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+| `feedback.manage` | Feedback forms for the branch (making, publishing, closing, results) and its QR posters | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 
 ### Delivery
 
@@ -137,7 +138,9 @@ Stories answers them ([RBAC.md](RBAC.md) §4.2).
 | `roles.manage` | Make roles of their own (from permissions they hold) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `messaging.manage` | WhatsApp connection, templates and log | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `audit.view` | See the audit log | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
-| `reports.view` | See reports | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
+| `reports.view` | See reports: the monthly branch report and, with every branch, branches side by side | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
+| `targets.manage` ¹ | Set each branch's targets (new members, renewal rate, books issued) | ✓ | ✓ |  |  |  |  |  |  |  |
+| `reviews.manage` | Weekly branch reviews: the week's figures, minutes and action points | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `config.manage` ¹ | Master control: branding, library rules, and seeing the module switches | ✓ | ✓ |  |  |  |  |  |  |  |
 | `org.manage` ³ | Organizations | ✓ |  |  |  |  |  |  |  |  |
 | `records.delete` ³ | Delete a member, employee or copy added by mistake, before anything was done with it | ✓ |  |  |  |  |  |  |  |  |

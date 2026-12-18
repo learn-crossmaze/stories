@@ -28,6 +28,7 @@ const area = (id: keyof typeof ct.areas, to: string, requires: Requirement, dail
 export const SETTINGS_AREAS: SettingsArea[] = [
   area('branding', paths.adminBranding, 'config.manage'),
   area('library', paths.adminLibraryRules, 'config.manage'),
+  area('targets', paths.adminTargets, 'targets.manage'),
   area('roles', paths.adminRoles, 'roles.manage'),
   area('jobs', paths.adminHrSettings, 'hr.config'),
   area('schedule', paths.adminSettingsSchedule, 'hr.config'),

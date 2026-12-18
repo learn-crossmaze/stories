@@ -71,11 +71,12 @@ describe('the menu follows the switches where the person works', () => {
   it('leaves out a page whose module is Off, and keeps one Coming soon greyed out', () => {
     expect(menu(lib, { deliveries: 'OFF', reservations: 'COMING_SOON' })).toEqual([
       'Dashboard',
-      'Circulation: Circulation desk, Reservations (soon), Transfers',
-      'Collection: Catalogue, Receive books, Inventory, Shelve books',
-      'Members: Members, Payments & refunds',
+      'Circulation: Circulation desk, Reservations (soon), Transfers, Lending overview',
+      'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview',
+      'Members: Members, Payments & refunds, Members overview',
       'Website: Website overview, Blog',
       'My employment: My profile, My attendance, My leave, My payslips, Complete my profile',
+      'Help and training: Help, Training hub',
     ]);
     // Quick find and the Dashboard only offer what can be opened.
     expect(labels(lib, { reservations: 'COMING_SOON' })).not.toContain('Reservations');
@@ -83,13 +84,18 @@ describe('the menu follows the switches where the person works', () => {
   });
 
   it('drops a group with nothing left in it, and the module’s pages in other groups', () => {
-    expect(menu(web, { website: 'OFF' })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory', expect.stringMatching(/^My employment: /)]);
+    expect(menu(web, { website: 'OFF' })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory, Catalogue overview', expect.stringMatching(/^My employment: /), expect.stringMatching(/^Help and training: /)]);
+    // The overviews are a module of their own: off, each leaves its group, and a group keeps its other pages.
+    expect(menu(web, { website: 'OFF', insights: 'OFF' })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory', expect.stringMatching(/^My employment: /), expect.stringMatching(/^Help and training: /)]);
+    // Help stays for everyone; the Training hub is a module of its own.
+    expect(menu(web, { training: 'OFF' }).at(-1)).toBe('Help and training: Help');
     expect(menu(hr, { payroll: 'COMING_SOON', hrDocuments: 'OFF' })).toEqual([
       'Dashboard',
       'Staff: Overview, Employees, Attendance, Leave, Payroll (soon)',
-      'Organization: Branches, Departments, Staff access, Audit log',
+      'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Payroll settings (soon)',
       'My employment: My profile, My attendance, My leave, My payslips (soon), Complete my profile',
+      'Help and training: Help, Training hub',
     ]);
   });
 

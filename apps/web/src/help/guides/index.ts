@@ -1,0 +1,66 @@
+// Every Help guide, in the Help page's order (the menu's order, docs/HELP.md). A new guide is a file in this folder
+// and a line here; `npm run gen:help` then writes the help index, and `npm run help:check` fails until it has.
+import type { Guide } from '../kit';
+import { guide as activityLog } from './activity-log';
+import { guide as attendance } from './attendance';
+import { guide as catalogue } from './catalogue';
+import { guide as dailySummary } from './daily-summary';
+import { guide as dashboard } from './dashboard';
+import { guide as deliveries } from './deliveries';
+import { guide as desk } from './desk';
+import { guide as emailNotifications } from './email-notifications';
+import { guide as employees } from './employees';
+import { guide as exportsFiles } from './exports-files';
+import { guide as feedback } from './feedback';
+import { guide as help } from './help';
+import { guide as hrDocuments } from './hr-documents';
+import { guide as inventory } from './inventory';
+import { guide as leave } from './leave';
+import { guide as masterControl } from './master-control';
+import { guide as members } from './members';
+import { guide as myEmployment } from './my-employment';
+import { guide as payroll } from './payroll';
+import { guide as plansPayments } from './plans-payments';
+import { guide as reports } from './reports';
+import { guide as reservations } from './reservations';
+import { guide as reviews } from './reviews';
+import { guide as signingIn } from './signing-in';
+import { guide as speedFiles } from './speed-files';
+import { guide as training } from './training';
+import { guide as transfers } from './transfers';
+import { guide as website } from './website';
+import { guide as whatsapp } from './whatsapp';
+
+export const GUIDES: readonly Guide[] = [
+  dashboard,
+  dailySummary,
+  reports,
+  desk,
+  reservations,
+  transfers,
+  deliveries,
+  catalogue,
+  inventory,
+  members,
+  plansPayments,
+  feedback,
+  website,
+  whatsapp,
+  employees,
+  attendance,
+  leave,
+  payroll,
+  hrDocuments,
+  reviews,
+  myEmployment,
+  masterControl,
+  emailNotifications,
+  speedFiles,
+  activityLog,
+  exportsFiles,
+  signingIn,
+  help,
+  training,
+];
+
+export const guideByKey = (key: string): Guide | undefined => GUIDES.find((g) => g.key === key);

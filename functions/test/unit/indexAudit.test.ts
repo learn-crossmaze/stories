@@ -80,9 +80,36 @@ describe('what needs a composite index', () => {
 
   it('refuses a sum over a filtered query, and lists each missing index once', () => {
     expect(missingIndex(shape({ filters: [eq('memberId')], sums: ['fine'] }), config)).toMatch(/sum or average of fine/);
+    expect(missingIndex(shape({ filters: [eq('memberId')], sums: ['fine'] }), config)).toMatch(/composite index \(memberId ==, fine\)/);
     expect(missingIndex(shape({ sums: ['fine'] }), config)).toBeNull();
     const twice = shape({ filters: [eq('memberId')], orders: [asc('issuedAt')] });
     expect(auditShapes([twice, twice, shape({})], config)).toEqual([{ shape: twice, problem: 'composite index (memberId ==, issuedAt asc)' }]);
+  });
+});
+
+describe('a sum or average over a filtered query', () => {
+  const pay = (over: Partial<QueryShape>) => shape({ collection: 'payments', sums: ['amountMinor'], ...over });
+  const range = [eq('branchId'), eq('direction'), { field: 'at', op: 'GREATER_THAN_OR_EQUAL' }, { field: 'at', op: 'LESS_THAN' }];
+  const f = (fieldPath: string) => ({ fieldPath, order: 'ASCENDING' });
+  const withIndexes = (...indexes: string[][]): IndexConfig => ({
+    indexes: indexes.map((fields) => ({ collectionGroup: 'payments', queryScope: 'COLLECTION', fields: fields.map(f) })),
+  });
+
+  it('is served by one index with the equality fields, then the orders, then the summed field', () => {
+    expect(missingIndex(pay({ filters: range }), withIndexes(['direction', 'branchId', 'at', 'amountMinor']))).toBeNull();
+    expect(missingIndex(pay({ filters: [eq('branchId')] }), withIndexes(['branchId', 'amountMinor']))).toBeNull();
+  });
+
+  it('is refused without the summed field, with it in another place, or from indexes Firestore would merge', () => {
+    const needs = 'a sum or average of amountMinor over a filtered query: composite index (branchId ==, direction ==, at asc, amountMinor), or add the documents up instead';
+    expect(missingIndex(pay({ filters: range }), withIndexes(['branchId', 'direction', 'at']))).toBe(needs);
+    expect(missingIndex(pay({ filters: range }), withIndexes(['branchId', 'direction', 'amountMinor', 'at']))).toBe(needs);
+    expect(missingIndex(pay({ filters: range }), withIndexes(['branchId', 'at', 'amountMinor'], ['direction', 'at', 'amountMinor']))).toBe(needs);
+    expect(missingIndex(pay({ filters: [eq('branchId')] }), withIndexes(['branchId', 'status', 'amountMinor']))).toMatch(/composite index \(branchId ==, amountMinor\)/);
+  });
+
+  it('needs nothing over the whole collection', () => {
+    expect(missingIndex(pay({}), withIndexes())).toBeNull();
   });
 });
 

@@ -14,6 +14,9 @@
 //     createImplicitOrderBy). Firestore may merge composite indexes that end with the same orders, each serving some of
 //     the equality fields.
 //   - A collection group query needs its indexes declared for that scope; the automatic ones are per collection.
+//   - A sum or average reads its values from the index ("Aggregation queries read from index entries and include only
+//     indexed fields"): over a filtered or ordered query it needs one composite index holding the equality fields, then
+//     the orders, then the summed fields (the index Firestore proposes). Merged indexes are not counted for it.
 //   - The document id (`__name__`) needs nothing.
 
 export interface QueryShape {
@@ -72,6 +75,28 @@ function composite(config: IndexConfig, collection: string, scope: Scope, eq: Ma
   return eq.size > 0 && [...eq.keys()].every((f) => covered.has(f));
 }
 
+/**
+ * One composite index that holds every equality field (each fitting: array or ordered), then exactly `orders`, then
+ * the summed fields: what a sum or average over a filtered query reads. Never merged from several.
+ */
+function withSums(config: IndexConfig, collection: string, scope: Scope, eq: Map<string, boolean>, orders: { field: string; dir: string }[], sums: string[]): boolean {
+  return config.indexes.some((index) => {
+    if (index.collectionGroup !== collection || index.queryScope !== scope) return false;
+    const fields = index.fields.filter((f) => f.fieldPath !== NAME);
+    if (fields.length !== eq.size + orders.length + sums.length) return false;
+    const head = fields.slice(0, eq.size);
+    const middle = fields.slice(eq.size, eq.size + orders.length);
+    const tail = fields.slice(eq.size + orders.length);
+    return (
+      head.every((f) => eq.has(f.fieldPath) && (eq.get(f.fieldPath) ? f.arrayConfig === 'CONTAINS' : !!f.order)) &&
+      new Set(head.map((f) => f.fieldPath)).size === head.length &&
+      middle.every((f, k) => f.fieldPath === orders[k].field && f.order === orders[k].dir) &&
+      tail.every((f) => sums.includes(f.fieldPath) && !!f.order) &&
+      new Set(tail.map((f) => f.fieldPath)).size === sums.length
+    );
+  });
+}
+
 /** What index `s` lacks, in words (null: it has what it needs). */
 export function missingIndex(s: QueryShape, config: IndexConfig): string | null {
   const scope: Scope = s.group ? 'COLLECTION_GROUP' : 'COLLECTION';
@@ -87,10 +112,14 @@ export function missingIndex(s: QueryShape, config: IndexConfig): string | null 
   const lastDir = orders.at(-1)?.dir ?? 'ASCENDING';
   for (const r of [...range].sort()) if (!orders.some((o) => o.field === r)) orders.push({ field: r, dir: lastDir });
 
-  const sums = s.sums.filter((f) => !eq.has(f) && !orders.some((o) => o.field === f));
-  if (sums.length && (eq.size || orders.length)) return `a sum or average of ${sums.join(', ')} over a filtered query (an index with that field; add the documents up instead)`;
-
   const where = scope === 'COLLECTION_GROUP' ? 'collection-group ' : '';
+  const sums = s.sums.filter((f) => !eq.has(f) && !orders.some((o) => o.field === f));
+  if (sums.length && (eq.size || orders.length)) {
+    if (withSums(config, s.collection, scope, eq, orders, sums)) return null;
+    const parts = [...[...eq].map(([f, array]) => `${f} ${array ? 'array-contains' : '=='}`), ...orders.map((o) => `${o.field} ${o.dir === 'DESCENDING' ? 'desc' : 'asc'}`), ...sums];
+    return `a sum or average of ${sums.join(', ')} over a filtered query: ${where}composite index (${parts.join(', ')}), or add the documents up instead`;
+  }
+
   if (!orders.length) {
     const lacking = [...eq].filter(([f, array]) => !singleField(config, s.collection, f, scope, array));
     if (!lacking.length || composite(config, s.collection, scope, eq, [])) return null;

@@ -8,9 +8,11 @@ import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine,
 import { loanMachine, reservationMachine, transferMachine } from './circulation.js';
 import { copyMachine } from './copies.js';
 import { courierMachine, deliveryMachine } from './delivery.js';
+import { feedbackFormMachine } from './feedback.js';
 import { attendanceMonthMachine, correctionMachine, employeeMachine, hrDocumentMachine, leaveRequestMachine, letterMachine, payrollRunMachine } from './hr.js';
 import { memberMachine } from './members.js';
 import { emailMachine, whatsAppMachine } from './messaging.js';
+import { reviewActionMachine, reviewMachine } from './reviews.js';
 
 export const ALL_MACHINES = [
   copyMachine,
@@ -34,6 +36,9 @@ export const ALL_MACHINES = [
   employeeMachine,
   hrDocumentMachine,
   letterMachine,
+  feedbackFormMachine,
+  reviewMachine,
+  reviewActionMachine,
 ] as const;
 
 /** A status field no machine declares yet: its writes are checked by their commands alone. */

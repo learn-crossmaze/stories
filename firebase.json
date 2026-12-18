@@ -210,6 +210,13 @@
           }
         },
         {
+          "source": "/api/feedback",
+          "function": {
+            "functionId": "sitePublic",
+            "region": "asia-south1"
+          }
+        },
+        {
           "source": "/api/client-error",
           "function": {
             "functionId": "sitePublic",

@@ -9,7 +9,11 @@ import { lt } from '../strings/library';
 import { et } from '../strings/email';
 import { wt } from '../strings/messaging';
 import { dt } from '../strings/delivery';
+import { rt } from '../strings/insights';
 import { st } from '../strings/site';
+import { hp } from '../strings/help';
+import { fb } from '../strings/feedback';
+import { rv } from '../strings/reviews';
 import type { IconName } from '../shared/ui';
 import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
 
@@ -50,9 +54,10 @@ export const isGroup = (e: NavEntry): e is NavGroup => 'items' in e;
 /**
  * The staff console's one menu (as in LITMUS): the Dashboard, then groups by who the work is for, in the order it
  * happens: the branch's daily work (circulation, the collection, members), the website, staff and HR, the
- * organization and its settings, and last each person's own job ("My employment"). Everyone sees only what their
- * roles allow; a group with nothing left for someone isn't shown. Members never see this: they use the member area
- * on the website. Security is not decided here: the rules and functions check every read and write.
+ * organization and its settings, each person's own job ("My employment"), and last Help and the Training hub.
+ * Everyone sees only what their roles allow; a group with nothing left for someone isn't shown. Members never see
+ * this: they use the member area on the website. Security is not decided here: the rules and functions check every
+ * read and write.
  */
 export const MENU: NavEntry[] = [
   { to: paths.admin, label: t.navDashboard, icon: 'dashboard', requires: null, home: true },
@@ -65,6 +70,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminReservations, label: t.navReservations, icon: 'bookmark', requires: 'reservations.manage', module: 'reservations' },
       { to: paths.adminTransfers, label: t.navTransfers, icon: 'truck', requires: 'books.transfer', module: 'transfers' },
       { to: paths.opsDeliveries, label: dt.nav, icon: 'parcel', requires: 'delivery.manage', module: 'deliveries' },
+      { to: paths.adminLendingOverview, label: rt.navLending, icon: 'insights', requires: 'members.view', module: 'insights' },
     ],
   },
   {
@@ -76,6 +82,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminBooksBulk, label: lt.bulkNav, icon: 'plus', requires: ['copies.manage', 'books.create'] },
       { to: paths.adminInventory, label: t.navInventory, icon: 'shelves', requires: 'books.view' },
       { to: paths.adminShelve, label: lt.shelveNav, icon: 'shelves', requires: 'copies.manage' },
+      { to: paths.adminCatalogueOverview, label: rt.navCatalogue, icon: 'insights', requires: 'books.view', module: 'insights' },
     ],
   },
   {
@@ -87,6 +94,9 @@ export const MENU: NavEntry[] = [
       { to: paths.adminPlans, label: t.navPlans, icon: 'card', requires: 'plans.manage' },
       { to: paths.adminPayments, label: lt.navPayments, icon: 'payments', requires: 'payments.view' },
       { to: paths.adminDeposits, label: t.navDepositApprovals, icon: 'wallet', requires: 'deposits.approve' },
+      { to: paths.adminMembersOverview, label: rt.navMembers, icon: 'insights', requires: 'members.view', module: 'insights' },
+      { to: paths.adminFeedback, label: fb.nav, icon: 'chat', requires: 'feedback.manage', module: 'feedback' },
+      { to: paths.adminPosters, label: fb.navPosters, icon: 'print', requires: 'feedback.manage', module: 'feedback' },
     ],
   },
   // The website, in the order of the crossmaze.in admin panel.
@@ -151,6 +161,10 @@ export const MENU: NavEntry[] = [
       { to: paths.adminDepartments, label: t.navDepartments, icon: 'tree', requires: ['departments.manage', 'staff.view'], page: 'branches.view' },
       { to: paths.adminStaff, label: t.navStaff, icon: 'key', requires: 'staff.view' },
       { to: paths.adminWebsiteAdmins, label: st.navWebsiteAdmins, icon: 'people', requires: 'website.manage', module: 'website' },
+      // One branch's month beside the month before, printable (docs/INSIGHTS.md).
+      { to: paths.adminBranchReport, label: rt.navReport, icon: 'print', requires: 'reports.view', module: 'insights' },
+      // A branch's week: its figures, the meeting's agenda and minutes, and action points until done (docs/REVIEWS.md).
+      { to: paths.adminReviews, label: rv.nav, icon: 'calendar', requires: 'reviews.manage', module: 'reviews' },
       { to: paths.adminAudit, label: t.navAudit, icon: 'history', requires: 'audit.view' },
     ],
   },
@@ -170,6 +184,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminModules, label: ct.navModules, icon: 'tune', requires: 'config.manage' },
       // Every notification and the channels it goes out on (in the app, WhatsApp, email), per organization and branch.
       { to: paths.adminNotifications, label: et.navNotifications, icon: 'bell', requires: 'config.manage' },
+      { to: paths.adminTargets, label: rt.navTargets, icon: 'insights', requires: 'targets.manage', module: 'insights' },
       { to: paths.adminHrSettings, label: ht.navJobSettings, icon: 'badge', requires: 'hr.config', module: 'people' },
       { to: paths.adminSettingsSchedule, label: ht.navScheduleSettings, icon: 'clock', requires: 'hr.config', module: 'attendance' },
       { to: paths.adminSettingsLeave, label: ht.navLeaveTypes, icon: 'calendar', requires: 'hr.config', module: 'leave' },
@@ -201,6 +216,17 @@ export const MENU: NavEntry[] = [
       { to: paths.adminMyPayslips, label: ht.navMyPayslips, icon: 'payments', requires: null, module: 'payroll' },
       { to: paths.adminMyDeliveries, label: dt.navMine, icon: 'parcel', requires: ['delivery.execute', 'delivery.manage'], module: 'deliveries' },
       { to: paths.adminMyOnboarding, label: ht.obNav, icon: 'badge', requires: null, module: 'people' },
+    ],
+  },
+  // How each part of the console works, for everyone on staff: the guides, and their slide decks with each person's
+  // progress (docs/HELP.md).
+  {
+    id: 'help',
+    label: hp.group,
+    icon: 'help',
+    items: [
+      { to: paths.adminHelp, label: hp.navHelp, icon: 'help', requires: null },
+      { to: paths.adminTraining, label: hp.navTraining, icon: 'training', requires: null, module: 'training' },
     ],
   },
 ];

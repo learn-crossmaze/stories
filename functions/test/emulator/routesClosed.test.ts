@@ -81,6 +81,8 @@ const IDS: Record<string, string> = {
   departmentId: 'dep_1',
   locationId: 'loc_1',
   roleId: 'role_1',
+  formId: 'form_1',
+  actionId: 'act_1',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -92,6 +94,14 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'shifts-setBranchTimings': { timings: null },
   // An empty change is refused: name a switch, so the probe would see a write.
   'notifications-set': { events: { leave_decided: { inApp: false } } },
+  // A slide id as the Training hub sends it (help/decks.ts), so a probe that got through would show as a write.
+  'training-seen': { deck: 'desk', slides: [{ id: 'task:issue-books-to-a-member:1', hash: 'abc123' }] },
+  // An answer that fits the probe form's one question, so only the check of who is answering can refuse it.
+  'me-feedbackAnswer': { answers: { q1: 4 } },
+  // A week is named by its Monday.
+  ...Object.fromEntries(
+    ['reviews-get', 'reviews-start', 'reviews-refreshFigures', 'reviews-save', 'reviews-close', 'reviews-reopen', 'reviews-addAction'].map((a) => [a, { week: '2026-11-16' }]),
+  ),
 };
 
 /** Every document an id above names, each at its own branch (A) with whatever a handler reads before its check. */
@@ -132,6 +142,12 @@ async function seed() {
     org(`departments/${IDS.departmentId}`),
     org(`locations/${IDS.locationId}`),
     at(`roles/${IDS.roleId}`, { permissions: ['books.view'], branchIds: ['*'] }),
+    org(`feedbackForms/${IDS.formId}`, {
+      title: 'Probe form', intro: '', branchIds: [A], audience: 'ANYONE', closesOn: null, version: 1, status: 'PUBLISHED',
+      questions: [{ key: 'q1', kind: 'RATING', label: 'How was it?', required: true, options: [] }],
+    }),
+    org(`branchReviews/${A}__2026-11-16`, { week: '2026-11-16', status: 'OPEN', version: 1, agenda: [], minutes: '', attendees: '', figures: null, snapshot: null }),
+    org(`reviewActions/${IDS.actionId}`, { text: 'Probe action', owner: { uid: null, name: 'Someone' }, dueOn: '2026-11-20', status: 'OPEN', raisedWeek: '2026-11-16', doneWeek: null, note: '' }),
   ]);
 }
 

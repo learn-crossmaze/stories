@@ -172,6 +172,8 @@ values in `functions/src/members/limits.ts`, `ME_LIMITS`), and sign-up also one 
 | `me-checkPayment` | 60 | each asks Razorpay |
 | `me-reserve`, `me-cancelReservation` | 30 each | |
 | `me-requestDelivery`, `me-cancelDelivery` | 20 each | |
+| `me-feedback` | 120 | |
+| `me-feedbackAnswer` | 20 | one answer per form and member (`ALREADY_ANSWERED`) |
 
 The second sign-in step's actions have limits of their own (`SIGNIN_LIMITS`, `functions/src/platform/secondStep.ts`):
 `signin-sendCode` 10, `signin-verifyCode` 20, `signin-skip` 20 per person per hour (docs/RBAC.md §4.2).
@@ -200,7 +202,8 @@ The second sign-in step's actions have limits of their own (`SIGNIN_LIMITS`, `fu
   protecting a single number. Their tries still count against themselves, and once the library's cap is reached they
   are still told to verify their email. A verified account already in the library counts too: it could as well use
   its tries on numbers that are registered, so leaving it out would not make the cap harder to fill.
-- The website's public forms and taps have their own hourly limits on the same counters (docs/SITE.md).
+- The website's public forms and taps, and its feedback page (`/api/feedback`), have their own hourly limits on the
+  same counters (docs/SITE.md, docs/FEEDBACK.md).
 
 ## Logs
 
@@ -242,6 +245,11 @@ domain on an instance, when it takes over 250 ms, has a line of its own (`loadMs
 | `branches-setNumbering` | `branches.manage` (at branch) | `orgId, branchId, copy, member, location, employee` (patterns, `''` = default; see NUMBERING.md) |
 | `staff-setRoles` | `staff.manageRoles` (checked before the email is looked up, so no one else learns whether it has an account) + grant rules (RBAC.md §4.1) | `orgId, email, roles[], branchIds[], employeeId?` (blank = keep or auto-number; the web no longer sends it: IDs are set on the employee record) |
 | `staff-revoke` | same | `orgId, uid, reason` |
+| `insights-*`, `summary-*` | see docs/INSIGHTS.md §9 | Branches side by side, branch targets (`insights-setTargets`, audited `config.targets`), the overviews, the monthly report; the daily summary (`summary-today`, `-read` (audited `summary.read`), `-snooze`, `-reads`) |
+| `training-mine` (query) / `training-seen` | a member of the organization's staff, for their own progress only | `orgId` / `orgId, requestId, deck, slides: [{ id, hash }]` (1–100; only what changed is written; not audited, D38). Returns the marks per deck, slide id → the hash it had when seen (docs/HELP.md §5) |
+| `training-team` (query) | `staff.view` at the branch (`branchId: null`: at every branch, listing those with every branch) | `orgId, branchId` → each person's name, roles, permissions and marks, the caller left out |
+| `feedback-*` | see docs/FEEDBACK.md §6 | Feedback forms (`feedback-saveForm`, `-publish`, `-close`, audited `feedback.*`), the list, a form's results and its answers for export; members: `me-feedback`, `me-feedbackAnswer` (hourly limits, see Limits); the website's page: `GET`/`POST /api/feedback` (docs/FEEDBACK.md §4) |
+| `reviews-*` | see docs/REVIEWS.md §5 | Weekly branch reviews (`reviews-start`, `-refreshFigures`, `-save`, `-close`, `-reopen`) and their action points (`reviews-addAction`, `-updateAction`, `-setActionDone`), audited `review.*`; `reviews-list`, `reviews-get` (queries) |
 | `modules-set` | Super Admin | `orgId, branchId (null: the organization), states: { <module>: 'ON' \| 'COMING_SOON' \| 'OFF' \| null }` (null clears; only changes are written, audited as `config.modules`; the Website only for head office as a whole, copied to `config/modules`; docs/MODULE_SWITCHES.md §3) |
 
 ## Phase 1 callables
@@ -355,4 +363,4 @@ No action may take an input named `action`: the router uses that field for the a
 
 `staff-setRoles` links or creates the person's employee record, so nobody has two.
 
-Scheduled: `scheduled-expireSubscriptions` (hourly), `scheduled-expireHolds` (every 15 minutes), `scheduled-maintenance` (every 15 minutes: stale claims, steps after a commit, WhatsApp sends and retries, the website's shelves), `scheduled-expireDocuments` (daily 00:30 IST), `scheduled-accrueLeave` (daily 00:45 IST), `scheduled-paymentsNightly` (daily 02:10 IST, docs/PAYMENTS.md §Nightly check), all idempotent.
+Scheduled: `scheduled-expireSubscriptions` (hourly), `scheduled-expireHolds` (every 15 minutes), `scheduled-maintenance` (every 15 minutes: stale claims, steps after a commit, WhatsApp sends and retries, the website's shelves), `scheduled-expireDocuments` (daily 00:30 IST), `scheduled-accrueLeave` (daily 00:45 IST), `scheduled-paymentsNightly` (daily 02:10 IST, docs/PAYMENTS.md §Nightly check), `scheduled-dailySummaries` (daily 09:45 IST, each staff member's daily summary, docs/INSIGHTS.md §6), all idempotent.

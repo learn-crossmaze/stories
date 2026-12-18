@@ -4,6 +4,7 @@ import { t } from '../strings';
 import { watchPhoneCards } from './phoneCards';
 
 import {
+  ArrowDown,
   Banknote,
   Bell,
   BookOpen,
@@ -16,6 +17,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleQuestionMark,
   Clock,
   Compass,
   CreditCard,
@@ -24,6 +26,7 @@ import {
   FileSpreadsheet,
   Folder,
   Gauge,
+  GraduationCap,
   History,
   House,
   IdCard,
@@ -121,6 +124,9 @@ const icons = {
   sheet: FileSpreadsheet,
   mail: Mail,
   speed: Gauge,
+  help: CircleQuestionMark,
+  training: GraduationCap,
+  arrowDown: ArrowDown,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;

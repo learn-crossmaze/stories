@@ -178,6 +178,14 @@ gets the branding without the path). Each part is null until set.
 | `config/modules` | module switches: `states` (the organization's), `branches.{branchId}` (a branch's own), `updatedAt`, `updatedBy` (docs/MODULE_SWITCHES.md §2) | written only by `modules-set` (Super Admin), audited as `config.modules`; read by the organization's staff |
 | `config/notifications` | which channels each notification uses: `events.{event}` (`inApp`, `whatsapp`, `email`: true or false; an email's `subject`, `body`), `branches.{branchId}.{event}` (a branch's own channel choices), `updatedAt`, `updatedBy` (docs/EMAIL.md §2) | written only by `notifications-set` (`config.manage`), audited as `config.notifications` / `config.notifications.branch`; read through a one-minute cache, and afresh by the senders |
 | `emailOutbox/{id}` | an email to send: branchId, event, memberId or uid, vars, ref, status (QUEUED, SENDING, SENT, SKIPPED, FAILED; [moves](STATE_MACHINES.md#email-email)), attempts, nextAttemptAt, error, failedAt; once sent: messageId, toMasked, recipientName, subject, sentAt; TTL `expireAt` (+90 days) (docs/EMAIL.md §3) | queued in the transaction of the change it reports, sent by `email-send`; clients denied |
+| `config/targets` | each branch's monthly targets in `branches.{branchId}`: `newMembers`, `renewalRate` (%), `issues` (a field left out is no target), `updatedAt`, `updatedBy` (docs/INSIGHTS.md §3) | written only by `insights-setTargets` (`targets.manage`), audited as `config.targets`; read by the organization's staff |
+| `trainingProgress/{uid}` | uid, orgId, decks.{deck}.{slideId} = the slide's hash when seen, updatedAt, createdAt (docs/HELP.md §5) | function-only (`training-seen`, in a transaction); read only through `training-mine` and `training-team`; not audited (D38) |
+| `feedbackForms/{formId}` | orgId, title, intro, questions[{key, kind, label, required, options}], branchIds, audience, closesOn, status (DRAFT, PUBLISHED, CLOSED; [moves](STATE_MACHINES.md#feedback-form-feedbackform)), version, tally.{branchId} (counts as answers come in) (docs/FEEDBACK.md §7) | function-only; audited `feedback.*` |
+| `feedbackResponses/{id}` | orgId, formId, branchId, source (MEMBER, VISITOR), answers, hasText, day, createdAt: nobody named (docs/FEEDBACK.md §3) | function-only; written with the form's counts in one transaction |
+| `feedbackAnswered/{formId}__{memberId}` | orgId, formId, memberId, branchId: that a member answered, kept apart from what, with no time (docs/FEEDBACK.md §3) | function-only; one per member and form |
+| `branchReviews/{branchId}__{week}` | orgId, branchId, branchName, week (its Monday), status (OPEN, CLOSED; [moves](STATE_MACHINES.md#weekly-review-branchreview)), figures {week, previous}, complete, agenda[], minutes, attendees, snapshot (action points at closing), version (docs/REVIEWS.md §6) | function-only; one per branch and week; audited `review.*` |
+| `reviewActions/{actionId}` | orgId, branchId, text, owner {uid, name}, dueOn, status (OPEN, DONE; [moves](STATE_MACHINES.md#action-point-reviewaction)), raisedWeek, doneWeek, note | function-only; audited `review.*` |
+| `dailySummaries/{day}__{uid}` | uid, name, email, day, branchIds, waiting[{key, count}], happened[{key, count, amountMinor?}], waitingCount, empty, builtAt, readAt, snoozes, snoozedUntil, emailedAt, TTL `expireAt` (+60 days) (docs/INSIGHTS.md §6) | function-only; created once, never overwritten; `readAt` set once by `summary-read` (audited `summary.read`) |
 | top-level `config/modules` | head office's state of its own modules (the Website): `{ website, updatedAt }`, a module left out at its standard state (docs/MODULE_SWITCHES.md §2) | copied by `modules-set` when head office's state changes; read by every signed-in console (`config/{k}`) |
 
 ### 3.3 Stored files (Cloud Storage)
@@ -218,6 +226,7 @@ and letters, and anything else under their two folders, after the commit.
 | `attendance` | branch day view | `branchId ASC, dateKey ASC` |
 | `catalog/books` | explore filters | `status, ageGroup, genres CONTAINS, titleNormalized`; `searchTokens CONTAINS, titleNormalized` |
 | `members` | lookup | single-field on `code`; phone via `phoneIndex` |
+| several | the overviews', report's and side-by-side counts | `firebase/firestore.indexes.json`; listed in docs/INSIGHTS.md §8 |
 
 Single-field exemptions for large text fields (`synopsis`, `before`/`after` in audit) to avoid index write costs.
 

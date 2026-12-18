@@ -162,9 +162,11 @@ stories/
 │     ├─ admin/                     # staff console (lazy-loaded chunk; each page its own chunk)
 │     │  ├─ AdminApp.tsx AdminShell.tsx Workspace.tsx nav.ts guards.tsx grants.ts
 │     │  ├─ components/             # Dialog, kit, CameraScanner, scan.ts, barcode (+ worker)
-│     │  ├─ dashboard/  catalogue/  inventory/  circulation/  members/  organization/  people/
+│     │  ├─ dashboard/  catalogue/  inventory/  circulation/  members/  organization/  people/  feedback/  reviews/
 │     ├─ generated/rbac.ts          # generated from permissions.json (never edit)
 │     ├─ generated/errors.ts        # the server's error reasons, from functions/src/core/errors.ts (npm run gen:errors)
+│     ├─ help/                      # the Help guides as data (guides/<guide>.ts), their slide decks, the help index (docs/HELP.md)
+│     ├─ generated/help.ts          # the help index, from help/guides (npm run gen:help)
 │     └─ test/
 ├─ functions/                       # Cloud Functions v2, TypeScript, Node 22
 │  ├─ src/
@@ -181,7 +183,10 @@ stories/
 │  │  ├─ circulation/               # issue/return/exchange, reservations, transfers
 │  │  ├─ hr/                        # employees, lifecycle, HR settings
 │  │  ├─ generated/rbac.ts
-│  │  └─ tools/                     # seed.ts (emulator demo data), stateMachineDocs.ts, errorReasons.ts, one-off migrations
+│  │  ├─ feedback/                  # feedback forms, answers (member area, the website's /api/feedback), results (docs/FEEDBACK.md)
+│  │  ├─ reviews/                   # weekly branch reviews and their action points (docs/REVIEWS.md)
+│  │  ├─ training/                  # Training hub progress (training-mine, -seen, -team; docs/HELP.md)
+│  │  └─ tools/                     # seed.ts (emulator demo data), stateMachineDocs.ts, errorReasons.ts, helpIndex.ts, one-off migrations
 │  └─ test/  unit/  emulator/
 ├─ firebase/                        # rules (generated from rules-src), indexes, storage rules, rules tests
 ├─ tools/rbac/generate.mjs          # permissions.json → rules, functions and web RBAC
@@ -386,7 +391,7 @@ stories/
 - **Runtime:** 2nd-gen functions, Node 22, TypeScript strict, region `asia-south1` (Mumbai), `maxInstances: 5`.
   Every action is served by one function, `api` (docs/API.md), so any call keeps the whole backend awake; the app
   also pings it when it opens, and browsers may cache its CORS preflight for 2 hours. With the seven older routers
-  kept for one release there are 21 services in all, 14 once they are removed (docs/DEPLOYMENT.md).
+  kept for one release there are 22 services in all, 15 once they are removed (docs/DEPLOYMENT.md).
 - **Loading on first use:** `functions/src/index.ts` imports only `firebase-functions` and three small files of
   ours: `core/options.ts` (region, secrets, settings), `core/router.ts` (the callable wrapper) and `routes.ts`, which
   maps each action prefix (`books`, `hr`, `me`, …) to the domain `index.ts` files that may hold it and imports them

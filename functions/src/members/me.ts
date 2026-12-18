@@ -111,7 +111,7 @@ const rows = (s: FirebaseFirestore.QuerySnapshot) => s.docs.map((d) => plain({ i
  * profile, branch, current and past subscriptions, payments, open online
  * payment requests, loans, reservations, deposit and its ledger, and the plans
  * they can buy, and which member features their home branch has on (Master
- * control → Modules: reservations, home delivery, online payments; the app
+ * control → Modules: reservations, home delivery, online payments, feedback; the app
  * hides the others). Links matching memberships by email first.
  */
 export const overview = query('me-overview', z.strictObject({}), async ({ actor }) => {
@@ -142,8 +142,8 @@ export const overview = query('me-overview', z.strictObject({}), async ({ actor 
         o('deliveries').where('memberId', '==', m.id).orderBy('requestedAt', 'desc').limit(5).get(),
         once(`modules/${orgId}`, () => cachedModules(orgId)),
       ]);
-      const on = (key: 'reservations' | 'deliveries' | 'onlinePayments') => stateAt(switches, key, member.homeBranchId) === 'ON';
-      const features = { reservations: on('reservations'), deliveries: on('deliveries'), onlinePayments: on('onlinePayments') };
+      const on = (key: 'reservations' | 'deliveries' | 'onlinePayments' | 'feedback') => stateAt(switches, key, member.homeBranchId) === 'ON';
+      const features = { reservations: on('reservations'), deliveries: on('deliveries'), onlinePayments: on('onlinePayments'), feedback: on('feedback') };
       const pending = subs.docs.find((s) => s.get('status') === 'PENDING_PAYMENT');
       const requests = pending
         ? await o('paymentRequests').where('subscriptionId', '==', pending.id).where('status', '==', 'OPEN').get()

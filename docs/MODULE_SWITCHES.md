@@ -28,6 +28,11 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `leave` | Leave | Leave types, applying and approving, balances, the monthly credit (`leave-*`, `leaveTypes-*`). | — |
 | `payroll` | Payroll | Salaries, payroll settings, runs, payslips (`payroll-*`, `payrollSettings-save`, `salary-save`, `payslips-download`). | — |
 | `hrDocuments` | HR documents and letters | Employees' documents and their checks, offer letters, letters and templates (`documents-*`, `documentTypes-*`, `offers-*`, `letters-*`, `letterTemplates-*`). | — |
+| `insights` | Overviews and reports *(new: Off until switched on)* | Branches side by side on the Dashboard, branch targets, the members, lending and catalogue overviews, the monthly branch report (`insights-*`; docs/INSIGHTS.md). | — |
+| `dailySummary` | Daily summary *(new: Off until switched on)* | The 10 am summary for each staff member, putting it off, "Got it" and who has read it (`summary-*`; docs/INSIGHTS.md §6). | — |
+| `feedback` | Feedback and QR posters *(new: Off until switched on)* | Feedback forms for chosen branches, their results and export, and the printable QR posters (`feedback-*`, `me-feedback`, `me-feedbackAnswer`, and the website's feedback page, `/api/feedback`; docs/FEEDBACK.md). | yes |
+| `reviews` | Weekly branch reviews *(new: Off until switched on)* | One review per branch per week: the week's figures, agenda, minutes and action points carried over until done (`reviews-*`; docs/REVIEWS.md). | — |
+| `training` | Training hub | Slide decks built from the Help guides, each person's progress through them, and a branch's progress for those who see its staff (`training-*`; docs/HELP.md). On from the start (D38). Help itself is core. | — |
 
 Everything else is **core** and always on: the organization and its branches, staff access and roles, Master control,
 members and plans, subscriptions and counter payments, deposits, the catalogue and copies, the audit log, the
@@ -40,17 +45,21 @@ module, so moving an action between modules is a decision someone reads.
 
 ### Adding a module later
 
-Planned next: enquiries, cash book, expenses, purchasing, assets, tasks, feedback, reviews, training.
+Planned next: enquiries, cash book, expenses, purchasing, assets, tasks.
 
 1. Add it to `MODULES` in `functions/src/core/modules.ts` with `isNew: true`, then `npm run gen:switches`.
 2. Declare its actions with `inModule('<key>', { … })` in its domain's `index.ts`, and add its prefixes to the
    pinned map in `functions/test/unit/modules.test.ts`.
 3. Give its menu items `module: '<key>'` (`apps/web/src/admin/nav.ts`; a group can carry it for all its items).
 4. A scheduled job for it checks `jobGate('<key>')` for each organization and branch it works on.
+5. Its Help guide carries `module: '<key>'` (`apps/web/src/help/guides/`, docs/HELP.md), so the guide and its slide
+   deck are hidden where the module is not On; a guide with no module may not cover its pages (a test fails).
 
-**Defaults:** with nothing stored, every module listed today is **On**. A module marked `isNew` is **Off on the live
-project** until a Super Admin switches it on, and On in the emulators so it can be tried out. Removing `isNew` later
-does not change an organization that has a state stored for it.
+**Defaults:** with nothing stored, every module that was there when the switches came in is **On**. A module marked
+`isNew` (today `email`, `insights`, `dailySummary`, `feedback` and `reviews`, docs/DECISIONS.md D32, D37, D39) is
+**Off on the live project** until a Super Admin switches it on, and On in the emulators so it can be tried out. A
+later module that changes nothing anyone relies on may leave `isNew` out and be On from the start (`training`, D38).
+Removing `isNew` later does not change an organization that has a state stored for it.
 
 ## 2. How the states combine
 
@@ -138,6 +147,7 @@ the copy to the member it is held for, and when the hold runs out the copy goes 
 | Monthly leave credit (`accrueAll`) | leave | employees of that branch (head office: the organization's switch) get no credit; HR credits a missed month by hand (`leave-accrue`) once it is on |
 | WhatsApp sending (outbox) and the failure alerts | whatsapp | a queued message is dropped, not sent later (a reminder sent days late would mislead); no alerts for that branch |
 | Email sending (outbox) and the failure alert | email | a queued email is dropped where it is not On (its branch, else the organization), not sent later; no alert for the organization |
+| The morning's daily summaries (`dailySummaries`) | dailySummary | an organization where it is On nowhere is skipped; someone whose branches all have it off gets none (a summary already written is no longer shown) |
 
 **Not switched:** the nightly payments check (`paymentsNightly`) keeps checking payments already taken and refunds
 under way while Online payments is off, so no money is left unrecorded.

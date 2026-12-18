@@ -59,15 +59,19 @@ Read first: `README.md`, then `docs/ARCHITECTURE.md`, `docs/BUSINESS_RULES.md`, 
 - **Tests:** a new action gets emulator tests for: a role that may, one that may not, another branch, a plain-words
   refusal, a replay, a wrong state, the audit entry, and two people at once where that can happen. Never skip,
   delete or weaken a test to get green; re-run a flaky one once and say so.
-- **Docs and changelog:** update the `docs/*.md` that describe what you change (and `docs/DECISIONS.md` for a new
-  decision, `docs/CONFIGURATION.md` for a new setting). Every change staff or members will notice adds plain-words
-  lines under today's date in `apps/web/src/admin/changelog.ts`; internal work (tests, CI, tools) does not.
+- **Docs, Help and changelog:** update the `docs/*.md` that describe what you change (and `docs/DECISIONS.md` for a
+  new decision, `docs/CONFIGURATION.md` for a new setting). Every change staff will notice updates its Help guide
+  (`apps/web/src/help/guides/<guide>.ts`, then `npm run gen:help`; a new page goes in a guide's `routes`;
+  docs/HELP.md), which also updates its Training hub deck, and every change staff or members will notice adds
+  plain-words lines under today's date in `apps/web/src/admin/changelog.ts`; internal work (tests, CI, tools) does
+  neither.
 
 ## Checks
 
 `npm run ci` runs everything GitHub runs: lint (with the security rules), `typecheck`, `secrets:check`,
-`audit:deps`, `gen:rbac -- --check`, `docs:links`, `modules:check`, `test:tools`, the web, site, functions and rules
-tests, and the builds. While working on one area: `npm run test:module -- <area>` (`--list` shows the areas;
+`audit:deps`, `gen:rbac -- --check`, `docs:links`, `modules:check`, the generated-file checks (`docs:check`,
+`errors:check`, `switches:check`, `help:check`), `test:tools`, the web, site, functions and rules tests, and the
+builds. While working on one area: `npm run test:module -- <area>` (`--list` shows the areas;
 `--no-emulator` skips the emulator suites). The emulator suites need Java 21.
 
 The emulators use the ports in `firebase.json`. If another copy of Stories is already running them on this

@@ -2,7 +2,8 @@
 // (auth → validation → permission → transaction + audit → idempotency).
 //
 // Code is organized by domain, one folder each: platform, organization,
-// catalogue, inventory, members, billing, circulation, hr. Each domain's
+// catalogue, inventory, members, billing, circulation, delivery, hr, insights,
+// training, feedback, reviews (and messaging, site). Each domain's
 // index.ts lists its actions, and routes.ts says where each action is, for the
 // one deployed function `api` (core/router.ts): one Cloud Run service that any
 // call from any screen keeps warm, instead of several that each go cold on their own.
@@ -63,8 +64,8 @@ const JOB = { region: REGION, timeZone: 'Asia/Kolkata', ...JOB_OPTIONS };
 /** Every action of every domain. 512MiB because one instance may hold all of them (the default 256MiB is tight). */
 export const api = router(lookupAction, { memory: '512MiB', maxInstances: 10 });
 
-// The seven routers the app called before `api`. Kept for one release, serving exactly what they always served, so
-// browser tabs still open on the older app and a web build that is ahead of or behind the backend keep working
+// The seven routers the app called before `api`. Kept for one release, serving the same actions as `api` (routes.ts),
+// so browser tabs still open on the older app and a web build that is ahead of or behind the backend keep working
 // (apps/web/src/data/api.ts ROUTERS names them; test/unit/routers.test.ts checks it). Remove them in a later release.
 /** Platform and organization administration. */
 export const admin = router(lookupLegacy('admin'));
@@ -99,11 +100,18 @@ export const deliveryWebhook = onRequest(
   answering('webhook:delivery', async (req, res) => (await import('./delivery/index.js')).handleDeliveryWebhook(req, res)),
 );
 
+// The website's own data and forms, and the feedback page's (measured apart for Master control → Speed).
+const siteData = answering('site:public', async (req, res) => (await import('./site/public.js')).handleSitePublic(req, res));
+const feedbackPage = answering('site:feedback', async (req, res) => (await import('./feedback/public.js')).handleFeedbackPublic(req, res));
+
 /**
  * Public website data (apps/site): branches, plans and prices; served as /api/public on the website through a Hosting
- * rewrite. Also the website's forms and taps, and both apps' browser error reports (/api/client-error, on both sites).
+ * rewrite. Also the website's forms and taps, both apps' browser error reports (/api/client-error, on both sites), and
+ * the feedback page's forms and answers (/api/feedback, joined here so the site module needn't import feedback).
  */
-export const sitePublic = onRequest(SITE, answering('site:public', async (req, res) => (await import('./site/public.js')).handleSitePublic(req, res)));
+export const sitePublic = onRequest(SITE, (req, res) =>
+  (req.path || req.url || '').split('?')[0].endsWith('/api/feedback') ? feedbackPage(req, res) : siteData(req, res),
+);
 
 /** The website's server-rendered pages (blog, branch pages, About, previews): /blog/**, /branches/*, /about, /preview/** through Hosting rewrites. */
 export const sitePages = onRequest(SITE, answering('site:pages', async (req, res) => (await import('./site/pages.js')).handleSitePages(req, res)));
@@ -127,7 +135,8 @@ export const email = {
 /**
  * Scheduled jobs (idempotent). `maintenance` finishes interrupted work: claims syncs, steps after a commit, WhatsApp
  * and email sends and their retries (platform/maintenance.ts). `paymentsNightly` asks Razorpay about payments and refunds its webhooks may have
- * missed; it opens each branch's sealed Razorpay key.
+ * missed; it opens each branch's sealed Razorpay key. `dailySummaries` writes each staff member's daily summary before
+ * 10 am (docs/INSIGHTS.md).
  */
 export const scheduled = {
   /** Hourly: ends terms, then queues renewal reminders for the scheduled hour. */
@@ -148,5 +157,10 @@ export const scheduled = {
   paymentsNightly: onSchedule(
     { schedule: 'every day 02:10', ...JOB, secrets: [SEALING_KEY] },
     lazily('job:paymentsNightly', async () => (await import('./billing/index.js')).paymentsNightly(), 'now'),
+  ),
+  /** 09:45 India time: everyone's summary, ready for 10 am. */
+  dailySummaries: onSchedule(
+    { schedule: 'every day 09:45', ...JOB },
+    lazily('job:dailySummaries', async () => (await import('./insights/index.js')).buildDailySummaries(), 'now'),
   ),
 };

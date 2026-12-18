@@ -214,6 +214,18 @@ export const REASONS = {
   RECORD_IN_USE: { kind: 'failed-precondition', message: 'Other records still refer to this one, so it cannot be deleted.' },
   TOO_MANY_LINKED: { kind: 'failed-precondition', message: 'This record has too much attached to it to delete in one go. Close or offboard it instead.' },
 
+  // ---- Overviews, reports and the daily summary.
+  ALREADY_READ: { kind: 'failed-precondition', message: 'You have already read this summary.' },
+  NO_MORE_SNOOZES: { kind: 'failed-precondition', message: 'You have put this summary off as often as you can today. Please read it now.' },
+
+  // ---- Feedback forms and weekly branch reviews.
+  QUESTIONS_LOCKED: { kind: 'failed-precondition', message: "The questions can't change once the form has been published. Make a copy to ask other questions." },
+  FORM_CLOSED: { kind: 'failed-precondition', message: 'This form is closed and takes no more answers.' },
+  ALREADY_ANSWERED: { kind: 'failed-precondition', message: 'You have already answered this form. Thank you for your answers.' },
+  REVIEW_STARTED: { kind: 'failed-precondition', message: "This week's review has already been started. Open it to carry on." },
+  CHANGED_MEANWHILE: { kind: 'failed-precondition', message: 'Someone else changed this since you opened it. Reload it to see their changes, then make yours again.' },
+  ACTION_DONE: { kind: 'failed-precondition', message: 'This action point is already done. Mark it as not done first to change it.' },
+
   // ---- The website, WhatsApp and email.
   EMAIL_ERROR: { kind: 'failed-precondition', message: "The email couldn't be sent. Please try again." },
   EMAIL_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Email is not set up yet. A Super Admin sets it up under Master control → Email.' },

@@ -39,11 +39,15 @@ Docs:
 - [docs/DATABASE.md](docs/DATABASE.md): Firestore data model, ERD, indexes, concurrency
 - [docs/RBAC.md](docs/RBAC.md): security architecture, roles & permissions, rules
 - [docs/BUSINESS_RULES.md](docs/BUSINESS_RULES.md): final rules, state machines, open decisions
-- [docs/DECISIONS.md](docs/DECISIONS.md): every decision (D1–D33), why, and where it lives
+- [docs/DECISIONS.md](docs/DECISIONS.md): every decision (D1–D39), why, and where it lives
 - [docs/CONFIGURATION.md](docs/CONFIGURATION.md): every setting, where it lives, organization or branch, who changes it
 - [docs/HARDCODING_REVIEW.md](docs/HARDCODING_REVIEW.md): what is a setting, what is fixed on purpose, what is still open
 - [docs/MODULES.md](docs/MODULES.md), [docs/MODULES_MAP.md](docs/MODULES_MAP.md): backend modules, their rules and who depends on whom
 - [docs/MODULE_SWITCHES.md](docs/MODULE_SWITCHES.md): switching parts of the product on or off per organization and branch
+- [docs/INSIGHTS.md](docs/INSIGHTS.md): overviews, the monthly branch report, branches side by side with targets, the daily summary
+- [docs/FEEDBACK.md](docs/FEEDBACK.md): feedback forms (member area and a public link or QR code), their results, and the printable QR posters
+- [docs/REVIEWS.md](docs/REVIEWS.md): weekly branch reviews — the week's figures, agenda, minutes and action points
+- [docs/HELP.md](docs/HELP.md): the Help guides, Help for this page, What's new, and the Training hub (`npm run gen:help` writes the help index)
 - [docs/RBAC_TABLE.md](docs/RBAC_TABLE.md): which role holds which permission (generated)
 - [docs/UI.md](docs/UI.md): the staff console's UI standard
 - [CLAUDE.md](CLAUDE.md): rules for AI agents (and a short version for people); `.claude/commands/` has `/test-all` and `/polish`

@@ -19,15 +19,20 @@ export type TableName =
   | 'inventory'
   | 'members'
   | 'memberDelivery'
+  | 'memberFeedback'
   | 'billing'
   | 'circulation'
   | 'delivery'
-  | 'hr';
+  | 'hr'
+  | 'insights'
+  | 'training'
+  | 'feedback'
+  | 'reviews';
 
 /**
  * Every table of actions, by name, in the order `api` has always joined them: each loads its domain when first asked
- * for (Node keeps a module once loaded, so asking again costs nothing). Home delivery has two: its staff actions and
- * the member self-service ones.
+ * for (Node keeps a module once loaded, so asking again costs nothing). Home delivery and feedback have two each: their
+ * staff actions and the member self-service ones.
  */
 const TABLES: Record<TableName, () => Promise<Routes>> = {
   platform: async () => (await import('./platform/index.js')).routes,
@@ -38,10 +43,15 @@ const TABLES: Record<TableName, () => Promise<Routes>> = {
   inventory: async () => (await import('./inventory/index.js')).routes,
   members: async () => (await import('./members/index.js')).routes,
   memberDelivery: async () => (await import('./delivery/index.js')).memberRoutes,
+  memberFeedback: async () => (await import('./feedback/index.js')).memberRoutes,
   billing: async () => (await import('./billing/index.js')).routes,
   circulation: async () => (await import('./circulation/index.js')).routes,
   delivery: async () => (await import('./delivery/index.js')).routes,
   hr: async () => (await import('./hr/index.js')).routes,
+  insights: async () => (await import('./insights/index.js')).routes,
+  training: async () => (await import('./training/index.js')).routes,
+  feedback: async () => (await import('./feedback/index.js')).routes,
+  reviews: async () => (await import('./reviews/index.js')).routes,
 };
 
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
@@ -49,7 +59,7 @@ export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 /**
  * The tables holding the actions of each prefix. A new prefix goes here (and in the web's ROUTERS,
  * apps/web/src/data/api.ts); a unit test fails for an action its prefix doesn't lead to, and for a prefix that leads
- * nowhere. `me` (member self-service) is in two: the members' own and home delivery's.
+ * nowhere. `me` (member self-service) is in three: the members' own, home delivery's and feedback's.
  */
 export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   users: ['platform'],
@@ -73,7 +83,7 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   copies: ['inventory'],
   locations: ['inventory'],
   members: ['members'],
-  me: ['members', 'memberDelivery'],
+  me: ['members', 'memberDelivery', 'memberFeedback'],
   plans: ['billing'],
   subscriptions: ['billing'],
   payments: ['billing'],
@@ -99,17 +109,25 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   letterTemplates: ['hr'],
   letters: ['hr'],
   offers: ['hr'],
+  insights: ['insights'],
+  summary: ['insights'],
+  training: ['training'],
+  feedback: ['feedback'],
+  reviews: ['reviews'],
 };
 
 /**
  * The seven routers from before `api`, each with the tables it always served. Kept for one release so open tabs and a
  * web build older or newer than the backend keep working (apps/web/src/data/api.ts falls back to them); then remove.
+ * Domains added since (the overviews and the daily summary, the Training hub, feedback and weekly reviews) are listed
+ * in them too, so `api` and the routers serve the same actions (test/unit/routers.test.ts checks it), although only a
+ * backend that has `api` ever had them.
  */
 export const ROUTERS = {
-  admin: ['platform', 'organization', 'messaging', 'site'],
+  admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews'],
   catalogue: ['catalogue'],
   inventory: ['inventory'],
-  members: ['members', 'memberDelivery'],
+  members: ['members', 'memberDelivery', 'memberFeedback'],
   billing: ['billing'],
   circulation: ['circulation', 'delivery'],
   hr: ['hr'],

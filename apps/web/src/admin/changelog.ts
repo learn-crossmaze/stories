@@ -82,6 +82,71 @@ export const RELEASES: Release[] = [
   },
   {
     date: '2026-12-18',
+    title: 'Feedback forms and QR posters',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
+    lines: [
+      'Members → Feedback: make a short form of ratings from 1 to 5, choices and written answers, and publish it for the branches you choose. Members answer it in the member area; a form open to everyone can also be answered from its link or QR code, without signing in.',
+      'Each form’s results show how many answered, each rating’s average and spread, how many picked each option and the latest written answers, for all your branches or one. Export saves every answer as a spreadsheet. Answers never carry anyone’s name, and nothing shows who answered or at what time: each answer shows only its day.',
+      'Members → QR posters prints an A4 poster or an A5 flyer with a QR code: “Scan to join” (sign-up with the branch already chosen), “Scan to give feedback”, or “Call or WhatsApp us”, in your organization’s logo and colour.',
+      'This is the new Feedback and QR posters module, which is Off until a Super Admin switches it on in Master control → Modules.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Tell your branch what you think',
+    for: ['MEMBERS'],
+    lines: ['When your branch asks for feedback, the home page shows its questions. Answer each form once; your answers are kept without your name, and staff can’t see when you answered.'],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Weekly branch reviews',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
+    lines: [
+      'Organization → Weekly reviews: one review a week for each branch. Starting it takes the week’s figures beside the week before (members, lending, reservations, payments, deliveries and attendance, as far as you may see them) and suggests what to talk about.',
+      'Keep the agenda, who came and the minutes with the review, and close it when the meeting is over.',
+      'Action points have an owner and a due date. The owner is told, and each comes back in every week’s review until it is marked done.',
+      'This is the new Weekly branch reviews module, which is Off until a Super Admin switches it on in Master control → Modules.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Help for every page, and a Training hub',
+    for: ['ALL_STAFF'],
+    lines: [
+      'A new Help page (Help and training → Help) explains each part of the console: the steps for each job, a flow chart of how it goes, and what is good to know. Search it by any word, and show the guides for your roles, for another role or all of them.',
+      'The new ? button in the top bar, “Help for this page”, opens the guide for the page you are on.',
+      'Help also lists what is new for your roles, newest first.',
+      'The Training hub (Help and training → Training hub) has a slide deck for each guide. Go through the decks for your roles; Stories remembers how far you got. When a guide changes, the slides that changed show as not seen again, so you see what is different.',
+      'Branch Owners, Senior Librarians and HR Admins see how far each person at their branch is through their decks, on the Training hub’s Staff progress tab.',
+      'The Training hub is a module of its own (Master control → Modules), On from the start.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Overviews, a monthly branch report and branches side by side',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN'],
+    lines: [
+      'Three new overview pages: Members overview (how many members are paid up, ending soon, ended or never joined, each a link to those members, and new members each month), Lending overview (books issued and returned each month and the most borrowed titles) and Catalogue overview (copies taken into stock each month and copies by status).',
+      'Organization → Monthly report compares a branch’s month with the month before (members, lending, payments, deliveries and attendance, as far as you may see them) and lists what needs attention. Print it, or save it as a PDF from the print window.',
+      'People with every branch see “Branches side by side” at the end of the Dashboard: today’s issues and returns, active members, renewals due this week, reservations waiting, open deliveries and staff present at each branch, with each branch’s month against its targets, who is in today and the week so far.',
+      'Branch Owners with every branch set each branch’s monthly targets (new members, renewal rate, books issued) in Master control → Branch targets.',
+      'Each chart has a short description and a “Show the numbers” table beside it.',
+      'These are part of the new Overviews and reports module, which is Off until a Super Admin switches it on in Master control → Modules.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'A daily summary at 10 am',
+    for: ['ALL_STAFF'],
+    lines: [
+      'From 10 am, the console shows a short summary when you open it: what is waiting for you (approvals, books held for members, renewals due, deliveries to send out or receive) and what happened at your branches yesterday.',
+      'Press “Got it” when you have read it. “Remind me in 30 minutes” puts it off, twice at most. Today’s summary also stays on your Dashboard, where each line links to its page.',
+      'Managers who see staff can see on the Dashboard who has read today’s summary.',
+      'This is the new Daily summary module, which is Off until a Super Admin switches it on in Master control → Modules, for the organization or one branch.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Switch parts of Stories on or off',
     for: ['ALL_STAFF', 'MEMBERS'],
     lines: [

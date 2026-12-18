@@ -39,6 +39,7 @@ service cloud.firestore {
         'deposits.adjust': '0j',
         'deposits.approve': '0k',
         'deposits.refund': '0l',
+        'feedback.manage': '16',
         'delivery.manage': '0m',
         'delivery.assign': '0n',
         'delivery.execute': '0o',
@@ -83,6 +84,8 @@ service cloud.firestore {
         'audit.view': '11',
         'reports.view': '12',
         'config.manage': '13',
+        'targets.manage': '17',
+        'reviews.manage': '18',
         'org.manage': '14',
         'records.delete': '15'
       };

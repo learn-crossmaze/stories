@@ -109,6 +109,8 @@ describe('routers', () => {
       'me-cancelReservation': { perUser: 30 },
       'me-requestDelivery': { perUser: 20 },
       'me-cancelDelivery': { perUser: 20 },
+      'me-feedback': { perUser: 120 },
+      'me-feedbackAnswer': { perUser: 20 },
       // The second sign-in step (platform/secondStep.ts): what bounds guessing a code.
       'signin-sendCode': { perUser: 10 },
       'signin-verifyCode': { perUser: 20 },

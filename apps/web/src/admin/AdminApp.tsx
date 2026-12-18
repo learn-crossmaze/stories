@@ -43,6 +43,8 @@ const SpeedPage = lazyPage(() => import('./control/Speed'), 'SpeedPage');
 const LeftoverFilesPage = lazyPage(() => import('./control/LeftoverFiles'), 'LeftoverFilesPage');
 const NotificationsPage = lazyPage(() => import('./control/Notifications'), 'NotificationsPage');
 const EmailPage = lazyPage(() => import('./control/Email'), 'EmailPage');
+const HelpPage = lazyPage(() => import('./help/HelpPage'), 'HelpPage');
+const TrainingPage = lazyPage(() => import('./help/TrainingPage'), 'TrainingPage');
 const BranchesPage = lazyPage(() => import('./organization/Branches'), 'BranchesPage');
 const DashboardPage = lazyPage(() => import('./dashboard/Dashboard'), 'DashboardPage');
 const DepartmentsPage = lazyPage(() => import('./organization/Departments'), 'DepartmentsPage');
@@ -57,6 +59,11 @@ const MyProfilePage = lazyPage(() => import('./people/MyProfile'), 'MyProfilePag
 const MyOnboardingPage = lazyPage(() => import('./people/MyOnboarding'), 'MyOnboardingPage');
 const PayrollPage = lazyPage(() => import('./people/Payroll'), 'PayrollPage');
 const PeopleOverviewPage = lazyPage(() => import('./people/PeopleOverview'), 'PeopleOverviewPage');
+const MembersOverviewPage = lazyPage(() => import('./insights/Overviews'), 'MembersOverviewPage');
+const LendingOverviewPage = lazyPage(() => import('./insights/Overviews'), 'LendingOverviewPage');
+const CatalogueOverviewPage = lazyPage(() => import('./insights/Overviews'), 'CatalogueOverviewPage');
+const BranchReportPage = lazyPage(() => import('./insights/BranchReport'), 'BranchReportPage');
+const TargetsPage = lazyPage(() => import('./insights/Targets'), 'TargetsPage');
 const EmployeeProfilePage = lazyPage(() => import('./people/EmployeeProfile'), 'EmployeeProfilePage');
 const JobSettingsPage = lazyPage(() => import('./people/HrSettings'), 'JobSettingsPage');
 const DocumentTypesSettingsPage = lazyPage(() => import('./people/SettingsPages'), 'DocumentTypesSettingsPage');
@@ -87,6 +94,10 @@ const PromotionsPage = lazyPage(() => import('./website/Promotions'), 'Promotion
 const PromotionEditorPage = lazyPage(() => import('./website/Promotions'), 'PromotionEditorPage');
 const CardsPage = lazyPage(() => import('./website/Cards'), 'CardsPage');
 const SiteSettingsPage = lazyPage(() => import('./website/Settings'), 'SiteSettingsPage');
+const FeedbackPage = lazyPage(() => import('./feedback/FeedbackPage'), 'FeedbackPage');
+const FeedbackResultsPage = lazyPage(() => import('./feedback/FeedbackResults'), 'FeedbackResultsPage');
+const PostersPage = lazyPage(() => import('./feedback/Posters'), 'PostersPage');
+const ReviewsPage = lazyPage(() => import('./reviews/ReviewsPage'), 'ReviewsPage');
 
 /**
  * Guards a page with the rule of the menu item it belongs to, and with its module's switch where the person works
@@ -124,6 +135,12 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminPlans, guard(paths.adminPlans, <PlansPage />)],
         [paths.adminPayments, guard(paths.adminPayments, <PaymentsPage />)],
         [paths.adminDeposits, guard(paths.adminDeposits, <DepositApprovalsPage />)],
+        [paths.adminMembersOverview, guard(paths.adminMembersOverview, <MembersOverviewPage />)],
+        [paths.adminLendingOverview, guard(paths.adminLendingOverview, <LendingOverviewPage />)],
+        [paths.adminCatalogueOverview, guard(paths.adminCatalogueOverview, <CatalogueOverviewPage />)],
+        [paths.adminFeedback, guard(paths.adminFeedback, <FeedbackPage />)],
+        [paths.adminFeedbackForm(':formId'), guard(paths.adminFeedback, <FeedbackResultsPage />)],
+        [paths.adminPosters, guard(paths.adminPosters, <PostersPage />)],
     ] as [string, ReactNode][]),
     ...([
         [paths.adminMyAttendance, inModule(paths.adminMyAttendance, <MyAttendancePage />)],
@@ -131,6 +148,8 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminMyLeave, inModule(paths.adminMyLeave, <MyLeavePage />)],
         [paths.adminMyPayslips, inModule(paths.adminMyPayslips, <MyPayslipsPage />)],
         [paths.adminMyDeliveries, guard(paths.adminMyDeliveries, <MyDeliveriesPage />)],
+        [paths.adminHelp, guard(paths.adminHelp, <HelpPage />)],
+        [paths.adminTraining, guard(paths.adminTraining, <TrainingPage />)],
         [
           paths.adminAppearance,
           <>
@@ -170,6 +189,9 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminModules, guard(paths.adminModules, <ModulesPage />)],
         [paths.adminNotifications, guard(paths.adminNotifications, <NotificationsPage />)],
         [paths.adminEmail, guard(paths.adminEmail, <EmailPage />)],
+        [paths.adminTargets, guard(paths.adminTargets, <TargetsPage />)],
+        [paths.adminBranchReport, guard(paths.adminBranchReport, <BranchReportPage />)],
+        [paths.adminReviews, guard(paths.adminReviews, <ReviewsPage />)],
         [paths.adminVersions, guard(paths.adminVersions, <VersionsPage />)],
         [paths.adminSpeed, guard(paths.adminSpeed, <SpeedPage />)],
         [paths.adminLeftoverFiles, guard(paths.adminLeftoverFiles, <LeftoverFilesPage />)],

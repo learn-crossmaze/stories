@@ -40,6 +40,9 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Employee (`employee`) | `orgs/{orgId}/employees` | 6 | 8 |
 | Employee document (`employeeDocument`) | `orgs/{orgId}/employees/{employeeId}/documents` | 6 | 10 |
 | Letter (`letter`) | `orgs/{orgId}/offerLetters` | 3 | 2 |
+| Feedback form (`feedbackForm`) | `orgs/{orgId}/feedbackForms` | 3 | 3 |
+| Weekly review (`branchReview`) | `orgs/{orgId}/branchReviews` | 2 | 2 |
+| Action point (`reviewAction`) | `orgs/{orgId}/reviewActions` | 2 | 2 |
 
 ## Copy (`copy`)
 
@@ -838,6 +841,84 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `RELEASED` | `SUPERSEDED` | `offers.release`, `letters.issue` | `employee.offer.release`, `employee.letter.issue` | A newer letter of the same kind (and template, for a custom letter) was issued; its document is replaced too. |
 | `RELEASED` | `WITHDRAWN` | `offers.release`, `letters.issue` | `employee.offer.withdraw`, `employee.letter.withdraw` | Withdrawn with a reason: its document leaves the employee's file. |
+
+## Feedback form (`feedbackForm`)
+
+A feedback form with rating, choice and written questions. Its questions can change only while it is a draft; once published they are fixed, so every answer fits them (a copy starts a new draft). Members answer it in the member app at their home branch, and, when it is open to everyone, anyone with the link or QR code on the website. A closing date stops answers without closing it.
+
+- Kept in: `orgs/{orgId}/feedbackForms`, field `status`
+- A new feedback form starts as: `DRAFT`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> DRAFT
+  DRAFT --> PUBLISHED: feedback.publish
+  PUBLISHED --> CLOSED: feedback.close
+  CLOSED --> PUBLISHED: feedback.publish
+```
+
+| Status | Means the feedback form is |
+|---|---|
+| `DRAFT` | a draft |
+| `PUBLISHED` | published |
+| `CLOSED` | closed |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `DRAFT` | `PUBLISHED` | `feedback.manage` | `feedback.publish` | Published for its branches: answers can come in from now on. |
+| `PUBLISHED` | `CLOSED` | `feedback.manage` | `feedback.close` | Closed: it takes no more answers; its results stay. |
+| `CLOSED` | `PUBLISHED` | `feedback.manage` | `feedback.publish` | Opened again, with the same questions. |
+
+## Weekly review (`branchReview`)
+
+One branch's review of one week (Monday to Sunday), one per branch per week. Started with the week's figures as its agenda; the minutes and action points are written while it is open. Closing it keeps the action points as they stood that day.
+
+- Kept in: `orgs/{orgId}/branchReviews`, field `status`
+- A new weekly review starts as: `OPEN`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> OPEN
+  OPEN --> CLOSED: review.close
+  CLOSED --> OPEN: review.reopen
+```
+
+| Status | Means the weekly review is |
+|---|---|
+| `OPEN` | open |
+| `CLOSED` | closed |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `OPEN` | `CLOSED` | `reviews.manage` | `review.close` | The meeting is over: the minutes and the action points as they stand are kept. |
+| `CLOSED` | `OPEN` | `reviews.manage` | `review.reopen` | Opened again to correct the minutes. |
+
+## Action point (`reviewAction`)
+
+Something to do raised in a branch's weekly review, with an owner and a due date. It comes back on every later week's review until it is marked done (overdue once its date has passed).
+
+- Kept in: `orgs/{orgId}/reviewActions`, field `status`
+- A new action point starts as: `OPEN`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> OPEN
+  OPEN --> DONE: review.actionDone
+  DONE --> OPEN: review.actionUndone
+```
+
+| Status | Means the action point is |
+|---|---|
+| `OPEN` | to do |
+| `DONE` | done |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `OPEN` | `DONE` | `reviews.manage` | `review.actionDone` | Marked done, in the review of the week it was done. |
+| `DONE` | `OPEN` | `reviews.manage` | `review.actionUndone` | Marked not done after all: it is carried over again. |
 
 ## Statuses without a machine
 

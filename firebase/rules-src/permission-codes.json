@@ -66,5 +66,8 @@
   "reports.view": "12",
   "config.manage": "13",
   "org.manage": "14",
-  "records.delete": "15"
+  "records.delete": "15",
+  "feedback.manage": "16",
+  "targets.manage": "17",
+  "reviews.manage": "18"
 }

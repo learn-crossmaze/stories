@@ -32,10 +32,22 @@ export const paths = {
   adminTransfers: '/ops/transfers',
   opsDeliveries: '/ops/deliveries',
   adminMembers: '/ops/members',
+  // Overviews and the monthly report (docs/INSIGHTS.md).
+  adminMembersOverview: '/ops/members-overview',
+  adminLendingOverview: '/ops/lending-overview',
+  adminCatalogueOverview: '/ops/catalogue-overview',
+  adminBranchReport: '/admin/branch-report',
+  adminTargets: '/admin/settings/targets',
   adminMember: (id: string) => `/ops/members/${id}`,
   adminPlans: '/ops/plans',
   adminDeposits: '/ops/deposits',
   adminPayments: '/ops/payments',
+  // Feedback forms, their results and the printable QR posters (docs/FEEDBACK.md).
+  adminFeedback: '/ops/feedback',
+  adminFeedbackForm: (id: string) => `/ops/feedback/${id}`,
+  adminPosters: '/ops/posters',
+  // Weekly branch reviews (docs/REVIEWS.md); functions/src/reviews/model.ts links notices here.
+  adminReviews: '/admin/reviews',
   adminAppearance: '/me/appearance',
   adminPeople: '/admin/people',
   adminPeopleOverview: '/admin/people-overview',
@@ -69,6 +81,11 @@ export const paths = {
   adminPayroll: '/admin/payroll',
   adminMyPayslips: '/me/payslips',
   adminMyDeliveries: '/me/deliveries',
+  // Help guides and the Training hub's slide decks (docs/HELP.md).
+  adminHelp: '/admin/help',
+  adminHelpGuide: (key: string) => `/admin/help?guide=${encodeURIComponent(key)}`,
+  adminTraining: '/admin/training',
+  adminTrainingDeck: (key: string) => `/admin/training?deck=${encodeURIComponent(key)}`,
   // The Website view (/website, like crossmaze.in/admin): what storiesforall.in shows.
   web: '/website',
   adminWebsite: '/website',
