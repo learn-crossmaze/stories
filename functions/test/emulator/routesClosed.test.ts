@@ -4,8 +4,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { bucket } from '../../src/catalogue/covers.js';
 import { actionInfo } from '../../src/core/callable.js';
 import { db } from '../../src/core/firebase.js';
+import * as staff from '../../src/organization/staff.js';
 import { API_ROUTES } from '../../src/routes.js';
-import { call, createUser, resetEmulators, type TestUser } from './helpers.js';
+import { call, createUser, resetEmulators, signedInAgain, type TestUser } from './helpers.js';
 import { sampleInputs } from './sampleInput.js';
 
 /**
@@ -17,6 +18,11 @@ import { sampleInputs } from './sampleInput.js';
  * before anything commits, a query only by withholding its answer (what it already wrote or asked of another service
  * stays done, unless it called `actor.assertDecided()` first). Calls to other services are not seen here: the
  * emulators have no gateway or courier set up. Synthetic data only.
+ *
+ * Likewise for the second sign-in step (docs/RBAC.md §4.2): a Super Admin and an all-branches Branch Owner of the same
+ * organization, from a sign-in that hasn't passed it, are refused by every action but the step's own
+ * (SECOND_STEP_REQUIRED), open ones included, with nothing changed. The step's own (core/callable.ts
+ * `Access.beforeSecondStep`) are pinned here too.
  */
 
 const OPEN = [
@@ -32,6 +38,9 @@ const OPEN = [
   'signin-verifyCode',
   'users-ensureProfile',
 ];
+
+/** The only actions that answer someone who must pass the second sign-in step before this sign-in has. */
+const BEFORE_SECOND_STEP = ['signin-sendCode', 'signin-skip', 'signin-status', 'signin-verifyCode'];
 
 const ORG = 'org_probe';
 const A = 'branch_a';
@@ -157,6 +166,17 @@ function changes(before: Map<string, string>, after: Map<string, string>): strin
   return [...paths].filter((p) => before.get(p) !== after.get(p)).sort();
 }
 
+/** `ok` if the call answered, else the reason it refused. */
+async function outcomeOf(fn: (typeof API_ROUTES)[string], who: TestUser, input: Record<string, unknown>): Promise<string> {
+  try {
+    await call(fn, who, input, actionInfo(fn)!.kind === 'command' ? undefined : null);
+    return 'ok';
+  } catch (e) {
+    const err = e as { details?: { reason?: string }; code?: string };
+    return err.details?.reason ?? err.code ?? 'error';
+  }
+}
+
 /** What each action did when the person with no role called it. */
 async function probe(nobody: TestUser) {
   const outcomes: Outcome[] = [];
@@ -164,14 +184,7 @@ async function probe(nobody: TestUser) {
     const info = actionInfo(fn)!;
     if (info.open) continue;
     for (const input of sampleInputs(info.input, IDS, OVERRIDES[action])) {
-      let outcome = 'ok';
-      try {
-        await call(fn, nobody, input, info.kind === 'command' ? undefined : null);
-      } catch (e) {
-        const err = e as { details?: { reason?: string }; code?: string };
-        outcome = err.details?.reason ?? err.code ?? 'error';
-      }
-      outcomes.push({ action, input: JSON.stringify(input), outcome });
+      outcomes.push({ action, input: JSON.stringify(input), outcome: await outcomeOf(fn, nobody, input) });
     }
   }
   return outcomes;
@@ -223,5 +236,47 @@ describe('every action checks who is asking', () => {
     const limited = Object.entries(API_ROUTES).filter(([, fn]) => actionInfo(fn)!.limit && !actionInfo(fn)!.open).map(([action]) => action);
     expect(limited.length).toBeGreaterThan(5);
     expect([...new Set(counts.map((p) => triesCounted(p, nobody.uid)))].sort()).toEqual(limited.sort());
+  });
+});
+
+describe('every action but the step’s own waits for the second sign-in step', () => {
+  let callers: TestUser[];
+  /** What each action did when each of them called it. */
+  let refused: { action: string; who: string; outcome: string }[];
+  let changedMeanwhile: string[];
+
+  beforeAll(async () => {
+    // Both have passed the step for the sign-in the helpers call from; the probe calls from a new one.
+    const sa = await createUser('probe-admin@stories.test', { superAdmin: true });
+    const owner = await createUser('probe-owner@stories.test');
+    await call(staff.setRoles, sa, { orgId: ORG, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+    callers = [sa, owner].map((u) => signedInAgain(u));
+    const before = await everything();
+    refused = [];
+    for (const [action, fn] of Object.entries(API_ROUTES)) {
+      const info = actionInfo(fn)!;
+      if (info.beforeSecondStep) continue;
+      // The step is checked before the handler, so one valid input per action is enough.
+      const input = sampleInputs(info.input, IDS, OVERRIDES[action])[0];
+      for (const who of callers) refused.push({ action, who: who.email, outcome: await outcomeOf(fn, who, input) });
+    }
+    changedMeanwhile = changes(before, await everything());
+  }, 300_000);
+
+  it('the actions that answer before the step are exactly the step’s own, each saying why', () => {
+    const before = Object.entries(API_ROUTES).filter(([, fn]) => actionInfo(fn)?.beforeSecondStep);
+    expect(before.map(([action]) => action).sort()).toEqual(BEFORE_SECOND_STEP);
+    for (const [action, fn] of before) expect(actionInfo(fn)!.beforeSecondStep!.length, action).toBeGreaterThan(20);
+  });
+
+  it('a Super Admin and a Branch Owner whose sign-in hasn’t passed are refused by every other action, open ones too', () => {
+    expect(refused).toHaveLength((Object.keys(API_ROUTES).length - BEFORE_SECOND_STEP.length) * callers.length);
+    expect(refused.filter((o) => o.outcome !== 'SECOND_STEP_REQUIRED').map((o) => `${o.action} as ${o.who}: ${o.outcome}`)).toEqual([]);
+  });
+
+  it('nothing changed while they tried, but the count of their tries at the actions with an hourly limit', () => {
+    const counted = (p: string) => callers.some((u) => triesCounted(p, u.uid));
+    expect(changedMeanwhile.filter((p) => !counted(p))).toEqual([]);
+    expect(changedMeanwhile.length).toBeGreaterThan(0);
   });
 });

@@ -4,7 +4,7 @@ import { type DocumentSnapshot, FieldValue, Timestamp, type Transaction } from '
 import { logger } from 'firebase-functions';
 import { z } from 'zod';
 
-import { recordAudit } from '../core/audit.js';
+import { recordAudit, recordAuditNow } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { syncClaims } from '../core/claims.js';
 import { errors } from '../core/errors.js';
@@ -166,7 +166,9 @@ export const skip = command(
  * (a command's stored result, or its step after the commit, would have to keep it), and the person must hear at once
  * whether it went. Asking again sends a new code, a minute after the last at the earliest (CODE_TOO_SOON), within an
  * hourly limit. The code's document is written first, so a code is never emailed that the step wouldn't accept; if
- * the email then fails, the document is taken back and the person may ask again at once.
+ * the email then fails, the document is taken back and the person may ask again at once. The platform log says
+ * `signin.codeSent` only once the email service has taken the email, and `signin.codeNotSent` (with why) for a code
+ * taken back, so it never shows a code that didn't leave.
  */
 export const sendCode = query(
   'signin-sendCode',
@@ -199,35 +201,32 @@ export const sendCode = query(
         expireAt: Timestamp.fromMillis(now + 86_400_000),
       };
       tx.set(ref, challenge);
-      recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email }, null, {
-        action: 'signin.codeSent',
-        entityType: 'user',
-        entityId: actor.uid,
-        after: { authTime: at, sentTo: challenge.sentTo },
-      });
       return { state: 'sent' as const, to, challenge };
     });
     if (outcome.state !== 'sent') return { state: outcome.state };
     const { to, challenge } = outcome;
+    const audit = { actorUid: actor.uid, actorEmail: actor.email };
+    const sentTo = challenge.sentTo;
 
-    // Taken back only if it is still this code (a later one is left alone).
-    const takeBack = () =>
+    // Taken back only if it is still this code (a later one is left alone); the log says this one didn't go, and why.
+    const takeBack = (why: string) =>
       db
         .runTransaction(async (tx) => {
           const snap = await tx.get(ref);
           if (snap.get('nonce') === nonce) tx.delete(ref);
+          recordAudit(tx, audit, null, { action: 'signin.codeNotSent', entityType: 'user', entityId: actor.uid, after: { authTime: at, sentTo, why } });
         })
         .catch((e: unknown) => logger.warn('signin: could not take back a code that was not sent', { uid: actor.uid, error: e instanceof Error ? e.message : String(e) }));
     let sender;
     try {
       sender = await loadEmailSender();
     } catch (e) {
-      await takeBack();
+      await takeBack('The email settings could not be read.');
       throw e;
     }
     if (!sender) {
       // Switched off since the transaction read it: no code went, and the step is off.
-      await takeBack();
+      await takeBack('Email was switched off.');
       return { state: 'off' as const };
     }
     const name = sender.settings.fromName ?? 'Stories';
@@ -235,13 +234,19 @@ export const sendCode = query(
     try {
       await sender.provider.send({ to, fromAddress: sender.settings.fromAddress, fromName: name, ...email });
     } catch (e) {
-      await takeBack();
       if (e instanceof EmailError) {
+        await takeBack(`The email failed (${e.code}).`);
         logger.warn('signin: the code email failed', { uid: actor.uid, code: e.code, status: e.status });
         throw errors.conflict('EMAIL_ERROR', `The code couldn't be sent. ${e.message}`);
       }
+      await takeBack('The email could not be sent.');
       throw e;
     }
+    // The code has gone and works, so a failure to write its line doesn't take it back or fail the call (which would
+    // tell the person no code came): the gap is in the function log, and the code's use is audited with its check.
+    await recordAuditNow(audit, null, { action: 'signin.codeSent', entityType: 'user', entityId: actor.uid, after: { authTime: at, sentTo } }).catch((e: unknown) =>
+      logger.error('signin: a code was sent but its audit entry could not be written', { uid: actor.uid, authTime: at, error: e instanceof Error ? e.message : String(e) }),
+    );
     // The emulators send nothing (the log-only provider): the code is in the log, so a sign-in can be finished locally.
     if (sender.provider.kind === 'log') logger.info(`signin: code for ${challenge.sentTo} (emulators only): ${code}`);
     return { state: 'sent' as const, ...codeShown(challenge) };

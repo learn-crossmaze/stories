@@ -80,6 +80,13 @@ describe('routers', () => {
     ]);
   });
 
+  it('only the second sign-in step’s own actions answer before the step, and each says why (test/emulator/routesClosed.test.ts)', () => {
+    // Answering before the step switches a security control off: one more action here is a decision someone reads.
+    const before = Object.entries(API_ROUTES).filter(([, fn]) => actionInfo(fn)?.beforeSecondStep);
+    expect(before.map(([action]) => action).sort()).toEqual(['signin-sendCode', 'signin-skip', 'signin-status', 'signin-verifyCode']);
+    for (const [action, fn] of before) expect(actionInfo(fn)!.beforeSecondStep!.length, action).toBeGreaterThan(20);
+  });
+
   it('every member self-service action, and the second sign-in step’s, has an hourly limit per caller, as docs/API.md lists them', () => {
     const limits = Object.fromEntries(Object.entries(API_ROUTES).filter(([, fn]) => actionInfo(fn)?.limit).map(([action, fn]) => [action, actionInfo(fn)!.limit]));
     expect(limits).toEqual({

@@ -171,8 +171,12 @@ export function recordAudit(tx: Transaction, ctx: AuditContext, orgId: string | 
   write(tx, ctx, orgId, entry);
 }
 
-/** Records an audit entry outside a transaction (for reads worth tracing, e.g. opening a private document). */
-export async function recordAuditNow(ctx: AuditContext, orgId: string, entry: AuditEntry) {
+/**
+ * Records an audit entry outside a transaction (for reads worth tracing, e.g. opening a private document, and for
+ * what happens after a commit, e.g. a sign-in code the email service has taken). `orgId: null` writes to the platform
+ * log.
+ */
+export async function recordAuditNow(ctx: AuditContext, orgId: string | null, entry: AuditEntry) {
   const batch = db.batch();
   write(batch, ctx, orgId, entry);
   await batch.commit();

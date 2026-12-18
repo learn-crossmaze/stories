@@ -16,7 +16,10 @@ letter templates, one payroll settings row, one salary row), in the shape the co
   - `isSA()` — platform Super Admin.
   - `signedIn()` also asks for the **second sign-in step** (RBAC.md §4.2): a token whose claims carry `s2: true` is
     signed in for the rules only once its own `auth_time` is in `s2at` (`stepPassed()`). Every helper above builds on
-    `signedIn()`, so until then such a person reads nothing but their own profile.
+    `signedIn()`, so until then such a person reads nothing but their own profile. That holds only while every branch
+    of every helper starts with `signedIn()` or `isSA()`: one that reads `orgClaims()` (or the token) on its own
+    would let a token that hasn't passed through, so a new helper starts each branch that way (as `seesDocuments`,
+    `canAtEither` and `seesAuditDetails` do).
 - **Queries must match rules.** A list query is only allowed if the rules can prove every result is readable, so
   repositories add the same filters (e.g. branch-scoped staff pass `branchIds array-contains-any <their branches>`).
 - A generator guard refuses to emit a blanket `allow read, write: if request.auth != null`.
@@ -59,8 +62,8 @@ No client can write any of these.
 
 Org isolation, Franchise A ↛ Franchise B, branch isolation (audit + staff directory), self-only profiles, no client
 role self-grant, default deny (even for Super Admin from the client); the second sign-in step: a token with `s2`
-reads only its own profile until its sign-in is in `s2at`, then what its roles allow, and a token without `s2` is not
-asked; Phase 1: copies/members/loans/money
+reads only its own profile until its sign-in is in `s2at` (employee documents and their queue included), then what
+its roles allow, and a token without `s2` is not asked; Phase 1: copies/members/loans/money
 scoped to branch and role, franchise members invisible to other orgs and to corporate staff, transfers visible
 to both ends, no client writes. The module switches (`orgs/{o}/config/modules`, docs/MODULE_SWITCHES.md) are read by the
 organization's staff and Super Admins, by no other organization, and written by no client; head office's Website switch

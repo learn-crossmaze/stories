@@ -203,6 +203,25 @@ describe('the second sign-in step (docs/RBAC.md §4.2)', () => {
     await assertSucceeds(getDocs(collection(admin([SIGNED_IN]), 'orgs')));
   });
 
+  // Employee documents have their own helper (seesDocuments); an all-branches owner holds both permissions it accepts.
+  it('keeps employee documents closed to an all-branches owner until the sign-in has passed', async () => {
+    const corpOwner = (s2at) => as('olga', { ...claims({ [CORP]: { r: ['OWN'], b: ['*'] } }), ...step(s2at) });
+    const queue = (db) => getDocs(query(collectionGroup(db, 'documents'), where('orgId', '==', CORP), where('status', '==', 'PENDING')));
+    for (const db of [corpOwner([]), corpOwner([SIGNED_IN - 60])]) {
+      await assertFails(getDoc(doc(db, `orgs/${CORP}/employees/e-cen/documents/doc1`)));
+      await assertFails(getDocs(collection(db, `orgs/${CORP}/employees/e-nth/documents`)));
+      await assertFails(queue(db));
+    }
+    await assertFails(getDoc(doc(admin([]), `orgs/${CORP}/employees/e-cen/documents/doc1`)));
+    await assertFails(queue(admin([])));
+
+    const passed = corpOwner([SIGNED_IN]);
+    await assertSucceeds(getDoc(doc(passed, `orgs/${CORP}/employees/e-cen/documents/doc1`)));
+    await assertSucceeds(getDocs(collection(passed, `orgs/${CORP}/employees/e-nth/documents`)));
+    await assertSucceeds(queue(passed));
+    await assertSucceeds(queue(admin([SIGNED_IN])));
+  });
+
   it('asks nothing of a token without s2, and never opens another person’s profile', async () => {
     await assertSucceeds(getDocs(collection(as('alice', { ...claims({ [CORP]: { r: ['LIB'], b: ['cen'] } }), auth_time: SIGNED_IN }), `orgs/${CORP}/branches`)));
     await assertFails(getDoc(doc(owner([]), 'users/alice')));

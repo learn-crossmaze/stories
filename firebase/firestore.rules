@@ -142,12 +142,13 @@ service cloud.firestore {
     // Employee documents: the employee (uid), or HR (verifiers and employee
     // editors) whose scope covers branch b (null = head office: all branches).
     // Builds the permission map once, because a list query evaluates every
-    // branch of every matching rule within one expression budget.
+    // branch of every matching rule within one expression budget. Every branch
+    // goes through signedIn(), which holds the second sign-in step.
     function seesDocuments(o, b, uid) {
       let p = perms();
       let c = orgClaims(o);
       return (signedIn() && uid != null && uid == request.auth.uid) || isSA()
-        || (c != null
+        || (signedIn() && c != null
           && holdsEither(c, p['documents.verify'], p['employees.edit'])
           && ('*' in c.b || b in c.b));
     }

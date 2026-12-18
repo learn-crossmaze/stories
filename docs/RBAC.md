@@ -146,7 +146,9 @@ of it is stored (`keyedDigest`, core/secrets.ts, with the uid, the sign-in and a
 `signinCodes/{uid}@{authTime}`, which no client reads; the right code deletes it, and a Firestore TTL removes the rest
 a day later. Hourly limits per person (core/limits.ts): 10 codes sent, 20 codes checked, which with the 5 tries per
 code bounds guessing at 20 tries an hour against a million codes. Every code sent, wrong try, accepted code and skip is
-in the platform audit log (`signin.*`).
+in the platform audit log (`signin.*`). A code is logged as sent (`signin.codeSent`) only once the email service has
+taken it; one that couldn't be sent is taken back and logged as `signin.codeNotSent`, with why, so the log never shows
+a code that didn't leave.
 
 **While email is not set up** (Master control → Email: switched on, a sender and a key saved), the step is skipped:
 `signin-skip` records the sign-in as passed, as a code would (audited as `signin.stepSkipped`), and Super Admins see on
@@ -163,13 +165,18 @@ step.
   `signin-verifyCode`, `signin-skip`, declared `beforeSecondStep`) refuses a sign-in that hasn't passed with
   `SECOND_STEP_REQUIRED`, from the profile it reads anyway: `secondStep.needed`, which the claims sync keeps (with the
   list of roles it was worked out for, `secondStep.roles`), and which giving a role that asks for the step sets in the
-  same transaction (`markClaimsStale(tx, uid, roles)`, the Super Admin bootstrap). A profile with no answer for today's
-  list is answered from the token's claims (`sa`, or a role code in `o`), or from the memberships while a role change
-  still waits for its sync. Taking the step's roles away waits for the sync, which only ever asks for less.
+  same transaction (`markClaimsStale(tx, uid, roles)`, the Super Admin bootstrap). The profile's own `platformRoles`
+  count first, whatever `needed` says: they alone make someone a Super Admin to the server, so a Super Admin added to
+  the profile by hand is asked for the step from their next call, not from their next claims sync. A profile with no
+  answer for today's list is answered from the token's claims (`sa`, or a role code in `o`), or from the memberships
+  while a role change still waits for its sync. Taking the step's roles away waits for the sync, which only ever asks
+  for less.
 - **The Firestore rules**: the claims of someone who must pass it carry `s2: true` and `s2at`, the sign-ins that did.
   `signedIn()` holds only when the token's own `auth_time` is in `s2at` (`stepPassed()`), so until then every read is
-  refused but their own profile (`users/{uid}`, which the console watches for `claimsVersion`). Storage needs nothing
-  more: it refuses every client read but public covers.
+  refused but their own profile (`users/{uid}`, which the console watches for `claimsVersion`). Every branch of every
+  rules helper starts with `signedIn()` or `isSA()`, the employee documents' one (`seesDocuments`) included, so none
+  lets such a token through on its organization claims alone ([FIRESTORE_RULES.md](FIRESTORE_RULES.md)). Storage needs
+  nothing more: it refuses every client read but public covers.
 
 **The race, and how it is closed.** The rules can only see the token, and the token is only refreshed by the client:
 

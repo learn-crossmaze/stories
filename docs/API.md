@@ -99,16 +99,19 @@ actions are rejected (`not-found`, "Unknown action.").
   (counts only), `me-overview`, `me-joinOptions`, `me-join` (member self-service scoped to the caller),
   `users-ensureProfile` (their own profile), `platform-bootstrapSuperAdmin` (the configured email, once) and the
   second sign-in step's `signin-status`, `signin-sendCode`, `signin-verifyCode`, `signin-skip` (the caller's own
-  sign-in), plus the router's `ping`.
+  sign-in), plus the router's `ping`. `functions/test/emulator/routesClosed.test.ts` calls every other action as a
+  signed-in person with no role and no membership, with made-up input that passes its validation, and fails if any
+  answers, if any refuses only because its handler checked nothing, or if any document or stored file changed while
+  they tried (it lists the whole database and bucket before and after), bar the count of their own tries at the
+  actions with an hourly limit (see Limits: a refused try counts too), which it checks is there for each of those. It
+  cannot see calls to other services: the emulators have no gateway, courier or WhatsApp account set up.
 - **The second sign-in step** (docs/RBAC.md §4.2): before the handler, the pipeline refuses someone whose roles ask
   for it with `permission-denied`/`SECOND_STEP_REQUIRED` until this sign-in (the ID token's `auth_time`) has passed
   it, decided from the profile it reads anyway. Only the step's own four actions answer before that; they say why in
-  their definition (`{ beforeSecondStep: '…' }`, which nothing else may set). `functions/test/emulator/routesClosed.test.ts` calls every other action as a signed-in person with
-  no role and no membership, with made-up input that passes its validation, and fails if any answers, if any refuses
-  only because its handler checked nothing, or if any document or stored file changed while they tried (it lists the
-  whole database and bucket before and after), bar the count of their own tries at the actions with an hourly limit
-  (see Limits: a refused try counts too), which it checks is there for each of those. It cannot see calls to other
-  services: the emulators have no gateway, courier or WhatsApp account set up.
+  their definition (`{ beforeSecondStep: '…' }`), which nothing else may set: `functions/test/unit/routers.test.ts`
+  and `routesClosed.test.ts` pin the four, and the latter calls every other action, open ones included, as a Super
+  Admin and as an all-branches Branch Owner whose sign-in hasn't passed it, and fails unless each refuses them with
+  `SECOND_STEP_REQUIRED` and nothing changed but the count of their tries.
 - **Audit**: `recordAudit(tx, …)` writes `orgs/{o}/auditLogs` (or `platformAuditLogs`) in the same transaction, so a
   change can never commit without its audit entry. In an organization, `before`/`after` go to
   `orgs/{o}/auditDetails/{same id}` with the permission needed to read them, decided from the action in
@@ -213,7 +216,7 @@ line per failed document (`path`). Useful Cloud Logging filters: `jsonPayload.fn
 | `users-ensureProfile` | signed in | — (query) |
 | `platform-bootstrapSuperAdmin` | configured owner email, verified, once | — |
 | `signin-status` (query) | signed in; about their own sign-in; answers before the second sign-in step | — Returns `needed` (their roles ask for the step), `done` (this sign-in passed, or needn't), `emailReady` (to those who need the step and to Super Admins; else `null`), `code` (`sentTo` masked, `resendAt`, `expiresAt` in ms, `triesLeft`) or `null` (docs/RBAC.md §4.2) |
-| `signin-sendCode` (query) | same; 10 per hour | — Emails a new 6-digit code for this sign-in to the profile's address: `{ state: 'sent', sentTo, resendAt, expiresAt, triesLeft }`, or `{ state: 'done' }` (nothing to do), `{ state: 'off' }` (email not set up). A query on purpose: the code exists only in the call's memory, and the person must hear at once if the email failed (`EMAIL_ERROR`; the code is taken back). `CODE_TOO_SOON` within a minute of the last, `NO_EMAIL_ADDRESS` |
+| `signin-sendCode` (query) | same; 10 per hour | — Emails a new 6-digit code for this sign-in to the profile's address: `{ state: 'sent', sentTo, resendAt, expiresAt, triesLeft }`, or `{ state: 'done' }` (nothing to do), `{ state: 'off' }` (email not set up). A query on purpose: the code exists only in the call's memory, and the person must hear at once if the email failed (`EMAIL_ERROR`; the code is taken back and logged as not sent; `signin.codeSent` is written only once the email service has taken it). `CODE_TOO_SOON` within a minute of the last, `NO_EMAIL_ADDRESS` |
 | `signin-verifyCode` | same; 20 per hour | `code` (6 digits). `{ done: true }` (the sign-in is recorded as passed, the token's `s2at` updated before the answer), or `{ done: false, triesLeft }` for a wrong code (answered, not refused, so the try is stored); `NO_CODE`, `CODE_EXPIRED`, `CODE_TRIES_USED` (after 5) |
 | `signin-skip` | same; 20 per hour | — While email is not set up: records the sign-in as passed (`{ done: true }`); `SECOND_STEP_ON` once it is |
 | `orgs-create` / `orgs-update` | Super Admin | `name, type` / `orgId, name?, status?` |

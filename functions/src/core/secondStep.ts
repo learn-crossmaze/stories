@@ -58,16 +58,17 @@ const keptAnswer = (profile: Pick<UserProfile, 'secondStep'>) => {
 };
 
 /**
- * Whether the person must pass the step, from the documents: the profile's `needed` (the claims sync keeps it, and
- * giving a role that asks for the step sets it in the same transaction, see `neededFields`), else worked out from
- * their memberships (an account from before the step, or the list of roles changed since). Reads through `tx` when
- * given.
+ * Whether the person must pass the step, from the documents: the profile's own platform roles first (a Super Admin
+ * added by hand, whose profile still keeps `needed: false` from their last claims sync, is asked at once), then the
+ * profile's `needed` (the claims sync keeps it, and giving a role that asks for the step sets it in the same
+ * transaction, see `neededFields`), else worked out from their memberships (an account from before the step, or the
+ * list of roles changed since). Reads through `tx` when given.
  */
 export async function stepNeededFor(uid: string, profile: UserProfile | null, tx?: Transaction): Promise<boolean> {
   if (!profile) return false;
+  if (stepNeeded(profile, [])) return true;
   const kept = keptAnswer(profile);
   if (kept !== null) return kept;
-  if (stepNeeded(profile, [])) return true;
   const q = db.collection(`users/${uid}/memberships`).where('status', '==', 'ACTIVE');
   const memberships = (await (tx ? tx.get(q) : q.get())).docs.map((d) => d.data() as Membership);
   return stepNeeded(profile, memberships);
@@ -83,14 +84,15 @@ function claimsAskForStep(token: Record<string, unknown>): boolean {
 /**
  * Refuses the call (SECOND_STEP_REQUIRED) when the caller's roles ask for the step and this sign-in hasn't passed it.
  * The action pipeline runs it for every action but the step's own (core/callable.ts, `beforeSecondStep`), with the
- * profile it has just read, so it costs no read of its own: a profile with no answer for today's list of roles is
- * answered from the token's claims, which the claims sync wrote from the same memberships, unless a role change is
- * still waiting for that sync (`claimsStale`), when the memberships are read.
+ * profile it has just read, so it costs no read of its own. The profile's own platform roles always count, as they
+ * are what makes the caller a Super Admin to the server (core/rbac.ts), whatever `needed` says. A profile with no
+ * answer for today's list of roles is answered from the token's claims, which the claims sync wrote from the same
+ * memberships, unless a role change is still waiting for that sync (`claimsStale`), when the memberships are read.
  */
 export async function requireSecondStep(uid: string, profile: (UserProfile & { claimsStale?: boolean }) | null, token: Record<string, unknown>): Promise<void> {
   if (!profile || stepDone(profile, authTimeOf(token))) return;
-  const kept = keptAnswer(profile);
-  const needed = kept ?? (profile.claimsStale ? await stepNeededFor(uid, profile) : stepNeeded(profile, []) || claimsAskForStep(token));
+  const needed =
+    stepNeeded(profile, []) || (keptAnswer(profile) ?? (profile.claimsStale ? await stepNeededFor(uid, profile) : claimsAskForStep(token)));
   if (needed) throw errors.secondStepRequired();
 }
 

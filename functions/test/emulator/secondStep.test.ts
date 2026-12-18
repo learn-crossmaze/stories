@@ -242,7 +242,14 @@ describe('a code by email', () => {
     logOnlyEmail.failNext(new EmailError(503, '503', 'The email service answered 503.'));
     expect(await failure(sendCode(now))).toBe('EMAIL_ERROR');
     expect((await codeDoc(now).get()).exists).toBe(false);
+    // The log says no code went, and why; never that one was sent.
+    expect(await platformAudits('signin.codeSent', owner)).toHaveLength(0);
+    expect(await platformAudits('signin.codeNotSent', owner)).toEqual([
+      expect.objectContaining({ after: { authTime: now.authTime, sentTo: 'o•••@stories.test', why: 'The email failed (503).' } }),
+    ]);
     expect(await sendCode(now)).toMatchObject({ state: 'sent' });
+    expect(await platformAudits('signin.codeSent', owner)).toEqual([expect.objectContaining({ after: { authTime: now.authTime, sentTo: 'o•••@stories.test' } })]);
+    expect(await platformAudits('signin.codeNotSent', owner)).toHaveLength(1);
   });
 
   it('two at once: one code is sent; the right code checked twice lets the sign-in in once', async () => {

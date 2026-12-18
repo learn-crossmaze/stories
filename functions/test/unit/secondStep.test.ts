@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildClaims } from '../../src/core/claims.js';
 import type { Membership, UserProfile } from '../../src/core/rbac.js';
-import { authTimeOf, KEEP_SIGN_INS, neededFields, passedSignIns, requireSecondStep, STEP_ROLES_KEY, stepDone, stepNeeded } from '../../src/core/secondStep.js';
+import { authTimeOf, KEEP_SIGN_INS, neededFields, passedSignIns, requireSecondStep, STEP_ROLES_KEY, stepDone, stepNeeded, stepNeededFor } from '../../src/core/secondStep.js';
 import { ROLES, SECOND_STEP_ROLES } from '../../src/generated/rbac.js';
 
 // The second sign-in step's rules of thumb (core/secondStep.ts; docs/RBAC.md §4.2). The actions are tested against the
@@ -69,5 +69,14 @@ describe('every action but the step’s own', () => {
     expect(await refusal(requireSecondStep('u', profile(), { ...token, sa: true }))).toBe('SECOND_STEP_REQUIRED');
     expect(await refusal(requireSecondStep('u', profile({ platformRoles: ['SUPER_ADMIN'] }), token))).toBe('SECOND_STEP_REQUIRED');
     expect(await refusal(requireSecondStep('u', profile(), { ...token, o: { org: { r: [ROLES.LIBRARIAN.code], b: ['*'], p: '' } } }))).toBe('let in');
+  });
+
+  it('always counts the profile’s own platform roles, whatever its stored answer says', async () => {
+    // A Super Admin added to the profile by hand keeps `needed: false` from their last claims sync, and a token
+    // without `sa`; the server makes them a Super Admin from the profile alone, so the profile asks for the step too.
+    const addedByHand = profile({ platformRoles: ['SUPER_ADMIN'], secondStep: { needed: false, roles: STEP_ROLES_KEY } });
+    expect(await refusal(requireSecondStep('u', addedByHand, { auth_time: 50, sa: false }))).toBe('SECOND_STEP_REQUIRED');
+    expect(await refusal(requireSecondStep('u', { ...addedByHand, secondStep: { ...addedByHand.secondStep, done: [50] } }, { auth_time: 50 }))).toBe('let in');
+    expect(await stepNeededFor('u', addedByHand)).toBe(true);
   });
 });
