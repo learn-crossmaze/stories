@@ -222,8 +222,8 @@ const textValues = (vars: Record<string, unknown> | undefined) =>
  * Queues a WhatsApp message in the caller's transaction or batch (writes only), so it goes out exactly when the change
  * it reports commits; false when nothing was written: the branch has the event's template switched off, or the
  * organization (or branch) has the event off on WhatsApp under Master control → Notifications (the notification
- * registry, core/notifyRegistry.ts). A staff notice's copy (`staff_alert`) was checked against its own event by
- * `notify` (core/notify.ts).
+ * registry, core/notifyRegistry.ts; queued while this instance hasn't read those, for the sender to decide). A staff
+ * notice's copy (`staff_alert`) was checked against its own event by `notify` (core/notify.ts), and carries it.
  */
 export function queueWhatsApp(writer: Transaction | WriteBatch, m: QueuedMessage): boolean {
   if (!notifyEvent(m.event)?.templateOnly && !channelWanted(m.orgId, m.branchId, m.event, 'whatsapp')) return false;
@@ -235,6 +235,7 @@ export function queueWhatsApp(writer: Transaction | WriteBatch, m: QueuedMessage
     uid: m.uid ?? null,
     vars: textValues(m.vars),
     ref: m.ref ?? null,
+    notice: m.notice ?? null,
     status: whatsAppMachine.start('QUEUED'),
     at: FieldValue.serverTimestamp(),
     expireAt: Timestamp.fromMillis(Date.now() + 90 * 86_400_000),

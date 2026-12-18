@@ -283,7 +283,9 @@ The backend deploy (`npm run publish:all`, docs/DEPLOYMENT.md §2) deploys two n
   §2); it is on as standard, so the switchboard below decides, as before.
 - **Switchboard:** `orgs/{o}/config/whatsapp.branches.{branchId}` lists the events each branch sends. Code that
   queues messages checks it, and the notification list, through one-minute in-memory caches, so organizations
-  without WhatsApp write nothing. Sending checks the notification list again.
+  without WhatsApp write nothing; while a cache isn't filled the message is queued and the sender decides. Sending
+  reads the notification list afresh (a staff notice's copy against its notice's event and branch, which it
+  carries as `notice`); if it can't be read, the message is tried again later.
 - **Queue:** events are queued in the same transaction as the change they report, with `queueWhatsApp(tx, …)`,
   into `orgs/{o}/whatsappOutbox/{id}`:
   - registration (`members.ts`), payment (`subscriptions.ts writeSettlement`), issue and return (`circulation.ts`);

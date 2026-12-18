@@ -6,8 +6,8 @@ import type { Request } from 'firebase-functions/v2/https';
 import { queueEventsNow } from '../core/channels.js';
 import { safeEqual } from '../core/crypto.js';
 import { holdersAt, LINKS, notifyNew } from '../core/notify.js';
-import { notifyEvent } from '../core/notifyRegistry.js';
-import { cachedNotifySettings, primeNotifySettings } from '../core/notifySettings.js';
+import { notifyEvent, type NotifyEvent } from '../core/notifyRegistry.js';
+import { readNotifySettings } from '../core/notifySettings.js';
 import { Outbox } from '../core/outbox.js';
 import { backoffMs, transientStatus } from '../core/retry.js';
 import { AppError, type Reason } from '../core/errors.js';
@@ -71,6 +71,17 @@ async function staffBranch(orgId: string, uid: string | null, event: string): Pr
   return Object.entries(board ?? {}).find(([, events]) => events.includes(event))?.[0] ?? null;
 }
 
+/**
+ * The event and branch whose WhatsApp switch decides whether a queued message goes: its own, or for a staff notice's
+ * copy (`staff_alert`) its notice's (null for a copy queued without one: nothing to check).
+ */
+function switchedBy(known: NotifyEvent, message: FirebaseFirestore.DocumentSnapshot): { event: NotifyEvent; branchId: string | null } | null {
+  if (!known.templateOnly) return { event: known, branchId: (message.get('branchId') as string | null) ?? null };
+  const notice = message.get('notice') as { event?: unknown; branchId?: unknown } | null | undefined;
+  const event = typeof notice?.event === 'string' ? notifyEvent(notice.event) : undefined;
+  return event ? { event, branchId: typeof notice?.branchId === 'string' ? notice.branchId : null } : null;
+}
+
 /** The branch can't send this event at all (WhatsApp not set up, switched off, or the event is off): nothing to keep. */
 const NOT_SENDABLE = new Set<Reason>(['WHATSAPP_NOT_CONFIGURED', 'WHATSAPP_DISABLED', 'NOT_FOUND']);
 
@@ -100,7 +111,8 @@ const failedTry = whatsAppOutbox.failedTry.bind(whatsAppOutbox);
  * Sends one queued message (safe to run more than once: only a QUEUED message
  * that is due is sent, and claiming it counts the try). Messages for a branch
  * without WhatsApp, where the WhatsApp module isn't On (Master control →
- * Modules), or an event it has switched off, are deleted; anything
+ * Modules), or an event it or the organization has switched off (Master
+ * control → Notifications, read afresh), are deleted; anything
  * that can't go out is kept as SKIPPED or FAILED with the reason, for the
  * branch's message log. A try that fails in a way that may pass (Meta couldn't
  * be reached, asked us to slow down or failed on its side, or an error on our
@@ -128,10 +140,11 @@ export async function deliver(orgId: string, outboxId: string, now = Date.now())
       await ref.delete();
       return 'DROPPED';
     }
-    // Switched off on WhatsApp since it was queued (Master control → Notifications): nothing to send or keep. A staff
-    // notice's copy was checked against its own event when it was queued.
-    await primeNotifySettings(orgId);
-    if (!known.templateOnly && !cachedNotifySettings(orgId).channel(known, 'whatsapp', (message.get('branchId') as string | null) ?? null).value) {
+    // Off on WhatsApp (Master control → Notifications): switched off since it was queued, or queued where the settings
+    // weren't read yet. Nothing to send or keep. Read afresh, not from a copy that may be a minute old: one that can't
+    // be read throws, and the message is tried again later rather than lost. A staff notice's copy follows its notice.
+    const about = switchedBy(known, message);
+    if (about && !(await readNotifySettings(orgId)).channel(about.event, 'whatsapp', about.branchId).value) {
       await ref.delete();
       return 'DROPPED';
     }

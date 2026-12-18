@@ -7,7 +7,7 @@ import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { moduleStateAt } from '../core/modules.js';
 import { CHANNELS, emailVariables, notifyEvent, recipientsText, SETTABLE_EVENTS, SETTABLE_KEYS, type ChannelKey } from '../core/notifyRegistry.js';
-import { forgetNotifySettings, NotifySettings, notifySettingsRef, type EventChoice } from '../core/notifySettings.js';
+import { NotifySettings, notifySettingsRef, refreshNotifySettings, type EventChoice } from '../core/notifySettings.js';
 import { allBranchValues } from '../core/overrides.js';
 import { id } from '../core/schemas.js';
 import { isSealed } from '../core/secrets.js';
@@ -138,9 +138,10 @@ export const set = command(
     });
     return { changed };
   },
-  // This instance applies the change at once; the others within a minute (core/notifySettings.ts). Safe to repeat.
+  // This instance reads the settings again, so it applies the change at once; the others within a minute
+  // (core/notifySettings.ts). Never fails; safe to repeat.
   async (_result, ctx) => {
-    if (ctx.orgId) forgetNotifySettings(ctx.orgId);
+    if (ctx.orgId) await refreshNotifySettings(ctx.orgId);
   },
 );
 

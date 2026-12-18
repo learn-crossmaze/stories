@@ -6,10 +6,10 @@ import { z } from 'zod';
 import { brandingOf } from '../core/branding.js';
 import { registerChannel, type QueuedMessage } from '../core/channels.js';
 import { db, REGION } from '../core/firebase.js';
-import { jobGate, moduleStateAt } from '../core/modules.js';
+import { jobGate, readModules, stateAt } from '../core/modules.js';
 import { holdersInOrg, LINKS, notifyNew } from '../core/notify.js';
 import { emailVariables, notifyEvent } from '../core/notifyRegistry.js';
-import { cachedNotifySettings, channelWanted, primeNotifySettings } from '../core/notifySettings.js';
+import { channelWanted, readNotifySettings } from '../core/notifySettings.js';
 import { Outbox } from '../core/outbox.js';
 import { backoffMs } from '../core/retry.js';
 import { readSecret, SEALING_KEY } from '../core/secrets.js';
@@ -80,11 +80,13 @@ const textValues = (vars: Record<string, unknown> | undefined) =>
 /**
  * Queues an email in the caller's transaction or batch (writes only), so it goes out exactly when the change it
  * reports commits; false when nothing was written: the event has no email, or the organization (or branch) hasn't
- * switched it on (core/notifySettings.ts, read at most a minute ago). Whether email is set up and the Email module is
- * On is checked when it is sent: an email that can't go out then is deleted.
+ * switched it on (core/notifySettings.ts, read at most a minute ago). Where this instance hasn't read the settings
+ * (or couldn't), it is queued and the sender decides, so a wanted email is never lost. Whether the event is on,
+ * email is set up and the Email module is On is checked again when it is sent: an email that can't go out then is
+ * deleted.
  */
 export function queueEmail(writer: Transaction | WriteBatch, m: QueuedMessage): boolean {
-  if (!notifyEvent(m.event)?.channels.email || !channelWanted(m.orgId, m.branchId, m.event, 'email')) return false;
+  if (!channelWanted(m.orgId, m.branchId, m.event, 'email')) return false;
   (writer as Transaction).create(m.id ? emailCol(m.orgId).doc(m.id) : emailCol(m.orgId).doc(), {
     branchId: m.branchId,
     event: m.event,
@@ -147,7 +149,9 @@ async function recipient(orgId: string, m: DocumentSnapshot): Promise<{ skip: st
 /**
  * Sends one queued email (safe to run more than once: only a QUEUED email that is due is sent, and claiming it counts
  * the try). One that can no longer go out (email not set up or switched off, the Email module not On where it is
- * about, the event switched off for email since) is deleted; one without an address is kept as SKIPPED. A failure
+ * about, the event off for email) is deleted; one without an address is kept as SKIPPED. The organization's choices
+ * and module switches are read afresh, not from a copy that may be a minute old, and only reads that worked delete an
+ * email: one that fails is an error on our side, tried again. A failure
  * that may pass (the provider couldn't be reached, asked us to slow down or failed on its side, or an error on our
  * side) queues it again, up to MAX_EMAIL_ATTEMPTS tries, for the maintenance job (`reapEmailOutbox`); a refusal that
  * won't change, or a send that got no answer after it went, is FAILED at once (the dead letter). Every outcome is
@@ -164,8 +168,8 @@ export async function deliverEmail(orgId: string, outboxId: string, now = Date.n
   let sent = false;
   try {
     const event = notifyEvent(eventKey);
-    const [sender, moduleState] = await Promise.all([loadEmailSender(), moduleStateAt(orgId, 'email', branchId), primeNotifySettings(orgId)]);
-    const settings = cachedNotifySettings(orgId);
+    const [sender, modules, settings] = await Promise.all([loadEmailSender(), readModules(orgId), readNotifySettings(orgId)]);
+    const moduleState = stateAt(modules, 'email', branchId);
     if (!event?.channels.email || !sender || moduleState !== 'ON' || !settings.channel(event, 'email', branchId).value) {
       await ref.delete();
       return 'DROPPED';

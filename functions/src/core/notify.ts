@@ -6,7 +6,7 @@ import type { Permission } from '../generated/rbac.js';
 import { channelQueue } from './channels.js';
 import { db } from './firebase.js';
 import { eventOfKind, type NoticeKind } from './notifyRegistry.js';
-import { cachedNotifySettings, primeNotifySettings } from './notifySettings.js';
+import { cachedNotifySettings, channelWanted, primeNotifySettings } from './notifySettings.js';
 import { ALL_BRANCHES, coversBranch, holds, type Membership } from './rbac.js';
 
 /**
@@ -53,14 +53,17 @@ interface Part {
   write(writer: Transaction | WriteBatch): boolean;
 }
 
-/** What a notice writes for `uid`, by its event's channels as the organization (and branch) have them. */
+/**
+ * What a notice writes for `uid`, by its event's channels as the organization (and branch) have them. The notice in
+ * the app follows the settings the caller read first; a copy on WhatsApp or by email is queued unless they say it is
+ * off, and its sender checks them again (core/notifySettings.ts `channelWanted`).
+ */
 function partsOf(uid: string, notice: Notice): Part[] {
   const id = noticeId(notice.key, uid, notice.kind);
   const event = eventOfKind(notice.kind);
-  const settings = cachedNotifySettings(notice.orgId);
   const branchId = notice.branchId ?? null;
   const parts: Part[] = [];
-  if (settings.channel(event, 'inApp', branchId).value) {
+  if (cachedNotifySettings(notice.orgId).channel(event, 'inApp', branchId).value) {
     const ref = noticeRef(uid, id);
     parts.push({
       ref,
@@ -80,16 +83,21 @@ function partsOf(uid: string, notice: Notice): Part[] {
     });
   }
   // The same notice on WhatsApp, when the employee's branch sends staff notifications (the sender finds the branch).
-  const whatsapp = notice.whatsapp !== false && settings.channel(event, 'whatsapp', branchId).value ? channelQueue('whatsapp') : undefined;
+  // It goes out as the one staff template, so it carries its notice's event and branch for the sender to check again.
+  const whatsapp = notice.whatsapp !== false && channelWanted(notice.orgId, branchId, event.key, 'whatsapp') ? channelQueue('whatsapp') : undefined;
   if (whatsapp) {
     const copy = `staff_${id}`;
     parts.push({
       ref: whatsapp.ref(notice.orgId, copy),
-      write: (writer) => whatsapp.queue(writer, { id: copy, orgId: notice.orgId, branchId: null, event: 'staff_alert', uid, vars: { title: notice.title, details: notice.body ?? '' }, ref: { kind: notice.kind } }),
+      write: (writer) =>
+        whatsapp.queue(writer, {
+          id: copy, orgId: notice.orgId, branchId: null, event: 'staff_alert', uid, vars: { title: notice.title, details: notice.body ?? '' }, ref: { kind: notice.kind },
+          notice: { event: event.key, branchId },
+        }),
     });
   }
   // And by email, for the events that have one, where the organization (and branch) switched it on.
-  const email = event.channels.email && settings.channel(event, 'email', branchId).value ? channelQueue('email') : undefined;
+  const email = channelWanted(notice.orgId, branchId, event.key, 'email') ? channelQueue('email') : undefined;
   if (email) {
     const copy = `staff_${id}`;
     parts.push({
@@ -106,8 +114,9 @@ function partsOf(uid: string, notice: Notice): Part[] {
  * the person acting), and queues its WhatsApp and email copies, each on the channels its event has on. Its id comes
  * from `notice.key`, so a transaction that runs again overwrites it. The copies are created, never overwritten (a
  * message already sent must not go again), so a batch that may be replayed must leave out what is already written:
- * use `notifyNew` there. In a transaction the settings come from the cache the command pipeline fills
- * (core/notifySettings.ts).
+ * use `notifyNew` there. In a transaction the settings come from the cache (core/notifySettings.ts): the command
+ * pipeline fills it for a command whose input names its organization; any other caller calls `primeNotifySettings`
+ * before its transaction.
  */
 export function notify(writer: Transaction | WriteBatch, uid: string | null | undefined, notice: Notice, actorUid?: string) {
   if (!uid || uid === actorUid) return;

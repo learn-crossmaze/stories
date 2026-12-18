@@ -7,6 +7,7 @@ import { recordAudit } from '../core/audit.js';
 import { type CallContext, command, query, requestIdSchema } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { primeNotifySettings } from '../core/notifySettings.js';
 import { id } from '../core/schemas.js';
 import { inspectSecret, readSecret, sealSecret } from '../core/secrets.js';
 import { paymentRequestMachine } from '../machines/billing.js';
@@ -345,6 +346,10 @@ export interface GatewayPayment {
  * refused (one branch's secret must not settle another branch's payments).
  */
 export async function applyGatewayPayment(orgId: string, gatewayId: string, paid: GatewayPayment, source: 'webhook' | 'check' | 'nightly', branchId?: string) {
+  // The payment's messages (its receipt, a renewal's new term) are queued in the transaction by the organization's
+  // notification settings. This runs outside a command (Razorpay's webhook, a member's or the nightly check), so it
+  // reads them first itself, as the command pipeline would.
+  await primeNotifySettings(orgId);
   const result: { applied: boolean; reason?: string; problem?: string; paymentId?: string; cancelledRequestIds?: string[] } = await db.runTransaction(async (tx) => {
     const ref = requestRef(orgId, gatewayId);
     const req = await tx.get(ref);

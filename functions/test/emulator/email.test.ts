@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
-import { Timestamp } from 'firebase-admin/firestore';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Timestamp, type DocumentReference } from 'firebase-admin/firestore';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import * as online from '../../src/billing/online.js';
 import * as plans from '../../src/billing/plans.js';
 import * as subs from '../../src/billing/subscriptions.js';
 import { command } from '../../src/core/callable.js';
@@ -11,7 +12,7 @@ import { queueEvent, queueEventsNow } from '../../src/core/channels.js';
 import { db } from '../../src/core/firebase.js';
 import { forgetModules } from '../../src/core/modules.js';
 import { noticeId, notifyNew, type Notice } from '../../src/core/notify.js';
-import { clearNotifySettingsCache, primeNotifySettings } from '../../src/core/notifySettings.js';
+import { cachedNotifyOrgs, clearNotifySettingsCache, primeNotifySettings } from '../../src/core/notifySettings.js';
 import { id } from '../../src/core/schemas.js';
 import { isSealed, readSecret } from '../../src/core/secrets.js';
 import * as members from '../../src/members/members.js';
@@ -25,6 +26,7 @@ import * as branches from '../../src/organization/branches.js';
 import * as modules from '../../src/organization/modules.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
+import * as site from '../../src/site/admin.js';
 import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
 
 // Email and the notification registry (docs/EMAIL.md). The emulators never reach ZeptoMail: every email goes to the
@@ -423,5 +425,106 @@ describe('sending email', () => {
     await setUpEmail();
     expect(await deliverEmail(org, summary(owner.uid).id)).toBe('SENT');
     expect(logOnlyEmail.sent[0]).toMatchObject({ to: owner.email, subject: 'Central: summary for 18 Dec 2026' });
+  });
+});
+
+describe('the settings on a server that has not read them yet', () => {
+  const receiptVars = { plan_name: 'Monthly Two', amount: '₹300', paid_on: '18 Dec 2026', payment_method: 'cash at the counter', payment_id: 'pay_2', valid_until: '17 Jan 2027' };
+  /** An email queued as another server would have queued it. */
+  const queuedElsewhere = (id: string) =>
+    db.doc(`orgs/${org}/emailOutbox/${id}`).set({ branchId: central, event: 'payment_receipt', memberId, uid: null, vars: receiptVars, ref: null, status: 'QUEUED', at: Timestamp.now() });
+
+  it('an online payment (Razorpay’s webhook, outside any command) reads them first: no receipt while off, the receipt when on', async () => {
+    await setUpEmail();
+    const planId = (await call<{ planId: string }>(plans.create, sa, {
+      orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 2, audiences: ['ADULTS'],
+    })).planId;
+    /** A member's plan waiting for an online payment through a payment link, and that payment arriving by webhook. */
+    const payOnline = async (who: string, gatewayId: string) => {
+      const s = await call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, owner, { orgId: org, memberId: who, planId });
+      const due = s.amountDue.totalMinor;
+      await db.doc(`orgs/${org}/paymentRequests/${gatewayId}`).set({
+        gateway: 'razorpay', mode: 'test', channel: 'LINK', gatewayId, subscriptionId: s.subscriptionId, memberId: who, branchId: central, amountMinor: due,
+        status: 'OPEN', expiresAt: Timestamp.fromMillis(Date.now() + 86_400_000),
+      });
+      // The webhook's own server, just started: it has read nothing yet.
+      clearNotifySettingsCache();
+      return online.applyGatewayPayment(org, gatewayId, { paymentId: `pay_${gatewayId}`, amountMinor: due, method: 'upi' }, 'webhook', central);
+    };
+    // Off (the standard): nothing is queued, not even an email for the sender to drop.
+    expect(await payOnline(memberId, 'plink_a')).toMatchObject({ applied: true });
+    expect(await outbox()).toHaveLength(0);
+
+    await choose({ payment_receipt: { email: true } });
+    const ravi = (await call<{ memberId: string }>(members.register, owner, {
+      orgId: org, homeBranchId: central, fullName: 'Ravi Kumar', dob: '1988-03-02', phone: '9876500002', email: 'ravi@example.com',
+    })).memberId;
+    expect(await payOnline(ravi, 'plink_b')).toMatchObject({ applied: true });
+    const [receipt] = await outbox();
+    expect(receipt.data()).toMatchObject({ event: 'payment_receipt', memberId: ravi, branchId: central, status: 'QUEUED' });
+    expect(await deliverEmail(org, receipt.id)).toBe('SENT');
+    expect(logOnlyEmail.sent[0]).toMatchObject({ to: 'ravi@example.com', subject: 'Payment received: ₹1,300 for Monthly Two' });
+    expect(logOnlyEmail.sent[0].text).toContain('online, through the payment link');
+    expect(logOnlyEmail.sent[0].text).toContain('pay_plink_b');
+  });
+
+  it('an email queued without them is the sender’s to decide; the sender reads them afresh, and tries again when it can’t', async () => {
+    await setUpEmail();
+    const queue = async (id: string) => {
+      const batch = db.batch();
+      const { email } = queueEvent(batch, { id, orgId: org, branchId: central, event: 'payment_receipt', memberId, vars: receiptVars });
+      await batch.commit();
+      return email;
+    };
+    // Nothing read here: queued, so a wanted email is never lost; the sender finds the receipt off (the standard) and drops it.
+    clearNotifySettingsCache();
+    expect(await queue('cold')).toBe(true);
+    expect(await deliverEmail(org, 'cold')).toBe('DROPPED');
+    expect((await db.doc(`orgs/${org}/emailOutbox/cold`).get()).exists).toBe(false);
+    // Read here a moment ago (off): not queued here. Switched on through another server, which queued one: the
+    // sender's own read finds it on and sends it, though this server's copy still says off.
+    await primeNotifySettings(org);
+    expect(await queue('warm')).toBe(false);
+    await db.doc(`orgs/${org}/config/notifications`).set({ events: { payment_receipt: { email: true } } });
+    await queuedElsewhere('elsewhere');
+    expect(await deliverEmail(org, 'elsewhere')).toBe('SENT');
+
+    // The settings can't be read when it is sent: an error on our side, tried again later, never dropped.
+    await queuedElsewhere('unread');
+    const proto = Object.getPrototypeOf(db.doc(`orgs/${org}`)) as { get: (this: DocumentReference) => Promise<unknown> };
+    const realGet = proto.get;
+    const failing = vi.spyOn(proto, 'get').mockImplementation(function (this: DocumentReference) {
+      return this.path.endsWith('/config/notifications') ? Promise.reject(new Error('14 UNAVAILABLE: try again')) : realGet.call(this);
+    });
+    try {
+      await expect(deliverEmail(org, 'unread')).rejects.toThrow('UNAVAILABLE');
+    } finally {
+      failing.mockRestore();
+    }
+    expect((await db.doc(`orgs/${org}/emailOutbox/unread`).get()).data()).toMatchObject({ status: 'QUEUED', attempts: 1, error: expect.stringContaining('Trying again') });
+    expect(await deliverEmail(org, 'unread', Date.now() + 3_600_000)).toBe('SENT');
+    expect(logOnlyEmail.sent.map((m) => m.to)).toEqual(['asha@example.com', 'asha@example.com']);
+  });
+
+  it('a command whose input names no organization (publishing a post) reads them before it tells the writer', async () => {
+    await choose({ post_published: { inApp: false, whatsapp: false } });
+    const draft = { title: 'Ten books for rainy days', slug: 'ten-books-for-rainy-days', summary: 'Cosy reads.', design: 'BOOKLIST', branch: { orgId: org, branchId: central } };
+    const { id } = await call<{ id: string }>(site.save, emp, { kind: 'post', draft });
+    // A fresh server publishes it: the writer is not told, as the organization chose.
+    clearNotifySettingsCache();
+    expect(await call(site.publish, bm, { kind: 'post', id })).toMatchObject({ result: 'publish' });
+    expect((await db.collection(`users/${emp.uid}/notifications`).get()).size).toBe(0);
+    expect((await db.collection(`orgs/${org}/whatsappOutbox`).where('event', '==', 'staff_alert').get()).size).toBe(0);
+    // Published again with the notice back on (and on a fresh server again): told.
+    await choose({ post_published: { inApp: null, whatsapp: null } });
+    await call(site.unpublish, bm, { kind: 'post', id });
+    clearNotifySettingsCache();
+    await call(site.publish, bm, { kind: 'post', id });
+    expect((await db.collection(`users/${emp.uid}/notifications`).get()).docs.map((d) => d.get('kind'))).toEqual(['site.post.published']);
+  });
+
+  it('keeps the settings of at most 500 organizations on a server, whatever organizations callers name', async () => {
+    await Promise.all(Array.from({ length: 520 }, (_, i) => primeNotifySettings(`someOrg${i}`)));
+    expect(cachedNotifyOrgs()).toBe(500);
   });
 });

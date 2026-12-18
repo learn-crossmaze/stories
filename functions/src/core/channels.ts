@@ -27,6 +27,11 @@ export interface QueuedMessage {
   ref?: Record<string, string | string[] | null>;
   /** Fixed id for messages that may be queued more than once (a job's, or a step's that may run again); the second create fails. */
   id?: string;
+  /**
+   * A staff notice's WhatsApp copy (`staff_alert`, the one staff template): the notice's event and branch, whose
+   * switches the sender checks again when it sends.
+   */
+  notice?: { event: string; branchId: string | null };
 }
 
 export interface Channel {
@@ -34,7 +39,8 @@ export interface Channel {
   ref(orgId: string, id: string): DocumentReference;
   /**
    * Queues a message in the caller's transaction or batch (writes only), so it goes out exactly when the change it
-   * reports commits; false when the event is off on this channel (nothing written).
+   * reports commits; false when the event is off on this channel (nothing written). Where the settings haven't been
+   * read on this instance it is queued, and the sender, which reads them afresh, decides (core/notifySettings.ts).
    */
   queue(writer: Transaction | WriteBatch, m: QueuedMessage): boolean;
 }
@@ -54,8 +60,10 @@ export function channelQueue(key: QueueChannel): Channel | undefined {
 
 /**
  * Queues an event of the registry on every channel it has besides the app (WhatsApp for an event with a template of
- * its own, email), each where the organization (and branch) has it on. For member events and jobs; a staff notice in
- * the app goes through `notify` (core/notify.ts), which queues its copies itself.
+ * its own, email), each where the organization (and branch) has it on (the sender checks again). A caller outside a
+ * command that names its organization calls `primeNotifySettings` first, so nothing is queued that the organization
+ * has off. For member events and jobs; a staff notice in the app goes through `notify` (core/notify.ts), which
+ * queues its copies itself.
  */
 export function queueEvent(writer: Transaction | WriteBatch, m: QueuedMessage): { whatsapp: boolean; email: boolean } {
   const event = notifyEvent(m.event);

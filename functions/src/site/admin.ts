@@ -14,6 +14,7 @@ import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { fieldIssues, plainErrors } from '../core/issues.js';
 import { notify } from '../core/notify.js';
+import { primeNotifySettings } from '../core/notifySettings.js';
 import { type Actor, coversBranch, holds, type Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { bucket, downloadUrl, IMAGE_TYPES } from '../catalogue/covers.js';
@@ -528,6 +529,9 @@ export const save = command(
     if (input.publish) {
       const may = input.kind === 'post' ? canPublishPost(r, draft) : input.kind === 'branch' ? !!orgId && canEditBranch(r, orgId, itemId) : isManager(r);
       if (!may) throw mayNotPublish(input.kind);
+      // The writer may be told (below): this input names no organization, so the command pipeline hasn't read its
+      // notification settings. Read them before any write.
+      if (input.kind === 'post' && doc?.createdBy) await primeNotifySettings(auditOrg(r, b?.orgId ?? null));
     }
 
     const by = personOf(actor);
@@ -594,6 +598,9 @@ export const publish = command('site-publish', itemInput, async ({ actor, input,
   if (input.kind === 'branch' || input.kind === 'post') {
     if (await slugTaken(tx, input.kind, doc.draft.slug as string, itemId)) throw errors.conflict('SLUG_TAKEN', 'Another item already uses this address. Change it, save, then publish.');
   }
+  // The writer may be told (below): this input names no organization, so the command pipeline hasn't read its
+  // notification settings. Read them before any write.
+  if (input.kind === 'post' && doc.createdBy) await primeNotifySettings(auditOrg(r, postBranch(doc.draft)?.orgId));
   const by = personOf(actor);
   const { patch, action: result } = publishInTx(tx, input.kind, itemId, doc, by);
   if (result !== 'none') {

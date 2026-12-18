@@ -72,51 +72,118 @@ export async function readNotifySettings(orgId: string): Promise<NotifySettings>
 
 // ------------------------------------------------------------------ the cached copy, for queueing in a transaction
 
-/** Org → its settings, read at most once a minute per instance. */
+/**
+ * Org → its settings as this instance last read them, with when that read started. Kept to MAX_CACHED organizations,
+ * the oldest reads going first: a command may name any organization before its caller is checked, so the cache must
+ * not grow without end.
+ */
 const cache = new Map<string, { at: number; settings: NotifySettings }>();
 const CACHE_MS = 60_000;
+const MAX_CACHED = 500;
 const STANDARD = new NotifySettings(undefined);
+/** The read under way for an organization, so a burst of uses reads once. */
+const reading = new Map<string, Promise<boolean>>();
 
-async function refresh(orgId: string) {
-  try {
-    cache.set(orgId, { at: Date.now(), settings: await readNotifySettings(orgId) });
-  } catch (e) {
-    // Unknown stays unknown: the standard choices apply until it can be read.
-    logger.warn('notifications: could not read the settings', { orgId, error: e instanceof Error ? e.message : String(e) });
+function remember(orgId: string, at: number, settings: NotifySettings) {
+  // A read that started earlier never replaces a later one: a slow read must not undo what a save's refresh read.
+  const had = cache.get(orgId);
+  if (had && had.at > at) return;
+  // Put last, so the map stays in the order of the reads and the oldest are dropped first.
+  cache.delete(orgId);
+  cache.set(orgId, { at, settings });
+  for (const key of cache.keys()) {
+    if (cache.size <= MAX_CACHED) break;
+    cache.delete(key);
   }
 }
 
+/** Reads an organization's settings into the cache: false (and logged) when they couldn't be read. */
+function read(orgId: string): Promise<boolean> {
+  const at = Date.now();
+  const p = readNotifySettings(orgId).then(
+    (settings) => {
+      remember(orgId, at, settings);
+      return true;
+    },
+    (e: unknown) => {
+      logger.warn('notifications: could not read the settings', { orgId, error: e instanceof Error ? e.message : String(e) });
+      return false;
+    },
+  );
+  reading.set(orgId, p);
+  void p.finally(() => {
+    if (reading.get(orgId) === p) reading.delete(orgId);
+  });
+  return p;
+}
+
+const readOnce = (orgId: string) => reading.get(orgId) ?? read(orgId);
+
+/** The settings read within the last minute; undefined when there are none (and they are read in the background). */
+function fresh(orgId: string): NotifySettings | undefined {
+  const c = cache.get(orgId);
+  if (c && Date.now() - c.at <= CACHE_MS) return c.settings;
+  void readOnce(orgId);
+  return undefined;
+}
+
 /**
- * Makes sure the organization's settings are in the cache (read when older than a minute). Never fails. The command
- * pipeline (core/callable.ts) and `notifyNew` call it before they may notify, alongside their first read, so a
- * notification written in a transaction follows the settings as they were at most a minute ago.
+ * Makes sure the organization's settings are in the cache (read when older than a minute). Never fails. Whatever
+ * notifies inside a transaction calls it first: the command pipeline (core/callable.ts) for a command naming its
+ * organization, `notifyNew` and `queueEventsNow`, and the steps that run outside a command (an online payment,
+ * publishing a post), so a notice follows the settings as they were at most a minute ago.
  */
 export async function primeNotifySettings(orgId: string | null | undefined): Promise<void> {
   if (!orgId) return;
   const c = cache.get(orgId);
   if (c && Date.now() - c.at <= CACHE_MS) return;
-  await refresh(orgId);
+  await readOnce(orgId);
 }
 
 /**
- * The cached settings of an organization (for code that can't wait, such as a write inside a transaction). Not read
- * yet: the standard choices, and it is read in the background.
+ * Reads an organization's settings again now: the step after a save, so the instance that saved applies the change at
+ * once (the others within a minute). Never fails: when they can't be read, the copy here counts as old, so the next
+ * use reads them again.
+ */
+export async function refreshNotifySettings(orgId: string): Promise<void> {
+  if (await read(orgId)) return;
+  const c = cache.get(orgId);
+  if (c) c.at = 0;
+}
+
+/**
+ * The cached settings of an organization, for the in-app channel (core/notify.ts), which is written in the
+ * transaction and has no sender to check again: the caller reads them first (`primeNotifySettings`). Not read (a
+ * missed prime, or a read that failed): the copy read last, else the standard choices, and they are read in the
+ * background.
  */
 export function cachedNotifySettings(orgId: string): NotifySettings {
   const c = cache.get(orgId);
-  if (!c || Date.now() - c.at > CACHE_MS) void refresh(orgId);
+  if (c && Date.now() - c.at <= CACHE_MS) return c.settings;
+  if (!c && !reading.has(orgId)) logger.warn('notifications: the settings were not read before a notice; the standard choices apply', { orgId });
+  void readOnce(orgId);
   return c?.settings ?? STANDARD;
 }
 
-/** Whether an event goes out on a channel at a branch, by the cached settings (false for an event not in the registry). */
-export function channelWanted(orgId: string, branchId: string | null, eventKey: string, channel: ChannelKey): boolean {
+/**
+ * Whether to queue an event on a channel whose sender checks the settings again when it sends (WhatsApp, email), at
+ * a branch (null: the organization's choice). By the settings read within the last minute; without them (this
+ * instance hasn't read them, or the read failed), yes: the sender reads them afresh and drops what is off, so a
+ * wanted message is never lost to a cache that isn't filled. False for an event not in the registry, or without the
+ * channel.
+ */
+export function channelWanted(orgId: string, branchId: string | null, eventKey: string, channel: Exclude<ChannelKey, 'inApp'>): boolean {
   const event = notifyEvent(eventKey);
-  if (!event) return false;
-  return cachedNotifySettings(orgId).channel(event, channel, branchId).value;
+  if (!event?.channels[channel]) return false;
+  const settings = fresh(orgId);
+  return settings ? settings.channel(event, channel, branchId).value : true;
 }
 
-/** Forgets an organization's cached settings (the instance that saves a change applies it at once). */
-export const forgetNotifySettings = (orgId: string) => cache.delete(orgId);
+/** For tests: how many organizations' settings this instance keeps. */
+export const cachedNotifyOrgs = () => cache.size;
 
 /** For tests: forget the cached settings. */
-export const clearNotifySettingsCache = () => cache.clear();
+export const clearNotifySettingsCache = () => {
+  cache.clear();
+  reading.clear();
+};

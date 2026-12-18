@@ -74,26 +74,39 @@ permission at the branch; the people chosen under Connections).
 - **Recent emails:** the latest 50, with the masked address, the status (waiting, sent, not sent, failed), the tries
   and the reason.
 
-Who may change them: `config.manage`; for the organization with all branches (Branch Owner with all branches), for
-one branch at that branch. Each save is one transaction with its audit entry (`config.notifications`, or
-`config.notifications.branch` with the branch; before and after of what changed, kept apart as D22 says). Only what
-changed is sent and written; a save that changes nothing writes nothing.
+Who may change them: `config.manage` with all branches (Branch Owner with all branches), both the organization's
+choices and a branch's own: it is an organization-wide permission, so someone who works at one branch only (a Branch
+Owner of that branch) can't change that branch's either. Each save is one transaction with its audit entry
+(`config.notifications`, or `config.notifications.branch` with the branch; before and after of what changed, kept
+apart as D22 says). Only what changed is sent and written; a save that changes nothing writes nothing.
 
 Where it is kept: `orgs/{o}/config/notifications`: `events.{event}` holds the organization's choices
 (`inApp`, `whatsapp`, `email`: true or false; `subject`, `body`) and `branches.{b}.{event}` a branch's own channel
-choices. The server reads it through a one-minute cache (`core/notifySettings.ts`): a change applies at once on the
-server that saved it and within a minute everywhere else. Each command reads it before its transaction, so a notice
-written inside one follows the settings; the WhatsApp and email senders check them again when they send, so a
-message queued just before a channel was switched off is dropped, not sent.
+choices. The server keeps a copy for a minute (`core/notifySettings.ts`, at most 500 organizations per server): the
+server that saved a change reads it again at once, the others within a minute.
+
+- **Before a transaction:** whatever may notify reads the settings first, so a notice or message written inside it
+  follows them: each command whose input names its organization (the command pipeline does it), `notifyNew` and
+  `queueEventsNow`, and the paths that run outside such a command: an online payment (Razorpay's webhook, a member's
+  or the nightly check, `applyGatewayPayment`) and publishing a blog post.
+- **In the app:** a staff notice follows the settings read then (if they could not be read: the last copy, else the
+  standard choices).
+- **WhatsApp and email:** a message is left out when the settings read then say its channel is off. Where they
+  weren't read (the read failed, or a path that didn't read them) it is queued all the same, so a wanted message is
+  never lost. The senders read the settings **afresh** when they send, never from the copy, and drop a message whose
+  channel is off; a staff notice's WhatsApp copy is checked against its own notice. If the settings can't be read
+  then, the message is tried again later (§3), never dropped.
 
 **How the channels combine with what was there before:**
 
 - **In the app:** a staff notice is written when the event's in-app channel is on for its branch (on as standard).
 - **WhatsApp:** a message is queued when the event's WhatsApp channel is on here **and** the branch has switched the
   template on (Master control → WhatsApp, the switchboard). The standard is on, so the branch's switches decide, as
-  before. A staff notice's WhatsApp copy uses the `staff_alert` template and follows the event's WhatsApp channel.
-- **Email:** an email is queued when the event's email channel is on here; it goes out only if email is set up and
-  on (§1) and the Email module is on.
+  before. A staff notice's WhatsApp copy uses the `staff_alert` template and follows the event's WhatsApp channel
+  (it carries its notice's event and branch, so the sender checks that channel again).
+- **Email:** an email is queued when the event's email channel is on here (or the settings weren't read: then the
+  sender decides); it goes out only if the channel is on when it is sent, email is set up and on (§1) and the Email
+  module is on.
 
 ## 3. Sending reliably
 
@@ -106,7 +119,9 @@ Sending follows the same steps as WhatsApp (`core/outbox.ts`, shared by both out
 
 1. The send claims the email (QUEUED → SENDING), counting the try.
 2. It **drops** (deletes) an email that can no longer go out: email not set up or switched off, the Email module not
-   On where the email is about, or the event switched off for email since it was queued.
+   On where the email is about, or the event off for email (switched off since it was queued, or queued where the
+   settings weren't read). It reads the notification settings and the module switches afresh for this; when they
+   can't be read, that is an error on our side and the email is tried again (step 5).
 3. It finds the address: a member's own email, else their guardian's (a child); a staff member's sign-in email. Without
    one the email is kept as SKIPPED ("No email address").
 4. It renders the email (§4) and calls ZeptoMail (`POST https://{region}/v1.1/email`).
@@ -183,13 +198,18 @@ is queued.
   - a member's message: `queueEvent(tx, { event, orgId, branchId, memberId, vars, ref })` (`core/channels.ts`) in
     the transaction of the change, or `queueEventsNow([...])` from a job, with ids that make it once only.
   A test in `functions/test/unit/email.test.ts` checks that every notice kind has an event, every wording uses only
-  its values, and every email starts off.
+  its values, and every email starts off. Code that notifies or queues in a transaction outside a command whose input
+  names its organization (a webhook, a job, a query that writes, a command that finds its organization in a record)
+  calls `primeNotifySettings(orgId)` before the transaction.
+- **Sending a message reads the settings afresh** (`readNotifySettings`), never through the copy, and lets a failed
+  read throw, so the message goes down the retry path instead of being dropped.
 - **The core stays apart from the messaging module (D27):** `core/channels.ts` holds the queue functions that
   `messaging/whatsapp.ts` and `messaging/email.ts` register when they load; the functions' entry point loads both
   (and the tests load them in `test/setup.ts`). A channel that isn't registered logs an error and queues nothing.
-- **Actions** (admin router, core module, so they work before the Email module is on): `email-settings`,
-  `email-saveSettings` (commands), `email-sendTest` (Super Admins); `notifications-overview`, `notifications-set`,
-  `notifications-emailLog` (`config.manage`). Errors: `EMAIL_NOT_CONFIGURED` (a test before the sender is saved),
+- **Actions** (admin router, core module, so they work before the Email module is on): `email-settings` (query),
+  `email-saveSettings` (command), `email-sendTest` (a query that sends one email), all for Super Admins;
+  `notifications-overview` (query), `notifications-set` (command), `notifications-emailLog` (query), all for
+  `config.manage` with all branches. Errors: `EMAIL_NOT_CONFIGURED` (a test before the sender is saved),
   `EMAIL_ERROR` (ZeptoMail refused the test).
 - **Files:** `core/notifyRegistry.ts`, `core/notifySettings.ts`, `core/channels.ts`, `core/outbox.ts`;
   `messaging/email.ts` (queue, send, maintenance, alert, trigger), `emailProvider.ts`, `emailRender.ts`,
@@ -197,4 +217,6 @@ is queued.
   `data/email.ts`, `strings/email.ts`.
 - **Tests:** `functions/test/emulator/email.test.ts` (settings, the switches, branch choices, replays, audit, sends
   after the commit only, retries and the dead letter, nothing sent while email is off, the receipt and renewal
-  emails), `functions/test/unit/email.test.ts`, `apps/web/src/test/emailPages.test.tsx`.
+  emails, a server that hasn't read the settings: an online payment's receipt, the sender's own read and a read that
+  fails, publishing a post, the copy's size), `functions/test/emulator/whatsapp.test.ts` (a staff notice's copy
+  checked again when sent), `functions/test/unit/email.test.ts`, `apps/web/src/test/emailPages.test.tsx`.

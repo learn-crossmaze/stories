@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as branches from '../../src/organization/branches.js';
 import { db } from '../../src/core/firebase.js';
+import { notifyNew, type Notice } from '../../src/core/notify.js';
 import { isSealed, readSecret } from '../../src/core/secrets.js';
 import * as members from '../../src/members/members.js';
 import * as modules from '../../src/organization/modules.js';
@@ -467,6 +468,33 @@ describe('sending', () => {
     await failed(2);
     expect(await alertFailures(now)).toEqual({ alerts: 0 });
     expect(await notices(bm)).toHaveLength(1);
+  });
+
+  it("checks a staff notice's copy against its notice's switches again when it sends (Master control → Notifications)", async () => {
+    const calls = fakeMeta();
+    await connect();
+    await template('staff_alert', { body: 'Hello {{employee_name}}, you have a new update in Stories: {{title}}. Details: {{details}}.' });
+    clearSwitchboardCache();
+    // The librarian's employee record (made when they were given their role), with a mobile number.
+    const linked = (await db.collection(`orgs/${org}/employees`).where('uid', '==', lib.uid).get()).docs;
+    expect(linked).toHaveLength(1);
+    await linked[0].ref.update({ fullName: 'Lata Iyer', phone: '98765 43210', branchId: central });
+    const notice = (kind: Notice['kind']): Notice => ({ orgId: org, kind, title: 'An update for you', body: 'Open Stories.', key: 'n1', branchId: central });
+    expect(await notifyNew([{ uid: lib.uid, notice: notice('letter.issued') }, { uid: lib.uid, notice: notice('leave.rejected') }])).toBe(2);
+    const copies = (await outbox()).filter((d) => d.get('event') === 'staff_alert');
+    // Each copy carries its notice's event and branch.
+    expect(copies.map((d) => d.get('notice')).sort((a, b) => String(a.event).localeCompare(String(b.event)))).toEqual([
+      { event: 'leave_decided', branchId: central },
+      { event: 'letter_issued', branchId: central },
+    ]);
+    // Letters switched off on WhatsApp at Central after they were queued, through another server (nothing here read it).
+    await db.doc(`orgs/${org}/config/notifications`).set({ branches: { [central]: { letter_issued: { whatsapp: false } } } });
+    const send = (kind: string) => deliver(org, copies.find((d) => d.get('ref.kind') === kind)!.id);
+    expect(await send('letter.issued')).toBe('DROPPED');
+    expect(await send('leave.rejected')).toBe('SENT');
+    const sent = calls.filter((c) => c.path === `/${CONN.phoneNumberId}/messages`);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toMatchObject({ to: '919876543210', template: { name: 'stories_staff_alert' } });
   });
 
   it('drops a message for an event Stories no longer knows instead of failing on it', async () => {
