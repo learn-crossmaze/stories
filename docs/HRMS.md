@@ -343,7 +343,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 | Path | Contents | Who reads it |
 |---|---|---|
 | `orgs/{o}/leaveTypes/{id}` | `name`, `code`, `paid`, `annualQuota`, `accrual` (MONTHLY, YEARLY, MANUAL), `carryForwardMax`, `allowHalfDay`, `unlimited`, `status`. Four defaults live in code (casual 12 a year monthly, sick 12 yearly, earned 15 monthly carrying up to 30, loss of pay unlimited); an org document with the same id overrides one | anyone in the org |
-| `orgs/{o}/config/leave` | `branches.{branchId}.typeIds`: the leave types a branch offers (docs/DECISIONS.md D31); a branch not listed offers every type | anyone in the org |
+| `orgs/{o}/config/leave` | `branches.{branchId}.typeIds`: the leave types a branch offers (docs/DECISIONS.md D31); a branch not listed offers every type. `awayWarnPercent` and `branches.{branchId}.awayWarnPercent`: the share of staff away above which approvals warn (D44) | anyone in the org |
 | `orgs/{o}/leaveBalances/{employeeId}_{year}` | per type: `credited`, `adjusted`, `used`, `pending`, `carriedOut`. Available = credited + adjusted − used − pending − carriedOut | attendance viewers at the branch; the employee |
 | `orgs/{o}/leaveLedger/{id}` | append-only: `kind` (ACCRUAL, CARRY, CARRY_OUT, ADJUST, TAKEN, RETURNED), `typeId`, `year`, `days` (+/−), `period`, `note`, `requestId`, who and when | as above |
 | `orgs/{o}/leaveRequests/{id}` | employee copies, type (name, code, paid), `from`, `to`, `halfDay` (NONE, FIRST, SECOND), `dates` (the working days it covers), `months`, `days`, `year`, `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), decision | as above |
@@ -404,6 +404,15 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 - **Adjust** (`leave-adjust`, `leave.adjust`, reason required, never your own): adds or removes days, for opening
   balances and corrections. It cannot take a balance below zero.
 - **Finalize** (§8) is refused while leave touching the month is waiting for a decision.
+- **Also away then** (DECISIONS D44): the button on each waiting request (Requests tab) opens a window, with
+  Approve and Reject, that lists the others at the same branch on approved or waiting leave on any of its days, with
+  their dates, type and status, marking those in the same department (`leave-alsoAway`, a query; `leave.approve` at the
+  employee's branch). It also counts the busiest of the request's days: how many would be away then, the requester
+  included, out of the branch's working staff (onboarding, active, notice period), and of their department when they
+  have one. Above the **warning share** it warns ("N of M staff would be away on …"); the decision is still the
+  approver's. The share is a setting, 25% as standard, under Settings → Leave types → **Warn when many are away**: the
+  organization's, and a branch's own or "Use organisation setting" (`leave-setAwayWarning`, `hr.config`; stored in
+  `config/leave` `awayWarnPercent` and `branches.{branchId}.awayWarnPercent`, audited `leaveType.awayWarning`).
 
 **Screens**
 
@@ -587,7 +596,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 
 | Path | Contents | Who reads it |
 |---|---|---|
-| `orgs/{o}/offerLetters/{id}` | `number` (`OL/{employee ID}/{year}/{n}`), the terms (`designation`, `department`, `employmentType`, `joiningDate`, `annualCtc` in whole rupees, `probationMonths`, `noticeDays`, `acceptBy`, `reportingTo`, `terms`), `workLocation`, `signatoryName/Title`, `status` (RELEASED, SUPERSEDED, WITHDRAWN), `documentId`, who released or withdrew it, and copies of the employee's name, code, uid and branch | `offers.release` at the employee's branch (head-office staff: all branches); the employee |
+| `orgs/{o}/offerLetters/{id}` | `number` (`OL/{employee ID}/{year}/{n}`), the terms (`designation`, `department`, `employmentType`, `joiningDate`, `annualCtc` in whole rupees, `probationMonths`, `noticeDays`, `acceptBy`, `reportingTo`, `terms`), `workLocation`, `signatoryName/Title`, `status` (RELEASED, SUPERSEDED, WITHDRAWN), `documentId`, who released or withdrew it, and copies of the employee's name, code, uid and branch; offers also `acceptance` (`status` WAITING, ACCEPTED or DECLINED, and once answered `by` EMPLOYEE or CANDIDATE, `uid`, `name`, `at`, `ip`, `userAgent`, `reason` for a decline) and `joiningLink` (the SHA-256 `digest` of the latest link's code, `madeAt`, `madeBy`, `madeByEmail`; never the code) | `offers.release` at the employee's branch (head-office staff: all branches); the employee |
 | the employee's `documents/{id}` | the released PDF, type **Offer letter** (`offer-letter-issued`), status VERIFIED, `offerId` | as any employee document (§7) |
 
 **Who:** `offers.release` is held by HR Admin, Branch Owner and Senior Librarian (at their own branches; a head-office
@@ -617,11 +626,43 @@ a branch manager's own letter comes from HR or another manager at the branch. Th
 - **Withdraw** (`offers-withdraw`, with a reason): the offer becomes WITHDRAWN, its document is removed (kept for the
   record; if HR removed it already, that removal and its reason stand), and the employee is told. A letter's moves
   are declared in `functions/src/machines/hr.ts` ([STATE_MACHINES.md](STATE_MACHINES.md#letter-letter)).
-- Offers go to employees in draft, onboarding or active. The signed copy the employee returns is still uploaded
-  under **Signed offer letter**, which ticks the onboarding item "Offer letter signed".
+- Offers go to employees in draft, onboarding or active. A signed paper copy may still be uploaded under **Signed
+  offer letter**, which ticks the onboarding item "Offer letter signed" (as accepting online does, below).
+
+**Answering online** (DECISIONS D41): a released offer waits for an answer (`acceptance.status` WAITING, from release;
+an offer released before this waits the same way). The person **accepts** ("I accept") or **declines** with a reason,
+on or before the date to accept by, in one of two ways:
+
+- **Signed in** (their employee record is linked to their account): **My profile → Your offer letter** (and Complete
+  my profile while joining, §14) shows the latest released offer, *Read the letter*, **I accept** and **Decline**
+  (`offers-respond`). Only the person it is for may answer, whatever their role; anyone else is told it isn't found.
+- **Without a sign-in yet**, through a **joining link**: on the offer letters list or the employee's Offer letter tab,
+  *Joining link* (`offers-joiningLink`, `offers.release` at the employee's branch, never for your own) makes a link
+  to the website's offer page (`storiesforall.in/offer?o=…&l=…&c=…`) for HR to copy and send. Its code is 32 random
+  bytes; only its SHA-256 digest is kept on the letter, so the link is shown once, and making a new one stops the one
+  before (audited `employee.offer.link`). It is a query, so the code is never kept with a stored result. The page
+  (docs/SITE.md) shows the letter's terms and its PDF and takes the answer (`GET`/`POST /api/offer`, hourly limits
+  of 30 tries per visitor and 600 for everyone together, docs/API.md §Limits). A wrong, old or used-up link, a
+  closed organization, or HR documents switched off at the letter's branch all say only "This offer link is not
+  available". A link works until the letter is answered, replaced or withdrawn, or its date passes.
+
+Either way, in one transaction the server checks the letter is still a released offer, still waiting (else
+`OFFER_ANSWERED`: "already accepted/declined") and not past its date (`OFFER_LAPSED`), then records the answer on the
+letter with who (`EMPLOYEE` and their uid, or `CANDIDATE` through the link), the time, the IP address and the
+browser (user agent) the answer came from; that record and its audit entry (`employee.offer.accept` /
+`employee.offer.decline`, with the IP address and browser) are the acceptance stamp. An acceptance while joining
+(ONBOARDING) also ticks the checklist item "Offer letter signed". Two answers at once give one; the other is told it
+was already answered. After the commit, those who may release offers at the employee's branch are told
+(`offer.accepted` / `offer.declined`, once per answer). The answer shows under the letter's
+status on the offer letters list and the employee's Offer letter tab: *Waiting for an answer*, or *Accepted* /
+*Declined*, by whom, how and when, and why. The moves are declared in `functions/src/machines/hr.ts`
+([STATE_MACHINES.md](STATE_MACHINES.md#offer-acceptance-offeracceptance)): WAITING → ACCEPTED or DECLINED, nothing after. A
+declined offer stays RELEASED until HR withdraws or replaces it; a new letter starts waiting again.
 
 **Known limits:** standard PDF fonts cover English (Latin) text only: other scripts print as "?". The salary break-up
-is not part of the letter. The wording comes from letter templates (§13).
+is not part of the letter. The wording comes from letter templates (§13). The acceptance is kept on the letter and in
+the audit log; the PDF itself is not stamped again. An answer can't be changed online: HR withdraws or replaces the
+letter.
 
 ## 13. Letter templates and other letters
 
@@ -706,6 +747,10 @@ Staff fill in their own HR details and documents instead of HR typing them in.
   into view after 5 minutes, and every 10 minutes while it stays in view, so a document HR rejected or a newly
   mandatory detail shows within about 10 minutes. A read behind the page keeps what is on screen, and on Complete
   my profile what is being typed (the form takes up saved details only when they really changed).
+- **Offer letter:** while joining (draft or onboarding), a released offer waiting for an answer is the first item,
+  **Accept your offer letter** (with the date to answer by), and the page shows the offer to read and answer (§12).
+  It is done once accepted. A declined offer, or one whose date has passed, is not an item: HR settles it. Accepting
+  reads the status again at once, like any save.
 - **Checklist:** while joining, saving a PAN ticks *PAN recorded*, an emergency contact ticks *Emergency contact
   recorded*, and adding the bank account ticks *Bank account recorded*; verifying documents ticks theirs as before.
   HR can untick them.

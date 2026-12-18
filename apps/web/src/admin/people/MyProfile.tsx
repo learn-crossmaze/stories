@@ -19,6 +19,7 @@ import { useMyOnboarding, useMyOnboardingState } from './OnboardingReminder';
 import { Checklist } from './employeePanels';
 import { PayslipButton } from './payrollKit';
 import { EmployeePhoto } from './EmployeePhoto';
+import { MyOfferCard } from './OfferAnswers';
 
 const WORKING = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING'];
 
@@ -87,6 +88,7 @@ export function MyProfilePage() {
           </div>
         </div>
       </header>
+      <MyOfferCard orgId={org.id} />
       {!!onboarding.data?.missing.length && (
         <section className="card ob-profile-card" aria-labelledby="hub-ob">
           <h2 id="hub-ob">{ht.obTitle}</h2>

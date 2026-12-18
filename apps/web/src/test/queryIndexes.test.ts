@@ -145,6 +145,7 @@ async function everyRead() {
   await hr.listHistory(O, 'e1');
   await hr.listDesignations(O);
   await offers.listEmployeeOffers(O, 'e1', B);
+  await offers.myOffers(O, 'u1');
   await org.listAllOrgs();
   await org.listBranches(O);
   await org.listDepartments(O);
@@ -171,9 +172,11 @@ async function everyRead() {
   await members.memberCounts(O, B);
   await members.renewalsDueCount(O, B);
   await members.wardsOf(O, B, 'm1');
+  await members.memberNotes(O, 'm1');
   // Money at a branch.
   await billing.listPlans(O);
   for (const view of ['RECEIVED', 'ATTENTION', 'REFUNDS'] as const) await billing.branchPaymentsPage(O, B, view);
+  await billing.waitingRefunds(O, B);
   await billing.ledger(O, 'm1');
   // Copies and shelves.
   for (const status of ['', 'AVAILABLE'] as const) await inventory.listCopies(O, B, status);

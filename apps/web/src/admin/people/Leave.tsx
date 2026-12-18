@@ -17,6 +17,7 @@ import { Dialog, DialogActions, FormError, TextField, useSubmit } from '../compo
 import { Notice, TabPanel, Tabs } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 import { DecideButtons, DecisionNotices, useHidden, useTicks } from './decisions';
+import { AlsoAwayDialog } from './AlsoAway';
 import { AdjustBalanceDialog, ApplyLeaveDialog, CancelLeaveDialog, RequestTable, useLeaveDecision } from './leaveKit';
 
 type Tab = 'requests' | 'away' | 'balances';
@@ -39,6 +40,7 @@ function RequestsView({ orgId, scope, list, rows, decision }: { orgId: string; s
   // A convenience only: the server decides who may approve what (never your own leave).
   const mayDecide = (r: LeaveRequest) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId);
   const ticks = useTicks(rows.filter(mayDecide));
+  const [checking, setChecking] = useState<LeaveRequest | null>(null);
   if (list.loading) return <SkeletonRows />;
   if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;
   const sending = ticks.chosen.length > 0 && ticks.chosen.every((r) => decision.busy(r.id));
@@ -66,17 +68,38 @@ function RequestsView({ orgId, scope, list, rows, decision }: { orgId: string; s
             problem={(r) => decision.failed[r.id]}
             actions={(r) =>
               mayDecide(r) && (
-                <DecideButtons
-                  busy={decision.busy(r.id)}
-                  onApprove={() => void decision.approve(r)}
-                  onReject={() => decision.reject(r)}
-                  approveLabel={ht.approveLeave(r.employeeName)}
-                  rejectLabel={ht.rejectLeave(r.employeeName)}
-                />
+                <>
+                  <button type="button" className="btn btn-text" onClick={() => setChecking(r)} aria-label={ht.alsoAwayFor(r.employeeName)}>
+                    {ht.alsoAway}
+                  </button>
+                  <DecideButtons
+                    busy={decision.busy(r.id)}
+                    onApprove={() => void decision.approve(r)}
+                    onReject={() => decision.reject(r)}
+                    approveLabel={ht.approveLeave(r.employeeName)}
+                    rejectLabel={ht.rejectLeave(r.employeeName)}
+                  />
+                </>
               )
             }
           />
         </>
+      )}
+      {checking && (
+        <AlsoAwayDialog
+          orgId={orgId}
+          request={checking}
+          busy={decision.busy(checking.id)}
+          onApprove={() => {
+            setChecking(null);
+            void decision.approve(checking);
+          }}
+          onReject={() => {
+            setChecking(null);
+            decision.reject(checking);
+          }}
+          onClose={() => setChecking(null)}
+        />
       )}
       {decision.dialog}
     </>

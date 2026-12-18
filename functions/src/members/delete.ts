@@ -10,13 +10,14 @@ import { branchPatterns, planCounterRollback } from '../core/numbering.js';
 import { deleteConfirm, type DeletePlan, type RecordDeleted, RecordDelete } from '../core/recordDelete.js';
 import { id } from '../core/schemas.js';
 import { loadMember } from './members.js';
+import { notesCol } from './notes.js';
 
 // Delete a member added by mistake (Super Admins; core/recordDelete.ts, docs/LIBRARY.md). Only a member nothing has
 // happened to yet: no payment, deposit or plan that started, no loan, reservation, delivery or exchange, and no child
 // member whose guardian they are; and not while a payment link is being made for them. With them go their private
 // Aadhaar number and its index entry, their phone number's index entry (so the number can be registered again), plans
-// never paid for and their cancelled payment links (once Razorpay has closed them), an empty deposit account, and the
-// messages queued for them. Members keep no stored files, so nothing is left to do after the commit.
+// never paid for and their cancelled payment links (once Razorpay has closed them), an empty deposit account, the
+// notes staff wrote on their record (members/notes.ts), and the messages queued for them. Members keep no stored files, so nothing is left to do after the commit.
 
 /** Most of one kind of linked record a delete reads; reaching it refuses the delete as too large. */
 const MAX_LINKED = 100;
@@ -51,7 +52,7 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
   const o = cols(orgId);
   const byMember = (q: FirebaseFirestore.CollectionReference, limit = 1) => tx.get(q.where('memberId', '==', memberId).limit(limit));
   const phone = snap.get('phone') as string | null;
-  const [branch, payments, requests, subscriptions, adjustments, loans, reservations, deliveries, exchanges, wards, whatsapp, email, deposit, depositLines, aadhaar, phoneEntry] =
+  const [branch, payments, requests, subscriptions, adjustments, loans, reservations, deliveries, exchanges, wards, whatsapp, email, deposit, depositLines, aadhaar, phoneEntry, notes] =
     await Promise.all([
       tx.get(db.doc(`orgs/${orgId}/branches/${branchId}`)),
       byMember(o.payments),
@@ -69,6 +70,7 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
       tx.get(db.collection(`orgs/${orgId}/depositAccounts/${memberId}/transactions`).limit(1)),
       tx.get(db.doc(`orgs/${orgId}/members/${memberId}/private/aadhaar`)),
       phone ? tx.get(db.doc(`orgs/${orgId}/phoneIndex/${phone}`)) : Promise.resolve(null),
+      tx.get(notesCol(orgId, memberId).limit(MAX_LINKED)),
     ]);
   const number = (snap.get('code') as string | undefined) ?? memberId;
   const d = new RecordDelete(number, (snap.get('fullName') as string | undefined) ?? number, branchId);
@@ -127,6 +129,7 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
   d.remove('paymentLocks', locks.filter((l) => !live(l)).map((l) => l.ref));
   d.remove('paymentLinks', requests.docs.filter((r) => r.get('status') === 'CANCELLED').map((r) => r.ref));
   if (deposit.exists && !held) d.remove('deposit', [deposit.ref]);
+  d.removeFound('notes', notes, MAX_LINKED);
   d.removeFound('messages', whatsapp, MAX_LINKED).removeFound('messages', email, MAX_LINKED);
 
   // The member's number comes back only if it was the last one issued at its branch.

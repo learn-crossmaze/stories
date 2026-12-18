@@ -110,6 +110,10 @@ describe('branches', () => {
     const lib = await createUser('lib@stories.test');
     await grant(sa, corp, lib, ['LIBRARIAN'], [b]);
     expect(await failure(call(branches.update, lib, { orgId: corp, branchId: b, name: 'Renamed' }))).toBe('FORBIDDEN');
+    // A branch with staff still working there is not archived (D43): the librarian has left first.
+    expect(await failure(call(branches.archive, sa, { orgId: corp, branchId: b, reason: 'Closed permanently' }))).toBe('BRANCH_HAS_OPEN_WORK');
+    const libEmployee = (await db.collection(`orgs/${corp}/employees`).where('uid', '==', lib.uid).get()).docs[0];
+    await libEmployee.ref.update({ status: 'OFFBOARDED' });
     await call(branches.archive, sa, { orgId: corp, branchId: b, reason: 'Closed permanently' });
     expect(await failure(call(branches.update, sa, { orgId: corp, branchId: b, name: 'Renamed' }))).toBe('BRANCH_ARCHIVED');
   });

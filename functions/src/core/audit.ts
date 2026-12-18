@@ -59,6 +59,8 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'leave.': 'attendance.view',
   // Members and lending: their details, subscriptions, loans and reservations (reading history).
   'member.delete': 'members.view',
+  // Notes on a member's record (members/notes.ts), with what they said: for those who see the member, who wrote them.
+  'member.note.': 'members.view',
   'member.': 'members.view',
   'subscription.': 'members.view',
   'circulation.': 'members.view',

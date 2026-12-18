@@ -4,12 +4,21 @@
  * machine in this folder and a place here, and its writes go through `start` and `assert`. Statuses not declared yet
  * are listed in `UNDECLARED` (shown in the docs), so a reader knows which ones no machine guards.
  */
-import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, subscriptionMachine } from './billing.js';
+import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, refundRequestMachine, subscriptionMachine } from './billing.js';
 import { loanMachine, reservationMachine, transferMachine } from './circulation.js';
 import { copyMachine } from './copies.js';
 import { courierMachine, deliveryMachine } from './delivery.js';
 import { feedbackFormMachine } from './feedback.js';
-import { attendanceMonthMachine, correctionMachine, employeeMachine, hrDocumentMachine, leaveRequestMachine, letterMachine, payrollRunMachine } from './hr.js';
+import {
+  attendanceMonthMachine,
+  correctionMachine,
+  employeeMachine,
+  hrDocumentMachine,
+  leaveRequestMachine,
+  letterMachine,
+  offerAcceptanceMachine,
+  payrollRunMachine,
+} from './hr.js';
 import { memberMachine } from './members.js';
 import { emailMachine, whatsAppMachine } from './messaging.js';
 import { reviewActionMachine, reviewMachine } from './reviews.js';
@@ -24,6 +33,7 @@ export const ALL_MACHINES = [
   paymentRequestMachine,
   refundMachine,
   depositAdjustmentMachine,
+  refundRequestMachine,
   depositAccountMachine,
   deliveryMachine,
   courierMachine,
@@ -36,6 +46,7 @@ export const ALL_MACHINES = [
   employeeMachine,
   hrDocumentMachine,
   letterMachine,
+  offerAcceptanceMachine,
   feedbackFormMachine,
   reviewMachine,
   reviewActionMachine,

@@ -194,6 +194,32 @@ export const depositAdjustmentMachine = new StateMachine<DepositAdjustmentStatus
   ],
 });
 
+export const REFUND_REQUEST_STATUSES = ['REQUESTED', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
+export type RefundRequestStatus = (typeof REFUND_REQUEST_STATUSES)[number];
+
+/** A refund above the limit, waiting for a second person (billing/refundApprovals.ts; docs/DECISIONS.md D40). */
+export const refundRequestMachine = new StateMachine<RefundRequestStatus>({
+  name: 'refundRequest',
+  title: 'refund request',
+  collection: 'orgs/{orgId}/refundRequests',
+  summary:
+    'A refund larger than the limit set on Library rules (the branch’s own, or the organization’s): asked for by someone who may refund, ' +
+    'and made only once someone else who may approve refunds approves it. No money moves before that.',
+  states: { REQUESTED: 'waiting for approval', APPROVED: 'approved: the refund is made', REJECTED: 'not approved', CANCELLED: 'withdrawn by whoever asked' },
+  initial: ['REQUESTED'],
+  transitions: [
+    {
+      from: 'REQUESTED',
+      to: 'APPROVED',
+      note: 'Approved by someone other than who asked: the refund is recorded (a counter refund at once; a Razorpay refund is asked of Razorpay just after).',
+      permission: 'payments.approveRefund',
+      action: 'payment.refundApprove',
+    },
+    { from: 'REQUESTED', to: 'REJECTED', note: 'Not approved, with a reason: nothing is refunded.', permission: 'payments.approveRefund', action: 'payment.refundReject' },
+    { from: 'REQUESTED', to: 'CANCELLED', note: 'Withdrawn by whoever asked, before anyone decided.', permission: 'payments.refund', action: 'payment.refundWithdraw' },
+  ],
+});
+
 export const DEPOSIT_ACCOUNT_STATUSES = ['OPEN', 'SETTLING', 'CLOSED'] as const;
 export type DepositAccountStatus = (typeof DEPOSIT_ACCOUNT_STATUSES)[number];
 

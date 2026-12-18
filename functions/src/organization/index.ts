@@ -22,6 +22,7 @@ export const routes = {
     'branches-create': branches.create,
     'branches-update': branches.update,
     'branches-archive': branches.archive,
+    'branches-openWork': branches.openWork,
     'branches-setNumbering': numbering.setBranchNumbering,
     'departments-create': departments.create,
     'departments-rename': departments.rename,

@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Payment, PaymentView } from '../data/billing';
+import type { Payment, PaymentView, RefundRequest } from '../data/billing';
 import { money } from '../shared/format';
 import { t } from '../strings';
 import { lt } from '../strings/library';
 
 // Payments: a branch's received payments, the refund dialog (checks before it asks, one request id per dialog so a
-// retry can't refund twice) and the refunds list with its "Check status".
+// retry can't refund twice), the refunds list with its "Check status", and refunds above the limit: asked for, then
+// approved, rejected or withdrawn on "Waiting for approval" (docs/DECISIONS.md D40).
 type Sent = { action: string; requestId?: string } & Record<string, unknown>;
 
 const world = vi.hoisted(() => ({
@@ -17,6 +18,8 @@ const world = vi.hoisted(() => ({
   respond: (() => ({})) as (data: never) => unknown,
   payments: { RECEIVED: [], ATTENTION: [], REFUNDS: [] } as Record<string, unknown[]>,
   reads: [] as string[],
+  limit: null as number | null,
+  waiting: [] as unknown[],
 }));
 const calls = world.calls as Sent[];
 
@@ -40,6 +43,8 @@ vi.mock('../data/billing', async (importOriginal) => ({
     return world.payments[view];
   },
   depositAccount: async () => null,
+  refundLimitAt: async () => world.limit,
+  waitingRefunds: async () => world.waiting,
 }));
 
 const { PaymentsPage } = await import('../admin/members/Payments');
@@ -64,6 +69,15 @@ beforeEach(() => {
   world.reads.length = 0;
   world.respond = () => ({});
   world.payments = { RECEIVED: [payment()], ATTENTION: [], REFUNDS: [] };
+  world.limit = null;
+  world.waiting = [];
+});
+
+const waitingOne = (over: Partial<RefundRequest> = {}): RefundRequest => ({
+  id: 'rr1', paymentId: 'p1', branchId: 'b1', memberId: 'm1', memberCode: 'M-0001', memberName: 'Asha Rao', amountMinor: 40000, depositMinor: 0,
+  method: 'OFFLINE_CASH', reference: '', reason: 'Moved away', paymentAmountMinor: 50000, limitMinor: 30000, status: 'REQUESTED',
+  requestedBy: 'someone', requestedByEmail: 'lib@stories.test', requestedAt: new Date('2026-12-17T10:00:00'),
+  ...over,
 });
 
 describe('Payments page', () => {
@@ -136,6 +150,69 @@ describe('Payments page', () => {
     await user.click(screen.getByRole('button', { name: lt.refundCheck }));
     expect(await screen.findByText(lt.refundChecked(lt.refundStatus.SUCCESS ?? 'SUCCESS'))).toBeTruthy();
     expect(calls.find((c) => c.action === 'payments-checkRefund')).toMatchObject({ orgId: 'o1', refundId: 'r1' });
+  });
+
+  it('above the limit, asks for the refund instead of making it', async () => {
+    const user = userEvent.setup();
+    world.limit = 30000;
+    world.respond = (d: Sent) => (d.action === 'payments-requestRefund' ? { refundRequestId: 'rr1' } : {});
+    open();
+    await user.click(await screen.findByRole('button', { name: lt.refundAction }));
+    const dialog = await screen.findByRole('dialog', { name: lt.refundTitle });
+    await user.type(within(dialog).getByLabelText(lt.refundReason, { exact: false }), 'Moved away');
+    expect(await within(dialog).findByText(lt.refundNeedsApproval(money(30000)))).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: lt.refundAskSubmit(money(50000)) }));
+
+    expect(await screen.findByText(lt.refundAsked(money(50000), 'M-0001'))).toBeTruthy();
+    expect(calls.some((c) => c.action === 'payments-refund')).toBe(false);
+    const sent = calls.find((c) => c.action === 'payments-requestRefund')!;
+    expect(sent).toMatchObject({ orgId: 'o1', paymentId: 'p1', amountMinor: 50000, method: 'OFFLINE_CASH', reason: 'Moved away' });
+    expect(sent.requestId).toBeTruthy();
+
+    // Within the limit it is made directly.
+    await user.click(screen.getByRole('button', { name: lt.refundAction }));
+    const again = await screen.findByRole('dialog', { name: lt.refundTitle });
+    const amount = within(again).getByLabelText(lt.refundAmount, { exact: false });
+    await user.clear(amount);
+    await user.type(amount, '300');
+    expect(within(again).queryByText(lt.refundNeedsApproval(money(30000)))).toBeNull();
+    expect(within(again).getByRole('button', { name: lt.refundSubmit(money(30000)) })).toBeTruthy();
+  });
+
+  it('lists refunds waiting for approval: someone else approves or rejects with a reason; whoever asked may withdraw', async () => {
+    const user = userEvent.setup();
+    world.limit = 30000;
+    world.waiting = [waitingOne(), waitingOne({ id: 'rr2', requestedBy: 'me', requestedByEmail: 'me@stories.test', amountMinor: 45000, reason: 'Paid twice' })];
+    world.respond = (d: Sent) => (d.action === 'payments-decideRefund' ? { status: d.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED', refundId: null } : {});
+    open();
+    const tab = await screen.findByRole('tab', { name: new RegExp(lt.paymentsWaiting) });
+    await user.click(tab);
+    expect(await screen.findByText(lt.waitingHint(money(30000)))).toBeTruthy();
+    const [theirs, mine] = screen.getAllByRole('row').slice(1);
+    // Mine: only Withdraw; never Approve.
+    expect(within(mine).queryByRole('button', { name: lt.approveRefund })).toBeNull();
+    expect(within(mine).getByText(lt.askedByYou)).toBeTruthy();
+    expect(within(theirs).queryByRole('button', { name: lt.withdrawRefund })).toBeNull();
+
+    // A rejection needs a reason.
+    await user.click(within(theirs).getByRole('button', { name: lt.rejectRefund }));
+    let dialog = await screen.findByRole('dialog', { name: lt.rejectRefundTitle });
+    await user.click(within(dialog).getByRole('button', { name: lt.rejectRefund }));
+    expect(within(dialog).getByText(t.required)).toBeTruthy();
+    expect(calls.some((c) => c.action === 'payments-decideRefund')).toBe(false);
+    await user.click(within(dialog).getByRole('button', { name: t.cancel }));
+
+    await user.click(within(theirs).getByRole('button', { name: lt.approveRefund }));
+    dialog = await screen.findByRole('dialog', { name: lt.approveRefundTitle });
+    await user.click(within(dialog).getByRole('button', { name: lt.approveRefund }));
+    expect(await screen.findByText(lt.refundApproved(money(40000)))).toBeTruthy();
+    expect(calls.find((c) => c.action === 'payments-decideRefund')).toMatchObject({ orgId: 'o1', refundRequestId: 'rr1', decision: 'APPROVE' });
+
+    await user.click(within(mine).getByRole('button', { name: lt.withdrawRefund }));
+    dialog = await screen.findByRole('dialog', { name: lt.withdrawRefundTitle });
+    await user.click(within(dialog).getByRole('button', { name: lt.withdrawRefund }));
+    expect(await screen.findByText(lt.refundWithdrawn)).toBeTruthy();
+    expect(calls.find((c) => c.action === 'payments-withdrawRefundRequest')).toMatchObject({ orgId: 'o1', refundRequestId: 'rr2' });
   });
 
   it('offers no refund for a payment refunded in full', async () => {

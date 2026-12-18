@@ -3,6 +3,7 @@ import { inModule } from '../core/modules.js';
 import * as del from './delete.js';
 import * as me from './me.js';
 import * as members from './members.js';
+import * as notes from './notes.js';
 
 /** Each action's module (core/modules.ts): members and their memberships are the core. */
 export const routes = {
@@ -12,6 +13,10 @@ export const routes = {
     'members-revealAadhaar': members.revealAadhaar,
     'members-setStatus': members.setStatus,
     'members-indexList': members.indexList,
+    // Notes on a member's record (dated and signed; the author may change one for 15 minutes).
+    'members-addNote': notes.add,
+    'members-editNote': notes.edit,
+    'members-removeNote': notes.remove,
     // Deleting a member added by mistake (Super Admins, core/recordDelete.ts).
     'members-deletePlan': del.deletePlan,
     'members-delete': del.deleteMember,

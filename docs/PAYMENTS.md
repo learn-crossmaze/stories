@@ -121,8 +121,37 @@ who recorded it. Amounts are in rupees as numbers. Named `payments-`, `payments-
 `refunds-<branch>-<date>`.
 
 **Who:** `payments.refund` at the payment's branch: librarians, branch managers, franchise owners and finance. The
-amount is what the person refunding approves, up to what is left on the payment (refunds already made or in
-progress count). Nobody else needs to approve it.
+amount is up to what is left on the payment (refunds already made, in progress or waiting for approval count). Up to
+the branch's **refund limit** nobody else needs to approve it; above it a second person must (below).
+
+**Refunds above the limit need a second person** (DECISIONS D40). Library rules → *Refunds that need a second person* sets the limit in
+rupees: the organization's (none as standard: every refund is made alone) and, per branch, its own or "Use
+organisation setting" (`payments-setRefundLimit`, `config.manage`; stored in paise in `config/refunds`
+`approvalAboveMinor` and `branches.{branchId}.approvalAboveMinor`, audited `config.refundLimit`). Above it:
+
+1. *Refund* says the refund needs approval and its button reads **Ask to refund ₹…**. `payments-refund` itself
+   refuses an amount above the limit (`REFUND_NEEDS_APPROVAL`), so no screen can go round it. The request
+   (`payments-requestRefund`, `payments.refund`) is checked like a refund (amount, deposit part, method, reference)
+   and kept in `refundRequests` as REQUESTED; its amount counts against the payment while it waits. Those who may
+   approve refunds at the branch are told (`refund.requested`; never the person who asked).
+2. **Waiting for approval** (a tab on Payments & refunds, with its count) lists the branch's requests, oldest first.
+   Someone else holding `payments.approveRefund` at the branch (Branch Owner, finance) **approves** or **rejects**
+   it, a rejection with a reason (`payments-decideRefund`). The person who asked can't decide it (they may
+   **withdraw** it instead, `payments-withdrawRefundRequest`), and two people deciding at once get one decision
+   (`ALREADY_DECIDED` for the other).
+3. **No money moves before the approval.** On approval the amount, deposit part and payment are checked again and
+   the refund is made as above, its id `rf_<refundRequestId>`: a counter refund is recorded (SUCCESS); a Razorpay
+   one is reserved (PROCESSING) in the approval's transaction and Razorpay is asked just **after** it commits. The
+   ask is claimed (`gateway.askedAt`) before it is sent, so a retried step checks with Razorpay instead of asking
+   twice; no answer leaves it PROCESSING and the step tries again (the nightly check too); a definite refusal marks it
+   FAILED and the amount is refundable again. An approved Razorpay refund that was never asked within 12 hours is
+   released the same way ("approve it again if it is still due").
+4. Whoever asked is told of the decision (`refund.approved` / `refund.rejected`). Each step is audited
+   (`payment.refundRequest`, `payment.refundApprove`, `payment.refundReject`, `payment.refundWithdraw`).
+
+States: REQUESTED → APPROVED, REJECTED or CANCELLED (withdrawn) ([STATE_MACHINES.md](STATE_MACHINES.md#refund-request-refundrequest)). Closing a
+deposit account (`deposits-refund`) has its own second-person rule (deposit adjustments) and is not under this
+limit.
 
 **How the money goes back:**
 

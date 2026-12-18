@@ -311,3 +311,24 @@ export const letterMachine = new StateMachine<LetterStatus>({
     },
   ],
 });
+
+export const OFFER_ACCEPTANCE_STATUSES = ['WAITING', 'ACCEPTED', 'DECLINED'] as const;
+export type OfferAcceptanceStatus = (typeof OFFER_ACCEPTANCE_STATUSES)[number];
+
+/** The answer to an offer letter, given online (hr/offerAnswers.ts; docs/HRMS.md §12; docs/DECISIONS.md D41). */
+export const offerAcceptanceMachine = new StateMachine<OfferAcceptanceStatus>({
+  name: 'offerAcceptance',
+  title: 'offer acceptance',
+  collection: 'orgs/{orgId}/offerLetters',
+  field: 'acceptance.status',
+  summary:
+    'Whether the person an offer letter is for has accepted it. It waits from the release; the person answers once, signed in (the letter ' +
+    'is theirs) or through the joining link, while the letter is released and on or before the date to accept by. Who answered, when, and ' +
+    'from which address and browser are kept with the answer, and HR is told.',
+  states: { WAITING: 'waiting for an answer', ACCEPTED: 'accepted', DECLINED: 'declined, with a reason' },
+  initial: ['WAITING'],
+  transitions: [
+    { from: 'WAITING', to: 'ACCEPTED', note: 'The person presses I accept: while joining, the checklist item "Offer letter signed" is ticked.', by: ['employee'], action: 'employee.offer.accept' },
+    { from: 'WAITING', to: 'DECLINED', note: 'The person declines, with a reason.', by: ['employee'], action: 'employee.offer.decline' },
+  ],
+});

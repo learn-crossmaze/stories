@@ -264,6 +264,57 @@ export interface RefundResult {
 export const refundPayment = (input: RefundInput, requestId: string) => call<RefundResult>('payments-refund', { ...input, requestId });
 export const checkRefund = (orgId: string, refundId: string) => call<RefundResult>('payments-checkRefund', { orgId, refundId });
 
+/** A refund above the limit, waiting for someone else to approve it (docs/PAYMENTS.md §Refunds; D40). */
+export interface RefundRequest {
+  id: string;
+  paymentId: string;
+  branchId: string;
+  memberId: string;
+  memberCode: string | null;
+  memberName: string | null;
+  amountMinor: number;
+  depositMinor: number;
+  method: RefundInput['method'];
+  reference: string;
+  reason: string;
+  paymentAmountMinor: number;
+  limitMinor: number;
+  status: 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  requestedBy: string;
+  requestedByEmail: string | null;
+  requestedAt: unknown;
+}
+
+/** A branch's refunds waiting for approval, oldest first. */
+export async function waitingRefunds(orgId: string, branchId: string): Promise<RefundRequest[]> {
+  const snap = await getDocs(
+    query(collection(db(), `orgs/${orgId}/refundRequests`), where('branchId', '==', branchId), where('status', '==', 'REQUESTED'), orderBy('requestedAt', 'asc'), limit(100)),
+  );
+  return snap.docs.map((d) => withId<RefundRequest>(d));
+}
+
+/** The largest refund one person makes alone: the organization's (null: no limit) and each branch's own. */
+export async function refundLimits(orgId: string): Promise<{ org: number | null; branches: Record<string, number> }> {
+  const data = (await getDoc(doc(db(), `orgs/${orgId}/config/refunds`))).data() ?? {};
+  const branches = (data.branches ?? {}) as Record<string, { approvalAboveMinor?: unknown } | undefined>;
+  return {
+    org: typeof data.approvalAboveMinor === 'number' ? data.approvalAboveMinor : null,
+    branches: Object.fromEntries(Object.entries(branches).flatMap(([b, v]) => (typeof v?.approvalAboveMinor === 'number' ? [[b, v.approvalAboveMinor]] : []))),
+  };
+}
+/** The limit in force at a branch: its own, else the organization's; null when refunds there need no approval. */
+export const refundLimitAt = async (orgId: string, branchId: string) => {
+  const l = await refundLimits(orgId);
+  return l.branches[branchId] ?? l.org;
+};
+export const setRefundLimit = (orgId: string, branchId: string | null, amountMinor: number | null) => command('payments-setRefundLimit', { orgId, branchId, amountMinor });
+/** Asks for a refund above the limit; a retry with the same requestId asks once. */
+export const requestRefund = ({ orgId, paymentId, ...rest }: RefundInput, requestId: string) =>
+  command<{ refundRequestId: string }>('payments-requestRefund', { orgId, paymentId, ...rest }, requestId);
+export const decideRefund = (orgId: string, refundRequestId: string, decision: 'APPROVE' | 'REJECT', note: string) =>
+  command<{ status: string; refundId: string | null }>('payments-decideRefund', { orgId, refundRequestId, decision, note });
+export const withdrawRefundRequest = (orgId: string, refundRequestId: string) => command('payments-withdrawRefundRequest', { orgId, refundRequestId });
+
 export async function memberPayments(orgId: string, memberId: string, scope: Scope): Promise<Payment[]> {
   const snap = await getDocs(
     query(collection(db(), `orgs/${orgId}/payments`), where('memberId', '==', memberId), ...scoped('branchId', scope), orderBy('at', 'desc'), limit(30)),

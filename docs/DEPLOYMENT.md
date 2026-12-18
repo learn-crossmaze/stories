@@ -170,7 +170,7 @@ every action of the app (512 MiB); the 7 older routers (`admin`, `catalogue`, `i
 `circulation`, `hr`), kept for one release so that open browser tabs and a web build that goes out before or after the backend keep working (remove them from
 `functions/src/index.ts` in a later release; the deploy then asks to delete them, and 16 services remain);
 3 webhooks (`razorpayWebhook`, `whatsappWebhook`, `deliveryWebhook`), the public website's
-data endpoint `sitePublic` (which also takes both apps' browser error reports, `/api/client-error` on both sites, and the feedback page's `/api/feedback`) and its server-rendered pages `sitePages` (blog, branch pages, About, sitemap), the `whatsapp-send`
+data endpoint `sitePublic` (which also takes both apps' browser error reports, `/api/client-error` on both sites, the feedback page's `/api/feedback` and the offer page's `/api/offer`) and its server-rendered pages `sitePages` (blog, branch pages, About, sitemap), the `whatsapp-send`
 and `email-send` triggers and 8 scheduled jobs (`expireSubscriptions` hourly, `expireHolds` and `maintenance` every 15 minutes,
 `expireDocuments`, `accrueLeave`, `paymentsNightly`, `dailySummaries` and `summaryEmails` daily, the last two at 09:45
 India time to write each staff member's daily summary and at 11:00 to email those still unread, docs/INSIGHTS.md). `maintenance` finishes interrupted work: token updates

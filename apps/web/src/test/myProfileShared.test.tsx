@@ -23,6 +23,7 @@ vi.mock('../data/selfOnboarding', async (importOriginal) => ({
 vi.mock('../data/hr', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/hr')>()), myEmployee: (...a: unknown[]) => myEmployee(...a) }));
 vi.mock('../data/attendance', async (o) => ({ ...(await o<typeof import('../data/attendance')>()), employeeMonth: async () => [] }));
 vi.mock('../data/leave', async (o) => ({ ...(await o<typeof import('../data/leave')>()), listLeaveTypes: async () => [], leaveBalance: async () => null, employeeRequests: async () => [] }));
+vi.mock('../data/offers', async (o) => ({ ...(await o<typeof import('../data/offers')>()), myOffers: async () => [] }));
 vi.mock('../data/payroll', async (o) => ({ ...(await o<typeof import('../data/payroll')>()), employeePayslips: async () => [] }));
 vi.mock('../admin/people/MyAttendance', () => ({
   CheckInCard: (props: { me?: unknown; onPunched?: unknown }) => {

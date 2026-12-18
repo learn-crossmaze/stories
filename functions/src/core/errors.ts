@@ -75,6 +75,8 @@ export const REASONS = {
   ORG_INACTIVE: { kind: 'failed-precondition', message: 'This organization is not active.' },
   BRANCH_ARCHIVED: { kind: 'failed-precondition', message: 'This branch is archived and cannot change.' },
   BRANCH_CODE_TAKEN: { kind: 'failed-precondition', message: 'This branch code is already used in the organization.' },
+  /** Archiving a branch while plans, loans, deposits, copies, deliveries, transfers, staff or payment links remain there. */
+  BRANCH_HAS_OPEN_WORK: { kind: 'failed-precondition', message: 'This branch still has open work. Finish or move it before archiving the branch.' },
 
   // ---- Catalogue, copies and shelves.
   BOOK_IN_USE: { kind: 'failed-precondition', message: 'Copies, loans or reservations still refer to this title, so it stays archived.' },
@@ -101,6 +103,8 @@ export const REASONS = {
   MEMBER_INACTIVE: { kind: 'failed-precondition', message: 'This membership is not active.' },
   TOO_MANY_CHILDREN: { kind: 'failed-precondition', message: 'This account has as many children as it can hold. Ask at your branch to add more.' },
   DEPOSIT_HELD: { kind: 'failed-precondition', message: 'Settle and refund the security deposit first.' },
+  /** Changing or removing a note on a member's record after the first 15 minutes (members/notes.ts). */
+  NOTE_LOCKED: { kind: 'failed-precondition', message: 'A note can be changed only in the first 15 minutes after it is written. Add a correction instead.' },
 
   // ---- Plans and subscriptions.
   PLAN_ARCHIVED: { kind: 'failed-precondition', message: 'Archived plans cannot be edited.' },
@@ -129,6 +133,10 @@ export const REASONS = {
   GATEWAY_DISABLED: { kind: 'failed-precondition', message: 'Online payments are switched off for this branch.' },
   GATEWAY_ERROR: { kind: 'failed-precondition', message: "Razorpay couldn't complete this. Please try again." },
   GATEWAY_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Online payments are not set up for this branch.' },
+  /** A refund above the organization's (or branch's) limit needs a second person (billing/refundApprovals.ts). */
+  REFUND_NEEDS_APPROVAL: { kind: 'failed-precondition', message: 'Refunds of this size need a second person. Ask for approval instead.' },
+  /** The refund asked for is more than the payment has left, counting refunds waiting for approval. */
+  REFUND_TOO_LARGE: { kind: 'failed-precondition', message: 'This is more than is left to refund on this payment, counting refunds waiting for approval.' },
 
   // ---- Lending and reservations.
   ALREADY_RESERVED: { kind: 'failed-precondition', message: 'This member already has a reservation for this title.' },
@@ -197,6 +205,10 @@ export const REASONS = {
   LETTER_CHANGED: { kind: 'failed-precondition', message: 'Something this letter depends on changed while it was being prepared. Please try again.' },
   NOT_OFFERABLE: { kind: 'failed-precondition', message: 'Offer letters can only be released to employees who are in draft, onboarding or active.' },
   NOT_RELEASED: { kind: 'failed-precondition', message: 'Only a released letter can be withdrawn.' },
+  /** Accepting or declining an offer after its accept-by date (hr/offerAnswers.ts). */
+  OFFER_LAPSED: { kind: 'failed-precondition', message: 'The date to accept this offer has passed. Ask HR for a new offer letter.' },
+  /** Accepting or declining an offer already answered, withdrawn or replaced. */
+  OFFER_ANSWERED: { kind: 'failed-precondition', message: 'This offer has already been answered.' },
   TEMPLATE_ARCHIVED: { kind: 'failed-precondition', message: 'Archived templates cannot be changed.' },
   TEMPLATE_PUBLISHED: { kind: 'failed-precondition', message: 'The letter type and branch of a published template are fixed. Make a new template instead.' },
   ATTENDANCE_NOT_FINALIZED: { kind: 'failed-precondition', message: 'Finalize attendance for the month first.' },

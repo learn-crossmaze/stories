@@ -158,6 +158,10 @@ export const PERMISSIONS = {
     "LIB",
     "FIN"
   ],
+  "payments.approveRefund": [
+    "OWN",
+    "FIN"
+  ],
   "deposits.view": [
     "OWN",
     "SLIB",
@@ -414,6 +418,7 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "payments.view": "0f",
   "payments.recordOffline": "0g",
   "payments.refund": "0h",
+  "payments.approveRefund": "19",
   "deposits.view": "0i",
   "deposits.adjust": "0j",
   "deposits.approve": "0k",
@@ -514,6 +519,7 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "payments.view": "See payments",
       "payments.recordOffline": "Record cash and UPI payments",
       "payments.refund": "Refund payments",
+      "payments.approveRefund": "Approve refunds above the limit (never your own)",
       "deposits.view": "See deposits",
       "deposits.adjust": "Propose deposit deductions and adjustments",
       "deposits.approve": "Approve deposit adjustments (never your own)",

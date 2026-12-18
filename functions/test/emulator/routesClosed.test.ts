@@ -83,6 +83,10 @@ const IDS: Record<string, string> = {
   roleId: 'role_1',
   formId: 'form_1',
   actionId: 'act_1',
+  // 2026-12-18: a member's note and a refund waiting for a second person (Phase 4).
+  noteId: 'note_1',
+  corrects: 'note_1',
+  refundRequestId: 'rr_1',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -134,6 +138,8 @@ async function seed() {
     org(`attendanceCorrections/${IDS.correctionId}`, { status: 'PENDING', employeeUid: 'someone-else' }),
     org(`leaveRequests/${IDS.leaveId}`, { status: 'PENDING', employeeUid: 'someone-else' }),
     org(`offerLetters/${IDS.offerId}`, { status: 'RELEASED', employeeUid: 'someone-else' }),
+    org(`members/${IDS.memberId}/notes/${IDS.noteId}`, { text: 'Probe note', authorUid: 'someone-else' }),
+    org(`refundRequests/${IDS.refundRequestId}`, { status: 'REQUESTED', paymentId: IDS.paymentId, requestedBy: 'someone-else', amountMinor: 100, depositMinor: 0 }),
     org(`letterTemplates/${IDS.templateId}`),
     org(`documentTypes/${IDS.typeId}`),
     org(`leaveTypes/${IDS.typeId}`),

@@ -50,7 +50,7 @@ export const guide: Guide = {
     {
       title: 'Settings that differ by branch',
       steps: [
-        'Some settings can be kept per branch: the reservation hold and deposit approvals (Library rules), shift timings, leave types and professional tax.',
+        'Some settings can be kept per branch: the reservation hold, deposit approvals and the refund limit (Library rules), shift timings, leave types, when leave approvals warn that many are away, and professional tax.',
         'Open the setting and go to "Branch by branch" (or a shift\'s "At branches"). Each value says where it comes from: the organisation or this branch.',
         'Set the branch\'s own value, or press "Use organisation setting" to follow the organization again.',
       ],
@@ -69,6 +69,23 @@ export const guide: Guide = {
         'Organization → Branches: name, code (fixed once made), state, address, contact, opening hours and weekly offs. The state decides the professional tax its staff pay.',
         'Each branch also sets its numbering (copies, members, shelves) and its online payments.',
         'Organization → Departments lists the departments people are placed in.',
+      ],
+    },
+    {
+      title: 'Archive a branch',
+      steps: [
+        'Organization → Branches: press "Archive" on the branch.',
+        'If the branch still has open work (plans, books on loan, deposits, copies, deliveries, transfers, staff or unpaid payment links), Stories lists each with its count. Each line opens the page where it is dealt with.',
+        'Finish it or move it to another branch, then press "Check again". Only when nothing is left can you give a reason and archive the branch.',
+        'An archived branch stays in history and reports but can no longer be edited or used.',
+      ],
+    },
+    {
+      title: 'Refunds that need a second person',
+      steps: [
+        'Open Master control → Library rules and find "Refunds that need a second person".',
+        'Enter the amount in rupees above which a refund must be approved by someone else, or leave it empty for no limit.',
+        'A branch may keep its own limit, or follow the organisation\'s.',
       ],
     },
   ],

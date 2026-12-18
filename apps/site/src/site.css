@@ -823,3 +823,17 @@ a.more { display: inline-flex; align-items: center; min-height: 44px; padding: 0
 .fb-scale { display: flex; justify-content: space-between; max-width: 320px; margin: 0; font-size: 0.85rem; }
 .fb-form .btn { align-self: flex-start; }
 .fb-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+
+/* The offer page (offer/index.html, src/offer.ts): the letter's terms, then the answer. */
+.offer-card { display: flex; flex-direction: column; gap: 14px; }
+.offer-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.offer-facts dt { color: var(--ink-muted); }
+.offer-facts dd { margin: 0; font-weight: 600; }
+.offer-answer { display: flex; flex-direction: column; gap: 14px; }
+.offer-answer fieldset { border: 0; margin: 0; padding: 0; }
+.offer-answer legend { font: 600 0.95rem/1.3 var(--font-display); margin-bottom: 8px; padding: 0; }
+.offer-answer .btn, .offer-card > .btn { align-self: flex-start; }
+@media (max-width: 520px) {
+  .offer-facts { grid-template-columns: 1fr; }
+  .offer-facts dd { margin-bottom: 6px; }
+}

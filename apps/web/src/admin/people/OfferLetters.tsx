@@ -32,6 +32,7 @@ import { ht } from '../../strings/hr';
 import { Notice } from '../components/kit';
 import { ConfirmWithReason, Dialog, FormError, SelectField, TextArea, TextField, useAction } from '../components/Dialog';
 import { useWorkspace } from '../Workspace';
+import { AcceptanceNote, JoiningLinkDialog, linkable } from './OfferAnswers';
 
 const OFFERABLE = ['DRAFT', 'ONBOARDING', 'ACTIVE'];
 const whole = (v: string) => /^\d+$/.test(v.trim());
@@ -332,8 +333,16 @@ const OfferBadge = makeStatusBadge<string>({ RELEASED: 'ok', SUPERSEDED: 'muted'
 
 function OfferActions({ offer, canWithdraw, onWithdraw }: { offer: OfferLetter; canWithdraw: boolean; onWithdraw: () => void }) {
   const [error, setError] = useState<string | null>(null);
+  const [linking, setLinking] = useState(false);
   return (
     <>
+      {/* Who may withdraw an offer may also send its joining link (offers.release, never for their own). */}
+      {canWithdraw && linkable(offer) && (
+        <button type="button" className="btn btn-text" aria-label={`${ht.joiningLink}: ${offer.number}`} onClick={() => setLinking(true)}>
+          {ht.joiningLink}
+        </button>
+      )}
+      {linking && <JoiningLinkDialog offer={offer} onClose={() => setLinking(false)} />}
       <button
         type="button"
         className="btn btn-text"
@@ -413,6 +422,7 @@ export function EmployeeOffersPanel({ orgId, employee }: { orgId: string; employ
               <span>
                 <strong>{letterName(o)}</strong> <span className="mono small">{o.number}</span> <OfferBadge status={o.status} />
                 <div className="small">{ht.letterSummary(o)}</div>
+                <AcceptanceNote offer={o} />
                 <div className="muted small">
                   {ht.offerReleasedBy(o.releasedByEmail ?? '—', day(o.releasedAt))}
                   {o.withdrawnReason ? ` · ${o.withdrawnReason}` : ''}
@@ -534,6 +544,7 @@ export function OfferLettersPage() {
                   </td>
                   <td>
                     <OfferBadge status={o.status} />
+                    <AcceptanceNote offer={o} />
                   </td>
                   <td className="cell-actions">
                     <OfferActions

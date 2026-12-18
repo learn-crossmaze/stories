@@ -19,16 +19,18 @@ export const SUITES = {
 export const AREAS = {
   core: ['core', 'router', 'routesClosed', 'limits', 'audit', 'secrets', 'sealing', 'reads', 'money', 'rbac', 'apiBackend', 'commandRetry', 'useAsync', 'usePagedQuery', 'sharedLoad', 'perf', 'readCache', 'dispatch', 'lazyEntry', 'queryIndexes'],
   platform: ['m03', 'sealing', 'core', 'secondStep', 'files$', 'leftover'],
-  organization: ['m03', 'roles', 'accessPanel', 'staffData', 'numbering', 'auditPage', 'setupCounts', 'workspace', 'rbac'],
+  // 2026-12-18: branchArchive (open work before a branch is archived).
+  organization: ['m03', 'roles', 'accessPanel', 'staffData', 'numbering', 'auditPage', 'setupCounts', 'workspace', 'rbac', 'branchArchive'],
   catalogue: ['catalogue', 'book', 'isbn', 'covers', 'lookup', 'library', 'searchWords', 'orderSheet', 'phase1'],
   inventory: ['inventory', 'copy', 'shelve', 'receive', 'labels', 'barcode', 'scanInput', 'camera', 'library', 'phase1', 'recordDelete', 'deleteRecord'],
   members: ['member', 'idcard', 'exportLists', 'library', 'phase1', 'recordDelete', 'deleteRecord'],
   billing: ['payment', 'plans', 'sellPlan', 'deposit', 'collectOnline', 'phase1'],
   circulation: ['desk', 'reserv', 'transfer', 'phase1'],
   delivery: ['deliver'],
+  // 2026-12-18: offer (offer letters answered online, offerAnswers).
   hr: [
     'hr', 'attendance', 'leave', 'payroll', 'employee', 'people', 'document', 'letter', 'onboarding', 'aadhaar', 'ifsc', 'myEmployee', 'myProfile', 'checklist',
-    'accessPanel', 'recordDelete', 'deleteRecord',
+    'accessPanel', 'recordDelete', 'deleteRecord', 'offer',
   ],
   messaging: ['whatsapp', 'email', 'notification'],
   // Overviews, the monthly report, branches side by side and the daily summary (docs/INSIGHTS.md).

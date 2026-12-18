@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { auditNeedKey } from '../../src/core/audit.js';
 import { actionsOf, StateMachine } from '../../src/core/stateMachine.js';
-import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, subscriptionMachine } from '../../src/machines/billing.js';
+import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, refundRequestMachine, subscriptionMachine } from '../../src/machines/billing.js';
 import { loanMachine, reservationMachine, transferMachine } from '../../src/machines/circulation.js';
 import { copyMachine } from '../../src/machines/copies.js';
 import { renderMachines } from '../../src/machines/docs.js';
@@ -22,6 +22,7 @@ import {
   leaveRequestMachine,
   letterMachine,
   moveAction,
+  offerAcceptanceMachine,
   payrollRunMachine,
 } from '../../src/machines/hr.js';
 import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
@@ -112,6 +113,8 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     ],
   },
   { machine: depositAdjustmentMachine, initial: ['PENDING'], moves: ['PENDING>APPROVED', 'PENDING>REJECTED'] },
+  // 2026-12-18: a refund above the limit waits for a second person (docs/DECISIONS.md D40).
+  { machine: refundRequestMachine, initial: ['REQUESTED'], moves: ['REQUESTED>APPROVED', 'REQUESTED>REJECTED', 'REQUESTED>CANCELLED'] },
   { machine: depositAccountMachine, initial: ['OPEN'], moves: ['OPEN>SETTLING', 'SETTLING>CLOSED', 'CLOSED>OPEN'] },
   {
     machine: deliveryMachine,
@@ -181,6 +184,8 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     ],
   },
   { machine: letterMachine, initial: ['RELEASED'], moves: ['RELEASED>SUPERSEDED', 'RELEASED>WITHDRAWN'] },
+  // 2026-12-18: an offer's answer, given once (docs/DECISIONS.md D41).
+  { machine: offerAcceptanceMachine, initial: ['WAITING'], moves: ['WAITING>ACCEPTED', 'WAITING>DECLINED'] },
   { machine: feedbackFormMachine, initial: ['DRAFT'], moves: ['DRAFT>PUBLISHED', 'PUBLISHED>CLOSED', 'CLOSED>PUBLISHED'] },
   { machine: reviewMachine, initial: ['OPEN'], moves: ['OPEN>CLOSED', 'CLOSED>OPEN'] },
   { machine: reviewActionMachine, initial: ['OPEN'], moves: ['OPEN>DONE', 'DONE>OPEN'] },

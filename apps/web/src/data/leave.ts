@@ -172,3 +172,29 @@ export async function accrueLeave(orgId: string, month: string) {
 
 /** '2 days', '½ day', '1.25 days'. */
 export const daysLabel = (n: number) => (n === 0.5 ? '½ day' : `${Math.round(n * 100) / 100} day${n === 1 ? '' : 's'}`);
+
+/** Who else at the branch is away on the days of a pending request, and how busy the busiest day would be (leave-alsoAway). */
+export interface AlsoAway {
+  away: { leaveId: string; employeeId: string; employeeName: string; typeName: string; from: string; to: string; status: 'PENDING' | 'APPROVED'; dates: string[]; sameDepartment: boolean }[];
+  branch: { staff: number; busiestDate: string; away: number; share: number };
+  department: { name: string | null; staff: number; busiestDate: string; away: number; share: number } | null;
+  warnPercent: number;
+  warn: boolean;
+}
+
+export const alsoAway = (orgId: string, leaveId: string) => call<AlsoAway>('leave-alsoAway', { orgId, leaveId });
+
+/** The standard warning share when neither the organization nor the branch sets one (AWAY_WARN_PERCENT on the server). */
+export const AWAY_WARN_PERCENT = 25;
+
+/** The share of staff away above which approvals warn: the organization's, and each branch's own. */
+export async function awayWarning(orgId: string): Promise<{ org: number | null; branches: Record<string, number> }> {
+  const data = (await getDoc(doc(db(), `orgs/${orgId}/config/leave`))).data() ?? {};
+  const branches = (data.branches ?? {}) as Record<string, { awayWarnPercent?: unknown } | undefined>;
+  return {
+    org: typeof data.awayWarnPercent === 'number' ? data.awayWarnPercent : null,
+    branches: Object.fromEntries(Object.entries(branches).flatMap(([b, v]) => (typeof v?.awayWarnPercent === 'number' ? [[b, v.awayWarnPercent]] : []))),
+  };
+}
+
+export const setAwayWarning = (orgId: string, branchId: string | null, percent: number | null) => command('leave-setAwayWarning', { orgId, branchId, percent });

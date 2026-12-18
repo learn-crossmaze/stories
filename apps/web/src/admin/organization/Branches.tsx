@@ -8,8 +8,9 @@ import { PhoneLink } from '../../shared/PhoneLink';
 import { branchState, STATE_CODES, STATES, type StateCode } from '../../shared/states';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
-import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, IssueAt, SelectField, TextField, useSubmit } from '../components/Dialog';
+import { Dialog, DialogActions, Form, FormError, IssueAt, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { lt } from '../../strings/library';
+import { BranchArchiveDialog } from './BranchArchive';
 import { BranchNumberingDialog, HeadOfficeNumberingDialog } from './NumberingDialogs';
 import { PaymentGatewayDialog } from '../members/OnlinePayments';
 import { useWorkspace } from '../Workspace';
@@ -228,13 +229,11 @@ export function BranchesPage() {
       {hoNumbering && <HeadOfficeNumberingDialog org={org} onClose={() => setHoNumbering(false)} onSaved={reloadOrgs} />}
       {numbering && <BranchNumberingDialog orgId={org.id} branch={numbering} onClose={() => setNumbering(null)} onSaved={reloadBranches} />}
       {archiving && (
-        <ConfirmWithReason
-          title={t.branchArchiveTitle(archiving.name)}
-          body={t.branchArchiveBody}
-          confirmLabel={t.archive}
+        <BranchArchiveDialog
+          orgId={org.id}
+          branch={archiving}
           onClose={() => setArchiving(null)}
-          onConfirm={async (reason) => {
-            await command('branches-archive', { orgId: org.id, branchId: archiving.id, reason });
+          onArchived={() => {
             reloadBranches();
             setArchiving(null);
           }}

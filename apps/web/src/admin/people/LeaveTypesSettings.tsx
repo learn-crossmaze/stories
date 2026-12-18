@@ -13,6 +13,7 @@ import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextF
 import { Notice } from '../components/kit';
 import { OverrideField, SourceBadge, sourceOf } from '../components/override';
 import { useWorkspace } from '../Workspace';
+import { AwayWarningSection } from './AwayWarningSettings';
 
 const isDays = (v: string) => /^(?:\d+|\d+\.\d+)$/.test(v) && Number(v) <= 365;
 
@@ -160,6 +161,7 @@ export function LeaveTypesSection({ orgId }: { orgId: string }) {
         />
       )}
       {types.data && byBranch.data && <BranchTypes orgId={orgId} types={types.data} byBranch={byBranch.data} onSaved={byBranch.reload} />}
+      <AwayWarningSection orgId={orgId} />
     </section>
   );
 }

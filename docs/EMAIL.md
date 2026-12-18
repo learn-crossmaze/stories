@@ -56,7 +56,7 @@ it, so nothing is listed twice.
 |---|---|---|
 | Members | welcome, plan activated, plan ending soon (renewal reminder), payment link, refund, books issued and returned, reservation ready, deliveries and the others in [WHATSAPP.md](WHATSAPP.md) Part 3 | WhatsApp on (still needs the branch's template switched on) |
 | Members, email | **payment receipt**, **plan renewed**, **plan ending soon** | email off |
-| Staff | leave decided, leave recorded or cancelled, attendance changed, payroll approved or sent back, **payslip ready**, letter issued or withdrawn, document checked, blog post published, action point from a weekly review, website enquiry | in the app on, WhatsApp copy on; email off for leave decided and payslip ready |
+| Staff | leave decided, leave recorded or cancelled, attendance changed, payroll approved or sent back, **payslip ready**, letter issued or withdrawn, offer letter accepted or declined, document checked, refund waiting for approval, refund approved or not approved, blog post published, action point from a weekly review, website enquiry | in the app on, WhatsApp copy on; email off for leave decided and payslip ready |
 | Staff, email | **daily summary** still unread at 11 am (§6) | email off |
 | Staff, not sent yet | staff invite | email off |
 | Alerts for managers | payments need a look, WhatsApp messages failing, emails failing | in the app, always (can't be switched off); WhatsApp copy on for payments |

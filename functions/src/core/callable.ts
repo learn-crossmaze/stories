@@ -40,7 +40,24 @@ export interface CallContext<I, P = unknown> {
   requestId?: string;
   /** What the command's `prepare` step returned (network checks done before the transaction). */
   prepared?: P;
+  /** Where the call came from, for the few actions that keep it as evidence (an offer accepted online). */
+  client?: ClientInfo;
 }
+
+/** The caller's address and browser as the request carried them (null when it carried none, as in tests). */
+export interface ClientInfo {
+  ip: string | null;
+  userAgent: string | null;
+}
+
+/** Behind Google's front end the left-most X-Forwarded-For entry is the caller; trimmed to what is worth keeping. */
+export function clientOf(raw: { headers?: Record<string, string | string[] | undefined>; ip?: string } | undefined): ClientInfo {
+  const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const ip = (first(raw?.headers?.['x-forwarded-for']) ?? raw?.ip ?? '').split(',')[0].trim();
+  const userAgent = (first(raw?.headers?.['user-agent']) ?? '').trim();
+  return { ip: ip ? ip.slice(0, 64) : null, userAgent: userAgent ? userAgent.slice(0, 300) : null };
+}
+const clientOfCall = (req: CallableRequest) => clientOf(req.rawRequest as Parameters<typeof clientOf>[0]);
 
 /** What a command's handler gets: a command always has its requestId. */
 export type CommandContext<I, P = unknown> = CallContext<I, P> & { requestId: string };
@@ -306,7 +323,7 @@ export function query<S extends z.ZodType, R>(
       const loading = loadActor(req, orgId, access);
       const [actor, full] = await Promise.all([loading, takeTry(name, access.limit, req.auth.uid, orgId, loading)]);
       if (full) throw errors.rateLimited();
-      const result = await handler({ actor, input });
+      const result = await handler({ actor, input, client: clientOfCall(req) });
       requireDecision(actor, access.open);
       return result;
     } catch (e) {
@@ -397,7 +414,7 @@ export function command<S extends z.ZodObject, R, P = unknown>(
       if (options.prepare) {
         const [loaded, prior, full] = await Promise.all([loading, idemRef.get(), taking]);
         actor = loaded;
-        ctx = { actor, input, requestId };
+        ctx = { actor, input, requestId, client: clientOfCall(req) };
         if (!prior.exists) {
           if (full) throw errors.rateLimited();
           log.phase = 'prepare';
@@ -421,7 +438,7 @@ export function command<S extends z.ZodObject, R, P = unknown>(
             // Runs again on every attempt of the transaction, so a retry re-reads the membership like any other read.
             const [[prior, membership], loaded, full] = await Promise.all([tx.getAll(idemRef, ...(memRef ? [memRef] : [])), loading, taking, priming]);
             actor = loaded;
-            ctx ??= { actor, input, requestId };
+            ctx ??= { actor, input, requestId, client: clientOfCall(req) };
             if (prior.exists) {
               // A replay is the same request again. Records from before inputHash existed have none, and replay as before;
               // records from before it was keyed carry the plain hash (legacyInputHash).

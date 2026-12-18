@@ -203,7 +203,9 @@ The second sign-in step's actions have limits of their own (`SIGNIN_LIMITS`, `fu
   are still told to verify their email. A verified account already in the library counts too: it could as well use
   its tries on numbers that are registered, so leaving it out would not make the cap harder to fill.
 - The website's public forms and taps, and its feedback page (`/api/feedback`), have their own hourly limits on the
-  same counters (docs/SITE.md, docs/FEEDBACK.md).
+  same counters (docs/SITE.md, docs/FEEDBACK.md). So does its offer page (`/api/offer`, `OFFER_LINK_LIMITS` in
+  `functions/src/hr/offerPublic.ts`): 30 tries per visitor and 600 for everyone together per hour, every try
+  counted, a wrong code too (docs/HRMS.md §12).
 
 ## Logs
 
@@ -239,7 +241,8 @@ domain on an instance, when it takes over 250 ms, has a line of its own (`loadMs
 | `config-libraryRules` (query) / `config-setLibraryRules` | `config.manage` with all branches | `orgId` / `orgId, reservationHoldHours, makerCheckerThresholdMinor`. The query returns `rules`, `defaults` and each branch's own (`branches`) |
 | `config-setBranchLibraryRules` | `config.manage` (at the branch; all branches in practice) | `orgId, branchId, reservationHoldHours` (1–336 or `null`), `makerCheckerThresholdMinor` (paise or `null`); `null` = use the organization's (docs/DECISIONS.md D31) |
 | `branches-create` | `branches.manage` | `orgId, code, name, stateCode` (or `null`), `address, contact, operatingHours, weeklyOffs` |
-| `branches-update` / `branches-archive` | `branches.manage` (at branch) | `orgId, branchId, …` (a new state, chosen or named in the address, marks the branch's draft payroll runs stale; refused with `RUN_LOCKED` while one of them is submitted) / `orgId, branchId, reason` |
+| `branches-update` / `branches-archive` | `branches.manage` (at branch) | `orgId, branchId, …` (a new state, chosen or named in the address, marks the branch's draft payroll runs stale; refused with `RUN_LOCKED` while one of them is submitted) / `orgId, branchId, reason` (refused with `BRANCH_HAS_OPEN_WORK`, naming what is left, while the branch still has open work: D43) |
+| `branches-openWork` (query) | `branches.manage` (at branch) | `orgId, branchId` → `open` (counts of active or unpaid subscriptions, books on loan, deposits held, copies at the branch, open deliveries, transfers out and in, staff still working there, unpaid payment links) and `clear`; the console lists them with links before the archive is confirmed |
 | `departments-create` / `-rename` / `-archive` | `departments.manage` | `orgId, name, branchId?` / `…departmentId, name` / `…departmentId, reason` |
 | `orgs-setNumbering` | `branches.manage` across all branches | `orgId, employee, headOfficeCode` (head-office employee ID pattern and the code `{BRANCH}` stands for; `''` = default / HO) |
 | `branches-setNumbering` | `branches.manage` (at branch) | `orgId, branchId, copy, member, location, employee` (patterns, `''` = default; see NUMBERING.md) |
@@ -271,6 +274,7 @@ domain on an instance, when it takes over 250 ms, has a line of its own (`loadMs
 | Notifications | `notifications-overview` (query: every notification with its channels' standards, the organization's and branches' choices, email wording and values, and whether email can go out), `notifications-set` (`branchId` or null, `events: { [event]: { inApp, whatsapp, email: true/false/null, subject, body: text/null } }`: only what is sent changes; null goes back to the organization's or the standard; wording only without a branch; returns `{ changed }`), `notifications-emailLog` (query: the latest emails) — see [EMAIL.md](EMAIL.md) §2 | `config.manage` with all branches (also for `notifications-set` with a branch: an organization-wide permission) |
 | Members | `members-register/update/setStatus` (optional `aadhaar`: 12 digits; empty keeps the one on file; `members-update` audits the email before and after, and a changed email unlinks an account signed in with another one), `members-revealAadhaar` (query, audited with `recordAuditNow`; takes an optional `requestId`, only audited) | `members.manage` at the home branch |
 | | `members-deletePlan` (query: `memberId`; changes nothing), `members-delete` (`memberId, confirm` (the member's number, typed), `reason`) — a member added by mistake; see Deleting a record below | `records.delete` (Super Admin) |
+| | `members-addNote` (`memberId, text` 2–2,000 characters, `corrects?`: the id of the note it corrects), `members-editNote` (`memberId, noteId, text`), `members-removeNote` (`memberId, noteId`) — notes on the member's record (docs/LIBRARY.md §Members); changing or removing is for the author only, within 15 minutes (`NOTE_LOCKED` after; a note someone corrected can't be removed); audited `member.note.*` | `members.view` at the home branch |
 | | `members-indexList` (query; `branchId`; returns `updated`) — one-time fill of plan and renewal date for a branch's older members; answers 0 once the branch is flagged `memberListIndexedAt` | `members.view` at the branch |
 | Plans | `plans-create/update/archive` (`options[]`: 1–4 of `{duration, priceMinor}`; `discount`: `{type AMOUNT|PERCENT, value, from, to, durations[], label}` or null; see SUBSCRIPTIONS.md) | `plans.manage` |
 | Subscriptions | `subscriptions-create/cancelPending` (`duration`: the billing option; optional when the plan has one). `subscriptions-create` also takes an optional `payment: {method, amountMinor, reference}` (staff only; `me-subscribe` refuses it): the plan is sold and the counter payment recorded in one step, and the result adds `paymentId, startAt, endAt` | `subscriptions.manage`; with `payment` also `payments.recordOffline`, both at the member's branch |
@@ -278,7 +282,10 @@ domain on an instance, when it takes over 250 ms, has a line of its own (`loadMs
 | Payments | `payments-recordOffline` (also cancels the subscription's open links and QR codes; returns `cancelledRequestIds`) | `payments.recordOffline` |
 | | `payments-createRequest` (`subscriptionId, channel: LINK\|QR, requestId`; the request made by an earlier call with the same `requestId` is returned only after the permission check, and a `requestId` already used for another subscription is refused, `REQUEST_ID_REUSED`; `me-pay` the same), `payments-cancelRequest` | `payments.recordOffline` at the subscription's branch |
 | | `payments-checkRequest` (query; `paymentRequestId`; returns `status`) — asks Razorpay and applies a payment found; the Collect online dialog also calls it by itself while a request is open | `payments.view` |
-| | `payments-refund` (query; `paymentId, amountMinor, depositMinor, method: RAZORPAY\|OFFLINE_*, reference, speed, reason, requestId`) | `payments.refund` at the payment's branch |
+| | `payments-refund` (query; `paymentId, amountMinor, depositMinor, method: RAZORPAY\|OFFLINE_*, reference, speed, reason, requestId`; above the branch's refund limit refused with `REFUND_NEEDS_APPROVAL`) | `payments.refund` at the payment's branch |
+| | `payments-requestRefund` (the same fields as `payments-refund` but `requestId`, which every command takes; only above the limit; returns `refundRequestId`), `payments-withdrawRefundRequest` (`refundRequestId`; whoever asked) — docs/PAYMENTS.md §Refunds, D40 | `payments.refund` at the payment's branch |
+| | `payments-decideRefund` (`refundRequestId, decision: APPROVE\|REJECT, note` (a reason to reject); never a refund you asked for; `ALREADY_DECIDED` once decided; approving makes the refund, Razorpay asked after the commit; returns `refundId`) | `payments.approveRefund` at the payment's branch (OWN, FIN) |
+| | `payments-setRefundLimit` (`branchId` or `null` for the organization, `amountMinor` (₹1–₹1,00,000 in paise) or `null`: no limit / use the organization's) | `config.manage` (with all branches for the organization's; at the branch for its own) |
 | | `payments-checkRefund` (query) | `payments.view` |
 | | `branches-setPaymentGateway`, `branches-testPaymentGateway` (query) | `branches.manage` |
 | | `razorpayWebhook` (HTTPS, signed by Razorpay) | webhook secret of the branch in `?o=&b=`; acts on that branch's requests and refunds only |
@@ -338,6 +345,9 @@ Rights are worked out across all of the caller's organizations (`rightsOf` in `f
 | Settings | `designations-create/rename/archive`, `hr-setChecklists`, `documentTypes-save/archive` | `hr.config` |
 | Documents | `documents-upload` (base64 PDF/JPEG/PNG, 5 MB), `documents-remove` | `documents.verify` or `employees.edit` at the employee's branch; the employee for self-upload types (and to withdraw a pending upload) |
 | Offer letters | `offers-preview` (query; PDF marked PREVIEW), `offers-release` (files the PDF in the employee's documents), `offers-withdraw` (`offerId`, `reason`), `offers-open` (query; audited) | `offers.release` (OWN, SLIB, HR) at the employee's branch; never your own letter. `offers-open` also for the employee |
+| | `offers-joiningLink` (query: `offerId`; returns `orgId, offerId, code, acceptBy`: a new joining link's code, shown once, which stops the one before; audited `employee.offer.link`) | `offers.release` at the employee's branch; never your own letter |
+| | `offers-respond` (`offerId, decision: ACCEPT\|DECLINE, reason` (needed to decline); records who, when, IP address and browser; `OFFER_ANSWERED`, `OFFER_LAPSED`; HR told after the commit) — docs/HRMS.md §12, D41 | the employee the offer is for (their linked account), whatever their role |
+| | `GET /api/offer?o=&l=&c=` (the letter's terms; `&file=1` its PDF), `POST /api/offer` (`o, l, c, decision, reason`) — the website's offer page, through the joining link (HTTPS, `sitePublic`) | the link's code; hourly limits (Limits) |
 | Letters and templates | `letters-preview` (query), `letters-issue` (`kind` APPOINTMENT or CUSTOM, `templateId`, values the template uses); `letterTemplates-save/publish/archive`, `letterTemplates-preview` (query, sample values), `letterTemplates-defaults` (query: built-in wording and placeholders) | `letters.issue` at the employee's branch (never your own) for letters; `hr.config` for templates; `letterTemplates-defaults` any member |
 | | `documents-review` (`VERIFY` / `REJECT` with reason; never your own upload) | `documents.verify` |
 | | `documents-open` (query, audited) | as upload, or the employee |
@@ -351,6 +361,8 @@ Rights are worked out across all of the caller's organizations (`rightsOf` in `f
 | | `leave-decide` (`APPROVE` / `REJECT` with note; never your own) | `leave.approve` at the employee's branch |
 | | `leave-cancel` (note required for someone else's) | the employee (waiting, or approved and not started); `leave.adjust` for any |
 | | `leave-adjust` (`typeId`, `year`, `days` ±, reason; never your own) | `leave.adjust` at the employee's branch |
+| | `leave-alsoAway` (query: `leaveId` of a waiting request; returns `away` (others on approved or waiting leave on its days, with `sameDepartment`), `branch` and `department` (`staff`, `busiestDate`, `away`, `share` %), `warnPercent`, `warn`) — D44 | `leave.approve` at the employee's branch |
+| | `leave-setAwayWarning` (`branchId` or `null`, `percent` 1–100 or `null`: the standard 25 / use the organization's) | `hr.config` (with all branches for the organization's; at the branch for its own) |
 | | `leave-accrue` (query; credits a month, safe to repeat) | `leave.adjust` org-wide |
 | Payroll | `payrollSettings-save` (a version from a month; `ptStates`: slabs for some states, `[{state, enabled, slabs, februaryAmount}]`) | `salary.edit` org-wide |
 | | `salary-save` (a version from a month; reason; never your own) | `salary.edit` at the employee's branch |

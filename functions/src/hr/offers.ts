@@ -13,7 +13,7 @@ import { LINKS, notify } from '../core/notify.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { dateKeyIST } from '../core/time.js';
-import { hrDocumentMachine, letterMachine } from '../machines/hr.js';
+import { hrDocumentMachine, letterMachine, offerAcceptanceMachine } from '../machines/hr.js';
 import { auditCtx, date } from './common.js';
 import { ROLES, type Permission, type Role } from '../generated/rbac.js';
 import { letterheadBrand } from './letterhead.js';
@@ -303,6 +303,8 @@ async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: Off
     signatoryName: c.ctx.signatoryName,
     signatoryTitle: c.ctx.signatoryTitle,
     status: letterMachine.start('RELEASED'),
+    // An offer waits for the person's answer online (offerAnswers.ts); other letters ask for none.
+    ...(kind === 'OFFER' ? { acceptance: { status: offerAcceptanceMachine.start('WAITING') } } : {}),
     documentId: docRef.id,
     releasedBy: actor.uid,
     releasedByEmail: actor.email,

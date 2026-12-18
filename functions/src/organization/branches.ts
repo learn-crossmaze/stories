@@ -2,7 +2,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
-import { command } from '../core/callable.js';
+import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { address, contact, id, name, operatingHours, reason, weekday } from '../core/schemas.js';
@@ -129,9 +129,76 @@ export const update = command('branches-update', partial, async ({ actor, input,
   return { branchId };
 });
 
+type Query = FirebaseFirestore.Query;
+
 /**
- * Archives a branch (soft delete: history stays). Later modules add checks
- * here, e.g. no active loans or copies still located at the branch.
+ * Work that must be finished or moved before a branch is archived, with the
+ * words used when the archive is refused. Status lists are written out here
+ * rather than imported so the organization module does not reach into the
+ * modules that own these records (docs/MODULES.md).
+ */
+const OPEN_WORK: { key: string; words: string; find: (orgId: string, branchId: string) => Query }[] = [
+  {
+    key: 'subscriptions',
+    words: 'active or unpaid subscriptions',
+    find: (o, b) => db.collection(`orgs/${o}/subscriptions`).where('branchId', '==', b).where('status', 'in', ['ACTIVE', 'PENDING_PAYMENT']),
+  },
+  { key: 'loans', words: 'books out on loan', find: (o, b) => db.collection(`orgs/${o}/loans`).where('branchId', '==', b).where('status', '==', 'ACTIVE') },
+  { key: 'deposits', words: 'deposits held', find: (o, b) => db.collection(`orgs/${o}/depositAccounts`).where('branchId', '==', b).where('balanceMinor', '>', 0) },
+  {
+    key: 'copies',
+    words: 'copies at the branch',
+    find: (o, b) =>
+      db
+        .collection(`orgs/${o}/copies`)
+        .where('currentBranchId', '==', b)
+        .where('status', 'in', ['AVAILABLE', 'RESERVED', 'ISSUED', 'IN_TRANSIT', 'UNDER_INSPECTION', 'DAMAGED']),
+  },
+  {
+    key: 'deliveries',
+    words: 'open deliveries',
+    find: (o, b) => db.collection(`orgs/${o}/deliveries`).where('branchId', '==', b).where('status', 'in', ['REQUESTED', 'OUT', 'RETURNING']),
+  },
+  {
+    key: 'transfersOut',
+    words: 'transfers going out',
+    find: (o, b) => db.collection(`orgs/${o}/transfers`).where('fromBranchId', '==', b).where('status', 'in', ['DRAFT', 'IN_TRANSIT']),
+  },
+  {
+    key: 'transfersIn',
+    words: 'transfers coming in',
+    find: (o, b) => db.collection(`orgs/${o}/transfers`).where('toBranchId', '==', b).where('status', 'in', ['DRAFT', 'IN_TRANSIT']),
+  },
+  {
+    key: 'staff',
+    words: 'staff still working there',
+    find: (o, b) =>
+      db.collection(`orgs/${o}/employees`).where('branchId', '==', b).where('status', 'in', ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING']),
+  },
+  { key: 'paymentLinks', words: 'payment links not yet paid', find: (o, b) => db.collection(`orgs/${o}/paymentRequests`).where('branchId', '==', b).where('status', '==', 'OPEN') },
+];
+
+/** Joins "a", "b" and "c" the way a person would say them. */
+function listed(words: string[]): string {
+  return words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
+/**
+ * What still stands in the way of archiving a branch, counted. The console
+ * shows it, with links, before the archive is confirmed (docs/DECISIONS.md D43).
+ */
+export const openWork = query('branches-openWork', z.strictObject({ orgId: id, branchId: id }), async ({ actor, input }) => {
+  await actor.require('branches.manage', input.orgId, input.branchId);
+  const branch = await db.doc(`orgs/${input.orgId}/branches/${input.branchId}`).get();
+  if (!branch.exists) throw errors.notFound('Branch');
+  const counts = await Promise.all(OPEN_WORK.map(async (w) => (await w.find(input.orgId, input.branchId).count().get()).data().count));
+  const open = Object.fromEntries(OPEN_WORK.map((w, i) => [w.key, counts[i] ?? 0])) as Record<string, number>;
+  return { open, clear: counts.every((c) => c === 0) };
+});
+
+/**
+ * Archives a branch (soft delete: history stays). Refused while the branch
+ * still has open work (OPEN_WORK above): it is finished or moved first.
  */
 export const archive = command(
   'branches-archive',
@@ -139,9 +206,16 @@ export const archive = command(
   async ({ actor, input, requestId }, tx) => {
     await actor.require('branches.manage', input.orgId, input.branchId, tx);
     const ref = db.doc(`orgs/${input.orgId}/branches/${input.branchId}`);
-    const snap = await tx.get(ref);
+    const [snap, ...found] = await Promise.all([tx.get(ref), ...OPEN_WORK.map((w) => tx.get(w.find(input.orgId, input.branchId).limit(1)))]);
     if (!snap.exists) throw errors.notFound('Branch');
     if (snap.get('status') === 'ARCHIVED') throw errors.conflict('BRANCH_ARCHIVED', 'This branch is already archived.');
+    const remaining = OPEN_WORK.filter((_, i) => !found[i]?.empty).map((w) => w.words);
+    if (remaining.length) {
+      throw errors.conflict(
+        'BRANCH_HAS_OPEN_WORK',
+        `This branch still has ${listed(remaining)}. Finish or move them first; the archive step lists them.`,
+      );
+    }
     tx.update(ref, { status: 'ARCHIVED', archivedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'branch.archive',

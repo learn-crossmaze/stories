@@ -38,6 +38,15 @@ export const guide: Guide = {
       ],
     },
     {
+      title: 'Write a note on a member',
+      steps: [
+        'On the member\'s page, scroll to Notes at the foot of the Overview and press "Add a note".',
+        'Write what the next person at the counter should know (a promise made, a call, a preference), then "Save note". Your name and the time are added.',
+        'Made a slip? "Change" or "Remove" on your own note works for 15 minutes after you wrote it.',
+        'After that, or to put right someone else\'s note, press "Add a correction" on it. The correction shows which note it corrects; the note itself stays.',
+      ],
+    },
+    {
       title: 'Delete a member added by mistake (Super Admins)',
       steps: [
         'Only for a member nothing has happened to yet: no payment, deposit, plan, loan, reservation, delivery or exchange. Anyone else is kept; close their membership instead.',
@@ -64,5 +73,6 @@ export const guide: Guide = {
     'A deposit adjustment always needs a second person to approve it (Deposit approvals), unless Library rules let small ones through.',
     '"Issue / return" on a member\'s page opens the desk with that member chosen.',
     'Export the list you see (Excel or CSV) with "Export members".',
+    'Notes show newest first. Everyone who can see the member reads them, and the audit log keeps every note, change and removal.',
   ],
 };

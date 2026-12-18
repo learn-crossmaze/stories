@@ -23,6 +23,7 @@ import { IdCardPanel } from '../../shared/IdCard';
 import { useWorkspace } from '../Workspace';
 import { MemberDialog } from './Members';
 import { MemberAudit, PaymentHistory, SubscriptionHistory } from './MemberHistory';
+import { MemberNotes } from './MemberNotes';
 import { CurrentLoans, DepositCard, MemberReservations, PastLoans, subscriptionState, SubscriptionCard } from './memberCards';
 import { AadhaarValue } from '../../shared/aadhaar';
 
@@ -189,6 +190,7 @@ export function MemberDetailPage() {
               onChanged={refresh}
               onNotice={setNotice}
             />
+            <MemberNotes orgId={orgId} memberId={m.id} />
           </>
         )}
 

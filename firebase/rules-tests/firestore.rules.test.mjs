@@ -103,6 +103,8 @@ beforeEach(async () => {
     await put(`orgs/${CORP}/branches/cen/private/razorpay`, { keySecret: 's', webhookSecret: 'w' });
     await put(`orgs/${CORP}/paymentRequests/plink_1`, { branchId: 'cen', status: 'OPEN' });
     await put(`orgs/${CORP}/paymentRequests/plink_2`, { branchId: 'nth', status: 'OPEN' });
+    await put(`orgs/${CORP}/refundRequests/rr-cen`, { branchId: 'cen', status: 'REQUESTED', amountMinor: 80000 });
+    await put(`orgs/${CORP}/refundRequests/rr-nth`, { branchId: 'nth', status: 'REQUESTED', amountMinor: 90000 });
     await put(`orgs/${CORP}/employeeIds/EMP-0001`, { uid: 'alice' });
     await put(`orgs/${CORP}/counters/members`, { next: 2 });
     // HRMS
@@ -114,6 +116,8 @@ beforeEach(async () => {
     await put(`orgs/${CORP}/employees/e-cen/private/bank`, { accountNumber: '001234567890' });
     await put(`orgs/${CORP}/employees/e-cen/private/aadhaar`, { number: '234123412346' });
     await put(`orgs/${CORP}/members/m-cen/private/aadhaar`, { number: '234123412346' });
+    await put(`orgs/${CORP}/members/m-cen/notes/n1`, { text: 'Prefers large print', authorUid: 'alice', branchId: 'cen' });
+    await put(`orgs/${CORP}/members/m-nth/notes/n2`, { text: 'Called about a lost book', authorUid: 'bob', branchId: 'nth' });
     await put(`orgs/${CORP}/aadhaarIndex/abc`, { memberId: 'm-cen' });
     await put(`orgs/${CORP}/branches/cen/private/whatsapp`, { accessToken: 'EAAG-secret' });
     await put(`orgs/${CORP}/branches/cen/whatsappTemplates/member_welcome`, { body: 'Hello' });
@@ -473,6 +477,36 @@ describe('library (Phase 1)', () => {
     await assertFails(getDoc(doc(emp(), `orgs/${CORP}/payments/p1`)));
     const fin = as('fina', claims({ [CORP]: { r: ['FIN'], b: ['*'] } }));
     await assertSucceeds(getDocs(collection(fin, `orgs/${CORP}/payments`)));
+  });
+
+  it('refunds waiting for a second person follow branch scope and the payments permission; nobody writes them', async () => {
+    const waiting = (db, b) => getDocs(query(collection(db, `orgs/${CORP}/refundRequests`), where('branchId', '==', b), where('status', '==', 'REQUESTED'), limit(50)));
+    await assertSucceeds(waiting(lib(), 'cen'));
+    await assertSucceeds(getDoc(doc(lib(), `orgs/${CORP}/refundRequests/rr-cen`)));
+    await assertFails(waiting(lib(), 'nth'));
+    await assertFails(getDoc(doc(lib(), `orgs/${CORP}/refundRequests/rr-nth`)));
+    await assertFails(getDoc(doc(emp(), `orgs/${CORP}/refundRequests/rr-cen`)));
+    await assertFails(getDoc(doc(del(), `orgs/${CORP}/refundRequests/rr-cen`)));
+    const fin = as('fina', claims({ [CORP]: { r: ['FIN'], b: ['*'] } }));
+    await assertSucceeds(waiting(fin, 'nth'));
+    await assertFails(getDoc(doc(as('x', claims({ [FRAN]: { r: ['OWN'], b: ['*'] } })), `orgs/${CORP}/refundRequests/rr-cen`)));
+    await assertFails(updateDoc(doc(fin, `orgs/${CORP}/refundRequests/rr-cen`), { status: 'APPROVED' }));
+    await assertFails(setDoc(doc(lib(), `orgs/${CORP}/refundRequests/rr-new`), { branchId: 'cen', status: 'REQUESTED' }));
+  });
+
+  it('notes on a member are read by those who may see the member, at the member’s home branch, and written only by the server', async () => {
+    const notes = (db, m) => getDocs(query(collection(db, `orgs/${CORP}/members/${m}/notes`), orderBy('at', 'desc'), limit(50)));
+    await assertSucceeds(notes(lib(), 'm-cen'));
+    await assertSucceeds(getDoc(doc(lib(), `orgs/${CORP}/members/m-cen/notes/n1`)));
+    await assertFails(notes(lib(), 'm-nth'));
+    await assertFails(getDoc(doc(lib(), `orgs/${CORP}/members/m-nth/notes/n2`)));
+    await assertFails(notes(emp(), 'm-cen'));
+    await assertFails(notes(del(), 'm-cen'));
+    await assertFails(notes(as('x', claims({ [FRAN]: { r: ['OWN'], b: ['*'] } })), 'm-cen'));
+    // Even the author writes only through the server (members-addNote and the rest).
+    await assertFails(setDoc(doc(lib(), `orgs/${CORP}/members/m-cen/notes/n3`), { text: 'Mine', authorUid: 'alice' }));
+    await assertFails(updateDoc(doc(lib(), `orgs/${CORP}/members/m-cen/notes/n1`), { text: 'Changed' }));
+    await assertFails(deleteDoc(doc(lib(), `orgs/${CORP}/members/m-cen/notes/n1`)));
   });
 
   it('looking up a document that does not exist is allowed (page shows "not found")', async () => {

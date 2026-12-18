@@ -30,6 +30,16 @@ export const guide: Guide = {
       ],
     },
     {
+      title: 'Get the offer accepted online',
+      steps: [
+        'A released offer shows "Waiting for an answer" under its status until the person answers.',
+        'If they can sign in to Stories, they open My profile → Your offer letter, read it and press "I accept" or "Decline" (with a reason).',
+        'If they can\'t sign in yet, press "Joining link" on the offer, then "Make the link" and "Copy link", and send it to them. It opens the offer on the website, where they read it and answer.',
+        'The link is shown only once. Making a new one stops the old one. It stops working once they answer, the offer is replaced or withdrawn, or the date to accept by passes.',
+        'You are told when they answer. The offer then shows Accepted or Declined, by whom, how and when (and why, for a decline). Stories keeps the time, address and browser of the answer as the record of their acceptance.',
+      ],
+    },
+    {
       title: 'Issue another letter',
       steps: [
         'On Letters, press "Issue letter" and pick the employee and the letter (an appointment letter, or a custom letter such as experience or relieving).',
@@ -48,6 +58,15 @@ export const guide: Guide = {
   ],
   flows: [
     flow(
+      'An offer letter answered online',
+      start('Offer letter released', WHO.hr),
+      ask('Can they sign in to Stories?', { label: 'No', text: 'Make a joining link and send it: they answer on the website', to: 'answer' }),
+      step('They open My profile → Your offer letter', WHO.employee),
+      step('Read it, then "I accept" or "Decline" with a reason, before the date to accept by', WHO.employee, 'answer'),
+      step('The answer is recorded with the time, address and browser; HR is told', WHO.stories),
+      end('Accepted (ticks "Offer letter signed" while joining) or Declined'),
+    ),
+    flow(
       'A document',
       start('Upload a document (the employee, or HR for them)', WHO.employee),
       ask('Uploaded by the employee, or by a verifier about themselves?', { label: 'No', text: 'A verifier uploaded it for someone else: it is verified at once' }, { yes: 'Yes: it waits for a verifier' }),
@@ -60,7 +79,8 @@ export const guide: Guide = {
   tips: [
     'Files are PDF, JPEG or PNG of 5 MB at most; large photos are made smaller before sending.',
     'Documents open in the console\'s file viewer, never as a public link.',
-    'Nobody can issue or release their own letters.',
+    'Nobody can issue or release their own letters, or make a joining link for their own offer.',
+    'An answer can\'t be changed online. If something changes, withdraw or replace the letter.',
     'A branch\'s own letter template replaces the all-branches one for its staff.',
   ],
 };

@@ -8,6 +8,7 @@ const read = vi.hoisted(() => ({
   getPrivateProfile: vi.fn(),
   employeeDocuments: vi.fn(),
   listDocumentTypes: vi.fn(),
+  myOffers: vi.fn(),
   config: vi.fn(),
 }));
 
@@ -30,6 +31,8 @@ vi.mock('../data/hrDocuments', async (importOriginal) => ({
   listDocumentTypes: read.listDocumentTypes,
 }));
 
+vi.mock('../data/offers', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/offers')>()), myOffers: read.myOffers }));
+
 const { myOnboarding, myOnboardingState, ONBOARDING_CHANGED, onboardingChanged } = await import('../data/selfOnboarding');
 
 beforeEach(() => {
@@ -42,6 +45,7 @@ beforeEach(() => {
     { id: 'medical', name: 'Medical certificate', status: 'ACTIVE', required: false, selfUpload: true },
   ]);
   read.employeeDocuments.mockResolvedValue([{ typeId: 'pan-card', status: 'REJECTED', rejectReason: 'Blurred' }]);
+  read.myOffers.mockResolvedValue([]);
 });
 
 describe('the person’s own record and self-onboarding status', () => {
@@ -56,10 +60,33 @@ describe('the person’s own record and self-onboarding status', () => {
     expect(await myOnboarding('o1', 'u1')).toMatchObject({ total: 3 });
   });
 
+  it('while joining, answering the released offer letter is an item, done once accepted (docs/DECISIONS.md D41)', async () => {
+    read.myEmployee.mockResolvedValue({ id: 'e1', uid: 'u1', status: 'ONBOARDING', photoUrl: null });
+    const offer = { id: 'l1', kind: 'OFFER', status: 'RELEASED', acceptBy: '2099-01-31', acceptance: { status: 'WAITING' } };
+    read.myOffers.mockResolvedValue([offer]);
+    let s = await myOnboardingState('o1', 'u1');
+    expect(s.status?.missing.map((i) => i.key)).toEqual(['offer', 'photo', 'doc:pan-card']);
+    expect(s.status?.missing[0]).toMatchObject({ kind: 'offer', label: 'Accept your offer letter', note: expect.stringContaining('2099') });
+    read.myOffers.mockResolvedValue([{ ...offer, acceptance: { status: 'ACCEPTED' } }]);
+    s = await myOnboardingState('o1', 'u1');
+    expect(s.status).toMatchObject({ total: 4, done: 2 });
+    expect(s.status?.items[0]).toMatchObject({ key: 'offer', done: true });
+    // A declined offer, or one whose date has passed, is HR's to settle: no item nags about it.
+    for (const other of [{ ...offer, acceptance: { status: 'DECLINED' } }, { ...offer, acceptBy: '2020-01-01' }, { ...offer, status: 'WITHDRAWN' }]) {
+      read.myOffers.mockResolvedValue([other]);
+      expect((await myOnboardingState('o1', 'u1')).status?.items.map((i) => i.key)).not.toContain('offer');
+    }
+  });
+
+  it('asks nothing about offers once someone has joined', async () => {
+    await myOnboardingState('o1', 'u1');
+    expect(read.myOffers).not.toHaveBeenCalled();
+  });
+
   it('keeps the record of someone who is leaving and reads nothing more (My profile still shows it)', async () => {
     read.myEmployee.mockResolvedValue({ id: 'e1', uid: 'u1', status: 'OFFBOARDING' });
     expect(await myOnboardingState('o1', 'u1')).toEqual({ employee: { id: 'e1', uid: 'u1', status: 'OFFBOARDING' }, status: null });
-    for (const f of [read.getPrivateProfile, read.config, read.listDocumentTypes, read.employeeDocuments]) expect(f).not.toHaveBeenCalled();
+    for (const f of [read.getPrivateProfile, read.config, read.listDocumentTypes, read.employeeDocuments, read.myOffers]) expect(f).not.toHaveBeenCalled();
   });
 
   it('has nothing for someone with no employee record here', async () => {

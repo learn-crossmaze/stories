@@ -28,6 +28,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Payment request (`paymentRequest`) | `orgs/{orgId}/paymentRequests` | 3 | 3 |
 | Refund (`refund`) | `orgs/{orgId}/payments (purpose REFUND)` | 5 | 7 |
 | Deposit adjustment (`depositAdjustment`) | `orgs/{orgId}/depositAdjustments` | 3 | 2 |
+| Refund request (`refundRequest`) | `orgs/{orgId}/refundRequests` | 4 | 3 |
 | Deposit account (`depositAccount`) | `orgs/{orgId}/depositAccounts` | 3 | 3 |
 | Delivery (`delivery`) | `orgs/{orgId}/deliveries` | 6 | 8 |
 | Courier order (`courier`) | `orgs/{orgId}/deliveries` | 7 | 16 |
@@ -40,6 +41,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Employee (`employee`) | `orgs/{orgId}/employees` | 6 | 8 |
 | Employee document (`employeeDocument`) | `orgs/{orgId}/employees/{employeeId}/documents` | 6 | 10 |
 | Letter (`letter`) | `orgs/{orgId}/offerLetters` | 3 | 2 |
+| Offer acceptance (`offerAcceptance`) | `orgs/{orgId}/offerLetters` | 3 | 2 |
 | Feedback form (`feedbackForm`) | `orgs/{orgId}/feedbackForms` | 3 | 3 |
 | Weekly review (`branchReview`) | `orgs/{orgId}/branchReviews` | 2 | 2 |
 | Action point (`reviewAction`) | `orgs/{orgId}/reviewActions` | 2 | 2 |
@@ -375,6 +377,38 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `PENDING` | `APPROVED` | `deposits.approve` | `deposit.approve` | Approved (above the organization's threshold, by someone other than who proposed it): posted to the deposit ledger. |
 | `PENDING` | `REJECTED` | `deposits.approve` | `deposit.reject` | Rejected: nothing is posted. |
+
+## Refund request (`refundRequest`)
+
+A refund larger than the limit set on Library rules (the branch’s own, or the organization’s): asked for by someone who may refund, and made only once someone else who may approve refunds approves it. No money moves before that.
+
+- Kept in: `orgs/{orgId}/refundRequests`, field `status`
+- A new refund request starts as: `REQUESTED`
+- Final (nothing leaves it): `APPROVED`, `REJECTED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> REQUESTED
+  REQUESTED --> APPROVED: payment.refundApprove
+  REQUESTED --> REJECTED: payment.refundReject
+  REQUESTED --> CANCELLED: payment.refundWithdraw
+  APPROVED --> [*]
+  REJECTED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the refund request is |
+|---|---|
+| `REQUESTED` | waiting for approval |
+| `APPROVED` | approved: the refund is made |
+| `REJECTED` | not approved |
+| `CANCELLED` | withdrawn by whoever asked |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `REQUESTED` | `APPROVED` | `payments.approveRefund` | `payment.refundApprove` | Approved by someone other than who asked: the refund is recorded (a counter refund at once; a Razorpay refund is asked of Razorpay just after). |
+| `REQUESTED` | `REJECTED` | `payments.approveRefund` | `payment.refundReject` | Not approved, with a reason: nothing is refunded. |
+| `REQUESTED` | `CANCELLED` | `payments.refund` | `payment.refundWithdraw` | Withdrawn by whoever asked, before anyone decided. |
 
 ## Deposit account (`depositAccount`)
 
@@ -841,6 +875,34 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `RELEASED` | `SUPERSEDED` | `offers.release`, `letters.issue` | `employee.offer.release`, `employee.letter.issue` | A newer letter of the same kind (and template, for a custom letter) was issued; its document is replaced too. |
 | `RELEASED` | `WITHDRAWN` | `offers.release`, `letters.issue` | `employee.offer.withdraw`, `employee.letter.withdraw` | Withdrawn with a reason: its document leaves the employee's file. |
+
+## Offer acceptance (`offerAcceptance`)
+
+Whether the person an offer letter is for has accepted it. It waits from the release; the person answers once, signed in (the letter is theirs) or through the joining link, while the letter is released and on or before the date to accept by. Who answered, when, and from which address and browser are kept with the answer, and HR is told.
+
+- Kept in: `orgs/{orgId}/offerLetters`, field `acceptance.status`
+- A new offer acceptance starts as: `WAITING`
+- Final (nothing leaves it): `ACCEPTED`, `DECLINED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> WAITING
+  WAITING --> ACCEPTED: employee.offer.accept
+  WAITING --> DECLINED: employee.offer.decline
+  ACCEPTED --> [*]
+  DECLINED --> [*]
+```
+
+| Status | Means the offer acceptance is |
+|---|---|
+| `WAITING` | waiting for an answer |
+| `ACCEPTED` | accepted |
+| `DECLINED` | declined, with a reason |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `WAITING` | `ACCEPTED` | the employee (their own) | `employee.offer.accept` | The person presses I accept: while joining, the checklist item "Offer letter signed" is ticked. |
+| `WAITING` | `DECLINED` | the employee (their own) | `employee.offer.decline` | The person declines, with a reason. |
 
 ## Feedback form (`feedbackForm`)
 

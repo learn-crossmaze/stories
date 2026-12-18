@@ -8,6 +8,7 @@ import * as employees from './employees.js';
 import * as employeesBackfill from './employeesBackfill.js';
 import * as leave from './leave.js';
 import * as letterTemplates from './letterTemplates.js';
+import * as offerAnswers from './offerAnswers.js';
 import * as offers from './offers.js';
 import * as payroll from './payroll.js';
 import * as schedule from './schedule.js';
@@ -47,6 +48,8 @@ export const routes = {
     'offers-release': offers.release,
     'offers-withdraw': offers.withdraw,
     'offers-open': offers.open,
+    'offers-respond': offerAnswers.respond,
+    'offers-joiningLink': offerAnswers.joiningLink,
     'letters-preview': offers.previewLetter,
     'letters-issue': offers.issueLetter,
     'letterTemplates-save': letterTemplates.save,
@@ -78,6 +81,8 @@ export const routes = {
     'leave-cancel': leave.cancel,
     'leave-adjust': leave.adjust,
     'leave-accrue': leave.accrue,
+    'leave-alsoAway': leave.alsoAway,
+    'leave-setAwayWarning': leave.setAwayWarning,
   }),
   ...inModule('payroll', {
     'payrollSettings-save': payroll.saveSettings,

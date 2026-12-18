@@ -21,6 +21,14 @@ export const guide: Guide = {
       ],
     },
     {
+      title: 'See who else is away before deciding',
+      steps: [
+        'On the Requests tab, press "Also away then" on a request.',
+        'The window lists everyone else at the branch on approved or waiting leave on any of those days, marking those in the same department, and says how many would be away on the busiest day.',
+        'If that is more than the branch\'s warning share of its staff (or of the department), it warns you. The decision is still yours: Approve or Reject from the same window.',
+      ],
+    },
+    {
       title: 'Record leave for someone',
       steps: [
         'Press "Record leave" and choose the person, the type and the dates.',
@@ -42,6 +50,7 @@ export const guide: Guide = {
         'Open Master control → Leave types.',
         'For each type: paid or not, the days a year (or no limit, or granted by HR), credited monthly or yearly, how many days carry into the next year, and whether half days are allowed.',
         'Under "Branch by branch", a branch may offer only some types.',
+        'Under "Warn when many are away", set the share of staff away on one day above which approvers are warned (25% unless you change it). A branch may keep its own.',
       ],
     },
   ],

@@ -13,6 +13,7 @@ import { useWorkspace } from '../Workspace';
 import { BankDialog } from './employeeDialogs';
 import { EmployeeDocumentsPanel } from './EmployeeDocuments';
 import { EmployeePhoto } from './EmployeePhoto';
+import { MyOfferCard } from './OfferAnswers';
 import { useMyOnboarding } from './OnboardingReminder';
 
 // Staff → Complete my profile (self-onboarding): the details and documents HR
@@ -53,7 +54,7 @@ function Progress({ s }: { s: OnboardingStatus }) {
         <ul className="ob-missing">
           {s.missing.map((i) => (
             <li key={i.key}>
-              <a href={`#${i.kind === 'document' ? 'ob-docs' : i.key === 'bank' ? 'ob-bank' : `ob-${i.key}`}`}>{i.label}</a>
+              <a href={`#${i.kind === 'document' ? 'ob-docs' : i.kind === 'offer' ? 'ob-offer' : i.key === 'bank' ? 'ob-bank' : `ob-${i.key}`}`}>{i.label}</a>
               {i.note && <span className="muted small"> · {i.note}</span>}
             </li>
           ))}
@@ -202,6 +203,11 @@ export function MyOnboardingPage() {
         <p className="muted">{ht.obIntro}</p>
       </header>
       <Progress s={s} />
+      {s.items.some((i) => i.kind === 'offer') && (
+        <div id="ob-offer">
+          <MyOfferCard orgId={org.id} />
+        </div>
+      )}
 
       <section className="section" id="ob-photo" aria-labelledby="ob-photo-title">
         <h2 id="ob-photo-title">

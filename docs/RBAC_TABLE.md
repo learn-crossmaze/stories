@@ -61,6 +61,7 @@ Stories answers them ([RBAC.md](RBAC.md) §4.2).
 | `payments.view` | See payments | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
 | `payments.recordOffline` | Record cash and UPI payments | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
 | `payments.refund` | Refund payments | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
+| `payments.approveRefund` | Approve refunds above the limit (never your own) | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `deposits.view` | See deposits | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
 | `deposits.adjust` | Propose deposit deductions and adjustments | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
 | `deposits.approve` ¹ | Approve deposit adjustments (never your own) | ✓ | ✓ |  |  |  |  |  | ✓ |  |

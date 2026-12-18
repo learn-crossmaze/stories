@@ -49,6 +49,16 @@ export const guide: Guide = {
       ],
     },
     {
+      title: 'Refund above the limit: ask, then someone else approves',
+      steps: [
+        'If Library rules set a refund limit, the Refund dialog says when the amount is above it, and its button reads "Ask to refund" with the amount.',
+        'Press it. Nothing is refunded yet: the request waits on the "Waiting for approval" tab of Payments & refunds, and those who may approve refunds at the branch are told.',
+        'Someone else who may approve refunds opens "Waiting for approval" and presses "Approve" (the refund is made then) or "Reject" with a reason. You can never approve a refund you asked for.',
+        'Changed your mind before anyone decided? Press "Withdraw" on your own request.',
+        'Whoever asked is told whether it was approved.',
+      ],
+    },
+    {
       title: 'Approve deposit adjustments',
       steps: [
         'Open Deposit approvals. Each row is a proposed deduction (damage, loss) or credit, with who proposed it.',
@@ -67,6 +77,14 @@ export const guide: Guide = {
       end('Plan active; the member is told on WhatsApp'),
     ),
     flow(
+      'A refund above the limit',
+      start('A refund above the limit is needed', WHO.counter),
+      step('Ask to refund; it waits on "Waiting for approval" and approvers are told', WHO.counter),
+      ask('Does someone else approve it?', { label: 'No', text: 'Rejected with a reason: nothing is refunded and the one who asked is told' }, { who: `${WHO.owner} or ${WHO.finance}` }),
+      step('The refund is made (online ones through the gateway); the one who asked is told', WHO.stories),
+      end('Refunded'),
+    ),
+    flow(
       'An online payment',
       start('Plan saved unpaid', WHO.counter),
       step('Send payment link or Show UPI QR code', WHO.counter),
@@ -80,6 +98,7 @@ export const guide: Guide = {
     'A renewal can be sold only inside the plan\'s renewal window before the current term ends.',
     'A member\'s deposit being settled must be finished before a new plan is sold.',
     'Online payments are refunded from the branch\'s gateway balance: keep enough there.',
+    'Refunds above the limit set under Master control → Library rules (a branch may have its own) need a second person. While one waits, its amount can\'t be refunded again.',
     'Each tab of Payments & refunds can be exported to Excel or CSV: every payment of that tab at the branch, up to 5,000 rows.',
   ],
 };

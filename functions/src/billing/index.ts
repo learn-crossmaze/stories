@@ -4,6 +4,7 @@ import * as deposits from './deposits.js';
 import * as nightly from './nightly.js';
 import * as online from './online.js';
 import * as plans from './plans.js';
+import * as refundApprovals from './refundApprovals.js';
 import * as refunds from './refunds.js';
 import * as subscriptions from './subscriptions.js';
 import * as sweep from './sweep.js';
@@ -22,6 +23,10 @@ export const routes = {
     'payments-recordOffline': subscriptions.recordOfflinePayment,
     'payments-refund': refunds.refundPayment,
     'payments-checkRefund': refunds.checkRefund,
+    'payments-requestRefund': refundApprovals.requestRefund,
+    'payments-decideRefund': refundApprovals.decideRefund,
+    'payments-withdrawRefundRequest': refundApprovals.withdrawRefundRequest,
+    'payments-setRefundLimit': refundApprovals.setRefundLimit,
     'deposits-proposeAdjustment': deposits.proposeAdjustment,
     'deposits-decide': deposits.decideAdjustment,
     'deposits-startSettlement': deposits.startSettlement,

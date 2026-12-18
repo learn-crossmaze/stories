@@ -27,7 +27,7 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `attendance` | Attendance | Check-in and out, shifts and holidays, corrections, finalizing months (`attendance-*`, `shifts-*`, `holidays-*`). | — |
 | `leave` | Leave | Leave types, applying and approving, balances, the monthly credit (`leave-*`, `leaveTypes-*`). | — |
 | `payroll` | Payroll | Salaries, payroll settings, runs, payslips (`payroll-*`, `payrollSettings-save`, `salary-save`, `payslips-download`). | — |
-| `hrDocuments` | HR documents and letters | Employees' documents and their checks, offer letters, letters and templates (`documents-*`, `documentTypes-*`, `offers-*`, `letters-*`, `letterTemplates-*`). | — |
+| `hrDocuments` | HR documents and letters | Employees' documents and their checks, offer letters and their answers, letters and templates (`documents-*`, `documentTypes-*`, `offers-*`, `letters-*`, `letterTemplates-*`; the website's offer page, `/api/offer`, at the letter's branch). | — |
 | `insights` | Overviews and reports *(new: Off until switched on)* | Branches side by side on the Dashboard, branch targets, the members, lending and catalogue overviews, the monthly branch report (`insights-*`; docs/INSIGHTS.md). | — |
 | `dailySummary` | Daily summary *(new: Off until switched on)* | The 10 am summary for each staff member, putting it off, "Got it" and who has read it (`summary-*`; docs/INSIGHTS.md §6). | — |
 | `feedback` | Feedback and QR posters *(new: Off until switched on)* | Feedback forms for chosen branches, their results and export, and the printable QR posters (`feedback-*`, `me-feedback`, `me-feedbackAnswer`, and the website's feedback page, `/api/feedback`; docs/FEEDBACK.md). | yes |

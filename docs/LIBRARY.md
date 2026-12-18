@@ -312,7 +312,18 @@ changing a closed membership, is refused.
   number can be registered again), plans never paid for with their lapsed payment-link claims and cancelled payment
   links, an empty deposit account, and the messages queued for them. It also says whether the member code will be issued again (only when no later member code
   was issued after it). The member code is typed to confirm, with a reason; audited as `member.delete`.
-- **Member profile** (console): *Overview* (current subscription, books held, deposit, reservations), *History*
+- **Notes** (DECISIONS D42): at the foot of the member's *Overview*, dated and signed notes for the next person at
+  the counter ("prefers large print", "called about the lost book on 3 Dec"), newest first (the latest 50). Anyone
+  who may see the member (`members.view` at their home branch) may add one (`members-addNote`, 2 to 2,000
+  characters). Its author may **change** or **remove** it for 15 minutes after writing it (`members-editNote`,
+  `members-removeNote`); after that, or for anyone else, it stands (`NOTE_LOCKED`) and is put right by **Add a
+  correction**, a new note that names the one it corrects (`corrects`: its id, time and author). A note someone has
+  corrected can't be removed. Kept in `members/{m}/notes/{id}` (`text`, `authorUid`, `authorName`, `authorEmail`,
+  `at`, `editedAt`, `corrects`, `branchId`); read by those who may see the member at its branch, written only by the
+  server. Every add, correction, change and removal is audited with the text (`member.note.add`, `.correct`,
+  `.edit`, `.remove`; the text is read with `members.view`, D22). Deleting a member added by mistake takes its notes
+  with it (they are listed in the plan).
+- **Member profile** (console): *Overview* (current subscription, books held, deposit, reservations, notes), *History*
   (every subscription, payments in and out, returned books) and *Audit trail* (who did what and when, for staff with
   `audit.view`). Every audit entry about a member carries `memberId` (register, edits, status, subscriptions,
   payments, issues, returns — one entry per member —, exchanges, lost books, reservations, deposits); entries written

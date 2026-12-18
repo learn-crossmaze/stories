@@ -103,15 +103,20 @@ export const deliveryWebhook = onRequest(
 // The website's own data and forms, and the feedback page's (measured apart for Master control → Speed).
 const siteData = answering('site:public', async (req, res) => (await import('./site/public.js')).handleSitePublic(req, res));
 const feedbackPage = answering('site:feedback', async (req, res) => (await import('./feedback/public.js')).handleFeedbackPublic(req, res));
+const offerPage = answering('site:offer', async (req, res) => (await import('./hr/offerPublic.js')).handleOfferPublic(req, res));
 
 /**
  * Public website data (apps/site): branches, plans and prices; served as /api/public on the website through a Hosting
- * rewrite. Also the website's forms and taps, both apps' browser error reports (/api/client-error, on both sites), and
- * the feedback page's forms and answers (/api/feedback, joined here so the site module needn't import feedback).
+ * rewrite. Also the website's forms and taps, both apps' browser error reports (/api/client-error, on both sites), the
+ * feedback page's forms and answers (/api/feedback), and the offer page's letter and answer (/api/offer), joined here
+ * so the site module needn't import feedback or HR.
  */
-export const sitePublic = onRequest(SITE, (req, res) =>
-  (req.path || req.url || '').split('?')[0].endsWith('/api/feedback') ? feedbackPage(req, res) : siteData(req, res),
-);
+export const sitePublic = onRequest(SITE, (req, res) => {
+  const path = (req.path || req.url || '').split('?')[0];
+  if (path.endsWith('/api/feedback')) return feedbackPage(req, res);
+  if (path.endsWith('/api/offer')) return offerPage(req, res);
+  return siteData(req, res);
+});
 
 /** The website's server-rendered pages (blog, branch pages, About, previews): /blog/**, /branches/*, /about, /preview/** through Hosting rewrites. */
 export const sitePages = onRequest(SITE, answering('site:pages', async (req, res) => (await import('./site/pages.js')).handleSitePages(req, res)));

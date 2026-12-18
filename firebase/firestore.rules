@@ -35,6 +35,7 @@ service cloud.firestore {
         'payments.view': '0f',
         'payments.recordOffline': '0g',
         'payments.refund': '0h',
+        'payments.approveRefund': '19',
         'deposits.view': '0i',
         'deposits.adjust': '0j',
         'deposits.approve': '0k',
@@ -307,6 +308,13 @@ service cloud.firestore {
         allow get: if resource == null && can(o, 'members.view');
         allow read: if canAt(o, resource.data.homeBranchId, 'members.view');
         allow write: if false;
+
+        // Notes staff wrote on the member's record (members/notes.ts): for those who see the member, at their home
+        // branch, so the member page lists them as they are (newest first).
+        match /notes/{n} {
+          allow read: if canAt(o, get(/databases/$(database)/documents/orgs/$(o)/members/$(m)).data.homeBranchId, 'members.view');
+          allow write: if false;
+        }
       }
 
       match /plans/{p} {
@@ -331,6 +339,12 @@ service cloud.firestore {
 
       // Online payment requests (Razorpay links / UPI QR codes), live-watched by the console.
       match /paymentRequests/{r} {
+        allow read: if canAt(o, resource.data.branchId, 'payments.view');
+        allow write: if false;
+      }
+
+      // Refunds above the limit waiting for a second person (billing/refundApprovals.ts, D40).
+      match /refundRequests/{r} {
         allow read: if canAt(o, resource.data.branchId, 'payments.view');
         allow write: if false;
       }

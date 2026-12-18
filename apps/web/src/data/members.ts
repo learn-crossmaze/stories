@@ -224,3 +224,23 @@ export async function wardsOf(orgId: string, branchId: string, guardianId: strin
   );
   return snap.docs.map((d) => withId<Member>(d));
 }
+
+/** A note on a member's record (functions/src/members/notes.ts): dated and signed; a correction names the note it puts right. */
+export interface MemberNote {
+  id: string;
+  text: string;
+  authorUid: string;
+  authorName: string;
+  at: Timestamp | null;
+  editedAt: Timestamp | null;
+  corrects: { noteId: string; at: Timestamp | null; authorName: string | null } | null;
+}
+
+/** How long the author may still change or remove their note (EDIT_WINDOW_MS on the server, which decides). */
+export const NOTE_EDIT_MINUTES = 15;
+
+/** The member's notes, newest first (the latest 50). */
+export async function memberNotes(orgId: string, memberId: string): Promise<MemberNote[]> {
+  const snap = fromServer(await getDocs(query(collection(db(), `orgs/${orgId}/members/${memberId}/notes`), orderBy('at', 'desc'), limit(50))));
+  return snap.docs.map((d) => withId<MemberNote>(d));
+}

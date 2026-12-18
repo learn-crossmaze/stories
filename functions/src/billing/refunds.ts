@@ -6,7 +6,9 @@ import { money } from '../catalogue/model.js';
 import { recordAudit } from '../core/audit.js';
 import { query, requestIdSchema } from '../core/callable.js';
 import { errors } from '../core/errors.js';
+import { RetryLater } from '../core/retry.js';
 import { db } from '../core/firebase.js';
+import { branchValues, inEffect } from '../core/overrides.js';
 import { id, reason } from '../core/schemas.js';
 import { refundMachine } from '../machines/billing.js';
 import { balanceOf, depositRef, postLedger } from './ledger.js';
@@ -37,6 +39,8 @@ const REFUNDABLE = ['SUCCESS', 'NEEDS_ATTENTION'];
 const OPEN_REFUND = ['PROCESSING', 'PENDING', 'NEEDS_ATTENTION'];
 /** A refund with no answer saved is given up as "never made" only after this long (Razorpay lists a new refund within seconds). */
 const RELEASE_AFTER_MS = 10 * 60_000;
+/** An approved refund Razorpay was never asked for (its step after the commit gave up) is released after this long. */
+const UNASKED_RELEASE_MS = 12 * 3_600_000;
 
 interface RazorpayRefund {
   id: string;
@@ -104,6 +108,105 @@ const unconfirmed = () =>
 /** A refusal Razorpay will not change its mind about (bad request, not enough balance, refund failed): the refund was not made. */
 const definite = (e: unknown) => e instanceof RazorpayError && e.status >= 400 && e.status < 500;
 
+/** What a refund asks for: the amount, its deposit part, how it goes back, and why. */
+export type RefundAsk = Pick<z.infer<typeof refundSchema>, 'amountMinor' | 'depositMinor' | 'method' | 'reference' | 'speed' | 'reason'>;
+
+export const refundRequestsCol = (orgId: string) => db.collection(`orgs/${orgId}/refundRequests`);
+const refundsConfigRef = (orgId: string) => db.doc(`orgs/${orgId}/config/refunds`);
+
+/** Refund requests still waiting for approval on a payment (`except` one being decided): their amounts are held back. */
+export async function waitingOn(tx: Transaction, orgId: string, paymentId: string, except?: string): Promise<number> {
+  const waiting = await tx.get(refundRequestsCol(orgId).where('paymentId', '==', paymentId).where('status', '==', 'REQUESTED'));
+  return waiting.docs.filter((d) => d.id !== except).reduce((n, d) => n + (d.get('amountMinor') as number), 0);
+}
+
+/**
+ * The largest refund one person may make alone at a branch, in paise (its own, else the organization's; null: no
+ * limit, every refund is made directly). Library rules set it (docs/PAYMENTS.md, D40).
+ */
+export async function refundLimitAt(tx: Transaction, orgId: string, branchId: string): Promise<number | null> {
+  const cfg = await tx.get(refundsConfigRef(orgId));
+  const num = (v: unknown) => (typeof v === 'number' ? v : null);
+  return inEffect<number | null>(num(branchValues(cfg, branchId).approvalAboveMinor), num(cfg.exists ? cfg.get('approvalAboveMinor') : null), null).value;
+}
+
+/**
+ * Checks a refund of `pay` can be made as asked: a payment received, enough left on it (less what refund requests
+ * still waiting hold), the way the money came, and the deposit part. Resolves to Razorpay's payment id, if any.
+ */
+export function checkRefundable(pay: DocumentSnapshot, account: DocumentSnapshot, ask: RefundAsk, waiting: number): string | null {
+  if (pay.get('direction') !== 'IN' || !REFUNDABLE.includes(pay.get('status'))) throw errors.conflict('NOT_REFUNDABLE', 'Only a payment received from a member can be refunded.');
+  const left = refundableOf(pay);
+  if (left <= 0) throw errors.conflict('FULLY_REFUNDED', 'This payment has already been refunded in full.');
+  if (ask.amountMinor > left - waiting) {
+    if (waiting > 0) {
+      throw errors.conflict('REFUND_TOO_LARGE', `At most ${rupeesText(Math.max(0, left - waiting))} is left to refund on this payment: ${rupeesText(waiting)} waits for approval.`);
+    }
+    throw errors.invalid(`At most ₹${(left / 100).toLocaleString('en-IN')} is left to refund on this payment.`);
+  }
+  const gatewayPaymentId = (pay.get('gateway.paymentId') as string | undefined) ?? null;
+  if (ask.method === 'RAZORPAY' && !gatewayPaymentId) throw errors.invalid('This payment was taken at the counter. Refund it at the counter and record how.');
+  if (ask.method !== 'RAZORPAY' && gatewayPaymentId) throw errors.invalid('This payment came through Razorpay. Refund it through Razorpay so the money goes back the way it came.');
+  if (ask.depositMinor > 0) {
+    if (ask.depositMinor > depositLeftOf(pay)) throw errors.invalid('The deposit part is more than this payment collected as deposit.');
+    if (ask.depositMinor > balanceOf(account)) throw errors.conflict('DEPOSIT_INSUFFICIENT', "The member's deposit balance is less than the deposit part.");
+  }
+  return gatewayPaymentId;
+}
+
+/**
+ * Write phase: the refund record (`refundRef`) and its amount counted against the payment. A counter refund is made
+ * then and there (deposit ledger, WhatsApp, audit); a Razorpay one is PROCESSING until Razorpay is asked. `approval`
+ * is the refund request a second person approved. Resolves to whether it was a counter refund.
+ */
+export function writeRefund(
+  tx: Transaction,
+  orgId: string,
+  refundRef: FirebaseFirestore.DocumentReference,
+  pay: DocumentSnapshot,
+  member: DocumentSnapshot,
+  account: DocumentSnapshot,
+  ask: RefundAsk & { requestId: string },
+  by: { uid: string; email: string | null },
+  audit: AuditActor,
+  approval?: { refundRequestId: string; requestedBy: string; requestedByEmail: string | null },
+): boolean {
+  const branchId = pay.get('branchId') as string;
+  const memberId = pay.get('memberId') as string;
+  const offline = ask.method !== 'RAZORPAY';
+  const lines = [
+    ...(ask.amountMinor - ask.depositMinor > 0 ? [{ type: 'REFUND', amountMinor: ask.amountMinor - ask.depositMinor }] : []),
+    ...(ask.depositMinor > 0 ? [{ type: 'DEPOSIT_REFUND', amountMinor: ask.depositMinor }] : []),
+  ];
+  tx.create(refundRef, {
+    memberId, memberCode: pay.get('memberCode') ?? null, memberName: member.get('fullName') ?? null, branchId,
+    subscriptionId: pay.get('subscriptionId') ?? null, purpose: 'REFUND', direction: 'OUT', refundOf: pay.id,
+    lines, amountMinor: ask.amountMinor, depositMinor: ask.depositMinor, currency: 'INR',
+    ...(offline ? { depositTakenMinor: ask.depositMinor } : {}),
+    method: ask.method, reference: ask.reference || null, reason: ask.reason,
+    gateway: offline ? null : { provider: 'razorpay', paymentId: pay.get('gateway.paymentId') ?? null, refundId: null, speed: ask.speed },
+    status: refundMachine.start(offline ? 'SUCCESS' : 'PROCESSING'), requestId: ask.requestId, recordedBy: by.uid, recordedByEmail: by.email,
+    ...(approval ? { approval: { ...approval, approvedBy: by.uid, approvedByEmail: by.email } } : {}),
+    at: FieldValue.serverTimestamp(),
+  });
+  tx.update(pay.ref, {
+    refundedMinor: FieldValue.increment(ask.amountMinor),
+    ...(ask.depositMinor ? { refundedDepositMinor: FieldValue.increment(ask.depositMinor) } : {}),
+  });
+  if (offline) {
+    if (ask.depositMinor > 0) takeDeposit(tx, orgId, account, memberId, branchId, ask.depositMinor, refundRef.id, by.uid);
+    queueWhatsApp(tx, { orgId, branchId, event: 'refund_processed', memberId, vars: { amount: rupeesText(ask.amountMinor) }, ref: { refundId: refundRef.id } });
+    recordAudit(tx, audit, orgId, {
+      action: 'payment.refund', entityType: 'payment', entityId: pay.id, branchId, memberId, reason: ask.reason,
+      after: {
+        refundId: refundRef.id, amountMinor: ask.amountMinor, depositMinor: ask.depositMinor, method: ask.method, reference: ask.reference || null,
+        ...(approval ? { refundRequestId: approval.refundRequestId } : {}),
+      },
+    });
+  }
+  return offline;
+}
+
 /**
  * Refunds (part of) a payment. Needs `payments.refund` at the payment's
  * branch (librarians, branch managers, franchise owners, finance). The amount
@@ -132,46 +235,18 @@ export const refundPayment = query('payments-refund', refundSchema, async ({ act
     const memberId = pay.get('memberId') as string;
     await actor.require('payments.refund', input.orgId, branchId, tx);
     actor.assertDecided();
-    const [member, account] = await Promise.all([tx.get(db.doc(`orgs/${input.orgId}/members/${memberId}`)), tx.get(depositRef(input.orgId, memberId))]);
-    if (pay.get('direction') !== 'IN' || !REFUNDABLE.includes(pay.get('status'))) throw errors.conflict('NOT_REFUNDABLE', 'Only a payment received from a member can be refunded.');
-    const left = refundableOf(pay);
-    if (left <= 0) throw errors.conflict('FULLY_REFUNDED', 'This payment has already been refunded in full.');
-    if (input.amountMinor > left) throw errors.invalid(`At most ₹${(left / 100).toLocaleString('en-IN')} is left to refund on this payment.`);
-    const gatewayPaymentId = (pay.get('gateway.paymentId') as string | undefined) ?? null;
-    if (input.method === 'RAZORPAY' && !gatewayPaymentId) throw errors.invalid('This payment was taken at the counter. Refund it at the counter and record how.');
-    if (input.method !== 'RAZORPAY' && gatewayPaymentId) throw errors.invalid('This payment came through Razorpay. Refund it through Razorpay so the money goes back the way it came.');
-    if (input.depositMinor > 0) {
-      if (input.depositMinor > depositLeftOf(pay)) throw errors.invalid('The deposit part is more than this payment collected as deposit.');
-      if (input.depositMinor > balanceOf(account)) throw errors.conflict('DEPOSIT_INSUFFICIENT', "The member's deposit balance is less than the deposit part.");
+    const [member, account, waiting, limit] = await Promise.all([
+      tx.get(db.doc(`orgs/${input.orgId}/members/${memberId}`)),
+      tx.get(depositRef(input.orgId, memberId)),
+      waitingOn(tx, input.orgId, pay.id),
+      refundLimitAt(tx, input.orgId, branchId),
+    ]);
+    const gatewayPaymentId = checkRefundable(pay, account, input, waiting);
+    // Above the limit, a second person approves it first (billing/refundApprovals.ts, D40).
+    if (limit !== null && input.amountMinor > limit) {
+      throw errors.conflict('REFUND_NEEDS_APPROVAL', `Refunds above ${rupeesText(limit)} need a second person. Ask for approval instead.`);
     }
-
-    const offline = input.method !== 'RAZORPAY';
-    const lines = [
-      ...(input.amountMinor - input.depositMinor > 0 ? [{ type: 'REFUND', amountMinor: input.amountMinor - input.depositMinor }] : []),
-      ...(input.depositMinor > 0 ? [{ type: 'DEPOSIT_REFUND', amountMinor: input.depositMinor }] : []),
-    ];
-    tx.create(refundRef, {
-      memberId, memberCode: pay.get('memberCode') ?? null, memberName: member.get('fullName') ?? null, branchId,
-      subscriptionId: pay.get('subscriptionId') ?? null, purpose: 'REFUND', direction: 'OUT', refundOf: pay.id,
-      lines, amountMinor: input.amountMinor, depositMinor: input.depositMinor, currency: 'INR',
-      ...(offline ? { depositTakenMinor: input.depositMinor } : {}),
-      method: input.method, reference: input.reference || null, reason: input.reason,
-      gateway: offline ? null : { provider: 'razorpay', paymentId: gatewayPaymentId, refundId: null, speed: input.speed },
-      status: refundMachine.start(offline ? 'SUCCESS' : 'PROCESSING'), requestId: input.requestId, recordedBy: actor.uid, recordedByEmail: actor.email,
-      at: FieldValue.serverTimestamp(),
-    });
-    tx.update(payRef, {
-      refundedMinor: FieldValue.increment(input.amountMinor),
-      ...(input.depositMinor ? { refundedDepositMinor: FieldValue.increment(input.depositMinor) } : {}),
-    });
-    if (offline) {
-      if (input.depositMinor > 0) takeDeposit(tx, input.orgId, account, memberId, branchId, input.depositMinor, refundRef.id, actor.uid);
-      queueWhatsApp(tx, { orgId: input.orgId, branchId, event: 'refund_processed', memberId, vars: { amount: rupeesText(input.amountMinor) }, ref: { refundId: refundRef.id } });
-      recordAudit(tx, audit, input.orgId, {
-        action: 'payment.refund', entityType: 'payment', entityId: pay.id, branchId, memberId, reason: input.reason,
-        after: { refundId: refundRef.id, amountMinor: input.amountMinor, depositMinor: input.depositMinor, method: input.method, reference: input.reference || null },
-      });
-    }
+    const offline = writeRefund(tx, input.orgId, refundRef, pay, member, account, input, { uid: actor.uid, email: actor.email }, audit);
     return { replay: null, branchId, memberId, gatewayPaymentId, offline };
   });
   if (reserved.replay) {
@@ -345,6 +420,13 @@ async function applyRefundStatus(orgId: string, refundId: string, refund: Razorp
  * after it was made, was never made: it is released, recorded as by `by`. Razorpay's errors are thrown as they come.
  */
 export async function recheckRefund(orgId: string, r: DocumentSnapshot, source: 'check' | 'nightly', by: AuditActor) {
+  // An approved refund Razorpay hasn't been asked for yet is the approval's step after the commit to finish
+  // (askApproved): until UNASKED_RELEASE_MS, by when that step has had all its tries, it is left to it.
+  const age = Date.now() - ((r.get('at') as Timestamp | undefined)?.toMillis() ?? 0);
+  if (r.get('approval') && !r.get('gateway.askedAt') && r.get('status') === 'PROCESSING') {
+    if (age > UNASKED_RELEASE_MS) await release(orgId, r.id, 'Razorpay was never asked for this approved refund. Approve it again if it is still due.', by);
+    return;
+  }
   const creds = await loadCredentials(null, orgId, r.get('branchId'), { requireEnabled: false });
   let refund: RazorpayRefund | null = null;
   const gatewayRefundId = r.get('gateway.refundId') as string | null;
@@ -354,7 +436,6 @@ export async function recheckRefund(orgId: string, r: DocumentSnapshot, source: 
     const list = await rzp<{ items: (RazorpayRefund & { receipt?: string })[] }>(creds, 'GET', `/payments/${r.get('gateway.paymentId')}/refunds`);
     refund = list.items.find((i) => i.receipt === r.id) ?? null;
   }
-  const age = Date.now() - ((r.get('at') as Timestamp | undefined)?.toMillis() ?? 0);
   if (refund) await applyRefundStatus(orgId, r.id, refund, source);
   else if (r.get('status') === 'PROCESSING' && age > RELEASE_AFTER_MS) await release(orgId, r.id, 'Razorpay has no record of this refund.', by);
 }
@@ -374,6 +455,53 @@ export const checkRefund = query('payments-checkRefund', z.strictObject({ orgId:
   }
   return describe(await ref.get());
 });
+
+/**
+ * Asks Razorpay for an approved refund (the step after `payments-decideRefund` commits; D24). Asked once only: the
+ * ask is claimed (`gateway.askedAt`) before it is sent, so a step run again checks what Razorpay has (recheckRefund)
+ * instead of asking twice. A definite refusal releases the refund (FAILED, the amount back on the payment); no answer
+ * leaves it PROCESSING and the step is tried again later (RetryLater), as is the nightly check.
+ */
+export async function askApproved(orgId: string, refundId: string, audit: AuditActor) {
+  const ref = db.doc(`orgs/${orgId}/payments/${refundId}`);
+  const claim = await db.runTransaction(async (tx) => {
+    const r = await tx.get(ref);
+    if (!r.exists || r.get('status') !== 'PROCESSING' || r.get('method') !== 'RAZORPAY') return null;
+    if (r.get('gateway.askedAt')) return { asked: true, r };
+    tx.update(ref, { 'gateway.askedAt': FieldValue.serverTimestamp() });
+    return { asked: false, r };
+  });
+  if (!claim) return;
+  if (claim.asked) {
+    try {
+      await recheckRefund(orgId, await ref.get(), 'check', audit);
+    } catch (e) {
+      throw new RetryLater(`Razorpay could not be asked about refund ${refundId}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    return;
+  }
+  const r = claim.r;
+  let refund: RazorpayRefund;
+  try {
+    const creds = await loadCredentials(null, orgId, r.get('branchId') as string, { requireEnabled: false });
+    refund = await rzp<RazorpayRefund>(creds, 'POST', `/payments/${r.get('gateway.paymentId')}/refund`, {
+      amount: r.get('amountMinor'),
+      speed: r.get('gateway.speed') ?? 'normal',
+      receipt: refundId,
+      notes: { orgId, branchId: r.get('branchId'), memberId: r.get('memberId'), refundId },
+    });
+  } catch (e) {
+    if (!(e instanceof RazorpayError) || definite(e)) {
+      await release(orgId, refundId, e instanceof RazorpayError ? e.message : 'Online payments are not set up for this branch.', audit);
+      return;
+    }
+    logger.warn('payments-decideRefund: outcome unknown, left processing', { orgId, refundId, status: e.status, error: e.message });
+    await ref.update({ lastError: e.message }).catch(() => undefined);
+    throw new RetryLater(`Razorpay did not answer for refund ${refundId}.`);
+  }
+  if (refund.status === 'failed') return release(orgId, refundId, 'Razorpay could not make this refund.', audit);
+  await settle(orgId, refundId, refund, audit);
+}
 
 /**
  * Webhook events `refund.processed` and `refund.failed` (see online.ts handleWebhook). Only a refund of the

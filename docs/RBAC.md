@@ -73,7 +73,10 @@ Two rules apply whatever role gives a permission:
 
 Maker-checker: `deposits.adjust` creates a *pending* adjustment; `deposits.approve` must be held by a **different**
 user above a configurable threshold (Master control → Library rules; a branch may keep its own, docs/DECISIONS.md
-D31). Same pattern for refunds and payroll approval.
+D31). Refunds follow the same pattern (D40): above the refund limit (Library rules → Refunds that need a second person; a branch may keep its
+own), `payments.refund` only asks for the refund, and someone else holding `payments.approveRefund` at the payment's
+branch (Branch Owner, Finance) approves or rejects it; nobody approves a refund they asked for. Payroll approval
+likewise (never the preparer or submitter).
 
 **Master control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
 branches), read-only; only a **Super Admin** changes the switches (`modules-set`). A module switched off is refused

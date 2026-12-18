@@ -8,7 +8,7 @@ import { errors } from '../core/errors.js';
 import { LINKS, notify } from '../core/notify.js';
 import { db } from '../core/firebase.js';
 import { jobGate, requireModuleAt } from '../core/modules.js';
-import { branchValues } from '../core/overrides.js';
+import { branchValues, inEffect } from '../core/overrides.js';
 import { readAll } from '../core/reads.js';
 import { id, name, reason } from '../core/schemas.js';
 import { inChunks, sweep } from '../core/sweep.js';
@@ -648,3 +648,115 @@ export const cancel = command('leave-cancel', z.strictObject({ orgId: id, leaveI
   });
   return { leaveId: req.id };
 });
+
+// ---------------------------------------------------------------- who else is away (docs/DECISIONS.md D44)
+
+/** The share of a branch's working staff away on one day above which the approval screen warns, unless set. */
+export const AWAY_WARN_PERCENT = 25;
+
+const num = (v: unknown) => (typeof v === 'number' ? v : null);
+
+/** The warning share in effect at a branch (its own, the organization's, or AWAY_WARN_PERCENT). */
+export function awayWarnPercent(config: DocumentSnapshot | undefined, branchId: string | null) {
+  return inEffect(num(branchValues(config, branchId).awayWarnPercent), num(config?.exists ? config.get('awayWarnPercent') : null), AWAY_WARN_PERCENT);
+}
+
+const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part * 100) / whole) : 100);
+
+/**
+ * Who else at the same branch is on approved or pending leave on any day of a request waiting for a decision, and
+ * the busiest of its days: how many would be away then, the requester included, out of the branch's working staff
+ * (and of their department, when the requester has one). Warns above the branch's share (awayWarnPercent). Asked by
+ * those who decide the request, at the employee's branch.
+ */
+export const alsoAway = query('leave-alsoAway', z.strictObject({ orgId: id, leaveId: id }), async ({ actor, input }) => {
+  const { req, employee, config } = await db.runTransaction(
+    async (tx) => {
+      const req = await loadRequest(tx, input.orgId, input.leaveId);
+      const branchId = (req.get('branchId') as string | null) ?? null;
+      await requireFor(actor, 'leave.approve', input.orgId, branchId, tx);
+      if (req.get('status') !== 'PENDING') throw errors.conflict('NOT_PENDING', 'This leave request has already been decided.');
+      const [employee, config] = await Promise.all([tx.get(employeesCol(input.orgId).doc(req.get('employeeId') as string)), tx.get(leaveConfigRef(input.orgId))]);
+      return { req, employee, config };
+    },
+    { readOnly: true },
+  );
+  const branchId = (req.get('branchId') as string | null) ?? null;
+  const dates = req.get('dates') as string[];
+  const wanted = new Set(dates);
+  const months = [...new Set(dates.map(monthOf))];
+  const departmentId = (employee.get('departmentId') as string | null | undefined) ?? null;
+  const working = () => employeesCol(input.orgId).where('branchId', '==', branchId).where('status', 'in', [...WORKING]);
+  const [found, staff, departmentStaff] = await Promise.all([
+    requestsCol(input.orgId).where('branchId', '==', branchId).where('months', 'array-contains-any', months).get(),
+    working().count().get(),
+    departmentId ? working().where('departmentId', '==', departmentId).count().get() : null,
+  ]);
+  const others = found.docs.filter(
+    (r) => r.get('employeeId') !== req.get('employeeId') && ['PENDING', 'APPROVED'].includes(r.get('status') as string) && (r.get('dates') as string[]).some((d) => wanted.has(d)),
+  );
+  const people = others.length ? await db.getAll(...[...new Set(others.map((r) => r.get('employeeId') as string))].map((e) => employeesCol(input.orgId).doc(e))) : [];
+  const departmentOf = new Map(people.map((p) => [p.id, (p.get('departmentId') as string | null | undefined) ?? null]));
+  const sameDepartment = (employeeId: string) => !!departmentId && departmentOf.get(employeeId) === departmentId;
+
+  // Each day: the distinct people away (the requester counted as away too).
+  const days = dates.map((date) => {
+    const away = new Set(others.filter((r) => (r.get('dates') as string[]).includes(date)).map((r) => r.get('employeeId') as string));
+    return { date, away: away.size + 1, departmentAway: [...away].filter(sameDepartment).length + 1 };
+  });
+  const busiest = days.reduce((a, b) => (b.away > a.away ? b : a), days[0] ?? { date: req.get('from') as string, away: 1, departmentAway: 1 });
+  const busiestInDepartment = days.reduce((a, b) => (b.departmentAway > a.departmentAway ? b : a), busiest);
+  const warn = awayWarnPercent(config, branchId);
+  const branchShare = pct(busiest.away, staff.data().count);
+  const departmentShare = departmentStaff ? pct(busiestInDepartment.departmentAway, departmentStaff.data().count) : null;
+  return {
+    away: others.map((r) => ({
+      leaveId: r.id,
+      employeeId: r.get('employeeId') as string,
+      employeeName: r.get('employeeName') as string,
+      typeName: r.get('typeName') as string,
+      from: r.get('from') as string,
+      to: r.get('to') as string,
+      status: r.get('status') as string,
+      dates: (r.get('dates') as string[]).filter((d) => wanted.has(d)),
+      sameDepartment: sameDepartment(r.get('employeeId') as string),
+    })),
+    branch: { staff: staff.data().count, busiestDate: busiest.date, away: busiest.away, share: branchShare },
+    department: departmentStaff
+      ? { name: (employee.get('departmentName') as string | null | undefined) ?? null, staff: departmentStaff.data().count, busiestDate: busiestInDepartment.date, away: busiestInDepartment.departmentAway, share: departmentShare }
+      : null,
+    warnPercent: warn.value,
+    warn: branchShare > warn.value || (departmentShare !== null && departmentShare > warn.value),
+  };
+});
+
+/**
+ * Sets the share of staff away above which leave approvals warn: the organization's (branchId null; percent null goes
+ * back to AWAY_WARN_PERCENT) or one branch's own (percent null: "Use organisation setting").
+ */
+export const setAwayWarning = command(
+  'leave-setAwayWarning',
+  z.strictObject({ orgId: id, branchId: id.nullable(), percent: z.number().int().min(1).max(100).nullable() }),
+  async ({ actor, input, requestId }, tx) => {
+    await actor.require('hr.config', input.orgId, input.branchId ?? undefined, tx);
+    const [config, branch] = await Promise.all([tx.get(leaveConfigRef(input.orgId)), input.branchId ? tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`)) : null]);
+    if (branch && !branch.exists) throw errors.notFound('Branch');
+    if (branch && branch.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot be changed.');
+    const before = input.branchId ? num(branchValues(config, input.branchId).awayWarnPercent) : num(config.exists ? config.get('awayWarnPercent') : null);
+    const value = input.percent ?? FieldValue.delete();
+    tx.set(
+      leaveConfigRef(input.orgId),
+      { ...(input.branchId ? { branches: { [input.branchId]: { awayWarnPercent: value } } } : { awayWarnPercent: value }), updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid },
+      { merge: true },
+    );
+    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+      action: 'leaveType.awayWarning',
+      entityType: 'config',
+      entityId: 'leave',
+      branchId: input.branchId,
+      before: { percent: before },
+      after: { percent: input.percent },
+    });
+    return { branchId: input.branchId, percent: input.percent };
+  },
+);

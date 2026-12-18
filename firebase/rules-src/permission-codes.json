@@ -69,5 +69,6 @@
   "records.delete": "15",
   "feedback.manage": "16",
   "targets.manage": "17",
-  "reviews.manage": "18"
+  "reviews.manage": "18",
+  "payments.approveRefund": "19"
 }

@@ -5,7 +5,21 @@ import { Link } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
 import { errorText } from '../../data/api';
-import { branchPayments, branchPaymentsPage, checkRefund, depositAccount, depositLeft, type Payment, type PaymentView, refundable, type RefundInput, refundPayment } from '../../data/billing';
+import {
+  branchPayments,
+  branchPaymentsPage,
+  checkRefund,
+  depositAccount,
+  depositLeft,
+  type Payment,
+  type PaymentView,
+  refundable,
+  type RefundInput,
+  refundLimitAt,
+  refundPayment,
+  requestRefund,
+  waitingRefunds,
+} from '../../data/billing';
 import { label } from '../../data/common';
 import { paths } from '../../paths';
 import { money, toMinor, when } from '../../shared/format';
@@ -16,6 +30,7 @@ import { lt } from '../../strings/library';
 import { Dialog, DialogActions, FormError, SelectField, TextField } from '../components/Dialog';
 import { NeedBranch, Notice, TabPanel, Tabs } from '../components/kit';
 import { useWorkspace } from '../Workspace';
+import { WaitingRefunds } from './RefundApprovals';
 import type { Sheet } from '../../shared/xlsx';
 import { ft } from '../../strings/files';
 import { ExportMenu } from '../components/ExportMenu';
@@ -81,6 +96,8 @@ export function RefundDialog({ orgId, payment, memberName, onClose, onDone }: { 
   const left = refundable(payment);
   const depositPart = depositLeft(payment);
   const account = useAsync(() => (depositPart > 0 ? depositAccount(orgId, payment.memberId) : Promise.resolve(null)), [orgId, payment.memberId, depositPart]);
+  // Above the limit at the payment's branch the refund is asked for, and someone else approves it (D40).
+  const limit = useAsync(() => refundLimitAt(orgId, payment.branchId), [orgId, payment.branchId]);
   const maxDeposit = Math.min(depositPart, account.data?.balanceMinor ?? 0);
   const [amount, setAmount] = useState(String(left / 100));
   const [fromDeposit, setFromDeposit] = useState('0');
@@ -104,16 +121,25 @@ export function RefundDialog({ orgId, payment, memberName, onClose, onDone }: { 
     reason: reason.trim().length < 3 ? t.required : undefined,
   };
   const e = (k: keyof typeof errors) => (touched ? errors[k] : undefined);
+  const limitMinor = limit.data ?? null;
+  const needsApproval = limitMinor !== null && Number.isFinite(amountMinor) && amountMinor > limitMinor;
 
   const submit = async (ev: React.FormEvent) => {
     ev.preventDefault();
     setTouched(true);
-    if (Object.values(errors).some(Boolean) || busy) return;
+    if (Object.values(errors).some(Boolean) || busy || limit.loading) return;
     setBusy(true);
     setError(null);
     try {
-      const r = await refundPayment({ orgId, paymentId: payment.id, amountMinor, depositMinor, method, reference: reference.trim(), speed, reason: reason.trim() }, requestId);
+      const input: RefundInput = { orgId, paymentId: payment.id, amountMinor, depositMinor, method, reference: reference.trim(), speed, reason: reason.trim() };
       const who = memberName ?? payment.memberCode ?? '';
+      if (needsApproval) {
+        await requestRefund(input, requestId);
+        onDone(lt.refundAsked(money(amountMinor), who));
+        onClose();
+        return;
+      }
+      const r = await refundPayment(input, requestId);
       onDone(r.status === 'PENDING' ? lt.refundPending(money(r.amountMinor), who) : lt.refundDone(money(r.amountMinor), who, r.gatewayRefundId));
       onClose();
     } catch (err) {
@@ -176,8 +202,14 @@ export function RefundDialog({ orgId, payment, memberName, onClose, onDone }: { 
           )}
         </div>
         <TextField label={lt.refundReason} value={reason} onChange={setReason} error={e('reason')} />
-        <FormError error={error} />
-        <DialogActions busy={busy} submitLabel={Number.isFinite(amountMinor) && amountMinor > 0 ? lt.refundSubmit(money(amountMinor)) : lt.refundTitle} onCancel={onClose} />
+        {needsApproval && <Notice tone="warn">{lt.refundNeedsApproval(money(limitMinor))}</Notice>}
+        <FormError error={error ?? limit.error} />
+        <DialogActions
+          busy={busy}
+          disabled={limit.loading}
+          submitLabel={Number.isFinite(amountMinor) && amountMinor > 0 ? (needsApproval ? lt.refundAskSubmit : lt.refundSubmit)(money(amountMinor)) : lt.refundTitle}
+          onCancel={onClose}
+        />
       </form>
     </Dialog>
   );
@@ -187,10 +219,12 @@ function BranchPayments({ orgId, branchId }: { orgId: string; branchId: string }
   const { claims } = useAuth();
   const { branchName } = useWorkspace();
   const canRefund = can(claims, 'payments.refund', orgId, branchId);
-  const [view, setView] = useState<PaymentView>('RECEIVED');
+  const [view, setView] = useState<PaymentView | 'WAITING'>('RECEIVED');
   const tabsId = useId();
-  const list = useAsync(() => branchPayments(orgId, branchId, view), [orgId, branchId, view]);
+  const list = useAsync(() => (view === 'WAITING' ? Promise.resolve([]) : branchPayments(orgId, branchId, view)), [orgId, branchId, view]);
   const attention = useAsync(() => branchPayments(orgId, branchId, 'ATTENTION'), [orgId, branchId]);
+  const waiting = useAsync(() => waitingRefunds(orgId, branchId), [orgId, branchId]);
+  const limit = useAsync(() => refundLimitAt(orgId, branchId), [orgId, branchId]);
   const [refunding, setRefunding] = useState<Payment | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
@@ -198,6 +232,7 @@ function BranchPayments({ orgId, branchId }: { orgId: string; branchId: string }
   const reload = () => {
     list.reload();
     attention.reload();
+    waiting.reload();
   };
   const openAttention = (attention.data ?? []).filter((p) => refundable(p) > 0).length;
 
@@ -229,14 +264,27 @@ function BranchPayments({ orgId, branchId }: { orgId: string; branchId: string }
           { value: 'RECEIVED', label: lt.paymentsReceived },
           { value: 'ATTENTION', label: lt.paymentsAttention, count: openAttention || undefined },
           { value: 'REFUNDS', label: lt.paymentsRefunds },
+          { value: 'WAITING', label: lt.paymentsWaiting, count: waiting.data?.length || undefined },
         ]}
       />
       <TabPanel idBase={tabsId} value={view}>
         {notice && <Notice tone="ok">{notice}</Notice>}
         <FormError error={error} />
+        {view === 'WAITING' && (
+          <WaitingRefunds
+            orgId={orgId}
+            branchId={branchId}
+            list={waiting}
+            limitMinor={limit.data ?? null}
+            onChanged={(msg) => {
+              setNotice(msg);
+              reload();
+            }}
+          />
+        )}
         {view === 'ATTENTION' && <p className="muted small">{lt.paymentsAttentionHint}</p>}
         {/* The file holds every payment of this tab, not only the latest ones listed: read again, page by page, up to the cap. */}
-        {!list.loading && rows.length > 0 && (
+        {view !== 'WAITING' && !list.loading && rows.length > 0 && (
           <div className="toolbar">
             <div className="list-actions">
               <ExportMenu
@@ -250,7 +298,7 @@ function BranchPayments({ orgId, branchId }: { orgId: string; branchId: string }
             </div>
           </div>
         )}
-        {list.loading ? (
+        {view === 'WAITING' ? null : list.loading ? (
           <SkeletonRows rows={5} />
         ) : list.error ? (
           <ErrorState message={list.error} onRetry={list.reload} />
