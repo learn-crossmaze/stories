@@ -64,5 +64,8 @@ also barcodes), shelves 16, others 24.
 - Book pattern: `config/numbering.book` (readable by any signed-in user; written only by `books-setNumbering`).
 - Counters: `counters/books`, `orgs/{o}/counters/{kind}:{fixed parts}` (copy numbers per title stay in `copies-<book code>`,
   and `MEM-{SEQ:6}` keeps `members`), `orgs/{o}/branches/{b}/counters/location:{fixed parts}`.
+- A member, employee or copy deleted because it was added by mistake (Super Admins; docs/ARCHITECTURE.md §5) gives
+  its number back only when no later number was issued from the same counter: the counter goes back by one in the
+  delete's transaction (`planCounterRollback`). Otherwise the number is simply not used again.
 - New books store `number` (their catalogue number), which `{BOOK}` uses. Older books use the digits at the end of
   their code.

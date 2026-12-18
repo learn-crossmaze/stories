@@ -9,12 +9,14 @@ import { z } from 'zod';
 import { recordAudit } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
+import { filePath } from '../core/files.js';
 import { auth, db } from '../core/firebase.js';
 import { type Limit, noteFilled, readLimits, take, visitorKey } from '../core/limits.js';
 import { notifyNew } from '../core/notify.js';
 import { coversBranch, holds, type Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { bucket } from '../catalogue/covers.js';
+import { saveFile } from '../core/storage.js';
 import { ROLES } from '../generated/rbac.js';
 import { canEditBranch, editsBranches, isManager, requireManager, rightsOf } from './admin.js';
 
@@ -93,8 +95,8 @@ export async function handleSubmit(req: Request, res: Res) {
     const bytes = Buffer.from(body.resume.data, 'base64');
     const kind = RESUME_TYPES.find((t) => t.matches(bytes));
     if (!kind || bytes.length > 2_000_000) return res.status(400).json({ ok: false, error: 'Please attach your CV as a PDF or Word file of 2 MB at most.' });
-    const path = `submissions/${ref.id}/resume.${kind.ext}`;
-    await bucket().file(path).save(bytes, { resumable: false, contentType: kind.type });
+    const path = filePath('cv', { submissionId: ref.id, file: `resume.${kind.ext}` });
+    await saveFile(path, bytes, { contentType: kind.type });
     resume = { path, name: body.resume.name || `resume.${kind.ext}`, type: kind.type };
   }
   const [branch, job] = await Promise.all([

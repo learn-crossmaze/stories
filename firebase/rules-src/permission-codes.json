@@ -65,5 +65,6 @@
   "audit.view": "11",
   "reports.view": "12",
   "config.manage": "13",
-  "org.manage": "14"
+  "org.manage": "14",
+  "records.delete": "15"
 }

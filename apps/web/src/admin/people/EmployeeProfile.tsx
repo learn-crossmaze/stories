@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
@@ -21,6 +21,7 @@ import { EmployeeSalaryPanel } from './EmployeeSalary';
 import { EmployeeDocumentsPanel } from './EmployeeDocuments';
 import { EmployeeOffersPanel } from './OfferLetters';
 import { EmployeeDialog } from './People';
+import { DeleteRecordButton } from '../components/DeleteRecord';
 import { EmployeeStatusBadge } from '../components/statusBadges';
 import { PersonalDialog, TransitionDialog } from './employeeDialogs';
 import { AccessPanel, BankPanel, Checklist, Fact } from './employeePanels';
@@ -57,6 +58,7 @@ export function EmployeeProfilePage() {
   const [notice, setNotice] = useState<string | null>(null);
   // Checklist ticks still on their way: a status change pressed now would not see them yet.
   const [ticking, setTicking] = useState(false);
+  const navigate = useNavigate();
 
   if (!org) return <NoOrgState />;
   if (employee.loading && !employee.data) return <SkeletonRows rows={5} />;
@@ -102,6 +104,8 @@ export function EmployeeProfilePage() {
               {ht.editDetails}
             </button>
           )}
+          {/* Super Admins: someone added by mistake, never paid and not signing in with roles here. */}
+          <DeleteRecordButton kind="employee" orgId={orgId} recordId={e.id} branchId={e.branchId} onDeleted={() => void navigate(paths.adminPeople, { replace: true })} />
         </div>
       </header>
       {notice && <Notice tone="ok">{notice}</Notice>}

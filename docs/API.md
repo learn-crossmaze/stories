@@ -224,6 +224,8 @@ domain on an instance, when it takes over 250 ms, has a line of its own (`loadMs
 | `users-ensureProfile` | signed in | — (query) |
 | `platform-bootstrapSuperAdmin` | configured owner email, verified, once | — |
 | `platform-speed` (query) | Super Admin | `days`: 1, 7 (default) or 30. Returns `from`, `to` (India dates), `slowMs` and `calls`: per action, job, webhook or sender, `calls`, `avgMs`, `maxMs`, `avgReads`, `maxReads`, `reads` (all its calls), `slow`, `refused`, `failed`; the most time spent first (Master control → Speed) |
+| `platform-leftoverFiles` (query) | Super Admin | `area` (`cover`, `siteImage`, `cv`, `hrFile`, `employeePhoto`, `logo`), `pageToken` (`null` for the first page). One page (at most 1,000 files) of the area's folder: `leftovers` (`path`, `size`, `created`, `area`, `why`: `RECORD_GONE`, `NOT_USED` or `UNKNOWN_NAME`), the counts of the page's other files (`inUse`, `tooNew`, `outside`), `next` (the next page's token or `null`). Changes nothing; files less than two days old are left out (docs/ARCHITECTURE.md §5, Stored files) |
+| `platform-deleteLeftoverFiles` | Super Admin | `paths`: 1–300 stored paths, each once. Each is looked at again in the transaction; only those still owned by nothing are deleted, after the commit (retried). Returns `deleted` (paths), `bytes`, `kept` (`inUse`, `tooNew`, `outside`: not in the register's folders, `missing`: already gone). Audited in the platform log as `files.leftovers.delete` |
 | `signin-status` (query) | signed in; about their own sign-in; answers before the second sign-in step | — Returns `needed` (their roles ask for the step), `done` (this sign-in passed, or needn't), `emailReady` (to those who need the step and to Super Admins; else `null`), `code` (`sentTo` masked, `resendAt`, `expiresAt` in ms, `triesLeft`) or `null` (docs/RBAC.md §4.2) |
 | `signin-sendCode` (query) | same; 10 per hour | — Emails a new 6-digit code for this sign-in to the profile's address: `{ state: 'sent', sentTo, resendAt, expiresAt, triesLeft }`, or `{ state: 'done' }` (nothing to do), `{ state: 'off' }` (email not set up). A query on purpose: the code exists only in the call's memory, and the person must hear at once if the email failed (`EMAIL_ERROR`; the code is taken back and logged as not sent; `signin.codeSent` is written only once the email service has taken it). `CODE_TOO_SOON` within a minute of the last, `NO_EMAIL_ADDRESS` |
 | `signin-verifyCode` | same; 20 per hour | `code` (6 digits). `{ done: true }` (the sign-in is recorded as passed, the token's `s2at` updated before the answer), or `{ done: false, triesLeft }` for a wrong code (answered, not refused, so the try is stored); `NO_CODE`, `CODE_EXPIRED`, `CODE_TRIES_USED` (after 5) |
@@ -252,6 +254,7 @@ domain on an instance, when it takes over 250 ms, has a line of its own (`loadMs
 | | `copies-shelve` (`branchId, locationId, copyIds`: 1–100; returns `shelved`, `unchanged`) — puts copies at the branch on one shelf | `copies.manage` at the branch |
 | | `copies-inspectMany` (`branchId, copyIds`: 1–50; returns `passed` copy ids and `skipped` codes) — passes the inspection of many returned copies, each kept in the condition on record; a copy no longer under inspection is skipped | `copies.manage` at the branch |
 | | `copies-markLost/retire` | `copies.writeOff` |
+| | `copies-deletePlan` (query: `copyId`; changes nothing), `copies-delete` (`copyId, confirm` (the copy's code, typed), `reason`) — a copy added by mistake; see Deleting a record below | `records.delete` (Super Admin) |
 | | `copies-availability` (query) | any signed-in user |
 | | `copies-availabilityMany` (query) — per-branch counts for up to 60 titles (catalogue search; the Reservations waiting list, to show which other branch has a title on its shelf) | any signed-in user |
 | | `copies-locate` (query) — which branch holds a copy, by barcode or code | `books.view` in the org (any branch) |
@@ -259,6 +262,7 @@ domain on an instance, when it takes over 250 ms, has a line of its own (`loadMs
 | Email | `email-settings` (query: the sender, `hasApiKey`, `keyUnreadable`, `provider` zeptomail or log; never the key), `email-saveSettings` (`enabled, fromName, fromAddress, host, apiKey` write-only: empty keeps the saved one; switching on needs a key), `email-sendTest` (query: `to` or null for the caller's own address; `EMAIL_NOT_CONFIGURED`, `EMAIL_ERROR`) — see [EMAIL.md](EMAIL.md) §1 | Super Admin |
 | Notifications | `notifications-overview` (query: every notification with its channels' standards, the organization's and branches' choices, email wording and values, and whether email can go out), `notifications-set` (`branchId` or null, `events: { [event]: { inApp, whatsapp, email: true/false/null, subject, body: text/null } }`: only what is sent changes; null goes back to the organization's or the standard; wording only without a branch; returns `{ changed }`), `notifications-emailLog` (query: the latest emails) — see [EMAIL.md](EMAIL.md) §2 | `config.manage` with all branches (also for `notifications-set` with a branch: an organization-wide permission) |
 | Members | `members-register/update/setStatus` (optional `aadhaar`: 12 digits; empty keeps the one on file; `members-update` audits the email before and after, and a changed email unlinks an account signed in with another one), `members-revealAadhaar` (query, audited with `recordAuditNow`; takes an optional `requestId`, only audited) | `members.manage` at the home branch |
+| | `members-deletePlan` (query: `memberId`; changes nothing), `members-delete` (`memberId, confirm` (the member's number, typed), `reason`) — a member added by mistake; see Deleting a record below | `records.delete` (Super Admin) |
 | | `members-indexList` (query; `branchId`; returns `updated`) — one-time fill of plan and renewal date for a branch's older members; answers 0 once the branch is flagged `memberListIndexedAt` | `members.view` at the branch |
 | Plans | `plans-create/update/archive` (`options[]`: 1–4 of `{duration, priceMinor}`; `discount`: `{type AMOUNT|PERCENT, value, from, to, durations[], label}` or null; see SUBSCRIPTIONS.md) | `plans.manage` |
 | Subscriptions | `subscriptions-create/cancelPending` (`duration`: the billing option; optional when the plan has one). `subscriptions-create` also takes an optional `payment: {method, amountMinor, reference}` (staff only; `me-subscribe` refuses it): the plan is sold and the counter payment recorded in one step, and the result adds `paymentId, startAt, endAt` | `subscriptions.manage`; with `payment` also `payments.recordOffline`, both at the member's branch |
@@ -281,6 +285,21 @@ domain on an instance, when it takes over 250 ms, has a line of its own (`loadMs
 | | `me-requestDelivery`, `me-cancelDelivery` (member self-service; hourly limits, see Limits) | the member's account holder or guardian; plan must include home delivery |
 | | `deliveryWebhook` (HTTPS, courier status updates) | the branch's token in `?o=&b=&t=` |
 
+### Deleting a record added by mistake
+
+`members-`, `employees-` and `copies-` `deletePlan` (queries) and `delete` (commands); docs/ARCHITECTURE.md §5. The plan
+returns `number` (the code to type), `name`, `branchId`, `removes` (`{ key, count }`: what goes, e.g. `member`,
+`subscriptions`, `history`, `events`), `files` (stored files that go after the commit), `numberReused` (the number
+counter goes back, because it was the last number issued) and `blockers` (`{ reason, key, count, message }`). The
+delete checks everything again in its own transaction. It is refused with `failed-precondition` and `MONEY_MOVED`
+(payments, a deposit, published pay), `RECORD_IN_USE` (plans, open payment links or cancelled ones Razorpay has not
+closed, loans, reservations, deliveries, exchanges, wards, messages being sent, transfers, history with members,
+payslips, reports, a sign-in with roles) or `TOO_MANY_LINKED`. It is refused with `INVALID_INPUT` at `confirm` when the number typed is not the record's (spaces
+and letter case aside). It returns `number`, `numberReused`, `files` and `folders`. Only Super Admins
+(`records.delete`, checked for the organization first, so nobody else learns whether a record exists, then at the
+record's branch). Audited as `member.delete`, `employee.delete` or `copy.delete`, the details read with
+`members.view`, `employees.view` or `books.view`.
+
 ## Website callables (docs/WEBSITE_ADMIN.md)
 
 Rights are worked out across all of the caller's organizations (`rightsOf` in `functions/src/site/admin.ts`), so no
@@ -301,6 +320,7 @@ Rights are worked out across all of the caller's organizations (`rightsOf` in `f
 | Group | Callables | Permission |
 |---|---|---|
 | Employees | `employees-create` (DRAFT record; links a Stories account with the same email), `employees-update` (job changes recorded with `effectiveDate`), `employees-linkAccount`, `employees-backfill` (records for staff who only had roles; safe to repeat) | `employees-create`: `employees.add` (OWN, SLIB and HR; branch roles at their own branches); the rest `employees.edit` at the employee's branch (org-wide for head-office records and backfill) |
+| | `employees-deletePlan` (query: `employeeId`; changes nothing), `employees-delete` (`employeeId, confirm` (the employee ID, typed), `reason`; the stored files go after the commit) — an employee added by mistake; see Deleting a record (Phase 1) | `records.delete` (Super Admin) |
 | | `employees-transition` (`START_ONBOARDING, ACTIVATE, RESIGN, WITHDRAW_RESIGNATION, START_OFFBOARDING, COMPLETE_OFFBOARDING, REHIRE`), `employees-checkItem` | `employees.lifecycle` (never on yourself) |
 | | `employees-setPrivate` | `employees.privateData`, or the employee themselves (self-onboarding) |
 | | `employees-setPhoto` (`image`: base64 JPEG/PNG/WebP ≤ 1 MB, or `null` to remove) | `employees.edit`, or the employee themselves |

@@ -59,6 +59,7 @@ export const paths = {
   adminEmail: '/admin/settings/email',
   adminVersions: '/admin/settings/versions',
   adminSpeed: '/admin/settings/speed',
+  adminLeftoverFiles: '/admin/settings/leftover-files',
   adminDocuments: '/admin/documents',
   adminOffers: '/admin/offer-letters',
   adminAttendance: '/admin/attendance',

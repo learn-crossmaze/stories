@@ -140,3 +140,4 @@ Stories answers them ([RBAC.md](RBAC.md) §4.2).
 | `reports.view` | See reports | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
 | `config.manage` ¹ | Master control: branding, library rules, and seeing the module switches | ✓ | ✓ |  |  |  |  |  |  |  |
 | `org.manage` ³ | Organizations | ✓ |  |  |  |  |  |  |  |  |
+| `records.delete` ³ | Delete a member, employee or copy added by mistake, before anything was done with it | ✓ |  |  |  |  |  |  |  |  |

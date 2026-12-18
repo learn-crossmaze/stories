@@ -184,6 +184,32 @@ export async function reserveCodes(
 }
 
 /**
+ * Giving back the number of a record deleted because it was added by mistake (core/recordDelete.ts): only when it is
+ * the last number its counter issued, so the next record takes it and no gap is left. That is when the counter's next
+ * number is one past it and that number, under the pattern in effect and on the day the record was made, renders as
+ * the record's code. Anything else (a later record took the next number, the pattern or the branch's code changed
+ * since) leaves the counter as it is: a number is never handed out while a record that has it exists. Reads only;
+ * `commit()` in the write phase moves the counter back by one.
+ */
+export async function planCounterRollback(
+  tx: Transaction,
+  opts: { kind: CodeKind; pattern: string; values: TokenValues; base: string; at: Date; code: string; bookCode?: string },
+) {
+  const path = counterPath(opts.kind, opts.pattern, opts.values, opts.base, opts.at, opts.bookCode);
+  const snap = await tx.get(db.doc(path));
+  const next = snap.get('next') as number | undefined;
+  const last = typeof next === 'number' && next > 1 ? next - 1 : null;
+  const rollsBack = last !== null && renderCode(opts.pattern, opts.values, last, opts.at) === opts.code;
+  return {
+    path,
+    rollsBack,
+    commit() {
+      if (rollsBack) tx.update(snap.ref, { next: last });
+    },
+  };
+}
+
+/**
  * Codes for several requests of one kind in one transaction, such as copies of
  * several titles received together. Requests that share a counter take
  * consecutive numbers from it, so no two get the same code (calling

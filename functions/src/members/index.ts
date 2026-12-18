@@ -1,5 +1,6 @@
 // Members, guardians and member self-service (members router).
 import { inModule } from '../core/modules.js';
+import * as del from './delete.js';
 import * as me from './me.js';
 import * as members from './members.js';
 
@@ -11,6 +12,9 @@ export const routes = {
     'members-revealAadhaar': members.revealAadhaar,
     'members-setStatus': members.setStatus,
     'members-indexList': members.indexList,
+    // Deleting a member added by mistake (Super Admins, core/recordDelete.ts).
+    'members-deletePlan': del.deletePlan,
+    'members-delete': del.deleteMember,
     // Member self-service (ownership-checked).
     'me-overview': me.overview,
     'me-joinOptions': me.joinOptions,

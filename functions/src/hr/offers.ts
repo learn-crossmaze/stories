@@ -7,6 +7,7 @@ import { bucket } from '../catalogue/covers.js';
 import { brandingOf } from '../core/branding.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
+import { filePath } from '../core/files.js';
 import { db } from '../core/firebase.js';
 import { LINKS, notify } from '../core/notify.js';
 import type { Actor } from '../core/rbac.js';
@@ -218,7 +219,7 @@ async function stageLetter(actor: Actor, kind: LetterKind, input: OfferTerms | L
   const brand = await letterheadBrand(c.ctx.branding);
   const pdf = Buffer.from(await letterPdf(c.content, { orgName: c.ctx.orgName, branchLines: c.ctx.branchLines, preview: false, brand }));
   const letterId = offersCol(input.orgId).doc().id;
-  const file = await storeNew(`hr/${input.orgId}/${input.employeeId}/${letterId}.pdf`, pdf, 'application/pdf');
+  const file = await storeNew(filePath('hrFile', { orgId: input.orgId, employeeId: input.employeeId, file: `${letterId}.pdf` }), pdf, 'application/pdf');
   return { value: { id: letterId, content: JSON.stringify(c.content), size: pdf.length, storagePath: file.name, storageBucket: file.bucket.name }, discard: () => deleteFile(file) };
 }
 

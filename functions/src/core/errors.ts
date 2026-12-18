@@ -209,6 +209,11 @@ export const REASONS = {
   RUN_STALE: { kind: 'failed-precondition', message: 'Something changed since this run was prepared. Prepare it again first.' },
   NOT_SUBMITTED: { kind: 'failed-precondition', message: 'This run is not waiting for approval.' },
 
+  // ---- Deleting a record added by mistake (core/recordDelete.ts; Super Admins).
+  MONEY_MOVED: { kind: 'failed-precondition', message: 'Money has been taken, held or paid for this record, so it is kept. Close or offboard it instead.' },
+  RECORD_IN_USE: { kind: 'failed-precondition', message: 'Other records still refer to this one, so it cannot be deleted.' },
+  TOO_MANY_LINKED: { kind: 'failed-precondition', message: 'This record has too much attached to it to delete in one go. Close or offboard it instead.' },
+
   // ---- The website, WhatsApp and email.
   EMAIL_ERROR: { kind: 'failed-precondition', message: "The email couldn't be sent. Please try again." },
   EMAIL_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Email is not set up yet. A Super Admin sets it up under Master control → Email.' },

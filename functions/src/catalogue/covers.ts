@@ -9,7 +9,8 @@ import { AppError, errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
-import { bucket, downloadUrl, IMAGE_TYPES } from '../core/storage.js';
+import { filePath } from '../core/files.js';
+import { bucket, downloadUrl, IMAGE_TYPES, saveFile } from '../core/storage.js';
 
 /** Largest cover accepted; the console shrinks photos to ~100 KB before sending. */
 export const MAX_COVER_BYTES = 1_500_000;
@@ -131,15 +132,13 @@ export const setCover = query(
       const kind = IMAGE_TYPES.find((t) => t.matches(bytes));
       if (!kind) throw errors.invalid('The cover must be a JPEG, PNG or WebP image.');
       if (bytes.length > MAX_COVER_BYTES) throw errors.invalid('The cover image is too large (1.5 MB at most).');
-      const b = bucket();
-      const path = `covers/${input.bookId}/${input.requestId}.${kind.ext}`;
+      const path = filePath('cover', { bookId: input.bookId, file: `${input.requestId}.${kind.ext}` });
       const token = randomUUID();
-      await b.file(path).save(bytes, {
-        resumable: false,
+      const file = await saveFile(path, bytes, {
         contentType: kind.type,
         metadata: { cacheControl: 'public, max-age=31536000, immutable', metadata: { firebaseStorageDownloadTokens: token } },
       });
-      cover = { coverUrl: downloadUrl(b.name, path, token), coverPath: path };
+      cover = { coverUrl: downloadUrl(file.bucket.name, path, token), coverPath: path };
     }
 
     let previousPath: string | null;

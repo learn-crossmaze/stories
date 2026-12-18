@@ -509,6 +509,38 @@ so it undoes nothing the handler already did (see Fail closed below).
   commands' idempotency records. Function settings: non-secret ones (`BOOTSTRAP_SUPER_ADMIN_EMAIL`) in the committed `functions/.env`
   (`functions/.env.local` for the emulator); private ones (`GOOGLE_BOOKS_API_KEY`, `ENFORCE_APP_CHECK`) in the
   git-ignored `functions/.env.stories-for-all` (the optional `FUNCTIONS_ENV` secret for CI deploys).
+- **Stored files** (`core/files.ts`, the file register): every place in Cloud Storage the app writes a file is
+  listed with the record that owns each file there. Covers are under `covers/{bookId}/` and owned by the book's
+  `coverPath`. Website pictures are under `site/{month}/` and owned by any website item that shows them. CVs are under
+  `submissions/{id}/` and owned by the enquiry's `resume.path`. Employees' documents and letters are under
+  `hr/{orgId}/{employeeId}/` and owned by the document's `storagePath`. Staff photos are under
+  `employee-photos/{orgId}/{employeeId}/` and owned by the employee's `photoPath`. Logos are under `branding/{orgId}/`
+  and owned by the organization's `branding.logoPath`. Paths are made with `filePath(area, parts)`, which refuses a
+  part that could leave its folder, and saved with `saveFile` (`core/storage.ts`), which refuses a path the register
+  doesn't know. `functions/test/unit/files.test.ts` fails in three cases: `storage.rules` names a folder the register
+  doesn't (or opens one to the public that isn't), a file is saved anywhere but through `saveFile` with a
+  `filePath(…)`, or an area is never written. **Leftover files** are files in those places that no record owns any
+  more. Their record was deleted, the file was replaced, or an upload's change never committed. Master control →
+  Leftover files (Super Admins; `platform-leftoverFiles`, `platform-deleteLeftoverFiles`) and the script
+  `npm --prefix functions run files:leftovers -- --project <id> [--delete]` list them first, which changes nothing,
+  and offer the list as a CSV. They delete only once the person confirms. The delete looks at each file again in its
+  transaction and deletes only those still owned by nothing, after the commit (D24), with one entry in the
+  platform's audit log (`files.leftovers.delete`). Files less than two days old are left alone (an upload may still
+  be on its way), and nothing outside the register's folders is ever looked at.
+- **Deleting a record added by mistake** (`core/recordDelete.ts`; Super Admins, permission `records.delete`; D36): a
+  member, an employee or a copy that should never have been made (a duplicate, a typo in the wrong branch). The
+  module that owns each kind lists what goes with it (`members/delete.ts`, `hr/delete.ts`, `inventory/delete.ts`).
+  The plan (`*-deletePlan`, a read-only transaction that changes nothing) lists the documents, files and index
+  entries that would go, and whether the number would be given back. The delete reads it all again in its own
+  transaction. It is refused with `MONEY_MOVED` when money moved (payments received, a deposit taken, pay published)
+  and with `RECORD_IN_USE` when other records refer to it (plans, loans, reservations, deliveries, exchanges,
+  transfers, payslips, reports, a sign-in with roles). `TOO_MANY_LINKED` means there is more linked data than one
+  transaction may remove. Those records are closed, offboarded or written off instead, as before. The delete asks for
+  the record's number typed out (spaces and letter case aside) and a reason, and removes everything in
+  one transaction with its audit entry. The number counter goes back by one only when the number was the last one
+  issued (`planCounterRollback` in `core/numbering.ts`), so no number is ever issued twice for records that still
+  exist. Stored files (an employee's photo, documents and letters) are deleted after the commit (`removeRecordFiles`,
+  retried by the maintenance job).
 - **Testing:** unit tests on pure domain functions (state machines, payroll math, recurrence) with Vitest;
   integration tests against the emulators (including concurrency tests that fire parallel callables).
 

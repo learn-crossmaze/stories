@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { bucket } from '../../src/catalogue/covers.js';
 import { errors } from '../../src/core/errors.js';
+import { filePath } from '../../src/core/files.js';
 import { db } from '../../src/core/firebase.js';
 import * as docs from '../../src/hr/documents.js';
 import * as emp from '../../src/hr/employees.js';
@@ -106,14 +107,15 @@ describe('employee documents', () => {
 
   it('files staged before a command are removed when it does not commit; a replay stages nothing', async () => {
     let staged = 0;
-    const prefix = `test-staged/${org}/`;
+    // Files are stored only at a place in the file register (core/files.ts): a folder of an employee no record names.
+    const prefix = `hr/${org}/test-staged/`;
     const fn = stagedCommand(
       'test-staged',
       z.strictObject({ fail: z.boolean() }),
       async ({ actor }) => {
         await actor.require('documents.verify', org);
         staged += 1;
-        const file = await storeNew(`${prefix}${randomUUID()}.txt`, Buffer.from('staged'), 'text/plain');
+        const file = await storeNew(filePath('hrFile', { orgId: org, employeeId: 'test-staged', file: `${randomUUID()}.txt` }), Buffer.from('staged'), 'text/plain');
         return { value: file.name, discard: () => deleteFile(file) };
       },
       async ({ actor, input }, tx, path) => {

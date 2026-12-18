@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import { bucket } from '../catalogue/covers.js';
 import { type AfterContext, type CallContext, type CommandContext, command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
+import { saveFile } from '../core/storage.js';
 
 /** A file in the default bucket. */
 export type StoredFile = ReturnType<ReturnType<typeof bucket>['file']>;
@@ -41,14 +42,13 @@ export function stagedCommand<S extends z.ZodObject, R, P>(
 
 /**
  * Saves a new file at `path` (default: private, never cached), refusing to
- * replace a file already there. Stage files under a fresh random name.
+ * replace a file already there. Stage files under a fresh random name, at a
+ * place in the file register (`filePath`, core/files.ts).
  */
 export async function storeNew(path: string, bytes: Buffer, contentType: string, metadata: Record<string, unknown> = { cacheControl: 'private, no-store' }): Promise<StoredFile> {
-  const file = bucket().file(path);
-  const [exists] = await file.exists();
+  const [exists] = await bucket().file(path).exists();
   if (exists) throw errors.conflict('RETRY', 'Something went wrong on our side. Please try again.');
-  await file.save(bytes, { resumable: false, contentType, metadata });
-  return file;
+  return saveFile(path, bytes, { contentType, metadata });
 }
 
 export async function deleteFile(file: StoredFile): Promise<void> {

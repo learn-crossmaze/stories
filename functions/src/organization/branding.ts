@@ -9,6 +9,7 @@ import { recordAudit } from '../core/audit.js';
 import { brandColor, brandingOf, brandShortName, LOGO_TYPES, MAX_LOGO_BYTES } from '../core/branding.js';
 import { command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
+import { filePath } from '../core/files.js';
 import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
@@ -62,7 +63,7 @@ export const setLogo = stagedCommand(
     if (!kind) throw errors.invalid('The logo must be a PNG or JPEG image.');
     if (bytes.length > MAX_LOGO_BYTES) throw errors.invalid(`The logo is too large (${MAX_LOGO_BYTES / 1000} KB at most).`);
     const token = randomUUID();
-    const file = await storeNew(`branding/${input.orgId}/${randomUUID()}.${kind.ext}`, bytes, kind.type, {
+    const file = await storeNew(filePath('logo', { orgId: input.orgId, file: `${randomUUID()}.${kind.ext}` }), bytes, kind.type, {
       cacheControl: 'public, max-age=31536000, immutable',
       metadata: { firebaseStorageDownloadTokens: token },
     });

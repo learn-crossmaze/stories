@@ -118,7 +118,8 @@
     ]
   },
   "superAdminOnly": [
-    "org.manage"
+    "org.manage",
+    "records.delete"
   ],
   "areas": [
     {
@@ -239,7 +240,8 @@
         "audit.view": "See the audit log",
         "reports.view": "See reports",
         "config.manage": "Master control: branding, library rules, and seeing the module switches",
-        "org.manage": "Organizations"
+        "org.manage": "Organizations",
+        "records.delete": "Delete a member, employee or copy added by mistake, before anything was done with it"
       }
     }
   ],
@@ -556,6 +558,7 @@
     "config.manage": [
       "OWN"
     ],
-    "org.manage": []
+    "org.manage": [],
+    "records.delete": []
   }
 }

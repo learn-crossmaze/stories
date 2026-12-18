@@ -150,7 +150,7 @@ gets the branding without the path). Each part is null until set.
 | `employees/{employeeId}` | code, uid, fullName, contact, dob, gender, employmentType, designation, reportingManagerId, dateOfJoining, status (DRAFT, ONBOARDING, ACTIVE, NOTICE_PERIOD, OFFBOARDING, OFFBOARDED; [moves](STATE_MACHINES.md#employee-employee)), currentBranchId (projection), pfApplicable, esiApplicable, exit{} | public-within-org fields only |
 | `employees/{id}/private/profile` | address, emergencyContact, bankAccount (masked + tokenized ref), PAN/UAN/ESIC numbers | HR/Finance + self only |
 | `employees/{id}/assignments/{id}` | branchId, departmentId, designation, effectiveFrom, effectiveTo | history preserved |
-| `employees/{id}/documents/{id}` | type, storagePath, status (PENDING, VERIFIED, REJECTED, EXPIRED, SUPERSEDED, REMOVED; [moves](STATE_MACHINES.md#employee-document-employeedocument)), uploadedBy/At, verifiedBy/At | files under `private/` Storage paths |
+| `employees/{id}/documents/{id}` | type, storagePath, status (PENDING, VERIFIED, REJECTED, EXPIRED, SUPERSEDED, REMOVED; [moves](STATE_MACHINES.md#employee-document-employeedocument)), uploadedBy/At, verifiedBy/At | the file at `hr/{orgId}/{employeeId}/{documentId}.{ext}` in Storage (§3.3) |
 | `shifts/{shiftId}` | branchId, name, start, end, breakMins, graceMins, lateAfterMins, earlyExitBeforeMins, workingDays[], activeFrom/To | |
 | `shiftAssignments/{id}` | employeeId, shiftId, effectiveFrom/To | |
 | `holidays/{id}` | branchId \| null (org-wide), dateKey, name | |
@@ -176,6 +176,27 @@ gets the branding without the path). Each part is null until set.
 | `config/notifications` | which channels each notification uses: `events.{event}` (`inApp`, `whatsapp`, `email`: true or false; an email's `subject`, `body`), `branches.{branchId}.{event}` (a branch's own channel choices), `updatedAt`, `updatedBy` (docs/EMAIL.md §2) | written only by `notifications-set` (`config.manage`), audited as `config.notifications` / `config.notifications.branch`; read through a one-minute cache, and afresh by the senders |
 | `emailOutbox/{id}` | an email to send: branchId, event, memberId or uid, vars, ref, status (QUEUED, SENDING, SENT, SKIPPED, FAILED; [moves](STATE_MACHINES.md#email-email)), attempts, nextAttemptAt, error, failedAt; once sent: messageId, toMasked, recipientName, subject, sentAt; TTL `expireAt` (+90 days) (docs/EMAIL.md §3) | queued in the transaction of the change it reports, sent by `email-send`; clients denied |
 | top-level `config/modules` | head office's state of its own modules (the Website): `{ website, updatedAt }`, a module left out at its standard state (docs/MODULE_SWITCHES.md §2) | copied by `modules-set` when head office's state changes; read by every signed-in console (`config/{k}`) |
+
+### 3.3 Stored files (Cloud Storage)
+
+Every place the app writes a file is in the file register, `functions/src/core/files.ts`, with the record that owns
+each file there (docs/ARCHITECTURE.md §5, Stored files). Files are saved only through `saveFile` with a path made by
+`filePath`; a unit test holds the code and `storage.rules` to the register.
+
+| Path | Owned by (the file is in use while it holds the path) | Read by |
+|---|---|---|
+| `covers/{bookId}/{requestId}.{ext}` | `books/{bookId}.coverPath` | anyone (public catalogue artwork) |
+| `site/{yyyy-mm}/{requestId}.{ext}` | any website item (`siteContent`, `siteBranches`, `sitePosts`, `sitePromotions`, `siteJobs`, `siteTestimonials`) whose draft or live copy shows it | its download address |
+| `submissions/{submissionId}/resume.{ext}` | `siteSubmissions/{submissionId}.resume.path` | `site-resume` only |
+| `hr/{orgId}/{employeeId}/{documentId}.{ext}` | `orgs/{orgId}/employees/{employeeId}/documents/{documentId}.storagePath` (uploads and issued letters alike) | `documents-open`, `offers-open` only (audited) |
+| `employee-photos/{orgId}/{employeeId}/{random}.{ext}` | `orgs/{orgId}/employees/{employeeId}.photoPath` | its download address |
+| `branding/{orgId}/{random}.{ext}` | `orgs/{orgId}.branding.logoPath` | its download address |
+
+Payslips and letter previews are made when they are opened and never stored. A file no record owns any more (its
+record deleted, the file replaced, an upload whose change failed) is a leftover file: Master control → Leftover files
+and `npm --prefix functions run files:leftovers` find and delete them, audited in the platform log
+(`platformAuditLogs`, action `files.leftovers.delete`). Deleting an employee added by mistake deletes their photo,
+documents and letters, and anything else under their two folders, after the commit.
 
 ## 4. Index plan (initial — only for known queries)
 
@@ -208,6 +229,7 @@ Single-field exemptions for large text fields (`synopsis`, `before`/`after` in a
 | Deposit balance == Σ ledger | Balance changed only by `deposits.post()` in the same transaction as the ledger entry; nightly reconciliation job flags drift. |
 | Webhook processed once | Transaction `create()`s `paymentEvents/{eventId}`; already-exists → no-op. |
 | One attendance per employee/day | Deterministic ID; check-in uses `create()`; check-out requires existing doc without checkout. |
+| A record deleted by mistake leaves nothing behind | The plan and the delete read the same documents; the delete reads them again in its own transaction, refuses if money moved or another record refers to it, and removes the record, its sub-records and index entries with its audit entry in one transaction (at most 450 writes, else `TOO_MANY_LINKED`). The number counter goes back only when the record holds the latest number (`core/numbering.ts` `planCounterRollback`). Two deletes at once: the second re-reads, finds nothing, and fails `NOT_FOUND`. Stored files go after the commit. |
 | One task completion | Completion transaction requires `status ∈ {PENDING, IN_PROGRESS, OVERDUE, REJECTED}` and all mandatory items answered. |
 
 ## 6. Denormalized fields register

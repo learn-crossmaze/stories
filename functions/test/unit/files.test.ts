@@ -1,0 +1,150 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import ts from 'typescript';
+import { describe, expect, it } from 'vitest';
+
+import { FILE_AREA_KEYS, FILE_AREAS, fileAreaOf, filePath, holdsFile, ownerOf, showsFile } from '../../src/core/files.js';
+import { saveFile } from '../../src/core/storage.js';
+
+// The file register (core/files.ts): every place the app writes a file is in it, with the record that owns the file.
+// These tests read storage.rules and the functions' source, so a new place written without a line in the register
+// fails here, not in production when the leftover-files tools meet a file they can't place.
+const SRC = fileURLToPath(new URL('../../src/', import.meta.url));
+const RULES = fileURLToPath(new URL('../../../firebase/storage.rules', import.meta.url));
+
+const files = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []));
+
+/** A path pattern with its part names left out: `covers/{bookId}/{file}` and `covers/{id}/{name}` are the same place. */
+const shape = (pattern: string) => pattern.replace(/\{[^}]*\}/g, '{}');
+
+/** The `match /…` paths inside storage.rules' bucket block, as patterns (`{allPaths=**}`, the default deny, left out). */
+function rulesMatches(text: string): { pattern: string; publicRead: boolean }[] {
+  const out: { pattern: string; publicRead: boolean }[] = [];
+  const lines = text.split('\n');
+  lines.forEach((line, i) => {
+    const m = /^\s*match \/([^\s{]\S*) \{/.exec(line);
+    if (!m || m[1].startsWith('b/') || m[1].includes('=**')) return;
+    // The rule's own lines, up to its closing brace.
+    const body: string[] = [];
+    for (let k = i + 1; k < lines.length && !/^\s*\}/.test(lines[k]); k++) body.push(lines[k]);
+    out.push({ pattern: m[1], publicRead: body.some((b) => /allow read: if true;/.test(b)) });
+  });
+  return out;
+}
+
+interface Write {
+  where: string;
+  /** What the path argument is: a `filePath(...)` call, or how it was written instead. */
+  path: string;
+  area: string | null;
+}
+
+/** Every `saveFile(path, …)` and `storeNew(path, …)` call in functions/src, and what builds its path. */
+function writes(): { writes: Write[]; raw: string[] } {
+  const out: Write[] = [];
+  const raw: string[] = [];
+  for (const file of files(SRC)) {
+    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    const at = (node: ts.Node) => `${relative(SRC, file)}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
+    /** What each `const x = …` in the file is set to, for a path passed by name. */
+    const consts = new Map<string, ts.Expression>();
+    const collect = (node: ts.Node) => {
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) consts.set(node.name.text, node.initializer);
+      ts.forEachChild(node, collect);
+    };
+    collect(source);
+    const areaOf = (e: ts.Expression | undefined): string | null => {
+      if (e && ts.isIdentifier(e) && consts.has(e.text)) return areaOf(consts.get(e.text));
+      if (e && ts.isCallExpression(e) && ts.isIdentifier(e.expression) && e.expression.text === 'filePath') {
+        const [area] = e.arguments;
+        return area && ts.isStringLiteral(area) ? area.text : null;
+      }
+      return null;
+    };
+    const visit = (node: ts.Node) => {
+      if (ts.isCallExpression(node)) {
+        const callee = node.expression;
+        const fn = ts.isIdentifier(callee) ? callee.text : null;
+        if (fn === 'saveFile' || fn === 'storeNew') {
+          const [arg] = node.arguments;
+          out.push({ where: at(node), path: arg ? arg.getText(source) : '', area: areaOf(arg) });
+        }
+        // Writing to Storage any other way: a file's save, upload, stream, copy or move. pdf-lib's `pdf.save()` takes
+        // nothing and writes nothing anywhere.
+        const method = ts.isPropertyAccessExpression(callee) ? callee.name.text : null;
+        const storageWrite = method !== null && ['save', 'upload', 'createWriteStream', 'copy', 'move', 'rename'].includes(method) && node.arguments.length > 0;
+        if (storageWrite && !file.endsWith(join('core', 'storage.ts'))) raw.push(`${at(node)} .${method}(…)`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  // The definitions themselves pass their own parameter on.
+  return { writes: out.filter((w) => !(w.where.startsWith('hr/staged.ts') && w.path === 'path')), raw };
+}
+
+describe('the file register', () => {
+  it('builds every place from its parts and reads it back', () => {
+    const samples: Record<string, Record<string, string>> = {
+      cover: { bookId: 'b1', file: 'req.jpg' },
+      siteImage: { month: '2026-12', file: 'req.webp' },
+      cv: { submissionId: 's1', file: 'resume.pdf' },
+      hrFile: { orgId: 'o1', employeeId: 'e1', file: 'd1.pdf' },
+      employeePhoto: { orgId: 'o1', employeeId: 'e1', file: 'p.png' },
+      logo: { orgId: 'o1', file: 'l.png' },
+    };
+    expect(Object.keys(samples).sort()).toEqual([...FILE_AREA_KEYS].sort());
+    for (const area of FILE_AREA_KEYS) {
+      const path = filePath(area, samples[area] as never);
+      expect(fileAreaOf(path)).toEqual({ area, params: samples[area] });
+    }
+    expect(filePath('hrFile', { orgId: 'o1', employeeId: 'e1', file: 'd1.pdf' })).toBe('hr/o1/e1/d1.pdf');
+  });
+
+  it('never builds a path that leaves its folder, and places nothing it does not know', () => {
+    expect(() => filePath('cover', { bookId: '../x', file: 'a.jpg' })).toThrow(/not a safe path part/);
+    expect(() => filePath('logo', { orgId: 'o1', file: '..' })).toThrow(/not a safe path part/);
+    expect(() => filePath('logo', { orgId: '', file: 'a.png' })).toThrow(/not a safe path part/);
+    for (const path of ['covers/b1', 'covers/b1/x/y.jpg', 'elsewhere/a.jpg', 'hr/o1/e1', 'branding/o1/../x', '']) expect(fileAreaOf(path)).toBeNull();
+  });
+
+  it('names each file’s owner', () => {
+    expect(ownerOf(fileAreaOf('hr/o1/e1/d1.pdf')!)).toEqual({ doc: 'orgs/o1/employees/e1/documents/d1', field: 'storagePath' });
+    expect(ownerOf(fileAreaOf('employee-photos/o1/e1/p.png')!)).toEqual({ doc: 'orgs/o1/employees/e1', field: 'photoPath' });
+    expect(ownerOf(fileAreaOf('branding/o1/l.png')!)).toEqual({ doc: 'orgs/o1', field: 'branding.logoPath' });
+    expect(ownerOf(fileAreaOf('covers/b1/r.jpg')!)).toEqual({ doc: 'books/b1', field: 'coverPath' });
+    expect(ownerOf(fileAreaOf('submissions/s1/resume.pdf')!)).toEqual({ doc: 'siteSubmissions/s1', field: 'resume.path' });
+    expect(ownerOf(fileAreaOf('site/2026-12/r.jpg')!)).toEqual({ shownOn: expect.arrayContaining(['sitePosts', 'siteContent']) });
+    expect(holdsFile({ branding: { logoPath: 'branding/o1/l.png' } }, 'branding.logoPath', 'branding/o1/l.png')).toBe(true);
+    expect(holdsFile({ branding: null }, 'branding.logoPath', 'branding/o1/l.png')).toBe(false);
+    const url = `https://firebasestorage.googleapis.com/v0/b/x/o/${encodeURIComponent('site/2026-12/r.jpg')}?alt=media&token=t`;
+    expect(showsFile(JSON.stringify({ draft: { cover: { url } } }), 'site/2026-12/r.jpg')).toBe(true);
+    expect(showsFile(JSON.stringify({ draft: { cover: null } }), 'site/2026-12/r.jpg')).toBe(false);
+  });
+
+  it('knows every place storage.rules names, and the rules open exactly the public places', () => {
+    const rules = rulesMatches(readFileSync(RULES, 'utf8'));
+    const known = new Map(FILE_AREA_KEYS.map((a) => [shape(FILE_AREAS[a].pattern), a]));
+    expect(rules.length).toBeGreaterThan(0);
+    expect(rules.filter((r) => !known.has(shape(r.pattern))).map((r) => r.pattern)).toEqual([]);
+    const publicInRules = rules.filter((r) => r.publicRead).map((r) => known.get(shape(r.pattern)));
+    expect(publicInRules.sort()).toEqual(FILE_AREA_KEYS.filter((a) => FILE_AREAS[a].public).sort());
+  });
+
+  it('refuses to save a file anywhere the register doesn’t know, before reaching Storage', async () => {
+    for (const path of ['elsewhere/a.txt', 'covers/b1', 'hr/o1/e1/x/y.pdf', 'branding/o1/../x.png']) {
+      await expect(saveFile(path, Buffer.from('x'), { contentType: 'text/plain' }), path).rejects.toThrow(/not a place in the file register/);
+    }
+  });
+
+  it('every file the functions save goes to a place in the register', () => {
+    const found = writes();
+    expect(found.writes.length).toBeGreaterThanOrEqual(6);
+    expect(found.writes.filter((w) => w.area === null || !(FILE_AREA_KEYS as string[]).includes(w.area)).map((w) => `${w.where} ${w.path}`)).toEqual([]);
+    expect(new Set(found.writes.map((w) => w.area))).toEqual(new Set(FILE_AREA_KEYS));
+    expect(found.raw).toEqual([]);
+  });
+});

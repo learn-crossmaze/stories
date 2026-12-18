@@ -227,6 +227,14 @@ Physical copies live under the owning organization: `orgs/{o}/copies/{copyId}` w
     a member, are not in this list; their labels print from the book page.
 - **Condition:** NEW, GOOD, FAIR, POOR (changes are recorded as events). DAMAGED/LOST/RETIRED are *statuses*.
 - **State machine** — see [CIRCULATION.md](CIRCULATION.md). Retired copies are never deleted and never return.
+- **Delete a copy added by mistake** (Super Admins only; `copies-deletePlan`, `copies-delete`, `inventory/delete.ts`;
+  docs/ARCHITECTURE.md §5): *Delete* on the copy's page, for a copy received twice or under the wrong title. Only a
+  copy nothing has happened to with members may go. It must never have been lent, held for a member or sent to
+  another branch, must not be lent, held or in transit now, and must not be in a transfer being drawn up; otherwise
+  it is refused (`RECORD_IN_USE`) and is retired or marked lost instead. The dialog lists what goes: the copy, its
+  history entries and its barcode's index entry, so the barcode can be used again. It also says whether the copy code
+  will be issued again (only when no later copy code was issued after it). The copy code is typed
+  to confirm, with a reason; audited as `copy.delete`.
 - **Availability** (`copies-availability`): per-branch counts computed live with Firestore count queries (always
   exact, no counters to drift). Any signed-in user may call it (it reveals only counts).
 - **Branch visibility:** staff with branch-scoped roles (manager, librarian, delivery, employee) see only their own
@@ -291,6 +299,17 @@ changing a closed membership, is refused.
   built; `householdId` is reserved for it.
 - **Mobile numbers are unique** per organization (`orgs/{o}/phoneIndex/{e164}`); adults must have one.
 - **Closing** a membership requires every book returned and the deposit refunded.
+- **Delete a member added by mistake** (Super Admins only; `members-deletePlan`, `members-delete`, `members/delete.ts`;
+  docs/ARCHITECTURE.md §5): *Delete* on the member's page, for a duplicate or a member registered at the wrong branch.
+  Only a member nothing has happened to yet may go. It is refused with `MONEY_MOVED` once a payment was received, a
+  payment link was paid or a deposit was taken or adjusted. It is refused with `RECORD_IN_USE` once a plan started,
+  a payment link is still open (or cancelled but not yet closed at Razorpay, so it could still be paid), a book was
+  lent, reserved, delivered or exchanged, the member is someone's guardian, or a message to them is being sent. Such
+  members are closed instead. The dialog lists what goes with them: their
+  Aadhaar number and its index entry, their mobile number's index entry (so the number can be registered again),
+  plans never paid for with their locks and cancelled payment links, an empty deposit account, and the messages
+  queued for them. It also says whether the member code will be issued again (only when no later member code
+  was issued after it). The member code is typed to confirm, with a reason; audited as `member.delete`.
 - **Member profile** (console): *Overview* (current subscription, books held, deposit, reservations), *History*
   (every subscription, payments in and out, returned books) and *Audit trail* (who did what and when, for staff with
   `audit.view`). Every audit entry about a member carries `memberId` (register, edits, status, subscriptions,

@@ -377,7 +377,8 @@ export const PERMISSIONS = {
   "config.manage": [
     "OWN"
   ],
-  "org.manage": []
+  "org.manage": [],
+  "records.delete": []
 } as const satisfies Record<string, readonly string[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -450,7 +451,8 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "audit.view": "11",
   "reports.view": "12",
   "config.manage": "13",
-  "org.manage": "14"
+  "org.manage": "14",
+  "records.delete": "15"
 };
 
 /** Count only for someone whose access covers all branches. */
@@ -460,7 +462,7 @@ export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","pla
 export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete","website.manage"];
 
 /** Never in a role of one's own. */
-export const SUPER_ADMIN_ONLY: readonly Permission[] = ["org.manage"];
+export const SUPER_ADMIN_ONLY: readonly Permission[] = ["org.manage","records.delete"];
 
 /** The permissions grouped as the role editor shows them. */
 export const AREAS: readonly { key: string; name: string; permissions: Partial<Record<Permission, string>> }[] = [
@@ -582,7 +584,8 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "audit.view": "See the audit log",
       "reports.view": "See reports",
       "config.manage": "Master control: branding, library rules, and seeing the module switches",
-      "org.manage": "Organizations"
+      "org.manage": "Organizations",
+      "records.delete": "Delete a member, employee or copy added by mistake, before anything was done with it"
     }
   }
 ];

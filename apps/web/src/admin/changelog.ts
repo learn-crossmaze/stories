@@ -25,6 +25,27 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'Delete a member, employee or copy added by mistake',
+    for: ['SUPER_ADMIN'],
+    lines: [
+      'Super Admins now see a Delete button on a member’s page, an employee’s profile and a copy’s page, for a record that should never have been made: a duplicate, or one added at the wrong branch.',
+      'Before anything is deleted, Stories lists exactly what would go with the record (its history, private details, index entries, plans never paid for, an employee’s documents and files) and whether its number will be given out again.',
+      'Stories refuses, and says why, once money has moved (a payment received, a deposit taken, pay published) or the record is in use (books lent, reserved or delivered, a transfer, a payroll run, staff reporting to them, a sign-in with roles). Close the membership, offboard the employee or retire the copy instead, as before.',
+      'To delete, type the record’s number as shown and give a reason. The deletion is kept in the audit log. A number is given out again only if no later number was issued after it.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Leftover files',
+    for: ['SUPER_ADMIN'],
+    lines: [
+      'A new page for Super Admins, Master control → Leftover files, finds stored files that no record uses any more: covers, website pictures, CVs, staff documents and photos, and logos left behind when a record was deleted, a picture replaced or an upload not saved.',
+      'Looking changes nothing. The list shows each file’s kind, size, the date it was stored and why it is left over, and can be saved as a CSV or Excel file.',
+      'Delete removes them only after you confirm. Each file is checked again just before, so a file that came back into use stays, and files less than two days old are never listed. The deletion is kept in the audit log; deleted files cannot be brought back.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Speed: how long the work behind each screen takes',
     for: ['SUPER_ADMIN'],
     lines: [

@@ -14,6 +14,7 @@
     "seed": "tsx src/tools/seed.ts",
     "migrate:audit-details": "tsx src/tools/moveAuditDetails.ts",
     "migrate:seal-secrets": "tsx src/tools/sealSecrets.ts",
+    "files:leftovers": "tsx src/tools/leftoverFiles.ts",
     "docs:generate": "tsx src/tools/stateMachineDocs.ts",
     "docs:check": "tsx src/tools/stateMachineDocs.ts --check",
     "gen:errors": "tsx src/tools/errorReasons.ts",

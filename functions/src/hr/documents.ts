@@ -6,6 +6,7 @@ import { recordAudit, recordAuditNow } from '../core/audit.js';
 import { bucket } from '../catalogue/covers.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
+import { filePath } from '../core/files.js';
 import { LINKS, notify } from '../core/notify.js';
 import { db } from '../core/firebase.js';
 import { jobGate } from '../core/modules.js';
@@ -152,7 +153,7 @@ export const upload = stagedCommand(
     if (!kind) throw errors.invalid('Upload a PDF, JPEG or PNG file.');
     if (bytes.length > MAX_DOCUMENT_BYTES) throw errors.invalid('The file is too large (5 MB at most).');
     const documentId = documentsCol(input.orgId, input.employeeId).doc().id;
-    const file = await storeNew(`hr/${input.orgId}/${input.employeeId}/${documentId}.${kind.ext}`, bytes, kind.type);
+    const file = await storeNew(filePath('hrFile', { orgId: input.orgId, employeeId: input.employeeId, file: `${documentId}.${kind.ext}` }), bytes, kind.type);
     return { value: { documentId, kind, size: bytes.length, storagePath: file.name, storageBucket: file.bucket.name }, discard: () => deleteFile(file) };
   },
   async ({ actor, input, requestId }, tx, staged) => {

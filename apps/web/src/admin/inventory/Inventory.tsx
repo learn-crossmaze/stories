@@ -23,6 +23,7 @@ import { NeedBranch, Notice, QrTag, ScanInput } from '../components/kit';
 import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
 import { CopyStatusBadge } from '../components/statusBadges';
+import { DeleteRecordButton } from '../components/DeleteRecord';
 import { type LabelData, LABELS_IN_LINK } from '../components/labelsLink';
 import type { Sheet } from '../../shared/xlsx';
 import { ft } from '../../strings/files';
@@ -323,6 +324,7 @@ export function CopyDetailPage() {
   const book = useAsync(() => (c ? getBook(c.bookId) : Promise.resolve(null)), [c?.bookId]);
   const authors = book.data?.authorNames?.join(', ') ?? '';
   const [action, setAction] = useState<Action | null>(null);
+  const navigate = useNavigate();
 
   if (copy.loading && !c) return <SkeletonRows rows={4} />;
   if (copy.error) return <ErrorState message={copy.error} onRetry={copy.reload} />;
@@ -388,6 +390,8 @@ export function CopyDetailPage() {
               {text}
             </button>
           ))}
+          {/* Super Admins: a copy added by mistake that was never lent, held or sent anywhere. */}
+          <DeleteRecordButton kind="copy" orgId={orgId} recordId={c.id} branchId={c.owningBranchId} onDeleted={() => void navigate(paths.adminInventory, { replace: true })} />
         </div>
       </section>
 

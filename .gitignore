@@ -36,3 +36,6 @@ credentials.json
 
 # The query shapes the emulator and rules tests ran, for the index audit (functions/test/indexAudit)
 .index-audit/
+
+# The leftover-files script's lists (functions/src/tools/leftoverFiles.ts): they name people's stored files
+/leftover-files/

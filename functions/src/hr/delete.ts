@@ -1,0 +1,114 @@
+import type { Transaction } from 'firebase-admin/firestore';
+import { z } from 'zod';
+
+import { recordAudit } from '../core/audit.js';
+import { command, query } from '../core/callable.js';
+import { db } from '../core/firebase.js';
+import { employeeNumbering, planCounterRollback } from '../core/numbering.js';
+import type { Actor } from '../core/rbac.js';
+import { deleteConfirm, type DeletePlan, type RecordDeleted, RecordDelete, removeRecordFiles } from '../core/recordDelete.js';
+import { id } from '../core/schemas.js';
+import { employeeCodeRef, employeesCol, loadEmployee, requireFor } from './model.js';
+
+// Delete an employee added by mistake (Super Admins; core/recordDelete.ts, docs/HRMS.md). Only someone not paid and
+// not working here through Stories: no payslip (published or in a run being prepared), nobody reporting to them, and
+// no Stories sign-in with roles here (remove the roles first). With them go their history, private details,
+// documents and letters, their employee ID's index entry, salary and payroll inputs, attendance and its corrections
+// and month summaries, and leave requests, balances and ledger; their stored files (photo, documents, letters) go
+// after the commit.
+
+/** Most of one kind of linked record a delete reads; reaching it refuses the delete as too large. */
+const MAX_LINKED = 400;
+
+/** The organization's records that name the employee in `employeeId`, removed with them, in the order the plan lists them. */
+const LINKED = ['offerLetters', 'salaries', 'payrollInputs', 'attendance', 'attendanceCorrections', 'attendanceSummaries', 'leaveRequests', 'leaveBalances', 'leaveLedger'] as const;
+
+async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, employeeId: string): Promise<RecordDelete> {
+  // Only those who may delete records anywhere in the organization learn whether this one exists.
+  await actor.require('records.delete', orgId, undefined, tx);
+  const snap = await loadEmployee(tx, orgId, employeeId);
+  const branchId = (snap.get('branchId') as string | null) ?? null;
+  await requireFor(actor, 'records.delete', orgId, branchId, tx);
+  const code = (snap.get('code') as string | undefined) ?? employeeId;
+  const uid = (snap.get('uid') as string | null) ?? null;
+  const byEmployee = (name: string, limit: number) => tx.get(db.collection(`orgs/${orgId}/${name}`).where('employeeId', '==', employeeId).limit(limit));
+  const sub = (name: string) => tx.get(db.collection(`${snap.ref.path}/${name}`).limit(MAX_LINKED));
+  const [place, payslips, reports, membership, history, privates, documents, codeEntry, ...linked] = await Promise.all([
+    branchId ? tx.get(db.doc(`orgs/${orgId}/branches/${branchId}`)) : tx.get(db.doc(`orgs/${orgId}`)),
+    byEmployee('payslips', MAX_LINKED),
+    tx.get(employeesCol(orgId).where('managerId', '==', employeeId).limit(1)),
+    uid ? tx.get(db.doc(`users/${uid}/memberships/${orgId}`)) : Promise.resolve(null),
+    sub('history'),
+    sub('private'),
+    sub('documents'),
+    tx.get(employeeCodeRef(orgId, code)),
+    ...LINKED.map((name) => byEmployee(name, MAX_LINKED)),
+  ]);
+  const d = new RecordDelete(code, (snap.get('fullName') as string | undefined) ?? code, branchId);
+
+  // Pay published is money paid; a payslip not yet published is a payroll run being prepared with them in it.
+  const published = payslips.docs.filter((p) => p.get('published') === true);
+  if (published.length) d.block('MONEY_MOVED', 'payslips', published.length, 'Payslips were published for this employee, so the record is kept. Offboard them instead.');
+  if (payslips.size > published.length) {
+    d.block('RECORD_IN_USE', 'payroll', payslips.size - published.length, 'This employee is in a payroll run being prepared. Prepare it again without them first.');
+  }
+  if (!reports.empty) d.block('RECORD_IN_USE', 'reports', reports.size, 'Someone reports to this employee. Change their manager first.');
+  if (membership?.get('status') === 'ACTIVE') {
+    d.block('RECORD_IN_USE', 'signIn', 1, 'This employee signs in to Stories with roles here. Remove their roles under Staff first.');
+  }
+
+  d.remove('employee', [snap.ref]);
+  d.removeFound('history', history, MAX_LINKED).removeFound('privateDetails', privates, MAX_LINKED).removeFound('documents', documents, MAX_LINKED);
+  LINKED.forEach((name, i) => d.removeFound(name, linked[i], MAX_LINKED));
+  // The ID's index entry, unless it names someone else (a code moved to another record keeps its entry).
+  const owner = codeEntry.get('employeeDocId') as string | null | undefined;
+  if (codeEntry.exists && (owner === employeeId || (!owner && uid !== null && codeEntry.get('uid') === uid))) d.remove('employeeId', [codeEntry.ref]);
+  // A revoked sign-in keeps its employee ID for when roles come back (organization/staff.ts): that ID is gone now.
+  if (membership?.exists && membership.get('status') !== 'ACTIVE' && membership.get('employeeId') === code) {
+    d.update('signInLink', membership.ref, { employeeId: null });
+  }
+  if (payslips.size >= MAX_LINKED) d.tooMany();
+
+  // Their files: the photo and every document's file, then their folders for anything an upload left unrecorded.
+  d.file(snap.get('photoPath'));
+  for (const doc of documents.docs) d.file(doc.get('storagePath'));
+  d.folder(`hr/${orgId}/${employeeId}/`).folder(`employee-photos/${orgId}/${employeeId}/`);
+
+  // The ID comes back only if it was the last one issued for its branch (or head office).
+  const created = snap.get('createdAt') as FirebaseFirestore.Timestamp | undefined;
+  if (created && place.exists) {
+    const { pattern, values } = employeeNumbering(branchId ? place : null, branchId ? null : place);
+    d.numberCounter(await planCounterRollback(tx, { kind: 'employee', pattern, values, base: `orgs/${orgId}/counters`, at: created.toDate(), code }));
+  }
+  return d;
+}
+
+const target = { orgId: id, employeeId: id };
+
+/** What deleting an employee would remove, or why it can't be deleted. Changes nothing. */
+export const deletePlan = query('employees-deletePlan', z.strictObject(target), async ({ actor, input }): Promise<DeletePlan> => {
+  return db.runTransaction(async (tx) => (await planEmployeeDelete(tx, actor, input.orgId, input.employeeId)).plan(), { readOnly: true });
+});
+
+/** Deletes an employee added by mistake, with everything kept about them; their files go after the commit. */
+export const deleteEmployee = command(
+  'employees-delete',
+  z.strictObject({ ...target, ...deleteConfirm }),
+  async ({ actor, input, requestId }, tx): Promise<RecordDeleted & { employeeId: string }> => {
+    const d = await planEmployeeDelete(tx, actor, input.orgId, input.employeeId);
+    const plan = d.plan();
+    const done = d.write(tx, input.confirm);
+    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+      action: 'employee.delete',
+      entityType: 'employee',
+      entityId: input.employeeId,
+      branchId: plan.branchId,
+      reason: input.reason,
+      before: { code: plan.number, fullName: plan.name, removed: Object.fromEntries(plan.removes.map((r) => [r.key, r.count])), files: plan.files.length },
+      after: { deleted: true, numberReused: plan.numberReused },
+    });
+    return { ...done, employeeId: input.employeeId };
+  },
+  // After the commit (D24): their stored files; one already gone is no error, so a retry changes nothing.
+  async (result) => removeRecordFiles(result),
+);

@@ -146,6 +146,14 @@ export const ct = {
         ['Most records read', 'What reads the most records from the database, which is what it bills.'],
       ],
     },
+    leftovers: {
+      title: 'Leftover files',
+      summary: 'Stored files that no record uses any more, and deleting them.',
+      settings: [
+        ['Look for leftover files', 'Covers, pictures, CVs, staff documents, photos and logos whose record is gone or no longer uses them.'],
+        ['Delete leftover files', 'Deletes the files found, after you confirm. Each is checked again first.'],
+      ],
+    },
     branches: {
       title: 'Branches',
       summary: 'Each branch’s details, opening hours, state, numbering and online payments.',
@@ -387,6 +395,98 @@ export const ct = {
     'perf:flush': 'Saving these speed figures',
   } as Record<string, string>,
   speedJob: (name: string) => `Scheduled job: ${name}`,
+
+  // Master control → Leftover files (Super Admins): stored files no record owns any more
+  // (functions/src/platform/leftovers.ts).
+  navLeftovers: 'Leftover files',
+  leftoversTitle: 'Leftover files',
+  leftoversIntro:
+    'Files kept in storage that no record uses any more: a cover that was replaced, the documents of a record that was deleted, an upload that was never saved. Look for them first; nothing changes until you delete them. Files stored in the last two days are left alone.',
+  leftoversLook: 'Look for leftover files',
+  leftoversLookAgain: 'Look again',
+  leftoversLooking: (place: string, page: number) => (page > 1 ? `Looking at ${place.toLowerCase()} (part ${page})…` : `Looking at ${place.toLowerCase()}…`),
+  leftoversNoneTitle: 'No leftover files',
+  leftoversNoneMessage: 'Every stored file belongs to a record that uses it.',
+  leftoversSummary: (n: number, size: string, inUse: number, tooNew: number) =>
+    `${n} leftover file${n === 1 ? '' : 's'} (${size}). ${inUse} in use${tooNew ? `, ${tooNew} stored in the last two days (left alone)` : ''}.`,
+  leftoversShown: (shown: number, n: number) => `The first ${shown} of ${n} are listed here. Export the list to see them all.`,
+  leftoversColPlace: 'Kind of file',
+  leftoversColWhy: 'Why it is left over',
+  leftoversColFile: 'File',
+  leftoversColSize: 'Size',
+  leftoversColStored: 'Stored',
+  leftoversExportName: 'leftover files',
+  leftoversDelete: (n: number) => `Delete ${n} file${n === 1 ? '' : 's'}`,
+  leftoversDeleteTitle: (n: number) => `Delete ${n} leftover file${n === 1 ? '' : 's'}?`,
+  leftoversDeleteMessage:
+    'Deleted files cannot be brought back. Each file is checked again first: one a record has started to use since you looked stays. The deletion is recorded in the platform log.',
+  leftoversDeleteYes: 'Delete them',
+  leftoversDeleting: (done: number, n: number) => `Deleting… ${done} of ${n} checked.`,
+  leftoversDeleted: (n: number, size: string, kept: number) =>
+    `Deleted ${n} file${n === 1 ? '' : 's'} (${size}).${kept ? ` ${kept} stayed: a record uses ${kept === 1 ? 'it' : 'them'} now.` : ''}`,
+  // Delete a member, employee or copy added by mistake (Super Admins; admin/components/DeleteRecord.tsx).
+  recordDeleteRecord: 'Delete',
+  recordDeleteRecordLabel: (what: string) => `Delete this ${what}, added by mistake`,
+  recordDeleteKinds: { member: 'member', employee: 'employee', copy: 'copy' } as Record<string, string>,
+  recordDeleteTitle: (name: string, number: string) => `Delete ${name} (${number})?`,
+  recordDeleteIntro:
+    'Only for a record added by mistake that nothing has happened to yet. It is removed completely, with what is listed below; the deletion is recorded in the audit log. This cannot be undone.',
+  recordDeleteLoading: 'Checking what would be deleted…',
+  recordDeleteBlockedTitle: 'This record is kept',
+  recordDeleteBlockedIntro: 'It cannot be deleted because:',
+  recordDeleteRemovesHeading: 'What is deleted',
+  recordDeleteFiles: (n: number) => `${n} stored file${n === 1 ? '' : 's'} (photos, documents, letters), deleted just after`,
+  recordDeleteNumberReused: (number: string) => `${number} was the last number given, so the next one added gets it again.`,
+  recordDeleteNumberKept: (number: string) => `${number} is not the last number given, so it is not given again.`,
+  recordDeleteConfirmLabel: (number: string) => `Type ${number} to confirm`,
+  recordDeleteConfirmMismatch: 'This is not the number shown.',
+  recordDeleteYes: 'Delete for good',
+  /** What goes with a record, by the key the server lists it under (each module's delete.ts in functions/src). */
+  recordDeleteParts: {
+    member: 'The member record',
+    aadhaar: 'Their Aadhaar number',
+    aadhaarIndex: 'The Aadhaar number’s entry in the duplicate check',
+    phoneIndex: 'The mobile number’s entry in the duplicate check',
+    subscriptions: 'Plans chosen but never paid for',
+    paymentLocks: 'Payment links being made',
+    paymentLinks: 'Cancelled payment links',
+    deposit: 'An empty deposit account',
+    messages: 'Messages queued for them',
+    employee: 'The employee record',
+    history: 'Their job history',
+    privateDetails: 'Private details (address, bank, Aadhaar)',
+    documents: 'Documents and letters',
+    offerLetters: 'Offer and other letters',
+    employeeId: 'Their employee ID’s entry',
+    signInLink: 'The employee ID kept with their sign-in',
+    salaries: 'Salary details',
+    payrollInputs: 'Monthly payroll inputs',
+    attendance: 'Attendance days',
+    attendanceCorrections: 'Attendance corrections',
+    attendanceSummaries: 'Monthly attendance summaries',
+    leaveRequests: 'Leave requests',
+    leaveBalances: 'Leave balances',
+    leaveLedger: 'Leave balance entries',
+    copy: 'The copy record',
+    events: 'Its history (received, shelved, inspected)',
+    barcode: 'Its barcode’s entry, so the barcode can be used again',
+  } as Record<string, string>,
+  recordDeleteCount: (part: string, n: number) => (n > 1 ? `${part}: ${n}` : part),
+
+  /** Each place in the file register (functions/src/core/files.ts), in words. */
+  fileAreas: {
+    cover: 'Book covers',
+    siteImage: 'Website pictures',
+    cv: 'CVs sent from the website',
+    hrFile: 'Staff documents and letters',
+    employeePhoto: 'Staff photos',
+    logo: 'Organization logos',
+  } as Record<string, string>,
+  leftoverWhy: {
+    RECORD_GONE: 'Its record was deleted',
+    NOT_USED: 'Its record no longer uses it',
+    UNKNOWN_NAME: 'Not a name Stories gives its files',
+  } as Record<string, string>,
 
   // What waits under Master control (the menu counts and the Dashboard's list): only what is missing or broken.
   todoHolidays: (year: string) => `Enter the holidays for ${year}`,

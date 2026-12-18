@@ -15,6 +15,7 @@ import { useAsync } from '../../shared/useAsync';
 import { paths } from '../../paths';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, SkeletonRows, StatusBadge } from '../../shared/ui';
+import { DeleteRecordButton } from '../components/DeleteRecord';
 import { ConfirmWithReason, Dialog } from '../components/Dialog';
 import { Notice, TabPanel, Tabs } from '../components/kit';
 import { lt } from '../../strings/library';
@@ -141,6 +142,8 @@ export function MemberDetailPage() {
               </button>
             </>
           )}
+          {/* Super Admins: a member added by mistake, before anything happened (the dialog says what goes, or why not). */}
+          <DeleteRecordButton kind="member" orgId={orgId} recordId={m.id} branchId={m.homeBranchId} onDeleted={() => void navigate(paths.adminMembers, { replace: true })} />
         </div>
       </header>
       {notice && <Notice tone="ok">{notice}</Notice>}

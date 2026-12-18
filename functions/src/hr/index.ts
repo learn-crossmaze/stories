@@ -1,6 +1,7 @@
 // Staff HRMS: employee records, lifecycle and HR settings (hr router, docs/HRMS.md).
 import { inModule } from '../core/modules.js';
 import * as attendance from './attendance.js';
+import * as del from './delete.js';
 import * as documents from './documents.js';
 import * as employeePrivate from './employeePrivate.js';
 import * as employees from './employees.js';
@@ -26,6 +27,9 @@ export const routes = {
     'employees-setPhoto': employeePrivate.setPhoto,
     'employees-linkAccount': employees.linkAccount,
     'employees-backfill': employeesBackfill.backfill,
+    // Deleting an employee added by mistake (Super Admins, core/recordDelete.ts).
+    'employees-deletePlan': del.deletePlan,
+    'employees-delete': del.deleteEmployee,
     'designations-create': settings.createDesignation,
     'designations-rename': settings.renameDesignation,
     'designations-archive': settings.archiveDesignation,

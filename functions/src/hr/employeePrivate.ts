@@ -8,6 +8,7 @@ import { aadhaarInput } from '../core/aadhaar.js';
 import { recordAudit, recordAuditNow } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
+import { filePath } from '../core/files.js';
 import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id, name } from '../core/schemas.js';
@@ -124,7 +125,7 @@ export const setPhoto = stagedCommand(
     if (!kind) throw errors.invalid('The photo must be a JPEG, PNG or WebP image.');
     if (bytes.length > MAX_PHOTO_BYTES) throw errors.invalid('The photo is too large (1 MB at most).');
     const token = randomUUID();
-    const file = await storeNew(`employee-photos/${input.orgId}/${input.employeeId}/${randomUUID()}.${kind.ext}`, bytes, kind.type, {
+    const file = await storeNew(filePath('employeePhoto', { orgId: input.orgId, employeeId: input.employeeId, file: `${randomUUID()}.${kind.ext}` }), bytes, kind.type, {
       cacheControl: 'private, max-age=31536000, immutable',
       metadata: { firebaseStorageDownloadTokens: token },
     });

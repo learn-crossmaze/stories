@@ -50,11 +50,15 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'employee.document.': 'documents.verify',
   'employee.offer.': 'offers.release',
   'employee.letter.': 'letters.issue',
+  // A record deleted because it was added by mistake (core/recordDelete.ts): its number, name and what went with it,
+  // for those who could see the record.
+  'employee.delete': 'employees.view',
   'employee.': 'employees.view',
   'staff.': 'staff.view',
   'attendance.': 'attendance.view',
   'leave.': 'attendance.view',
   // Members and lending: their details, subscriptions, loans and reservations (reading history).
+  'member.delete': 'members.view',
   'member.': 'members.view',
   'subscription.': 'members.view',
   'circulation.': 'members.view',
@@ -68,6 +72,7 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'deposit.': 'deposits.view',
   // Copies and their moves (codes, costs): for those who see the branch's stock.
   'copies.': 'books.view',
+  'copy.delete': 'books.view',
   'copy.': 'books.view',
   'location.': 'books.view',
   'transfer.': 'books.view',

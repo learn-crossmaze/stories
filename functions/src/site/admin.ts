@@ -11,13 +11,15 @@ import { z } from 'zod';
 import { recordAudit } from '../core/audit.js';
 import { command, query, requestIdSchema } from '../core/callable.js';
 import { errors } from '../core/errors.js';
+import { filePath } from '../core/files.js';
 import { db } from '../core/firebase.js';
 import { fieldIssues, plainErrors } from '../core/issues.js';
 import { notify } from '../core/notify.js';
 import { primeNotifySettings } from '../core/notifySettings.js';
 import { type Actor, coversBranch, holds, type Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
-import { bucket, downloadUrl, IMAGE_TYPES } from '../catalogue/covers.js';
+import { downloadUrl, IMAGE_TYPES } from '../catalogue/covers.js';
+import { saveFile } from '../core/storage.js';
 import { inboxCounts } from './inbox.js';
 import {
   type BranchDraft,
@@ -745,15 +747,13 @@ export const uploadImage = query(
     const kindOf = IMAGE_TYPES.find((t) => t.matches(bytes));
     if (!kindOf) throw errors.invalid('The picture must be a JPEG, PNG or WebP image.');
     if (bytes.length > MAX_IMAGE_BYTES) throw errors.invalid('The picture is too large (2 MB at most).');
-    const b = bucket();
-    const path = `site/${todayInIndia().slice(0, 7)}/${input.requestId}.${kindOf.ext}`;
+    const path = filePath('siteImage', { month: todayInIndia().slice(0, 7), file: `${input.requestId}.${kindOf.ext}` });
     const token = input.requestId;
-    await b.file(path).save(bytes, {
-      resumable: false,
+    const file = await saveFile(path, bytes, {
       contentType: kindOf.type,
       metadata: { cacheControl: 'public, max-age=31536000, immutable', metadata: { firebaseStorageDownloadTokens: token, uploadedBy: actor.uid } },
     });
-    return { url: downloadUrl(b.name, path, token) };
+    return { url: downloadUrl(file.bucket.name, path, token) };
   },
 );
 

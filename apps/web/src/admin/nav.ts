@@ -155,7 +155,7 @@ export const MENU: NavEntry[] = [
     ],
   },
   // Master control (as in LITMUS): what each role allows, the organization's rules, every other setting, and (Super
-  // Admins) the email sender, the versions and the speed figures.
+  // Admins) the email sender, the versions, the speed figures and leftover files.
   {
     id: 'settings',
     label: ct.group,
@@ -185,6 +185,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminVersions, label: ct.navVersions, icon: 'versions', requires: 'superAdmin' },
       // How long each action takes on the live site and how much it reads (core/perf.ts).
       { to: paths.adminSpeed, label: ct.navSpeed, icon: 'speed', requires: 'superAdmin' },
+      // Stored files no record owns any more (functions/src/platform/leftovers.ts).
+      { to: paths.adminLeftoverFiles, label: ct.navLeftovers, icon: 'folder', requires: 'superAdmin' },
     ],
   },
   // Every staff member's own job: their profile, attendance, leave, payslips and documents.
