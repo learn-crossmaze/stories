@@ -136,7 +136,8 @@ export const email = {
  * Scheduled jobs (idempotent). `maintenance` finishes interrupted work: claims syncs, steps after a commit, WhatsApp
  * and email sends and their retries (platform/maintenance.ts). `paymentsNightly` asks Razorpay about payments and refunds its webhooks may have
  * missed; it opens each branch's sealed Razorpay key. `dailySummaries` writes each staff member's daily summary before
- * 10 am (docs/INSIGHTS.md).
+ * 10 am, and `summaryEmails` queues the email of each still unread at 11 am (docs/INSIGHTS.md §6; the email outbox's
+ * sender opens the key, not the job).
  */
 export const scheduled = {
   /** Hourly: ends terms, then queues renewal reminders for the scheduled hour. */
@@ -162,5 +163,10 @@ export const scheduled = {
   dailySummaries: onSchedule(
     { schedule: 'every day 09:45', ...JOB },
     lazily('job:dailySummaries', async () => (await import('./insights/index.js')).buildDailySummaries(), 'now'),
+  ),
+  /** 11:00 India time (insights/summary.ts EMAIL_HOUR): the email of each summary still unread, once. */
+  summaryEmails: onSchedule(
+    { schedule: 'every day 11:00', ...JOB },
+    lazily('job:summaryEmails', async () => (await import('./insights/index.js')).emailDailySummaries(), 'now'),
   ),
 };

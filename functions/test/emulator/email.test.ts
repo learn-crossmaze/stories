@@ -424,7 +424,7 @@ describe('sending email', () => {
     expect(await queueEventsNow([summary(owner.uid), summary(bm.uid)])).toBe(0);
     await setUpEmail();
     expect(await deliverEmail(org, summary(owner.uid).id)).toBe('SENT');
-    expect(logOnlyEmail.sent[0]).toMatchObject({ to: owner.email, subject: 'Central: summary for 18 Dec 2026' });
+    expect(logOnlyEmail.sent[0]).toMatchObject({ to: owner.email, subject: 'Central: your summary for 18 Dec 2026' });
   });
 });
 

@@ -528,12 +528,21 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     group: 'STAFF',
     label: 'Daily summary',
     audience: 'STAFF',
-    when: "Each morning, the day's figures for a branch (not sent yet).",
-    to: holders('reports.view', "Those who see the branch's reports"),
-    variables: [v('employee_name', 'Employee name', 'Lata'), v('branch_name', 'Branch name', 'Stories Central'), v('date', 'Day', '18 Dec 2026'), v('summary', 'Summary', '12 books issued, 3 new members, ₹4,200 received.')],
-    planned: true,
+    when: 'At 11 am, to each member of staff whose daily summary is still unread in Stories (once a day).',
+    to: person,
+    variables: [
+      v('employee_name', 'Employee name', 'Lata'),
+      v('branch_name', 'Their branches', 'Stories Central'),
+      v('date', 'Day', '18 Dec 2026'),
+      v('summary', 'Summary', 'Waiting for you:\n- 2 leave requests to decide\n\nYesterday:\n- 12 books issued\n- 3 payments received, ₹4,200'),
+      v('link', 'Link to open it', 'https://app.storiesforall.in/admin'),
+    ],
     channels: {
-      email: { on: false, subject: '{{branch_name}}: summary for {{date}}', body: 'Hello {{employee_name}},\n\nHere is the summary for {{date}}:\n\n{{summary}}\n\nOpen Stories for the details.' },
+      email: {
+        on: false,
+        subject: '{{branch_name}}: your summary for {{date}}',
+        body: 'Hello {{employee_name}},\n\nYour summary for {{date}} ({{branch_name}}) is still unread in Stories:\n\n{{summary}}\n\nOpen Stories for the details, and press "Got it" there once you have read it.',
+      },
     },
   },
 

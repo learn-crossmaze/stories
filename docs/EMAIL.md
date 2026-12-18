@@ -9,7 +9,7 @@ notifications that decides, for every notification, which of the three it may us
 - §3 How an email is sent reliably
 - §4 What an email looks like
 - §5 Turning email on, step by step
-- §6 The daily summary (for later)
+- §6 The daily summary by email
 - §7 For developers
 
 Email is **off until it is set up**: with nothing saved, or switched off, Stories queues and sends no email and
@@ -57,7 +57,8 @@ it, so nothing is listed twice.
 | Members | welcome, plan activated, plan ending soon (renewal reminder), payment link, refund, books issued and returned, reservation ready, deliveries and the others in [WHATSAPP.md](WHATSAPP.md) Part 3 | WhatsApp on (still needs the branch's template switched on) |
 | Members, email | **payment receipt**, **plan renewed**, **plan ending soon** | email off |
 | Staff | leave decided, leave recorded or cancelled, attendance changed, payroll approved or sent back, **payslip ready**, letter issued or withdrawn, document checked, blog post published, action point from a weekly review, website enquiry | in the app on, WhatsApp copy on; email off for leave decided and payslip ready |
-| Staff, not sent yet | staff invite, daily summary (§6) | email off |
+| Staff, email | **daily summary** still unread at 11 am (§6) | email off |
+| Staff, not sent yet | staff invite | email off |
 | Alerts for managers | payments need a look, WhatsApp messages failing, emails failing | in the app, always (can't be switched off); WhatsApp copy on for payments |
 
 Who gets each one is shown on the page (the member, or a child's guardian; the person it is about; those who hold a
@@ -168,31 +169,43 @@ The email's statuses and moves are declared in `functions/src/machines/messaging
 3. **Master control → Modules** (a Super Admin): switch **Email messages** on for each organization that should send
    email (or for some branches).
 4. **Master control → Notifications** (an Owner): switch on the emails the organization wants (payment receipt, plan
-   renewed, plan ending soon, leave decided, payslip ready), word them if needed, and choose otherwise for branches
-   that should differ.
+   renewed, plan ending soon, leave decided, payslip ready, daily summary), word them if needed, and choose otherwise
+   for branches that should differ.
 5. Watch **Recent emails** on the same page for the first days.
 
-## 6. The daily summary (for later)
+## 6. The daily summary by email
 
-The list has a **Daily summary** email (`daily_summary`, group Staff, "not sent yet"): off until an organization
-switches it on, to those who see a branch's reports (`reports.view` at the branch), with the values
-`employee_name`, `branch_name`, `date` and `summary`. Nothing sends it yet. The job that will build the summary
-queues it once per person and day, outside a transaction:
+Each member of staff gets a daily summary in the console from 10 am (docs/INSIGHTS.md §6). **At 11 am India time**
+the job `summaryEmails` emails each summary still unread to its person (the **Daily summary** email,
+`daily_summary`, group Staff), once:
 
-```ts
-import { queueEventsNow } from '../core/channels.js';
-import { holdersAt } from '../core/notify.js';
+- **What it says:** "Your summary for 18 Dec 2026 (Central) is still unread in Stories", then what waits for them
+  and what happened yesterday, each line in the console's words (`{{summary}}`), and the **Open in Stories** button
+  to the Dashboard (`/admin`), where today's summary stays and its window opens until they press "Got it". The
+  subject names their branches and the day. It is rendered like every email (§4): the organization's name, logo and
+  colour, and the branch in the footer when it is about one. Values an organization's own wording can use: `employee_name`, `branch_name`
+  (their branch, "Central and North", or "All branches"), `date`, `summary`, `link`.
+- **Who gets it:** the person whose summary it is, at their sign-in email, only while it is unread in the console
+  and has something in it (an empty one is never shown, so never sent). Reading the email doesn't mark the summary
+  read: "Got it" in the console does.
+- **When it goes out** (all of these; nothing is claimed otherwise, so the summary stays as it is):
+  - email is set up and switched on (§1);
+  - the **Email** and **Daily summary** modules are On, and the organization (Master control → Notifications) has
+    the daily summary's email on, each **at the branch the email is about**: the person's branch when they work at
+    one, else the organization's (someone with several branches, or every branch);
+  - it is 11 am or later (a run started earlier by hand sends nothing).
+- **Once, and after the commit (D24):** each summary is claimed (`markSummaryEmailed`, which sets its `emailedAt`)
+  in one transaction with its email queued as `orgs/{o}/emailOutbox/summary_{summaryId}`; the sender (`email-send`)
+  sends it after that commits, with the retries of §3. A second run, a retry or two runs at once claim nothing more,
+  and a summary is never marked without its email: when the email is switched off just as it is claimed, the summary
+  is left unclaimed. The sender checks the switches again when it sends (§2, §3).
+- **Not caught up later:** someone whose summary was written after 11 am (on their first look), or read before, gets
+  no email that day.
 
-const uids = await holdersAt(orgId, branchId, 'reports.view');
-await queueEventsNow(uids.map((uid) => ({ id: `daily_${branchId}_${date}_${uid}`, orgId, branchId, event: 'daily_summary', uid, vars: { date, summary } })));
-```
-
-The ids make a second run of the job queue nothing new; while the organization hasn't switched the email on, nothing
-is queued.
-
-The summary itself is now built each morning by the `dailySummary` module (docs/INSIGHTS.md §6), which already offers
-the hook for this email (`EMAIL_HOUR`, `unreadSummaries`, `markSummaryEmailed`). Joining the two, in
-`functions/src/index.ts` so neither module imports the other, is the part still to do.
+Code: `functions/src/insights/summaryEmail.ts` (the job and the email's words), `insights/summary.ts`
+(`unreadSummaries`, `markSummaryEmailed`, `EMAIL_HOUR`); the job is declared in `functions/src/index.ts`. The
+insights module calls the email channel (`core/channels.ts queueEvent`, and `messaging/email.ts` to know whether
+email is set up), never the other way round (docs/MODULES.md).
 
 ## 7. For developers
 
@@ -222,10 +235,12 @@ the hook for this email (`EMAIL_HOUR`, `unreadSummaries`, `markSummaryEmailed`).
   a key saved) is also what switches the step on. In the emulators the code is in the functions log.
 - **Files:** `core/notifyRegistry.ts`, `core/notifySettings.ts`, `core/channels.ts`, `core/outbox.ts`;
   `messaging/email.ts` (queue, send, maintenance, alert, trigger), `emailProvider.ts`, `emailRender.ts`,
-  `emailSettings.ts`, `notifications.ts`; web `apps/web/src/admin/control/Email.tsx`, `Notifications.tsx`,
+  `emailSettings.ts`, `notifications.ts`; `insights/summaryEmail.ts` (the daily summary's email, §6); web `apps/web/src/admin/control/Email.tsx`, `Notifications.tsx`,
   `data/email.ts`, `strings/email.ts`.
 - **Tests:** `functions/test/emulator/email.test.ts` (settings, the switches, branch choices, replays, audit, sends
   after the commit only, retries and the dead letter, nothing sent while email is off, the receipt and renewal
   emails, a server that hasn't read the settings: an online payment's receipt, the sender's own read and a read that
-  fails, publishing a post, the copy's size), `functions/test/emulator/whatsapp.test.ts` (a staff notice's copy
+  fails, publishing a post, the copy's size), `functions/test/emulator/insights.test.ts` (the daily summary's
+  email: once per unread summary, never a read one, retries and two runs at once, and each switch that stops it),
+  `functions/test/emulator/whatsapp.test.ts` (a staff notice's copy
   checked again when sent), `functions/test/unit/email.test.ts`, `apps/web/src/test/emailPages.test.tsx`.

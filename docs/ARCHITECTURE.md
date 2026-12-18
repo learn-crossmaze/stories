@@ -391,7 +391,7 @@ stories/
 - **Runtime:** 2nd-gen functions, Node 22, TypeScript strict, region `asia-south1` (Mumbai), `maxInstances: 5`.
   Every action is served by one function, `api` (docs/API.md), so any call keeps the whole backend awake; the app
   also pings it when it opens, and browsers may cache its CORS preflight for 2 hours. With the seven older routers
-  kept for one release there are 22 services in all, 15 once they are removed (docs/DEPLOYMENT.md).
+  kept for one release there are 23 services in all, 16 once they are removed (docs/DEPLOYMENT.md).
 - **Loading on first use:** `functions/src/index.ts` imports only `firebase-functions` and three small files of
   ours: `core/options.ts` (region, secrets, settings), `core/router.ts` (the callable wrapper) and `routes.ts`, which
   maps each action prefix (`books`, `hr`, `me`, …) to the domain `index.ts` files that may hold it and imports them

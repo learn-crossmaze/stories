@@ -57,6 +57,7 @@ export const guide: Guide = {
   ],
   tips: [
     'Every email starts off: an organization switches on the ones it wants.',
+    'The Daily summary email goes at 11 am, once, to each member of staff who has not read that day\'s summary in Stories yet.',
     'Replies to an email go to the branch\'s email address when it has one.',
     'Alerts that something is failing always show in the app; they can\'t be switched off.',
     'A WhatsApp message also needs the branch\'s WhatsApp set up and, for members, its template approved by Meta (Master control → WhatsApp).',

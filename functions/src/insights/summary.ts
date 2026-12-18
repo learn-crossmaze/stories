@@ -12,8 +12,9 @@
 // It is part of the Daily summary module (Master control → Modules): a person gets one only where it is On at one of
 // their branches, and each line only where the module of the page it stands for is On.
 //
-// Emailing the summaries still unread at 11 am belongs to the email channel: `unreadSummaries` and
-// `markSummaryEmailed` below are its hook. Nothing here sends an email.
+// The summaries still unread at 11 am go out by email (`daily_summary`, docs/EMAIL.md §6): `summaryEmail.ts` finds them
+// through `unreadSummaries` and claims each with `markSummaryEmailed` below, which queues its email in the same
+// transaction.
 import { FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { z } from 'zod';
@@ -32,7 +33,7 @@ import { addDays, daySpan, deliveries, deliveryQueue, joined, lending, received,
 
 /** The hour (India time) the summary shows from. The morning job builds it a quarter of an hour before. */
 export const SUMMARY_HOUR = 10;
-/** When the email channel should send the summaries still unread (see `unreadSummaries`). */
+/** When the summaries still unread go out by email (`unreadSummaries`, summaryEmail.ts). */
 export const EMAIL_HOUR = 11;
 /** "Remind me later": twice a day at most, half an hour each time. */
 export const MOST_SNOOZES = 2;
@@ -42,7 +43,10 @@ const KEEP_DAYS = 60;
 /** Approvals read once per organization for the whole morning's summaries: far more than ever wait at once. */
 const QUEUE_LIMIT = 500;
 
-export const summaryTime = (day: string) => new Date(`${day}T${String(SUMMARY_HOUR).padStart(2, '0')}:00:00+05:30`);
+const atHour = (day: string, hour: number) => new Date(`${day}T${String(hour).padStart(2, '0')}:00:00+05:30`);
+export const summaryTime = (day: string) => atHour(day, SUMMARY_HOUR);
+/** When a day's summaries still unread go out by email. */
+export const emailTime = (day: string) => atHour(day, EMAIL_HOUR);
 const summariesCol = (orgId: string) => db.collection(`orgs/${orgId}/dailySummaries`);
 export const summaryRef = (orgId: string, day: string, uid: string) => summariesCol(orgId).doc(`${day}__${uid}`);
 
@@ -430,39 +434,52 @@ export const reads = query('summary-reads', z.strictObject({ orgId: id }), async
   return { day, people, read: people.filter((p) => p.readAt).length, total: people.length };
 });
 
-// ---------------------------------------------------------------- the hook for the email channel
+// ---------------------------------------------------------------- the summaries still unread, for their email
 
-/** A summary nobody has read yet, as the email channel needs it. */
+/** A summary nobody has read yet, as its email needs it. */
 export interface UnreadSummary extends SummaryContent {
   id: string;
   uid: string;
   name: string;
   email: string;
   day: string;
+  /** The person's branches when it was written (`*`: every branch). */
+  branchIds: string[];
   waitingCount: number;
 }
 
 /**
- * For the email channel, at EMAIL_HOUR: the day's summaries still unread in the console and not emailed yet, with an
- * address to send them to. For each, claim it with `markSummaryEmailed` and send it only if that says true (it says
+ * At EMAIL_HOUR (summaryEmail.ts): the day's summaries still unread in the console and not emailed yet, with an
+ * address to send them to. Each is claimed with `markSummaryEmailed` and goes out only if that says true (it says
  * false for one read or claimed meanwhile).
  */
 export async function unreadSummaries(orgId: string, day: string): Promise<UnreadSummary[]> {
   const snaps = await summariesCol(orgId).where('day', '==', day).where('readAt', '==', null).limit(1000).get();
   return snaps.docs
     .filter((d) => !d.get('empty') && !d.get('emailedAt') && typeof d.get('email') === 'string' && d.get('email'))
-    .map((d) => ({ id: d.id, uid: String(d.get('uid')), name: String(d.get('name') ?? ''), email: String(d.get('email')), ...view(d), day }));
+    .map((d) => ({
+      id: d.id,
+      uid: String(d.get('uid')),
+      name: String(d.get('name') ?? ''),
+      email: String(d.get('email')),
+      branchIds: ((d.get('branchIds') as string[] | undefined) ?? []).filter((b) => typeof b === 'string'),
+      ...view(d),
+      day,
+    }));
 }
 
 /**
  * Marks a summary emailed, so it goes out once: true only for one still unread and not marked before (a second call,
- * or one after the person read it in the console, changes nothing and says false).
+ * or one after the person read it in the console, changes nothing and says false). `queue` writes its email in the
+ * same transaction (writes only), so a summary is never marked without its email nor emailed twice; when it says
+ * nothing was queued (the email is switched off), the summary is left unmarked and this says false.
  */
-export async function markSummaryEmailed(orgId: string, summaryId: string): Promise<boolean> {
+export async function markSummaryEmailed(orgId: string, summaryId: string, queue?: (tx: Transaction) => boolean): Promise<boolean> {
   const ref = summariesCol(orgId).doc(summaryId);
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists || snap.get('empty') || snap.get('readAt') || snap.get('emailedAt')) return false;
+    if (queue && !queue(tx)) return false;
     tx.update(ref, { emailedAt: FieldValue.serverTimestamp() });
     return true;
   });

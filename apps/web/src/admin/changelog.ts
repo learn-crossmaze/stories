@@ -25,6 +25,16 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'The daily summary by email',
+    for: ['ALL_STAFF'],
+    lines: [
+      'If you have not read your daily summary in Stories by 11 am, it can now come to you by email, once: the same lines, your branches and the day, with a button to open Stories.',
+      'It is off until your organization switches on the Daily summary email under Master control → Notifications (for the organization or one branch), and needs email set up and the Email module on.',
+      'Nothing is emailed once you have pressed “Got it”. Reading the email does not mark it read: press “Got it” in Stories.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Delete a member, employee or copy added by mistake',
     for: ['SUPER_ADMIN'],
     lines: [

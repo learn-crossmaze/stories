@@ -22,7 +22,7 @@ work on one module. Who depends on whom today is generated: [MODULES_MAP.md](MOD
 | `hr` | employees, documents, attendance, leave, payroll, letters, offers |
 | `messaging` | WhatsApp settings, the outbox and its webhook |
 | `site` | the public website's content, pages and inbox |
-| `insights` | figures drawn from the other modules' records (overviews, the monthly branch report, branches side by side, targets) and the daily summary; reads only, except targets and the summaries (docs/INSIGHTS.md) |
+| `insights` | figures drawn from the other modules' records (overviews, the monthly branch report, branches side by side, targets) and the daily summary, with its email at 11 am through `messaging`; reads only, except targets, the summaries and the emails they queue (docs/INSIGHTS.md) |
 | `feedback` | feedback forms, their answers (kept without who gave them) and results, the member area's and the website's ways to answer (docs/FEEDBACK.md); builds on `members` for who may answer for a membership |
 | `reviews` | weekly branch reviews and their action points (docs/REVIEWS.md); reads the week's figures through `insights` |
 | `training` | each person's progress through the Training hub's slide decks, and a branch's for managers; knows nothing of the guides themselves, which are the web app's (docs/HELP.md) |

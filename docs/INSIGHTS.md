@@ -5,7 +5,7 @@ branch's **targets**, the **Members**, **Lending** and **Catalogue overviews**, 
 **daily summary** each staff member sees at 10 am.
 
 - Server: `functions/src/insights/` — `figures.ts` (every count), `branches.ts`, `targets.ts`, `overviews.ts`,
-  `report.ts`, `summary.ts`; the routes in `index.ts`.
+  `report.ts`, `summary.ts`, `summaryEmail.ts` (the summary by email at 11 am); the routes in `index.ts`.
 - Web: `apps/web/src/admin/insights/` — `SideBySide.tsx`, `Targets.tsx`, `Overviews.tsx`, `BranchReport.tsx`,
   `DailySummary.tsx`, the charts (`charts.tsx`) and their arithmetic (`gauge.ts`); `apps/web/src/data/insights.ts`;
   the words in `apps/web/src/strings/insights.ts`.
@@ -19,7 +19,7 @@ the targets and the daily summaries.
 | Module | What it covers | Actions |
 |---|---|---|
 | `insights` — Overviews and reports | Branches side by side, branch targets, the three overviews, the monthly report | `insights-*` |
-| `dailySummary` — Daily summary | The 10 am summary, putting it off, "Got it", who has read it, the morning job | `summary-*`, `dailySummaries` |
+| `dailySummary` — Daily summary | The 10 am summary, putting it off, "Got it", who has read it, the morning job, its email at 11 am | `summary-*`, `dailySummaries`, `summaryEmails` |
 
 Both are **new modules (`isNew`): Off on the live project until a Super Admin switches them on**, for the
 organization or for one branch to try first (docs/DECISIONS.md D37). Hiding screens nobody has seen yet surprises no
@@ -145,11 +145,16 @@ Dashboard's card says "Nothing is waiting for you today" for an empty one, "read
 left out when none is coming. A line whose kind the open page does not know (a newer server wrote it) is left out;
 the window, which sits outside the page's error boundary, draws nothing rather than fail.
 
-**Email (not built here):** the module exports the hook the email channel will use — `EMAIL_HOUR` (11 am),
-`unreadSummaries(orgId, day)` (unread, not empty, not yet emailed) and `markSummaryEmailed(orgId, id)` (claims one in
-a transaction, once, never a read one). The channel is to be joined to them in `functions/src/index.ts`, so neither
-module imports the other. The email channel exists now with a `daily_summary` notice, not sent yet (docs/EMAIL.md §6);
-that join is the part still to do.
+**By email at 11 am:** the job **`summaryEmails`** (every day at 11:00 India time, `EMAIL_HOUR`;
+`summaryEmail.ts`) emails each summary still unread, not empty and not emailed yet
+(`unreadSummaries(orgId, day)`) to its person, with its lines in the console's words and a button to the Dashboard,
+in the organization's branding. Each is claimed with `markSummaryEmailed(orgId, id, queue)`, which sets `emailedAt`
+in one transaction with its email queued in the email outbox (`summary_{id}`), so it goes out once whatever runs
+again, and the outbox's sender sends it after that commits. It goes only where email is set up and switched on, the
+Email and Daily summary modules are On and the organization has the **Daily summary** email on under Master
+control → Notifications, each at the person's branch when they work at one, else the organization's; otherwise
+nothing is claimed. The details are in docs/EMAIL.md §6. The insights module calls the email channel
+(`core/channels.ts`, `messaging/email.ts`); the messaging module never imports insights (docs/MODULES.md).
 
 ## 7. Charts
 

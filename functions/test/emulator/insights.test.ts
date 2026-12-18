@@ -4,15 +4,21 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { db } from '../../src/core/firebase.js';
+import { clearNotifySettingsCache } from '../../src/core/notifySettings.js';
 import { dateKeyIST } from '../../src/core/time.js';
 import { sideBySide } from '../../src/insights/branches.js';
 import { addDays, addMonths, dayStart } from '../../src/insights/figures.js';
 import * as overviews from '../../src/insights/overviews.js';
 import { report } from '../../src/insights/report.js';
 import * as summary from '../../src/insights/summary.js';
-import { buildOrgSummaries, markSummaryEmailed, MOST_SNOOZES, summaryRef, summaryTime, unreadSummaries } from '../../src/insights/summary.js';
+import { buildOrgSummaries, emailTime, markSummaryEmailed, MOST_SNOOZES, summaryRef, summaryTime, unreadSummaries } from '../../src/insights/summary.js';
+import { dayText, emailDailySummaries } from '../../src/insights/summaryEmail.js';
 import { setTargets } from '../../src/insights/targets.js';
 import * as fns from '../../src/index.js';
+import { deliverEmail } from '../../src/messaging/email.js';
+import { logOnlyEmail } from '../../src/messaging/emailProvider.js';
+import * as emailSettings from '../../src/messaging/emailSettings.js';
+import * as notifications from '../../src/messaging/notifications.js';
 import * as branches from '../../src/organization/branches.js';
 import * as modules from '../../src/organization/modules.js';
 import * as orgs from '../../src/organization/orgs.js';
@@ -505,6 +511,114 @@ describe('daily summary', () => {
     expect((await Promise.all([markSummaryEmailed(org, mine.id), markSummaryEmailed(org, mine.id)])).sort()).toEqual([false, true]);
     expect(await markSummaryEmailed(org, summaryRef(org, day, librarian.uid).id)).toBe(false);
     expect((await unreadSummaries(org, day)).map((s) => s.uid)).not.toContain(hr.uid);
+    // When its email can't be queued (switched off as it is claimed), the summary is left unclaimed.
+    const fins = summaryRef(org, day, fin.uid);
+    expect(await markSummaryEmailed(org, fins.id, () => false)).toBe(false);
+    expect((await fins.get()).get('emailedAt')).toBeNull();
+    expect(unread.find((s) => s.uid === fin.uid)).toMatchObject({ branchIds: ['*'] });
+  });
+
+  describe('by email at 11 am', () => {
+    const none = { emailed: 0, failed: 0 };
+    /** Five past eleven today, India time: when the job runs. */
+    const at11 = () => new Date(emailTime(dateKeyIST(new Date())).getTime() + 5 * 60_000);
+    const setUpEmail = () =>
+      call(emailSettings.saveSettings, sa, { enabled: true, fromName: 'Stories', fromAddress: 'notifications@stories.test', apiKey: 'zm-send-mail-token-123' });
+    /** Master control → Notifications: the daily summary's email for the organization, or a branch (null: follow it). */
+    const choose = (email: boolean | null, branchId: string | null = null) => call(notifications.set, owner, { orgId: org, branchId, events: { daily_summary: { email } } });
+    const outbox = async () => (await db.collection(`orgs/${org}/emailOutbox`).get()).docs;
+    const emailIdOf = (u: TestUser) => `summary_${summaryRef(org, dateKeyIST(new Date()), u.uid).id}`;
+    const claimed = async (...people: TestUser[]) => Promise.all(people.map(async (u) => (await docOf(u))?.emailedAt != null));
+
+    beforeEach(() => {
+      logOnlyEmail.reset();
+      clearNotifySettingsCache();
+    });
+
+    it('sends each summary still unread once, after its claim commits; never a read or empty one, a retry or a second run', async () => {
+      await morning();
+      await call(summary.read, librarian, { orgId: org, day: dateKeyIST(new Date()) });
+      await setUpEmail();
+      await choose(true);
+      // Before 11 am (a run started early by hand) nothing goes.
+      expect(await emailDailySummaries(new Date(emailTime(dateKeyIST(new Date())).getTime() - 60_000))).toEqual(none);
+      expect(await outbox()).toHaveLength(0);
+
+      // Two runs at once: each summary is claimed by one of them, its email queued with the claim.
+      const runs = await Promise.all([emailDailySummaries(at11()), emailDailySummaries(at11())]);
+      expect(runs.map((r) => r.failed)).toEqual([0, 0]);
+      expect(runs[0].emailed + runs[1].emailed).toBe(5);
+      expect((await outbox()).map((d) => d.id).sort()).toEqual([owner, owner2, branchOwner, hr, fin].map(emailIdOf).sort());
+      expect(await claimed(owner, owner2, branchOwner, hr, fin)).toEqual([true, true, true, true, true]);
+      // Read in the console (the librarian), or with nothing in it (the employee): never emailed.
+      expect(await claimed(librarian, worker)).toEqual([false, false]);
+      // Queued, not sent: the sender runs after the commit (the email outbox's trigger).
+      expect(logOnlyEmail.sent).toEqual([]);
+
+      // Someone with every branch: about the organization, all their branches named.
+      const day = dateKeyIST(new Date());
+      expect((await db.doc(`orgs/${org}/emailOutbox/${emailIdOf(hr)}`).get()).data()).toMatchObject({ event: 'daily_summary', uid: hr.uid, branchId: null, status: 'QUEUED' });
+      expect(await deliverEmail(org, emailIdOf(hr))).toBe('SENT');
+      const toHr = logOnlyEmail.sent[0];
+      expect(toHr).toMatchObject({ to: hr.email, fromName: 'Stories Corporate', subject: `All branches: your summary for ${dayText(day)}` });
+      expect(toHr.text).toContain(`Your summary for ${dayText(day)} (All branches) is still unread in Stories:`);
+      expect(toHr.text).toContain('Waiting for you:\n- 2 leave requests to decide\n\nNothing to report from yesterday.');
+      expect(toHr.text).toContain('Open in Stories: https://app.storiesforall.in/admin');
+      expect(toHr.html).toContain('href="https://app.storiesforall.in/admin"');
+      expect(toHr.text).toContain('Stories Corporate');
+      // One branch's Owner: about Central, with its lines.
+      expect(await deliverEmail(org, emailIdOf(branchOwner))).toBe('SENT');
+      expect(logOnlyEmail.sent[1]).toMatchObject({ to: branchOwner.email, subject: `Central: your summary for ${dayText(day)}` });
+      expect(logOnlyEmail.sent[1].text).toContain('- 1 book held for a member to collect');
+      expect(logOnlyEmail.sent[1].text).toContain('Stories Corporate · Central');
+
+      // A retry of the job, and a second trigger of the sender: nothing more.
+      expect(await emailDailySummaries(at11())).toEqual(none);
+      expect(await outbox()).toHaveLength(5);
+      expect(await deliverEmail(org, emailIdOf(hr))).toBe('NOT_QUEUED');
+      expect(logOnlyEmail.sent).toHaveLength(2);
+    });
+
+    it('claims nothing while email is not set up, or the Email or Daily summary module or the email choice is off, at the branch it is about', async () => {
+      await morning();
+      const allBranches = [owner, owner2, hr, fin];
+      const central = [branchOwner, librarian];
+      // Email not set up (Master control → Email), though the organization chose the email.
+      await choose(true);
+      expect(await emailDailySummaries(at11())).toEqual(none);
+      // Set up, but the organization hasn't chosen it (every email starts off).
+      await setUpEmail();
+      await choose(false);
+      expect(await emailDailySummaries(at11())).toEqual(none);
+      // Chosen, but the Email module is off for the organization.
+      await choose(true);
+      await switchTo({ email: 'OFF' });
+      expect(await emailDailySummaries(at11())).toEqual(none);
+      expect(await outbox()).toHaveLength(0);
+      expect(await claimed(...allBranches, ...central)).toEqual([false, false, false, false, false, false]);
+
+      // On for the organization, off at Central: those with every branch get theirs; Central's people don't.
+      await switchTo({ email: 'ON' });
+      await switchTo({ email: 'OFF' }, cen);
+      expect(await emailDailySummaries(at11())).toEqual({ emailed: 4, failed: 0 });
+      expect(await claimed(...allBranches)).toEqual([true, true, true, true]);
+      expect(await claimed(...central)).toEqual([false, false]);
+      // Email on at Central, the daily summary switched off there since it was written: not sent.
+      await switchTo({ email: 'ON' }, cen);
+      await switchTo({ dailySummary: 'OFF' }, cen);
+      expect(await emailDailySummaries(at11())).toEqual(none);
+      // Back on, but Central chose not to send the email: not sent.
+      await switchTo({ dailySummary: 'ON' }, cen);
+      await choose(false, cen);
+      expect(await emailDailySummaries(at11())).toEqual(none);
+      expect(await claimed(...central)).toEqual([false, false]);
+      // Central follows the organization again: its two go, once.
+      await choose(null, cen);
+      expect(await emailDailySummaries(at11())).toEqual({ emailed: 2, failed: 0 });
+      expect((await db.doc(`orgs/${org}/emailOutbox/${emailIdOf(librarian)}`).get()).get('branchId')).toBe(cen);
+      expect(await outbox()).toHaveLength(6);
+      expect(await emailDailySummaries(at11())).toEqual(none);
+    });
   });
 });
 

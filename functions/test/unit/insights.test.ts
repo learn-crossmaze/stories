@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { ModuleConfig } from '../../src/core/modules.js';
 import { addDays, addMonths, daySpan, mondayOf, monthsUpTo, soFar } from '../../src/insights/figures.js';
 import { type MonthFigures, needsAttention, renewalRate } from '../../src/insights/report.js';
-import { summaryOnFor, summaryTime } from '../../src/insights/summary.js';
+import { emailTime, summaryOnFor, summaryTime } from '../../src/insights/summary.js';
+import { branchesText, dayText, emailBranchOf, summaryText } from '../../src/insights/summaryEmail.js';
 import { NO_TARGETS } from '../../src/insights/targets.js';
 
 // The arithmetic of the overviews, the monthly report and the daily summary (docs/INSIGHTS.md); the emulator suite
@@ -84,5 +85,55 @@ describe('who gets a daily summary', () => {
     const none: ModuleConfig = { states: {}, branches: {} };
     expect(summaryOnFor(none, ['cen'])).toBe(summaryOnFor(none, ['*']));
     expect(summaryOnFor(offAtOrg, [])).toBe(false);
+  });
+});
+
+describe('the daily summary by email', () => {
+  it('goes out at 11 am India time, an hour after the summary shows, and names the day as people read it', () => {
+    expect(summaryTime('2026-12-18')).toEqual(new Date('2026-12-18T04:30:00Z'));
+    expect(emailTime('2026-12-18')).toEqual(new Date('2026-12-18T05:30:00Z'));
+    expect(dayText('2026-12-18')).toBe('18 Dec 2026');
+    expect(dayText('2027-01-01')).toBe('1 Jan 2027');
+  });
+
+  it('words each line as the console does, money in rupees, and says when a part has nothing', () => {
+    const text = summaryText({
+      waiting: [{ key: 'leave', count: 2 }, { key: 'holds', count: 1 }, { key: 'renewals', count: 3 }],
+      happened: [{ key: 'issued', count: 1 }, { key: 'received', count: 3, amountMinor: 420_050 }],
+    });
+    expect(text).toBe(
+      [
+        'Waiting for you:',
+        '- 2 leave requests to decide',
+        '- 1 book held for a member to collect',
+        '- 3 members to renew in the next 15 days',
+        '',
+        'Yesterday:',
+        '- 1 book issued',
+        '- 3 payments received, ₹4,200.50',
+      ].join('\n'),
+    );
+    expect(summaryText({ waiting: [], happened: [{ key: 'joined', count: 1 }, { key: 'received', count: 1, amountMinor: 130_000 }] })).toBe(
+      'Nothing is waiting for you.\n\nYesterday:\n- 1 new member\n- 1 payment received, ₹1,300',
+    );
+    expect(summaryText({ waiting: [{ key: 'deposits', count: 1 }], happened: [] })).toBe('Waiting for you:\n- 1 deposit change to approve\n\nNothing to report from yesterday.');
+    // A line a newer server wrote is left out, as the console leaves it out.
+    expect(summaryText({ waiting: [{ key: 'unknown' as never, count: 4 }], happened: [] })).toBe('Nothing is waiting for you.\n\nNothing to report from yesterday.');
+  });
+
+  it('is about the person’s one branch, else the organization; and names their branches', () => {
+    expect(emailBranchOf(['cen'])).toBe('cen');
+    expect(emailBranchOf(['*'])).toBeNull();
+    expect(emailBranchOf(['cen', 'nth'])).toBeNull();
+    expect(emailBranchOf([])).toBeNull();
+    const names = new Map([['cen', 'Central'], ['nth', 'North'], ['sth', 'South'], ['est', 'East']]);
+    expect(branchesText(['cen'], names)).toBe('Central');
+    expect(branchesText(['cen', 'nth'], names)).toBe('Central and North');
+    expect(branchesText(['cen', 'nth', 'sth'], names)).toBe('Central, North and South');
+    expect(branchesText(['cen', 'nth', 'sth', 'est'], names)).toBe('Central, North and 2 more branches');
+    expect(branchesText(['*'], names)).toBe('All branches');
+    // A branch since deleted is left out.
+    expect(branchesText(['gone', 'nth'], names)).toBe('North');
+    expect(branchesText(['gone'], names)).toBe('Your branches');
   });
 });

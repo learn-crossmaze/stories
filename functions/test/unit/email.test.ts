@@ -43,9 +43,13 @@ describe('notification registry', () => {
     const emails = NOTIFY_EVENTS.filter((e) => e.channels.email).map((e) => e.key);
     expect(emails).toEqual(expect.arrayContaining(['payment_receipt', 'plan_renewed', 'renewal_reminder', 'staff_invite', 'daily_summary', 'leave_decided', 'payslip_ready']));
     const daily = NOTIFY_EVENTS.find((e) => e.key === 'daily_summary')!;
-    expect(daily.planned).toBe(true);
+    // Sent since 2026-12-18 (insights/summaryEmail.ts): to the person whose summary is still unread, email only.
+    expect(daily.planned).toBeUndefined();
     expect(daily.channels).toEqual({ email: expect.objectContaining({ on: false }) });
-    expect(daily.to).toEqual({ kind: 'holders', permission: 'reports.view', who: expect.any(String) });
+    expect(daily.to).toEqual({ kind: 'person' });
+    expect(daily.variables.map((v) => v.key)).toEqual(['employee_name', 'branch_name', 'date', 'summary', 'link']);
+    // The invitation is the one email still waiting for something to send it.
+    expect(NOTIFY_EVENTS.filter((e) => e.planned).map((e) => e.key)).toEqual(['staff_invite']);
   });
 
   it('lets the alerts that something is failing be switched off nowhere in the app', () => {
