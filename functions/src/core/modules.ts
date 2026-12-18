@@ -1,4 +1,4 @@
-// Module switches (Master control → Modules, docs/MODULES.md): which parts of Stories an organization uses. Each part
+// Module switches (Master control → Modules, docs/MODULE_SWITCHES.md): which parts of Stories an organization uses. Each part
 // is On, Coming soon (listed, but not open yet) or Off, for the whole organization, with an override per branch. Only
 // a Super Admin changes them (organization/modules.ts); clients of the organization read them through the rules.
 //
@@ -32,10 +32,10 @@ export interface ModuleDef {
 
 /**
  * Every module, in the staff menu's order. The web app gets a copy (apps/web/src/generated/modules.ts, written by
- * `npm run gen:modules`; a unit test fails when it is out of date).
+ * `npm run gen:switches`; a unit test fails when it is out of date).
  *
  * To add one (enquiries, the cash book, expenses, purchasing, assets, tasks, feedback, reviews and training are to
- * come): list it here with `isNew: true`, run `npm run gen:modules`, declare its actions with `inModule` in its
+ * come): list it here with `isNew: true`, run `npm run gen:switches`, declare its actions with `inModule` in its
  * domain's index.ts, give its menu items `module` (apps/web/src/admin/nav.ts), and gate its scheduled jobs with
  * `jobGate`. It stays Off in production until a Super Admin switches it on, for one branch to try or for everyone.
  */

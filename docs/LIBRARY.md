@@ -390,5 +390,8 @@ plan valid-until date, branch phone, and a **QR code of the member code**. At th
 (USB scanner or the camera button) opens the member, like typing the code. The desk opens in that field and comes back
 to it after each member, so a visit is: scan the card, scan the books, press Enter (see [CIRCULATION.md](CIRCULATION.md),
 *The desk*).
+The band at the top is in the organization's look when it has one (Master control → Branding: its colour, logo and
+short name, with text dark or white, whichever reads on the colour; docs/CONFIGURATION.md §Branding), otherwise
+Stories' own. The card saved on a member's phone for offline use keeps the same look.
 - Staff: member page → **Library ID card** → Print (only the card prints, at real size) or Download (PNG, 300 dpi).
 - Members: Profile → **Library ID card** (also linked from Home) → Download to their phone, or Print.

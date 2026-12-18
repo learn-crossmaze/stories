@@ -2,12 +2,14 @@ import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
+import { brandingOf } from '../core/branding.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { id, name, reason } from '../core/schemas.js';
 import { dateKeyIST } from '../core/time.js';
 import { auditCtx } from './common.js';
+import { letterheadBrand } from './letterhead.js';
 import { letterPdf, longDate } from './letterPdf.js';
 import { inWords, rupees } from './payrollRules.js';
 
@@ -47,7 +49,7 @@ export const PLACEHOLDERS: Record<string, string> = {
   signatoryTitle: 'job title of the person issuing the letter',
 };
 
-const TOKEN = /\{\{\s*([A-Za-z]+)\s*\}\}/g;
+const TOKEN = /\{\{\s*([A-Z]+)\s*\}\}/gi;
 
 /** Placeholders a text uses. */
 export const usedPlaceholders = (text: string) => [...new Set([...text.matchAll(TOKEN)].map((m) => m[1]))];
@@ -378,7 +380,7 @@ export const preview = query(
     );
     const pdf = await letterPdf(
       { number: 'SAMPLE/PREVIEW', issuedOn: today, recipientName: 'Asha Verma', recipientCode: 'CEN-E0042', subject: fill(input.subject, values), body: fillBody(input.body, values), acceptance: input.acceptance, signatoryName: 'Hema Rao', signatoryTitle: 'HR Manager' },
-      { orgName, branchLines: [branchName], preview: true },
+      { orgName, branchLines: [branchName], preview: true, brand: await letterheadBrand(brandingOf(org)) },
     );
     return { fileName: 'letter-template-preview.pdf', contentType: 'application/pdf', content: Buffer.from(pdf).toString('base64') };
   },

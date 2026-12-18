@@ -48,10 +48,10 @@ export type ClientErrorReport = z.infer<typeof report>;
 export function maskText(text: string): string {
   return text
     .replace(/(https?:\/\/[^\s?#()'"]+)[?#][^\s()'":]*/g, '$1')
-    .replace(/[^\s@()<>'"]+@[^\s@()<>'"]+\.[A-Za-z]{2,}/g, '<email>')
+    .replace(/[^\s@()<>'"]+@[^\s@()<>'"]+\.[A-Z]{2,}/gi, '<email>')
     .replace(/[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}/g, '<token>')
-    .replace(/[A-Za-z0-9_-]{20,}/g, (m) => (/\d/.test(m) && /[A-Za-z]/.test(m) ? '<id>' : m))
-    .replace(/(?<![\w:.])\+?\d[\d -]{4,}\d(?!\w)/g, (m) => (m.replace(/\D/g, '').length >= 6 ? '<number>' : m));
+    .replace(/[\w-]{20,}/g, (m) => (/\d/.test(m) && /[A-Z]/i.test(m) ? '<id>' : m))
+    .replace(/(?<![\w:.])\+?\d[\d -]{4,}\d\b/g, (m) => (m.replace(/\D/g, '').length >= 6 ? '<number>' : m));
 }
 
 /**

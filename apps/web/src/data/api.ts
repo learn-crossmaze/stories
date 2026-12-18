@@ -80,7 +80,7 @@ export function toApiError(e: unknown): ApiError {
     // The SDK appends the HTTP status (" [400]") to server messages; users don't need it.
     const message = e.message.replace(/\s*\[\d{3}\]$/, '');
     // The web app is newer than the deployed backend: the router doesn't know the action (or the function is missing).
-    if (code === 'not-found' && /^(unknown action\.?|not[ _-]?found)$/i.test(message)) return new ApiError(t.errorServerOutdated, 'SERVER_OUTDATED');
+    if (code === 'not-found' && /^(?:unknown action\.?|not[ _-]?found)$/i.test(message)) return new ApiError(t.errorServerOutdated, 'SERVER_OUTDATED');
     if (writtenForUsers(code, serverReason) && message) return new ApiError(message, reason, issuesIn(details));
     if (code === 'unavailable' || code === 'deadline-exceeded') return new ApiError(t.errorNetwork, 'NETWORK');
     return new ApiError(t.errorGeneric, reason);
@@ -158,10 +158,10 @@ const codeOf = (e: FirebaseError) => e.code.replace(/^functions\//, '');
  * It is what a dropped connection looks like, and, in a browser, also a function
  * that is not deployed (its 404 carries no CORS headers, so it cannot be read).
  */
-const unanswered = (e: FirebaseError) => codeOf(e) === 'internal' && /^internal( \[0\])?$/i.test(e.message.trim());
+const unanswered = (e: FirebaseError) => codeOf(e) === 'internal' && /^internal(?: \[0\])?$/i.test(e.message.trim());
 
 /** The router's own answer for an action it does not serve. */
-const unknownAction = (e: FirebaseError) => codeOf(e) === 'not-found' && /^unknown action\.?(\s*\[\d{3}\])?$/i.test(e.message.trim());
+const unknownAction = (e: FirebaseError) => codeOf(e) === 'not-found' && /^unknown action\.?$/i.test(e.message.trim().replace(/\s*\[\d{3}\]$/, ''));
 const detailsOf = (e: FirebaseError) => (e as FirebaseError & { details?: { reason?: unknown } }).details;
 
 /** Whether a failure can mean "that function is not deployed": no readable answer, or a plain 404 that is neither the router's "Unknown action." nor a domain's own "… was not found." (those carry a reason). */

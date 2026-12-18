@@ -651,7 +651,7 @@ describe('member self-service', () => {
     const last = log.find((d) => d.after.email === 'meera@stories.test')!;
     expect(last).toMatchObject({ before: { email: 'Meeera@Stories.test', accountHolderUid: typo.uid }, after: { accountHolderUid: null } });
     const lines = (await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'member.update').get()).docs.map((d) => JSON.stringify(d.data()));
-    expect(lines.some((l) => /meera|Meera Rao|\+91/i.test(l))).toBe(false);
+    expect(lines.some((l) => /meera|\+91/i.test(l))).toBe(false);
     expect((await call<Overview>(me.overview, typo, {}, null)).memberships).toEqual([]);
     const meera = await createUser('meera@stories.test');
     expect((await call<Overview>(me.overview, meera, {}, null)).linked).toBe(1);

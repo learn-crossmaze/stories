@@ -46,7 +46,7 @@ export function PaymentGatewayDialog({ orgId, branch, onClose, onSaved }: { orgI
   const url = webhookUrl(orgId, branch.id);
   const keyChanged = !saved || saved.keyId !== f.keyId.trim();
   const errors = {
-    keyId: /^rzp_(test|live)_[A-Za-z0-9]{8,32}$/.test(f.keyId.trim()) ? undefined : lt.pgKeyIdHint,
+    keyId: /^rzp_(?:test|live)_[A-Za-z0-9]{8,32}$/.test(f.keyId.trim()) ? undefined : lt.pgKeyIdHint,
     keySecret: keyChanged && !f.keySecret.trim() ? lt.pgSecretNeeded : undefined,
   };
   const { busy, error, submit } = useSubmit(async () => {

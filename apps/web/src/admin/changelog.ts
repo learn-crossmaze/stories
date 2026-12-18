@@ -37,6 +37,16 @@ export const RELEASES: Release[] = [
   },
   {
     date: '2026-12-18',
+    title: 'Your organization’s logo and colour',
+    for: ['ALL_STAFF', 'MEMBERS'],
+    lines: [
+      'Owners with all branches can set the organization’s logo, brand colour and short name in Master control → Branding.',
+      'The logo shows in the console’s menu (in place of the “S”), at the top of members’ account pages, on library ID cards, and at the top of payslips and letters. The colour is used for buttons and highlights, ID cards and the line under the letterhead.',
+      'A colour you choose yourself in Appearance still wins for you. “Organization’s colour” is the new standard choice there.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Form problems shown at each field',
     for: ['ALL_STAFF'],
     lines: [
@@ -44,6 +54,14 @@ export const RELEASES: Release[] = [
       'This is in registering and editing a member, adding and editing an employee, plans, branches, payroll settings, applying for leave and the website’s Site settings.',
       'Messages are in plain words, e.g. “Enter a valid email address.” or “Enter at least 2 characters.”, and a problem with something not on the screen is named in the message above the buttons.',
       'When something goes wrong in the console or the member area, the details are sent to the team that looks after Stories (without names, phone numbers, emails or record ids), so it can be fixed sooner.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'All settings in one place',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN', 'WEBSITE_EDITOR'],
+    lines: [
+      'Master control → All settings lists every area of settings you can change, with a search box: type what you want to change (for example “logo”, “professional tax” or “reserved book”) and open its page from the result.',
     ],
   },
   {
@@ -64,6 +82,17 @@ export const RELEASES: Release[] = [
       'A courier update that arrives late no longer takes a delivery back a step on the Deliveries board (for example from Picked up to Rider on the way). If a visit is cancelled just as the courier reports it dropped, it stays dropped.',
       'A late courier update no longer reopens a cancelled courier booking, or takes the rider off a booking that already has one; only the courier saying the order was reopened does that.',
       'In the WhatsApp message log, a message that was read stays read, even if a late report from WhatsApp says otherwise or both reports arrive at the same moment.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Settings a branch can keep of its own',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'HR_ADMIN', 'FINANCE_ADMIN'],
+    lines: [
+      'A branch can have its own reserved-book hold time and its own amount above which deposit adjustments need a second approval (Master control → Library rules, Branch by branch).',
+      'A shift can have different timings at a branch (Shifts & holidays → At branches): attendance there is timed by them, and adjusting a missed day there fills in those hours. A branch can offer only some of the leave types (Leave types → Branch by branch); people at that branch can apply only for those types.',
+      'Each value says where it comes from: “Comes from: organisation” or “Comes from: this branch”. “Use organisation setting” drops the branch’s own value.',
+      'Every branch now has a state (Organization → Branches); a branch saved before is in the state its address names until you choose one. Payroll settings can hold professional tax slabs for each state, and a branch’s staff pay their state’s slabs; branches in other states keep the organization’s slabs. Changing a branch’s state marks its draft payroll to prepare again; while its payroll waits for approval, approve it or send it back first.',
     ],
   },
   {

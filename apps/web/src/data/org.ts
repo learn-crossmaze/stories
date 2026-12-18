@@ -22,6 +22,19 @@ import type { WhatsAppSettings } from './whatsapp';
 export type OrgType = 'CORPORATE' | 'FRANCHISE';
 export type Weekday = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
 
+/**
+ * The organization's own look (Master control → Branding): shown in the console's menu and accent, the member area's
+ * header, ID cards and the letterhead of payslips and letters. Each part is null until set.
+ */
+export interface Branding {
+  shortName: string | null;
+  /** '#rrggbb'. */
+  color: string | null;
+  logoUrl: string | null;
+}
+
+export const NO_BRANDING: Branding = { shortName: null, color: null, logoUrl: null };
+
 export interface Org {
   id: string;
   name: string;
@@ -30,7 +43,15 @@ export interface Org {
   /** Head-office numbering (staff without a branch): employee ID pattern and the code {BRANCH} stands for. */
   numbering?: { employee?: string | null } | null;
   headOfficeCode?: string | null;
+  branding?: Partial<Branding> | null;
 }
+
+/** An organization's branding with every part present (null where not set). */
+export const brandingOf = (org: Pick<Org, 'branding'> | null | undefined): Branding => ({
+  shortName: org?.branding?.shortName || null,
+  color: org?.branding?.color || null,
+  logoUrl: org?.branding?.logoUrl || null,
+});
 
 export interface Address {
   line1: string;
@@ -50,6 +71,8 @@ export interface Branch {
   contact: { phone: string; email: string };
   operatingHours: { day: Weekday; open: string; close: string }[];
   weeklyOffs: Weekday[];
+  /** The state the branch is in (shared/states.ts): its staff pay that state's professional tax. */
+  stateCode?: string | null;
   /** Set once the member list fields were filled for this branch's older members. */
   memberListIndexedAt?: unknown;
   /** Numbering pattern overrides for codes created at this branch. */

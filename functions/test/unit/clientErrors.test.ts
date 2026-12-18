@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { visitorKey } from '../../src/core/limits.js';
-import { cleanReport, maskRoute, maskText } from '../../src/platform/clientErrors.js';
+import { cleanReport, maskRoute, maskText } from '../../src/site/clientErrors.js';
 
-// What a browser error report keeps once the server has masked it (platform/clientErrors.ts): enough to find the
+// What a browser error report keeps once the server has masked it (site/clientErrors.ts): enough to find the
 // fault, nothing that identifies a person or opens anything.
 describe('masking a browser error report', () => {
   it('takes out emails, phone and Aadhaar numbers, ids, tokens and the query of addresses', () => {

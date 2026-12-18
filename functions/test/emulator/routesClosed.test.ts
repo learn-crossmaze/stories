@@ -72,6 +72,8 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'salary-save': { earnings: [{ code: 'BASIC', name: 'Basic pay', amount: 20000 }] },
   // An empty change would be refused or done with nothing written either way: name a switch, so the probe would see a write.
   'modules-set': { states: { desk: 'OFF' } },
+  'orgs-setBranding': { color: null },
+  'shifts-setBranchTimings': { timings: null },
 };
 
 /** Every document an id above names, each at its own branch (A) with whatever a handler reads before its check. */

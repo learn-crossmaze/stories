@@ -12,3 +12,29 @@ describe('member ID card', () => {
     expect(await screen.findByRole('img', { name: 'QR code MEM-000001' })).toBeInTheDocument();
   });
 });
+
+describe('member ID card in the organization’s look', () => {
+  const base = { orgName: 'Stories Corporate', branchName: 'Central', fullName: 'Asha Rao', code: 'MEM-000001' };
+
+  it('shows Stories’ own band while the organization has no branding', () => {
+    const { container } = render(<IdCard info={base} />);
+    expect(container.querySelector('.id-card-brand')?.textContent).toBe('Stories');
+    expect(container.querySelector('.id-card-logo')).toBeNull();
+    expect((container.querySelector('.id-card-band') as HTMLElement).style.background).toBe('rgb(180, 80, 43)');
+  });
+
+  it('shows the organization’s logo, short name and colour, with text that reads on it', () => {
+    const { container } = render(<IdCard info={{ ...base, brand: { shortName: 'City Reads', color: '#ffeb3b', logoUrl: 'https://example.test/logo.png' } }} />);
+    const band = container.querySelector('.id-card-band') as HTMLElement;
+    expect(band.style.background).toBe('rgb(255, 235, 59)');
+    // A light yellow band gets dark text.
+    expect(band.style.color).toBe('rgb(30, 42, 47)');
+    expect(container.querySelector('.id-card-brand')?.textContent).toBe('City Reads');
+    const logo = container.querySelector('.id-card-logo') as HTMLImageElement;
+    expect(logo.getAttribute('src')).toBe('https://example.test/logo.png');
+    // The card is one image to assistive technology; the logo is decoration inside it.
+    expect(logo.getAttribute('alt')).toBe('');
+    // The member code is never left in a colour too light to read on the card.
+    expect((container.querySelector('.id-card-code') as HTMLElement).style.color).not.toBe('rgb(255, 235, 59)');
+  });
+});

@@ -14,8 +14,8 @@ export interface SheetItem {
 export const SHEET_MAX_QUANTITY = 50;
 
 const ISBN_HEAD = /isbn/i;
-const QTY_HEAD = /^(qty|quantity|copies|no\.? of copies|nos\.?|count|units?)$/i;
-const PRICE_HEAD = /(price|mrp|rate|cost)/i;
+const QTY_HEAD = /^(?:qty|quantity|copies|no\.? of copies|nos\.?|count|units?)$/i;
+const PRICE_HEAD = /price|mrp|rate|cost/i;
 
 /** Excel can show a 13-digit number as 9.78014E+12; this only helps when the digits survived. */
 const cleanIsbn = (cell: string) => normalizeIsbn(cell.replace(/\.0+$/, '').replace(/[\s'"]/g, ''));

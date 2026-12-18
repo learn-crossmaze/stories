@@ -32,8 +32,10 @@ changes money, stock or membership state runs in **Cloud Functions inside Firest
   `firebase/rules-src/firestore.rules.tmpl` + `permissions.json` by `tools/rbac/generate.mjs`, which also generates
   `functions/src/generated/rbac.ts` and `apps/web/src/generated/rbac.ts`. CI fails if generated files are stale.
 - **Scripts (root):** `dev`, `build`, `test:web`, `test:functions` (unit + emulator), `test:rules`, `emulators`,
-  `seed`, `gen:rbac`, `deploy:backend` (`firebase deploy --only firestore,functions,storage`). Hosting deploys from
-  GitHub Actions on merge to `main`; every PR gets a Firebase preview channel.
+  `seed`, `gen:rbac`, `deploy:backend` (`firebase deploy --only firestore,functions,storage`), `publish:all`
+  (the owner's backend deploy), `typecheck`, `test:module -- <area>`, `ci` (every check, as GitHub runs them).
+  Hosting deploys from GitHub Actions on merge to `main`; every PR gets a Firebase preview channel. Every deploy from
+  a computer runs `tools/guard-deploy.mjs` first (clean copy of GitHub's `main` whose tests passed).
 - **CI (GitHub Actions):** web (typecheck, test, build), functions (typecheck, unit + emulator tests), security rules
   tests (emulator), RBAC generator `--check`, hosting preview. `deploy.yml` on main: CI → backend (when
   `DEPLOY_BACKEND` is on) → hosting. Dependabot monthly.
@@ -319,7 +321,7 @@ account holder), never staff permissions, and reuse the staff cores via an `auth
 departments, 36 books with copies, 6 plans, members with subscriptions, loans and a reservation, and users (password
 `stories-demo`): super@, ho@, finance@, hr@, **catalogue@**, manager@, librarian@, delivery@, employee@, franchise@,
 **member@** (linked to member Asha Rao and her child Kiran) — all `@stories.test`. Production project
-`stories-for-all` (alias of the permanent ID `stories-by-crossmaze`); the owner deploys the backend with `npm run deploy:backend` after each merge that touches
+`stories-for-all` (alias of the permanent ID `stories-by-crossmaze`); the owner deploys the backend with `npm run publish:all` after each merge that touches
 functions, rules or indexes (indexes build in a few minutes).
 
 Seed also creates employees with HR data (documents, shifts, attendance, leave balances and requests, salaries and a
@@ -342,7 +344,8 @@ payroll run waiting for Finance to approve).
 | Topic | Document |
 |---|---|
 | Architecture, risks, decisions | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| Business rules and decisions D1–D11 | [BUSINESS_RULES.md](BUSINESS_RULES.md) |
+| Business rules | [BUSINESS_RULES.md](BUSINESS_RULES.md) |
+| Decisions D1–D29 | [DECISIONS.md](DECISIONS.md) |
 | Roles, permissions, claims, grants | [RBAC.md](RBAC.md) |
 | Collections and fields | [DATABASE.md](DATABASE.md) |
 | Callable actions and permissions | [API.md](API.md) |

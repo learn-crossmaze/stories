@@ -1,10 +1,11 @@
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldPath, FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
 import { command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { branchValues } from '../core/overrides.js';
 import { id, name, reason, weekday } from '../core/schemas.js';
 import { auditCtx, date, time } from './common.js';
 import { loadEmployee, requireFor } from './model.js';
@@ -13,22 +14,24 @@ import { loadEmployee, requireFor } from './model.js';
 
 const minutes = (max: number) => z.number().int().min(0).max(max);
 
+/** The timings that decide a day's attendance; the same checks for the organization's shift and a branch's own. */
+const timingFields = {
+  start: time,
+  end: time,
+  breakMinutes: minutes(240).default(0),
+  graceMinutes: minutes(120).default(10),
+  halfDayMinutes: minutes(1440).default(240),
+  fullDayMinutes: minutes(1440).default(480),
+};
+type Timed = { start: string; end: string; halfDayMinutes: number; fullDayMinutes: number };
+const sensibleTimings = <S extends z.ZodObject>(s: S): S =>
+  s
+    .refine((t: unknown) => (t as Timed).start !== (t as Timed).end, { message: 'A shift must start and end at different times.', path: ['end'] })
+    .refine((t: unknown) => (t as Timed).halfDayMinutes <= (t as Timed).fullDayMinutes, { message: 'A half day cannot need more time than a full day.', path: ['halfDayMinutes'] });
+
 export const saveShift = command(
   'shifts-save',
-  z
-    .strictObject({
-      orgId: id,
-      shiftId: id.optional(),
-      name,
-      start: time,
-      end: time,
-      breakMinutes: minutes(240).default(0),
-      graceMinutes: minutes(120).default(10),
-      halfDayMinutes: minutes(1440).default(240),
-      fullDayMinutes: minutes(1440).default(480),
-    })
-    .refine((s) => s.start !== s.end, { message: 'A shift must start and end at different times.', path: ['end'] })
-    .refine((s) => s.halfDayMinutes <= s.fullDayMinutes, { message: 'A half day cannot need more time than a full day.', path: ['halfDayMinutes'] }),
+  sensibleTimings(z.strictObject({ orgId: id, shiftId: id.optional(), name, ...timingFields })),
   async ({ actor, input, requestId }, tx) => {
     await actor.require('hr.config', input.orgId, undefined, tx);
     const { orgId, shiftId, ...fields } = input;
@@ -68,6 +71,36 @@ export const archiveShift = command(
       reason: input.reason,
     });
     return { shiftId: input.shiftId };
+  },
+);
+
+/**
+ * A branch's own timings for a shift (docs/DECISIONS.md D31): its staff on that shift are timed by them; null goes back
+ * to the shift's own ("Use organisation setting"). Days already recorded keep the timings they were worked out with;
+ * a day recorded again, or finalized, uses the new ones.
+ */
+export const setBranchTimings = command(
+  'shifts-setBranchTimings',
+  z.strictObject({ orgId: id, shiftId: id, branchId: id, timings: sensibleTimings(z.strictObject(timingFields)).nullable() }),
+  async ({ actor, input, requestId }, tx) => {
+    await actor.require('hr.config', input.orgId, input.branchId, tx);
+    const ref = db.doc(`orgs/${input.orgId}/shifts/${input.shiftId}`);
+    const [shift, branch] = await Promise.all([tx.get(ref), tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`))]);
+    if (!shift.exists) throw errors.notFound('Shift');
+    if (shift.get('status') === 'ARCHIVED') throw errors.conflict('ARCHIVED', 'This shift is archived.');
+    if (!branch.exists) throw errors.notFound('Branch');
+    if (branch.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot be changed.');
+    const before = branchValues(shift, input.branchId);
+    tx.update(ref, new FieldPath('branches', input.branchId), input.timings ?? FieldValue.delete(), 'updatedAt', FieldValue.serverTimestamp());
+    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+      action: 'shift.branch',
+      entityType: 'shift',
+      entityId: input.shiftId,
+      branchId: input.branchId,
+      before: Object.keys(before).length ? before : null,
+      after: input.timings,
+    });
+    return { shiftId: input.shiftId, branchId: input.branchId, timings: input.timings };
   },
 );
 

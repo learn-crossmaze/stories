@@ -11,7 +11,7 @@ process.env.GCLOUD_PROJECT = 'demo-stories';
 process.env.FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080';
 process.env.FIREBASE_AUTH_EMULATOR_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099';
 process.env.FIREBASE_STORAGE_EMULATOR_HOST = process.env.FIREBASE_STORAGE_EMULATOR_HOST ?? '127.0.0.1:9199';
-if (![process.env.FIRESTORE_EMULATOR_HOST, process.env.FIREBASE_AUTH_EMULATOR_HOST, process.env.FIREBASE_STORAGE_EMULATOR_HOST].every((h) => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(h ?? ''))) {
+if (![process.env.FIRESTORE_EMULATOR_HOST, process.env.FIREBASE_AUTH_EMULATOR_HOST, process.env.FIREBASE_STORAGE_EMULATOR_HOST].every((h) => /^(?:localhost|127\.0\.0\.1)(?:$|:\d+$)/.test(h ?? ''))) {
   throw new Error('Refusing to seed: emulator hosts must be local.');
 }
 // The commands below seal secrets and key their records with the emulators' own sealing key, which `npm run

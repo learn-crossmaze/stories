@@ -179,11 +179,13 @@ Each courier is one adapter with four calls — `quote`, `book`, `track`, `cance
 
 ## 5. Permissions
 
+The ready-made roles that hold each one (every role: [RBAC_TABLE.md](RBAC_TABLE.md)):
+
 | Permission | Roles | Allows |
 |---|---|---|
-| `delivery.configure` | HO, FO, BM | Settings → Delivery, courier keys, webhook URL |
-| `delivery.manage` | FO, BM, LIB | The board, booking visits, reporting for a rider, receiving, cancelling, fees |
-| `delivery.assign` | FO, BM, LIB | Dispatching, fares, booking the courier |
+| `delivery.configure` | OWN, SLIB | Settings → Delivery, courier keys, webhook URL |
+| `delivery.manage` | OWN, SLIB, LIB | The board, booking visits, reporting for a rider, receiving, cancelling, fees |
+| `delivery.assign` | OWN, SLIB, LIB | Dispatching, fares, booking the courier |
 | `delivery.execute` | DEL | My deliveries: seeing and reporting the visits assigned to them, at the branches where they hold it (a rider whose role or branch is taken away no longer sees their run, `deliveries-mine`, nor a visit, `deliveries-get`) |
 
 Members book and cancel their own visits (`me-requestDelivery`, `me-cancelDelivery`), checked by ownership like other
@@ -213,5 +215,5 @@ the way*, *Delivery completed*, *Delivery not completed*.
 
 ## 7. Deploying
 
-`npm run deploy:backend` deploys the new `deliveryWebhook` function, the delivery actions and the Firestore indexes
+The backend deploy (`npm run publish:all`, docs/DEPLOYMENT.md §2) deploys the new `deliveryWebhook` function, the delivery actions and the Firestore indexes
 (they build in a few minutes). Then set up each branch (§1) and mark the plans that include home delivery.

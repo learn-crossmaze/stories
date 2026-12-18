@@ -4,9 +4,10 @@ import { Link, Outlet, useLocation } from 'react-router';
 
 import { useAuth } from '../auth/AuthContext';
 import { rolesIn, staffHome } from '../auth/claims';
-import { myOwnRoleNames } from '../data/org';
+import { brandingOf, myOwnRoleNames } from '../data/org';
 import { ROLES } from '../generated/rbac';
 import { paths } from '../paths';
+import { useOrgColor } from '../shared/appearance';
 import { AskHost } from '../shared/Ask';
 import { versionOf } from '../shared/buildInfo';
 import { FileViewerHost } from '../shared/FileViewer';
@@ -290,7 +291,7 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
 
 function Shell() {
   const { claims } = useAuth();
-  const { org, moduleState } = useWorkspace();
+  const { org, moduleState, orgsLoading, orgsError } = useWorkspace();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuHidden, setMenuHidden] = useState(readHidden);
@@ -342,7 +343,12 @@ function Shell() {
     return () => setWaitingInTitle(0);
   }, [attention.total]);
   const home = staffHome(claims);
-  const initial = t.appTitle.charAt(0);
+  // The organization's own look (Master control → Branding): its logo instead of the "S" mark, its short name, and
+  // its colour as the accent unless this person picked their own under Appearance.
+  const brand = brandingOf(org);
+  useOrgColor(brand.color, !orgsLoading && !orgsError);
+  const title = brand.shortName ?? t.appTitle;
+  const initial = title.charAt(0).toUpperCase();
   return (
     <AttentionProvider value={attention}>
       <div className={`admin${menuOpen ? ' admin-menu-open' : ''}${menuHidden ? ' admin-menu-hidden' : ''}`}>
@@ -353,11 +359,15 @@ function Shell() {
         <aside className="admin-nav" id="admin-menu" ref={drawer} aria-label={t.staffConsole}>
           <div className="admin-nav-top">
             <Link to={home} className="admin-brand">
-              <span className="admin-brand-mark" aria-hidden="true">
-                {initial}
-              </span>
+              {brand.logoUrl ? (
+                <img className="admin-brand-logo" src={brand.logoUrl} alt="" />
+              ) : (
+                <span className="admin-brand-mark" aria-hidden="true">
+                  {initial}
+                </span>
+              )}
               <span className="admin-brand-text">
-                <strong>{t.appTitle}</strong>
+                <strong>{title}</strong>
                 {org && <small>{org.name}</small>}
               </span>
             </Link>

@@ -1,11 +1,11 @@
 import { logger } from 'firebase-functions';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CLIENT_ERROR_KEYS, CLIENT_ERROR_LIMITS } from '../../src/platform/clientErrors.js';
+import { CLIENT_ERROR_KEYS, CLIENT_ERROR_LIMITS } from '../../src/site/clientErrors.js';
 import { handleSitePublic } from '../../src/site/public.js';
 import { awayFromTheHour, resetEmulators, tries, useUp } from './helpers.js';
 
-// POST /api/client-error (platform/clientErrors.ts): the staff console and the member app report the failures people
+// POST /api/client-error (site/clientErrors.ts): the staff console and the member app report the failures people
 // meet; each becomes one Cloud Error Reporting event, masked and within hourly limits. The answer never says which.
 const reply = () => {
   const r = { code: 0, body: undefined as unknown, headers: {} as Record<string, string> };

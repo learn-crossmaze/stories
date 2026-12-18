@@ -14,7 +14,7 @@ export type Measure = (text: string, font: string) => number;
 
 /** A rough measure for when no canvas is to hand: average glyph widths of the two card fonts. */
 export const estimate: Measure = (text, font) => {
-  const size = Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? 16);
+  const size = Number(/(\d+\.\d+|\d+)px/.exec(font)?.[1] ?? 16);
   return text.length * size * (font.includes(CARD_FONTS.display) ? 0.56 : 0.53);
 };
 

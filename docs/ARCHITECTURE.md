@@ -209,7 +209,7 @@ stories/
   attendance, leave, payslips, deliveries, completing the profile). Members (no staff role) never see the console:
   they are sent to the member area on the website. Staff who are also members open it from the account menu.
 
-  **Module switches** (docs/MODULES.md): a page whose module is Off at the branch the person works at is left out of
+  **Module switches** (docs/MODULE_SWITCHES.md): a page whose module is Off at the branch the person works at is left out of
   the menu, Quick find, the Dashboard and the counts; one Coming soon shows greyed out with a badge. The router refuses
   calls to such a module (`MODULE_OFF`) whatever the console shows.
 
@@ -499,6 +499,11 @@ so it undoes nothing the handler already did (see Fail closed below).
 
 Rules of the map: dependencies point one way; circulation never calls HRMS; tasks read HRMS but HRMS doesn't know
 about tasks; reports only consume summary docs.
+
+**As built (2026-12-18):** the map above is the intent. The code's own map is generated from its imports into
+[MODULES_MAP.md](MODULES_MAP.md); today eight modules still depend on each other in one loop and the core imports
+`messaging` once. `npm run modules:check` (CI) refuses any new loop edge or core import and lets the frozen list of
+today's only shrink ([MODULES.md](MODULES.md)).
 
 ---
 

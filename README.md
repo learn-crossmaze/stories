@@ -8,7 +8,8 @@ attendance, leave, payroll, tasks and SOPs, for company-owned and franchise bran
 
 **Stack:** a web app (Vite + React + TypeScript) on **Firebase** (Hosting, Auth, Firestore, Cloud Functions), code
 on **GitHub**. One Firebase project; pushing to `main` publishes the site; the backend deploys with
-`npm run deploy:backend`.
+`npm run publish:all` from an up-to-date copy of `main` whose GitHub tests passed (a deploy guard refuses anything
+else: docs/DEPLOYMENT.md §2).
 
 **Status:** Phases 0 and 1 complete — foundation (roles, organizations, branches, audit) and the core library:
 catalogue, copies and barcodes, members and guardians, plans and subscriptions with counter payments, deposit
@@ -20,6 +21,7 @@ npm run emulators        # terminal 1: local Firebase incl. Cloud Functions (no 
 npm run seed             # terminal 2: demo orgs, branches and one user per role (password stories-demo)
 npm run dev              # terminal 2 → http://localhost:8081
 npm run test:web && npm run test:functions && npm run test:rules
+npm run ci               # every check GitHub runs; one area: npm run test:module -- hr
 ```
 
 Docs:
@@ -36,4 +38,12 @@ Docs:
 - [docs/DATABASE.md](docs/DATABASE.md): Firestore data model, ERD, indexes, concurrency
 - [docs/RBAC.md](docs/RBAC.md): security architecture, roles & permissions, rules
 - [docs/BUSINESS_RULES.md](docs/BUSINESS_RULES.md): final rules, state machines, open decisions
+- [docs/DECISIONS.md](docs/DECISIONS.md): every decision (D1–D29), why, and where it lives
+- [docs/CONFIGURATION.md](docs/CONFIGURATION.md): every setting, where it lives, organization or branch, who changes it
+- [docs/HARDCODING_REVIEW.md](docs/HARDCODING_REVIEW.md): what is a setting, what is fixed on purpose, what is still open
+- [docs/MODULES.md](docs/MODULES.md), [docs/MODULES_MAP.md](docs/MODULES_MAP.md): backend modules, their rules and who depends on whom
+- [docs/MODULE_SWITCHES.md](docs/MODULE_SWITCHES.md): switching parts of the product on or off per organization and branch
+- [docs/RBAC_TABLE.md](docs/RBAC_TABLE.md): which role holds which permission (generated)
+- [docs/UI.md](docs/UI.md): the staff console's UI standard
+- [CLAUDE.md](CLAUDE.md): rules for AI agents (and a short version for people); `.claude/commands/` has `/test-all` and `/polish`
 - [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): phased milestones

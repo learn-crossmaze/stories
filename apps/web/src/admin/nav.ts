@@ -10,6 +10,7 @@ import { wt } from '../strings/messaging';
 import { dt } from '../strings/delivery';
 import { st } from '../strings/site';
 import type { IconName } from '../shared/ui';
+import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
 
 /** Permission needed in the current organization (any of a list); `superAdmin` for platform pages; null for everyone. */
 export type Requirement = Permission | Permission[] | 'superAdmin' | null;
@@ -28,6 +29,8 @@ export interface NavItem {
   module?: ModuleKey;
   /** Set by `visibleMenu`: the module is Coming soon, so the item shows greyed out with a badge and opens nothing. */
   soon?: boolean;
+  /** Shown only while one of these pages is allowed and in use where the person works (All settings: its areas). */
+  anyOf?: { to: string; requires: Requirement }[];
 }
 
 export interface NavGroup {
@@ -157,6 +160,9 @@ export const MENU: NavEntry[] = [
     label: ct.group,
     icon: 'tune',
     items: [
+      // Every settings area, searchable (control/settingsIndex.ts): for anyone who may change one of them.
+      { to: paths.adminSettings, label: ct.navHub, icon: 'search', requires: SETTINGS_REQUIRES, anyOf: SETTINGS_PAGES },
+      { to: paths.adminBranding, label: ct.navBranding, icon: 'palette', requires: 'config.manage' },
       { to: paths.adminRoles, label: ct.navRoles, icon: 'key', requires: 'roles.manage' },
       { to: paths.adminLibraryRules, label: ct.navRules, icon: 'book', requires: 'config.manage' },
       // Owners see the switches; only a Super Admin changes them (the page and functions/src/organization/modules.ts).
@@ -213,6 +219,7 @@ export function visibleMenu(claims: StoriesClaims, orgId: string | null, stateOf
   if (!isStaff(claims)) return [];
   const shown = (i: NavItem, group?: NavGroup): NavItem[] => {
     if (!allowed(claims, orgId, i.requires)) return [];
+    if (i.anyOf && !i.anyOf.some((p) => allowed(claims, orgId, p.requires) && pageOn(p.to, stateOf))) return [];
     const module = i.module ?? group?.module;
     const state = module ? stateOf(module) : 'ON';
     return state === 'OFF' ? [] : state === 'COMING_SOON' ? [{ ...i, module, soon: true }] : [i];

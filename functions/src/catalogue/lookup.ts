@@ -59,8 +59,8 @@ export function guessGenres(subjects: string[]): Genre[] {
 
 // Audience headings only ("Juvenile Fiction", "Young Adult Fiction", "Children's stories", "Picture books"), never a
 // bare "children" or "teen": subjects such as "Missing children" or "Juvenile delinquency" are about them, not for them.
-const TEEN_HEADINGS = /\byoung adult\b|\bteen(age)? (fiction|literature)\b/i;
-const CHILD_HEADINGS = /\bjuvenile\b(?! (delinquen|justice|court|offender|detention|crime))|\bchildren['’]?s (fiction|stories|literature|books|poetry)\b|\bpicture books?\b/i;
+const TEEN_HEADINGS = /\byoung adult\b|\bteen(?:age)? (?:fiction|literature)\b/i;
+const CHILD_HEADINGS = /\bjuvenile\b(?! (?:delinquen|justice|court|offender|detention|crime))|\bchildren['’]?s (?:fiction|stories|literature|books|poetry)\b|\bpicture books?\b/i;
 
 /**
  * Best-guess age group from subject headings, or null (the form then keeps its own choice). A guess only ever moves

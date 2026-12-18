@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command, errorText } from '../../data/api';
-import { type AttendanceRecord, type Correction, dayRecords, finalizeMonth, type Holiday, hours, listHolidays, listShifts, monthLock, type MonthSummary, monthSummaries, pendingCorrections, previousMonth, punch, timeOf } from '../../data/attendance';
+import { type AttendanceRecord, type Correction, dayRecords, finalizeMonth, type Holiday, hours, listHolidays, listShifts, monthLock, type MonthSummary, monthSummaries, pendingCorrections, previousMonth, punch, timeOf, timingsAt } from '../../data/attendance';
 import { monthIST, todayIST } from '../../shared/dates';
 import { type Employee, listEmployees } from '../../data/hr';
 import { pendingLeave } from '../../data/leave';
@@ -73,7 +73,11 @@ function DayBoard({ orgId, scope }: { orgId: string; scope: string[] | 'ALL' }) 
 
   const byEmployee = new Map((known ? records.data!.list : []).map((r) => [r.employeeId, r]));
   const people = roster.data?.people ?? [];
-  const shiftOf = (e: Employee): ShiftHours | null => roster.data?.shifts.find((s) => s.id === e.shiftId) ?? null;
+  // The hours at the person's own branch: the server judges the day by those, not the shift's organisation-wide ones.
+  const shiftOf = (e: Employee): ShiftHours | null => {
+    const shift = roster.data?.shifts.find((s) => s.id === e.shiftId);
+    return shift ? timingsAt(shift, e.branchId) : null;
+  };
   const manage = (e: Employee) => (e.branchId ? can(claims, 'attendance.manage', orgId, e.branchId) : can(claims, 'attendance.manage', orgId) && scope === 'ALL');
   const doPunch = async (e: Employee, action: 'IN' | 'OUT') => {
     if (flying.current.has(e.id)) return;

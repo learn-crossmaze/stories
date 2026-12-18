@@ -1,4 +1,4 @@
-// Master control → Modules (docs/MODULES.md): a Super Admin switches parts of Stories On, Coming soon or Off for an
+// Master control → Modules (docs/MODULE_SWITCHES.md): a Super Admin switches parts of Stories On, Coming soon or Off for an
 // organization, or for one of its branches. Stored in orgs/{o}/config/modules, which everyone in the organization
 // reads through the rules (the staff menu, Owners' read-only view of this page); the switches themselves are
 // core/modules.ts's.

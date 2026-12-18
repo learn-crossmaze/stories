@@ -1,0 +1,84 @@
+# Stories — Staff console UI standard
+
+The staff console (`apps/web/src/admin`, app.storiesforall.in) is used for hours a day at a counter, often on a
+tablet or a phone, so it favours calm, legible screens that work by keyboard and scanner over decoration. Its
+layout follows LITMUS's console (menu, top bar, page furniture) in Stories' own colours and words. This page is the
+standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md](ARCHITECTURE.md) §3, and the
+`/polish` command (`.claude/commands/polish.md`) reviews a module against it.
+
+- **Shell** (`admin/AdminShell.tsx`): one left menu, the same for everyone, defined once in `admin/nav.ts` (`MENU`):
+  Dashboard; Circulation, Collection, Members; Website, Enquiries; Staff; Organization; Master control; My
+  employment. An item shows only when the person's permissions allow it (the server still checks every read and
+  write); a group with nothing visible is removed; the group holding the current page opens on arrival and open
+  groups are remembered. Each item shows how many things wait there for the person (`admin/attention.ts`; none at
+  zero); a closed group shows its total and the browser tab the overall total. Under 900px the menu is a drawer
+  behind a Menu button. The menu's brand row shows the organization's logo and short name when it has them (Master
+  control → Branding; the "S" mark and "Stories" otherwise).
+- **Settings:** Master control opens on **All settings** (`admin/control/SettingsHub.tsx`): every settings area the
+  person may change, with a search over the settings' names and descriptions, each linking to its page. A new
+  setting is added to its area in `admin/control/settingsIndex.ts` (words in `strings/control.ts` `areas`).
+- **A branch's own value** (docs/DECISIONS.md D31): wherever a setting may differ by branch, each branch's value
+  shows `SourceBadge` ("Comes from: organisation" or "Comes from: this branch") and its dialog uses `OverrideField`
+  (`admin/components/override.tsx`): the organization's value with "Set for this branch", or the branch's own field
+  with "Use organisation setting".
+- **Top bar:** the workspace (organization and branch, each a choice only when there is one; remembered), the find
+  box (Ctrl+K, ⌘K or `/`, `admin/QuickFind.tsx`), notifications, and the account menu (my profile, Appearance,
+  member view, sign out). Website pages add a Publish all button.
+- **Dashboard:** what waits for the person, each line a link to exactly those records, then the branch's figures.
+  It never says "all clear" while loading, and says when a part could not be loaded (with Try again) instead of
+  hiding it.
+- **One layout for every page:** `header.page-header` with the page's one `<h1>` (and a short lede when the page needs
+  one); actions for the whole page at the right of a `.page-header-row`: at most one main button (`btn-filled`), the
+  others outlined. Then tabs (`Tabs` and `TabPanel` in `admin/components/kit.tsx`), one `.toolbar` of filters and
+  search, and the list. A row's own actions sit at its end (`.cell-actions`). Export (`ExportMenu`) only where the
+  page already shows the rows.
+- **Buttons:** `btn btn-filled` (the main action; one per page or dialog), `btn btn-outlined` (other actions,
+  Cancel), `btn btn-text` (a quiet link-like action), `btn btn-danger` (deletes and other things that can't be
+  undone). Name a button by what it does ("Issue 3 books", "Delete"), never "OK" or "Submit".
+- **Lists:** a table in `TableWrap`, which turns each row into a card on a phone (below 640px) with every value
+  named by its column; long lists are paged on the server (`usePagedQuery`), never read whole to count or filter.
+  Loading shows `SkeletonRows`; nothing to show is `EmptyState` (with words that say why: "No members match" is not
+  "No members yet"); a failed read is `ErrorState` with Try again. Statuses are `Badge` / `StatusBadge` with a
+  tone (`ok`, `warn`, `info`, `danger`, `muted`) and a word, never colour alone.
+- **Dialogs** (`shared/Dialog.tsx`, re-exported by `admin/components/Dialog.tsx`): every form that changes something
+  is a `Dialog` with a title, a body and `DialogActions` (Cancel, then the action, which reads "Saving…" while busy
+  and can't be pressed twice: `useSubmit`). `narrow` for a confirmation or one field, `wide` for a file or a
+  picture. Focus starts on the first field (or the one marked `data-autofocus`), stays inside, and returns on close;
+  Escape closes unless a save is under way. A destructive change with a reason for the audit log uses
+  `ConfirmWithReason`; a plain question uses `confirmAsk` (`shared/Ask.tsx`), never the browser's `confirm`,
+  `alert` or `prompt` (a test fails if one appears).
+- **Forms:** `TextField`, `SelectField`, `TextArea` (`shared/fields.tsx`): every control has a visible label; hints
+  and errors are tied to it (`aria-describedby`, `aria-invalid`). A refused entry is named in plain words at its
+  field ("Code: must be 2–8 letters or digits"), and the server's message for the whole form shows in `FormError`.
+  The server validates everything again (zod), so a form's own checks are for speed, not safety.
+- **Words:** every word the console shows lives in `apps/web/src/strings/` (`t` in `index.ts`, and a file per area:
+  `library.ts`, `hr.ts`, `site.ts`, …), never in a component. Plain words people at a counter use ("Return",
+  "Books out", "Waiting for approval"), not codes or database terms; dates and money through `shared/dates.ts` and
+  `shared/format.ts` (India time; `money` for paise, `rupees` for payroll's whole rupees).
+- **Phone numbers, files, scans:** a number is a `PhoneLink` (tap to call, WhatsApp beside a mobile). A file
+  (letters, documents, payslips, CVs) opens in the console's `FileViewer`, not a new tab. A field that takes a
+  barcode is a `ScanInput` (one lookup at a time, a stack queued, a scanner's Enter never confirms).
+- **Visual language** (`apps/web/src/styles.css`): warm paper background, terracotta primary (or the organization's
+  brand colour, made readable by `shared/brandColor.ts`), sage secondary,
+  Fraunces for headings and Inter for text (bundled: the Content-Security-Policy allows same-origin fonts only),
+  lucide icons through `Icon` (`shared/ui.tsx`; add a new one to its list), rounded cards, light and dark.
+  Colours, corners and shadows come from the tokens (`--primary`, `--surface-raised`, `--outline`, `--radius-md`,
+  and the console's `--l-*`), never written as values in a component. Each person chooses light or dark, an
+  accent, text size, density, corners, contrast and motion for themselves (Appearance, `shared/appearance.ts`; the
+  standard accent is the organization's colour, and a person's own choice wins), so a screen must hold up in every
+  combination, including any brand colour.
+- **Accessibility:** real links and buttons; one `<h1>` per page (an empty page uses `EmptyState page`), which names
+  the browser tab and takes focus after navigation (`shared/useRouteFocus.ts`); "Skip to content"; visible focus
+  outlines; WCAG AA contrast; a table that scrolls sideways can be scrolled by keyboard; colour is never the only
+  signal. Raw HTML is never put into the page (`dangerouslySetInnerHTML` fails lint except at the two places that
+  show an SVG our own code drew, a QR code and a greeting card, each with a comment saying why: docs/DECISIONS.md D26).
+- **Problems:** a page that crashes shows a short message with Try again and Reload in its place, and the menu stays
+  (`shared/PageErrorBoundary.tsx`); a page's code from before a deploy reloads once for the new version; a read
+  that fails says so where its data would be; the top loading bar (`shared/TopLoader.tsx`) shows anything slower
+  than 150 ms.
+- **Speed:** every page's code loads on first visit; pages read only what they show, in parallel; search boxes wait
+  for typing to pause (`useDebounced`); a page coming back may paint its last answer while it reads again
+  (`useAsync`'s `cache`), never for forms, availability, limits or money.
+
+The public website (`apps/site`) and the member area (`apps/web/src/member`, built into the website's `/account`;
+docs/SITE.md) share the tokens, fonts, dialogs and fields but have their own, simpler layout.

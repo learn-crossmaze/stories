@@ -133,6 +133,7 @@ export const REASONS = {
   ALREADY_REQUESTED: { kind: "failed-precondition", message: "A correction for this day is already waiting for approval." },
   CORRECTIONS_PENDING: { kind: "failed-precondition", message: "Decide the corrections waiting for approval first." },
   LEAVE_PENDING: { kind: "failed-precondition", message: "Decide the leave requests waiting for approval first." },
+  NOT_AT_BRANCH: { kind: "failed-precondition", message: "This leave type isn't offered at this branch." },
   FINALIZE_INTERRUPTED: { kind: "failed-precondition", message: "Someone else finalized this month meanwhile. Check it before trying again." },
   MONTH_FINALIZED: { kind: "failed-precondition", message: "Attendance for this month is finalized. Ask HR to reopen it." },
   MONTH_FINALIZING: { kind: "failed-precondition", message: "This month is being finalized. Try again in a few minutes." },

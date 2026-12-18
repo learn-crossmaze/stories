@@ -9,6 +9,7 @@ import { errors } from '../core/errors.js';
 import { LINKS, notify } from '../core/notify.js';
 import { db, REGION } from '../core/firebase.js';
 import { jobGate } from '../core/modules.js';
+import { branchValues } from '../core/overrides.js';
 import { readAll } from '../core/reads.js';
 import { id, name, reason } from '../core/schemas.js';
 import { inChunks, JOB_OPTIONS, sweep } from '../core/sweep.js';
@@ -33,6 +34,8 @@ import { canFor, employeesCol, isOwnRecord, loadEmployee, requireFor } from './m
 const note = z.string().trim().max(500).default('');
 
 const typeRef = (orgId: string, typeId: string) => db.doc(`orgs/${orgId}/leaveTypes/${typeId}`);
+/** Which leave types each branch uses (`branches.{branchId}.typeIds`); a branch not listed uses them all. */
+const leaveConfigRef = (orgId: string) => db.doc(`orgs/${orgId}/config/leave`);
 export const balanceRef = (orgId: string, employeeId: string, y: string) => db.doc(`orgs/${orgId}/leaveBalances/${employeeId}_${y}`);
 const ledgerRef = (orgId: string, entryId: string) => db.doc(`orgs/${orgId}/leaveLedger/${entryId}`);
 const requestsCol = (orgId: string) => db.collection(`orgs/${orgId}/leaveRequests`);
@@ -48,6 +51,16 @@ export async function leaveTypes(orgId: string, tx?: Transaction): Promise<Recor
   const own = Object.fromEntries(snap.docs.map((d) => [d.id, d.data() as LeaveType]));
   return { ...DEFAULT_LEAVE_TYPES, ...own };
 }
+
+/**
+ * The leave types a branch uses: its own list (Settings → Leave types), else null, which means every type of the
+ * organization (docs/DECISIONS.md D31). Head-office staff (no branch) use every type.
+ */
+export function branchTypeIds(config: DocumentSnapshot | undefined, branchId: string | null): string[] | null {
+  const ids = branchValues(config, branchId).typeIds;
+  return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : null;
+}
+const usedAt = (ids: string[] | null, typeId: string) => ids === null || ids.includes(typeId);
 
 async function loadType(tx: Transaction, orgId: string, typeId: string): Promise<LeaveType> {
   const snap = await tx.get(typeRef(orgId, typeId));
@@ -148,6 +161,50 @@ export const archiveType = command('leaveTypes-archive', z.strictObject({ orgId:
   return { typeId: input.typeId };
 });
 
+/**
+ * The leave types a branch uses (a list of the organization's active types), or null to use them all again ("Use
+ * organisation setting"). Staff there apply for, and are credited, only those; balances already credited stay.
+ */
+export const setBranchTypes = command(
+  'leaveTypes-setBranch',
+  z.strictObject({
+    orgId: id,
+    branchId: id,
+    typeIds: z
+      .array(id)
+      .min(1, 'choose at least one leave type')
+      .max(50)
+      .refine((v) => new Set(v).size === v.length, 'lists a leave type twice')
+      .nullable(),
+  }),
+  async ({ actor, input, requestId }, tx) => {
+    await actor.require('hr.config', input.orgId, input.branchId, tx);
+    const [branch, config, types] = await Promise.all([
+      tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`)),
+      tx.get(leaveConfigRef(input.orgId)),
+      leaveTypes(input.orgId, tx),
+    ]);
+    if (!branch.exists) throw errors.notFound('Branch');
+    if (branch.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot be changed.');
+    if (input.typeIds?.some((t) => types[t]?.status !== 'ACTIVE')) throw errors.invalid('Choose from the leave types the organization offers now.');
+    const before = branchTypeIds(config, input.branchId);
+    tx.set(
+      leaveConfigRef(input.orgId),
+      { branches: { [input.branchId]: { typeIds: input.typeIds ?? FieldValue.delete() } }, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid },
+      { merge: true },
+    );
+    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+      action: 'leaveType.branch',
+      entityType: 'config',
+      entityId: 'leaveTypes',
+      branchId: input.branchId,
+      before: { typeIds: before },
+      after: { typeIds: input.typeIds },
+    });
+    return { branchId: input.branchId, typeIds: input.typeIds };
+  },
+);
+
 // ---------------------------------------------------------------- balances
 
 /** HR adds or removes days by hand (opening balances, corrections), with a reason; never their own. */
@@ -183,7 +240,7 @@ export const adjust = command(
  * nothing yet: a yearly credit is worked out from the joining date, and its
  * ledger entry is written once.
  */
-async function accrueEmployee(orgId: string, employeeId: string, m: string, types: Record<string, LeaveType>): Promise<number> {
+async function accrueEmployee(orgId: string, employeeId: string, m: string, types: Record<string, LeaveType>, config: DocumentSnapshot): Promise<number> {
   const y = m.slice(0, 4);
   const prevYear = String(Number(y) - 1);
   return db.runTransaction(async (tx) => {
@@ -192,8 +249,10 @@ async function accrueEmployee(orgId: string, employeeId: string, m: string, type
     const joined = (employee.get('joiningDate') as string | null) ?? null;
     if (!joined && employee.get('status') === 'ONBOARDING') return 0;
     const due: { entryId: string; typeId: string; kind: string; period: string; days: (prev: DocumentSnapshot) => number }[] = [];
+    // Only the types the employee's branch uses: a branch that doesn't offer a type credits none of it.
+    const used = branchTypeIds(config, (employee.get('branchId') as string | null) ?? null);
     for (const [typeId, t] of Object.entries(types)) {
-      if (t.status !== 'ACTIVE' || t.unlimited || t.accrual === 'MANUAL') continue;
+      if (t.status !== 'ACTIVE' || t.unlimited || t.accrual === 'MANUAL' || !usedAt(used, typeId)) continue;
       if (t.accrual === 'MONTHLY') due.push({ entryId: `${employeeId}_${typeId}_${m}_monthly`, typeId, kind: 'ACCRUAL', period: m, days: () => monthlyCredit(t) });
       else due.push({ entryId: `${employeeId}_${typeId}_${y}_yearly`, typeId, kind: 'ACCRUAL', period: y, days: () => yearlyCredit(t, y, joined) });
       // Carried days come from last year's balance, if the employee had one.
@@ -231,7 +290,7 @@ const ACCRUAL_CONCURRENCY = 8;
  * once it is on (leave-accrue).
  */
 export async function accrueMonth(orgId: string, m: string, on = jobGate('leave')): Promise<{ employees: number; days: number; failed: number }> {
-  const [types, staff] = await Promise.all([leaveTypes(orgId), employeesCol(orgId).where('status', 'in', WORKING).get()]);
+  const [types, staff, config] = await Promise.all([leaveTypes(orgId), employeesCol(orgId).where('status', 'in', WORKING).get(), leaveConfigRef(orgId).get()]);
   const last = datesOfMonth(m).at(-1)!;
   const working = staff.docs.filter((e) => {
     const joined = (e.get('joiningDate') as string | null) ?? null;
@@ -243,7 +302,7 @@ export async function accrueMonth(orgId: string, m: string, on = jobGate('leave'
   let failed = 0;
   await inChunks(due, ACCRUAL_CONCURRENCY, async (e) => {
     try {
-      const credited = await accrueEmployee(orgId, e.id, m, types);
+      const credited = await accrueEmployee(orgId, e.id, m, types, config);
       if (credited) employees += 1;
       days += credited;
     } catch (err) {
@@ -336,8 +395,9 @@ export const apply = command(
     const branchId = (employee.get('branchId') as string | null) ?? null;
     if (!self) await requireFor(actor, 'leave.approve', input.orgId, branchId, tx);
     ensureWorking(employee);
-    const type = await loadType(tx, input.orgId, input.typeId);
+    const [type, config] = await Promise.all([loadType(tx, input.orgId, input.typeId), tx.get(leaveConfigRef(input.orgId))]);
     if (type.status !== 'ACTIVE') throw errors.conflict('ARCHIVED', `${type.name} is no longer offered.`);
+    if (!usedAt(branchTypeIds(config, branchId), input.typeId)) throw errors.conflict('NOT_AT_BRANCH', `${type.name} isn't offered at this branch.`);
     if (input.halfDay !== 'NONE' && !type.allowHalfDay) throw errors.invalid(`${type.name} can't be taken for half a day.`, 'halfDay');
     const joined = (employee.get('joiningDate') as string | null) ?? null;
     if (joined && input.from < joined) throw errors.invalid('Leave cannot start before the joining date.', 'from');

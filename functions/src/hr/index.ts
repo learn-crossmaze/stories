@@ -56,6 +56,7 @@ export const routes = {
     'shifts-archive': schedule.archiveShift,
     'holidays-save': schedule.saveHoliday,
     'holidays-remove': schedule.removeHoliday,
+    'shifts-setBranchTimings': schedule.setBranchTimings,
     'attendance-assignShift': schedule.assignShift,
     'attendance-punch': attendance.punch,
     'attendance-adjust': attendance.adjust,
@@ -67,6 +68,7 @@ export const routes = {
   ...inModule('leave', {
     'leaveTypes-save': leave.saveType,
     'leaveTypes-archive': leave.archiveType,
+    'leaveTypes-setBranch': leave.setBranchTypes,
     'leave-apply': leave.apply,
     'leave-decide': leave.decide,
     'leave-cancel': leave.cancel,

@@ -255,7 +255,7 @@ latest reason. It is not sent on WhatsApp, which may be what is failing. Look at
 
 ## Deploying
 
-`npm run deploy:backend` deploys two new functions: `whatsapp-send` (a Firestore trigger) and `whatsappWebhook`.
+The backend deploy (`npm run publish:all`, docs/DEPLOYMENT.md §2) deploys two new functions: `whatsapp-send` (a Firestore trigger) and `whatsappWebhook`.
 
 - **First deploy:** it can take a few minutes longer. The Firebase CLI turns on the *Eventarc* API for the Firestore
   trigger; if it reports that Eventarc permissions are still propagating, wait a few minutes and run it again.
@@ -288,7 +288,7 @@ latest reason. It is not sent on WhatsApp, which may be what is failing. Look at
 - **Sending:** the Firestore trigger `whatsapp-send` (`messaging/outbox.ts deliver`) runs once per queued message:
   1. It claims the message.
   2. It drops it if the branch or event is off, or WhatsApp messages is switched off for the branch under Master
-     control → Modules (docs/MODULES.md; not kept to send later). The failure alerts skip such branches too.
+     control → Modules (docs/MODULE_SWITCHES.md; not kept to send later). The failure alerts skip such branches too.
   3. It finds the recipient (opt-out, guardian fallback).
   4. It fills the template's values in order of first use.
   5. It calls `POST /{phone-number-id}/messages`, then marks the message SENT (with the `wamid`), FAILED or SKIPPED.

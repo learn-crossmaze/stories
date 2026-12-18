@@ -8,17 +8,38 @@ export type Weekday = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
 export const WEEKDAYS: Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 export type DayStatus = 'PRESENT' | 'HALF_DAY' | 'ABSENT' | 'WEEKLY_OFF' | 'HOLIDAY' | 'ON_LEAVE' | 'IN_PROGRESS';
 
-export interface Shift {
-  id: string;
-  name: string;
+/** When a shift starts and ends, and how its days are counted. */
+export interface ShiftTimings {
   start: string;
   end: string;
   breakMinutes: number;
   graceMinutes: number;
   halfDayMinutes: number;
   fullDayMinutes: number;
-  status: 'ACTIVE' | 'ARCHIVED';
 }
+
+export interface Shift extends ShiftTimings {
+  id: string;
+  name: string;
+  status: 'ACTIVE' | 'ARCHIVED';
+  /** Branches' own timings for this shift (docs/DECISIONS.md D31); a branch not listed uses the shift's. */
+  branches?: Record<string, ShiftTimings>;
+}
+
+/**
+ * A shift's timings for someone at a branch, the way the server works their days out (`shiftRules` in
+ * functions/src/hr/attendance.ts): the branch's own when it keeps them, else the shift's. Head office (null)
+ * always uses the shift's. Screens that fill in or show a person's shift hours use this, so a day corrected
+ * here is recorded with the hours the server will judge it by.
+ */
+export function timingsAt(shift: ShiftTimings & Pick<Shift, 'branches'>, branchId: string | null): ShiftTimings {
+  const own = branchId ? shift.branches?.[branchId] : undefined;
+  return own && Object.keys(own).length ? own : shift;
+}
+
+/** A branch's own timings for a shift, or null to use the shift's ("Use organisation setting"). */
+export const setBranchTimings = (orgId: string, shiftId: string, branchId: string, timings: ShiftTimings | null) =>
+  command('shifts-setBranchTimings', { orgId, shiftId, branchId, timings });
 
 export interface Holiday {
   id: string;

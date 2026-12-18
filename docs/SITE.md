@@ -69,7 +69,7 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   (`hourly limit reached: site-tap:all`, warning) marks the moment a cap fills.
 - **Browser error reports:** the staff console and the member area (`/account`) post the failures people meet to
   `/api/client-error`, a rewrite to `sitePublic` on both Hosting sites (so it is same-origin, inside each CSP's
-  `connect-src 'self'`; `functions/src/platform/clientErrors.ts`). The browser sends faults only, at most 5 per page
+  `connect-src 'self'`; `functions/src/site/clientErrors.ts`). The browser sends faults only, at most 5 per page
   load, each different failure once, and none while offline (`apps/web/src/shared/reportError.ts`, production builds
   only). The server's own answers (no permission, not found, too many tries, a business rule) and a lost connection
   are what the app expects and tells the person about, so they are not sent; an error on the server's side
@@ -143,8 +143,9 @@ Tests and build: `npm run test:site`, `npm run build:site` (CI runs both).
 1. **Create the Hosting site:** Firebase console → Hosting → *Add another site* → site ID `storiesforall-website`. Site IDs
    are unique across all of Firebase; if it's taken, pick another (e.g. `storiesforall-in`) and change `"site"` in
    `.firebaserc` → `targets` to that ID.
-2. **Deploy the backend** (adds the `sitePublic` function): `npm run deploy:backend`.
-3. **Deploy the site once by hand:** `npm run deploy:site`. It's then live at `https://storiesforall-website.web.app` (or
+2. **Deploy the backend** (adds the `sitePublic` function): `npm run publish:all` (docs/DEPLOYMENT.md §2).
+3. **Deploy the site once by hand:** `npm run deploy:site` (from an up-to-date `main` whose GitHub tests passed:
+   the deploy guard, docs/DEPLOYMENT.md §2). It's then live at `https://storiesforall-website.web.app` (or
    your site ID). Check the pages and that plans and branches load.
 4. **Automatic deploys:** GitHub → Settings → Secrets and variables → Actions → **Variables** → `DEPLOY_SITE` =
    `true`. From then on every merge to `main` deploys the site after the tests (and the backend, when automatic).

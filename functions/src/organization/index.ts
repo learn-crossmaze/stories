@@ -2,6 +2,7 @@
 import * as online from '../billing/online.js';
 import { inModule } from '../core/modules.js';
 import * as branches from './branches.js';
+import * as branding from './branding.js';
 import * as departments from './departments.js';
 import * as libraryRules from './libraryRules.js';
 import * as modules from './modules.js';
@@ -16,6 +17,8 @@ export const routes = {
     'orgs-create': orgs.create,
     'orgs-update': orgs.update,
     'orgs-setNumbering': numbering.setHeadOfficeNumbering,
+    'orgs-setBranding': branding.setBranding,
+    'orgs-setLogo': branding.setLogo,
     'branches-create': branches.create,
     'branches-update': branches.update,
     'branches-archive': branches.archive,
@@ -30,6 +33,7 @@ export const routes = {
     'roles-delete': roles.remove,
     'config-libraryRules': libraryRules.get,
     'config-setLibraryRules': libraryRules.set,
+    'config-setBranchLibraryRules': libraryRules.setForBranch,
     // Master control → Modules: never switched off itself.
     'modules-set': modules.set,
   }),

@@ -3,7 +3,7 @@
 # Order matters: the web app calls actions by name, so a site that is newer than its backend shows
 # "the server is out of date". The backend therefore deploys first, and the site only after it succeeded.
 # The backend step runs only when the repository variable DEPLOY_BACKEND is 'true' (docs/DEPLOYMENT.md §1);
-# until then the owner deploys it by hand with `npm run deploy:backend`, as before.
+# until then the owner deploys it from a computer with `npm run publish:all` (docs/DEPLOYMENT.md §2), as before.
 name: Deploy
 
 on:

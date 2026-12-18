@@ -3,7 +3,10 @@
     "database": "(default)",
     "location": "asia-south1",
     "rules": "firebase/firestore.rules",
-    "indexes": "firebase/firestore.indexes.json"
+    "indexes": "firebase/firestore.indexes.json",
+    "predeploy": [
+      "node tools/guard-deploy.mjs"
+    ]
   },
   "functions": [
     {
@@ -18,13 +21,17 @@
         "src"
       ],
       "predeploy": [
+        "node tools/guard-deploy.mjs",
         "npm --prefix \"$RESOURCE_DIR\" ci --no-audit --no-fund",
         "npm --prefix \"$RESOURCE_DIR\" run build"
       ]
     }
   ],
   "storage": {
-    "rules": "firebase/storage.rules"
+    "rules": "firebase/storage.rules",
+    "predeploy": [
+      "node tools/guard-deploy.mjs"
+    ]
   },
   "hosting": [
     {
@@ -153,6 +160,9 @@
             }
           ]
         }
+      ],
+      "predeploy": [
+        "node tools/guard-deploy.mjs"
       ]
     },
     {
@@ -370,6 +380,9 @@
             }
           ]
         }
+      ],
+      "predeploy": [
+        "node tools/guard-deploy.mjs"
       ]
     }
   ],

@@ -35,7 +35,7 @@ export function kindOf(contentType: string, name: string): FileKind {
   const type = contentType.toLowerCase().split(';')[0]?.trim() ?? '';
   const untyped = !type || type === 'application/octet-stream';
   if (type === 'application/pdf' || (untyped && /\.pdf$/i.test(name))) return 'pdf';
-  if (/^image\/(jpeg|png|webp|gif|bmp|avif)$/.test(type) || (untyped && /\.(jpe?g|png|webp|gif|bmp)$/i.test(name))) return 'image';
+  if (/^image\/(?:jpeg|png|webp|gif|bmp|avif)$/.test(type) || (untyped && /\.(?:jpe?g|png|webp|gif|bmp)$/i.test(name))) return 'image';
   return 'other';
 }
 
@@ -145,7 +145,7 @@ export function FileViewer({ items, start = 0, onClose }: { items: ViewItem[]; s
     });
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+    if (/^(?:INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
     // On a zoomed picture wider than the window, the arrow keys scroll it.
     const scrolls = !!stage.current?.contains(target) && stage.current.scrollWidth > stage.current.clientWidth;
     if (many && !scrolls && e.key === 'ArrowRight') go(1);

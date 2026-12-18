@@ -310,3 +310,42 @@ describe('library ID card offline', () => {
     expect(screen.getAllByText(/MEM-0001/).length).toBeGreaterThan(0);
   });
 });
+
+describe('the library’s own look', () => {
+  const branding = { shortName: 'City Reads', color: '#1f6f8b', logoUrl: 'https://example.test/logo.png' };
+  const shell = async () => {
+    const { MemberShell } = await import('../member/MemberShell');
+    const router = createMemoryRouter([{ path: '/', element: <MemberShell />, children: [{ index: true, element: <p>page</p> }] }], { initialEntries: ['/'] });
+    return render(<RouterProvider router={router} />);
+  };
+
+  it('shows the library’s logo and short name in the header beside the website’s name', async () => {
+    world.overview = overviewOf(membership({ branding }));
+    const { container } = await shell();
+    expect(await screen.findByText('City Reads')).toBeInTheDocument();
+    expect(container.querySelector('.m-org-brand img')?.getAttribute('src')).toBe(branding.logoUrl);
+  });
+
+  it('shows nothing extra in the header while the library has no branding', async () => {
+    world.overview = overviewOf(membership());
+    const { container } = await shell();
+    await screen.findByText('page');
+    await waitFor(() => expect(sent('me-overview').length).toBeGreaterThan(0));
+    expect(container.querySelector('.m-org-brand')).toBeNull();
+  });
+
+  it('puts the library’s look on the ID card, and keeps it with the card saved on this device', async () => {
+    const { ProfilePage } = await import('../member/ProfilePage');
+    world.overview = overviewOf(membership({ branding }));
+    const first = show(<ProfilePage />, '/profile');
+    await screen.findByRole('heading', { name: t.idCardTitle });
+    expect(document.querySelector('.id-card-brand')?.textContent).toBe('City Reads');
+    expect(JSON.parse(localStorage.getItem('stories.member.idCards') ?? '{}').cards[0].brand).toEqual(branding);
+    first.unmount();
+
+    world.overview = new FirebaseError('functions/unavailable', 'offline');
+    show(<ProfilePage />, '/profile');
+    expect(await screen.findByText(/you're offline/i)).toBeInTheDocument();
+    expect(document.querySelector('.id-card-logo')?.getAttribute('src')).toBe(branding.logoUrl);
+  });
+});

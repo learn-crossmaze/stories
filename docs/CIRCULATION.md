@@ -105,7 +105,8 @@ which then sees ISSUED and fails with "not available". Tested.
 
 - **Place** (`reservations.manage`): needs an active term; one open reservation per member per title;
   `waitingCount + allocatedCount < plan limit` (D2). If a copy is on the shelf it is **allocated immediately**
-  (copy → RESERVED, held `reservationHoldHours`, default 48 — D3, `orgs/{o}/config/circulation`); otherwise WAITING.
+  (copy → RESERVED, held `reservationHoldHours`, default 48 — D3, `orgs/{o}/config/circulation`; the branch's own
+  value in `branches.{b}` wins when set, D31, docs/CONFIGURATION.md §Branch settings); otherwise WAITING.
   `placeReservation` (shared by `reservations-place` and `me-reserve`) reads in two waves, each awaited with
   `inOrder`: first the member, branch, title, the "already reserved" query, the shelf query and the config, as
   plain reads; then the permission check together with the member's term. Nothing read in the first wave is
@@ -128,7 +129,7 @@ which then sees ISSUED and fails with "not available". Tested.
   it. Every path uses the one helper `allocate()` (`circulation/allocation.ts`), so the copy, reservation and member
   counters always change together and the member is always told the book is ready (`reservation_ready`).
 - **Hold expiry** (`reservations-expireHolds`, every 15 min, idempotent): expired holds pass to the next member
-  waiting, else back to the shelf. Holds at a branch where Reservations is switched off (docs/MODULES.md) wait, and
+  waiting, else back to the shelf. Holds at a branch where Reservations is switched off (docs/MODULE_SWITCHES.md) wait, and
   lapse on the first run after it is on again.
 - Two members racing for the last copy: one ALLOCATED, one WAITING (tested).
 - **The Reservations page** reads both lists (ready for pickup, waiting) once and shows their counts on the tabs

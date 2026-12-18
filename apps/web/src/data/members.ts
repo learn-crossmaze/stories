@@ -82,7 +82,7 @@ export function memberQueryWords(q: string): string[] {
 function wordsOf(q: string): string[] {
   const words = q
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()

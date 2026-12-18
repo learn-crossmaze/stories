@@ -3,7 +3,7 @@ import type { Request } from 'firebase-functions/v2/https';
 
 import { db } from '../core/firebase.js';
 import { type Plan, pricesFor } from '../billing/plans.js';
-import { handleClientError } from '../platform/clientErrors.js';
+import { handleClientError } from './clientErrors.js';
 import { handleSubmit, handleTap } from './inbox.js';
 import { type PublicSite, readLiveSite } from './live.js';
 import { readShowcase, type Showcase } from './showcase.js';
@@ -143,7 +143,7 @@ export function clearPublicCache() {
 
 /**
  * GET /api/public (website), POST /api/submit and /api/tap (inbox.ts), and POST /api/client-error from the staff
- * console and the member app (platform/clientErrors.ts). /api/public is read-only; the CDN caches it for 5 minutes,
+ * console and the member app (site/clientErrors.ts). /api/public is read-only; the CDN caches it for 5 minutes,
  * browsers for 1.
  */
 export async function handleSitePublic(req: Request, res: Res) {

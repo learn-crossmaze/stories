@@ -2,6 +2,7 @@ import { FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestor
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
+import { brandingOf, publicBranding } from '../core/branding.js';
 import { command, query, requestIdSchema } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
@@ -149,6 +150,8 @@ export const overview = query('me-overview', z.strictObject({}), async ({ actor 
       return {
         orgId,
         orgName: (org.get('name') as string) ?? '',
+        // The organization's logo, colour and short name for the header and the ID card (never the Storage path).
+        branding: publicBranding(brandingOf(org)),
         memberId: m.id,
         self: member.accountHolderUid === actor.uid,
         member: plain({

@@ -21,7 +21,7 @@ describe('the closed list of error reasons', () => {
     for (const [reason, { kind, message }] of Object.entries(REASONS)) {
       expect(reason, reason).toMatch(/^[A-Z][A-Z0-9_]+$/);
       expect(KINDS, reason).toContain(kind);
-      expect(message, reason).toMatch(/^[A-Z].*[.]$/);
+      expect(message, reason).toMatch(/^[A-Z].*\.$/);
     }
   });
 

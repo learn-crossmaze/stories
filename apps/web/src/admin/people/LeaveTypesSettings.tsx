@@ -1,15 +1,20 @@
-// HR settings: leave types.
+// HR settings: leave types, and the ones each branch uses (docs/DECISIONS.md D31).
 import { useState } from 'react';
 
 import { command } from '../../data/api';
-import { type LeaveType, listLeaveTypes } from '../../data/leave';
+import { branchLeaveTypes, type LeaveType, listLeaveTypes, setBranchLeaveTypes } from '../../data/leave';
+import type { Branch } from '../../data/org';
 import { ErrorState, Icon, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
+import { ct } from '../../strings/control';
 import { ht } from '../../strings/hr';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
+import { Notice } from '../components/kit';
+import { OverrideField, SourceBadge, sourceOf } from '../components/override';
+import { useWorkspace } from '../Workspace';
 
-const isDays = (v: string) => /^\d+(\.\d+)?$/.test(v) && Number(v) <= 365;
+const isDays = (v: string) => /^(?:\d+|\d+\.\d+)$/.test(v) && Number(v) <= 365;
 
 function LeaveTypeDialog({ orgId, type, onClose, onSaved }: { orgId: string; type?: LeaveType; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState({
@@ -84,6 +89,7 @@ function LeaveTypeDialog({ orgId, type, onClose, onSaved }: { orgId: string; typ
 
 export function LeaveTypesSection({ orgId }: { orgId: string }) {
   const types = useAsync(() => listLeaveTypes(orgId), [orgId]);
+  const byBranch = useAsync(() => branchLeaveTypes(orgId), [orgId]);
   const [editing, setEditing] = useState<LeaveType | 'new' | null>(null);
   const [archiving, setArchiving] = useState<LeaveType | null>(null);
   return (
@@ -150,6 +156,112 @@ export function LeaveTypesSection({ orgId }: { orgId: string }) {
             await command('leaveTypes-archive', { orgId, typeId: archiving.id, reason });
             setArchiving(null);
             types.reload();
+          }}
+        />
+      )}
+      {types.data && byBranch.data && <BranchTypes orgId={orgId} types={types.data} byBranch={byBranch.data} onSaved={byBranch.reload} />}
+    </section>
+  );
+}
+
+/** One branch's leave types: a list of its own, or every type of the organization. */
+function BranchTypesDialog({ orgId, branch, types, own, onClose, onSaved }: { orgId: string; branch: Branch; types: LeaveType[]; own: string[] | undefined; onClose: () => void; onSaved: () => void }) {
+  const active = types.filter((ty) => ty.status === 'ACTIVE');
+  const [mine, setMine] = useState(!!own);
+  const [picked, setPicked] = useState<string[]>(own ?? active.map((ty) => ty.id));
+  const [touched, setTouched] = useState(false);
+  const missing = mine && !picked.some((id) => active.some((ty) => ty.id === id));
+  const { busy, error, submit } = useSubmit(async () => {
+    setTouched(true);
+    if (missing) return;
+    await setBranchLeaveTypes(orgId, branch.id, mine ? picked.filter((id) => active.some((ty) => ty.id === id)) : null);
+    onSaved();
+    onClose();
+  });
+  return (
+    <Dialog title={ht.leaveTypesAt(branch.name)} onClose={onClose} narrow busy={busy}>
+      <form onSubmit={submit} noValidate>
+        <OverrideField label={ht.leaveTypesUsed} own={mine} onOwn={setMine} orgText={ht.leaveTypesEvery} disabled={busy}>
+          <div className="choices">
+            {active.map((ty) => (
+              <label key={ty.id} className="check">
+                <input
+                  type="checkbox"
+                  checked={picked.includes(ty.id)}
+                  onChange={(e) => setPicked((p) => (e.target.checked ? [...p, ty.id] : p.filter((x) => x !== ty.id)))}
+                />
+                {ty.name} ({ty.code})
+              </label>
+            ))}
+            {touched && missing && <span className="field-error">{ht.leaveTypesPickOne}</span>}
+          </div>
+        </OverrideField>
+        <FormError error={error} />
+        <DialogActions busy={busy} submitLabel={t.save} onCancel={onClose} />
+      </form>
+    </Dialog>
+  );
+}
+
+/** Which leave types each active branch uses, and where that comes from. */
+function BranchTypes({ orgId, types, byBranch, onSaved }: { orgId: string; types: LeaveType[]; byBranch: Record<string, string[]>; onSaved: () => void }) {
+  const { branches } = useWorkspace();
+  const [editing, setEditing] = useState<Branch | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const active = branches.filter((b) => b.status === 'ACTIVE');
+  if (!active.length) return null;
+  const names = (ids: string[]) =>
+    ids
+      .map((id) => types.find((ty) => ty.id === id))
+      .filter((ty): ty is LeaveType => !!ty)
+      .map((ty) => ty.name)
+      .join(', ');
+  return (
+    <section className="section" aria-labelledby="leave-by-branch">
+      <h2 id="leave-by-branch">{ct.byBranch}</h2>
+      <p className="muted">{ht.leaveByBranchIntro}</p>
+      {saved && <Notice tone="ok">{saved}</Notice>}
+      <TableWrap>
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col">{ct.colBranch}</th>
+              <th scope="col">{ht.leaveTypesUsed}</th>
+              <th scope="col">
+                <span className="sr-only">{ct.actionsCol}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {active.map((b) => (
+              <tr key={b.id}>
+                <td>{b.name}</td>
+                <td>
+                  {byBranch[b.id] ? names(byBranch[b.id]) : ht.leaveTypesEvery}
+                  <div>
+                    <SourceBadge from={sourceOf(byBranch[b.id])} />
+                  </div>
+                </td>
+                <td className="cell-actions">
+                  <button type="button" className="btn btn-text" onClick={() => setEditing(b)} aria-label={`${ct.change}: ${b.name}`}>
+                    {ct.change}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableWrap>
+      {editing && (
+        <BranchTypesDialog
+          orgId={orgId}
+          branch={editing}
+          types={types}
+          own={byBranch[editing.id]}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setSaved(ct.savedFor(editing.name));
+            onSaved();
           }}
         />
       )}

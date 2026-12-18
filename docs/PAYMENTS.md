@@ -1,6 +1,6 @@
 # Stories — Payments
 
-## Phase 1: counter payments (BUSINESS_RULES D1)
+## Phase 1: counter payments (DECISIONS D1)
 
 Until the online gateway arrives (Phase 2, Razorpay), subscriptions and deposits are paid at the counter and
 **recorded** by staff with `payments.recordOffline`:
@@ -169,7 +169,7 @@ returns the first refund and never refunds twice. The same `requestId` for anoth
 A lost webhook would leave a member who paid still unpaid, or a refund PROCESSING, until someone pressed *Check
 status*. Every night at 02:10 India time the job `scheduled-paymentsNightly` (`billing/nightly.ts checkPayments`)
 asks Razorpay itself, through the same code as those buttons, and applies what it says (also where Online payments
-is switched off, docs/MODULES.md: money already taken is still recorded):
+is switched off, docs/MODULE_SWITCHES.md: money already taken is still recorded):
 
 - **Open payment requests** made more than 15 minutes ago, still valid or lapsed within the last day: one Razorpay
   took payment for is recorded and the subscription activated, exactly as *Check payment status* does.

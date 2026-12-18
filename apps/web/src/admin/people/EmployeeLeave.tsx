@@ -5,7 +5,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { branchScope } from '../../auth/claims';
 import { todayIST } from '../../shared/dates';
 import type { Employee } from '../../data/hr';
-import { daysLabel, employeeRequests, leaveBalance, ledgerFor, listLeaveTypes, type LeaveRequest } from '../../data/leave';
+import { branchLeaveTypes, daysLabel, employeeRequests, leaveBalance, ledgerFor, listLeaveTypes, type LeaveRequest, typesAt } from '../../data/leave';
 import { ErrorState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -20,13 +20,14 @@ export function EmployeeLeavePanel({ orgId, employee, canApprove, canAdjust }: {
   const [year, setYear] = useState(todayIST().slice(0, 4));
   const own = self && !canApprove && !canAdjust ? employee.uid ?? undefined : undefined;
   const data = useAsync(async () => {
-    const [types, balance, requests, ledger] = await Promise.all([
+    const [types, balance, requests, ledger, byBranch] = await Promise.all([
       listLeaveTypes(orgId),
       leaveBalance(orgId, employee.id, year),
       employeeRequests(orgId, employee.id, year, own ? { ownUid: own } : { scope: branchScope(claims, orgId) }),
       ledgerFor(orgId, employee.id, year, own ? { ownUid: own } : { scope: branchScope(claims, orgId) }),
+      branchLeaveTypes(orgId),
     ]);
-    return { types, balance, requests, ledger };
+    return { types, balance, requests, ledger, byBranch };
   }, [orgId, employee.id, year]);
   const [applying, setApplying] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
@@ -111,7 +112,7 @@ export function EmployeeLeavePanel({ orgId, employee, canApprove, canAdjust }: {
       {applying && (
         <ApplyLeaveDialog
           orgId={orgId}
-          types={d.types}
+          types={typesAt(d.types, d.byBranch, employee.branchId)}
           balance={d.balance}
           employee={employee}
           onClose={() => setApplying(false)}

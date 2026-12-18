@@ -55,24 +55,27 @@ Besides the ready-made roles, **Super Admins and Branch Owners make roles**, per
 
 Each permission, its wording in the role editor (`areas`) and which ready-made roles hold it are in
 `firebase/rules-src/permissions.json` — the single source consumed by (a) Cloud Functions (`Actor.require()` and
-`permissionsOf()` in `functions/src/core/rbac.ts`), (b) the generated `perms()` map in `firebase/firestore.rules`, and
-(c) the web app's `can()` (UI only). `npm run gen:rbac` regenerates all of them; CI runs
-`tools/rbac/generate.mjs --check` and fails if any is stale. Master control → Roles shows the same list, area by area.
+`permissionsOf()` in `functions/src/core/rbac.ts`), (b) the generated `perms()` map in `firebase/firestore.rules`,
+(c) the web app's `can()` (UI only), and (d) the role × permission table people read,
+[RBAC_TABLE.md](RBAC_TABLE.md). `npm run gen:rbac` regenerates all of them; CI runs `tools/rbac/generate.mjs --check`
+and fails if any is stale, so no document can keep an old list of who holds what: point to the table instead of
+copying it. Master control → Roles shows the same list, area by area.
 
 Two rules apply whatever role gives a permission:
 
 - **Organization-wide permissions** (`orgWide`: branches.manage, departments, plans, HR records and settings,
   attendance finalizing, leave adjustments, salaries and payroll, deposit approval and refunds, the catalogue's edits,
-  the website, Library rules, publishing procedures) count only for someone whose access covers **all branches**. So a
+  the website, branding and Library rules (`config.manage`), publishing procedures) count only for someone whose access covers **all branches**. So a
   Branch Owner of one corporate branch runs that branch, and the head office (Super Admin, or a Branch Owner with all
   branches) runs the organization.
 - **Head office permissions** (`corporateOnly`: books.edit, books.delete, website.manage) count only in the corporate
   organization: the shared catalogue and the website belong to it.
 
 Maker-checker: `deposits.adjust` creates a *pending* adjustment; `deposits.approve` must be held by a **different**
-user above a configurable threshold (Master control → Library rules). Same pattern for refunds and payroll approval.
+user above a configurable threshold (Master control → Library rules; a branch may keep its own, docs/DECISIONS.md
+D31). Same pattern for refunds and payroll approval.
 
-**Master control → Modules** (docs/MODULES.md) is shown to those holding `config.manage` (Branch Owners with all
+**Master control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
 branches), read-only; only a **Super Admin** changes the switches (`modules-set`). A module switched off is refused
 to everyone, Super Admins included, until it is switched on again.
 

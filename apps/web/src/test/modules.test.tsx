@@ -86,7 +86,7 @@ describe('the menu follows the switches where the person works', () => {
       'Dashboard',
       'Staff: Overview, Employees, Attendance, Leave, Payroll (soon)',
       'Organization: Branches, Departments, Staff access, Audit log',
-      'Master control: Job titles & checklists, Shifts & holidays, Leave types, Payroll settings (soon)',
+      'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Payroll settings (soon)',
       'My employment: My profile, My attendance, My leave, My payslips (soon), Complete my profile',
     ]);
   });

@@ -5,9 +5,10 @@ import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
 import type { Branch, Weekday } from '../../data/org';
 import { PhoneLink } from '../../shared/PhoneLink';
+import { branchState, STATE_CODES, STATES, type StateCode } from '../../shared/states';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
-import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, IssueAt, TextField, useSubmit } from '../components/Dialog';
+import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, IssueAt, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { lt } from '../../strings/library';
 import { BranchNumberingDialog, HeadOfficeNumberingDialog } from './NumberingDialogs';
 import { PaymentGatewayDialog } from '../members/OnlinePayments';
@@ -28,14 +29,14 @@ function initialHours(b?: Branch): Hours {
 /** Client-side checks mirror the server schema so most mistakes show inline. */
 function validate(f: Record<string, string>, creating: boolean) {
   const e: Record<string, string> = {};
-  if (creating && !/^[A-Za-z0-9]{2,8}$/.test(f.code)) e.code = t.branchCodeHint;
+  if (creating && !/^[A-Z0-9]{2,8}$/i.test(f.code)) e.code = t.branchCodeHint;
   if (f.name.trim().length < 2) e.name = t.required;
   if (f.line1.trim().length < 3) e.line1 = t.required;
   if (f.city.trim().length < 2) e.city = t.required;
-  if (f.state.trim().length < 2) e.state = t.required;
+  if (!f.stateCode) e.state = t.stateRequired;
   if (!/^\d{6}$/.test(f.postalCode.trim())) e.postalCode = 'Enter a 6-digit PIN code.';
   if (!/^\+?[0-9 ]{8,16}$/.test(f.phone.trim())) e.phone = 'Enter a valid phone number.';
-  if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) e.email = 'Enter a valid email address.';
+  if (f.email.trim() && !/^[^@\s]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(f.email.trim())) e.email = 'Enter a valid email address.';
   return e;
 }
 
@@ -46,7 +47,8 @@ function BranchDialog({ orgId, branch, onClose, onSaved }: { orgId: string; bran
     line1: branch?.address.line1 ?? '',
     line2: branch?.address.line2 ?? '',
     city: branch?.address.city ?? '',
-    state: branch?.address.state ?? '',
+    // The state payroll goes by: the one saved, else the one the address names (branches saved before states were chosen).
+    stateCode: branchState(branch),
     postalCode: branch?.address.postalCode ?? '',
     phone: branch?.contact.phone ?? '',
     email: branch?.contact.email ?? '',
@@ -63,7 +65,8 @@ function BranchDialog({ orgId, branch, onClose, onSaved }: { orgId: string; bran
     if (Object.keys(errors).length || hoursInvalid) return;
     const body = {
       name: f.name.trim(),
-      address: { line1: f.line1.trim(), line2: f.line2.trim(), city: f.city.trim(), state: f.state.trim(), postalCode: f.postalCode.trim() },
+      address: { line1: f.line1.trim(), line2: f.line2.trim(), city: f.city.trim(), state: f.stateCode ? STATES[f.stateCode] : '', postalCode: f.postalCode.trim() },
+      stateCode: f.stateCode,
       contact: { phone: f.phone.trim(), email: f.email.trim() },
       operatingHours: DAYS.filter((d) => !hours[d].closed).map((d) => ({ day: d, open: hours[d].open, close: hours[d].close })),
       weeklyOffs: DAYS.filter((d) => hours[d].closed),
@@ -82,7 +85,15 @@ function BranchDialog({ orgId, branch, onClose, onSaved }: { orgId: string; bran
         <TextField name="address.line1" label={t.addressLine1} value={f.line1} onChange={set('line1')} error={err('line1')} autoComplete="address-line1" />
         <TextField name="address.line2" label={t.addressLine2} value={f.line2} onChange={set('line2')} autoComplete="address-line2" />
         <TextField name="address.city" label={t.city} value={f.city} onChange={set('city')} error={err('city')} />
-        <TextField name="address.state" label={t.state} value={f.state} onChange={set('state')} error={err('state')} />
+        <SelectField<StateCode | ''>
+          name="stateCode"
+          label={t.state}
+          value={f.stateCode}
+          onChange={(stateCode) => setF((s) => ({ ...s, stateCode }))}
+          options={[{ value: '', label: t.stateChoose }, ...STATE_CODES.map((c) => ({ value: c, label: STATES[c] }))]}
+          hint={t.stateHint}
+          error={err('state')}
+        />
         <TextField name="address.postalCode" label={t.postalCode} value={f.postalCode} onChange={set('postalCode')} error={err('postalCode')} />
         <TextField name="contact.phone" label={t.phone} type="tel" value={f.phone} onChange={set('phone')} error={err('phone')} />
         <TextField name="contact.email" label={t.contactEmail} type="email" value={f.email} onChange={set('email')} error={err('email')} />

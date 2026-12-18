@@ -45,7 +45,7 @@ describe('the module list', () => {
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual(['reservations', 'deliveries', 'onlinePayments']);
   });
 
-  it("the web's copy is up to date (npm run gen:modules)", () => {
+  it("the web's copy is up to date (npm run gen:switches)", () => {
     expect(readFileSync(WEB_MODULES_FILE, 'utf8')).toBe(renderWebModules());
   });
 });

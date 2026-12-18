@@ -124,7 +124,7 @@ export const inspect = command(
       });
     } else {
       const [waiting] = await nextWaiting(tx, input.orgId, copy.currentBranchId, copy.bookId);
-      const { holdHours } = await readCirculationConfig(tx, input.orgId);
+      const { holdHours } = await readCirculationConfig(tx, input.orgId, copy.currentBranchId);
       makeAvailable(tx, input.orgId, snap, { condition: input.condition }, event, waiting, holdHours);
       recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
         action: 'copy.inspected', entityType: 'copy', entityId: input.copyId, branchId: copy.currentBranchId, reason: input.note || null,
@@ -173,7 +173,7 @@ export const inspectMany = command(
     const waitingByBook = new Map(
       await Promise.all([...perBook].map(async ([bookId, n]) => [bookId, await nextWaiting(tx, input.orgId, input.branchId, bookId, n)] as const)),
     );
-    const { holdHours } = [...waitingByBook.values()].some((w) => w.length) ? await readCirculationConfig(tx, input.orgId) : { holdHours: 0 };
+    const { holdHours } = [...waitingByBook.values()].some((w) => w.length) ? await readCirculationConfig(tx, input.orgId, input.branchId) : { holdHours: 0 };
 
     for (const s of due) {
       const copy = s.data() as Copy;
@@ -198,7 +198,7 @@ export const repair = command(
     await actor.require('copies.manage', input.orgId, copy.currentBranchId, tx);
     requireStatus(copy, 'DAMAGED');
     const [waiting] = await nextWaiting(tx, input.orgId, copy.currentBranchId, copy.bookId);
-    const { holdHours } = await readCirculationConfig(tx, input.orgId);
+    const { holdHours } = await readCirculationConfig(tx, input.orgId, copy.currentBranchId);
     makeAvailable(tx, input.orgId, snap, { condition: input.condition }, { type: 'REPAIRED', actorUid: actor.uid, note: input.note || null }, waiting, holdHours);
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'copy.repair', entityType: 'copy', entityId: input.copyId, branchId: copy.currentBranchId, reason: input.note || null,

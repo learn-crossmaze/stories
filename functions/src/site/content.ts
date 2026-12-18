@@ -51,7 +51,7 @@ export const link = z
   .string()
   .trim()
   .max(500)
-  .refine((v) => /^\/(?!\/)[\w\-./?=&#%]*$/.test(v) || /^https:\/\/[^\s]+$/.test(v) || /^tel:\+?[0-9 ]{6,16}$/.test(v) || /^mailto:[^\s@]+@[^\s@]+$/.test(v), 'must be a page of the website (/plans), an https:// address, tel: or mailto:');
+  .refine((v) => /^\/(?!\/)[\w\-./?=&#%]*$/.test(v) || /^https:\/\/\S+$/.test(v) || /^tel:\+?[0-9 ]{6,16}$/.test(v) || /^mailto:[^\s@]+@[^\s@]+$/.test(v), 'must be a page of the website (/plans), an https:// address, tel: or mailto:');
 
 export const cta = z.strictObject({ label: req(2, 40), url: link }).nullable().default(null);
 
@@ -62,7 +62,8 @@ export const slug = z
   .string()
   .trim()
   .toLowerCase()
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'may use only small letters, digits and dashes')
+  // Words joined by single dashes (no dash first, last or doubled), written without a quantifier inside another.
+  .regex(/^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9]))*$/, 'may use only small letters, digits and dashes')
   .min(3, 'is too short')
   .max(60, 'is too long');
 
@@ -209,7 +210,7 @@ export const branchDraft = z.strictObject({
   /** "Our librarian recommends": catalogue books with a short note. */
   picks: z.array(bookRef).max(12).default([]),
   /** A Google Maps link to the branch's listing (Share → Copy link); empty uses the address. */
-  mapUrl: z.union([z.literal(''), z.url({ protocol: /^https$/ }).max(500).refine((u) => /^(www\.)?google\.[a-z.]+$|^maps\.app\.goo\.gl$|^goo\.gl$/.test(new URL(u).hostname), 'must be a Google Maps link')]).default(''),
+  mapUrl: z.union([z.literal(''), z.url({ protocol: /^https$/ }).max(500).refine((u) => /^(?:www\.)?google\.[a-z.]+$|^maps\.app\.goo\.gl$|^goo\.gl$/.test(new URL(u).hostname), 'must be a Google Maps link')]).default(''),
   /** A WhatsApp number of its own (empty: the branch phone). */
   whatsapp: z.union([z.literal(''), z.string().trim().regex(/^\+?[0-9 ]{10,16}$/, 'must be a phone number')]).default(''),
   hidden: z.boolean().default(false),
@@ -325,7 +326,7 @@ export const slugify = (title: string) =>
   title
     .toLowerCase()
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60)

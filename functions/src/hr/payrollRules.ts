@@ -41,13 +41,30 @@ export interface StatutorySettings {
     /** Employees whose monthly gross (by their salary structure) is at most this are covered. */
     grossLimit: number;
   };
-  pt: {
-    enabled: boolean;
-    /** Monthly professional tax: the amount of the highest slab whose `from` the gross reaches. */
-    slabs: { from: number; amount: number }[];
-    /** Some states collect a different amount in February (e.g. 300); null = same as other months. */
-    februaryAmount: number | null;
-  };
+  /** The organization's professional tax: for head-office staff, and branches in a state without slabs of its own. */
+  pt: ProfessionalTax;
+  /**
+   * Professional tax differs by state: each state's own slabs, by state code (core/states.ts). A branch's staff pay
+   * their branch's state's, else the organization's (`ptFor`).
+   */
+  ptStates?: Record<string, ProfessionalTax>;
+}
+
+export interface ProfessionalTax {
+  enabled: boolean;
+  /** Monthly professional tax: the amount of the highest slab whose `from` the gross reaches. */
+  slabs: { from: number; amount: number }[];
+  /** Some states collect a different amount in February (e.g. 300); null = same as other months. */
+  februaryAmount: number | null;
+}
+
+/**
+ * The professional tax a branch's staff pay: the slabs of the branch's state when the settings have them, else the
+ * organization's (docs/DECISIONS.md D31). `state` is null for a branch with no state set, and for head office.
+ */
+export function ptFor(settings: Pick<StatutorySettings, 'pt' | 'ptStates'>, state: string | null): { pt: ProfessionalTax; state: string | null } {
+  const own = state ? settings.ptStates?.[state] : undefined;
+  return own ? { pt: own, state } : { pt: settings.pt, state: null };
 }
 
 /** Rates in force since 2014 (PF), 2019 (ESI) and Karnataka's slabs for PT; every organization can change them. */

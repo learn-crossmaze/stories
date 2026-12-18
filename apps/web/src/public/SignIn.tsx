@@ -14,7 +14,7 @@ import { Icon } from '../shared/ui';
 const keptLimit = t.nDays(SESSION_LIMITS.keptDays);
 const notKeptLimit = t.nHours(SESSION_LIMITS.notKeptHours);
 
-const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const emailPattern = /^[^@\s]+@[^\s@][^\s.@]*\.[^\s@]+$/;
 
 type Errors = Partial<Record<'name' | 'email' | 'password', string>>;
 

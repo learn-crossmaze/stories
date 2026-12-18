@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { recordAudit, recordAuditNow } from '../core/audit.js';
 import { bucket } from '../catalogue/covers.js';
+import { brandingOf } from '../core/branding.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
@@ -14,6 +15,7 @@ import { dateKeyIST } from '../core/time.js';
 import { hrDocumentMachine, letterMachine } from '../machines/hr.js';
 import { auditCtx, date } from './common.js';
 import { ROLES, type Permission, type Role } from '../generated/rbac.js';
+import { letterheadBrand } from './letterhead.js';
 import { letterPdf } from './letterPdf.js';
 import { fill, fillBody, type LetterInputs, type LetterKind, type LetterTemplate, placeholderValues, requireValues, resolveTemplate } from './letterTemplates.js';
 import { EMPLOYMENT_TYPES, canFor, employeesCol, loadEmployee } from './model.js';
@@ -119,6 +121,7 @@ async function letterContext(tx: Transaction, actor: Actor, orgId: string, emplo
   return {
     orgName,
     branchLines,
+    branding: brandingOf(org),
     workLocation,
     signatoryName: (me?.get('fullName') as string | undefined) ?? membership?.displayName ?? actor.profile?.displayName ?? actor.email ?? 'Authorised signatory',
     signatoryTitle: (me?.get('designationName') as string | undefined) ?? (role ? ROLES[role].label : actor.isSuperAdmin ? 'Administrator' : 'Authorised signatory'),
@@ -182,7 +185,12 @@ function render(p: { employee: DocumentSnapshot; template: LetterTemplate; ctx: 
 
 async function previewPdf(actor: Actor, kind: LetterKind, input: OfferTerms | LetterInput) {
   const p = await db.runTransaction((tx) => prepare(tx, actor, kind, input), { readOnly: true });
-  const pdf = await letterPdf(render(p, `${PREFIX[kind]}/${p.employee.get('code')}/${p.today.slice(0, 4)}/PREVIEW`), { orgName: p.ctx.orgName, branchLines: p.ctx.branchLines, preview: true });
+  const pdf = await letterPdf(render(p, `${PREFIX[kind]}/${p.employee.get('code')}/${p.today.slice(0, 4)}/PREVIEW`), {
+    orgName: p.ctx.orgName,
+    branchLines: p.ctx.branchLines,
+    preview: true,
+    brand: await letterheadBrand(p.ctx.branding),
+  });
   return { fileName: `${PREFIX[kind].toLowerCase()}-${p.employee.get('code')}-preview.pdf`, contentType: 'application/pdf', content: Buffer.from(pdf).toString('base64') };
 }
 
@@ -207,7 +215,8 @@ interface StagedLetter {
 /** Before the transaction: checks, generates the PDF and stores it under a new random id. */
 async function stageLetter(actor: Actor, kind: LetterKind, input: OfferTerms | LetterInput): Promise<Staged<StagedLetter>> {
   const c = await db.runTransaction((tx) => compose(tx, actor, kind, input), { readOnly: true });
-  const pdf = Buffer.from(await letterPdf(c.content, { orgName: c.ctx.orgName, branchLines: c.ctx.branchLines, preview: false }));
+  const brand = await letterheadBrand(c.ctx.branding);
+  const pdf = Buffer.from(await letterPdf(c.content, { orgName: c.ctx.orgName, branchLines: c.ctx.branchLines, preview: false, brand }));
   const letterId = offersCol(input.orgId).doc().id;
   const file = await storeNew(`hr/${input.orgId}/${input.employeeId}/${letterId}.pdf`, pdf, 'application/pdf');
   return { value: { id: letterId, content: JSON.stringify(c.content), size: pdf.length, storagePath: file.name, storageBucket: file.bucket.name }, discard: () => deleteFile(file) };

@@ -51,7 +51,7 @@ function keys(): Keys {
   }
   const master = Buffer.from(raw, 'base64');
   // Buffer.from skips characters that are not base64, so a mistyped key could still decode to 32 bytes: check the text.
-  if (!/^[A-Za-z0-9+/]{43}=$/.test(raw) || master.length !== 32) throw new Error(`${SEALING_KEY.name} must be 32 bytes, base64-encoded.`);
+  if (!/^[A-Z0-9+/]{43}=$/i.test(raw) || master.length !== 32) throw new Error(`${SEALING_KEY.name} must be 32 bytes, base64-encoded.`);
   const derive = (info: string) => Buffer.from(hkdfSync('sha256', master, Buffer.alloc(0), info, 32));
   cached = { raw, seal: derive('stories/seal/v1'), digest: derive('stories/digest/v1') };
   return cached;

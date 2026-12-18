@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
-import { getStorage } from 'firebase-admin/storage';
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
@@ -10,27 +9,14 @@ import { AppError, errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
+import { bucket, downloadUrl, IMAGE_TYPES } from '../core/storage.js';
 
 /** Largest cover accepted; the console shrinks photos to ~100 KB before sending. */
 export const MAX_COVER_BYTES = 1_500_000;
 
-export const IMAGE_TYPES: { type: string; ext: string; matches: (b: Buffer) => boolean }[] = [
-  { type: 'image/jpeg', ext: 'jpg', matches: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
-  { type: 'image/png', ext: 'png', matches: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
-  { type: 'image/webp', ext: 'webp', matches: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' },
-];
-
-export function bucket() {
-  const configured = process.env.FIREBASE_CONFIG ? (JSON.parse(process.env.FIREBASE_CONFIG) as { storageBucket?: string }).storageBucket : undefined;
-  const project = process.env.GCLOUD_PROJECT ?? process.env.GCP_PROJECT ?? 'demo-stories';
-  return getStorage().bucket(configured || `${project}.firebasestorage.app`);
-}
-
-/** Public URL that works without Storage rules (Firebase download-token URL, emulator-aware). */
-export function downloadUrl(bucketName: string, path: string, token: string) {
-  const host = process.env.FIREBASE_STORAGE_EMULATOR_HOST ? `http://${process.env.FIREBASE_STORAGE_EMULATOR_HOST}` : 'https://firebasestorage.googleapis.com';
-  return `${host}/v0/b/${bucketName}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
-}
+// Shared with HR photos, site images and organization logos, so they live in the core (core/storage.ts); still
+// exported here for the modules that import them from the catalogue.
+export { bucket, downloadUrl, IMAGE_TYPES };
 
 /** Public catalogues whose cover images staff may import by URL (no other hosts: no fetching arbitrary addresses). */
 const COVER_HOSTS = new Set(['books.google.com', 'books.googleusercontent.com', 'covers.openlibrary.org']);

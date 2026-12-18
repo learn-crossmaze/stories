@@ -1,131 +1,90 @@
-# Stories — Module switches (Master control → Modules)
+# Stories — Backend modules
 
-Parts of Stories can be switched **On**, **Coming soon** or **Off** for an organization, and set differently for one
-of its branches, so an organization uses only what it needs and a new part can be tried at one branch first. A Super
-Admin sets them on **Master control → Modules**; Branch Owners (who hold `config.manage`) see the same page read-only.
+The backend (`functions/src`) is organized by domain, one folder each. A module that only builds on the ones below
+it can be changed, tested and reviewed without touching the others; two modules that need each other have to be
+changed together, and a mistake in one breaks both. This page says what the rule is, how it is checked and how to
+work on one module. Who depends on whom today is generated: [MODULES_MAP.md](MODULES_MAP.md).
 
-- Server: `functions/src/core/modules.ts` (the list, how states combine, which module each action belongs to, the
-  refusal), `functions/src/organization/modules.ts` (`modules-set`), `functions/src/core/router.ts` (the check).
-- Web: `apps/web/src/data/modules.ts` (reads the switches, mirrors how they combine), `apps/web/src/admin/nav.ts`
-  (menu), `apps/web/src/admin/guards.tsx` (`ModuleGate`), `apps/web/src/admin/control/Modules.tsx` (the page).
-- The web's copy of the list, `apps/web/src/generated/modules.ts`, is written by `npm run gen:modules`
-  (`npm run modules:check` in CI fails while it is out of date), as the error reasons are.
+## The modules
 
-## 1. The modules
+| Module | Holds |
+|---|---|
+| `core` | the `command()` / `query()` pipeline (`callable.ts`), the router, the caller's rights (`rbac.ts`), audit, limits, idempotency, sealed secrets, money, numbering helpers, notifications, sweeps |
+| `generated` | `rbac.ts`, written by `npm run gen:rbac` from `firebase/rules-src/permissions.json`; counts as core |
+| `platform` | bootstrap of the first Super Admin, users, the maintenance job, the sealing check |
+| `organization` | organizations, branches, departments, staff and roles, library rules, numbering patterns |
+| `catalogue` | books, covers, ISBN look-ups, search tokens |
+| `inventory` | copies, locations, receiving, shelving, the copy state machine |
+| `members` | members and guardians, member self-service (`me.ts`) |
+| `billing` | plans, subscriptions, payments (offline and Razorpay), deposits, refunds |
+| `circulation` | the desk (issue, return, exchange), reservations, transfers |
+| `delivery` | home deliveries, couriers, fees, the courier webhook |
+| `hr` | employees, documents, attendance, leave, payroll, letters, offers |
+| `messaging` | WhatsApp settings, the outbox and its webhook |
+| `site` | the public website's content, pages and inbox |
+| `tools` | scripts run by hand (seed, one-off migrations); nothing imports them |
 
-| Key | Name | What it covers | In the member app |
-|---|---|---|---|
-| `desk` | Desk and lending | Issuing, returning and exchanging books at the desk; loans declared lost (`circulation-*`). | — |
-| `reservations` | Reservations | Reserving titles (staff and members), copies held for members (`reservations-*`, `me-reserve`, `me-cancelReservation`). | yes |
-| `transfers` | Transfers between branches | Sending and receiving copies (`transfers-*`). | — |
-| `deliveries` | Home delivery | Deliveries and pickups, riders and couriers, members' requests (`deliveries-*` and the member actions). | yes |
-| `onlinePayments` | Online payments | Razorpay links and UPI QR codes, members paying in the app, the branch gateway settings (`payments-createRequest`/`checkRequest`/`cancelRequest`, `me-pay`, `me-checkPayment`, `branches-setPaymentGateway`/`testPaymentGateway`). | yes |
-| `whatsapp` | WhatsApp messages | Messages to members and staff, and their settings (`whatsapp-*`). While it is off nothing is sent. | — |
-| `website` | Website | The console's Website and Enquiries sections (`site-*`). | — |
-| `people` | People (employees) | Employee records, private and bank details, designations, onboarding and offboarding (`employees-*`, `designations-*`, `hr-*`). | — |
-| `attendance` | Attendance | Check-in and out, shifts and holidays, corrections, finalizing months (`attendance-*`, `shifts-*`, `holidays-*`). | — |
-| `leave` | Leave | Leave types, applying and approving, balances, the monthly credit (`leave-*`, `leaveTypes-*`). | — |
-| `payroll` | Payroll | Salaries, payroll settings, runs, payslips (`payroll-*`, `payrollSettings-save`, `salary-save`, `payslips-download`). | — |
-| `hrDocuments` | HR documents and letters | Employees' documents and their checks, offer letters, letters and templates (`documents-*`, `documentTypes-*`, `offers-*`, `letters-*`, `letterTemplates-*`). | — |
+`functions/src/index.ts` (the deployed functions, schedules and webhooks) and `functions/src/routes.ts` (every action
+of the `api` router) join all modules together: they are the composition root and may import anything.
 
-Everything else is **core** and always on: the organization and its branches, staff access and roles, Master control,
-members and plans, subscriptions and counter payments, deposits, the catalogue and copies, the audit log, the
-platform's own actions, and a member's own account (`me-overview`, joining, subscribing).
+## The rules (checked in CI; docs/DECISIONS.md D27)
 
-**Every action belongs to a module or to core**, declared where the domain lists its actions:
-`export const routes = { ...inModule('desk', { 'circulation-issue': … }), ...inModule('core', { … }) }`. A unit test
-(`functions/test/unit/modules.test.ts`) fails for an action with none, and pins which action prefixes go to which
-module, so moving an action between modules is a decision someone reads.
+1. **The core never imports a domain module.** Everything builds on the core; a core that needs a module makes
+   every module depend on that one. A module adds to the core by passing what it needs in (a callback, a registered
+   handler), or the shared part moves into the core.
+2. **No loops between modules.** A module may build on another in one direction only. When two modules need each
+   other, move what both need into the one that owns it, or into the core (types, schemas, small helpers), or call
+   through the module that owns the data.
 
-### Adding a module later
+`npm run modules:check` (part of `npm run ci` and of CI) reads every relative import in `functions/src` (type-only
+ones too: they tie modules together all the same; `tools/check-modules.mjs`, with the rules in
+`tools/lib/modules.mjs`, tested by `npm run test:tools`) and fails on:
 
-Planned next: enquiries, cash book, expenses, purchasing, assets, tasks, feedback, reviews, training.
+- an import that closes a loop between modules, or a core import of a module, that is **not** in
+  `tools/modules-allowlist.json`;
+- an entry of that list that no longer exists: remove it, so the list can only shrink;
+- a stale [MODULES_MAP.md](MODULES_MAP.md) (`npm run modules:map` rewrites it).
 
-1. Add it to `MODULES` in `functions/src/core/modules.ts` with `isNew: true`, then `npm run gen:modules`.
-2. Declare its actions with `inModule('<key>', { … })` in its domain's `index.ts`, and add its prefixes to the
-   pinned map in `functions/test/unit/modules.test.ts`.
-3. Give its menu items `module: '<key>'` (`apps/web/src/admin/nav.ts`; a group can carry it for all its items).
-4. A scheduled job for it checks `jobGate('<key>')` for each organization and branch it works on.
+The list was frozen on 2026-12-18 with what the code did then: one loop through eight modules (`billing`,
+`catalogue`, `circulation`, `delivery`, `hr`, `inventory`, `members`, `organization`; 20 imports) and one core import
+(`core -> messaging`: `core/notify.ts` queues WhatsApp messages through `messaging/whatsapp.ts`). **Never add to it**:
+a new dependency between modules goes one way, or the check fails.
 
-**Defaults:** with nothing stored, every module listed today is **On**. A module marked `isNew` is **Off on the live
-project** until a Super Admin switches it on, and On in the emulators so it can be tried out. Removing `isNew` later
-does not change an organization that has a state stored for it.
+## Making the list shorter
 
-## 2. How the states combine
+Each removed edge is a small pull request of its own, with no change in behaviour. Good first ones, where the
+dependency is only a shared helper or type:
 
-Stored in **`orgs/{orgId}/config/modules`**:
+- `billing -> catalogue`: billing uses only the `money` schema and `AGE_GROUPS` from `catalogue/model.ts`, which
+  belong in `core/schemas.ts`.
+- `hr -> catalogue`: hr uses only the Storage helpers in `catalogue/covers.ts` (`bucket`, `downloadUrl`,
+  `IMAGE_TYPES`), which belong in the core.
+- `core -> messaging`: let `messaging` register its WhatsApp sender with `core/notify.ts` when the functions start.
 
-```
-{ states:   { deliveries: 'OFF', payroll: 'COMING_SOON' },     // the organization's; a module left out: standard
-  branches: { <branchId>: { deliveries: 'ON' } },              // a branch's own; a module left out: follows the organization
-  updatedAt, updatedBy }
-```
+Moving something from one module of the loop into another one only turns the arrow round, and the check refuses
+the new edge: move it into the core, or into a module outside the loop. Run `npm run modules:check` after the move:
+it names the entries that are gone, to remove from the list.
 
-A module's state **at a branch** is the branch's own state, else the organization's, else the standard state. Its
-state **for the organization** (a call about no branch) is the organization's, else the standard. Unknown modules or
-states (written by a newer build) are ignored. The organization's staff and Super Admins read the document through
-the rules (`orgs/{o}/config/{k}`: `inOrg`); only `modules-set` writes it.
+## Working on one module
 
-**On**: in use. **Coming soon**: listed in the menu, greyed out with a "Coming soon" badge, and refused like Off (with
-"… is coming soon. It can't be used yet."). **Off**: hidden, and refused. Switching a module off **keeps everything
-recorded in it**; switching it on again brings it all back.
+- While working: `npm run test:module -- <area>` (e.g. `hr`, `delivery`, `billing`; `npm run test:module -- --list`
+  shows every area and its test files): the module rules, the type checks, then that area's unit, web and emulator
+  tests (`tools/test-module.mjs`; the areas are listed in `tools/lib/test-areas.mjs`). `--no-emulator` skips the
+  emulator suites for a quicker loop.
+- Before the pull request: `npm run ci` (everything; CI runs the same checks), see [TESTING.md](TESTING.md).
+- A change that needs another module changed too: change that module through what it exports, or first move the
+  shared part (its own small pull request).
 
-## 3. Setting them (`modules-set`)
+## Where a module's pieces are
 
-`modules-set { orgId, branchId: id | null, states: { <module>: 'ON' | 'COMING_SOON' | 'OFF' | null } }` — Super Admin
-only (`FORBIDDEN` for everyone else, Owners included). `branchId: null` sets the organization's states; a branch id
-sets that branch's (the branch must exist). `null` clears a state: the organization's module goes back to its
-standard state, the branch follows the organization again. Only the modules that change are written (a merge, so
-switches a newer build stored are kept) and the answer lists them (`{ changed }`); nothing changed, nothing is written
-or logged. Each change is in the audit log as **`config.modules`** (entity `config`/`modules`, the branch, before and
-after of the changed modules; details readable by every auditor of that branch).
-
-## 4. Where the switches are enforced
-
-**The router** (`core/router.ts`) checks the action's module before its handler runs, for `api` and the older
-routers alike. A call to a module that isn't On is refused with **`failed-precondition`/`MODULE_OFF`** and a plain
-message naming the module ("Home delivery is switched off at this branch.", "… for this organization.", "Payroll is
-coming soon. It can't be used yet."). Not signed in is refused first (`UNAUTHENTICATED`), as before. Which branch a
-call is about:
-
-- the branch(es) the input names (`branchId`, `fromBranchId`, `toBranchId`, `homeBranchId`): each must be On;
-- else the record it names (a delivery, transfer, reservation, loan, subscription, payment request, employee, leave
-  request, correction, offer letter, letter template), read only when the module is not the same at every branch:
-  the record's branch (both branches of a transfer); a record with no branch (head office) follows the organization;
-- else (a call about the whole organization: settings, lists across branches, a person's own records) the module
-  must be On for the organization **or at one of its branches**, so a module tried at one branch can be used there.
-- Website actions that name no organization follow the head office's switch (the corporate organization).
-
-Each instance keeps an organization's switches for **30 seconds** (`MODULES_CACHE_MS`); `modules-set` forgets the
-instance's copy at once, so a change reaches every caller within a minute. If the switches can't be read, the call
-is refused as `BUSY` (retryable): never let through unchecked.
-
-**Scheduled jobs** skip records where their module is not On (`jobGate`, read once per run):
-
-| Job | Module | While not On |
-|---|---|---|
-| Reserved copies lapsing (`expireHolds`) | reservations | holds at that branch wait; they lapse on the first run after it is on again |
-| Documents expiring (`expireDocuments`) | hrDocuments | documents keep their status until it is on |
-| Monthly leave credit (`accrueAll`) | leave | employees of that branch (head office: the organization's switch) get no credit; HR credits a missed month by hand (`leave-accrue`) once it is on |
-| WhatsApp sending (outbox) and the failure alerts | whatsapp | a queued message is dropped, not sent later (a reminder sent days late would mislead); no alerts for that branch |
-
-**Not switched:** the nightly payments check (`paymentsNightly`) keeps checking payments already taken and refunds
-under way while Online payments is off, so no money is left unrecorded.
-
-**The staff console** reads the switches when it opens (and again after a change on the Modules page) and follows the
-state **at the branch chosen in the top bar** (the organization's for someone with no branch):
-
-- the menu leaves out a page whose module is Off and shows one Coming soon greyed out with its badge (not a link);
-  a group with nothing left is not shown;
-- Quick find, the Dashboard (its list, figures, quick actions and check-in card) and the menu counts leave out what
-  belongs to a module that isn't On, and don't read it;
-- a page of such a module, opened by its address, says "… is switched off" or "… is coming soon" instead.
-
-**The member app** gets the member features that are On at the member's home branch from `me-overview`
-(`branch.modules`): with Reservations off, reserving, the reservation counts and held books are not shown; with Home
-delivery off, `branch.delivery.enabled` is false and the delivery section is hidden; with Online payments off,
-`branch.onlinePayments` is false and members are told to pay at the branch.
-
-**Known limits:** a button for a switched-off module on a page of another module (for example a payment link button
-on a member's page with Online payments off) still shows; using it is refused with the plain message. Firestore reads
-the console makes directly are not switched (the data is kept and the rules still decide who reads it).
+| Piece | Where |
+|---|---|
+| Actions (commands and queries) | `functions/src/<module>/*.ts`, listed in `functions/src/<module>/index.ts`; routed in `functions/src/routes.ts` |
+| Scheduled jobs, webhooks, triggers | exported by the module's `index.ts`, deployed from `functions/src/index.ts` |
+| Permissions | `firebase/rules-src/permissions.json`, then `npm run gen:rbac` ([RBAC.md](RBAC.md), [RBAC_TABLE.md](RBAC_TABLE.md)) |
+| Security Rules (client reads) | `firebase/rules-src/firestore.rules.tmpl`, then `npm run gen:rbac` |
+| Indexes and TTL policies | `firebase/firestore.indexes.json` |
+| Web app: data layer, pages, text | `apps/web/src/data/<module>.ts`, `apps/web/src/admin/<area>/`, `apps/web/src/strings/<area>.ts` |
+| Tests | `functions/test/unit/`, `functions/test/emulator/` (plus a sample input in `sampleInput.ts` for each new action), `apps/web/src/test/` |
+| Docs | the module's page in `docs/` (e.g. [HRMS.md](HRMS.md), [DELIVERY.md](DELIVERY.md)), [API.md](API.md), [DECISIONS.md](DECISIONS.md) |
+| What staff notice | `apps/web/src/admin/changelog.ts` (Versions page) |

@@ -6,6 +6,7 @@ import { recordAudit } from '../core/audit.js';
 import { command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { branchValues, inEffect } from '../core/overrides.js';
 import { inOrder } from '../core/reads.js';
 import { id, reason } from '../core/schemas.js';
 import { depositAccountMachine, depositAdjustmentMachine } from '../machines/billing.js';
@@ -13,10 +14,15 @@ import { loadMember } from '../members/members.js';
 import { queueWhatsApp, rupeesText } from '../messaging/whatsapp.js';
 import { balanceOf, depositRef, postLedger } from './ledger.js';
 
-/** Adjustments at or below this need no second person (orgs/{o}/config/deposits). Default 0: always maker-checker. */
-async function makerCheckerThreshold(tx: FirebaseFirestore.Transaction, orgId: string) {
+const num = (v: unknown) => (typeof v === 'number' ? v : undefined);
+
+/**
+ * Adjustments at or below this need no second person (orgs/{o}/config/deposits): the branch's own limit, else the
+ * organization's (docs/DECISIONS.md D31). Default 0: always maker-checker.
+ */
+export async function makerCheckerThreshold(tx: FirebaseFirestore.Transaction, orgId: string, branchId: string) {
   const cfg = await tx.get(db.doc(`orgs/${orgId}/config/deposits`));
-  return (cfg.get('makerCheckerThresholdMinor') as number | undefined) ?? 0;
+  return inEffect(num(branchValues(cfg, branchId).makerCheckerThresholdMinor), num(cfg.get('makerCheckerThresholdMinor')), 0).value;
 }
 
 /**
@@ -68,7 +74,7 @@ export const decideAdjustment = command(
     await actor.require('deposits.approve', input.orgId, branchId, tx);
     if (snap.get('status') !== 'PENDING') throw errors.conflict('ALREADY_DECIDED', 'This adjustment has already been decided.');
     const memberId = snap.get('memberId') as string;
-    const [threshold, account] = await inOrder([makerCheckerThreshold(tx, input.orgId), tx.get(depositRef(input.orgId, memberId))]);
+    const [threshold, account] = await inOrder([makerCheckerThreshold(tx, input.orgId, branchId), tx.get(depositRef(input.orgId, memberId))]);
     const delta = snap.get('deltaMinor') as number;
     if (snap.get('proposedBy') === actor.uid && Math.abs(delta) > threshold) {
       throw errors.forbidden('A different person must approve an adjustment you proposed.');

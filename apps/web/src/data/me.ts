@@ -2,6 +2,7 @@ import { call, command } from './api';
 import type { Delivery, DeliveryAddress } from './delivery';
 import type { AgeGroup, Duration } from './common';
 import type { SubscriptionUpgrade, UpgradeOption, UpgradeQuote } from './billing';
+import type { Branding } from './org';
 
 // Member self-service (functions/src/members/me.ts). Dates arrive as ISO strings.
 
@@ -74,6 +75,8 @@ export interface MyLedgerEntry {
 export interface Membership {
   orgId: string;
   orgName: string;
+  /** The organization's logo, colour and short name (Master control → Branding); each null until set. */
+  branding?: Branding;
   memberId: string;
   /** The signed-in person's own membership (false: a child they are guardian for). */
   self: boolean;

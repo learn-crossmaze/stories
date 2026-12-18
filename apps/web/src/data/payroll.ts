@@ -16,11 +16,19 @@ export interface Adjustment {
   amount: number;
 }
 
+export interface ProfessionalTax {
+  enabled: boolean;
+  slabs: { from: number; amount: number }[];
+  februaryAmount: number | null;
+}
+
 export interface StatutorySettings {
   effectiveFrom: string;
   pf: { enabled: boolean; employeeRate: number; employerRate: number; epsRate: number; wageCeiling: number; capAtCeiling: boolean };
   esi: { enabled: boolean; employeeRate: number; employerRate: number; grossLimit: number };
-  pt: { enabled: boolean; slabs: { from: number; amount: number }[]; februaryAmount: number | null };
+  pt: ProfessionalTax;
+  /** Professional tax by state code (shared/states.ts): branches in a state listed here pay its slabs (D31). */
+  ptStates?: Record<string, ProfessionalTax>;
 }
 
 /** Mirrors functions/src/hr/payrollRules.ts DEFAULT_SETTINGS. */

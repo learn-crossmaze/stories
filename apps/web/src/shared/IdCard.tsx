@@ -2,6 +2,8 @@ import QRCode from 'qrcode';
 import { useState } from 'react';
 
 import { QrCode } from './QrCode';
+import { contrast, isBrandColor, mix, textOn } from './brandColor';
+import type { Branding } from '../data/org';
 import { t } from '../strings';
 
 /**
@@ -18,9 +20,19 @@ export interface IdCardInfo {
   /** End of the paid term, if any ("Valid until"). */
   validUntil?: string | null;
   guardianName?: string | null;
+  /** The organization's look (Master control → Branding): its logo, colour and short name, Stories' own where not set. */
+  brand?: Branding | null;
 }
 
+/** Stories' own colour, for an organization that hasn't chosen one. */
 const INK = '#b4502b';
+
+/** The band's colour, its text colour and the name in it. */
+function look(info: IdCardInfo) {
+  const color = info.brand?.color;
+  const band = isBrandColor(color) ? color : INK;
+  return { band, onBand: textOn(band), name: info.brand?.shortName || 'Stories', logoUrl: info.brand?.logoUrl || null };
+}
 const dateFmt = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' });
 const shortDate = (iso: string | null | undefined) => {
   if (!iso) return null;
@@ -30,17 +42,23 @@ const shortDate = (iso: string | null | undefined) => {
 
 export function IdCard({ info }: { info: IdCardInfo }) {
   const valid = shortDate(info.validUntil);
+  const brand = look(info);
   return (
     <div className="id-card" role="img" aria-label={t.idCardAlt(info.fullName, info.code)}>
-      <div className="id-card-band">
-        <span className="id-card-brand">Stories</span>
+      <div className="id-card-band" style={{ background: brand.band, color: brand.onBand }}>
+        <span className="id-card-brand">
+          {brand.logoUrl && <img className="id-card-logo" src={brand.logoUrl} alt="" />}
+          <span className="id-card-brand-name">{brand.name}</span>
+        </span>
         <span className="id-card-org">{info.orgName}</span>
       </div>
       <div className="id-card-body">
         <div className="id-card-text">
           <span className="id-card-kicker">{t.idCardMember}</span>
           <span className="id-card-name">{info.fullName}</span>
-          <span className="id-card-code">{info.code}</span>
+          <span className="id-card-code" style={{ color: codeInk(brand.band) }}>
+            {info.code}
+          </span>
           <span className="id-card-meta">{info.branchName}</span>
           {info.guardianName && <span className="id-card-meta">{t.idCardGuardian(info.guardianName)}</span>}
           {valid && <span className="id-card-meta">{t.idCardValid(valid)}</span>}
@@ -121,19 +139,33 @@ export async function downloadIdCard(info: IdCardInfo) {
   ctx.roundRect(0, 0, W, H, r);
   ctx.fillStyle = '#fbf7f0';
   ctx.fill();
+  const brand = look(info);
   ctx.save();
   ctx.clip();
-  ctx.fillStyle = INK;
+  ctx.fillStyle = brand.band;
   ctx.fillRect(0, 0, W, 130);
   ctx.restore();
 
-  ctx.fillStyle = '#ffffff';
+  // The logo comes from Storage: drawn only if it loads and the browser lets the canvas be saved with it (the bucket
+  // must allow this site, docs/DEPLOYMENT.md); otherwise the card is saved with the name alone.
+  let nameX = 48;
+  const logo = brand.logoUrl ? await loadImage(brand.logoUrl, true).catch(() => null) : null;
+  if (logo && logo.naturalWidth && logo.naturalHeight && canExport(logo)) {
+    const scale = Math.min(84 / logo.naturalHeight, 220 / logo.naturalWidth);
+    const w = logo.naturalWidth * scale;
+    const h = logo.naturalHeight * scale;
+    ctx.drawImage(logo, 48, 65 - h / 2, w, h);
+    nameX = 48 + w + 20;
+  }
+  ctx.fillStyle = brand.onBand;
   ctx.font = '600 58px Fraunces, Georgia, serif';
   ctx.textBaseline = 'middle';
-  ctx.fillText('Stories', 48, 66);
+  const name = fit(ctx, brand.name, Math.max(120, 528 - nameX));
+  ctx.fillText(name, nameX, 66);
+  const orgX = nameX + ctx.measureText(name).width + 40;
   ctx.font = '500 28px Inter, system-ui, sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(fit(ctx, info.orgName, 520), W - 48, 68);
+  ctx.fillText(fit(ctx, info.orgName, Math.max(200, W - 48 - orgX)), W - 48, 68);
   ctx.textAlign = 'left';
 
   const qrSize = 330;
@@ -156,7 +188,7 @@ export async function downloadIdCard(info: IdCardInfo) {
     ctx.fillText(line, 48, y);
     y += 60;
   }
-  ctx.fillStyle = INK;
+  ctx.fillStyle = codeInk(brand.band);
   ctx.font = '600 40px ui-monospace, Menlo, Consolas, monospace';
   ctx.fillText(info.code, 48, y + 4);
   y += 62;
@@ -185,9 +217,35 @@ export async function downloadIdCard(info: IdCardInfo) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
+/** The member code in the band's colour, darkened if needed so it reads on the card. */
+function codeInk(band: string) {
+  for (let t = 0; t <= 1; t += 0.1) {
+    const c = mix(band, '#1e2a2f', t);
+    if (contrast(c, '#fbf7f0') >= 4.5) return c;
+  }
+  return '#1e2a2f';
+}
+
+/** False when the image would taint the canvas (another site's image the browser won't let the page read back). */
+function canExport(img: HTMLImageElement) {
+  try {
+    const probe = document.createElement('canvas');
+    probe.width = 1;
+    probe.height = 1;
+    const c = probe.getContext('2d');
+    if (!c) return false;
+    c.drawImage(img, 0, 0, 1, 1);
+    c.getImageData(0, 0, 1, 1);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function loadImage(src: string, crossOrigin = false): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    if (crossOrigin) img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = reject;
     img.src = src;

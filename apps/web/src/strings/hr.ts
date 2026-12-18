@@ -422,6 +422,12 @@ export const ht = {
   onLeaveToday: 'On leave today',
   leaveTypes: 'Leave types',
   leaveTypesIntro: 'The kinds of leave people can take. Changes apply to future credits and requests; balances already credited stay.',
+  leaveByBranchIntro:
+    'A branch can offer only some of the leave types; its staff then apply for, and are credited, only those. Balances already credited stay. “Use organisation setting” offers every type again.',
+  leaveTypesUsed: 'Leave types offered',
+  leaveTypesEvery: 'Every leave type of the organization',
+  leaveTypesAt: (branch: string) => `Leave types at ${branch}`,
+  leaveTypesPickOne: 'Tick at least one leave type.',
   leaveTypeNew: 'New leave type',
   leaveTypeEdit: 'Edit leave type',
   leaveTypeName: 'Name',
@@ -535,6 +541,16 @@ export const ht = {
   ptSlabAmount: 'Tax (₹)',
   addSlab: 'Add slab',
   februaryAmount: 'February amount (₹, empty = same)',
+  ptByState: 'Professional tax by state',
+  ptByStateIntro:
+    'Professional tax differs by state. Give a state its own slabs, and branches in that state pay them; every other branch pays the organization’s above. A branch’s state is set in Organization → Branches.',
+  ptAddState: 'Add a state',
+  ptAddStateButton: 'Add state',
+  ptByBranch: 'Professional tax by branch',
+  ptByBranchIntro: 'What each branch’s staff pay this month: their state’s slabs when it has its own, else the organization’s.',
+  ptNoState: 'Not set',
+  ptSummary: (pt: { enabled: boolean; slabs: { from: number; amount: number }[] }) =>
+    pt.enabled ? pt.slabs.filter((x) => x.amount).map((x) => `₹${x.amount} from ₹${x.from.toLocaleString('en-IN')}`).join(', ') || 'None' : 'Not deducted',
   settingsSummary: (st: { pf: { enabled: boolean; employeeRate: number; wageCeiling: number }; esi: { enabled: boolean; employeeRate: number; grossLimit: number }; pt: { enabled: boolean; slabs: { from: number; amount: number }[] } }) =>
     [
       st.pf.enabled ? `PF ${st.pf.employeeRate}% (ceiling ₹${st.pf.wageCeiling.toLocaleString('en-IN')})` : 'No PF',
@@ -634,6 +650,12 @@ export const ht = {
   shiftGrace: 'Late after (minutes past start)',
   shiftHalf: 'Half day from (minutes worked)',
   shiftFull: 'Full day from (minutes worked)',
+  shiftTimings: (x: { start: string; end: string; breakMinutes: number; graceMinutes: number }) =>
+    `${x.start}–${x.end}, break ${x.breakMinutes} min, late after ${x.graceMinutes} min`,
+  shiftAtBranchesButton: 'At branches',
+  shiftAtBranches: (shift: string) => `${shift} at each branch`,
+  shiftAtBranchesIntro: 'A branch can keep its own timings for this shift; staff there are timed by them from the next day recorded.',
+  shiftTimingsAt: (branch: string) => `Timings at ${branch}`,
   shiftArchiveTitle: (n: string) => `Archive ${n}?`,
   shiftArchiveBody: 'It can no longer be assigned. People on it keep it until they are moved.',
   shiftsEmpty: 'No shifts yet. Without a shift, a day counts from hours worked and nobody is late.',

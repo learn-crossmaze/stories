@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { todayIST } from '../../shared/dates';
 import { myEmployee } from '../../data/hr';
-import { daysLabel, leaveBalance, listLeaveTypes, type LeaveRequest, myLedger, myRequests } from '../../data/leave';
+import { branchLeaveTypes, daysLabel, leaveBalance, listLeaveTypes, type LeaveRequest, myLedger, myRequests, typesAt } from '../../data/leave';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -26,13 +26,14 @@ export function MyLeavePage() {
   // Only the balance is found by the employee record; the rest start at once (`me` above shares that one read).
   const data = useAsync(async () => {
     if (!org || !user) return null;
-    const [types, balance, requests, ledger] = await Promise.all([
+    const [types, balance, requests, ledger, byBranch] = await Promise.all([
       listLeaveTypes(org.id),
       myEmployee(org.id, user.uid).then((e) => (e ? leaveBalance(org.id, e.id, year) : null)),
       myRequests(org.id, user.uid, year),
       myLedger(org.id, user.uid, year),
+      branchLeaveTypes(org.id),
     ]);
-    return { types, balance, requests, ledger };
+    return { types, balance, requests, ledger, byBranch };
   }, [org?.id, user?.uid, year]);
   if (!org) return <NoOrgState />;
   const today = todayIST();
@@ -102,7 +103,7 @@ export function MyLeavePage() {
       {applying && data.data && (
         <ApplyLeaveDialog
           orgId={org.id}
-          types={data.data.types}
+          types={typesAt(data.data.types, data.data.byBranch, me.data?.branchId)}
           balance={data.data.balance}
           onClose={() => setApplying(false)}
           onDone={(days) => {

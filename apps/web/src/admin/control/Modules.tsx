@@ -10,7 +10,7 @@ import { FormError, SelectField, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 
-// Master control → Modules (docs/MODULES.md): which parts of Stories an organization uses, On, Coming soon or Off,
+// Master control → Modules (docs/MODULE_SWITCHES.md): which parts of Stories an organization uses, On, Coming soon or Off,
 // for the whole organization and, where a branch is set differently, for that branch. Super Admins change them;
 // Owners (config.manage) see them. Server: functions/src/organization/modules.ts (modules-set), which the router
 // then follows for every call (functions/src/core/router.ts).

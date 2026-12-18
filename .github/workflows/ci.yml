@@ -24,9 +24,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Generated RBAC files are up to date
+      - name: Generated RBAC files are up to date (rules, permission maps, docs/RBAC_TABLE.md)
         run: node tools/rbac/generate.mjs --check
-      - name: Lint (React hooks rules, no explicit any)
+      - name: Lint (React hooks rules, no explicit any, security rules)
         run: npm run lint
       - run: npm run test:web
       - run: npm run build -w apps/web -- --mode emulator
@@ -55,10 +55,33 @@ jobs:
         run: npm run docs:check
       - name: The web's copy of the error reasons is up to date (apps/web/src/generated/errors.ts)
         run: npm run errors:check
-      - name: The web's copy of the module list is up to date (apps/web/src/generated/modules.ts)
-        run: npm run modules:check
+      - name: The web's copy of the module switches list is up to date (apps/web/src/generated/modules.ts)
+        run: npm run switches:check
       - run: npm --prefix functions run build
       - run: npm run test:functions
+
+  # What tests don't catch (docs/DECISIONS.md D26-D27): secrets in committed files, known advisories in production
+  # dependencies, module loops, links to docs that moved, and the tools' own tests.
+  checks:
+    name: Repository checks (secrets, dependencies, modules, docs, tools)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: No secrets in committed files (.env files included)
+        run: npm run secrets:check
+      - name: No high or critical advisory in production dependencies (accepted ones expire, tools/audit-allowlist.json)
+        run: npm run audit:deps
+      - name: Module boundaries and docs/MODULES_MAP.md (docs/MODULES.md)
+        run: npm run modules:check
+      - name: Links between docs
+        run: npm run docs:links
+      - name: Tools' own tests (module check, dependency audit, CI status, deploy guard, test areas)
+        run: npm run test:tools
 
   firebase-rules:
     name: Security Rules tests (emulator)
@@ -82,7 +105,7 @@ jobs:
   # and every action checks the signed-in person's permissions, so a preview can do no more than its user can.
   preview:
     name: Preview channel (Firebase Hosting, target app)
-    needs: [web, functions, firebase-rules]
+    needs: [web, functions, firebase-rules, checks]
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15

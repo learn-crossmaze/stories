@@ -549,7 +549,7 @@ export async function handleWebhook(req: Pick<Request, 'query' | 'headers' | 'ra
   if (req.method !== 'POST') return res.status(405).send('POST only');
   const orgId = String(req.query.o ?? '');
   const branchId = String(req.query.b ?? '');
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(orgId) || !/^[A-Za-z0-9_-]{1,64}$/.test(branchId)) return res.status(400).send('missing branch');
+  if (!/^[\w-]{1,64}$/.test(orgId) || !/^[\w-]{1,64}$/.test(branchId)) return res.status(400).send('missing branch');
   const secret = await privateRef(orgId, branchId).get();
   const webhookSecret = readSecret(secret, 'webhookSecret');
   const signature = req.headers['x-razorpay-signature'];

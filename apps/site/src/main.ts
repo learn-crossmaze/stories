@@ -166,6 +166,7 @@ function showPromotions(s: PublicSnapshot, greeting: boolean) {
   const closed = (recall('stories.promoClosed') ?? '').split(',');
   const bar = promotionsFor(s.site, 'BAR', pageBranch).find((p) => !closed.includes(p.id));
   if (bar) {
+    // eslint-disable-next-line no-unsanitized/method -- promoBar (render.ts) escapes every value from the data
     document.querySelector('.skip-link')?.insertAdjacentHTML('afterend', promoBar(bar));
     document.querySelector(`[data-promo-close="${CSS.escape(bar.id)}"]`)?.addEventListener('click', (e) => {
       (e.currentTarget as HTMLElement).closest('.promo-bar')?.remove();
@@ -180,6 +181,7 @@ function showPromotions(s: PublicSnapshot, greeting: boolean) {
     const d = document.createElement('dialog');
     d.className = 'book-dialog promo-dialog';
     d.setAttribute('aria-labelledby', 'promo-title');
+    // eslint-disable-next-line no-unsanitized/property -- promoPopup (render.ts) escapes every value from the data
     d.innerHTML = promoPopup(popup);
     d.addEventListener('click', (e) => e.target === d && d.close());
     d.addEventListener('close', () => d.remove());
@@ -255,6 +257,7 @@ function openBook(button: HTMLButtonElement) {
   }
   document.querySelectorAll('[data-opened-book]').forEach((el) => el.removeAttribute('data-opened-book'));
   button.setAttribute('data-opened-book', '');
+  // eslint-disable-next-line no-unsanitized/property -- bookDialog (render.ts) escapes every value from the data
   bookDialogEl.innerHTML = `<div class="bd-card"><button type="button" class="bd-close" aria-label="Close">×</button>${bookDialog(book, kind, APP_URL)}</div>`;
   bookDialogEl.querySelector('.bd-close')!.addEventListener('click', () => bookDialogEl!.close());
   bookDialogEl.showModal();
@@ -284,6 +287,7 @@ async function fill() {
     snapshotForBooks = snapshot;
     for (const el of live) {
       const html = renderers[el.dataset.live!]?.(snapshot, el) ?? '';
+      // eslint-disable-next-line no-unsanitized/property -- the renderers above (render.ts) escape every value from the data
       el.innerHTML = html;
       // A shelf with nothing on it yet (a new library) hides its whole section.
       const section = el.dataset.hideEmpty !== undefined ? el.closest('section') : null;
@@ -311,6 +315,7 @@ async function fill() {
         if (el.dataset.hideEmpty !== undefined) el.closest('section')?.setAttribute('hidden', '');
         continue;
       }
+      // eslint-disable-next-line no-unsanitized/property -- fixed text; the section's name is escaped
       el.innerHTML = `<p class="notice" role="status">We couldn't load the latest ${esc(el.dataset.what ?? el.dataset.live)} just now. <button type="button" class="btn btn-text" data-retry>Try again</button></p>`;
     }
     document.querySelectorAll('[data-retry]').forEach((b) => b.addEventListener('click', () => void fill(), { once: true }));

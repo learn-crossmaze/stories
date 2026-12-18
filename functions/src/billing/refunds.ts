@@ -381,7 +381,7 @@ export const checkRefund = query('payments-checkRefund', z.strictObject({ orgId:
  */
 export async function handleRefundEvent(orgId: string, branchId: string, refund: RazorpayRefund & { notes?: Record<string, string> }) {
   const refundId = refund.notes?.refundId;
-  const found = refundId && /^[A-Za-z0-9_-]{1,128}$/.test(refundId)
+  const found = refundId && /^[\w-]{1,128}$/.test(refundId)
     ? await db.doc(`orgs/${orgId}/payments/${refundId}`).get()
     : (await db.collection(`orgs/${orgId}/payments`).where('gateway.refundId', '==', refund.id).limit(1).get()).docs[0];
   if (!found?.exists || found.get('purpose') !== 'REFUND' || found.get('branchId') !== branchId) {

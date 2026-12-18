@@ -19,7 +19,7 @@ import { currentTerm } from './term.js';
 const DAY = 86_400_000;
 
 /**
- * Upgrading mid-term (docs/BUSINESS_RULES.md D7, docs/SUBSCRIPTIONS.md): the new plan starts today
+ * Upgrading mid-term (docs/DECISIONS.md D7, docs/SUBSCRIPTIONS.md): the new plan starts today
  * for its full billing period, and the days left on the current term are
  * credited against its price.
  *

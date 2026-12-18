@@ -12,7 +12,7 @@ import { readBuild } from './buildInfo';
 // small in-memory buffer (recentErrors()). In production builds the staff
 // console and the member app also send it to the server (`sendErrorsToServer`,
 // called at startup): POST /api/client-error, which logs it to Cloud Error
-// Reporting (functions/src/platform/clientErrors.ts). Only faults go there, not
+// Reporting (functions/src/site/clientErrors.ts). Only faults go there, not
 // the answers the app expects (`isFault`: the server's refusals, a lost
 // connection). What leaves the browser is masked: no addresses with their query,
 // emails, ids or long numbers, the route's pattern rather than its address, and
@@ -107,7 +107,7 @@ export function installGlobalErrorReporting(target: Window = window) {
 
 // ------------------------------------------------------------------ to the server
 
-/** What the server is sent (functions/src/platform/clientErrors.ts checks and masks it again). */
+/** What the server is sent (functions/src/site/clientErrors.ts checks and masks it again). */
 export interface ClientErrorBody {
   app: 'staff' | 'member';
   message: string;
@@ -131,10 +131,10 @@ const STACK_LINES = 10;
 export function maskText(text: string): string {
   return text
     .replace(/(https?:\/\/[^\s?#()'"]+)[?#][^\s()'":]*/g, '$1')
-    .replace(/[^\s@()<>'"]+@[^\s@()<>'"]+\.[A-Za-z]{2,}/g, '<email>')
+    .replace(/[^\s@()<>'"]+@[^\s@()<>'"]+\.[A-Z]{2,}/gi, '<email>')
     .replace(/[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}/g, '<token>')
-    .replace(/[A-Za-z0-9_-]{20,}/g, (m) => (/\d/.test(m) && /[A-Za-z]/.test(m) ? '<id>' : m))
-    .replace(/(?<![\w:.])\+?\d[\d -]{4,}\d(?!\w)/g, (m) => (m.replace(/\D/g, '').length >= 6 ? '<number>' : m));
+    .replace(/[\w-]{20,}/g, (m) => (/\d/.test(m) && /[A-Z]/i.test(m) ? '<id>' : m))
+    .replace(/(?<![\w:.])\+?\d[\d -]{4,}\d\b/g, (m) => (m.replace(/\D/g, '').length >= 6 ? '<number>' : m));
 }
 
 /**
@@ -178,7 +178,7 @@ export function addRoutePatterns(patterns: readonly string[]) {
  */
 const FAULT_REASONS: ReadonlySet<ApiReason> = new Set<ApiReason>(['INTERNAL', 'NO_ACCESS_CHECK', 'UNKNOWN', 'SERVER_OUTDATED']);
 /** Firebase codes for a connection that failed (Firestore, Functions, Auth, Storage), whatever navigator.onLine says. */
-const CONNECTION_CODE = /(^|\/)(unavailable|deadline-exceeded|network-request-failed|retry-limit-exceeded)$/;
+const CONNECTION_CODE = /(?:^|\/)(?:unavailable|deadline-exceeded|network-request-failed|retry-limit-exceeded)$/;
 
 /**
  * Whether a failure is worth the server's error reports. The server's own answers (no permission, not found, too

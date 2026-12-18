@@ -7,13 +7,14 @@ Blaze plan, region `asia-south1`. The app is at `https://app.storiesforall.in`, 
 | What | How | When |
 |---|---|---|
 | Tests | `.github/workflows/ci.yml` | every pull request, and as the first step of every deploy |
-| Backend: Cloud Functions, Firestore rules, indexes and TTL policies, Storage rules | `deploy.yml` → *Backend* job once `DEPLOY_BACKEND` is on (§1); otherwise `npm run deploy:backend` by hand | every push to `main` |
+| Backend: Cloud Functions, Firestore rules, indexes and TTL policies, Storage rules | `deploy.yml` → *Backend* job once `DEPLOY_BACKEND` is on (§1); otherwise `npm run publish:all` from your computer (§2) | every push to `main` |
 | Web app (Hosting target `app`) | `deploy.yml` → *Web app* job | every push to `main`, **after** the tests pass and the backend deployed |
-| Public website (Hosting target `site`) | `deploy.yml` → *Public website* job, once `DEPLOY_SITE` is on (docs/SITE.md); or `npm run deploy:site` | every push to `main`, after the tests and the backend |
+| Public website (Hosting target `site`) | `deploy.yml` → *Public website* job, once `DEPLOY_SITE` is on (docs/SITE.md); or `npm run deploy:site` (§2) | every push to `main`, after the tests and the backend |
 | PR previews | `ci.yml` → *Preview channel* job, after every test passed | every pull request from this repo (not forks or Dependabot) |
 
 `deploy.yml` runs one deploy at a time (a newer merge waits for the running one) and never publishes a site whose tests
 failed or whose backend deploy failed, so the site can't get ahead of the backend ("the server is out of date").
+Every deploy from a computer goes through the deploy guard (§2): it refuses anything but GitHub's tested `main`.
 
 ## 0. The sealing key (once, before the first backend deploy that needs it)
 
@@ -83,7 +84,7 @@ merging web changes that depend on it.
    role to add.
 
 The job deploys without `--force`: if a change removes a function, the deploy stops and asks for confirmation — run
-`npm run deploy:backend` once by hand and answer **yes**, then re-run the workflow. Unchanged functions are skipped,
+`npm run publish:all` once from your computer and answer **yes**, then re-run the workflow. Unchanged functions are skipped,
 so a deploy that touches only the web app adds about a minute.
 
 ## 2. Publishing: GitHub for the sites, `npm run publish:all` for the backend
@@ -101,35 +102,65 @@ The same routine as the crossmaze-website project:
 npm run publish:all
 ```
 
-It gets the latest code (refusing a copy with local edits), installs (`npm ci` for the apps and the functions),
-signs you in to Firebase if needed, and deploys `firestore,functions,storage` (with `FUNCTIONS_DISCOVERY_TIMEOUT`
-set for Windows). No tests and no site builds run on your computer: GitHub has done them. Options:
-`--dry-run`, `--no-pull`, `--no-install`. The script is `tools/publish.mjs`.
+It gets the latest code (refusing a copy with changes or new files, as the deploy guard below does, whatever the
+options), installs (`npm ci` for the apps and the functions), signs you in to Firebase if needed, and deploys
+`firestore,functions,storage` (with `FUNCTIONS_DISCOVERY_TIMEOUT` set for Windows). No tests and no site builds run
+on your computer: GitHub has done them. Options: `--dry-run`, `--no-pull`, `--no-install`, `--skip-ci-check`
+(emergency only, below). The script is `tools/publish.mjs`.
 
 If a deploy would delete a function, Firebase asks first: answer **yes** when the function was removed on purpose.
 
-To publish a site from your computer instead (if GitHub is unavailable): `npm run build && npx firebase deploy
---only hosting:app --project stories-for-all`, and `npm run deploy:site` for the website.
+To publish a site from your computer instead (if GitHub's Deploy job failed after the tests passed): `npm run build
+&& npx firebase deploy --only hosting:app --project stories-for-all`, and `npm run deploy:site` for the website.
 
-## 3. Deploying the backend by hand
+### The deploy guard
+
+Every `firebase deploy` of Hosting, Functions, Firestore or Storage first runs `tools/guard-deploy.mjs` (the
+`predeploy` steps in `firebase.json`), whichever command started it: `publish:all`, `deploy:backend`, `deploy:site`,
+`deploy`, a plain `npx firebase deploy`, and preview channels (`hosting:channel:deploy`) from a computer too. It
+refuses unless:
+
+1. the copy has no changes and no new files (`git status` is empty);
+2. it is on `main`, at the same commit as GitHub's `main` (it fetches `origin/main` to compare);
+3. GitHub's tests passed for that commit: the `ci / …` jobs of the *Deploy* run in Actions (a skipped job, such as
+   the PR preview on a push to `main`, counts as passed). This needs the GitHub CLI, signed in, once per computer:
+   install it from cli.github.com, then `gh auth login`. `tools/ci-status.mjs` asks; a pass is remembered in
+   `.firebase/ci-passed.json`, so a deploy of several parts asks GitHub once.
+
+What goes live is then exactly what GitHub tested. When it refuses, it says which of these failed and what to do
+(usually `git checkout main && git pull`, or wait for Actions to finish). Inside GitHub Actions the workflows have
+already tested the commit, so the guard lets those deploys through (`GITHUB_ACTIONS=true`). The guard checks every
+time it is started, however its path is written (through a symlink or a Windows junction too): its rules are in
+`tools/lib/deploy.mjs`, and `npm run test:tools` runs it on a throwaway copy through a symlinked path.
+
+**Emergency only** (GitHub is down and production is broken): commit the fix on `main` on your computer, then
+`npm run publish:all -- --no-pull --skip-ci-check` (`--no-pull`, because getting the latest code needs GitHub;
+`--skip-ci-check`, because so does asking whether the tests passed). Or set `STORIES_DEPLOY_FORCE=1` for one command
+(`STORIES_DEPLOY_FORCE=1 npm run deploy:backend`; in PowerShell
+`$env:STORIES_DEPLOY_FORCE=1; npm run deploy:backend; Remove-Item Env:STORIES_DEPLOY_FORCE`). The guard then prints a
+red warning listing what it skipped and lets the deploy go on. Tell the team why, and put the change through a pull
+request straight after, so `main` matches production again.
+
+## 3. Deploying the backend by hand (first time on a computer)
 
 **Once, before the first deploy that seals secrets:** create the sealing key (§0), then run the one-off migration
 15 minutes or more after that deploy ("One-off: sealing stored secrets", below).
 
 **Once, before the first deploy that includes Storage** (book covers): Firebase console → **Storage** → *Get started* →
 location **asia-south1** (or the default), *production mode*. This creates the default bucket
-(`stories-by-crossmaze.firebasestorage.app`); `deploy:backend` then publishes `firebase/storage.rules` and fails with
+(`stories-by-crossmaze.firebasestorage.app`); the backend deploy then publishes `firebase/storage.rules` and fails with
 "Firebase Storage has not been set up" until this is done.
 
 ```bash
-git pull
+gh auth login                    # once: the deploy guard asks GitHub whether the tests passed (§2)
+git checkout main && git pull --ff-only
 npm ci && npm --prefix functions ci
 npx firebase login
 npm run deploy:backend
 ```
 
-Later deploys need only `git pull` and `npm run deploy:backend`: the functions predeploy step (`firebase.json`)
-installs any new function dependencies before building.
+Later deploys need only `npm run publish:all`, which does all of the above (§2). The functions predeploy step
+(`firebase.json`) installs any new function dependencies before building.
 
 The first deploy enables the Cloud Functions, Cloud Build, Artifact Registry and Cloud Run APIs (a few minutes).
 Scheduled functions also enable Cloud Scheduler. The backend deploys as **20 services** (`maxInstances: 5` each,
@@ -152,7 +183,7 @@ messages keep failing, docs/WHATSAPP.md), and the website's book shelves (rebuil
 `api` goes to sleep when nobody has called it for about 15 minutes, and the first call after that waits a few
 seconds while it starts. The app softens this by pinging it when someone opens the console or the member area.
 To remove the wait altogether, keep one instance always running: add `minInstances: 1` next to `memory` on the
-`api` line in `functions/src/index.ts` and deploy once by hand (`npm run deploy:backend`, answering **yes** to the
+`api` line in `functions/src/index.ts`, merge it, and deploy once from your computer (`npm run publish:all`, answering **yes** to the
 question about the higher minimum bill; the automatic deploy refuses it). That costs roughly USD 13-14 a month.
 
 When a deploy removes
@@ -165,8 +196,8 @@ Book search works with Open Library alone. To add Google Books (better coverage 
 
 1. Google Cloud console (project `stories-by-crossmaze`, shown as "Stories for All") → **APIs & Services → Library** → enable **Books API**.
 2. **Credentials → Create credentials → API key**; restrict it to the **Books API**.
-3. Create `functions/.env.stories-for-all` (git-ignored) with `GOOGLE_BOOKS_API_KEY=<the key>` and run
-   `npm run deploy:backend`.
+3. Create `functions/.env.stories-for-all` (git-ignored, so the deploy guard doesn't count it as a change) with
+   `GOOGLE_BOOKS_API_KEY=<the key>` and run `npm run publish:all`.
 
 Without a key Google Books' shared anonymous quota is usually exhausted, and the search quietly uses Open Library only.
 
@@ -182,6 +213,17 @@ Without a key Google Books' shared anonymous quota is usually exhausted, and the
 3. **App Check (before launch):** register the web app with reCAPTCHA Enterprise, put the site key in
    `apps/web/.env.production`, then set `ENFORCE_APP_CHECK=true` in `functions/.env.stories-for-all` (and in the
    `FUNCTIONS_ENV` secret, §1) and redeploy.
+4. **Storage CORS (for logos on downloaded ID cards):** the ID card's Download button draws the card in the browser,
+   and the browser lets it include the organization's logo (docs/CONFIGURATION.md §Branding) only if the Storage
+   bucket allows the two sites to read files. Once, from your computer with your own Google sign-in:
+
+   ```bash
+   gcloud storage buckets update gs://stories-by-crossmaze.firebasestorage.app --cors-file=firebase/storage.cors.json
+   gcloud storage buckets describe gs://stories-by-crossmaze.firebasestorage.app --format="default(cors_config)"
+   ```
+
+   It lets the listed sites only read (GET). Without it a downloaded card is saved without the logo; the card on the
+   screen and the printed card show it either way.
 
 ## One-off: audit details (once, after the deploy that keeps them apart)
 

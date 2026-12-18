@@ -24,6 +24,9 @@ describe('website text', () => {
     expect(isSiteImage('https://evil.example/a.jpg')).toBe(false);
     expect(slugify('10 Books for Rainy Days!')).toBe('10-books-for-rainy-days');
     expect(postDraft.safeParse({ title: 'Hello there', slug: 'Bad Slug' }).success).toBe(false);
+    // Words joined by single dashes only.
+    for (const ok of ['rainy-days', 'top-10-books', 'abc']) expect(postDraft.safeParse({ title: 'Hello there', slug: ok }).success).toBe(true);
+    for (const bad of ['-rainy', 'rainy-', 'rainy--days']) expect(postDraft.safeParse({ title: 'Hello there', slug: bad }).success).toBe(false);
   });
 
   it('works with India’s dates for offers and notices', () => {

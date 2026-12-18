@@ -59,7 +59,8 @@ merge → **Yes**, branch `main`. This stores a deploy key as a GitHub secret an
 PR previews, and only after the tests pass.
 
 From then on: **merge to `main` → site is live.** Hosting deploys from GitHub; Security Rules and indexes are
-deployed with `npx firebase deploy --only firestore` when they change (or `npm run deploy` for everything).
+deployed with the backend (`npm run publish:all`, docs/DEPLOYMENT.md §2) when they change. Every deploy from a
+computer first checks that it is GitHub's `main` and that its tests passed.
 
 In GitHub → Settings → Branches, make `main` the default branch and protect it (require PRs and the CI checks).
 

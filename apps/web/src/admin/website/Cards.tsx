@@ -51,6 +51,7 @@ function CardPreview({ o, year, pick, measure }: { o: Occasion; year: number; pi
       }),
     [o, year, pick.words, pick.picture?.url, pick.gen, measure],
   );
+  // eslint-disable-next-line no-restricted-syntax -- the website's card engine (card.ts) escapes every word and link it puts in the SVG
   return <div className="card-preview" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 

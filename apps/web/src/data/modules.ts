@@ -1,4 +1,4 @@
-// Master control → Modules (docs/MODULES.md): which parts of Stories are On, Coming soon or Off for an organization and
+// Master control → Modules (docs/MODULE_SWITCHES.md): which parts of Stories are On, Coming soon or Off for an organization and
 // its branches. Server: functions/src/core/modules.ts (the states and how they combine; this file mirrors it) and
 // functions/src/organization/modules.ts (modules-set). The server refuses a call to a module that isn't On whatever
 // the app shows; the app only hides and greys out what would be refused.

@@ -53,7 +53,7 @@ function once(seen: Set<string>, snap: DocumentSnapshot) {
   seen.add(snap.id);
 }
 
-/** BUSINESS_RULES D11: in the MVP a member borrows and reserves at their home branch only (returns go anywhere). */
+/** docs/DECISIONS.md D11: in the MVP a member borrows and reserves at their home branch only (returns go anywhere). */
 export function requireHomeBranch(member: Pick<Member, 'homeBranchId' | 'fullName'>, branchId: string) {
   if (member.homeBranchId !== branchId) {
     throw errors.conflict('NOT_HOME_BRANCH', `${member.fullName} is a member of another branch, and borrows and reserves there only.`);
@@ -308,7 +308,7 @@ export const exchange = command(
 
 /**
  * A borrowed book is lost. The loan and copy become LOST, the member's slot is
- * freed, and a deposit deduction is *proposed* for approval (BUSINESS_RULES
+ * freed, and a deposit deduction is *proposed* for approval (docs/DECISIONS.md
  * D5) — charge = the title's replacement price, else the copy's cost.
  */
 export const declareLost = command(
