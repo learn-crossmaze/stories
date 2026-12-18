@@ -174,16 +174,29 @@ export const deleteConfirm = {
   reason,
 };
 
+/** Files deleted at once after a record's delete. */
+const DELETE_AT_ONCE = 20;
+
 /**
  * After the commit (D24): the record's files go. A file already gone is no error, so running this again (the
- * maintenance job finishes a step a caller left pending) changes nothing.
+ * maintenance job finishes a step a caller left pending), or two runs at once, change nothing.
+ *
+ * The folders are listed and every file in them deleted one by one with the listed files, each once. Storage's
+ * `deleteFiles` would not do: it fails on a file something else deleted after it listed the folder (it can't be told
+ * that one already gone is fine), which would leave this step pending with every file gone.
  */
 export async function removeRecordFiles(deleted: RecordDeleted): Promise<void> {
   const b = bucket();
-  const tries = await Promise.allSettled([
-    ...deleted.files.map((path) => b.file(path).delete({ ignoreNotFound: true })),
-    ...deleted.folders.map((prefix) => b.deleteFiles({ prefix, force: true })),
-  ]);
-  const failed = tries.filter((t): t is PromiseRejectedResult => t.status === 'rejected');
-  if (failed.length) throw new RetryLater(`${failed.length} of the deleted record's files could not be deleted yet: ${String(failed[0].reason)}`);
+  const failed: unknown[] = [];
+  const paths = new Set(deleted.files);
+  for (const listing of await Promise.allSettled(deleted.folders.map((prefix) => b.getFiles({ prefix })))) {
+    if (listing.status === 'fulfilled') for (const file of listing.value[0]) paths.add(file.name);
+    else failed.push(listing.reason);
+  }
+  const all = [...paths];
+  for (let i = 0; i < all.length; i += DELETE_AT_ONCE) {
+    const tries = await Promise.allSettled(all.slice(i, i + DELETE_AT_ONCE).map((path) => b.file(path).delete({ ignoreNotFound: true })));
+    for (const t of tries) if (t.status === 'rejected') failed.push(t.reason);
+  }
+  if (failed.length) throw new RetryLater(`${failed.length} of the deleted record's files could not be deleted yet: ${String(failed[0])}`);
 }

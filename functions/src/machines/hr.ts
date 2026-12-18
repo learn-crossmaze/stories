@@ -212,7 +212,8 @@ export const hrDocumentMachine = new StateMachine<HrDocumentStatus>({
   summary:
     "A document on an employee's file: an ID, a certificate, or a letter Stories issued. One uploaded by a verifier for someone else, or a " +
     'letter issued, starts verified; one the employee uploads (or HR staff upload about themselves) waits for another person to verify it. ' +
-    'Documents are never deleted: one that leaves the file is kept as removed.',
+    'Documents are never deleted: one that leaves the file is kept as removed. The one exception is an employee added by mistake that a ' +
+    'Super Admin deletes (D36): their documents and files go with them.',
   states: {
     PENDING: 'waiting to be verified',
     VERIFIED: 'verified',

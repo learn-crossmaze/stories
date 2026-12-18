@@ -51,6 +51,9 @@ export interface FileStore {
 
 type Bucket = ReturnType<typeof bucket>;
 
+/** Files whose details are asked of Storage at once. */
+const STAT_AT_ONCE = 50;
+
 const described = (path: string, meta: { size?: string | number; timeCreated?: string }): StoredFile => ({
   path,
   size: Number(meta.size ?? 0) || 0,
@@ -65,18 +68,23 @@ export function storageFiles(b: Bucket = bucket()): FileStore {
       return { files: files.map((f) => described(f.name, f.metadata)), next: (next as { pageToken?: string } | null)?.pageToken ?? null };
     },
     async stat(paths) {
-      const found = await Promise.all(
-        paths.map(async (path) => {
-          try {
-            const [meta] = await b.file(path).getMetadata();
-            return described(path, meta);
-          } catch (e) {
-            if ((e as { code?: unknown }).code === 404) return null;
-            throw e;
-          }
-        }),
-      );
-      return found.filter((f): f is StoredFile => f !== null);
+      const found: StoredFile[] = [];
+      // A few at a time: the script looks at every leftover again before deleting, thousands in a large bucket.
+      for (let i = 0; i < paths.length; i += STAT_AT_ONCE) {
+        const some = await Promise.all(
+          paths.slice(i, i + STAT_AT_ONCE).map(async (path) => {
+            try {
+              const [meta] = await b.file(path).getMetadata();
+              return described(path, meta);
+            } catch (e) {
+              if ((e as { code?: unknown }).code === 404) return null;
+              throw e;
+            }
+          }),
+        );
+        for (const f of some) if (f) found.push(f);
+      }
+      return found;
     },
     async remove(path) {
       await b.file(path).delete({ ignoreNotFound: true });

@@ -14,7 +14,8 @@ export const copyMachine = new StateMachine<CopyStatus>({
   collection: 'orgs/{orgId}/copies',
   summary:
     'A physical copy of a title, held by one branch. How worn it is (NEW, GOOD, FAIR, POOR) is a separate field, recorded ' +
-    'as a copy event when it changes; DAMAGED is a status. A retired copy is kept with its history and never comes back.',
+    'as a copy event when it changes; DAMAGED is a status. A retired copy is kept with its history and never comes back. The one ' +
+    'exception is a copy added by mistake that nothing has happened to with members: a Super Admin may delete it (D36).',
   states: {
     AVAILABLE: 'available',
     RESERVED: 'reserved for a member',

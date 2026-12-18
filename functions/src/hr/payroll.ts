@@ -55,11 +55,11 @@ export const runRef = (orgId: string, m: string, branchId: string | null) => db.
 const payslipRef = (orgId: string, employeeId: string, m: string) => db.doc(`orgs/${orgId}/payslips/${employeeId}_${m}`);
 
 /** Runs past these states are fixed: nothing that feeds them may change. */
-const LOCKED = ['SUBMITTED', 'APPROVED'];
+export const LOCKED = ['SUBMITTED', 'APPROVED'];
 /** Approval publishes every payslip in one transaction. */
 const MAX_RUN = 450;
 /** A run preparing for longer than this is taken to have failed; preparing again takes over. */
-const PREPARING_TIMEOUT_MS = 15 * 60_000;
+export const PREPARING_TIMEOUT_MS = 15 * 60_000;
 const statusWord = (run: DocumentSnapshot) => (run.get('status') === 'APPROVED' ? 'approved' : 'waiting for approval');
 
 function notOwn(actor: Actor, employee: DocumentSnapshot, what: string) {

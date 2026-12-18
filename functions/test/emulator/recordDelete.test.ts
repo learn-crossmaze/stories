@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto';
 
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import * as online from '../../src/billing/online.js';
 import * as subs from '../../src/billing/subscriptions.js';
 import * as plans from '../../src/billing/plans.js';
 import * as catalog from '../../src/catalogue/books.js';
 import * as xfer from '../../src/circulation/transfers.js';
 import { db } from '../../src/core/firebase.js';
-import type { DeletePlan } from '../../src/core/recordDelete.js';
+import { type DeletePlan, removeRecordFiles } from '../../src/core/recordDelete.js';
 import { bucket } from '../../src/core/storage.js';
 import * as hrDelete from '../../src/hr/delete.js';
 import * as docs from '../../src/hr/documents.js';
@@ -52,6 +53,13 @@ async function register(fullName: string, extra: Record<string, unknown> = {}) {
   const phone = `98${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
   return call<{ memberId: string; code: string }>(members.register, sa, { orgId: org, homeBranchId: central, fullName, dob: '1990-05-01', phone, ...extra });
 }
+/** A plan chosen for the member and not paid for yet. */
+async function unpaidPlan(memberId: string) {
+  const planId = (await call<{ planId: string }>(plans.create, sa, {
+    orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 2, audiences: ['ADULTS'],
+  })).planId;
+  return call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, sa, { orgId: org, memberId, planId });
+}
 const memberPlan = (memberId: string, by = sa) => call<DeletePlan>(memberDelete.deletePlan, by, { orgId: org, memberId }, null);
 const deleteMember = (memberId: string, confirm: string, by = sa, requestId?: string) =>
   call<{ number: string; numberReused: boolean }>(memberDelete.deleteMember, by, { orgId: org, memberId, confirm, reason: 'Registered twice by mistake' }, requestId);
@@ -87,6 +95,8 @@ beforeEach(async () => {
     title: 'Treasure Island', isbn: '', authorIds: [authorId], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE',
   })).bookId;
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('deleting a member added by mistake', () => {
   it('plans what goes, deletes it all once the number is typed, gives the number back, and audits it', async () => {
@@ -134,10 +144,7 @@ describe('deleting a member added by mistake', () => {
 
   it('removes a plan never paid for, but refuses once money moved, in plain words', async () => {
     const { memberId, code } = await register('Ravi');
-    const planId = (await call<{ planId: string }>(plans.create, sa, {
-      orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 2, audiences: ['ADULTS'],
-    })).planId;
-    const { subscriptionId, amountDue } = await call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, sa, { orgId: org, memberId, planId });
+    const { subscriptionId, amountDue } = await unpaidPlan(memberId);
     expect(removed(await memberPlan(memberId))).toMatchObject({ subscriptions: 1 });
 
     await call(subs.recordOfflinePayment, sa, { orgId: org, subscriptionId, method: 'OFFLINE_CASH', amountMinor: amountDue.totalMinor });
@@ -182,6 +189,54 @@ describe('deleting a member added by mistake', () => {
     expect(removed(plan)).toMatchObject({ paymentLinks: 1 });
     await deleteMember(memberId, code);
     expect(await exists(link.path)).toBe(false);
+  });
+
+  it('keeps a member while a payment link is being made for them', async () => {
+    const { memberId, code } = await register('Ravi');
+    const { subscriptionId } = await unpaidPlan(memberId);
+    await call(online.setGateway, sa, {
+      orgId: org, branchId: central, enabled: true, keyId: 'rzp_test_AbCdEf123456', keySecret: 'sekret-123', webhookSecret: 'whsec-456', notifySms: true, notifyEmail: true,
+    });
+    // Razorpay answers only once the delete has been tried: until then the link is being made.
+    let asked!: () => void;
+    let answer!: () => void;
+    const askedRazorpay = new Promise<void>((resolve) => (asked = resolve));
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    const real = globalThis.fetch;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (!url.startsWith('https://api.razorpay.com/v1')) return real(input, init);
+      asked();
+      await answered;
+      return Response.json({ id: 'plink_making', short_url: 'https://rzp.io/i/abc', status: 'created' });
+    });
+    const making = call(online.createRequest, sa, { orgId: org, subscriptionId, channel: 'LINK', requestId: randomUUID() }, null);
+    await askedRazorpay;
+
+    expect(blockedBy(await memberPlan(memberId))).toEqual([['RECORD_IN_USE', 'paymentLinks']]);
+    const refused = await refusal(deleteMember(memberId, code));
+    expect(refused).toMatchObject({ reason: 'RECORD_IN_USE', message: 'A payment link for this member is being made right now. Try again in a minute.' });
+    answer();
+    await making;
+    // The link is recorded, open, for the member and plan that are still there.
+    expect((await db.doc(`orgs/${org}/paymentRequests/plink_making`).get()).get('status')).toBe('OPEN');
+    expect(await exists(`orgs/${org}/members/${memberId}`)).toBe(true);
+    expect(await exists(`orgs/${org}/subscriptions/${subscriptionId}`)).toBe(true);
+    expect(await deletions('member.delete')).toBe(0);
+  });
+
+  it('removes the claim of a payment link try that lapsed, with the plan it was for', async () => {
+    const { memberId, code } = await register('Ravi');
+    const { subscriptionId } = await unpaidPlan(memberId);
+    // A try that died before Razorpay answered: its claim lapsed by itself.
+    const lock = db.doc(`orgs/${org}/paymentRequestLocks/${subscriptionId}_LINK`);
+    await lock.set({ requestId: randomUUID(), createdAt: Timestamp.now(), expiresAt: Timestamp.fromMillis(Date.now() - 1_000) });
+    const plan = await memberPlan(memberId);
+    expect(plan.blockers).toEqual([]);
+    expect(removed(plan)).toMatchObject({ subscriptions: 1, paymentLocks: 1 });
+    await deleteMember(memberId, code);
+    expect(await exists(lock.path)).toBe(false);
+    expect(await exists(`orgs/${org}/subscriptions/${subscriptionId}`)).toBe(false);
   });
 
   it('a member registered while the last one is deleted: no number is ever held twice', async () => {
@@ -282,6 +337,58 @@ describe('deleting an employee added by mistake', () => {
     const refused = await refusal(deleteEmployee(linked.id, linked.get('code') as string));
     expect(refused).toMatchObject({ reason: 'RECORD_IN_USE', message: 'This employee signs in to Stories with roles here. Remove their roles under Staff first.' });
     for (const e of [paid, inRun, manager]) expect(await exists(`orgs/${org}/employees/${e.employeeId}`)).toBe(true);
+  });
+
+  it('removing the files of a deleted record twice at once, then again later, is no error', async () => {
+    // The step after the commit may run beside the maintenance job finishing it: each deletes what the other did.
+    const folder = `hr/${org}/emp_twice/`;
+    const photos = `employee-photos/${org}/emp_twice/`;
+    const named = [`${folder}pan.pdf`, `${folder}letter.pdf`, `${photos}photo.png`];
+    const unnamed = Array.from({ length: 30 }, (_, i) => `${folder}upload-${i}.pdf`);
+    await Promise.all([...named, ...unnamed].map((p) => bucket().file(p).save(Buffer.from('x'), { resumable: false })));
+    const deleted = { number: 'E0009', numberReused: false, files: named, folders: [folder, photos] };
+    await Promise.all([removeRecordFiles(deleted), removeRecordFiles(deleted)]);
+    await removeRecordFiles(deleted);
+    for (const p of [...named, ...unnamed]) expect(await fileExists(p)).toBe(false);
+  });
+
+  it("waits while their branch's attendance is finalized or payroll is prepared from it; a draft run must be prepared again", async () => {
+    const { employeeId, code } = await newEmployee('Priya');
+    const lock = db.doc(`orgs/${org}/attendanceLocks/2026-11_${central}`);
+    await lock.set({ orgId: org, month: '2026-11', branchId: central, status: 'FINALIZING', finalizeId: 'f1', finalizingAt: Timestamp.now() });
+    expect(blockedBy(await employeePlan(employeeId))).toEqual([['RECORD_IN_USE', 'attendance']]);
+    expect(await refusal(deleteEmployee(employeeId, code))).toMatchObject({
+      reason: 'RECORD_IN_USE', message: "Attendance at this employee's branch is being finalized right now. Try again in a few minutes.",
+    });
+    // Stalled past the time the next try takes it over: it no longer holds the delete up.
+    await lock.update({ finalizingAt: Timestamp.fromMillis(Date.now() - 20 * 60_000) });
+    expect((await employeePlan(employeeId)).blockers).toEqual([]);
+    await lock.update({ status: 'FINALIZED' });
+    // Head office staff wait for head office's month.
+    const headOffice = await newEmployee('Head office', null);
+    await db.doc(`orgs/${org}/attendanceLocks/2026-11_HO`).set({ orgId: org, month: '2026-11', branchId: null, status: 'FINALIZING', finalizeId: 'f2', finalizingAt: Timestamp.now() });
+    expect(blockedBy(await employeePlan(headOffice.employeeId))).toEqual([['RECORD_IN_USE', 'attendance']]);
+    expect((await employeePlan(employeeId)).blockers).toEqual([]);
+
+    // Their November summary feeds the branch's November run, being prepared right now.
+    const summary = db.doc(`orgs/${org}/attendanceSummaries/${employeeId}_2026-11`);
+    await summary.set({ orgId: org, employeeId, branchId: central, month: '2026-11', payableDays: 30, stale: false });
+    const run = db.doc(`orgs/${org}/payrollRuns/2026-11_${central}`);
+    await run.set({ orgId: org, month: '2026-11', branchId: central, status: 'PREPARING', prepareId: 'p1', preparingAt: Timestamp.now(), version: 3 });
+    expect(blockedBy(await employeePlan(employeeId))).toEqual([['RECORD_IN_USE', 'payroll']]);
+    expect(await refusal(deleteEmployee(employeeId, code))).toMatchObject({
+      reason: 'RECORD_IN_USE', message: "Payroll is being prepared from this employee's attendance right now. Try again in a few minutes.",
+    });
+
+    // A draft run without them: it no longer matches the attendance, so it goes out of date with its version moved
+    // on (a preparation finishing late would come out out of date too).
+    await run.update({ status: 'DRAFT', stale: false, preparingAt: FieldValue.delete() });
+    const plan = await employeePlan(employeeId);
+    expect(plan.blockers).toEqual([]);
+    expect(removed(plan)).toMatchObject({ attendanceSummaries: 1, payrollRuns: 1 });
+    await deleteEmployee(employeeId, code);
+    expect((await run.get()).data()).toMatchObject({ status: 'DRAFT', stale: true, version: 4 });
+    expect(await exists(summary.path)).toBe(false);
   });
 
   it('is for Super Admins only, at any branch', async () => {

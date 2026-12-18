@@ -43,7 +43,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 
 ## Copy (`copy`)
 
-A physical copy of a title, held by one branch. How worn it is (NEW, GOOD, FAIR, POOR) is a separate field, recorded as a copy event when it changes; DAMAGED is a status. A retired copy is kept with its history and never comes back.
+A physical copy of a title, held by one branch. How worn it is (NEW, GOOD, FAIR, POOR) is a separate field, recorded as a copy event when it changes; DAMAGED is a status. A retired copy is kept with its history and never comes back. The one exception is a copy added by mistake that nothing has happened to with members: a Super Admin may delete it (D36).
 
 - Kept in: `orgs/{orgId}/copies`, field `status`
 - A new copy starts as: `AVAILABLE`
@@ -766,7 +766,7 @@ stateDiagram-v2
 
 ## Employee document (`employeeDocument`)
 
-A document on an employee's file: an ID, a certificate, or a letter Stories issued. One uploaded by a verifier for someone else, or a letter issued, starts verified; one the employee uploads (or HR staff upload about themselves) waits for another person to verify it. Documents are never deleted: one that leaves the file is kept as removed.
+A document on an employee's file: an ID, a certificate, or a letter Stories issued. One uploaded by a verifier for someone else, or a letter issued, starts verified; one the employee uploads (or HR staff upload about themselves) waits for another person to verify it. Documents are never deleted: one that leaves the file is kept as removed. The one exception is an employee added by mistake that a Super Admin deletes (D36): their documents and files go with them.
 
 - Kept in: `orgs/{orgId}/employees/{employeeId}/documents`, field `status`
 - A new employee document starts as: `PENDING` or `VERIFIED`

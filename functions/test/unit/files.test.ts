@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { FILE_AREA_KEYS, FILE_AREAS, fileAreaOf, filePath, holdsFile, ownerOf, showsFile } from '../../src/core/files.js';
 import { saveFile } from '../../src/core/storage.js';
+import { storageFiles } from '../../src/platform/leftovers.js';
 
 // The file register (core/files.ts): every place the app writes a file is in it, with the record that owns the file.
 // These tests read storage.rules and the functions' source, so a new place written without a line in the register
@@ -146,5 +147,40 @@ describe('the file register', () => {
     expect(found.writes.filter((w) => w.area === null || !(FILE_AREA_KEYS as string[]).includes(w.area)).map((w) => `${w.where} ${w.path}`)).toEqual([]);
     expect(new Set(found.writes.map((w) => w.area))).toEqual(new Set(FILE_AREA_KEYS));
     expect(found.raw).toEqual([]);
+  });
+});
+
+describe('the leftover-files tools', () => {
+  /** A stand-in bucket whose files answer after a moment; counts how many are asked about at once. */
+  function slowBucket(fail: (path: string) => { code: number } | null) {
+    const seen = { inFlight: 0, most: 0 };
+    const bucket = {
+      file: (path: string) => ({
+        getMetadata: async () => {
+          seen.most = Math.max(seen.most, ++seen.inFlight);
+          await new Promise((resolve) => setTimeout(resolve, 1));
+          seen.inFlight--;
+          const error = fail(path);
+          if (error) throw Object.assign(new Error(`Storage said ${error.code}`), error);
+          return [{ size: '10', timeCreated: '2026-01-01T00:00:00Z' }];
+        },
+      }),
+    };
+    return { seen, store: storageFiles(bucket as never) };
+  }
+
+  it('asks Storage about a few files at a time, however many are looked at again, and leaves out those gone', async () => {
+    const paths = Array.from({ length: 230 }, (_, i) => `covers/b${i}/${i % 10 === 0 ? 'gone' : 'cover'}.jpg`);
+    const { seen, store } = slowBucket((path) => (path.endsWith('gone.jpg') ? { code: 404 } : null));
+    const found = await store.stat(paths);
+    expect(found).toHaveLength(207);
+    expect(found[0]).toEqual({ path: 'covers/b1/cover.jpg', size: 10, created: '2026-01-01T00:00:00Z' });
+    expect(seen.most).toBeGreaterThan(1);
+    expect(seen.most).toBeLessThanOrEqual(50);
+  });
+
+  it('stops on any other answer from Storage', async () => {
+    const { store } = slowBucket((path) => (path === 'covers/b3/cover.jpg' ? { code: 429 } : null));
+    await expect(store.stat(['covers/b1/cover.jpg', 'covers/b3/cover.jpg'])).rejects.toThrow('Storage said 429');
   });
 });

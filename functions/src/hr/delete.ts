@@ -1,4 +1,4 @@
-import type { Transaction } from 'firebase-admin/firestore';
+import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
@@ -8,14 +8,17 @@ import { employeeNumbering, planCounterRollback } from '../core/numbering.js';
 import type { Actor } from '../core/rbac.js';
 import { deleteConfirm, type DeletePlan, type RecordDeleted, RecordDelete, removeRecordFiles } from '../core/recordDelete.js';
 import { id } from '../core/schemas.js';
+import { FINALIZING_TIMEOUT_MS, ms } from './attendance.js';
 import { employeeCodeRef, employeesCol, loadEmployee, requireFor } from './model.js';
+import { LOCKED, PREPARING_TIMEOUT_MS, runRef } from './payroll.js';
 
 // Delete an employee added by mistake (Super Admins; core/recordDelete.ts, docs/HRMS.md). Only someone not paid and
-// not working here through Stories: no payslip (published or in a run being prepared), nobody reporting to them, and
-// no Stories sign-in with roles here (remove the roles first). With them go their history, private details,
+// not working here through Stories: no payslip (published or in a run being prepared), nobody reporting to them, no
+// Stories sign-in with roles here (remove the roles first), and not while their branch's attendance is being finalized
+// or a payroll run that uses their attendance is being prepared. With them go their history, private details,
 // documents and letters, their employee ID's index entry, salary and payroll inputs, attendance and its corrections
-// and month summaries, and leave requests, balances and ledger; their stored files (photo, documents, letters) go
-// after the commit.
+// and month summaries, and leave requests, balances and ledger; a draft payroll run worked out from that attendance
+// must be prepared again. Their stored files (photo, documents, letters) go after the commit.
 
 /** Most of one kind of linked record a delete reads; reaching it refuses the delete as too large. */
 const MAX_LINKED = 400;
@@ -33,7 +36,7 @@ async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, 
   const uid = (snap.get('uid') as string | null) ?? null;
   const byEmployee = (name: string, limit: number) => tx.get(db.collection(`orgs/${orgId}/${name}`).where('employeeId', '==', employeeId).limit(limit));
   const sub = (name: string) => tx.get(db.collection(`${snap.ref.path}/${name}`).limit(MAX_LINKED));
-  const [place, payslips, reports, membership, history, privates, documents, codeEntry, ...linked] = await Promise.all([
+  const [place, payslips, reports, membership, history, privates, documents, codeEntry, finalizing, ...linked] = await Promise.all([
     branchId ? tx.get(db.doc(`orgs/${orgId}/branches/${branchId}`)) : tx.get(db.doc(`orgs/${orgId}`)),
     byEmployee('payslips', MAX_LINKED),
     tx.get(employeesCol(orgId).where('managerId', '==', employeeId).limit(1)),
@@ -42,8 +45,16 @@ async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, 
     sub('private'),
     sub('documents'),
     tx.get(employeeCodeRef(orgId, code)),
+    // A month of their branch being finalized (attendance.ts `finalize`) has read the branch's employees and writes
+    // each one's days and summary in batches, outside any transaction: it would write theirs again after the delete.
+    tx.get(db.collection(`orgs/${orgId}/attendanceLocks`).where('branchId', '==', branchId).where('status', '==', 'FINALIZING').limit(MAX_LINKED)),
     ...LINKED.map((name) => byEmployee(name, MAX_LINKED)),
   ]);
+  // The payroll runs worked out from their attendance: one per month summary (payroll.ts `prepare` reads a branch's
+  // summaries of the month and then writes a payslip for each, outside any transaction).
+  const summaries = linked[LINKED.indexOf('attendanceSummaries')];
+  const runRefs = new Map(summaries.docs.map((s) => runRef(orgId, s.get('month') as string, (s.get('branchId') as string | null) ?? null)).map((r) => [r.path, r]));
+  const runs = runRefs.size ? await tx.getAll(...runRefs.values()) : [];
   const d = new RecordDelete(code, (snap.get('fullName') as string | undefined) ?? code, branchId);
 
   // Pay published is money paid; a payslip not yet published is a payroll run being prepared with them in it.
@@ -56,6 +67,18 @@ async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, 
   if (membership?.get('status') === 'ACTIVE') {
     d.block('RECORD_IN_USE', 'signIn', 1, 'This employee signs in to Stories with roles here. Remove their roles under Staff first.');
   }
+  // Finalizing and preparing that stalled this long are taken over by the next try (attendance.ts, payroll.ts): they
+  // no longer hold the delete up.
+  const now = Date.now();
+  const busySince = (at: unknown, timeout: number) => now - (ms(at) ?? 0) < timeout;
+  const closing = finalizing.docs.filter((l) => busySince(l.get('finalizingAt'), FINALIZING_TIMEOUT_MS));
+  if (closing.length) {
+    d.block('RECORD_IN_USE', 'attendance', closing.length, "Attendance at this employee's branch is being finalized right now. Try again in a few minutes.");
+  }
+  const preparing = runs.filter((r) => r.get('status') === 'PREPARING' && busySince(r.get('preparingAt'), PREPARING_TIMEOUT_MS));
+  if (preparing.length) {
+    d.block('RECORD_IN_USE', 'payroll', preparing.length, "Payroll is being prepared from this employee's attendance right now. Try again in a few minutes.");
+  }
 
   d.remove('employee', [snap.ref]);
   d.removeFound('history', history, MAX_LINKED).removeFound('privateDetails', privates, MAX_LINKED).removeFound('documents', documents, MAX_LINKED);
@@ -67,7 +90,12 @@ async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, 
   if (membership?.exists && membership.get('status') !== 'ACTIVE' && membership.get('employeeId') === code) {
     d.update('signInLink', membership.ref, { employeeId: null });
   }
-  if (payslips.size >= MAX_LINKED) d.tooMany();
+  if (payslips.size >= MAX_LINKED || finalizing.size >= MAX_LINKED) d.tooMany();
+  // A run not yet submitted that was worked out from their attendance no longer matches it: it is marked out of date
+  // with its version moved on, so one still being prepared (stalled, then finishing late) comes out out of date too.
+  for (const run of runs) {
+    if (run.exists && !LOCKED.includes(run.get('status') as string)) d.update('payrollRuns', run.ref, { stale: true, version: FieldValue.increment(1) });
+  }
 
   // Their files: the photo and every document's file, then their folders for anything an upload left unrecorded.
   d.file(snap.get('photoPath'));

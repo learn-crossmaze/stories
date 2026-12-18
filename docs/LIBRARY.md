@@ -226,7 +226,9 @@ Physical copies live under the owning organization: `orgs/{o}/copies/{copyId}` w
     a lost or never-printed label of anything not yet shelved. Copies received straight onto a shelf, or held for
     a member, are not in this list; their labels print from the book page.
 - **Condition:** NEW, GOOD, FAIR, POOR (changes are recorded as events). DAMAGED/LOST/RETIRED are *statuses*.
-- **State machine** — see [CIRCULATION.md](CIRCULATION.md). Retired copies are never deleted and never return.
+- **State machine** — see [CIRCULATION.md](CIRCULATION.md). Retired copies never return, and are kept with their
+  history. The one exception is a copy added by mistake that nothing has happened to with members (D36): a Super
+  Admin may delete it, retired or not (below).
 - **Delete a copy added by mistake** (Super Admins only; `copies-deletePlan`, `copies-delete`, `inventory/delete.ts`;
   docs/ARCHITECTURE.md §5): *Delete* on the copy's page, for a copy received twice or under the wrong title. Only a
   copy nothing has happened to with members may go. It must never have been lent, held for a member or sent to
@@ -303,12 +305,12 @@ changing a closed membership, is refused.
   docs/ARCHITECTURE.md §5): *Delete* on the member's page, for a duplicate or a member registered at the wrong branch.
   Only a member nothing has happened to yet may go. It is refused with `MONEY_MOVED` once a payment was received, a
   payment link was paid or a deposit was taken or adjusted. It is refused with `RECORD_IN_USE` once a plan started,
-  a payment link is still open (or cancelled but not yet closed at Razorpay, so it could still be paid), a book was
-  lent, reserved, delivered or exchanged, the member is someone's guardian, or a message to them is being sent. Such
-  members are closed instead. The dialog lists what goes with them: their
-  Aadhaar number and its index entry, their mobile number's index entry (so the number can be registered again),
-  plans never paid for with their locks and cancelled payment links, an empty deposit account, and the messages
-  queued for them. It also says whether the member code will be issued again (only when no later member code
+  a payment link is still open (or cancelled but not yet closed at Razorpay, so it could still be paid) or being made
+  right now (its claim in `paymentRequestLocks` has not lapsed), a book was lent, reserved, delivered or exchanged,
+  the member is someone's guardian, or a message to them is being sent. Such members are closed instead. The dialog
+  lists what goes with them: their Aadhaar number and its index entry, their mobile number's index entry (so the
+  number can be registered again), plans never paid for with their lapsed payment-link claims and cancelled payment
+  links, an empty deposit account, and the messages queued for them. It also says whether the member code will be issued again (only when no later member code
   was issued after it). The member code is typed to confirm, with a reason; audited as `member.delete`.
 - **Member profile** (console): *Overview* (current subscription, books held, deposit, reservations), *History*
   (every subscription, payments in and out, returned books) and *Audit trail* (who did what and when, for staff with

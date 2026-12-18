@@ -13,10 +13,10 @@ import { loadMember } from './members.js';
 
 // Delete a member added by mistake (Super Admins; core/recordDelete.ts, docs/LIBRARY.md). Only a member nothing has
 // happened to yet: no payment, deposit or plan that started, no loan, reservation, delivery or exchange, and no child
-// member whose guardian they are. With them go their private Aadhaar number and its index entry, their phone number's
-// index entry (so the number can be registered again), plans never paid for and their cancelled payment links (once
-// Razorpay has closed them), an empty deposit account, and the messages queued for them. Members keep no stored files, so nothing is left to do
-// after the commit.
+// member whose guardian they are; and not while a payment link is being made for them. With them go their private
+// Aadhaar number and its index entry, their phone number's index entry (so the number can be registered again), plans
+// never paid for and their cancelled payment links (once Razorpay has closed them), an empty deposit account, and the
+// messages queued for them. Members keep no stored files, so nothing is left to do after the commit.
 
 /** Most of one kind of linked record a delete reads; reaching it refuses the delete as too large. */
 const MAX_LINKED = 100;
@@ -103,6 +103,15 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
   if (!wards.empty) d.block('RECORD_IN_USE', 'wards', wards.size, 'This member is the guardian of another member. Delete or change that member first.');
   const sending = [...whatsapp.docs, ...email.docs].filter((m) => m.get('status') === 'SENDING');
   if (sending.length) d.block('RECORD_IN_USE', 'messages', sending.length, 'A message to this member is being sent right now. Try again in a minute.');
+  // The claims held while Razorpay is asked for a payment link (billing/online.ts `requestOnlinePayment`), named by
+  // the subscription. One that hasn't lapsed means a link is being made right now: deleting the member then would
+  // leave that link, perhaps already sent to them, with no member or plan to pay for. Lapsed ones go with the member.
+  const unpaid = subscriptions.docs.filter((s) => !STARTED.has(s.get('status') as string));
+  const lockRefs: DocumentReference[] = unpaid.flatMap((s) => ['LINK', 'QR'].map((k) => db.doc(`orgs/${orgId}/paymentRequestLocks/${s.id}_${k}`)));
+  const locks = lockRefs.length ? (await tx.getAll(...lockRefs)).filter((l) => l.exists) : [];
+  const live = (l: FirebaseFirestore.DocumentSnapshot) => ((l.get('expiresAt') as FirebaseFirestore.Timestamp | undefined)?.toMillis() ?? Infinity) > now;
+  const making = locks.filter(live);
+  if (making.length) d.block('RECORD_IN_USE', 'paymentLinks', making.length, 'A payment link for this member is being made right now. Try again in a minute.');
 
   // What goes with them.
   d.remove('member', [snap.ref]);
@@ -113,13 +122,9 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
     d.remove('aadhaarIndex', entries.filter((e) => e.exists && e.get('memberId') === memberId).map((e) => e.ref));
   }
   if (phoneEntry?.exists && phoneEntry.get('memberId') === memberId) d.remove('phoneIndex', [phoneEntry.ref]);
-  const unpaid = subscriptions.docs.filter((s) => !STARTED.has(s.get('status') as string));
   if (subscriptions.size >= MAX_LINKED || requests.size >= MAX_LINKED) d.tooMany();
   d.remove('subscriptions', unpaid.map((s) => s.ref));
-  // The locks held while a payment link was being made (billing/requests.ts), named by the subscription.
-  const locks: DocumentReference[] = unpaid.flatMap((s) => ['LINK', 'QR'].map((k) => db.doc(`orgs/${orgId}/paymentRequestLocks/${s.id}_${k}`)));
-  const heldLocks = locks.length ? (await tx.getAll(...locks)).filter((l) => l.exists) : [];
-  d.remove('paymentLocks', heldLocks.map((l) => l.ref));
+  d.remove('paymentLocks', locks.filter((l) => !live(l)).map((l) => l.ref));
   d.remove('paymentLinks', requests.docs.filter((r) => r.get('status') === 'CANCELLED').map((r) => r.ref));
   if (deposit.exists && !held) d.remove('deposit', [deposit.ref]);
   d.removeFound('messages', whatsapp, MAX_LINKED).removeFound('messages', email, MAX_LINKED);

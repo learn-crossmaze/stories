@@ -40,7 +40,10 @@
    calendar keys (`dateKey: "2026-09-27"`) computed in the branch time zone.
 8. **Money:** `{ amountMinor: int, currency: "INR" }`.
 9. **Soft delete** (`status: ARCHIVED`, `archivedAt`, `archivedBy`) for catalogue, branches, employees, plans,
-   templates, SOPs. Physical copies are never deleted — they end in `RETIRED`/`LOST`.
+   templates, SOPs. Physical copies are never deleted — they end in `RETIRED`/`LOST`. The one exception is a member,
+   an employee or a copy added by mistake that nothing has happened to yet: a Super Admin may delete it, with what
+   goes with it (D36; docs/ARCHITECTURE.md §5, Deleting a record added by mistake). Employees otherwise end
+   `OFFBOARDED`, members `CLOSED`.
 10. **Every denormalized field is documented** in §6 with its source of truth and repair path.
 
 ## 2. Conceptual ERD
@@ -195,8 +198,10 @@ each file there (docs/ARCHITECTURE.md §5, Stored files). Files are saved only t
 Payslips and letter previews are made when they are opened and never stored. A file no record owns any more (its
 record deleted, the file replaced, an upload whose change failed) is a leftover file: Master control → Leftover files
 and `npm --prefix functions run files:leftovers` find and delete them, audited in the platform log
-(`platformAuditLogs`, action `files.leftovers.delete`). Deleting an employee added by mistake deletes their photo,
-documents and letters, and anything else under their two folders, after the commit.
+(`platformAuditLogs`, action `files.leftovers.delete`) before any file goes. The script's entry names who ran it (the
+Google account of their sign-in, or `--by`; it refuses to delete without one), and files it could not delete get a
+second entry, `files.leftovers.deleteFailed`. Deleting an employee added by mistake deletes their photo, documents
+and letters, and anything else under their two folders, after the commit.
 
 ## 4. Index plan (initial — only for known queries)
 

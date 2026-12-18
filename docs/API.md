@@ -292,9 +292,9 @@ returns `number` (the code to type), `name`, `branchId`, `removes` (`{ key, coun
 `subscriptions`, `history`, `events`), `files` (stored files that go after the commit), `numberReused` (the number
 counter goes back, because it was the last number issued) and `blockers` (`{ reason, key, count, message }`). The
 delete checks everything again in its own transaction. It is refused with `failed-precondition` and `MONEY_MOVED`
-(payments, a deposit, published pay), `RECORD_IN_USE` (plans, open payment links or cancelled ones Razorpay has not
-closed, loans, reservations, deliveries, exchanges, wards, messages being sent, transfers, history with members,
-payslips, reports, a sign-in with roles) or `TOO_MANY_LINKED`. It is refused with `INVALID_INPUT` at `confirm` when the number typed is not the record's (spaces
+(payments, a deposit, published pay), `RECORD_IN_USE` (plans, open payment links, cancelled ones Razorpay has not
+closed or one being made right now, loans, reservations, deliveries, exchanges, wards, messages being sent, transfers, history with members,
+payslips, attendance being finalized or payroll being prepared, reports, a sign-in with roles) or `TOO_MANY_LINKED`. It is refused with `INVALID_INPUT` at `confirm` when the number typed is not the record's (spaces
 and letter case aside). It returns `number`, `numberReused`, `files` and `folders`. Only Super Admins
 (`records.delete`, checked for the organization first, so nobody else learns whether a record exists, then at the
 record's branch). Audited as `member.delete`, `employee.delete` or `copy.delete`, the details read with

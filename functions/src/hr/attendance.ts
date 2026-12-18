@@ -38,7 +38,7 @@ export const lockRef = (orgId: string, m: string, branchId: string | null) => db
 const CLOSED = ['FINALIZING', 'FINALIZED'];
 export const isClosed = (lock: DocumentSnapshot) => lock.exists && CLOSED.includes(lock.get('status'));
 /** A finalization that has not finished in this long is taken to have failed; finalizing again takes over. */
-const FINALIZING_TIMEOUT_MS = 15 * 60_000;
+export const FINALIZING_TIMEOUT_MS = 15 * 60_000;
 
 export interface DayContext {
   rules: ShiftRules;

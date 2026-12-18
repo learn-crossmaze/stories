@@ -522,10 +522,13 @@ so it undoes nothing the handler already did (see Fail closed below).
   `filePath(…)`, or an area is never written. **Leftover files** are files in those places that no record owns any
   more. Their record was deleted, the file was replaced, or an upload's change never committed. Master control →
   Leftover files (Super Admins; `platform-leftoverFiles`, `platform-deleteLeftoverFiles`) and the script
-  `npm --prefix functions run files:leftovers -- --project <id> [--delete]` list them first, which changes nothing,
+  `npm --prefix functions run files:leftovers -- --project <id> [--delete [--by <email>]]` list them first, which changes nothing,
   and offer the list as a CSV. They delete only once the person confirms. The delete looks at each file again in its
   transaction and deletes only those still owned by nothing, after the commit (D24), with one entry in the
-  platform's audit log (`files.leftovers.delete`). Files less than two days old are left alone (an upload may still
+  platform's audit log (`files.leftovers.delete`). The script, which has no transaction, writes that entry before it
+  deletes anything, naming who ran it (the Google account of their sign-in, asked of Google, or the email given with
+  `--by`; with neither it refuses), and a second entry (`files.leftovers.deleteFailed`) for files it could not
+  delete. Files less than two days old are left alone (an upload may still
   be on its way), and nothing outside the register's folders is ever looked at.
 - **Deleting a record added by mistake** (`core/recordDelete.ts`; Super Admins, permission `records.delete`; D36): a
   member, an employee or a copy that should never have been made (a duplicate, a typo in the wrong branch). The
@@ -534,7 +537,9 @@ so it undoes nothing the handler already did (see Fail closed below).
   entries that would go, and whether the number would be given back. The delete reads it all again in its own
   transaction. It is refused with `MONEY_MOVED` when money moved (payments received, a deposit taken, pay published)
   and with `RECORD_IN_USE` when other records refer to it (plans, loans, reservations, deliveries, exchanges,
-  transfers, payslips, reports, a sign-in with roles). `TOO_MANY_LINKED` means there is more linked data than one
+  transfers, payslips, reports, a sign-in with roles) or work that reads it outside a transaction is under way and
+  would write about it again (a payment link being made for the member; the employee's branch attendance being
+  finalized or a payroll run being prepared from it). `TOO_MANY_LINKED` means there is more linked data than one
   transaction may remove. Those records are closed, offboarded or written off instead, as before. The delete asks for
   the record's number typed out (spaces and letter case aside) and a reason, and removes everything in
   one transaction with its audit entry. The number counter goes back by one only when the number was the last one
