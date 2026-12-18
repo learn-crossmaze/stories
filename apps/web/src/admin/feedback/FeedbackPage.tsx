@@ -72,10 +72,13 @@ export function FormEditor({ orgId, start, branches, onClose, onSaved }: { orgId
       out.splice(i + by, 0, q);
       return out;
     });
+  // A last day already gone may stay as it was (the server's rule too): a finished form's title or branches can still
+  // be corrected without moving its last day. Only a newly chosen one must not be in the past.
+  const storedLastDay = editing ? (f0?.closesOn ?? '') : '';
   const errors = {
     title: f.title.trim().length >= 3 ? undefined : t.required,
     branchIds: f.branchIds.length ? undefined : fb.needBranch,
-    closesOn: f.closesOn && f.closesOn < todayIST() ? fb.lastDayPassed : undefined,
+    closesOn: f.closesOn && f.closesOn !== storedLastDay && f.closesOn < todayIST() ? fb.lastDayPassed : undefined,
   };
   const questionError = (q: DraftQuestion) =>
     q.label.trim().length < 2 ? { at: 'label', text: t.required } : q.kind === 'CHOICE' && (linesOf(q.options).length < 2 || linesOf(q.options).length > MAX_OPTIONS) ? { at: 'options', text: fb.optionsHint } : null;

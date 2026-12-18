@@ -29,7 +29,7 @@ export const RELEASES: Release[] = [
     for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
     lines: [
       'Members → Feedback: make a short form of ratings from 1 to 5, choices and written answers, and publish it for the branches you choose. Members answer it in the member area; a form open to everyone can also be answered from its link or QR code, without signing in.',
-      'Each form’s results show how many answered, each rating’s average and spread, how many picked each option and the latest written answers, for all your branches or one. Export saves every answer as a spreadsheet. Answers never carry anyone’s name.',
+      'Each form’s results show how many answered, each rating’s average and spread, how many picked each option and the latest written answers, for all your branches or one. Export saves every answer as a spreadsheet. Answers never carry anyone’s name, and nothing shows who answered or at what time: each answer shows only its day.',
       'Members → QR posters prints an A4 poster or an A5 flyer with a QR code: “Scan to join” (sign-up with the branch already chosen), “Scan to give feedback”, or “Call or WhatsApp us”, in your organization’s logo and colour.',
       'This is the new Feedback and QR posters module, which is Off until a Super Admin switches it on in Master control → Modules.',
     ],
@@ -38,7 +38,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-18',
     title: 'Tell your branch what you think',
     for: ['MEMBERS'],
-    lines: ['When your branch asks for feedback, the home page shows its questions. Answer each form once; your answers are kept without your name.'],
+    lines: ['When your branch asks for feedback, the home page shows its questions. Answer each form once; your answers are kept without your name, and staff can’t see when you answered.'],
   },
   {
     date: '2026-12-18',

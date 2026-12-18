@@ -108,7 +108,7 @@ async function answer(req: Request, res: Res) {
       if (!form || form.audience !== 'ANYONE' || form.status === 'DRAFT' || !form.branchIds.includes(body.b)) throw new Refusal(404, UNAVAILABLE);
       if (!isOpen(form)) throw new Refusal(409, 'This form is closed and takes no more answers. Thank you all the same!');
       const { answers, hasText } = checkAnswers(form.questions, body.answers);
-      saveAnswer(tx, { orgId: body.o, form, branchId: body.b, answers, hasText, member: null });
+      saveAnswer(tx, { orgId: body.o, form, branchId: body.b, answers, hasText, memberId: null });
     });
   } catch (e) {
     if (e instanceof Refusal) return res.status(e.status).json({ ok: false, error: e.message });

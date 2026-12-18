@@ -176,7 +176,7 @@ opens that kind of record in the rules:
 | `payment.*` (payments, online requests, refunds), `delivery.fee` | `payments.view` |
 | `deposit.*` | `deposits.view` |
 | `copies.*`, `copy.*`, `location.*`, `transfer.*` | `books.view` |
-| `feedback.*` (forms; a member's `feedback.answer` has no details) | `feedback.manage` |
+| `feedback.*` (forms; answers are not audited, docs/FEEDBACK.md §3) | `feedback.manage` |
 | `review.*` (weekly reviews and their action points) | `reviews.manage` |
 | settings: `branch.*` (incl. gateway, delivery, WhatsApp, numbering), `whatsapp.*`, `plan.*`, `department.*`, `designation.*`, `documentType.*`, `leaveType.*`, `letterTemplate.*`, `shift.*`, `holiday.*`, `hr.*`, `payroll.settings`, `config.*`, `org.*`, `roles.*`, `site.*` | none: `audit.view` alone |
 

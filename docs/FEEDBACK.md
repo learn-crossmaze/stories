@@ -67,13 +67,17 @@ Each change raises the form's **version**; a change made from a screen that show
 (either audience): each opens in a dialog with its questions (ratings as 1 to 5, choices as buttons, written answers
 as a text box); a form already answered shows *Answered, thank you*. Nothing shows where there is nothing to answer.
 
-**Answers name nobody.** An answer (`feedbackResponses`) keeps the form, the branch, whether it came from a member or
-a visitor, the answers and the day. A member answers each form **once** (`ALREADY_ANSWERED`): that they answered is
-kept apart, in `feedbackAnswered/{formId}__{memberId}` (one per member and form, created in the same transaction as
-the answer), so the answer itself carries no member. A member's answer is audited as `feedback.answer` against the
-form, with the member, as every member action is; the audit line says *that* they answered, never *what*. For the same
-reason **results and the export give an answer's day, never its time**: a time could be matched against the audit
-line. The account holder answers for each membership they look after, at its home branch.
+**Answers name nobody, and nothing in the console says who answered or when.** An answer (`feedbackResponses`) keeps
+the form, the branch, whether it came from a member or a visitor, the answers and the day. A member answers each form
+**once** (`ALREADY_ANSWERED`): that they answered is kept apart, in `feedbackAnswered/{formId}__{memberId}` (one per
+member and form, created in the same transaction as the answer, with no time of its own), which only the server reads
+(for the once-each rule and the member's *Answered* mark), so the answer itself carries no member. **Answers are not
+audited**, a member's no more than a visitor's (D34): an audit line names the member at the moment they answered, and
+anyone who reads the log (the Branch Owner and the Senior Librarian hold `audit.view` as well as `feedback.manage`)
+could then pick out their answer in the results, by its day, its place among the latest or the counts that moved then.
+**Results and the export give an answer's day, never its time.** What no software can hide: someone who watches the
+results while a member answers in front of them can still tell which answer is theirs. The account holder answers for
+each membership they look after, at its home branch.
 
 **Counted as they come in.** Each answer adds to its branch's counts on the form (`tally.{branchId}`, increments
 merged in the answer's own transaction, so answers at once never lose a count). The results therefore need one read
@@ -148,7 +152,7 @@ and the member area's (`VITE_MEMBER_URL`).
 | `feedback-results` | query | `feedback.manage` at a branch of the form | `orgId, formId, branchId?` |
 | `feedback-responses` | query | `feedback.manage` at the branch | `orgId, formId, branchId, cursor` (pages of 500, for the export) |
 | `me-feedback` | query, limit 120 an hour | the member's own account (or the account holder's), at their home branch | `orgId, branchId, memberId` |
-| `me-feedbackAnswer` | command, limit 20 an hour, audited `feedback.answer` (no details) | as above; once per form | `orgId, branchId, memberId, formId, answers` |
+| `me-feedbackAnswer` | command, limit 20 an hour, not audited (§3) | as above; once per form | `orgId, branchId, memberId, formId, answers` |
 | `GET` / `POST /api/feedback` | the website's page, no sign-in (§4) | | |
 
 Every `feedback-*` and `me-feedback*` action is in the `feedback` module: where it is off at the branch it is refused
@@ -164,7 +168,7 @@ Refusals in plain words: `QUESTIONS_LOCKED`, `FORM_CLOSED`, `ALREADY_ANSWERED`, 
 |---|---|
 | `feedbackForms/{formId}` | orgId, title, intro, questions[{key q1…, kind, label, required, options}], branchIds, audience (`MEMBERS`, `ANYONE`), closesOn, status (`DRAFT`, `PUBLISHED`, `CLOSED`), version, tally.{branchId} (responses, ratings.{q}{n, sum, c1…c5}, choices.{q}{o0…}, texts.{q}), publishedAt, closedAt, created/updated at and by |
 | `feedbackResponses/{id}` | orgId, formId, branchId, source (`MEMBER`, `VISITOR`), answers.{q}, hasText, day, createdAt — nobody named |
-| `feedbackAnswered/{formId}__{memberId}` | orgId, formId, memberId, branchId, day, createdAt — that a member answered, kept apart from what |
+| `feedbackAnswered/{formId}__{memberId}` | orgId, formId, memberId, branchId — that a member answered, kept apart from what, with no time |
 
 All three are read and written only by the functions (the rules deny clients, a rules test checks it). Composite
 indexes (`firebase/firestore.indexes.json`): `feedbackForms` (`branchIds` contains, `status`) for a branch's open

@@ -236,8 +236,8 @@ export const results = query('feedback-results', z.strictObject({ orgId: id, for
     .map((d) => ({ branchId: d.get('branchId') as string, source: d.get('source') as string, day: d.get('day') as string, at: millis(d.get('createdAt')) ?? 0, answers: (d.get('answers') ?? {}) as Record<string, number | string> }))
     .sort((a, b) => b.at - a.at)
     .slice(0, COMMENTS_MAX)
-    // Only the day goes out: a member's answer is audited ("answered the form") at the moment it was given, so its time
-    // would let the audit log name who wrote it.
+    // Only the day goes out, never the time: the less an answer says about when it was given, the less it gives away to
+    // someone who saw who was at the branch then. (Answers are not audited for the same reason: model.ts saveAnswer.)
     .map((c) => ({
       branchId: c.branchId,
       source: c.source,

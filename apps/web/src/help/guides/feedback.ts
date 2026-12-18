@@ -35,7 +35,7 @@ export const guide: Guide = {
         'Press Results on the list (or the form\'s title).',
         'Each rating shows its average out of 5 and how many gave each; each choice how many picked each option; and the latest written answers below.',
         'Choose a branch under "Show answers from" to see one branch only.',
-        'Export saves every answer as a spreadsheet. Answers never carry anyone\'s name.',
+        'Export saves every answer as a spreadsheet. Answers never carry anyone\'s name, and nothing shows who answered or at what time: each answer shows only its day.',
       ],
     },
     {

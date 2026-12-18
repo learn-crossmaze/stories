@@ -124,7 +124,9 @@ describe('a weekly review', () => {
       payments: { payments: 1, amountMinor: 50_000 },
       attendance: { presentDays: 1.5, lateDays: 1, leaveDays: 1, absentDays: 0 },
     });
-    expect(full.figures!.previous).toMatchObject({ lending: { issued: 1 } });
+    // Reservations waiting and memberships ending next week are counted as they stand: the week before has none of
+    // them, rather than a copy of today's.
+    expect(full.figures!.previous).toMatchObject({ lending: { issued: 1 }, reservations: null, endingNextWeek: null });
     expect(full.suggested.map((s) => s.key)).toContain('reservationsWaiting');
     const bare = await get(minutesOnly, LAST);
     expect(Object.values(bare.sees).every((v) => !v)).toBe(true);
@@ -145,8 +147,13 @@ describe('a weekly review', () => {
     expect(both.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
     expect(((both.find((o) => o.status === 'rejected') as PromiseRejectedResult).reason as { details: { reason: string } }).details.reason).toBe('CHANGED_MEANWHILE');
     expect(await refusal(saveMinutes(seniorC, 2, 'Stale'))).toEqual({ reason: 'CHANGED_MEANWHILE', message: 'Someone else changed this since you opened it. Reload it to see their changes, then make yours again.' });
-    const [entry] = await expectDetailsApart(org, 'review.save', 'reviews.manage');
-    expect(entry).toMatchObject({ branchId: cen, before: { minutes: '' }, after: { minutes: 'Talked about the shelf audit.' } });
+    // Two saves were kept: the first, and the one of the two at once that won. Entries have random ids, so each is
+    // found by what it recorded, not by its place in the list.
+    const saves = await expectDetailsApart(org, 'review.save', 'reviews.manage');
+    expect(saves).toHaveLength(2);
+    expect(saves.find((e) => e.before?.minutes === '')).toMatchObject({ branchId: cen, after: { minutes: 'Talked about the shelf audit.' } });
+    const won = saves.find((e) => e.before?.minutes === 'Talked about the shelf audit.');
+    expect(['Mine', 'Theirs']).toContain(won?.after?.minutes);
 
     await call(reviews.close, seniorC, { orgId: org, branchId: cen, week: W });
     expect(await refusal(saveMinutes(seniorC, 4, 'After closing'))).toEqual({ reason: 'NOT_OPEN', message: 'This review is closed. Open it again to change it.' });
@@ -242,5 +249,11 @@ describe('action points', () => {
     const list = await call<Listed>(reviews.list, seniorC, { orgId: org, branchId: cen }, null);
     expect(list).toMatchObject({ thisWeek: W, reviews: [{ week: W, status: 'OPEN' }, { week: LAST, status: 'OPEN' }], openActions: 1, overdueActions: 1 });
     expect(await failure(call(reviews.list, librarian, { orgId: org, branchId: cen }, null))).toBe('FORBIDDEN');
+    // Years of reviews: every week stays on the list, so older minutes can still be opened.
+    const older = Array.from({ length: 60 }, (_, i) => addDays(LAST, -7 * (i + 1)));
+    await Promise.all(older.map((week) => put(`branchReviews/${cen}__${week}`, { orgId: org, branchId: cen, branchName: 'Central', week, status: 'CLOSED', version: 2 })));
+    const all = await call<Listed>(reviews.list, seniorC, { orgId: org, branchId: cen }, null);
+    expect(all.reviews).toHaveLength(62);
+    expect(all.reviews.at(-1)).toMatchObject({ week: older.at(-1), status: 'CLOSED' });
   });
 });

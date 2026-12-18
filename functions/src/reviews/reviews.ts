@@ -61,8 +61,8 @@ async function takeFigures({ actor, input }: CallContext<{ orgId: string; branch
   requireHeld(input.week, now);
   const parts = await partsOn(input.orgId, input.branchId);
   const [week, previous] = await Promise.all([
-    weekFigures(input.orgId, input.branchId, input.week, now, parts),
-    weekFigures(input.orgId, input.branchId, addDays(input.week, -7), now, parts),
+    weekFigures(input.orgId, input.branchId, input.week, now, parts, true),
+    weekFigures(input.orgId, input.branchId, addDays(input.week, -7), now, parts, false),
   ]);
   return { figures: { week, previous }, complete: input.week < thisWeek(now) };
 }
@@ -77,11 +77,15 @@ async function figuresFor(actor: Actor, orgId: string, branchId: string, r: Revi
   return { sees, figures: { week, previous }, suggested: suggestions(week, previous, r.complete).filter((s) => sees[SUGGESTION_PART[s.key]]) };
 }
 
-/** The branch's reviews, newest week first, and its action points still to do. */
+/**
+ * Every week the branch has a review for, newest first (the page offers each), and its action points still to do.
+ * Only the week, status and closing time are read: there is at most one review a week since FIRST_WEEK (model.ts), 52 a
+ * year, so the list stays small without a cap that would hide older minutes.
+ */
 export const list = query('reviews-list', z.strictObject({ orgId: id, branchId: id }), async ({ actor, input }) => {
   await actor.require('reviews.manage', input.orgId, input.branchId);
   const [reviews, open] = await Promise.all([
-    reviewsCol(input.orgId).where('branchId', '==', input.branchId).orderBy('week', 'desc').limit(26).get(),
+    reviewsCol(input.orgId).where('branchId', '==', input.branchId).orderBy('week', 'desc').select('week', 'status', 'closedAt').get(),
     db.collection(`orgs/${input.orgId}/reviewActions`).where('branchId', '==', input.branchId).where('status', '==', 'OPEN').select('dueOn').get(),
   ]);
   const today = dateKeyIST(new Date());

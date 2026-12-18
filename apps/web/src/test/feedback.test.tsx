@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -246,6 +246,31 @@ describe('the editor', () => {
     expect(body.title).toBe('How was your visit today?');
     expect(body.questions.map((q: { label: string }) => q.label)).toEqual(['How was the service?', 'How did you hear of us?', 'Anything else?']);
     expect(body.questions[0]).not.toHaveProperty('key');
+  });
+
+  it('lets a form whose last day has passed be corrected without moving that day, but not given another day gone', async () => {
+    world.forms = [summary({ status: 'CLOSED', closesOn: '2025-01-31' })];
+    world.results = results({ status: 'CLOSED', open: false, closesOn: '2025-01-31' });
+    render(
+      <MemoryRouter>
+        <FeedbackPage />
+      </MemoryRouter>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: fb.edit }));
+    const dialog = await screen.findByRole('dialog');
+    const lastDay = within(dialog).getByLabelText(fb.closesOn, { exact: false });
+    expect((lastDay as HTMLInputElement).value).toBe('2025-01-31');
+    fireEvent.change(lastDay, { target: { value: '2025-02-01' } });
+    await userEvent.click(within(dialog).getByRole('button', { name: fb.save }));
+    expect(calls.save).not.toHaveBeenCalled();
+    expect(within(dialog).getByText(fb.lastDayPassed)).toBeTruthy();
+    // Back to the day it had, the title can be corrected (the server allows an unchanged last day, too).
+    fireEvent.change(lastDay, { target: { value: '2025-01-31' } });
+    await userEvent.clear(within(dialog).getByLabelText(fb.title, { exact: false }));
+    await userEvent.type(within(dialog).getByLabelText(fb.title, { exact: false }), 'How was your visit last year?');
+    await userEvent.click(within(dialog).getByRole('button', { name: fb.save }));
+    await waitFor(() => expect(calls.save).toHaveBeenCalledTimes(1));
+    expect(calls.save.mock.calls[0][1]).toMatchObject({ title: 'How was your visit last year?', closesOn: '2025-01-31' });
   });
 
   it('starts a copy as a new draft with the same questions and "(copy)" in its title', async () => {

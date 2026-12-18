@@ -64,7 +64,8 @@ export function startingAgenda(suggested: Suggestion[], openActions: number): Ag
   return items;
 }
 
-type Row = { label: string; now: number; before: number | null; money?: boolean };
+/** `standing`: counted as it stood when the figures were taken, not for a week, so it has no week before. */
+type Row = { label: string; now: number; before: number | null; money?: boolean; standing?: boolean };
 
 /** The figures as table sections, the parts the reader may see only. */
 export function figureRows(week: WeekFigures, previous: WeekFigures | null): { title: string; rows: Row[] }[] {
@@ -77,7 +78,7 @@ export function figureRows(week: WeekFigures, previous: WeekFigures | null): { t
         { label: rv.row.joined, now: week.members.joined, before: p?.members?.joined ?? null },
         { label: rv.row.renewalsDue, now: week.members.renewalsDue, before: p?.members?.renewalsDue ?? null },
         { label: rv.row.renewed, now: week.members.renewed, before: p?.members?.renewed ?? null },
-        ...(week.endingNextWeek !== null ? [{ label: rv.row.endingNextWeek, now: week.endingNextWeek, before: p?.endingNextWeek ?? null }] : []),
+        ...(week.endingNextWeek !== null ? [{ label: rv.row.endingNextWeek, now: week.endingNextWeek, before: null, standing: true }] : []),
       ],
     });
   }
@@ -95,8 +96,8 @@ export function figureRows(week: WeekFigures, previous: WeekFigures | null): { t
     out.push({
       title: rv.part.reservations,
       rows: [
-        { label: rv.row.waiting, now: week.reservations.waiting, before: p?.reservations?.waiting ?? null },
-        { label: rv.row.holds, now: week.reservations.holds, before: p?.reservations?.holds ?? null },
+        { label: rv.row.waiting, now: week.reservations.waiting, before: null, standing: true },
+        { label: rv.row.holds, now: week.reservations.holds, before: null, standing: true },
       ],
     });
   }
@@ -174,6 +175,7 @@ function Figures({ data }: { data: ReviewWeek }) {
       ) : (
         <p className="muted">{rv.noFigures}</p>
       )}
+      {parts.some((s) => s.rows.some((r) => r.standing)) && <p className="muted small">{rv.standingNote}</p>}
       {Object.values(data.sees).some((v) => !v) && <p className="muted small">{rv.notShown}</p>}
     </>
   );

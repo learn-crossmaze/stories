@@ -46,11 +46,14 @@ export const mine = query(
   { limit: ME_LIMITS.feedback },
 );
 
-/** A member's answer to a form open at their home branch: once per form (ALREADY_ANSWERED). */
+/**
+ * A member's answer to a form open at their home branch: once per form (ALREADY_ANSWERED). Not audited, so nothing
+ * staff read says when the member answered (saveAnswer, docs/DECISIONS.md D34).
+ */
 export const answer = command(
   'me-feedbackAnswer',
   z.strictObject({ orgId: id, branchId: id, memberId: id, formId: id, answers: answersInput }),
-  async ({ actor, input, requestId }, tx) => {
+  async ({ actor, input }, tx) => {
     const [memberSnap, formSnap, answered] = await tx.getAll(
       memberRef(input.orgId, input.memberId),
       formsCol(input.orgId).doc(input.formId),
@@ -67,14 +70,7 @@ export const answer = command(
     if (!isOpen(form)) throw errors.conflict('FORM_CLOSED');
     if (answered.exists) throw errors.conflict('ALREADY_ANSWERED');
     const { answers, hasText } = checkAnswers(form.questions, input.answers);
-    saveAnswer(tx, {
-      orgId: input.orgId,
-      form,
-      branchId: input.branchId,
-      answers,
-      hasText,
-      member: { id: input.memberId, uid: actor.uid, email: actor.email, requestId },
-    });
+    saveAnswer(tx, { orgId: input.orgId, form, branchId: input.branchId, answers, hasText, memberId: input.memberId });
     return { formId: form.id };
   },
   null,

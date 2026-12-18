@@ -75,15 +75,19 @@ async function attendanceWeek(orgId: string, branchId: string, week: string) {
   return { presentDays, lateDays, leaveDays, absentDays };
 }
 
-/** A week's figures at a branch: only the parts asked for (the others are null). */
-export async function weekFigures(orgId: string, branchId: string, week: string, now: Date, parts: Sees): Promise<WeekFigures> {
+/**
+ * A week's figures at a branch: only the parts asked for (the others are null). Reservations waiting, books held and
+ * memberships ending in the next 7 days are counted as they stand when the figures are taken, not for a week, so only
+ * the week reviewed has them (`standing`): the week before's are null rather than a copy of today's.
+ */
+export async function weekFigures(orgId: string, branchId: string, week: string, now: Date, parts: Sees, standing: boolean): Promise<WeekFigures> {
   const span = weekSpan(week, now);
   const [j, r, ending, l, w, p, d, a] = await Promise.all([
     parts.members ? joined(orgId, branchId, span) : null,
     parts.members ? renewals(orgId, branchId, span) : null,
-    parts.members ? renewalsDue(orgId, branchId, now, 7) : null,
+    parts.members && standing ? renewalsDue(orgId, branchId, now, 7) : null,
     parts.lending ? lending(orgId, branchId, span) : null,
-    parts.reservations ? reservations(orgId, branchId) : null,
+    parts.reservations && standing ? reservations(orgId, branchId) : null,
     parts.payments ? received(orgId, branchId, span) : null,
     parts.deliveries ? deliveries(orgId, branchId, span) : null,
     parts.attendance ? attendanceWeek(orgId, branchId, week) : null,

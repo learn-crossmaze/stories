@@ -209,12 +209,17 @@ describe('members answering in the member app', () => {
     expect(JSON.stringify(answers.docs[0].data())).not.toContain(memberId);
     const r = await results(seniorC, formId);
     expect(r.branches[0].tally).toMatchObject({ responses: 1, ratings: { q1: { n: 1, sum: 4, c4: 1 } }, choices: { q2: { o1: 1 } }, texts: { q3: 1 } });
-    // Only the day goes out with a comment, not the moment the audit log records against the member.
+    // Only the day goes out with a comment, never the time.
     expect(r.comments).toEqual([{ branchId: cen, source: 'MEMBER', day: answers.docs[0].get('day'), texts: [{ key: 'q3', text: 'More comics, please.' }] }]);
     expect(answers.docs[0].get('day')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    // The audit says the member answered the form, not what they answered.
-    const [entry] = await auditEntries(org, 'feedback.answer');
-    expect(entry).toMatchObject({ entityType: 'feedbackForm', entityId: formId, memberId, branchId: cen, actorUid: reader.uid, before: null, after: null });
+    // That the member answered is kept apart, with no time to line it up with the answer.
+    const answered = await db.collection(`orgs/${org}/feedbackAnswered`).get();
+    expect(answered.docs.map((d) => d.data())).toEqual([{ orgId: org, formId, memberId, branchId: cen }]);
+    // Nothing in the audit log says the member answered, or when: a line naming them at that moment would let anyone
+    // who reads the log pick out their answer in the results.
+    expect(await auditEntries(org, 'feedback.answer')).toEqual([]);
+    const log = await db.collection(`orgs/${org}/auditLogs`).get();
+    expect(log.docs.filter((d) => d.get('actorUid') === reader.uid)).toEqual([]);
   });
 
   it('a second answer is refused in plain words, also when two arrive at once', async () => {
@@ -353,5 +358,23 @@ describe('results and their export', () => {
     expect(page.next).toBeNull();
     expect(await failure(call(forms.responses, seniorC, { orgId: org, formId, branchId: nth }, null))).toBe('FORBIDDEN');
     expect(await failure(call(forms.responses, librarian, { orgId: org, formId, branchId: cen }, null))).toBe('FORBIDDEN');
+  });
+
+  it('keep every count when a later answer skips a kind of question', async () => {
+    const optional = QUESTIONS.map((q) => ({ ...q, required: false }));
+    const { formId } = await save(seniorC, { questions: optional });
+    await publish(seniorC, formId);
+    const answer = async (answers: Record<string, unknown>, ip: string) => {
+      const { r, res } = reply();
+      await handleFeedbackPublic({ method: 'POST', path: '/api/feedback', body: { o: org, b: cen, f: formId, answers }, headers: { 'x-forwarded-for': ip }, ip } as never, res as never);
+      expect(r.code).toBe(200);
+    };
+    await answer({ q1: 4, q2: 'Reading', q3: 'A quiet corner, please.' }, '198.51.100.20');
+    // Each of these leaves out one kind or two: none may undo what the first counted.
+    await answer({ q1: 2 }, '198.51.100.21');
+    await answer({ q2: 'Borrowing' }, '198.51.100.22');
+    await answer({ q3: 'Longer hours.' }, '198.51.100.23');
+    const [central] = (await results(seniorC, formId)).branches;
+    expect(central.tally).toEqual({ responses: 4, ratings: { q1: { n: 2, sum: 6, c4: 1, c2: 1 } }, choices: { q2: { o1: 1, o0: 1 } }, texts: { q3: 2 } });
   });
 });

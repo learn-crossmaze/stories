@@ -4,7 +4,6 @@
 import { FieldValue, type DocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
-import { recordAudit } from '../core/audit.js';
 import { errors, type FieldIssue } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { dateKeyIST } from '../core/time.js';
@@ -148,7 +147,11 @@ export function checkAnswers(questions: Question[], raw: Record<string, unknown>
 /** Whether a published form takes answers today (India time): it may have a last day. */
 export const isOpen = (f: Pick<FeedbackForm, 'status' | 'closesOn'>, now = new Date()) => f.status === 'PUBLISHED' && (!f.closesOn || dateKeyIST(now) <= f.closesOn);
 
-/** The increments one answer adds to its branch's tally (merged into the form, so answers at once never lose a count). */
+/**
+ * The increments one answer adds to its branch's tally (merged into the form, so answers at once never lose a count).
+ * A kind the answer left out is left out here too: a merge writes an empty map as a value of its own, which would
+ * wipe that kind's counts for the branch (an answer without a comment would undo every "wrote something").
+ */
 export function tallyIncrements(questions: Question[], answers: Answers) {
   const one = FieldValue.increment(1);
   const ratings: Record<string, Record<string, FieldValue>> = {};
@@ -161,7 +164,8 @@ export function tallyIncrements(questions: Question[], answers: Answers) {
     if (q.kind === 'CHOICE' && typeof v === 'string') choices[q.key] = { [`o${q.options.indexOf(v)}`]: one };
     if (q.kind === 'TEXT') texts[q.key] = one;
   }
-  return { responses: one, ratings, choices, texts };
+  const some = (m: object) => Object.keys(m).length > 0;
+  return { responses: one, ...(some(ratings) ? { ratings } : {}), ...(some(choices) ? { choices } : {}), ...(some(texts) ? { texts } : {}) };
 }
 
 /** A form as stored, with what the code relies on checked (a missing list reads as empty). */
@@ -193,45 +197,31 @@ export const toAnswerable = (f: FeedbackForm & { id: string }) => ({
 
 /**
  * Saves one answer in the caller's transaction, after its reads: the answer itself, and its counts in its branch's
- * tally on the form. A member's answer also notes that they answered (`answeredRef`, read by the caller first) and is
- * audited against the form, not the answer; a visitor's is not audited, as the website's enquiries are not: there is
- * nobody to name.
+ * tally on the form. A member's answer also notes that they answered (`answeredRef`, read by the caller first), with
+ * no time, so it can't be lined up with the answer.
+ *
+ * Answers are not audited, a member's no more than a visitor's (docs/DECISIONS.md D34): an audit line names the
+ * member at the moment they answered, and whoever reads the log could then pick out their answer in the results by
+ * its day, its place among the latest or the counts that moved then. The answer changes nothing anyone relies on.
  */
 export function saveAnswer(
   tx: Transaction,
-  input: {
-    orgId: string;
-    form: FeedbackForm & { id: string };
-    branchId: string;
-    answers: Answers;
-    hasText: boolean;
-    member: { id: string; uid: string; email: string | null; requestId: string } | null;
-  },
+  input: { orgId: string; form: FeedbackForm & { id: string }; branchId: string; answers: Answers; hasText: boolean; memberId: string | null },
   now = new Date(),
 ): string {
-  const { orgId, form, branchId, member } = input;
+  const { orgId, form, branchId, memberId } = input;
   const ref = responsesCol(orgId).doc();
-  const day = dateKeyIST(now);
   tx.create(ref, {
     orgId,
     formId: form.id,
     branchId,
-    source: member ? 'MEMBER' : 'VISITOR',
+    source: memberId ? 'MEMBER' : 'VISITOR',
     answers: input.answers,
     hasText: input.hasText,
-    day,
+    day: dateKeyIST(now),
     createdAt: FieldValue.serverTimestamp(),
   });
   tx.set(formsCol(orgId).doc(form.id), { tally: { [branchId]: tallyIncrements(form.questions, input.answers) } }, { merge: true });
-  if (member) {
-    tx.create(answeredRef(orgId, form.id, member.id), { orgId, formId: form.id, memberId: member.id, branchId, day, createdAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, { actorUid: member.uid, actorEmail: member.email, requestId: member.requestId }, orgId, {
-      action: 'feedback.answer',
-      entityType: 'feedbackForm',
-      entityId: form.id,
-      branchId,
-      memberId: member.id,
-    });
-  }
+  if (memberId) tx.create(answeredRef(orgId, form.id, memberId), { orgId, formId: form.id, memberId, branchId });
   return ref.id;
 }

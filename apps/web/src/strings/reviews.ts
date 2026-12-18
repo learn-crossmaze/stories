@@ -42,6 +42,7 @@ export const rv = {
   colWhat: 'What',
   colWeek: 'This week',
   colBefore: 'The week before',
+  standingNote: 'Memberships ending next week, reservations waiting and books held are counted as they stood when the figures were taken, so they have no week before.',
   notShown: "Some figures aren't shown: they need permissions you don't have here, or their part of Stories is switched off.",
   noFigures: 'No figures you can see for this branch.',
   part: {

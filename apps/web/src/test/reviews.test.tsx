@@ -135,6 +135,14 @@ describe('weeks and the agenda', () => {
     expect(parts[0].rows.map((r) => r.label)).toContain(rv.row.endingNextWeek);
     expect(parts[1].rows[0]).toEqual({ label: rv.row.issued, now: 40, before: null });
   });
+
+  it('gives no week before for what is counted as it stands (reservations, memberships ending next week)', () => {
+    const before = figures({ endingNextWeek: 9, reservations: { waiting: 7, holds: 5 } });
+    const parts = figureRows(figures(), before);
+    const row = (label: string) => parts.flatMap((p) => p.rows).find((r) => r.label === label)!;
+    expect([rv.row.endingNextWeek, rv.row.waiting, rv.row.holds].map((l) => row(l).before)).toEqual([null, null, null]);
+    expect(row(rv.row.issued).before).toBe(40);
+  });
 });
 
 describe('the review page', () => {
@@ -170,6 +178,7 @@ describe('the review page', () => {
     show();
     expect(await screen.findByRole('table', { name: rv.figures })).toBeTruthy();
     expect(screen.getByText(rv.notShown)).toBeTruthy();
+    expect(screen.getByText(rv.standingNote)).toBeTruthy();
     expect(screen.getAllByText(rv.suggestion.issuesDown(40, 60)).length).toBeGreaterThan(0);
     const items = screen.getAllByLabelText(/^Agenda item \d+$/) as HTMLInputElement[];
     expect(items.map((i) => i.value)).toEqual([rv.suggestion.issuesDown(40, 60), rv.suggestion.endingNextWeek(3), rv.carriedOver(1)]);

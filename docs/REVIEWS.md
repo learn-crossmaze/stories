@@ -42,6 +42,10 @@ and week: its id is `{branchId}__{week}`, so two people starting it at once make
 | Members | joined, renewals due and renewed, memberships ending in the next 7 days | always (core) | `members.view` |
 | Lending | books issued, returned, exchanges | `desk` | `members.view` |
 | Reservations | waiting, books held for pickup (as they stand) | `reservations` | `members.view` |
+
+Reservations waiting, books held and memberships ending in the next 7 days are counted **as they stand** when the
+figures are taken, not for a week, so the week before has none of them (its column shows a dash and a line under the
+table says why): what they stood at a week earlier isn't kept anywhere to count again.
 | Payments | payments received and their amount (paise) | always (core) | `payments.view` |
 | Deliveries | asked for, made | `deliveries` | `delivery.manage` |
 | Attendance | days present (a half day counts half), late, on leave, absent | `attendance` | `attendance.view` |
@@ -84,7 +88,7 @@ once done, it is marked not done first (`ACTION_DONE`). States (`reviewActionMac
 
 | Action | Kind | Permission (at the branch) | Input |
 |---|---|---|---|
-| `reviews-list` | query | `reviews.manage` | `orgId, branchId` → the latest 26 reviews (week, status), action points to do and overdue |
+| `reviews-list` | query | `reviews.manage` | `orgId, branchId` → every review's week, status and closing time (newest first; one a week at most, so the list stays small), action points to do and overdue |
 | `reviews-get` | query | `reviews.manage` | `orgId, branchId, week` → the review (or null), the figures and suggestions the reader may see, its action points, the branch's staff (names) |
 | `reviews-start` | command, audited `review.start` | `reviews.manage` | `orgId, branchId, week` (a Monday) |
 | `reviews-refreshFigures` | command, audited `review.figures` | `reviews.manage` | `orgId, branchId, week, version?` |

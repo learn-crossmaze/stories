@@ -79,6 +79,13 @@ describe('a form', () => {
       choices: { q2: { o2: one } },
       texts: { q3: one },
     });
-    expect(tallyIncrements(QUESTIONS, { q1: 2 })).toEqual({ responses: one, ratings: { q1: { n: one, sum: FieldValue.increment(2), c2: one } }, choices: {}, texts: {} });
+  });
+
+  it('leaves out a kind the answer has nothing for: an empty map merged into the form would wipe its counts', () => {
+    const one = FieldValue.increment(1);
+    expect(tallyIncrements(QUESTIONS, { q1: 2 })).toStrictEqual({ responses: one, ratings: { q1: { n: one, sum: FieldValue.increment(2), c2: one } } });
+    expect(tallyIncrements(QUESTIONS, { q1: 3, q3: 'Thanks' })).toStrictEqual({ responses: one, ratings: { q1: { n: one, sum: FieldValue.increment(3), c3: one } }, texts: { q3: one } });
+    const optional = keyed(QUESTIONS.map((q) => ({ ...q, required: false })));
+    expect(tallyIncrements(optional, { q2: 'Reading' })).toStrictEqual({ responses: one, choices: { q2: { o1: one } } });
   });
 });
