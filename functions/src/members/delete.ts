@@ -10,10 +10,12 @@ import { branchPatterns, planCounterRollback } from '../core/numbering.js';
 import { deleteConfirm, type DeletePlan, type RecordDeleted, RecordDelete } from '../core/recordDelete.js';
 import { id } from '../core/schemas.js';
 import { loadMember } from './members.js';
+import { referralCodeRef } from './model.js';
 
 // Delete a member added by mistake (Super Admins; core/recordDelete.ts, docs/LIBRARY.md). Only a member nothing has
 // happened to yet: no payment, deposit or plan that started, no loan, reservation, delivery or exchange, and no child
-// member whose guardian they are; and not while a payment link is being made for them. With them go their private
+// member whose guardian they are, no friend they referred, no enquiry they are linked to (unlinked there first); and
+// not while a payment link is being made for them. With them go their refer-a-friend code, their private
 // Aadhaar number and its index entry, their phone number's index entry (so the number can be registered again), plans
 // never paid for and their cancelled payment links (once Razorpay has closed them), an empty deposit account, and the
 // messages queued for them. Members keep no stored files, so nothing is left to do after the commit.
@@ -33,6 +35,8 @@ const cols = (orgId: string) => {
     deliveries: c('deliveries'),
     exchanges: c('exchanges'),
     members: c('members'),
+    enquiries: c('enquiries'),
+    referralRewards: c('referralRewards'),
     whatsappOutbox: c('whatsappOutbox'),
     emailOutbox: c('emailOutbox'),
   };
@@ -51,7 +55,8 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
   const o = cols(orgId);
   const byMember = (q: FirebaseFirestore.CollectionReference, limit = 1) => tx.get(q.where('memberId', '==', memberId).limit(limit));
   const phone = snap.get('phone') as string | null;
-  const [branch, payments, requests, subscriptions, adjustments, loans, reservations, deliveries, exchanges, wards, whatsapp, email, deposit, depositLines, aadhaar, phoneEntry] =
+  const code = snap.get('referralCode') as string | null | undefined;
+  const [branch, payments, requests, subscriptions, adjustments, loans, reservations, deliveries, exchanges, wards, whatsapp, email, deposit, depositLines, aadhaar, phoneEntry, referred, rewards, codeEntry] =
     await Promise.all([
       tx.get(db.doc(`orgs/${orgId}/branches/${branchId}`)),
       byMember(o.payments),
@@ -69,6 +74,10 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
       tx.get(db.collection(`orgs/${orgId}/depositAccounts/${memberId}/transactions`).limit(1)),
       tx.get(db.doc(`orgs/${orgId}/members/${memberId}/private/aadhaar`)),
       phone ? tx.get(db.doc(`orgs/${orgId}/phoneIndex/${phone}`)) : Promise.resolve(null),
+      // Friends they referred (docs/ENQUIRIES.md): an enquiry names them, or a reward is theirs.
+      tx.get(o.enquiries.where('referrer.memberId', '==', memberId).limit(1)),
+      tx.get(o.referralRewards.where('referrerMemberId', '==', memberId).limit(1)),
+      code ? tx.get(referralCodeRef(code)) : Promise.resolve(null),
     ]);
   const number = (snap.get('code') as string | undefined) ?? memberId;
   const d = new RecordDelete(number, (snap.get('fullName') as string | undefined) ?? number, branchId);
@@ -101,6 +110,9 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
   if (!deliveries.empty) d.block('RECORD_IN_USE', 'deliveries', deliveries.size, 'Deliveries were booked for this member, so the record is kept. Close the membership instead.');
   if (!exchanges.empty) d.block('RECORD_IN_USE', 'exchanges', exchanges.size, 'This member has exchanged books, so the record is kept. Close the membership instead.');
   if (!wards.empty) d.block('RECORD_IN_USE', 'wards', wards.size, 'This member is the guardian of another member. Delete or change that member first.');
+  if (!referred.empty || !rewards.empty) d.block('RECORD_IN_USE', 'referrals', 1, 'This member referred a friend to the library, so the record is kept. Close the membership instead.');
+  // The enquiry they were made from says they joined: it is unlinked there first, so its figures stay right.
+  if (snap.get('enquiryId')) d.block('RECORD_IN_USE', 'enquiry', 1, 'This member was made from an enquiry. Unlink them on the enquiry first (Enquiries), then delete.');
   const sending = [...whatsapp.docs, ...email.docs].filter((m) => m.get('status') === 'SENDING');
   if (sending.length) d.block('RECORD_IN_USE', 'messages', sending.length, 'A message to this member is being sent right now. Try again in a minute.');
   // The claims held while Razorpay is asked for a payment link (billing/online.ts `requestOnlinePayment`), named by
@@ -122,6 +134,7 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
     d.remove('aadhaarIndex', entries.filter((e) => e.exists && e.get('memberId') === memberId).map((e) => e.ref));
   }
   if (phoneEntry?.exists && phoneEntry.get('memberId') === memberId) d.remove('phoneIndex', [phoneEntry.ref]);
+  if (codeEntry?.exists && codeEntry.get('memberId') === memberId && codeEntry.get('orgId') === orgId) d.remove('referralCode', [codeEntry.ref]);
   if (subscriptions.size >= MAX_LINKED || requests.size >= MAX_LINKED) d.tooMany();
   d.remove('subscriptions', unpaid.map((s) => s.ref));
   d.remove('paymentLocks', locks.filter((l) => !live(l)).map((l) => l.ref));

@@ -1,0 +1,11 @@
+/* Enquiries (docs/ENQUIRIES.md): an enquiry's page, the overview's figures, the member area's invitation card. */
+.enq-grid { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 1100px) { .enq-grid { grid-template-columns: minmax(0, 1fr) 340px; } }
+.enq-main, .enq-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.enq-main > .card, .enq-side > .card { display: flex; flex-direction: column; gap: 12px; }
+.enq-details { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.enq-details > div { display: contents; }
+.enq-details dt { font-weight: 600; color: var(--on-surface-muted); }
+.enq-details dd { margin: 0; overflow-wrap: anywhere; }
+.enq-notes { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.enq-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }

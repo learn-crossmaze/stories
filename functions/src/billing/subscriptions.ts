@@ -13,6 +13,7 @@ import { depositAccountMachine, subscriptionMachine } from '../machines/billing.
 import { loadMember } from '../members/members.js';
 import type { Member } from '../members/model.js';
 import { balanceOf, depositRef, postLedger } from './ledger.js';
+import { availableRewards, grantReferralReward, planRewardsOf, type PlanRewards, type ReferralTerms, rewardsFor, useRewards } from './referrals.js';
 import { afterCancel, markRequestsCancelled, readOpenRequests } from './requests.js';
 import { DURATIONS, type Duration, planOptions, type Plan, priceFor } from './plans.js';
 import { currentTerm } from './term.js';
@@ -78,11 +79,12 @@ export async function startSubscription(
     await authorize(member);
     if (member.status !== 'ACTIVE') throw errors.conflict('MEMBER_INACTIVE', 'Reactivate the membership first.');
     // Read together; the checks below keep the order they had when these were read one by one.
-    const [planSnap, pending, term, deposit] = await inOrder([
+    const [planSnap, pending, term, deposit, rewardSnaps] = await inOrder([
       tx.get(db.doc(`orgs/${input.orgId}/plans/${input.planId}`)),
       tx.get(db.collection(`orgs/${input.orgId}/subscriptions`).where('memberId', '==', input.memberId).where('status', '==', 'PENDING_PAYMENT').limit(1)),
       currentTerm(tx, input.orgId, member),
       tx.get(depositRef(input.orgId, input.memberId)),
+      availableRewards(tx, input.orgId, input.memberId),
     ]);
     if (!planSnap.exists || planSnap.get('status') !== 'ACTIVE') throw errors.notFound('Active plan');
     const plan = planSnap.data() as Plan;
@@ -110,7 +112,9 @@ export async function startSubscription(
     const duration = input.duration ?? (options.length === 1 ? options[0].duration : undefined);
     if (!duration) throw errors.invalid('Choose how often to pay: this plan has several billing options.');
     const quote = priceFor(plan, duration);
-    const price = quote.priceMinor;
+    // Refer-a-friend rewards waiting for this member's next plan (billing/referrals.ts): an amount off, extra days.
+    const rewards = rewardsFor(quote.priceMinor, rewardSnaps.docs.map((d) => ({ id: d.id, terms: d.get('terms') as ReferralTerms })));
+    const price = quote.priceMinor - (rewards?.discountMinor ?? 0);
     const depositDue = Math.max(0, plan.depositMinor - balanceOf(deposit));
     if (payment && payment.amountMinor !== price + depositDue) throw exactly(price + depositDue);
     const ref = db.collection(`orgs/${input.orgId}/subscriptions`).doc();
@@ -129,6 +133,8 @@ export async function startSubscription(
         listPriceMinor: quote.listPriceMinor,
         discountMinor: quote.discountMinor,
         discountLabel: quote.discountLabel,
+        // What referral rewards took off (priceMinor is what is paid, so an upgrade credits only that).
+        referralDiscountMinor: rewards?.discountMinor ?? 0,
         depositMinor: plan.depositMinor,
         maxSimultaneousBooks: plan.maxSimultaneousBooks,
         deliveryEligible: plan.deliveryEligible,
@@ -141,6 +147,7 @@ export async function startSubscription(
       endAt: null,
       paymentId: null,
       exchangesThisTerm: 0,
+      referral: rewards,
     };
     const created = { ...sub, createdBy: actor.uid, createdAt: FieldValue.serverTimestamp() };
     if (!payment) {
@@ -149,7 +156,10 @@ export async function startSubscription(
     }
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'subscription.create', entityType: 'subscription', entityId: ref.id, branchId: member.homeBranchId, memberId: input.memberId,
-      after: { memberId: input.memberId, planId: input.planId, planVersion: plan.version, duration, kind, discountMinor: quote.discountMinor, amountDue: sub.amountDue },
+      after: {
+        memberId: input.memberId, planId: input.planId, planVersion: plan.version, duration, kind, discountMinor: quote.discountMinor, amountDue: sub.amountDue,
+        ...(rewards ? { referralRewards: rewards } : {}),
+      },
     });
     if (!payment) return { subscriptionId: ref.id, amountDue: sub.amountDue };
 
@@ -159,7 +169,7 @@ export async function startSubscription(
       tx,
       {
         orgId: input.orgId, subscriptionId: ref.id, subRef: ref, status: null, branchId: member.homeBranchId, due: sub.amountDue,
-        kind, months: quote.months, planName: plan.name, upgrade: null,
+        kind, months: quote.months, planName: plan.name, upgrade: null, rewards,
         memberId: input.memberId, memberSnap, member, deposit, term,
       },
       { method: payment.method, reference: payment.reference || null },
@@ -292,6 +302,7 @@ export async function readSettlement(tx: Transaction, orgId: string, subscriptio
     months: subSnap.get('planSnapshot.months') as number,
     planName: subSnap.get('planSnapshot.name') as string,
     upgrade: (subSnap.get('upgrade') ?? null) as { fromSubscriptionId: string; creditMinor: number; unusedDays: number } | null,
+    rewards: planRewardsOf(subSnap.get('referral')) as PlanRewards | null,
     memberId,
     memberSnap,
     member,
@@ -341,12 +352,13 @@ export function writeSettlement(
   requestId: string | undefined,
   newSubscription?: Record<string, unknown>,
 ) {
-  const { orgId, subscriptionId, branchId, due, kind, months, planName, upgrade, memberId, member, memberSnap, deposit, term } = s;
+  const { orgId, subscriptionId, branchId, due, kind, months, planName, upgrade, rewards, memberId, member, memberSnap, deposit, term } = s;
   const now = new Date();
   const upgrading = kind === 'UPGRADE' && upgrade && term && term.snap.id === upgrade.fromSubscriptionId;
   const startsLater = kind === 'RENEWAL' && term && term.snap.id !== subscriptionId;
   const start = startsLater ? term!.snap.get('endAt').toDate() : now;
-  const end = addMonths(start, months);
+  // Extra days from refer-a-friend rewards come at the end of the term.
+  const end = new Date(addMonths(start, months).getTime() + (rewards?.bonusDays ?? 0) * 86_400_000);
 
   const payRef = db.collection(`orgs/${orgId}/payments`).doc();
   tx.create(payRef, {
@@ -391,6 +403,9 @@ export function writeSettlement(
   Object.assign(memberChanges, { planName, renewalDueAt: Timestamp.fromDate(end) });
   if (startsLater) memberChanges.nextSubscriptionId = subscriptionId;
   else Object.assign(memberChanges, { activeSubscriptionId: subscriptionId, subscriptionEndsAt: Timestamp.fromDate(end), nextSubscriptionId: null });
+  // A referred member's first payment gives their referrer's reward (once); the rewards this plan took are used.
+  Object.assign(memberChanges, grantReferralReward(tx, orgId, { memberId, member }, payRef.id));
+  useRewards(tx, orgId, rewards, subscriptionId);
   tx.update(memberSnap.ref, { ...memberChanges, updatedAt: FieldValue.serverTimestamp() });
   if (due.depositMinor > 0) {
     postLedger(tx, orgId, deposit, {

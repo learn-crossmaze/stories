@@ -66,6 +66,8 @@ Stories answers them ([RBAC.md](RBAC.md) §4.2).
 | `deposits.approve` ¹ | Approve deposit adjustments (never your own) | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `deposits.refund` ¹ | Refund deposits | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `feedback.manage` | Feedback forms for the branch (making, publishing, closing, results) and its QR posters | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `enquiries.view` | See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `enquiries.manage` | Add and follow up enquiries, and turn them into members | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 
 ### Delivery
 

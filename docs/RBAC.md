@@ -252,6 +252,7 @@ opens that kind of record in the rules:
 | `copies.*`, `copy.*`, `location.*`, `transfer.*` | `books.view` |
 | `feedback.*` (forms; answers are not audited, docs/FEEDBACK.md §3) | `feedback.manage` |
 | `review.*` (weekly reviews and their action points) | `reviews.manage` |
+| `enquiry.*` (a person's name, number and notes; the member they joined as; docs/ENQUIRIES.md) | `enquiries.view` |
 | settings: `branch.*` (incl. gateway, delivery, WhatsApp, numbering), `whatsapp.*`, `plan.*`, `department.*`, `designation.*`, `documentType.*`, `leaveType.*`, `letterTemplate.*`, `shift.*`, `holiday.*`, `hr.*`, `payroll.settings`, `config.*`, `org.*`, `roles.*`, `site.*` | none: `audit.view` alone |
 
 An action that matches no key keeps its details for Super Admins (`org.manage`, which no role holds); a unit test

@@ -181,6 +181,16 @@ export const PERMISSIONS = {
     "OWN",
     "SLIB"
   ],
+  "enquiries.view": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "enquiries.manage": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
   "delivery.manage": [
     "OWN",
     "SLIB",
@@ -419,6 +429,8 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "deposits.approve": "0k",
   "deposits.refund": "0l",
   "feedback.manage": "16",
+  "enquiries.view": "19",
+  "enquiries.manage": "1a",
   "delivery.manage": "0m",
   "delivery.assign": "0n",
   "delivery.execute": "0o",
@@ -518,7 +530,9 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "deposits.adjust": "Propose deposit deductions and adjustments",
       "deposits.approve": "Approve deposit adjustments (never your own)",
       "deposits.refund": "Refund deposits",
-      "feedback.manage": "Feedback forms for the branch (making, publishing, closing, results) and its QR posters"
+      "feedback.manage": "Feedback forms for the branch (making, publishing, closing, results) and its QR posters",
+      "enquiries.view": "See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview",
+      "enquiries.manage": "Add and follow up enquiries, and turn them into members"
     }
   },
   {

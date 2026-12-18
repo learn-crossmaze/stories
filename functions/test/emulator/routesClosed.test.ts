@@ -83,6 +83,11 @@ const IDS: Record<string, string> = {
   roleId: 'role_1',
   formId: 'form_1',
   actionId: 'act_1',
+  // 2026-12-18: enquiries (an enquiry, its follow-up, a website submission, a Facebook lead).
+  enquiryId: 'enq_1',
+  followUpId: 'fu_1',
+  submissionId: 'web_1',
+  leadId: '1234567890',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -148,6 +153,13 @@ async function seed() {
     }),
     org(`branchReviews/${A}__2026-11-16`, { week: '2026-11-16', status: 'OPEN', version: 1, agenda: [], minutes: '', attendees: '', figures: null, snapshot: null }),
     org(`reviewActions/${IDS.actionId}`, { text: 'Probe action', owner: { uid: null, name: 'Someone' }, dueOn: '2026-11-20', status: 'OPEN', raisedWeek: '2026-11-16', doneWeek: null, note: '' }),
+    org(`enquiries/${IDS.enquiryId}`, {
+      source: 'WALK_IN', phone: '+919876543210', email: '', interests: { children: true, adult: false, planId: null, planName: null }, notes: '', owner: null,
+      status: 'NEW', lostReason: null, lostNote: '', member: null, referrer: null, origin: null, nextFollowUp: null, month: '2026-11', version: 1,
+    }),
+    org(`enquiryFollowUps/${IDS.followUpId}`, { enquiryId: IDS.enquiryId, dueOn: '2026-11-20', note: '', owner: null, status: 'OPEN', outcome: '', remindedOn: null }),
+    at(`siteSubmissions/${IDS.submissionId}`, { form: 'MEMBERSHIP', phone: '+91 98765 43210', email: '', message: '', readers: 'Children', handled: false }),
+    org(`metaLeads/${IDS.leadId}`, { status: 'FAILED', formId: '111', tries: 5 }),
   ]);
 }
 

@@ -226,6 +226,15 @@ export const REASONS = {
   CHANGED_MEANWHILE: { kind: 'failed-precondition', message: 'Someone else changed this since you opened it. Reload it to see their changes, then make yours again.' },
   ACTION_DONE: { kind: 'failed-precondition', message: 'This action point is already done. Mark it as not done first to change it.' },
 
+  // ---- Enquiries, refer-a-friend and lead forms (enquiries/; docs/ENQUIRIES.md).
+  DUPLICATE_ENQUIRY: { kind: 'failed-precondition', message: 'Someone with this mobile number already has an open enquiry. Open that one, or add this one anyway.' },
+  ENQUIRY_CLOSED: { kind: 'failed-precondition', message: 'This enquiry is closed (they joined, or were lost). Open it again to follow it up.' },
+  FOLLOW_UP_DONE: { kind: 'failed-precondition', message: 'This follow-up is already done.' },
+  MEMBER_LINKED: { kind: 'failed-precondition', message: 'A member is already linked to this enquiry.' },
+  REWARD_GIVEN: { kind: 'failed-precondition', message: "The referrer's reward was already given for this member's payment, so the link stays." },
+  META_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Facebook lead forms are not connected yet. A Super Admin connects them under Master control → Facebook leads.' },
+  META_ERROR: { kind: 'failed-precondition', message: "Facebook couldn't be reached or refused the request. Check the Page and its token, then try again." },
+
   // ---- The website, WhatsApp and email.
   EMAIL_ERROR: { kind: 'failed-precondition', message: "The email couldn't be sent. Please try again." },
   EMAIL_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Email is not set up yet. A Super Admin sets it up under Master control → Email.' },

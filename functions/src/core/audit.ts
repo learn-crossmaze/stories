@@ -101,6 +101,11 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'feedback.': 'feedback.manage',
   // Weekly branch reviews and their action points (reviews/): the minutes are for those who hold the reviews.
   'review.': 'reviews.manage',
+  // Enquiries (enquiries/): a person's name, number and notes, for those who see the branch's enquiries. Linking one
+  // to a member names the member too, which the enquiry's readers see on it anyway.
+  'enquiry.': 'enquiries.view',
+  // The Facebook lead connection (Super Admins): the Page and which form goes to which branch, never the token.
+  'config.metaLeads': null,
   'org.': null,
   'roles.': null,
   'site.': null,

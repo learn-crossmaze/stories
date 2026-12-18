@@ -730,4 +730,26 @@ describe('default deny', () => {
     }
     await assertFails(setDoc(doc(member, `orgs/${CORP}/feedbackResponses/x`), { orgId: CORP, formId: 'f1', branchId: 'cen', answers: { q1: 5 } }));
   });
+
+  it('enquiries, referrals and Facebook leads are read and written only through their actions', async () => {
+    // docs/ENQUIRIES.md: people's numbers and notes, referral codes (each names a member) and the lead forms' sealed
+    // keys never reach a browser directly, not even for those who follow the branch's enquiries up.
+    const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    const senior = as('senior', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
+    const root = as('root', claims({}, true));
+    for (const path of ['enquiries', 'enquiryFollowUps', 'enquiryStats', 'enquirySources', 'referralRewards', 'metaLeads']) {
+      for (const who of [owner, senior]) {
+        await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
+        await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
+      }
+      await assertFails(setDoc(doc(owner, `orgs/${CORP}/${path}/x`), { orgId: CORP, branchId: 'cen' }));
+    }
+    await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/enquiries`), where('branchId', '==', 'cen'))));
+    // The page token, app secret and verify token, sealed: not even a Super Admin reads them from the client.
+    await assertFails(getDoc(doc(root, `orgs/${CORP}/private/metaLeads`)));
+    await assertFails(getDoc(doc(owner, `orgs/${CORP}/private/metaLeads`)));
+    await assertFails(getDoc(doc(root, 'referralCodes/ABCD2345')));
+    await assertFails(getDocs(collection(owner, 'referralCodes')));
+    for (const k of ['enquiries', 'metaLeads']) await assertFails(setDoc(doc(root, `orgs/${CORP}/config/${k}`), { enabled: true }));
+  });
 });

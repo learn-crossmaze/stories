@@ -62,8 +62,9 @@ describe('navigation', () => {
     // files (Super Admins) the same day;
     // 67: so did the members, lending and catalogue overviews, the monthly report and branch targets (docs/INSIGHTS.md);
     // 69: and Help and the Training hub (docs/HELP.md);
-    // 72: and Feedback, QR posters (docs/FEEDBACK.md) and Weekly reviews (docs/REVIEWS.md).
-    expect(labels(claims({}, true))).toHaveLength(72);
+    // 72: and Feedback, QR posters (docs/FEEDBACK.md) and Weekly reviews (docs/REVIEWS.md);
+    // 76: and Enquiries, Enquiries overview, Enquiry settings and Facebook leads (docs/ENQUIRIES.md), 2026-12-18.
+    expect(labels(claims({}, true))).toHaveLength(76);
     expect(menu(emp)).toEqual(['Dashboard', MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
@@ -71,6 +72,8 @@ describe('navigation', () => {
       'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview',
       'Members: Members, Payments & refunds, Members overview',
       'Website: Website overview, Blog',
+      // The counter staff follow up enquiries too (docs/ENQUIRIES.md, 2026-12-18).
+      'Enquiries: Enquiries, Enquiries overview',
       'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile',
       HELP,
     ]);
@@ -107,7 +110,7 @@ describe('navigation', () => {
     expect(menu(bm)).toEqual(
       expect.arrayContaining([
         'Website: Website overview, Branch pages, Blog',
-        'Enquiries: Submissions',
+        'Enquiries: Enquiries, Enquiries overview, Submissions',
         'Staff: Overview, Employees, Letters, Attendance, Leave',
         'Master control: All settings, WhatsApp, Delivery',
       ]),
@@ -131,6 +134,12 @@ describe('navigation', () => {
     expect(labels(owner)).not.toContain('Library rules');
     expect(labels(owner)).not.toContain('Branding');
     expect(labels(allOwner)).toEqual(expect.arrayContaining(['Payroll', 'Branding', 'All settings', 'Library rules', 'Roles', 'Job titles & checklists', 'Deposit approvals']));
+    // The organization's enquiry settings (and its referral reward) are for an Owner of every branch; the Facebook
+    // connection, which holds keys, is for Super Admins (docs/ENQUIRIES.md, 2026-12-18).
+    expect(labels(owner)).not.toContain('Enquiry settings');
+    expect(labels(allOwner)).toContain('Enquiry settings');
+    expect(labels(allOwner)).not.toContain('Facebook leads');
+    expect(labels(claims({}, true))).toContain('Facebook leads');
   });
 
   it('follows a role of the organization’s own exactly (permissions in the token, no ready-made role)', () => {
@@ -144,7 +153,8 @@ describe('navigation', () => {
   });
 
   it('drops a group when nothing in it is visible', () => {
-    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'me', 'help']);
+    // 'enquiries' since the counter staff follow up enquiries (2026-12-18); Staff, Organization and Master control stay dropped.
+    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'me', 'help']);
   });
 });
 

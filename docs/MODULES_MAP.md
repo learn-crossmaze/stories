@@ -14,12 +14,13 @@ composition root) and are left out too.
 | `catalogue` | `organization` | `billing`, `hr`, `inventory`, `members`, `site`, `tools` |
 | `circulation` | `billing`, `inventory`, `machines`, `members`, `messaging` | `delivery`, `inventory`, `members`, `organization`, `tools` |
 | `delivery` | `billing`, `circulation`, `inventory`, `machines`, `members`, `messaging` | `insights`, `members`, `tools` |
+| `enquiries` | `machines`, `members` | - |
 | `feedback` | `machines`, `members` | - |
 | `hr` | `catalogue`, `machines` | `organization`, `tools` |
 | `insights` | `delivery` | `reviews` |
 | `inventory` | `catalogue`, `circulation`, `machines` | `circulation`, `delivery`, `tools` |
-| `machines` | - | `billing`, `circulation`, `delivery`, `feedback`, `hr`, `inventory`, `members`, `messaging`, `reviews`, `tools` |
-| `members` | `billing`, `catalogue`, `circulation`, `delivery`, `machines`, `messaging` | `billing`, `circulation`, `delivery`, `feedback`, `tools` |
+| `machines` | - | `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `hr`, `inventory`, `members`, `messaging`, `reviews`, `tools` |
+| `members` | `billing`, `catalogue`, `circulation`, `delivery`, `machines`, `messaging` | `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `tools` |
 | `messaging` | `machines` | `billing`, `circulation`, `delivery`, `members`, `platform` |
 | `organization` | `billing`, `circulation`, `hr` | `catalogue` |
 | `platform` | `messaging`, `site` | `tools` |
@@ -61,6 +62,8 @@ flowchart LR
   delivery --> machines
   delivery -.-> members
   delivery --> messaging
+  enquiries --> machines
+  enquiries --> members
   feedback --> machines
   feedback --> members
   hr -.-> catalogue

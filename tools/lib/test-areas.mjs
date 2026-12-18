@@ -35,6 +35,9 @@ export const AREAS = {
   insights: ['insights'],
   // The Help guides, Help for this page and the Training hub (docs/HELP.md).
   training: ['training', 'help'],
+  // Enquiries and their follow-ups, the website's enquiries made into them, refer-a-friend (with the website's referral
+  // page) and Facebook lead forms (docs/ENQUIRIES.md).
+  enquiries: ['enquiries', 'refer', 'siteSubmissions'],
   site: { match: ['site', 'website', 'blog'], site: true },
   console: [
     'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',

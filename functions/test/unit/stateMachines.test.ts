@@ -28,6 +28,7 @@ import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
 import { memberMachine } from '../../src/machines/members.js';
 import { emailMachine, whatsAppMachine } from '../../src/machines/messaging.js';
 import { reviewActionMachine, reviewMachine } from '../../src/machines/reviews.js';
+import { enquiryMachine, followUpMachine, metaLeadMachine, referralRewardMachine } from '../../src/machines/enquiries.js';
 import { porterReopened } from '../../src/delivery/couriers.js';
 
 // The declared state machines (functions/src/machines, docs/STATE_MACHINES.md). Each machine's moves are written out
@@ -184,6 +185,28 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
   { machine: feedbackFormMachine, initial: ['DRAFT'], moves: ['DRAFT>PUBLISHED', 'PUBLISHED>CLOSED', 'CLOSED>PUBLISHED'] },
   { machine: reviewMachine, initial: ['OPEN'], moves: ['OPEN>CLOSED', 'CLOSED>OPEN'] },
   { machine: reviewActionMachine, initial: ['OPEN'], moves: ['OPEN>DONE', 'DONE>OPEN'] },
+  {
+    machine: enquiryMachine,
+    initial: ['NEW'],
+    moves: [
+      'NEW>CONTACTED',
+      'NEW>VISIT_BOOKED',
+      'CONTACTED>VISIT_BOOKED',
+      'VISIT_BOOKED>CONTACTED',
+      'NEW>JOINED',
+      'CONTACTED>JOINED',
+      'VISIT_BOOKED>JOINED',
+      'LOST>JOINED',
+      'NEW>LOST',
+      'CONTACTED>LOST',
+      'VISIT_BOOKED>LOST',
+      'LOST>CONTACTED',
+      'JOINED>CONTACTED',
+    ],
+  },
+  { machine: followUpMachine, initial: ['OPEN'], moves: ['OPEN>DONE', 'OPEN>CANCELLED'] },
+  { machine: metaLeadMachine, initial: ['RECEIVED'], moves: ['RECEIVED>DONE', 'RECEIVED>FAILED', 'FAILED>RECEIVED'] },
+  { machine: referralRewardMachine, initial: ['AVAILABLE'], moves: ['AVAILABLE>USED'] },
 ];
 
 describe('the state machine helper', () => {

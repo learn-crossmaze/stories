@@ -7,6 +7,7 @@ import { ApiError } from '../data/api';
 import type { Submission } from '../data/site';
 import { paths } from '../paths';
 import { t } from '../strings';
+import { eq } from '../strings/enquiries';
 import { st } from '../strings/site';
 
 // The Website section's enquiries, with the server faked at the data layer: `store` is what it holds.
@@ -26,6 +27,18 @@ const deleteSubmission = vi.fn(async (id: string) => {
 vi.mock('../data/site', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/site')>()),
   listSubmissions, getSubmission, markHandled, deleteSubmission,
+}));
+// A Senior Librarian at Central; the Enquiries module's switch where they work is `enquiriesState`.
+let enquiriesState = 'ON';
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: false, o: { corp: { r: ['SLIB'], b: ['b1'] } } } }) }));
+vi.mock('../admin/Workspace', () => ({ useWorkspace: () => ({ moduleState: (k: string) => (k === 'enquiries' ? enquiriesState : 'ON') }) }));
+const enquiryFromWebsite = vi.fn(async (_orgId: string, id: string) => {
+  store = store.map((s) => (s.id === id ? { ...s, enquiryId: 'e1', handled: true } : s));
+  return { enquiryId: 'e1', merged: false, already: false };
+});
+vi.mock('../data/enquiries', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../data/enquiries')>()),
+  enquiryFromWebsite,
 }));
 
 const { SubmissionsPage, SubmissionPage } = await import('../admin/website/Submissions');
@@ -51,7 +64,8 @@ const markButton = (name: string) => screen.getByRole('button', { name: st.markF
 
 beforeEach(() => {
   store = [enquiry('s1', 'Asha Rao', { note: 'Call back on Monday' }), enquiry('s2', 'Ravi Kumar')];
-  for (const fn of [listSubmissions, getSubmission, markHandled, deleteSubmission]) fn.mockClear();
+  for (const fn of [listSubmissions, getSubmission, markHandled, deleteSubmission, enquiryFromWebsite]) fn.mockClear();
+  enquiriesState = 'ON';
 });
 
 describe('enquiries: the list', () => {
@@ -153,6 +167,35 @@ describe('enquiries: one enquiry', () => {
     await screen.findByRole('heading', { name: 'Asha Rao' });
     expect(screen.getByRole('link', { name: t.phoneCall('98765 43210', 'Asha Rao') })).toHaveAttribute('href', 'tel:+919876543210');
     expect(screen.getByRole('link', { name: t.whatsApp })).toHaveAttribute('href', `https://wa.me/919876543210?text=${encodeURIComponent(st.waReply('Asha'))}`);
+  });
+
+  it('makes an enquiry of a membership request with one click, then links to it (docs/ENQUIRIES.md §4)', async () => {
+    const user = userEvent.setup();
+    store = [enquiry('s1', 'Asha Rao', { orgId: 'corp' })];
+    open(paths.adminWebsiteSubmission('s1'));
+    await user.click(await screen.findByRole('button', { name: eq.makeEnquiry }));
+    expect(enquiryFromWebsite).toHaveBeenCalledWith('corp', 's1');
+    // Read again: it now says where the enquiry is, and the button has gone.
+    expect(await screen.findByRole('link', { name: eq.openMadeEnquiry })).toHaveAttribute('href', paths.adminEnquiry('e1'));
+    expect(screen.queryByRole('button', { name: eq.makeEnquiry })).toBeNull();
+  });
+
+  it('offers no enquiry while the module is off, for a job application, or at another branch', async () => {
+    enquiriesState = 'OFF';
+    store = [enquiry('s1', 'Asha Rao', { orgId: 'corp' }), enquiry('s2', 'Ravi Kumar', { orgId: 'corp', form: 'JOB' }), enquiry('s3', 'Meera Das', { orgId: 'corp', branchId: 'b2' })];
+    const first = open(paths.adminWebsiteSubmission('s1'));
+    await screen.findByRole('heading', { name: 'Asha Rao' });
+    expect(screen.queryByRole('button', { name: eq.makeEnquiry })).toBeNull();
+    first.unmount();
+    enquiriesState = 'ON';
+    const second = open(paths.adminWebsiteSubmission('s2'));
+    await screen.findByRole('heading', { name: 'Ravi Kumar' });
+    expect(screen.queryByRole('button', { name: eq.makeEnquiry })).toBeNull();
+    second.unmount();
+    open(paths.adminWebsiteSubmission('s3'));
+    await screen.findByRole('heading', { name: 'Meera Das' });
+    expect(screen.queryByRole('button', { name: eq.makeEnquiry })).toBeNull();
+    expect(enquiryFromWebsite).not.toHaveBeenCalled();
   });
 
   it('says so when the enquiry is not there (or is another branch’s)', async () => {

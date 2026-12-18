@@ -339,6 +339,10 @@ export interface Submission {
   handledAt?: string | null;
   note?: string;
   createdAt: string | null;
+  /** The organization of the branch it was sent for (none: head office's general forms). */
+  orgId?: string | null;
+  /** The enquiry made from it (Members → Enquiries; docs/ENQUIRIES.md §4). */
+  enquiryId?: string | null;
 }
 /** Enquiries, newest first: with `open`, only those still to follow up; otherwise the newest 500, handled or not. */
 export const listSubmissions = (open: boolean) => call<{ items: Submission[] }>('site-submissions', { open }).then((r) => r.items);

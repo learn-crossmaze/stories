@@ -43,7 +43,8 @@ describe('the module list', () => {
 
   it('email came later: Off in production until a Super Admin switches it on, so nothing is emailed unasked', () => {
     // With the modules that came after it too (below), each Off on the live project until switched on.
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual(['email', 'insights', 'dailySummary', 'feedback', 'reviews']);
+    // 2026-12-18: Enquiries joined the list (Off on the live project until a Super Admin switches it on).
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual(['email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews']);
     expect(standardState('email', true)).toBe('OFF');
     expect(standardState('email', false)).toBe('ON');
   });
@@ -80,8 +81,9 @@ describe('the module list', () => {
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { headOffice?: true }).headOffice)).toEqual(['website']);
   });
 
-  it('the member features are reservations, home delivery, online payments and feedback', () => {
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual(['reservations', 'deliveries', 'onlinePayments', 'feedback']);
+  it('the member features are reservations, home delivery, online payments, refer-a-friend (enquiries) and feedback', () => {
+    // 2026-12-18: Enquiries is one too (members' refer-a-friend link and its rewards in the member app).
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual(['reservations', 'deliveries', 'onlinePayments', 'enquiries', 'feedback']);
   });
 
   it("the web's copy is up to date (npm run gen:switches)", () => {
@@ -182,6 +184,8 @@ describe('which module each action belongs to', () => {
       hrDocuments: ['documentTypes', 'documents', 'letterTemplates', 'letters', 'offers'],
       insights: ['insights'],
       dailySummary: ['summary'],
+      // 2026-12-18: the enquiries console and the member app's refer-a-friend card.
+      enquiries: ['enquiries', 'me'],
       feedback: ['feedback', 'me'],
       reviews: ['reviews'],
       training: ['training'],

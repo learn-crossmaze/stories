@@ -98,6 +98,11 @@ const FeedbackPage = lazyPage(() => import('./feedback/FeedbackPage'), 'Feedback
 const FeedbackResultsPage = lazyPage(() => import('./feedback/FeedbackResults'), 'FeedbackResultsPage');
 const PostersPage = lazyPage(() => import('./feedback/Posters'), 'PostersPage');
 const ReviewsPage = lazyPage(() => import('./reviews/ReviewsPage'), 'ReviewsPage');
+const EnquiriesPage = lazyPage(() => import('./enquiries/EnquiriesPage'), 'EnquiriesPage');
+const EnquiryPage = lazyPage(() => import('./enquiries/EnquiryPage'), 'EnquiryPage');
+const EnquiriesOverviewPage = lazyPage(() => import('./enquiries/EnquiriesOverview'), 'EnquiriesOverviewPage');
+const EnquirySettingsPage = lazyPage(() => import('./enquiries/EnquirySettings'), 'EnquirySettingsPage');
+const FacebookLeadsPage = lazyPage(() => import('./enquiries/FacebookLeads'), 'FacebookLeadsPage');
 
 /**
  * Guards a page with the rule of the menu item it belongs to, and with its module's switch where the person works
@@ -141,6 +146,9 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminFeedback, guard(paths.adminFeedback, <FeedbackPage />)],
         [paths.adminFeedbackForm(':formId'), guard(paths.adminFeedback, <FeedbackResultsPage />)],
         [paths.adminPosters, guard(paths.adminPosters, <PostersPage />)],
+        [paths.adminEnquiries, guard(paths.adminEnquiries, <EnquiriesPage />)],
+        [paths.adminEnquiry(':enquiryId'), guard(paths.adminEnquiries, <EnquiryPage />)],
+        [paths.adminEnquiriesOverview, guard(paths.adminEnquiriesOverview, <EnquiriesOverviewPage />)],
     ] as [string, ReactNode][]),
     ...([
         [paths.adminMyAttendance, inModule(paths.adminMyAttendance, <MyAttendancePage />)],
@@ -182,6 +190,8 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminSettingsPayroll, guard(paths.adminSettingsPayroll, <PayrollSettingsPage />)],
         [paths.adminSettingsWhatsApp, guard(paths.adminSettingsWhatsApp, <WhatsAppPage />)],
         [paths.adminSettingsDelivery, guard(paths.adminSettingsDelivery, <DeliverySettingsPage />)],
+        [paths.adminSettingsEnquiries, guard(paths.adminSettingsEnquiries, <EnquirySettingsPage />)],
+        [paths.adminFacebookLeads, guard(paths.adminFacebookLeads, <FacebookLeadsPage />)],
         [paths.adminSettings, guard(paths.adminSettings, <SettingsHubPage />)],
         [paths.adminBranding, guard(paths.adminBranding, <BrandingPage />)],
         [paths.adminRoles, guard(paths.adminRoles, <RolesPage />)],

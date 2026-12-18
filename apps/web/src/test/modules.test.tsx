@@ -75,9 +75,12 @@ describe('the menu follows the switches where the person works', () => {
       'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview',
       'Members: Members, Payments & refunds, Members overview',
       'Website: Website overview, Blog',
+      // Enquiries came on 2026-12-18 (docs/ENQUIRIES.md); Off, its group goes (below).
+      'Enquiries: Enquiries, Enquiries overview',
       'My employment: My profile, My attendance, My leave, My payslips, Complete my profile',
       'Help and training: Help, Training hub',
     ]);
+    expect(menu(lib, { enquiries: 'OFF' }).filter((g) => g.startsWith('Enquiries'))).toEqual([]);
     // Quick find and the Dashboard only offer what can be opened.
     expect(labels(lib, { reservations: 'COMING_SOON' })).not.toContain('Reservations');
     expect(labels(lib, {})).toContain('Reservations');

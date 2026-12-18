@@ -10,6 +10,7 @@ import { guide as deliveries } from './deliveries';
 import { guide as desk } from './desk';
 import { guide as emailNotifications } from './email-notifications';
 import { guide as employees } from './employees';
+import { guide as enquiries } from './enquiries';
 import { guide as exportsFiles } from './exports-files';
 import { guide as feedback } from './feedback';
 import { guide as help } from './help';
@@ -44,6 +45,7 @@ export const GUIDES: readonly Guide[] = [
   members,
   plansPayments,
   feedback,
+  enquiries,
   website,
   whatsapp,
   employees,

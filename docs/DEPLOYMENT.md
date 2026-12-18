@@ -19,7 +19,8 @@ Every deploy from a computer goes through the deploy guard (§2): it refuses any
 ## 0. The sealing key (once, before the first backend deploy that needs it)
 
 The functions seal the integration secrets branches save (Razorpay key and webhook secrets, the WhatsApp access token,
-app secret and verify token, courier API keys and the delivery webhook token) and key the Aadhaar duplicate index and
+app secret and verify token, courier API keys and the delivery webhook token, and an organization's Facebook page
+token, Meta app secret and verify token) and key the Aadhaar duplicate index and
 the idempotency records (`functions/src/core/secrets.ts`). The key is a secret in Secret Manager, `STORIES_SEALING_KEY`
 (32 random bytes, base64), never in Firestore or in this repository. **Create it before the next backend deploy**:
 until it exists a deploy from GitHub stops ("In non-interactive mode but have no value for the secret
@@ -163,17 +164,18 @@ Later deploys need only `npm run publish:all`, which does all of the above (§2)
 (`firebase.json`) installs any new function dependencies before building.
 
 The first deploy enables the Cloud Functions, Cloud Build, Artifact Registry and Cloud Run APIs (a few minutes).
-Scheduled functions also enable Cloud Scheduler. The backend deploys as **22 services** (`maxInstances: 5` each,
-except `api` with 10 and the three webhooks with 3, so traffic on the public website or a burst of webhook calls
+Scheduled functions also enable Cloud Scheduler. The backend deploys as **25 services** (`maxInstances: 5` each,
+except `api` with 10 and the four webhooks with 3, so traffic on the public website or a burst of webhook calls
 cannot take the CPU quota the staff app needs), well inside the project's Cloud Run CPU quota: `api`, which serves
 every action of the app (512 MiB); the 7 older routers (`admin`, `catalogue`, `inventory`, `members`, `billing`,
 `circulation`, `hr`), kept for one release so that open browser tabs and a web build that goes out before or after the backend keep working (remove them from
-`functions/src/index.ts` in a later release; the deploy then asks to delete them, and 15 services remain);
-3 webhooks (`razorpayWebhook`, `whatsappWebhook`, `deliveryWebhook`), the public website's
-data endpoint `sitePublic` (which also takes both apps' browser error reports, `/api/client-error` on both sites, and the feedback page's `/api/feedback`) and its server-rendered pages `sitePages` (blog, branch pages, About, sitemap), the `whatsapp-send`
-and `email-send` triggers and 7 scheduled jobs (`expireSubscriptions` hourly, `expireHolds` and `maintenance` every 15 minutes,
+`functions/src/index.ts` in a later release; the deploy then asks to delete them, and 18 services remain);
+4 webhooks (`razorpayWebhook`, `whatsappWebhook`, `deliveryWebhook`, `metaLeadsWebhook`), the public website's
+data endpoint `sitePublic` (which also takes both apps' browser error reports, `/api/client-error` on both sites, the feedback page's `/api/feedback` and the referral page's `/api/refer`) and its server-rendered pages `sitePages` (blog, branch pages, About, sitemap), the `whatsapp-send`,
+`email-send` and `enquiries-fromWebsite` triggers and 8 scheduled jobs (`expireSubscriptions` and `enquiries` hourly, `expireHolds` and `maintenance` every 15 minutes,
 `expireDocuments`, `accrueLeave`, `paymentsNightly` and `dailySummaries` daily, the last at 09:45 India time to write
-each staff member's daily summary, docs/INSIGHTS.md). `maintenance` finishes interrupted work: token updates
+each staff member's daily summary, docs/INSIGHTS.md; `enquiries` reminds staff of follow-ups from 9 am and fetches
+Facebook leads again, docs/ENQUIRIES.md). `maintenance` finishes interrupted work: token updates
 after role changes (users marked `claimsStale`), commands' steps after the commit that failed (docs/API.md), WhatsApp
 messages and emails whose send never ran, was cut off or is due to be tried again (and tells a branch's WhatsApp
 managers when messages keep failing, docs/WHATSAPP.md, and an organization's settings managers when emails do,
@@ -184,7 +186,7 @@ docs/EMAIL.md), and the website's book shelves (rebuilt every 6 hours). `payment
 
 Reading `functions/src/index.ts` loads `firebase-functions` and three small files of ours (`core/options.ts`,
 `core/router.ts`, `routes.ts`); each domain loads on its first call (docs/ARCHITECTURE.md §Loading on first use).
-`firebase-functions` still loads the Firestore SDK for the two Firestore triggers (`whatsapp-send`, `email-send`):
+`firebase-functions` still loads the Firestore SDK for the three Firestore triggers (`whatsapp-send`, `email-send`, `enquiries-fromWebsite`):
 about 430 of the 760 files the entry reads (1,210 before). On Linux the entry loads in about 0.5 to 0.7 seconds
 (1.1 to 1.5 before). The deploy's discovery step reads it with a 10-second limit by default; on Windows, where reading
 many small files is slow, it has not been measured, so `npm run publish:all` keeps `FUNCTIONS_DISCOVERY_TIMEOUT=60`.
@@ -238,6 +240,38 @@ Without a key Google Books' shared anonymous quota is usually exhausted, and the
 
    It lets the listed sites only read (GET). Without it a downloaded card is saved without the logo; the card on the
    screen and the printed card show it either way.
+
+## Facebook and Instagram lead ads (for an organization that wants them)
+
+Lead ads come in only after these steps at Meta and Master control → Facebook leads is switched on
+(docs/ENQUIRIES.md §7). The Enquiries module must be On for the branches the leads go to. Per organization:
+
+1. **A Meta app** (developers.facebook.com → My Apps → Create app, type *Business*), owned by the library's Business
+   account. Add the **Webhooks** product. Its **App secret** is under App settings → Basic.
+2. **Permissions:** the app needs `leads_retrieval`, `pages_manage_metadata`, `pages_show_list` and
+   `pages_read_engagement` (and `ads_management` where Meta asks for it). For leads from people who are not the
+   app's own admins or testers, the app must pass **App Review** for `leads_retrieval` and be switched to **Live**.
+3. **A page access token** that does not expire: in Business Settings → System users, add a system user, give it the
+   page and the app, and *Generate new token* for the app with the permissions above. The library's page must give
+   the app access to its leads (Page settings → Leads access → CRM: allow the app).
+4. **Master control → Facebook leads** (a Super Admin): paste the page id, the page token, the app secret and a
+   verify token you make up (any long random text), choose a default branch, *Check with Facebook*, give each lead
+   form its branch, and save. Copy the **webhook address** the page shows:
+   `https://asia-south1-stories-by-crossmaze.cloudfunctions.net/metaLeadsWebhook?o=<orgId>`.
+5. **The webhook at Meta:** the app → Webhooks → *Page* → *Subscribe to this object*: the callback URL from step 4 and
+   the same verify token (Meta calls it once to check), then subscribe to the **`leadgen`** field.
+6. **Subscribe the page to the app** (once, with the page token):
+
+   ```bash
+   curl -X POST "https://graph.facebook.com/v23.0/<page-id>/subscribed_apps?subscribed_fields=leadgen&access_token=<page-token>"
+   ```
+
+   (or Business Settings → Integrations → Leads access). Then switch **Leads come in** on and save.
+7. **Test** with Meta's Lead Ads Testing Tool (developers.facebook.com/tools/lead-ads-testing): the lead appears under
+   *Recent leads* and as an enquiry at the form's branch within a minute.
+
+Changing the app secret or the token later: paste the new one in Master control → Facebook leads (a blank field keeps
+the saved one). Never put these keys anywhere else.
 
 ## One-off: audit details (once, after the deploy that keeps them apart)
 
@@ -316,6 +350,7 @@ Create these log-based alerts once (Cloud Logging → Logs Explorer → *Create 
 | Unexpected errors in actions | `resource.type="cloud_run_revision" severity>=ERROR jsonPayload.fn:*` |
 | A scheduled job skipped documents or ran out of time | `severity>=WARNING jsonPayload.job:*` |
 | WhatsApp webhook signature failures | `jsonPayload.message="whatsapp webhook: bad signature"` |
+| Facebook lead webhook signature failures | `jsonPayload.message="meta leads webhook: bad signature"` |
 | The functions' sealing key changed (§0) | `jsonPayload.job="sealing-check"` |
 
 Also set a **budget alert** (Billing → Budgets) if not done yet.

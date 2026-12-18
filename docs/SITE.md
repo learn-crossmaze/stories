@@ -13,7 +13,7 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
 ## How it's built
 
 - **Plain HTML pages** (`apps/site/index.html`, `books/`, `plans/`, `branches/`, `how-it-works/`, `franchise/`, `contact/`,
-  `feedback/`, `404.html`), so every page's text is in the HTML that search engines read. Vite builds them; the shared header,
+  `feedback/`, `refer/`, `404.html`), so every page's text is in the HTML that search engines read. Vite builds them; the shared header,
   footer and head tags are in `apps/site/src/partials` (included with `<!-- include:header -->`).
 - **Two looks**, both kept (`apps/site/src/site.css`; fonts Poppins and Nunito, self-hosted):
   - **Candy** (`data-theme="candy"`, the Crossmaze family style, as on crossmaze.in): a pastel colour flow down the
@@ -65,6 +65,11 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   The feedback page (`/feedback?o=…&b=…`, not in the menu or the sitemap: a branch's link or QR code opens it) posts
   answers to `/api/feedback`, served by `sitePublic` too, with the same kind of hidden field for robots and limits of
   its own (10 an hour per visitor, 300 for everyone together; docs/FEEDBACK.md §4).
+
+  The referral page (`/refer?c=…`, `noindex`, not in the menu or the sitemap: a member's invitation link or QR code
+  opens it) reads the invitation from `/api/refer` and posts the friend's details there, also served by `sitePublic`,
+  with the same kind of hidden field and limits of its own (10 an hour per visitor, 30 per link, 300 for everyone
+  together; docs/ENQUIRIES.md §5).
 
   A visitor is their address as the first `X-Forwarded-For` entry, hashed with the day (nothing that identifies them
   is kept). Anyone can claim any address there, so only the whole-website caps bound a flood; they sit far above real

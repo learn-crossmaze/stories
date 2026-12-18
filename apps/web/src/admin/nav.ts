@@ -14,6 +14,7 @@ import { st } from '../strings/site';
 import { hp } from '../strings/help';
 import { fb } from '../strings/feedback';
 import { rv } from '../strings/reviews';
+import { eq } from '../strings/enquiries';
 import type { IconName } from '../shared/ui';
 import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
 
@@ -123,6 +124,9 @@ export const MENU: NavEntry[] = [
     icon: 'chat',
     module: 'website',
     items: [
+      // People who may join, from wherever they came, followed up until they join (docs/ENQUIRIES.md).
+      { to: paths.adminEnquiries, label: eq.nav, icon: 'chat', requires: 'enquiries.view', module: 'enquiries' },
+      { to: paths.adminEnquiriesOverview, label: eq.navOverview, icon: 'insights', requires: 'enquiries.view', module: 'enquiries' },
       { to: paths.adminWebsiteSubmissions, label: st.navSubmissions, icon: 'folder', requires: ['website.manage', 'website.branch'] },
       { to: paths.adminWebsiteCalls, label: st.navCalls, icon: 'insights', requires: 'website.manage' },
     ],
@@ -193,10 +197,13 @@ export const MENU: NavEntry[] = [
       { to: paths.adminSettingsPayroll, label: ht.navPayrollSettings, icon: 'payments', requires: 'salary.edit', module: 'payroll' },
       { to: paths.adminSettingsWhatsApp, label: wt.nav, icon: 'chat', requires: 'messaging.manage', module: 'whatsapp' },
       { to: paths.adminSettingsDelivery, label: dt.navSettings, icon: 'parcel', requires: 'delivery.configure', module: 'deliveries' },
+      { to: paths.adminSettingsEnquiries, label: eq.navSettings, icon: 'chat', requires: 'config.manage', module: 'enquiries' },
       { to: paths.adminWebsiteConnections, label: st.navConnections, icon: 'tune', requires: 'website.manage', module: 'website' },
       // Which build runs here and what changed in each release (admin/changelog.ts).
       // The one sender of every organization's email and its ZeptoMail key (docs/EMAIL.md).
       { to: paths.adminEmail, label: et.navEmail, icon: 'mail', requires: 'superAdmin' },
+      // The Facebook page whose lead ads come in as enquiries, and its sealed keys (docs/ENQUIRIES.md §7).
+      { to: paths.adminFacebookLeads, label: eq.navFacebook, icon: 'chat', requires: 'superAdmin', module: 'enquiries' },
       { to: paths.adminVersions, label: ct.navVersions, icon: 'versions', requires: 'superAdmin' },
       // How long each action takes on the live site and how much it reads (core/perf.ts).
       { to: paths.adminSpeed, label: ct.navSpeed, icon: 'speed', requires: 'superAdmin' },

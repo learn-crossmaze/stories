@@ -307,10 +307,12 @@ changing a closed membership, is refused.
   payment link was paid or a deposit was taken or adjusted. It is refused with `RECORD_IN_USE` once a plan started,
   a payment link is still open (or cancelled but not yet closed at Razorpay, so it could still be paid) or being made
   right now (its claim in `paymentRequestLocks` has not lapsed), a book was lent, reserved, delivered or exchanged,
-  the member is someone's guardian, or a message to them is being sent. Such members are closed instead. The dialog
+  the member is someone's guardian, they referred a friend (an enquiry names them, or a reward is theirs), or a
+  message to them is being sent. Such members are closed instead. A member made from an enquiry is unlinked there
+  first (Enquiries, docs/ENQUIRIES.md §3), so the enquiry's figures stay right. The dialog
   lists what goes with them: their Aadhaar number and its index entry, their mobile number's index entry (so the
-  number can be registered again), plans never paid for with their lapsed payment-link claims and cancelled payment
-  links, an empty deposit account, and the messages queued for them. It also says whether the member code will be issued again (only when no later member code
+  number can be registered again), their refer-a-friend code, plans never paid for with their lapsed payment-link
+  claims and cancelled payment links, an empty deposit account, and the messages queued for them. It also says whether the member code will be issued again (only when no later member code
   was issued after it). The member code is typed to confirm, with a reason; audited as `member.delete`.
 - **Member profile** (console): *Overview* (current subscription, books held, deposit, reservations), *History*
   (every subscription, payments in and out, returned books) and *Audit trail* (who did what and when, for staff with

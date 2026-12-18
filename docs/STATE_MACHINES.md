@@ -43,6 +43,10 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Feedback form (`feedbackForm`) | `orgs/{orgId}/feedbackForms` | 3 | 3 |
 | Weekly review (`branchReview`) | `orgs/{orgId}/branchReviews` | 2 | 2 |
 | Action point (`reviewAction`) | `orgs/{orgId}/reviewActions` | 2 | 2 |
+| Enquiry (`enquiry`) | `orgs/{orgId}/enquiries` | 5 | 13 |
+| Follow-up (`enquiryFollowUp`) | `orgs/{orgId}/enquiryFollowUps` | 3 | 2 |
+| Lead (`metaLead`) | `orgs/{orgId}/metaLeads` | 3 | 3 |
+| Referral reward (`referralReward`) | `orgs/{orgId}/referralRewards` | 2 | 1 |
 
 ## Copy (`copy`)
 
@@ -919,6 +923,137 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `OPEN` | `DONE` | `reviews.manage` | `review.actionDone` | Marked done, in the review of the week it was done. |
 | `DONE` | `OPEN` | `reviews.manage` | `review.actionUndone` | Marked not done after all: it is carried over again. |
+
+## Enquiry (`enquiry`)
+
+Someone who may join, at one branch: added at the counter, or taken in from the website, a referral link or a Facebook or Instagram lead form. Followed up until they join (made into a member, or linked to one who signed up) or are lost, with a reason. A lost enquiry can be opened again.
+
+- Kept in: `orgs/{orgId}/enquiries`, field `status`
+- A new enquiry starts as: `NEW`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> NEW
+  NEW --> CONTACTED
+  NEW --> VISIT_BOOKED: enquiry.status
+  CONTACTED --> VISIT_BOOKED: enquiry.status
+  VISIT_BOOKED --> CONTACTED: enquiry.status
+  NEW --> JOINED
+  CONTACTED --> JOINED
+  VISIT_BOOKED --> JOINED
+  LOST --> JOINED
+  NEW --> LOST: enquiry.status
+  CONTACTED --> LOST: enquiry.status
+  VISIT_BOOKED --> LOST: enquiry.status
+  LOST --> CONTACTED: enquiry.status
+  JOINED --> CONTACTED: enquiry.unlinkMember
+```
+
+| Status | Means the enquiry is |
+|---|---|
+| `NEW` | new, nobody has spoken to them yet |
+| `CONTACTED` | contacted |
+| `VISIT_BOOKED` | booked to visit the branch |
+| `JOINED` | joined (linked to a member) |
+| `LOST` | lost, with a reason |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `NEW` | `CONTACTED` | `enquiries.manage` | `enquiry.status`, `enquiry.followUpDone` | Staff have spoken to them (or a follow-up was done). |
+| `NEW` | `VISIT_BOOKED` | `enquiries.manage` | `enquiry.status` | A visit to the branch is booked. |
+| `CONTACTED` | `VISIT_BOOKED` | `enquiries.manage` | `enquiry.status` | A visit to the branch is booked. |
+| `VISIT_BOOKED` | `CONTACTED` | `enquiries.manage` | `enquiry.status` | The visit did not happen: back to calling them. |
+| `NEW` | `JOINED` | `enquiries.manage`, `members.manage` | `enquiry.convert`, `enquiry.linkMember` | Made into a member at the counter, or linked to a member who signed up. |
+| `CONTACTED` | `JOINED` | `enquiries.manage`, `members.manage` | `enquiry.convert`, `enquiry.linkMember` | Made into a member at the counter, or linked to a member who signed up. |
+| `VISIT_BOOKED` | `JOINED` | `enquiries.manage`, `members.manage` | `enquiry.convert`, `enquiry.linkMember` | Made into a member at the counter, or linked to a member who signed up. |
+| `LOST` | `JOINED` | `enquiries.manage`, `members.manage` | `enquiry.convert`, `enquiry.linkMember` | Made into a member at the counter, or linked to a member who signed up. |
+| `NEW` | `LOST` | `enquiries.manage` | `enquiry.status` | They will not join: the reason is kept for the overview. |
+| `CONTACTED` | `LOST` | `enquiries.manage` | `enquiry.status` | They will not join: the reason is kept for the overview. |
+| `VISIT_BOOKED` | `LOST` | `enquiries.manage` | `enquiry.status` | They will not join: the reason is kept for the overview. |
+| `LOST` | `CONTACTED` | `enquiries.manage` | `enquiry.status` | Opened again: they came back. |
+| `JOINED` | `CONTACTED` | `enquiries.manage`, `members.manage` | `enquiry.unlinkMember` | The member was linked by mistake: unlinked again (never once the referrer’s reward was given). |
+
+## Follow-up (`enquiryFollowUp`)
+
+Something to do about an enquiry by a day: on the branch's “Due today” list from that day (overdue after it), and its owner is reminded that morning. Done with what came of it; cancelled when the enquiry joins or is lost.
+
+- Kept in: `orgs/{orgId}/enquiryFollowUps`, field `status`
+- A new follow-up starts as: `OPEN`
+- Final (nothing leaves it): `DONE`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> OPEN
+  OPEN --> DONE: enquiry.followUpDone
+  OPEN --> CANCELLED
+  DONE --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the follow-up is |
+|---|---|
+| `OPEN` | to do |
+| `DONE` | done |
+| `CANCELLED` | cancelled (the enquiry joined or was lost) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `OPEN` | `DONE` | `enquiries.manage` | `enquiry.followUpDone` | Done, with what came of it. |
+| `OPEN` | `CANCELLED` | `enquiries.manage`, `members.manage` | `enquiry.status`, `enquiry.convert`, `enquiry.linkMember` | The enquiry joined or was lost, so nothing is left to follow up. |
+
+## Lead (`metaLead`)
+
+A lead Meta's webhook announced (only its id comes in the call). Kept first, so a second delivery of the same lead does nothing; its answers are then fetched from Facebook after the commit and made into an enquiry at the branch its form is mapped to. Fetching is tried again a few times over some hours, then it fails and waits for a Super Admin.
+
+- Kept in: `orgs/{orgId}/metaLeads`, field `status`
+- A new lead starts as: `RECEIVED`
+- Final (nothing leaves it): `DONE`
+
+```mermaid
+stateDiagram-v2
+  [*] --> RECEIVED
+  RECEIVED --> DONE
+  RECEIVED --> FAILED
+  FAILED --> RECEIVED: config.metaLeadRetry
+  DONE --> [*]
+```
+
+| Status | Means the lead is |
+|---|---|
+| `RECEIVED` | waiting to be fetched from Facebook |
+| `DONE` | made into an enquiry |
+| `FAILED` | could not be fetched or placed |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `RECEIVED` | `DONE` | Stories (automatic) | — | Fetched, and made into an enquiry (or added to the person's open one). |
+| `RECEIVED` | `FAILED` | Stories (automatic) | — | Its tries ran out: Facebook refused it, or its form has no branch. |
+| `FAILED` | `RECEIVED` | — | `config.metaLeadRetry` | A Super Admin tries it again (after mapping its form, say). |
+
+## Referral reward (`referralReward`)
+
+Given once, when a referred friend's first payment is recorded (one per friend: the friend's member id is its id), under the rule in effect when the friend joined. It comes off the referrer's next plan (a new term or a renewal, not an upgrade): a fixed amount off the price, or extra days at its end. Used when that plan is paid.
+
+- Kept in: `orgs/{orgId}/referralRewards`, field `status`
+- A new referral reward starts as: `AVAILABLE`
+- Final (nothing leaves it): `USED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> AVAILABLE
+  AVAILABLE --> USED
+  USED --> [*]
+```
+
+| Status | Means the referral reward is |
+|---|---|
+| `AVAILABLE` | waiting for the referrer's next plan |
+| `USED` | used on a plan that was paid |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `AVAILABLE` | `USED` | `payments.recordOffline`, the member (their own), Stories (automatic) | `payment.recordOffline`, `payment.online` | The plan it came off was paid (at the counter or online). |
 
 ## Statuses without a machine
 

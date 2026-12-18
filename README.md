@@ -47,6 +47,7 @@ Docs:
 - [docs/INSIGHTS.md](docs/INSIGHTS.md): overviews, the monthly branch report, branches side by side with targets, the daily summary
 - [docs/FEEDBACK.md](docs/FEEDBACK.md): feedback forms (member area and a public link or QR code), their results, and the printable QR posters
 - [docs/REVIEWS.md](docs/REVIEWS.md): weekly branch reviews — the week's figures, agenda, minutes and action points
+- [docs/ENQUIRIES.md](docs/ENQUIRIES.md): enquiries from people who may join, follow-ups, making them members, refer-a-friend and Facebook and Instagram lead ads
 - [docs/HELP.md](docs/HELP.md): the Help guides, Help for this page, What's new, and the Training hub (`npm run gen:help` writes the help index)
 - [docs/RBAC_TABLE.md](docs/RBAC_TABLE.md): which role holds which permission (generated)
 - [docs/UI.md](docs/UI.md): the staff console's UI standard

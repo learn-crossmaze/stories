@@ -25,6 +25,7 @@ work on one module. Who depends on whom today is generated: [MODULES_MAP.md](MOD
 | `insights` | figures drawn from the other modules' records (overviews, the monthly branch report, branches side by side, targets) and the daily summary; reads only, except targets and the summaries (docs/INSIGHTS.md) |
 | `feedback` | feedback forms, their answers (kept without who gave them) and results, the member area's and the website's ways to answer (docs/FEEDBACK.md); builds on `members` for who may answer for a membership |
 | `reviews` | weekly branch reviews and their action points (docs/REVIEWS.md); reads the week's figures through `insights` |
+| `enquiries` | people who may join, per branch: follow-ups and reminders, making them members, the overview, the website's membership enquiries taken in, members' referral codes and the public referral page, Facebook and Instagram lead ads and their webhook (docs/ENQUIRIES.md); builds on `members` to register and link members; the referrer's reward is `billing`'s (it writes only the rule on the new member's record, so `billing` never reads the enquiry settings) |
 | `training` | each person's progress through the Training hub's slide decks, and a branch's for managers; knows nothing of the guides themselves, which are the web app's (docs/HELP.md) |
 | `tools` | scripts run by hand (seed, one-off migrations) and the help index generator (`npm run gen:help`); nothing imports them |
 

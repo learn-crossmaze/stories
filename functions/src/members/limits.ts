@@ -41,6 +41,8 @@ export const ME_LIMITS = {
   feedback: { perUser: 120 },
   /** One answer per form and member; the rest are refused (ALREADY_ANSWERED), so a few tries an hour is plenty. */
   feedbackAnswer: { perUser: 20 },
+  /** The member area asks each time the refer-a-friend card opens (enquiries/referrals.ts); the first call makes the code. */
+  referral: { perUser: 60 },
 } as const satisfies Record<string, RouteLimit>;
 
 /**

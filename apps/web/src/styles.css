@@ -585,6 +585,9 @@ main h1[tabindex='-1']:focus { outline: none; }
 .label { height: 37mm; border: 1px dashed #ccc; padding: 3mm 4mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1mm; overflow: hidden; }
 .qr { display: inline-block; line-height: 0; background: #fff; }
 .qr svg { width: 100%; height: 100%; }
+/* The member area's invitation QR code (member/Referral.tsx): big enough to scan from a phone held out to a friend. */
+.invite-qr { margin: 12px 0; display: grid; justify-items: start; gap: 6px; }
+.invite-qr .qr { width: min(220px, 100%); aspect-ratio: 1; padding: 8px; border-radius: 8px; }
 @media print {
   body { background: #fff; }
   .admin-nav, .admin-header, .no-print, .breadcrumb { display: none !important; }

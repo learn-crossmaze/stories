@@ -142,8 +142,8 @@ export const overview = query('me-overview', z.strictObject({}), async ({ actor 
         o('deliveries').where('memberId', '==', m.id).orderBy('requestedAt', 'desc').limit(5).get(),
         once(`modules/${orgId}`, () => cachedModules(orgId)),
       ]);
-      const on = (key: 'reservations' | 'deliveries' | 'onlinePayments' | 'feedback') => stateAt(switches, key, member.homeBranchId) === 'ON';
-      const features = { reservations: on('reservations'), deliveries: on('deliveries'), onlinePayments: on('onlinePayments'), feedback: on('feedback') };
+      const on = (key: 'reservations' | 'deliveries' | 'onlinePayments' | 'feedback' | 'enquiries') => stateAt(switches, key, member.homeBranchId) === 'ON';
+      const features = { reservations: on('reservations'), deliveries: on('deliveries'), onlinePayments: on('onlinePayments'), feedback: on('feedback'), enquiries: on('enquiries') };
       const pending = subs.docs.find((s) => s.get('status') === 'PENDING_PAYMENT');
       const requests = pending
         ? await o('paymentRequests').where('subscriptionId', '==', pending.id).where('status', '==', 'OPEN').get()

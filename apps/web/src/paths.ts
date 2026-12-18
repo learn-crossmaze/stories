@@ -46,6 +46,10 @@ export const paths = {
   adminFeedback: '/ops/feedback',
   adminFeedbackForm: (id: string) => `/ops/feedback/${id}`,
   adminPosters: '/ops/posters',
+  // Enquiries from people who may join, and how they turn out (docs/ENQUIRIES.md); `?view=DUE` opens the follow-ups due.
+  adminEnquiries: '/ops/enquiries',
+  adminEnquiry: (id: string) => `/ops/enquiries/${id}`,
+  adminEnquiriesOverview: '/ops/enquiries-overview',
   // Weekly branch reviews (docs/REVIEWS.md); functions/src/reviews/model.ts links notices here.
   adminReviews: '/admin/reviews',
   adminAppearance: '/me/appearance',
@@ -62,6 +66,8 @@ export const paths = {
   adminSettingsPayroll: '/admin/settings/payroll',
   adminSettingsWhatsApp: '/admin/settings/whatsapp',
   adminSettingsDelivery: '/admin/settings/delivery',
+  adminSettingsEnquiries: '/admin/settings/enquiries',
+  adminFacebookLeads: '/admin/settings/facebook-leads',
   adminSettings: '/admin/settings',
   adminBranding: '/admin/settings/branding',
   adminRoles: '/admin/settings/roles',

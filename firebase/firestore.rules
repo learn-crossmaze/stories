@@ -40,6 +40,8 @@ service cloud.firestore {
         'deposits.approve': '0k',
         'deposits.refund': '0l',
         'feedback.manage': '16',
+        'enquiries.view': '19',
+        'enquiries.manage': '1a',
         'delivery.manage': '0m',
         'delivery.assign': '0n',
         'delivery.execute': '0o',

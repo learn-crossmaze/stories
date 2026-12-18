@@ -42,7 +42,7 @@ export interface ModuleDef {
  * Every module, in the staff menu's order. The web app gets a copy (apps/web/src/generated/modules.ts, written by
  * `npm run gen:switches`; a unit test fails when it is out of date).
  *
- * To add one (enquiries, the cash book, expenses, purchasing, assets and tasks are to come): list
+ * To add one (the cash book, expenses, purchasing, assets and tasks are to come): list
  * it here with `isNew: true`, run `npm run gen:switches`, declare its actions with `inModule` in its
  * domain's index.ts, give its menu items `module` (apps/web/src/admin/nav.ts), and gate its scheduled jobs with
  * `jobGate`. It stays Off in production until a Super Admin switches it on, for one branch to try or for everyone.
@@ -73,6 +73,13 @@ export const MODULES = {
   dailySummary: {
     label: 'Daily summary',
     about: 'A summary for each staff member at 10 am of what is waiting for them and what happened yesterday, and who has read it.',
+    isNew: true,
+  },
+  enquiries: {
+    label: 'Enquiries',
+    about:
+      "People who may join, at each branch: where they heard of the library, follow-ups and the day's list, turning them into members, members' refer-a-friend links and rewards, the website's membership enquiries and Facebook and Instagram lead forms.",
+    member: true,
     isNew: true,
   },
   feedback: {
@@ -273,6 +280,8 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['offerId', 'offerLetters', ['branchId']],
   ['templateId', 'letterTemplates', ['branchId']],
   ['actionId', 'reviewActions', ['branchId']],
+  ['enquiryId', 'enquiries', ['branchId']],
+  ['followUpId', 'enquiryFollowUps', ['branchId']],
 ];
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);

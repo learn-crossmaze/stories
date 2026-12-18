@@ -1,4 +1,7 @@
+import type { Timestamp } from 'firebase-admin/firestore';
+
 import type { AgeGroup } from '../catalogue/model.js';
+import { db } from '../core/firebase.js';
 import type { DeliveryAddress } from '../delivery/model.js';
 
 export const ADULT_AGE = 18;
@@ -54,4 +57,31 @@ export interface Member {
   aadhaarLast4?: string | null;
   /** Where the last home delivery was booked to (landmark and map pin included): prefills the next booking. */
   deliveryAddress?: DeliveryAddress | null;
+  /** The enquiry this member was made from or linked to (enquiries/; docs/ENQUIRIES.md). */
+  enquiryId?: string | null;
+  /** Who referred them, with the reward the referrer gets at this member's first payment (billing/referrals.ts). */
+  referral?: MemberReferral | null;
+  /** Their own refer-a-friend code (`referralCodeRef`), made the first time they open the card in the member app. */
+  referralCode?: string | null;
 }
+
+/** What a referrer gets for a friend who joins and pays: a fixed amount off, or extra days on, their next plan. */
+export type ReferralTerms = { kind: 'DISCOUNT'; amountMinor: number } | { kind: 'DAYS'; days: number };
+
+/** On a referred member: who referred them, and the reward due at their first payment (given once: `grantedAt`). */
+export interface MemberReferral {
+  referrerMemberId: string;
+  referrerName: string;
+  referrerBranchId: string;
+  enquiryId: string;
+  /** The rule in effect when they joined; null: none (no rule then, or they had paid before the link was made). */
+  reward: ReferralTerms | null;
+  grantedAt: Timestamp | null;
+}
+
+/**
+ * A member's refer-a-friend code, the one index of them for the whole platform (the public referral page knows only
+ * the code): `referralCodes/{code}` holds the organization and the member. Kept with the members, whose code it is:
+ * deleting a member removes it (members/delete.ts).
+ */
+export const referralCodeRef = (code: string) => db.doc(`referralCodes/${code}`);

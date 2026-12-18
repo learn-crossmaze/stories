@@ -161,7 +161,9 @@
         "deposits.adjust": "Propose deposit deductions and adjustments",
         "deposits.approve": "Approve deposit adjustments (never your own)",
         "deposits.refund": "Refund deposits",
-        "feedback.manage": "Feedback forms for the branch (making, publishing, closing, results) and its QR posters"
+        "feedback.manage": "Feedback forms for the branch (making, publishing, closing, results) and its QR posters",
+        "enquiries.view": "See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview",
+        "enquiries.manage": "Add and follow up enquiries, and turn them into members"
       }
     },
     {
@@ -365,6 +367,16 @@
     "feedback.manage": [
       "OWN",
       "SLIB"
+    ],
+    "enquiries.view": [
+      "OWN",
+      "SLIB",
+      "LIB"
+    ],
+    "enquiries.manage": [
+      "OWN",
+      "SLIB",
+      "LIB"
     ],
     "delivery.manage": [
       "OWN",

@@ -118,6 +118,23 @@ export const ct = {
         ['Recent emails', 'The latest emails and whether each was sent.'],
       ],
     },
+    enquiries: {
+      title: 'Enquiry settings',
+      summary: 'Website enquiries coming in by themselves, and the refer-a-friend reward.',
+      settings: [
+        ['Website enquiries become enquiries by themselves', 'Membership enquiries from the website arrive under Enquiries at their branch, without anyone making them. Can differ by branch.'],
+        ['Refer-a-friend reward', 'An amount off, or extra days on, a member’s next plan when a friend they referred joins and pays. Can differ by branch.'],
+      ],
+    },
+    facebookLeads: {
+      title: 'Facebook leads',
+      summary: 'The Facebook page whose lead ads come in as enquiries, and which branch each form goes to.',
+      settings: [
+        ['Facebook page and keys', 'The page id, its access token, the Meta app’s secret and the webhook’s verify token, kept sealed.'],
+        ['Lead forms and branches', 'Which branch the leads of each form go to, and a branch for the rest.'],
+        ['Take in new leads', 'Switches lead forms on or off.'],
+      ],
+    },
     email: {
       title: 'Email',
       summary: 'The sender of every email Stories sends, and its ZeptoMail key.',
@@ -462,6 +479,7 @@ export const ct = {
     paymentLinks: 'Cancelled payment links',
     deposit: 'An empty deposit account',
     messages: 'Messages queued for them',
+    referralCode: 'Their refer-a-friend code, which stops working',
     employee: 'The employee record',
     history: 'Their job history',
     privateDetails: 'Private details (address, bank, Aadhaar)',

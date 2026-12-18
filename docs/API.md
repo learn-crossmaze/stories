@@ -174,6 +174,7 @@ values in `functions/src/members/limits.ts`, `ME_LIMITS`), and sign-up also one 
 | `me-requestDelivery`, `me-cancelDelivery` | 20 each | |
 | `me-feedback` | 120 | |
 | `me-feedbackAnswer` | 20 | one answer per form and member (`ALREADY_ANSWERED`) |
+| `me-referral` | 60 | the first call makes the member's referral code (docs/ENQUIRIES.md §5) |
 
 The second sign-in step's actions have limits of their own (`SIGNIN_LIMITS`, `functions/src/platform/secondStep.ts`):
 `signin-sendCode` 10, `signin-verifyCode` 20, `signin-skip` 20 per person per hour (docs/RBAC.md §4.2).
@@ -202,8 +203,10 @@ The second sign-in step's actions have limits of their own (`SIGNIN_LIMITS`, `fu
   protecting a single number. Their tries still count against themselves, and once the library's cap is reached they
   are still told to verify their email. A verified account already in the library counts too: it could as well use
   its tries on numbers that are registered, so leaving it out would not make the cap harder to fill.
-- The website's public forms and taps, and its feedback page (`/api/feedback`), have their own hourly limits on the
-  same counters (docs/SITE.md, docs/FEEDBACK.md).
+- The website's public forms and taps, its feedback page (`/api/feedback`) and its referral page (`/api/refer`: 10 per
+  visitor, 30 per link, 300 for everyone together) have their own hourly limits on the same counters (docs/SITE.md,
+  docs/FEEDBACK.md, docs/ENQUIRIES.md §5). Meta's lead webhook has none: its gate is the app secret's signature
+  (docs/ENQUIRIES.md §7).
 
 ## Logs
 
@@ -250,6 +253,7 @@ domain on an instance, when it takes over 250 ms, has a line of its own (`loadMs
 | `training-team` (query) | `staff.view` at the branch (`branchId: null`: at every branch, listing those with every branch) | `orgId, branchId` → each person's name, roles, permissions and marks, the caller left out |
 | `feedback-*` | see docs/FEEDBACK.md §6 | Feedback forms (`feedback-saveForm`, `-publish`, `-close`, audited `feedback.*`), the list, a form's results and its answers for export; members: `me-feedback`, `me-feedbackAnswer` (hourly limits, see Limits); the website's page: `GET`/`POST /api/feedback` (docs/FEEDBACK.md §4) |
 | `reviews-*` | see docs/REVIEWS.md §5 | Weekly branch reviews (`reviews-start`, `-refreshFigures`, `-save`, `-close`, `-reopen`) and their action points (`reviews-addAction`, `-updateAction`, `-setActionDone`), audited `review.*`; `reviews-list`, `reviews-get` (queries) |
+| `enquiries-*` | see docs/ENQUIRIES.md §9 | Enquiries per branch (`enquiries-create`, `-update`, `-setStatus`, audited `enquiry.*`), follow-ups (`-addFollowUp`, `-doneFollowUp`) and the day's list (`-due`), making them members (`-convert`, `-linkMember`, `-unlinkMember`), the website's enquiries (`-fromWebsite`), the overview, the settings (`config.manage`, audited `config.enquiries*`) and Facebook lead forms (Super Admin, `-meta*`); members: `me-referral` (hourly limit, see Limits) |
 | `modules-set` | Super Admin | `orgId, branchId (null: the organization), states: { <module>: 'ON' \| 'COMING_SOON' \| 'OFF' \| null }` (null clears; only changes are written, audited as `config.modules`; the Website only for head office as a whole, copied to `config/modules`; docs/MODULE_SWITCHES.md §3) |
 
 ## Phase 1 callables

@@ -3,7 +3,7 @@
 //
 // Code is organized by domain, one folder each: platform, organization,
 // catalogue, inventory, members, billing, circulation, delivery, hr, insights,
-// training, feedback, reviews (and messaging, site). Each domain's
+// training, feedback, reviews, enquiries (and messaging, site). Each domain's
 // index.ts lists its actions, and routes.ts says where each action is, for the
 // one deployed function `api` (core/router.ts): one Cloud Run service that any
 // call from any screen keeps warm, instead of several that each go cold on their own.
@@ -94,6 +94,12 @@ export const whatsappWebhook = onRequest(
   answering('webhook:whatsapp', async (req, res) => (await import('./messaging/index.js')).handleWhatsAppWebhook(req, res)),
 );
 
+/** Facebook and Instagram lead ads (docs/ENQUIRIES.md §7); URL per organization: …/metaLeadsWebhook?o=<orgId>. */
+export const metaLeadsWebhook = onRequest(
+  WEBHOOK,
+  answering('webhook:metaLeads', async (req, res) => (await import('./enquiries/index.js')).handleMetaLeadsWebhook(req, res)),
+);
+
 /** Courier status updates for home delivery (Porter…); URL per branch: …/deliveryWebhook?o=<orgId>&b=<branchId>&t=<token>. */
 export const deliveryWebhook = onRequest(
   WEBHOOK,
@@ -103,15 +109,20 @@ export const deliveryWebhook = onRequest(
 // The website's own data and forms, and the feedback page's (measured apart for Master control → Speed).
 const siteData = answering('site:public', async (req, res) => (await import('./site/public.js')).handleSitePublic(req, res));
 const feedbackPage = answering('site:feedback', async (req, res) => (await import('./feedback/public.js')).handleFeedbackPublic(req, res));
+const referPage = answering('site:refer', async (req, res) => (await import('./enquiries/index.js')).handleReferPublic(req, res));
 
 /**
  * Public website data (apps/site): branches, plans and prices; served as /api/public on the website through a Hosting
- * rewrite. Also the website's forms and taps, both apps' browser error reports (/api/client-error, on both sites), and
- * the feedback page's forms and answers (/api/feedback, joined here so the site module needn't import feedback).
+ * rewrite. Also the website's forms and taps, both apps' browser error reports (/api/client-error, on both sites), the
+ * feedback page's forms and answers (/api/feedback) and the referral page's (/api/refer), joined here so the site
+ * module needn't import feedback or enquiries.
  */
-export const sitePublic = onRequest(SITE, (req, res) =>
-  (req.path || req.url || '').split('?')[0].endsWith('/api/feedback') ? feedbackPage(req, res) : siteData(req, res),
-);
+export const sitePublic = onRequest(SITE, (req, res) => {
+  const path = (req.path || req.url || '').split('?')[0];
+  if (path.endsWith('/api/feedback')) return feedbackPage(req, res);
+  if (path.endsWith('/api/refer')) return referPage(req, res);
+  return siteData(req, res);
+});
 
 /** The website's server-rendered pages (blog, branch pages, About, previews): /blog/**, /branches/*, /about, /preview/** through Hosting rewrites. */
 export const sitePages = onRequest(SITE, answering('site:pages', async (req, res) => (await import('./site/pages.js')).handleSitePages(req, res)));
@@ -121,6 +132,17 @@ export const whatsapp = {
   send: onDocumentCreated(
     { document: 'orgs/{orgId}/whatsappOutbox/{id}', region: REGION, retry: false, secrets: [SEALING_KEY] },
     lazily('send:whatsapp', async (e) => (await import('./messaging/index.js')).sendWhatsApp(e.params.orgId, e.params.id)),
+  ),
+};
+
+/**
+ * Enquiries (docs/ENQUIRIES.md §4): each new website submission; a membership enquiry becomes an enquiry by itself where
+ * the Enquiries module is On at its branch and the branch's setting says so (else staff make it from Submissions).
+ */
+export const enquiries = {
+  fromWebsite: onDocumentCreated(
+    { document: 'siteSubmissions/{id}', region: REGION, retry: false },
+    lazily('trigger:enquiriesFromWebsite', async (e) => (await import('./enquiries/index.js')).takeInSubmission(e.params.id)),
   ),
 };
 
@@ -157,6 +179,11 @@ export const scheduled = {
   paymentsNightly: onSchedule(
     { schedule: 'every day 02:10', ...JOB, secrets: [SEALING_KEY] },
     lazily('job:paymentsNightly', async () => (await import('./billing/index.js')).paymentsNightly(), 'now'),
+  ),
+  /** Every hour: follow-up reminders (from 9 am India time) and Facebook leads to fetch again (docs/ENQUIRIES.md). */
+  enquiries: onSchedule(
+    { schedule: 'every 60 minutes', ...JOB, secrets: [SEALING_KEY] },
+    lazily('job:enquiries', async () => (await import('./enquiries/index.js')).runEnquiriesJob(), 'now'),
   ),
   /** 09:45 India time: everyone's summary, ready for 10 am. */
   dailySummaries: onSchedule(

@@ -200,4 +200,6 @@ export const LINKS = {
   payments: '/ops/payments',
   /** A member's page is this, then `/` and their id. */
   members: '/ops/members',
+  /** An enquiry's page is this, then `/` and its id. */
+  enquiries: '/ops/enquiries',
 };

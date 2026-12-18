@@ -60,12 +60,35 @@ export function MemberPicker({ orgId, branchId, onPick, adultsOnly, label: text 
   );
 }
 
-export function MemberDialog({ orgId, branchId, member, onClose, onSaved }: { orgId: string; branchId: string; member?: Member; onClose: () => void; onSaved: (id: string) => void }) {
+/** Someone to register from their enquiry (Members → Enquiries): the form starts with what they told us. */
+export interface FromEnquiry {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string;
+}
+
+export function MemberDialog({
+  orgId,
+  branchId,
+  member,
+  enquiry,
+  onClose,
+  onSaved,
+}: {
+  orgId: string;
+  branchId: string;
+  member?: Member;
+  /** Registers them from this enquiry, which is then marked joined and linked to the new member. */
+  enquiry?: FromEnquiry;
+  onClose: () => void;
+  onSaved: (id: string) => void;
+}) {
   const [f, setF] = useState({
-    fullName: member?.fullName ?? '',
+    fullName: member?.fullName ?? enquiry?.name ?? '',
     dob: member?.dob ?? '',
-    phone: member?.phone?.replace('+91', '') ?? '',
-    email: member?.email ?? '',
+    phone: (member?.phone ?? enquiry?.phone)?.replace('+91', '') ?? '',
+    email: member?.email ?? enquiry?.email ?? '',
     relationship: member?.guardian?.relationship ?? '',
     aadhaar: '',
   });
@@ -94,7 +117,9 @@ export function MemberDialog({ orgId, branchId, member, onClose, onSaved }: { or
     };
     const res = member
       ? await command<{ memberId: string }>('members-update', { ...body, memberId: member.id })
-      : await command<{ memberId: string }>('members-register', { ...body, homeBranchId: branchId });
+      : enquiry
+        ? await command<{ memberId: string }>('enquiries-convert', { ...body, enquiryId: enquiry.id, homeBranchId: branchId })
+        : await command<{ memberId: string }>('members-register', { ...body, homeBranchId: branchId });
     onSaved(res.memberId);
     onClose();
   });
