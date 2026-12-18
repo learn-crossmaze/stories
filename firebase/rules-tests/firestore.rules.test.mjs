@@ -206,7 +206,7 @@ describe('the second sign-in step (docs/RBAC.md §4.2)', () => {
   // Employee documents have their own helper (seesDocuments); an all-branches owner holds both permissions it accepts.
   it('keeps employee documents closed to an all-branches owner until the sign-in has passed', async () => {
     const corpOwner = (s2at) => as('olga', { ...claims({ [CORP]: { r: ['OWN'], b: ['*'] } }), ...step(s2at) });
-    const queue = (db) => getDocs(query(collectionGroup(db, 'documents'), where('orgId', '==', CORP), where('status', '==', 'PENDING')));
+    const queue = (db) => getDocs(query(collectionGroup(db, 'documents'), where('orgId', '==', CORP), where('status', '==', 'PENDING'), orderBy('uploadedAt', 'asc')));
     for (const db of [corpOwner([]), corpOwner([SIGNED_IN - 60])]) {
       await assertFails(getDoc(doc(db, `orgs/${CORP}/employees/e-cen/documents/doc1`)));
       await assertFails(getDocs(collection(db, `orgs/${CORP}/employees/e-nth/documents`)));
@@ -554,7 +554,8 @@ describe('HRMS employee records', () => {
   });
 
   it('documents: HR sees the queue, employees their own, branch managers and finance none', async () => {
-    await assertSucceeds(getDocs(query(collectionGroup(hrAdmin(), 'documents'), where('orgId', '==', CORP), where('status', '==', 'PENDING'))));
+    // Ordered like the app's queue (hrDocuments.ts), so the index audit finds its index.
+    await assertSucceeds(getDocs(query(collectionGroup(hrAdmin(), 'documents'), where('orgId', '==', CORP), where('status', '==', 'PENDING'), orderBy('uploadedAt', 'asc'))));
     await assertSucceeds(getDoc(doc(alice(), `orgs/${CORP}/employees/e-cen/documents/doc1`)));
     await assertSucceeds(getDocs(query(collection(alice(), `orgs/${CORP}/employees/e-cen/documents`), where('employeeUid', '==', 'alice'))));
     await assertFails(getDoc(doc(alice(), `orgs/${CORP}/employees/e-nth/documents/doc2`)));

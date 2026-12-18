@@ -95,8 +95,11 @@ else run('npx firebase login', { what: 'Firebase sign-in' });
 
 // ------------------------------------------------------------------ 4. backend
 step(4, 'Deploying the backend (functions, Firestore rules and indexes, Storage rules)');
+// The deploy's discovery step loads the functions' entry and gives up after 10 seconds by default. The entry loads
+// each domain only on first use, but firebase-functions still loads the Firestore SDK for the Firestore triggers
+// (about 680 files), and on Windows, where reading many small files is slow, that has not been measured: keep the room.
 run(`npx firebase deploy --only firestore,functions,storage --project ${PROJECT}`, {
-  env: force ? { STORIES_DEPLOY_FORCE: '1' } : {},
+  env: { FUNCTIONS_DISCOVERY_TIMEOUT: '60', ...(force ? { STORIES_DEPLOY_FORCE: '1' } : {}) },
   what: 'The backend deploy',
 });
 

@@ -34,5 +34,5 @@ credentials.json
 # Local emulator configs with alternative ports (e.g. firebase.me.json), for running several suites at once
 /firebase.*.json
 
-# The query shapes the emulator tests ran, for the index audit (functions/test/indexAudit)
+# The query shapes the emulator and rules tests ran, for the index audit (functions/test/indexAudit)
 .index-audit/

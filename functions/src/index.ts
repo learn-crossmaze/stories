@@ -10,11 +10,13 @@
 //
 // Loading on first use (docs/ARCHITECTURE.md): the deploy's discovery step loads this file to learn which functions
 // exist, and gives up after 10 seconds. So this file imports only firebase-functions, core/options.ts, core/router.ts
-// and routes.ts, which load nothing more when read (`npm run functions:package`, in CI, refuses anything else): each
-// function loads its own code on its first call. `api` loads the domain of the action
+// and routes.ts, which load nothing more when read (`npm run functions:package`, in CI, loads this file as discovery
+// does and refuses anything else): each function loads its own code on its first call. firebase-functions/v2/firestore
+// still loads the Firestore SDK for the two senders' triggers, most of what discovery reads, so tools/publish.mjs
+// keeps discovery's limit at 60 seconds. `api` loads the domain of the action
 // called; a webhook, job or sender its own domain; all of them the notification channels (routes.ts `channels`).
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
-import { onRequest } from 'firebase-functions/v2/https';
+import { onRequest, type Request } from 'firebase-functions/v2/https';
 import { setGlobalOptions } from 'firebase-functions/v2/options';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 
@@ -27,11 +29,23 @@ setGlobalOptions({ region: REGION, maxInstances: 5 });
 /**
  * A function's code, loaded on its first call (with the notification channels), each call measured as `name` for
  * Master control → Speed (core/perf.ts; a job writes its figures at once, its instance may stop before another run).
+ * Code that fails to load fails the call: a trigger's or job's run fails (and is logged), an HTTP function answers 500.
  */
 function lazily<A extends unknown[]>(name: string, run: (...args: A) => Promise<unknown>, flush: 'due' | 'now' = 'due') {
   return async (...args: A): Promise<void> => {
     const [{ timed }] = await Promise.all([import('./core/perf.js'), channels()]);
     await timed(name, () => run(...args), { flush });
+  };
+}
+
+/** The HTTP response, as an HTTP function's handler gets it. */
+type HttpResponse = Parameters<Parameters<typeof onRequest>[0]>[1];
+
+/** `lazily` for an HTTP function: its answer waits until the call's figures are written, when a write is due (core/perf.ts timedAnswer). */
+function answering(name: string, run: (req: Request, res: HttpResponse) => Promise<unknown>) {
+  return async (req: Request, res: HttpResponse): Promise<void> => {
+    const [{ timedAnswer }] = await Promise.all([import('./core/perf.js'), channels()]);
+    await timedAnswer(name, res, () => run(req, res));
   };
 }
 
@@ -70,29 +84,29 @@ export const hr = router(lookupLegacy('hr'));
 /** Razorpay webhook (payment_link.paid, qr_code.credited); URL per branch: …/razorpayWebhook?o=<orgId>&b=<branchId>. */
 export const razorpayWebhook = onRequest(
   WEBHOOK,
-  lazily('webhook:razorpay', async (req, res) => (await import('./billing/index.js')).handleRazorpayWebhook(req, res)),
+  answering('webhook:razorpay', async (req, res) => (await import('./billing/index.js')).handleRazorpayWebhook(req, res)),
 );
 
 /** WhatsApp (Meta) webhook: delivery updates and STOP replies; URL per branch: …/whatsappWebhook?o=<orgId>&b=<branchId>. */
 export const whatsappWebhook = onRequest(
   WEBHOOK,
-  lazily('webhook:whatsapp', async (req, res) => (await import('./messaging/index.js')).handleWhatsAppWebhook(req, res)),
+  answering('webhook:whatsapp', async (req, res) => (await import('./messaging/index.js')).handleWhatsAppWebhook(req, res)),
 );
 
 /** Courier status updates for home delivery (Porter…); URL per branch: …/deliveryWebhook?o=<orgId>&b=<branchId>&t=<token>. */
 export const deliveryWebhook = onRequest(
   WEBHOOK,
-  lazily('webhook:delivery', async (req, res) => (await import('./delivery/index.js')).handleDeliveryWebhook(req, res)),
+  answering('webhook:delivery', async (req, res) => (await import('./delivery/index.js')).handleDeliveryWebhook(req, res)),
 );
 
 /**
  * Public website data (apps/site): branches, plans and prices; served as /api/public on the website through a Hosting
  * rewrite. Also the website's forms and taps, and both apps' browser error reports (/api/client-error, on both sites).
  */
-export const sitePublic = onRequest(SITE, lazily('site:public', async (req, res) => (await import('./site/public.js')).handleSitePublic(req, res)));
+export const sitePublic = onRequest(SITE, answering('site:public', async (req, res) => (await import('./site/public.js')).handleSitePublic(req, res)));
 
 /** The website's server-rendered pages (blog, branch pages, About, previews): /blog/**, /branches/*, /about, /preview/** through Hosting rewrites. */
-export const sitePages = onRequest(SITE, lazily('site:pages', async (req, res) => (await import('./site/pages.js')).handleSitePages(req, res)));
+export const sitePages = onRequest(SITE, answering('site:pages', async (req, res) => (await import('./site/pages.js')).handleSitePages(req, res)));
 
 /** Sends each queued WhatsApp message (orgs/{o}/whatsappOutbox); opens the branch's sealed token. */
 export const whatsapp = {

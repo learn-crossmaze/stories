@@ -1,16 +1,24 @@
 // The functions package check's rules (tools/lib/functionsPackage.mjs; `npm run functions:package`). The upload list
 // is made by the Firebase CLI's own code from a throwaway folder; the rest is pure.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   entryProblems,
+  entryReach,
   functionsConfig,
+  loadChain,
+  loadProblems,
+  loadSummary,
+  packageOf,
   packageProblems,
   reachedFrom,
+  relativeLoads,
   staticImports,
   uploadFiles,
   uploadIgnores,
@@ -70,6 +78,110 @@ describe('what the entry loads when the deploy reads it', () => {
     const problems = entryProblems(reader(files));
     assert.equal(problems.length, 1);
     assert.match(problems[0], /gone\.ts is imported by functions\/src\/a\.ts but was not found/);
+  });
+
+  it('lists the files of ours reading the entry reads, and none it loads with import()', () => {
+    const files = {
+      'index.ts': "import { router } from './core/router.js';\nconst f = () => import('./billing/index.js');",
+      'core/router.ts': "import { REGION } from './options.js';",
+      'core/options.ts': '',
+      'billing/index.ts': '',
+    };
+    assert.deepEqual(entryReach(reader(files)), { files: ['index.ts', 'core/router.ts', 'core/options.ts'], problems: [] });
+  });
+});
+
+// What Node loaded when the probe (tools/functions-entry-probe.mjs) read the entry, as relativeLoads gives it.
+const FF = 'node_modules/firebase-functions/lib/esm';
+const LOADS = [
+  { file: 'lib/index.js', parent: null },
+  { file: `${FF}/v2/providers/firestore.mjs`, parent: 'lib/index.js' },
+  { file: 'node_modules/firebase-admin/lib/esm/firestore/index.js', parent: `${FF}/v2/providers/firestore.mjs` },
+  { file: 'node_modules/@google-cloud/firestore/build/src/index.js', parent: 'node_modules/firebase-admin/lib/esm/firestore/index.js' },
+  { file: 'node_modules/google-gax/build/src/index.js', parent: 'node_modules/@google-cloud/firestore/build/src/index.js' },
+  { file: 'node:stream', parent: 'node_modules/google-gax/build/src/index.js' },
+  { file: 'lib/core/router.js', parent: 'lib/index.js' },
+  { file: `${FF}/v2/providers/https.mjs`, parent: 'lib/core/router.js' },
+];
+const REACH = new Set(['lib/index.js', 'lib/core/router.js']);
+
+describe('what reading the entry loads, as Node loaded it', () => {
+  it('names the package a file belongs to, scoped or not, and none for a file of ours', () => {
+    assert.equal(packageOf('node_modules/zod/index.js'), 'zod');
+    assert.equal(packageOf('node_modules/@grpc/grpc-js/build/src/index.js'), '@grpc/grpc-js');
+    assert.equal(packageOf('node_modules/a/node_modules/@x/y/z.js'), '@x/y');
+    assert.equal(packageOf('lib/index.js'), null);
+  });
+
+  it('reads the probe’s URLs as paths in the functions folder', () => {
+    const dir = join(tmpdir(), 'fn');
+    const url = (p) => pathToFileURL(join(dir, p)).href;
+    assert.deepEqual(relativeLoads([{ url: url('lib/index.js'), parent: null }, { url: 'node:fs', parent: url('lib/index.js') }], dir), [
+      { file: 'lib/index.js', parent: null },
+      { file: 'node:fs', parent: 'lib/index.js' },
+    ]);
+  });
+
+  it('tells how a file came to be loaded, by our file names and package names', () => {
+    assert.deepEqual(loadChain(LOADS, 'node_modules/google-gax/build/src/index.js'), [
+      'lib/index.js', 'firebase-functions', 'firebase-admin', '@google-cloud/firestore', 'google-gax',
+    ]);
+  });
+
+  it('lets firebase-functions load what it needs, the Firestore SDK included, and sums it up', () => {
+    assert.deepEqual(loadProblems({ loads: LOADS, reach: REACH, forbidden: ['pdf-lib', 'zod'] }), []);
+    assert.deepEqual(loadSummary(LOADS), {
+      files: 7,
+      ours: 2,
+      packages: 4,
+      firestore: { files: 2, via: ['lib/index.js', 'firebase-functions', 'firebase-admin', '@google-cloud/firestore'] },
+    });
+  });
+
+  it('refuses a file of ours the entry does not import when read, a package ours load, and our own dependencies however loaded', () => {
+    const loads = [
+      ...LOADS,
+      { file: 'lib/billing/index.js', parent: 'lib/routes.js' }, // imported while routes.js is read (a top-level await)
+      { file: 'lib/routes.js', parent: 'lib/index.js' },
+      { file: 'node_modules/firebase-admin/lib/esm/auth/index.js', parent: 'lib/core/router.js' },
+      { file: 'node_modules/zod/index.js', parent: `${FF}/v2/providers/https.mjs` },
+      { file: 'node_modules/zod/v4.js', parent: 'node_modules/zod/index.js' },
+    ];
+    const problems = loadProblems({ loads, reach: new Set([...REACH, 'lib/routes.js']), forbidden: ['pdf-lib', 'zod'] });
+    assert.equal(problems.length, 3);
+    assert.match(problems[0], /^lib\/billing\/index\.js is loaded when the deploy reads the entry \(lib\/index\.js → lib\/routes\.js → lib\/billing\/index\.js\)/);
+    assert.match(problems[1], /^lib\/core\/router\.js loads the package firebase-admin/);
+    assert.match(problems[2], /^zod is loaded when the deploy reads the entry \(lib\/index\.js → lib\/core\/router\.js → firebase-functions → zod\)/);
+  });
+
+  it('the probe lists every file Node loads for the entry, by import and by require, with who asked for it', (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'stories-probe-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const files = {
+      'package.json': '{"type":"module"}',
+      'lib/index.js': "import './core/a.js';\nimport light from 'light';\nexport const x = light;\nexport const later = () => import('./billing/index.js');",
+      'lib/core/a.js': 'export const a = 1;',
+      'lib/billing/index.js': 'export const b = 1;',
+      'node_modules/light/package.json': '{"name":"light","main":"index.cjs"}',
+      'node_modules/light/index.cjs': "module.exports = require('./more.cjs');",
+      'node_modules/light/more.cjs': "require('node:path'); module.exports = 1;",
+    };
+    for (const [f, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, f)), { recursive: true });
+      writeFileSync(join(dir, f), text);
+    }
+    const probe = fileURLToPath(new URL('../functions-entry-probe.mjs', import.meta.url));
+    const run = spawnSync(process.execPath, [probe, join(dir, 'lib/index.js')], { cwd: dir, encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    const { ms, loaded } = JSON.parse(run.stdout.trim().split('\n').at(-1));
+    assert.equal(typeof ms, 'number');
+    assert.deepEqual(relativeLoads(loaded, dir), [
+      { file: 'lib/index.js', parent: null },
+      { file: 'lib/core/a.js', parent: 'lib/index.js' },
+      { file: 'node_modules/light/index.cjs', parent: 'lib/index.js' },
+      { file: 'node_modules/light/more.cjs', parent: 'node_modules/light/index.cjs' },
+      { file: 'node:path', parent: 'node_modules/light/more.cjs' },
+    ]);
   });
 });
 

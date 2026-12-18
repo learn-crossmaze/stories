@@ -1,17 +1,11 @@
 // Records the shape of every Firestore query an emulator test runs (its collection, filters, orders and sums: never a
 // value), for the index audit at the end of the run (./rules.ts, ./globalSetup.ts). Loaded by test/setup.ts; does
 // nothing outside the emulators.
-import { appendFileSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { Query } from 'firebase-admin/firestore';
 
 import { db } from '../../src/core/firebase.js';
 import type { QueryShape } from './rules.js';
-
-/** Where the shapes go (git-ignored, outside the functions folder so a deploy never uploads it). */
-export const RECORD = fileURLToPath(new URL('../../../.index-audit/queries.jsonl', import.meta.url));
+import { keepShape, RECORDS } from './shapes.js';
 
 interface Filter {
   fieldFilter?: { field: { fieldPath: string }; op: string };
@@ -36,22 +30,16 @@ function flatten(f: Filter | undefined, out: QueryShape['filters'] = []): QueryS
   return out;
 }
 
-const written = new Set<string>();
 function record(q: StructuredQuery, sums: string[]) {
   const from = q.from[0];
   if (!from) return;
-  const shape: QueryShape = {
+  keepShape(RECORDS.functions, {
     group: !!from.allDescendants,
     collection: from.collectionId,
     filters: flatten(q.where),
     orders: (q.orderBy ?? []).map((o) => ({ field: o.field.fieldPath, dir: o.direction })),
     sums,
-  };
-  const line = JSON.stringify(shape);
-  if (written.has(line)) return;
-  written.add(line);
-  mkdirSync(dirname(RECORD), { recursive: true });
-  appendFileSync(RECORD, `${line}\n`);
+  });
 }
 
 type Patchable = Record<string, (...a: unknown[]) => unknown> & { __indexAudit?: boolean };

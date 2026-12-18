@@ -2,7 +2,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { db } from '../../src/core/firebase.js';
-import { enablePerf, flushPerf, pendingTallies, perfRef, record, timed } from '../../src/core/perf.js';
+import { enablePerf, FLUSH_MS, FLUSH_NAME, flushPerf, pendingTallies, perfRef, record, timed } from '../../src/core/perf.js';
 import { dateKeyIST } from '../../src/core/time.js';
 import * as fns from '../../src/index.js';
 import * as orgs from '../../src/organization/orgs.js';
@@ -91,7 +91,8 @@ describe('Master control → Speed', () => {
     expect(await failure(call(fns.api, owner, { action: 'orgs-create', name: 'Not Mine Org', type: 'CORPORATE' }))).toBe('FORBIDDEN');
     expect(await failure(call(fns.api, sa, { action: 'nope' }))).toBe('UNKNOWN_ACTION'); // not an action: not counted
     expect(await flushPerf(true)).toBe(true);
-    expect(pendingTallies()).toEqual([]);
+    // What is left is the write itself, measured (one read), to be written next time.
+    expect(pendingTallies()).toEqual([expect.objectContaining({ name: FLUSH_NAME, n: 1, reads: 1, failed: 0 })]);
 
     const page = await report();
     expect(page).toMatchObject({ days: 7, to: today(), slowMs: 2000 });
@@ -138,6 +139,41 @@ describe('Master control → Speed', () => {
     expect((await perfRef(today()).get()).get('calls')['books-create']).toEqual({
       name: 'books-create', n: 7, ms: 3100, maxMs: 2500, reads: 18, maxReads: 7, slow: 1, refused: 1, failed: 1,
     });
+  });
+
+  it('a new instance writes its first call at once, then at most every 2 minutes, and its writes show too', async () => {
+    enablePerf(true, 0); // a new instance: it has never written
+    await timed('test-first', async () => 1);
+    expect((await perfRef(today()).get()).get('calls')['test-first']).toMatchObject({ n: 1 });
+    await timed('test-first', async () => 2);
+    expect((await perfRef(today()).get()).get('calls')['test-first']).toMatchObject({ n: 1 }); // not due yet
+    expect(pendingTallies().map((t) => t.name).sort()).toEqual([FLUSH_NAME, 'test-first']);
+    expect(await flushPerf(false, new Date(Date.now() + FLUSH_MS))).toBe(true);
+    const calls = (await perfRef(today()).get()).get('calls');
+    expect(calls['test-first']).toMatchObject({ n: 2 });
+    expect(calls[FLUSH_NAME]).toMatchObject({ n: 1, reads: 1, failed: 0 });
+  });
+
+  it('an HTTP function answers only once its figures are written', async () => {
+    enablePerf(true, 0);
+    let stored: Promise<FirebaseFirestore.DocumentSnapshot> | undefined;
+    const res = {
+      statusCode: 0,
+      status(code: number) {
+        res.statusCode = code;
+        return res;
+      },
+      set: () => res,
+      json: (body: unknown) => res.end(JSON.stringify(body)),
+      send: (body?: unknown) => res.end(body),
+      end(..._args: unknown[]) {
+        stored = perfRef(today()).get(); // what the database holds when the answer leaves
+        return res;
+      },
+    };
+    await fns.sitePublic({ method: 'GET', headers: {}, path: '/api/public', url: '/api/public', query: {} } as never, res as never);
+    expect(res.statusCode).toBe(200);
+    expect((await stored!).get('calls')['site:public']).toMatchObject({ n: 1, failed: 0 });
   });
 
   it('writes nothing while the figures are off (tests, the emulators)', async () => {

@@ -4,8 +4,11 @@
 //
 // Two things a deploy can get wrong that no test of the code itself sees:
 //   - The deploy's discovery step loads functions/src/index.ts (compiled) to learn which functions exist, and gives up
-//     after 10 seconds. That file, and what it imports when read, may load only firebase-functions and Node's own
-//     modules; everything else is loaded with import() inside the functions, on their first call.
+//     after 10 seconds (tools/publish.mjs gives it 60). That file, and the files of ours it imports when read, may
+//     import only firebase-functions and Node's own modules; everything else is loaded with import() inside the
+//     functions, on their first call. firebase-functions loads what it needs in turn, and that is not ours to choose:
+//     its Firestore triggers load the Firestore SDK (most of what discovery reads). The check loads the entry in a
+//     process of its own and lists every file Node read (loadProblems, loadSummary).
 //   - The upload is the functions folder minus the `ignore` patterns of firebase.json, which match a bare name
 //     anywhere: "src" once also dropped every compiled folder named src. A file the code loads that the upload leaves
 //     out breaks every call of the function in production, after every test here passed.
@@ -13,8 +16,9 @@
 // Imported, never run: the script runs its check unconditionally (tools/lib/deploy.mjs says why).
 import { createRequire } from 'node:module';
 import { posix, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-/** What the entry, and what it imports when read, may load: firebase-functions and Node's own modules. */
+/** What the entry, and the files of ours it imports when read, may import: firebase-functions and Node's own modules. */
 const lightPackage = (spec) => spec === 'firebase-functions' || spec.startsWith('firebase-functions/') || spec.startsWith('node:');
 
 const STATEMENT = /^\s*(?:import|export)\b/;
@@ -56,9 +60,13 @@ const tsOf = (js) => js.replace(/\.js$/, '.ts');
  * TypeScript source at a path relative to functions/src, or undefined. Follows every static import of a file of our
  * own, so a light file that starts importing a heavy one is caught wherever it sits.
  */
-export function entryProblems(read, entry = 'index.ts') {
+export const entryProblems = (read, entry = 'index.ts') => entryReach(read, entry).problems;
+
+/** entryProblems, and the files of our own reading `entry` reads (`files`, paths relative to functions/src). */
+export function entryReach(read, entry = 'index.ts') {
   const problems = [];
   const seen = new Set();
+  const files = [];
   const visit = (file, via) => {
     if (seen.has(file)) return;
     seen.add(file);
@@ -67,6 +75,7 @@ export function entryProblems(read, entry = 'index.ts') {
       problems.push(`functions/src/${file} is imported by functions/src/${via.at(-1)} but was not found.`);
       return;
     }
+    files.push(file);
     const path = [...via, file];
     for (const spec of staticImports(text)) {
       if (spec.startsWith('.')) visit(tsOf(resolveFrom(file, spec)), path);
@@ -78,7 +87,7 @@ export function entryProblems(read, entry = 'index.ts') {
     }
   };
   visit(entry, []);
-  return problems;
+  return { files, problems };
 }
 
 // Relative module specifiers in compiled JavaScript: `from './x.js'`, `import './x.js'`, `import('./x.js')`.
@@ -160,3 +169,90 @@ export function packageProblems({ upload, main, reached }) {
     problems.push(`The upload would include ${f}, which holds keys: add it to "ignore" in firebase.json.`);
   return problems;
 }
+
+// ---------------------------------------------------------------- what reading the entry loads, as Node loaded it
+
+/** The package a path inside node_modules belongs to ('@scope/name' or 'name'); null for a file of our own. */
+export function packageOf(path) {
+  const at = path.lastIndexOf('node_modules/');
+  if (at < 0) return null;
+  const [first, second] = path.slice(at + 'node_modules/'.length).split('/');
+  return first.startsWith('@') ? `${first}/${second}` : first;
+}
+
+/**
+ * The probe's list (tools/functions-entry-probe.mjs: { url, parent } with file: and node: URLs) as `{ file, parent }`
+ * paths relative to the functions folder `dir`, with forward slashes; Node's own modules stay `node:x`.
+ */
+export function relativeLoads(loaded, dir) {
+  const rel = (url) => {
+    if (!url?.startsWith('file:')) return url ?? null;
+    const path = relative(dir, fileURLToPath(url)).split(sep).join('/');
+    return path.startsWith('..') ? fileURLToPath(url) : path;
+  };
+  return loaded.map(({ url, parent }) => ({ file: rel(url), parent: rel(parent) }));
+}
+
+const isNode = (file) => file.startsWith('node:');
+const isOurs = (file) => !isNode(file) && packageOf(file) === null;
+
+/** How `file` came to be loaded, from the entry: our files by name, a package's files by the package's name. */
+export function loadChain(loads, file) {
+  const parents = new Map(loads.map((l) => [l.file, l.parent]));
+  const steps = [];
+  for (let at = file; at && steps.length < 200; at = parents.get(at)) {
+    const step = isOurs(at) ? at : packageOf(at);
+    if (steps[0] !== step) steps.unshift(step);
+  }
+  return steps;
+}
+
+/**
+ * Why what reading the entry loaded (`loads`, from relativeLoads) is more than it may be (empty: it isn't):
+ *   - a file of ours that is not in `reach` (the compiled names of entryReach's files): read by a computed import, or
+ *     by one made while a file is read;
+ *   - a package a file of ours asks for, other than firebase-functions;
+ *   - any of `forbidden` (the functions' own dependencies that firebase-functions doesn't need), whoever asks for it.
+ * What firebase-functions loads for itself (the Firestore SDK for the Firestore triggers) is allowed: loadSummary
+ * reports it.
+ */
+export function loadProblems({ loads, reach, forbidden }) {
+  const problems = [];
+  const reported = new Set();
+  const via = (file) => loadChain(loads, file).join(' → ');
+  for (const { file, parent } of loads) {
+    if (isNode(file)) continue;
+    if (isOurs(file)) {
+      if (!reach.has(file)) problems.push(`${file} is loaded when the deploy reads the entry (${via(file)}): load it with import() inside the function.`);
+      continue;
+    }
+    const pkg = packageOf(file);
+    if (parent && isOurs(parent) && pkg !== 'firebase-functions' && !reported.has(`${parent}>${pkg}`)) {
+      reported.add(`${parent}>${pkg}`);
+      problems.push(`${parent} loads the package ${pkg} when the deploy reads the entry: load it with import() inside the function.`);
+    }
+    if (forbidden.includes(pkg) && !reported.has(pkg)) {
+      reported.add(pkg);
+      problems.push(`${pkg} is loaded when the deploy reads the entry (${via(file)}), though only the functions' own code needs it.`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * What reading the entry read: files in all, ours, and those read for the Firestore SDK (its own and what it loads in
+ * turn: gRPC, Google's API client), with how it came to be loaded.
+ */
+export function loadSummary(loads) {
+  const files = loads.filter((l) => !isNode(l.file));
+  const chains = files.map((l) => loadChain(loads, l.file));
+  const firestore = chains.filter((c) => c.includes(FIRESTORE_SDK));
+  return {
+    files: files.length,
+    ours: files.filter((l) => isOurs(l.file)).length,
+    packages: new Set(files.map((l) => packageOf(l.file)).filter(Boolean)).size,
+    firestore: firestore.length ? { files: firestore.length, via: firestore[0].slice(0, firestore[0].indexOf(FIRESTORE_SDK) + 1) } : null,
+  };
+}
+
+const FIRESTORE_SDK = '@google-cloud/firestore';

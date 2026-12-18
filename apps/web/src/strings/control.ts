@@ -384,6 +384,7 @@ export const ct = {
     'site:pages': 'Website: pages',
     'send:whatsapp': 'Sending a WhatsApp message',
     'send:email': 'Sending an email',
+    'perf:flush': 'Saving these speed figures',
   } as Record<string, string>,
   speedJob: (name: string) => `Scheduled job: ${name}`,
 

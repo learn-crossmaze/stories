@@ -126,16 +126,21 @@ export const channels = async (): Promise<void> => {
   await Promise.all([import('./messaging/whatsapp.js'), import('./messaging/email.js')]);
 };
 
-/** The action of that name among `tables`, loading only the domains its prefix leads to (undefined: none such). */
-export function lookupIn(tables: readonly TableName[]): ActionLookup {
+/**
+ * The action of that name among `tables`, loading only the domains its prefix leads to (undefined: none such). Two of
+ * them defining it is a mistake test/unit/routers.test.ts catches; should one be deployed, the lookup fails and the
+ * call is refused (core/dispatch.ts), rather than one of the two being run. `load` is for tests.
+ */
+export function lookupIn(tables: readonly TableName[], load: (table: TableName) => Promise<Routes> = (t) => TABLES[t]()): ActionLookup {
   const served = new Set(tables);
   return async (action) => {
     const prefix = action.split('-')[0];
     const names = Object.hasOwn(PREFIXES, prefix) ? PREFIXES[prefix].filter((t) => served.has(t)) : [];
     if (!names.length) return undefined;
-    const [found] = await Promise.all([Promise.all(names.map((t) => TABLES[t]())), channels()]);
-    const routes = found.find((r) => Object.hasOwn(r, action));
-    return routes?.[action];
+    const [found] = await Promise.all([Promise.all(names.map(load)), channels()]);
+    const holding = names.filter((_, i) => Object.hasOwn(found[i], action));
+    if (holding.length > 1) throw new Error(`Action ${action} is defined in more than one domain (${holding.join(', ')}).`);
+    return holding.length ? found[names.indexOf(holding[0])][action] : undefined;
   };
 }
 

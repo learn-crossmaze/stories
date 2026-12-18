@@ -6,8 +6,11 @@
 // the same through a transaction, a count) are wrapped once, and each call keeps its own count in an
 // AsyncLocalStorage, so calls served at the same time never mix. Every call writes one structured log line (the call,
 // its time, its reads, how it ended). The figures are added up per call in this instance's memory and written to
-// `perfStats/{India date}` at most every FLUSH_MS (one read and one write), so measuring costs next to nothing:
-// numbers only, never who called or with what. Instances that stop lose at most their last FLUSH_MS of figures.
+// `perfStats/{India date}` (one read and one write) after an instance's first call, then at most every FLUSH_MS, so
+// measuring costs next to nothing: numbers only, never who called or with what. Cloud Run gives an instance no CPU
+// between calls, so the figures are written while a call is still being served (an HTTP function's answer waits for
+// them, `timedAnswer`) and an instance that stops loses at most the calls of its last FLUSH_MS. Writing them is
+// measured too (FLUSH_NAME), so the time a call waits for it shows on the page.
 //
 // The figures are kept on the live project only (core/options.ts IN_PRODUCTION): tests and the emulators count and log,
 // and write nothing unless a test switches them on (`enablePerf`).
@@ -29,6 +32,8 @@ export const FLUSH_MS = 2 * 60_000;
 export const KEEP_DAYS = 60;
 /** At most this many names per instance: every action, job and webhook fits many times over. */
 const MAX_NAMES = 1000;
+/** The name writing the figures is measured under (Master control → Speed shows it like any call). */
+export const FLUSH_NAME = 'perf:flush';
 
 export const perfRef = (date: string) => db.doc(`perfStats/${date}`);
 
@@ -117,11 +122,19 @@ export type Outcome = 'ok' | 'refused' | 'failed';
 
 let enabled = IN_PRODUCTION;
 const tallies = new Map<string, Tally>();
-let lastFlush = Date.now();
+// Never yet: an instance writes its first call's figures at once. Many instances serve one call, or a few, and stop
+// (a webhook, a sender, the website's endpoints, `api` scaled out for a moment), and their first call, the one that
+// started them, is often the slowest.
+let lastFlush = 0;
 
-/** Switches keeping the figures on or off (on for the live project; tests switch it on). Off forgets what was added up. */
-export function enablePerf(on = true): void {
+/**
+ * Switches keeping the figures on or off (on for the live project; tests switch it on). Off forgets what was added up.
+ * `lastWritten`: when this instance last wrote its figures (0: never, as a new instance; tests that look at what is
+ * added up start as an instance that has just written).
+ */
+export function enablePerf(on = true, lastWritten = Date.now()): void {
   enabled = on;
+  lastFlush = lastWritten;
   if (!on) tallies.clear();
 }
 
@@ -168,18 +181,21 @@ export function joined(a: Partial<Tally> | undefined, b: Partial<Tally>): Tally 
 export const keyOf = (name: string) => name.replace(/[^\w:-]/g, '_').slice(0, 120);
 
 /**
- * Writes what was added up since the last time, when FLUSH_MS has passed (or `force`): into today's document, in a
- * transaction, so instances writing at once add up. Measuring never breaks a call: a failed write drops its figures.
+ * Writes what was added up since the last time, when FLUSH_MS has passed since the instance last wrote (or it never
+ * has, or `force`): into today's document, in a transaction, so instances writing at once add up. Measuring never
+ * breaks a call: a failed write drops its figures. The write is itself added up (FLUSH_NAME), to be written next time.
  * Resolves to whether something was written.
  */
 export async function flushPerf(force = false, now = new Date()): Promise<boolean> {
   if (!enabled || !tallies.size) return false;
-  if (!force && now.getTime() - lastFlush < FLUSH_MS) return false;
+  if (!force && lastFlush && now.getTime() - lastFlush < FLUSH_MS) return false;
   lastFlush = now.getTime();
   const batch = [...tallies.values()];
   tallies.clear();
   const date = dateKeyIST(now);
   const ref = perfRef(date);
+  const started = performance.now();
+  let outcome: Outcome = 'ok';
   try {
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
@@ -189,8 +205,11 @@ export async function flushPerf(force = false, now = new Date()): Promise<boolea
     });
     return true;
   } catch (e) {
+    outcome = 'failed';
     logger.warn('perf: could not write the speed figures', { error: e instanceof Error ? e.message : String(e), calls: batch.length });
     return false;
+  } finally {
+    record(FLUSH_NAME, performance.now() - started, 1, outcome);
   }
 }
 
@@ -204,7 +223,9 @@ export function outcomeOf(e: unknown): Outcome {
 
 /**
  * Runs one call measured: its time and documents read, one log line, added to the day's figures, written when due
- * (`flush: 'now'` for a scheduled job, whose instance may not see another call before it stops).
+ * (`flush: 'now'` for a scheduled job, whose instance may not see another call before it stops). The figures are
+ * written after the work, and before the caller has its answer: a callable's and a trigger's answer is sent once
+ * this resolves (an HTTP function's goes through `timedAnswer`).
  */
 export async function timed<T>(name: string, fn: () => Promise<T>, opts: { flush?: 'due' | 'now' } = {}): Promise<T> {
   const started = performance.now();
@@ -224,6 +245,32 @@ export async function timed<T>(name: string, fn: () => Promise<T>, opts: { flush
     );
   } finally {
     await flushPerf(opts.flush === 'now');
+  }
+}
+
+/** What `timedAnswer` needs of an HTTP function's response: ending it. */
+interface Answer {
+  end: (...args: never[]) => unknown;
+}
+
+/**
+ * An HTTP function's call (webhooks, the website's endpoints), measured as `timed` measures it, with its answer held
+ * until the figures are written: such a handler sends its answer before it returns, and Cloud Run gives an instance
+ * next to no CPU once it has answered and may stop it, so figures written after the answer could be lost. The answer
+ * waits only when a write is due (an instance's first call, then every FLUSH_MS); it is sent however the call ends.
+ */
+export async function timedAnswer(name: string, res: Answer, fn: () => Promise<unknown>): Promise<void> {
+  const end = res.end;
+  let held: never[] | undefined;
+  res.end = (...args: never[]) => {
+    held = args;
+    return res;
+  };
+  try {
+    await timed(name, fn);
+  } finally {
+    res.end = end;
+    if (held) end.apply(res, held);
   }
 }
 

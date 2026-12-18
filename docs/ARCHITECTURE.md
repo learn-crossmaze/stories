@@ -191,7 +191,9 @@ stories/
 **Conventions**
 
 - A new action goes in its domain's `index.ts` (`'<prefix>-<verb>': handler`); `api` then serves it. Two domains
-  may not define the same action (`routes.ts` refuses to start, and `functions/test/unit/routers.test.ts` fails).
+  may not define the same action: `functions/test/unit/routers.test.ts` fails, and were one deployed, `api` would
+  refuse that action (`routes.ts` `lookupIn`, INTERNAL, logged) and the maintenance job, which loads every domain,
+  would fail on every run.
   A new prefix also goes in `PREFIXES` in `routes.ts` (the same test fails until it does).
   While the seven older routers are kept (one release, see docs/API.md), a new prefix also goes in the web `ROUTERS`
   table (`apps/web/src/data/api.ts`), which the same test checks against them.
@@ -385,26 +387,34 @@ stories/
   Every action is served by one function, `api` (docs/API.md), so any call keeps the whole backend awake; the app
   also pings it when it opens, and browsers may cache its CORS preflight for 2 hours. With the seven older routers
   kept for one release there are 21 services in all, 14 once they are removed (docs/DEPLOYMENT.md).
-- **Loading on first use:** `functions/src/index.ts` loads only `firebase-functions` and three small files:
-  `core/options.ts` (region, secrets, settings), `core/router.ts` (the callable wrapper) and `routes.ts`, which maps
-  each action prefix (`books`, `hr`, `me`, …) to the domain `index.ts` files that may hold it and imports them with
-  `import()` on the first call that needs them. Webhooks, the website's endpoints, triggers and scheduled jobs load
-  their domain inside the function. So the deploy's discovery step (10-second limit) and a new instance's start read
-  little: discovery takes about 0.6 s instead of 1.2 s. The two message channels (`messaging/whatsapp.ts`,
+- **Loading on first use:** `functions/src/index.ts` imports only `firebase-functions` and three small files of
+  ours: `core/options.ts` (region, secrets, settings), `core/router.ts` (the callable wrapper) and `routes.ts`, which
+  maps each action prefix (`books`, `hr`, `me`, …) to the domain `index.ts` files that may hold it and imports them
+  with `import()` on the first call that needs them. Webhooks, the website's endpoints, triggers and scheduled jobs
+  load their domain inside the function. So the deploy's discovery step and a new instance's start read 760 files
+  instead of 1,210 (about 0.6 s instead of 1.2 s on Linux). Most of those 760 are the Firestore SDK, which
+  `firebase-functions/v2/firestore` loads for the two Firestore triggers; `npm run publish:all` keeps the discovery
+  limit at 60 seconds (docs/DEPLOYMENT.md). The two message channels (`messaging/whatsapp.ts`,
   `messaging/email.ts`) register themselves when loaded, so every lookup loads them first; `maintenance` loads every
   domain, since it finishes any command's steps after the commit. `functions/test/unit/routers.test.ts` checks that
-  every action is found through its prefix, and `npm run functions:package` that the entry loads nothing heavier and
-  that the upload holds every file loaded this way.
+  every action is found through its prefix, and `npm run functions:package` loads the entry as discovery does and
+  checks that it reads no other file of ours and none of our own dependencies, and that the upload holds every file
+  loaded this way.
 - **Speed figures** (`core/perf.ts`; Master control → Speed for Super Admins; D35): every call through a deployed
   function (each action through `api` or an older router, `ping`, the webhooks, the website's endpoints, the two
   senders, each scheduled job) is timed and the Firestore documents it reads are counted, as Firestore bills them (a
   query's documents, one for an empty answer, one per document of a `getAll`, one per 1,000 counted). The count wraps
   the Admin SDK's read methods once and keeps each call's own tally in an `AsyncLocalStorage`, so calls served at
   the same time never mix. Each call writes one log line (`perf: true`, `call`, `ms`, `reads`, `outcome`: docs/API.md,
-  Logs) and is added to its instance's tally per call name, written at most every 2 minutes (a job's at once) to
-  `perfStats/{India date}` in a transaction, so instances add up. Numbers only, never who called or with what; kept
-  60 days (TTL); only on the live project (tests and the emulators count and log, and write nothing). An instance that
-  stops loses at most its last 2 minutes of figures. The page shows the slowest calls and those that read the most,
+  Logs) and is added to its instance's tally per call name, written to `perfStats/{India date}` in a transaction, so
+  instances add up: an instance's first call at once (many instances serve a call or a few and stop: webhooks,
+  senders, the website's endpoints, `api` scaled out), then at most every 2 minutes, a job's at once. They are written
+  while the call is still being served, since Cloud Run gives an instance next to no CPU once it has answered: a
+  callable's or trigger's answer goes after, and an HTTP function (webhooks, the website's endpoints) holds its answer
+  until they are written (`timedAnswer`). Writing them is measured too (`perf:flush`), so the time a call waits for it
+  shows on the page. Numbers only, never who called or with what; kept 60 days (TTL); only on the live project (tests
+  and the emulators count and log, and write nothing). An instance that stops loses at most the calls of its last 2
+  minutes. The page shows the slowest calls and those that read the most,
   for today, 7 or 30 days (`platform-speed`).
 - **Read cache** (`core/readCache.ts`): an instance remembers, for 5 seconds, an organization's or a branch's own
   document where it is only shown: the member area's overview, the desk's copy lookup (branch names on every scan),

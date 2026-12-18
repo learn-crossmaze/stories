@@ -104,8 +104,8 @@ npm run publish:all
 
 It gets the latest code (refusing a copy with changes or new files, as the deploy guard below does, whatever the
 options), installs (`npm ci` for the apps and the functions), signs you in to Firebase if needed, and deploys
-`firestore,functions,storage`. No tests and no site builds run
-on your computer: GitHub has done them. Options: `--dry-run`, `--no-pull`, `--no-install`, `--skip-ci-check`
+`firestore,functions,storage` (with `FUNCTIONS_DISCOVERY_TIMEOUT` set to 60 seconds, below). No tests and no site
+builds run on your computer: GitHub has done them. Options: `--dry-run`, `--no-pull`, `--no-install`, `--skip-ci-check`
 (emergency only, below). The script is `tools/publish.mjs`.
 
 If a deploy would delete a function, Firebase asks first: answer **yes** when the function was removed on purpose.
@@ -181,12 +181,16 @@ docs/EMAIL.md), and the website's book shelves (rebuilt every 6 hours). `payment
 §Nightly check). Don't split actions back into separate exported functions: a new action in its domain's
 `index.ts` is served by `api` (`functions/src/routes.ts`).
 
-Reading `functions/src/index.ts` loads only `firebase-functions` and three small files (`core/options.ts`,
-`core/router.ts`, `routes.ts`); each domain loads on its first call (docs/ARCHITECTURE.md §Loading on first use). So
-the deploy's discovery step, which reads that file with a 10-second limit, takes about 0.6 seconds (it took 1.1 to 1.2
-before), and a new instance starts sooner. `npm run functions:package` (in CI after the functions build) fails if the
-entry loads anything else, or if the upload, as the Firebase CLI computes it from `firebase.json`, would miss a file
-the functions load.
+Reading `functions/src/index.ts` loads `firebase-functions` and three small files of ours (`core/options.ts`,
+`core/router.ts`, `routes.ts`); each domain loads on its first call (docs/ARCHITECTURE.md §Loading on first use).
+`firebase-functions` still loads the Firestore SDK for the two Firestore triggers (`whatsapp-send`, `email-send`):
+about 430 of the 760 files the entry reads (1,210 before). On Linux the entry loads in about 0.5 to 0.7 seconds
+(1.1 to 1.5 before). The deploy's discovery step reads it with a 10-second limit by default; on Windows, where reading
+many small files is slow, it has not been measured, so `npm run publish:all` keeps `FUNCTIONS_DISCOVERY_TIMEOUT=60`.
+`npm run functions:package` (in CI after the functions build) loads the entry in a process of its own, as discovery
+does, and fails if it reads another file of ours or one of our own dependencies (`pdf-lib`, `zod`, …), or if the
+upload, as the Firebase CLI computes it from `firebase.json`, would miss a file the functions load; it prints what the
+entry read and how long it took.
 
 `api` goes to sleep when nobody has called it for about 15 minutes, and the first call after that waits a few
 seconds while it starts. The app softens this by pinging it when someone opens the console or the member area.
