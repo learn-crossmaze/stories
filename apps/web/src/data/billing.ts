@@ -142,6 +142,17 @@ export interface UpgradeQuote {
 }
 
 export const upgradeQuote = (orgId: string, memberId: string) => call<UpgradeQuote>('subscriptions-upgradeQuote', { orgId, memberId });
+
+/** The refer-a-friend rewards the member's next plan takes: the amount off (before any price caps it) and the extra days. */
+export interface SaleRewards {
+  count: number;
+  discountMinor: number;
+  bonusDays: number;
+}
+export const saleRewards = (orgId: string, memberId: string) => call<SaleRewards>('subscriptions-rewards', { orgId, memberId });
+
+/** What a plan option costs once the member's rewards come off (never below nothing, as the server works it out). */
+export const rewardOff = (priceMinor: number, rewards: SaleRewards | null | undefined) => Math.min(rewards?.discountMinor ?? 0, priceMinor);
 export const startUpgrade = (orgId: string, memberId: string, o: Pick<UpgradeOption, 'planId' | 'duration'>) =>
   command<{ subscriptionId: string }>('subscriptions-upgrade', { orgId, memberId, planId: o.planId, duration: o.duration });
 

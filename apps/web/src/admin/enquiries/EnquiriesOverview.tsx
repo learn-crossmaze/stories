@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { enquiriesOverview, type Overview } from '../../data/enquiries';
+import { moduleStateAt } from '../../data/modules';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { eq } from '../../strings/enquiries';
@@ -90,7 +91,7 @@ function Figures({ data }: { data: Overview }) {
 }
 
 export function EnquiriesOverviewPage() {
-  const { org, branch, myBranches } = useWorkspace();
+  const { org, branch, myBranches, modules } = useWorkspace();
   const { claims } = useAuth();
   const [months, setMonths] = useState<Overview['months']>(3);
   // Every branch together needs access to all of them; otherwise one of the person's branches.
@@ -98,7 +99,7 @@ export function EnquiriesOverviewPage() {
   const [scope, setScope] = useState<string>(() => (allowedAll ? '' : (branch?.id ?? '')));
   const data = useAsync(() => (org && (scope || allowedAll) ? enquiriesOverview(org.id, scope || null, months) : Promise.resolve(null)), [org?.id, scope, months, allowedAll]);
   if (!org) return <NoOrgState />;
-  const branches = myBranches.filter((b) => can(claims, 'enquiries.view', org.id, b.id));
+  const branches = myBranches.filter((b) => can(claims, 'enquiries.view', org.id, b.id) && moduleStateAt(modules, 'enquiries', b.id) === 'ON');
   return (
     <>
       <header className="page-header">

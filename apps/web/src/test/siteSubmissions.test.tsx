@@ -28,13 +28,18 @@ vi.mock('../data/site', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/site')>()),
   listSubmissions, getSubmission, markHandled, deleteSubmission,
 }));
-// A Senior Librarian at Central; the Enquiries module's switch where they work is `enquiriesState`.
+// A Senior Librarian at Central (and, where `myBranches` says so, North). The Enquiries module's switch at Central is
+// `enquiriesState`, at North `northState` (2026-12-18: the submission's own branch decides, not the one at work).
 let enquiriesState = 'ON';
-vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: false, o: { corp: { r: ['SLIB'], b: ['b1'] } } } }) }));
-vi.mock('../admin/Workspace', () => ({ useWorkspace: () => ({ moduleState: (k: string) => (k === 'enquiries' ? enquiriesState : 'ON') }) }));
+let northState = 'ON';
+let myBranches = ['b1'];
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: false, o: { corp: { r: ['SLIB'], b: myBranches } } } }) }));
+vi.mock('../admin/Workspace', () => ({
+  useWorkspace: () => ({ org: { id: 'corp' }, modules: { states: {}, branches: { b1: { enquiries: enquiriesState }, b2: { enquiries: northState } } } }),
+}));
 const enquiryFromWebsite = vi.fn(async (_orgId: string, id: string) => {
-  store = store.map((s) => (s.id === id ? { ...s, enquiryId: 'e1', handled: true } : s));
-  return { enquiryId: 'e1', merged: false, already: false };
+  store = store.map((s) => (s.id === id ? { ...s, enquiryId: 'e1', enquiryBranchId: s.branchId, handled: true } : s));
+  return { enquiryId: 'e1', branchId: 'b1', merged: false, already: false, tell: null };
 });
 vi.mock('../data/enquiries', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/enquiries')>()),
@@ -66,6 +71,8 @@ beforeEach(() => {
   store = [enquiry('s1', 'Asha Rao', { note: 'Call back on Monday' }), enquiry('s2', 'Ravi Kumar')];
   for (const fn of [listSubmissions, getSubmission, markHandled, deleteSubmission, enquiryFromWebsite]) fn.mockClear();
   enquiriesState = 'ON';
+  northState = 'ON';
+  myBranches = ['b1'];
 });
 
 describe('enquiries: the list', () => {
@@ -196,6 +203,26 @@ describe('enquiries: one enquiry', () => {
     await screen.findByRole('heading', { name: 'Meera Das' });
     expect(screen.queryByRole('button', { name: eq.makeEnquiry })).toBeNull();
     expect(enquiryFromWebsite).not.toHaveBeenCalled();
+  });
+
+  it("goes by the switch at the submission's own branch, whichever branch is open at work", async () => {
+    myBranches = ['b1', 'b2'];
+    enquiriesState = 'OFF';
+    store = [enquiry('s1', 'Asha Rao', { orgId: 'corp' }), enquiry('s3', 'Meera Das', { orgId: 'corp', branchId: 'b2', branchName: 'North' })];
+    const first = open(paths.adminWebsiteSubmission('s1'));
+    await screen.findByRole('heading', { name: 'Asha Rao' });
+    expect(screen.queryByRole('button', { name: eq.makeEnquiry })).toBeNull();
+    first.unmount();
+    open(paths.adminWebsiteSubmission('s3'));
+    expect(await screen.findByRole('button', { name: eq.makeEnquiry })).toBeEnabled();
+  });
+
+  it("says it joined another branch's open enquiry, without a link the person can't open", async () => {
+    store = [enquiry('s1', 'Asha Rao', { orgId: 'corp', handled: true, enquiryId: 'e9', enquiryBranchId: 'b2' })];
+    open(paths.adminWebsiteSubmission('s1'));
+    expect(await screen.findByText(eq.madeEnquiryElsewhere)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: eq.openMadeEnquiry })).toBeNull();
+    expect(screen.queryByRole('button', { name: eq.makeEnquiry })).toBeNull();
   });
 
   it('says so when the enquiry is not there (or is another branch’s)', async () => {

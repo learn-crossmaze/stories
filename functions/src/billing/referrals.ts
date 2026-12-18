@@ -60,9 +60,15 @@ export function grantReferralReward(tx: Transaction, orgId: string, friend: { me
   return { 'referral.grantedAt': FieldValue.serverTimestamp() };
 }
 
+/**
+ * A referrer's rewards waiting for their next plan: the same ones whoever reads them (the plan's transaction, the sale
+ * dialog's `subscriptions-rewards`), in document order.
+ */
+export const availableRewardsQuery = (orgId: string, memberId: string) =>
+  referralRewardsCol(orgId).where('referrerMemberId', '==', memberId).where('status', '==', 'AVAILABLE').limit(MAX_REWARDS_PER_PLAN);
+
 /** A referrer's rewards waiting for their next plan (read with the plan's other reads). */
-export const availableRewards = (tx: Transaction, orgId: string, memberId: string) =>
-  tx.get(referralRewardsCol(orgId).where('referrerMemberId', '==', memberId).where('status', '==', 'AVAILABLE').limit(MAX_REWARDS_PER_PLAN));
+export const availableRewards = (tx: Transaction, orgId: string, memberId: string) => tx.get(availableRewardsQuery(orgId, memberId));
 
 /** What a plan carries from the rewards it takes. */
 export interface PlanRewards {
@@ -77,13 +83,19 @@ export interface PlanRewards {
  */
 export function rewardsFor(priceMinor: number, rewards: readonly { id: string; terms: ReferralTerms }[]): PlanRewards | null {
   if (!rewards.length) return null;
+  const { discountMinor, bonusDays } = rewardTotals(rewards.map((r) => r.terms));
+  return { rewardIds: rewards.map((r) => r.id), discountMinor: Math.min(discountMinor, priceMinor), bonusDays };
+}
+
+/** What rewards add up to, before any price caps the amount off. */
+export function rewardTotals(terms: readonly ReferralTerms[]) {
   let discountMinor = 0;
   let bonusDays = 0;
-  for (const r of rewards) {
-    if (r.terms.kind === 'DISCOUNT') discountMinor += r.terms.amountMinor;
-    else bonusDays += r.terms.days;
+  for (const t of terms) {
+    if (t.kind === 'DISCOUNT') discountMinor += t.amountMinor;
+    else bonusDays += t.days;
   }
-  return { rewardIds: rewards.map((r) => r.id), discountMinor: Math.min(discountMinor, priceMinor), bonusDays };
+  return { discountMinor, bonusDays };
 }
 
 /** The rewards a paid plan took are used (writes only; they were AVAILABLE when the plan was made, and one plan waits at a time). */

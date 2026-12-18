@@ -36,7 +36,10 @@ upgrade replaces it).
   for them (`referralRewards`, AVAILABLE; at most 10 a plan): amounts come off the price, never below nothing
   (`planSnapshot.referralDiscountMinor`, and `priceMinor` is what is paid), and extra days are added to the term's
   end. The plan keeps them (`referral`: reward ids, amount off, days) and they are marked USED when it is paid. A reward
-  is made once, at the referred friend's first payment, in that payment's transaction (`billing/referrals.ts`).
+  is made once, at the referred friend's first payment, in that payment's transaction (`billing/referrals.ts`). The
+  counter's sale dialog reads the member's waiting rewards with `subscriptions-rewards` (`subscriptions.manage` at the
+  member's home branch: how many, the amount off, the extra days), shows them and takes the amount off the total it
+  sends with `payment`, which must equal the amount due.
 - **Renewal (D6):** paid before expiry → starts exactly when the current term ends (no gap, no overlap) and is
   recorded as the member's `nextSubscriptionId`; borrowing rolls over to it automatically at the boundary.
   Loans carry over (the limit is tracked on the member).

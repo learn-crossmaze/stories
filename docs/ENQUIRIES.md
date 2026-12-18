@@ -66,9 +66,11 @@ follow-up. Moving to *Lost* or *Joined* closes the open follow-ups. Each change 
 change from a screen showing an older one is refused (`CHANGED_MEANWHILE`).
 
 **Duplicates by mobile number.** Adding (or changing the number of) an enquiry whose number already has an **open
-enquiry anywhere in the organization**, or belongs to a **member**, is refused with `DUPLICATE_ENQUIRY`, naming them;
-staff can open that one, or *Add it anyway*. The enquiry's page lists the other enquiries with the same number the
-reader may see, and says when a member has it. Enquiries that come in by themselves (website, referral page, lead
+enquiry anywhere in the organization**, or belongs to a **member**, is refused with `DUPLICATE_ENQUIRY`: it names the
+person only when the one adding may see that enquiry (`enquiries.view` at its branch); an enquiry at another branch is
+"someone … at another branch" (ask that branch). Staff can open that one, or *Add it anyway*. The enquiry's page lists
+the other enquiries with the same number the reader may see, and names the member who has it only for a reader with
+`members.view` at that member's home branch. Enquiries that come in by themselves (website, referral page, lead
 forms) never make a second open record: someone who already has an open enquiry gets a line in its notes
 ("asked again (Website): …"), and its referrer if it had none.
 
@@ -76,12 +78,17 @@ forms) never make a second open record: someone who already has an open enquiry 
 do. *Done* asks what came of it and offers the next one; the first one done on a *New* enquiry makes it *Contacted*.
 The list shows each enquiry's next follow-up.
 
-**The day's list** (*Due today*, `enquiries-due`): the branch's open follow-ups due today or earlier, overdue ones
-marked, everyone's or *Only mine*.
+**The day's list** (*Due today*, `enquiries-due`): the branch's open follow-ups due today (all of them, up to 500)
+and the **latest 300 overdue** ones, marked, everyone's or *Only mine* (filtered in the query, so mine are never cut by
+others'). When more are overdue the list says so (`moreOverdue`): the older ones still show on their enquiries, under
+*Open*. Today's are read apart from the overdue ones, so a long backlog never hides them.
 
 **Reminders** (`job.ts`, the hourly enquiries job, from 9 am India time): each follow-up due today or overdue sends its
 owner (with no owner: everyone who holds `enquiries.manage` at the branch) a notice, **once a day** (keyed by the
-follow-up and the day). Notices are the notification list's `enquiry_follow_up` (also sent when someone else gives a
+follow-up and the day). The job goes branch by branch (skipping those where the module is off) and reads only the
+follow-ups whose **`remindOn`** (set to the due day when written) is today or earlier, in pages of 400; a reminded one
+gets `remindOn` = tomorrow, so the next page and the next run move on and a backlog of any size is worked through, at
+most 25 pages a branch a run. Notices are the notification list's `enquiry_follow_up` (also sent when someone else gives a
 member of staff an enquiry) and `enquiry_new` (an enquiry that came in by itself, to those who follow up the
 branch's enquiries); organizations choose their channels under Master control → Notifications (D33).
 
@@ -99,16 +106,20 @@ membership can't be linked. *Unlink the member* (asked first) puts the enquiry b
 referral it brought, unless the referrer's reward was already given for them (`REWARD_GIVEN`).
 
 Either way, when the enquiry has a referrer, the new member's record keeps it (`member.referral`: the referrer, the
-enquiry, and the **reward in effect at the enquiry's branch at that moment**; nothing when the member had paid
-before, as they joined before the referral counted). §5 says what happens next.
+enquiry, and the **reward in effect at the referrer's home branch at that moment**, the one their invitation card
+promises; nothing when the member had paid before, as they joined before the referral counted). §5 says what happens
+next.
 
 ## 4. The website's enquiries
 
 A **membership enquiry** sent on the website for a branch (Website → Submissions, docs/SITE.md) can become an enquiry:
 
 - **By hand:** the submission's page has *Make an enquiry* (for those who hold `enquiries.manage` at its branch, where
-  the module is On). It makes the enquiry (source *Website*, interests from who it is for, the message as notes), or
-  adds a note to the open one with that number, marks the submission followed up and links to the enquiry.
+  the module is On **at the submission's branch**, whichever branch the console has open; `enquiries-fromWebsite`
+  refuses `MODULE_OFF` there too). It makes the enquiry (source *Website*, interests from who it is for, the message
+  as notes), or adds a note to the open one with that number, marks the submission followed up and links to the
+  enquiry. The submission keeps the branch of the enquiry it went to (`enquiryBranchId`): one added to another
+  branch's open enquiry says so, with a link only for those who may see that branch's enquiries.
 - **By themselves:** where *Website enquiries become enquiries by themselves* is on for the branch (Enquiry settings,
   §6), a trigger on new submissions (`enquiries.fromWebsite` in `functions/src/index.ts`) does the same as soon as one arrives, and tells those who
   follow up the branch's enquiries. One that can't be taken in (the branch closed meanwhile) stays in Submissions.
@@ -116,12 +127,15 @@ A **membership enquiry** sent on the website for a branch (Website → Submissio
 Each submission is taken in **once** (`enquirySources/web_{submissionId}`, created in the same transaction), however
 often the trigger runs or the button is pressed.
 
+Whatever brought it in (the website, the referral page, a lead form), a note added to an open enquiry at **another
+branch** is announced to the people who follow up **that** branch's enquiries, since it is theirs to call.
+
 ## 5. Refer a friend
 
 **The member's link.** Where the module is On at a member's home branch and the membership is active, the member
 area's profile page shows **Invite a friend**: the member's link to the website's referral page,
 `storiesforall.in/refer?c={code}`, with *Share* (the phone's share sheet) or *Copy link*, its **QR code** (drawn in the
-browser), the reward the branch gives, how many friends asked through them and joined, and their rewards. The
+browser), the reward their home branch gives, how many friends asked through them and joined, and their rewards. The
 code is made the first time it is asked for (`me-referral`): 8 letters and digits that can't be mistaken for one
 another when read out, unique across Stories (`referralCodes/{code}`, created in the same transaction as the member's
 `referralCode`). Deleting a member added by mistake (D36) frees their code.
@@ -139,21 +153,25 @@ another when read out, unique across Stories (`referralCodes/{code}`, created in
   it had none), and a notice to those who follow up the branch's enquiries. The referrer's own number is refused.
 - **Spam guard and limits**, as the feedback page: a field people can't see (`website`) that robots fill in (thanked,
   nothing kept), and hourly limits counted for every try (`REFER_LIMITS`): **10 per visitor, 30 per link and 300 for
-  everyone together** (every library); over them, `429` with a plain message. A visitor is their address hashed with
+  everyone together** (every library); over them, `429` with a plain message. The `GET` has its own, counted before
+  anything is read: **60 per visitor and 3,000 for everyone together** an hour. A visitor is their address hashed with
   the day.
 - Built with DOM calls and `textContent` only; a logo only from an `https://` address.
 
 Staff adding a referred friend at the counter choose *Referral* and type the referrer's **membership number**.
 
 **The reward** (Enquiry settings, §6): none, **an amount off** the referrer's next plan (whole rupees, ₹1 to ₹10,000,
-kept in paise), or **extra days** on it (1 to 366). The rule is the one in effect at the friend's enquiry branch when
-the friend joined (§3), so changing it later doesn't change what was promised. It is **given once, at the friend's
+kept in paise), or **extra days** on it (1 to 366). The rule is the one in effect at the **referrer's home branch**
+when the friend joined (§3), the one their card showed, so changing it later doesn't change what was promised. It is **given once, at the friend's
 first payment** (`billing/referrals.ts`, in the payment's own transaction): a reward record
 (`referralRewards/{friendMemberId}`, so there can only ever be one per friend) is made available to the referrer and
 the friend's `referral.grantedAt` is set; later payments find it given. The referrer's **next plan** (new or renewal)
 takes every available reward, at most 10 a plan: amounts come off its price (never below nothing; a reward the price
 can't hold in full is used up all the same) and the days are added to its end. The rewards are **used** when that plan
-is paid. Both are audited with the plan (`referralRewards` in `subscription.create`).
+is paid. Both are audited with the plan (`referralRewards` in `subscription.create`). At the counter the sale dialog
+asks `subscriptions-rewards` (`subscriptions.manage` at the member's home branch) for the member's available rewards,
+shows them and takes them off the total it sends, so the payment taken matches the plan's price; a reward used
+meanwhile makes the server refuse the old total and the dialog reads them again.
 
 ## 6. Settings (Master control → Enquiry settings)
 
@@ -202,7 +220,8 @@ What the owner does at Meta is in [DEPLOYMENT.md](DEPLOYMENT.md) (Facebook and I
 
 ## 8. The overview
 
-**Enquiries overview** shows, for one branch or every branch (with access to all of them), over the last 1, 3, 6 or 12
+**Enquiries overview** shows, for one branch or every branch where the module is On (with access to all of them; the
+call then sends no branch, and branches where it is off are left out of the figures), over the last 1, 3, 6 or 12
 months: how many enquiries came in, joined, were lost and are still open, and the **share that joined** — **per
 source** and **per member of staff** (enquiries given to them, joined, lost). Enquiries count in the **month they came
 in**: each change moves that month's figures (`enquiryStats/{branchId}_{month}`, increments in the change's own
@@ -216,19 +235,20 @@ branch and month, however many enquiries there are. A member of staff's name is 
 | `enquiries-list` | query | `enquiries.view` at the branch | `orgId, branchId, view` (`OPEN`, `ALL` or a status), `limit` |
 | `enquiries-form` | query | `enquiries.view` at the branch | `orgId, branchId` → owners and active plans |
 | `enquiries-get` | query | `enquiries.view` at the enquiry's branch | `orgId, enquiryId` → the enquiry, its follow-ups, same-number enquiries and member |
-| `enquiries-due` | query | `enquiries.view` at the branch | `orgId, branchId, mine` |
-| `enquiries-overview` | query | `enquiries.view` at the branch (or every branch) | `orgId, branchId?, months` |
+| `enquiries-due` | query | `enquiries.view` at the branch | `orgId, branchId, mine` → today's, the latest 300 overdue, `moreOverdue` |
+| `enquiries-overview` | query | `enquiries.view` at the branch (or, without one, every branch) | `orgId, branchId?, months` |
 | `enquiries-create` | command, audited `enquiry.create` | `enquiries.manage` at the branch | `orgId, branchId, source, name, phone, email, interests, notes, ownerUid, referrerCode, followUpOn, followUpNote, allowDuplicate` |
 | `enquiries-update` | command, audited `enquiry.update` | `enquiries.manage` at the enquiry's branch | as above with `enquiryId, version` |
 | `enquiries-setStatus` | command, audited `enquiry.status` | as above | `orgId, enquiryId, status` (`CONTACTED`, `VISIT_BOOKED`, `LOST`), `lostReason, note, visitOn` |
 | `enquiries-addFollowUp` / `enquiries-doneFollowUp` | command, audited `enquiry.addFollowUp` / `enquiry.followUpDone` | as above | `orgId, enquiryId, dueOn, note` / `orgId, followUpId, outcome, next` |
 | `enquiries-convert` | command, audited `enquiry.convert` and `member.register` | as above and `members.manage` at the home branch | the member form's fields with `enquiryId, homeBranchId` |
 | `enquiries-linkMember` / `enquiries-unlinkMember` | command, audited `enquiry.linkMember` / `enquiry.unlinkMember` | as above, at the member's home branch | `orgId, enquiryId, memberId` / `orgId, enquiryId` |
-| `enquiries-fromWebsite` | command, audited `enquiry.create` (or `enquiry.askedAgain`) | `enquiries.manage` at the submission's branch | `orgId, submissionId, ownerUid` |
+| `enquiries-fromWebsite` | command, audited `enquiry.create` (or `enquiry.askedAgain`) | `enquiries.manage` at the submission's branch, the module On there | `orgId, submissionId, ownerUid` |
 | `enquiries-settings` / `-saveSettings` / `-saveBranchSettings` | query / commands, audited `config.enquiries*` | `config.manage` | `orgId[, branchId], websiteAuto, reward` |
 | `enquiries-metaSettings` / `-metaSave` / `-metaCheck` / `-metaRetry` | query / command / query / command, audited `config.metaLeads` / `config.metaLeadRetry` | Super Admin | §7 |
 | `me-referral` | query, limit 60 an hour | the member's own account, at their home branch | `orgId, branchId, memberId` |
-| `GET` / `POST /api/refer` | the website's page, no sign-in (§5) | | |
+| `subscriptions-rewards` | query (billing) | `subscriptions.manage` at the member's home branch | `orgId, memberId` → count, discountMinor, bonusDays (§5) |
+| `GET` / `POST /api/refer` | the website's page, no sign-in, hourly limits (§5) | | |
 | `metaLeadsWebhook` | Meta's webhook (§7) | the app secret's signature | |
 
 Every `enquiries-*` action and `me-referral` is in the `enquiries` module. Refusals in plain words:
@@ -240,7 +260,7 @@ Every `enquiries-*` action and `me-referral` is in the `enquiries` module. Refus
 | Where | Holds |
 |---|---|
 | `orgs/{o}/enquiries/{id}` | branchId, source, name, phone, email, interests, notes, owner{uid, name}, status, lostReason, lostNote, member{id, code, name}, referrer{memberId, name, code, branchId}, origin, nextFollowUp{id, dueOn}, month, version, created/updated/status at |
-| `orgs/{o}/enquiryFollowUps/{id}` | enquiryId, branchId, name, phone, owner, dueOn, note, status (`OPEN`, `DONE`, `CANCELLED`), outcome, remindedOn, done at and by |
+| `orgs/{o}/enquiryFollowUps/{id}` | enquiryId, branchId, name, phone, owner, dueOn, note, status (`OPEN`, `DONE`, `CANCELLED`), outcome, remindOn (the next day to remind), remindedOn, done at and by |
 | `orgs/{o}/enquiryStats/{branchId}_{month}` | branchId, month, sources.{source}{created, joined, lost}, owners.{uid}{assigned, joined, lost, name} |
 | `orgs/{o}/enquirySources/{web_… or meta_…}` | the enquiry a submission or lead was taken into (each once) |
 | `orgs/{o}/referralRewards/{friendMemberId}` | referrerMemberId, branchId, friend's id, name and number, enquiryId, terms, status (`AVAILABLE`, `USED`), paymentId, subscriptionId, granted and used at |
@@ -254,5 +274,6 @@ Every `enquiries-*` action and `me-referral` is in the `enquiries` module. Refus
 All are read and written only by the functions (the rules deny clients; `config/*` is readable in the organization, as
 every config document, and holds no key; a rules test checks the rest). Composite indexes
 (`firebase/firestore.indexes.json`): `enquiries` (`branchId`, `status`, `createdAt` desc) and (`branchId`, `createdAt`
-desc); `enquiryFollowUps` (`branchId`, `status`, `dueOn`), (`status`, `dueOn`) for the reminders and (`enquiryId`,
-`dueOn` desc); `enquiryStats` (`branchId`, `month`); `metaLeads` (`status`, `nextTryAt`).
+desc); `enquiryFollowUps` (`branchId`, `status`, `dueOn` desc) and (`branchId`, `status`, `owner.uid`, `dueOn` desc)
+for the overdue part of the day's list (today's part is equalities only), (`branchId`, `status`, `remindOn`) for the
+reminders and (`enquiryId`, `dueOn` desc); `enquiryStats` (`branchId`, `month`); `metaLeads` (`status`, `nextTryAt`).

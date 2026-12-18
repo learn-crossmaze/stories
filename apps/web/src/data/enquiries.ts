@@ -100,8 +100,12 @@ export interface EnquiryInput {
 export const listEnquiries = (orgId: string, branchId: string, view: ListView = 'OPEN') => call<{ items: Enquiry[] }>('enquiries-list', { orgId, branchId, view }).then((r) => r.items);
 export const enquiryForm = (orgId: string, branchId: string) => call<{ owners: Owner[]; plans: { id: string; name: string }[] }>('enquiries-form', { orgId, branchId });
 export const getEnquiry = (orgId: string, enquiryId: string) => call<EnquiryDetail>('enquiries-get', { orgId, enquiryId });
-export const dueFollowUps = (orgId: string, branchId: string, mine = false) => call<{ today: string; items: DueItem[] }>('enquiries-due', { orgId, branchId, mine });
-export const enquiriesOverview = (orgId: string, branchId: string | null, months: Overview['months']) => call<Overview>('enquiries-overview', { orgId, branchId, months });
+/** The day's list: today's follow-ups and the latest overdue ones (`moreOverdue`: older overdue ones were left off). */
+export const dueFollowUps = (orgId: string, branchId: string, mine = false) =>
+  call<{ today: string; items: DueItem[]; moreOverdue?: boolean }>('enquiries-due', { orgId, branchId, mine });
+/** One branch's figures, or (`branchId` null) every branch's where Enquiries is On: then no branch is sent at all. */
+export const enquiriesOverview = (orgId: string, branchId: string | null, months: Overview['months']) =>
+  call<Overview>('enquiries-overview', { orgId, ...(branchId ? { branchId } : {}), months });
 
 export const createEnquiry = (orgId: string, branchId: string, input: EnquiryInput, extra: { referrerCode?: string; followUpOn?: string | null; followUpNote?: string; allowDuplicate?: boolean } = {}) =>
   command<{ enquiryId: string }>('enquiries-create', { orgId, branchId, ...input, ...extra });
@@ -119,7 +123,7 @@ export const unlinkMember = (orgId: string, enquiryId: string) => command<{ enqu
 
 /** A website membership enquiry made an enquiry (or added to an open one with the same number). */
 export const enquiryFromWebsite = (orgId: string, submissionId: string, ownerUid: string | null = null) =>
-  command<{ enquiryId: string; merged: boolean; already: boolean }>('enquiries-fromWebsite', { orgId, submissionId, ownerUid });
+  command<{ enquiryId: string; branchId: string; merged: boolean; already: boolean }>('enquiries-fromWebsite', { orgId, submissionId, ownerUid });
 
 // ------------------------------------------------------------------ settings
 

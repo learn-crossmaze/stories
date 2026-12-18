@@ -24,7 +24,7 @@ export const guide: Guide = {
     {
       title: 'Follow up the day’s enquiries',
       steps: [
-        'Open Enquiries → Enquiries and choose "Due today": the follow-ups set for today, and any left from earlier days, marked Overdue.',
+        'Open Enquiries → Enquiries and choose "Due today": every follow-up set for today, and the latest 300 left from earlier days, marked Overdue. Older ones still show on their enquiries, under Open.',
         'Tick "Only mine" to see only those given to you. Each morning the person who follows an enquiry up (or, with nobody named, everyone who follows up the branch’s enquiries) gets a notification for each one due.',
         'Open the enquiry, call or message them, then press Done beside the follow-up. Say what came of it and, if needed, the day of the next one.',
         'A new enquiry becomes "Contacted" by itself when its first follow-up is done.',
@@ -51,7 +51,7 @@ export const guide: Guide = {
     {
       title: 'Take in the website’s enquiries',
       steps: [
-        'A membership enquiry from the website arrives under Website → Submissions. Open it and press "Make an enquiry": it is added under Enquiries at its branch (or to the open enquiry with the same number) and the submission is marked handled.',
+        'A membership enquiry from the website arrives under Website → Submissions. Open it and press "Make an enquiry" (shown while Enquiries is on at the branch it was sent to): it is added under Enquiries at its branch, or to the open enquiry with the same number, even at another branch, which is told. The submission is marked handled.',
         'To have them arrive under Enquiries by themselves, an Owner switches on "Website membership enquiries become enquiries by themselves" in Master control → Enquiry settings, for the organization or for one branch.',
       ],
     },
@@ -60,14 +60,14 @@ export const guide: Guide = {
       steps: [
         'Every member with an active membership finds their own invitation link and QR code in the member area, under Profile → Invite a friend.',
         'A friend who opens it leaves their name and number on the website. An enquiry is added at the branch they choose, showing who referred them, and the branch’s staff are told.',
-        'When the friend joins (made a member from that enquiry) and makes their first payment, the referrer gets the branch’s reward once: an amount off their next plan, or extra days on it. It is used when that plan is paid.',
+        'When the friend joins (made a member from that enquiry) and makes their first payment, the referrer gets the reward of their own branch (where they are a member) once: an amount off their next plan, or extra days on it. It is taken off, or added, when that plan is paid, online or at the counter.',
         'An Owner sets the reward in Master control → Enquiry settings: no reward, an amount off, or extra days, for the organization or for one branch.',
       ],
     },
     {
       title: 'See how enquiries turn out',
       steps: [
-        'Open Enquiries → Enquiries overview and choose the period and the branch (or all branches, with access to all of them).',
+        'Open Enquiries → Enquiries overview and choose the period and the branch (or every branch using Enquiries, with access to all of them).',
         'The figures show how many came in, joined, didn’t join and are still open, and the share that joined, for each source and for each member of staff.',
       ],
     },

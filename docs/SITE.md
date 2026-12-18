@@ -68,8 +68,9 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
 
   The referral page (`/refer?c=…`, `noindex`, not in the menu or the sitemap: a member's invitation link or QR code
   opens it) reads the invitation from `/api/refer` and posts the friend's details there, also served by `sitePublic`,
-  with the same kind of hidden field and limits of its own (10 an hour per visitor, 30 per link, 300 for everyone
-  together; docs/ENQUIRIES.md §5).
+  with the same kind of hidden field and limits of its own (sending: 10 an hour per visitor, 30 per link, 300 for
+  everyone together; reading the invitation: 60 an hour per visitor, 3,000 for everyone together; docs/ENQUIRIES.md
+  §5).
 
   A visitor is their address as the first `X-Forwarded-For` entry, hashed with the day (nothing that identifies them
   is kept). Anyone can claim any address there, so only the whole-website caps bound a flood; they sit far above real

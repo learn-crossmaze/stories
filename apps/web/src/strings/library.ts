@@ -234,8 +234,13 @@ export const lt = {
   saveUnpaid: 'Save unpaid',
   saveUnpaidHint: 'Paying online or later? Save it unpaid.',
   referenceNeeded: 'Enter the reference number (4 characters or more).',
-  totalChanged: 'The price or the deposit has changed. Check the new total, then take the payment.',
+  totalChanged: 'The price, the deposit or the referral rewards have changed. Check the new total, then take the payment.',
   depositUnread: 'We could not read the deposit, so the total is not known. Save the plan unpaid and take the payment after.',
+  rewardsUnread: "We could not read the member's referral rewards, so the total is not known. Save the plan unpaid and take the payment after.",
+  referralReward: 'Referral reward',
+  /** The member's refer-a-friend rewards that come with the plan (an amount off, extra days, or both). */
+  rewardsWithPlan: (off: string | null, days: number) =>
+    `This plan comes with the member's referral rewards: ${[off ? `${off} off` : '', days > 0 ? `${days} extra day${days === 1 ? '' : 's'} at the end of the term` : ''].filter(Boolean).join(' and ')}.`,
   depositSettling: 'The deposit is being settled. Finish the settlement before selling a new plan.',
   cancelPending: 'Cancel',
   activeUntil: (d: string) => `Active until ${d}`,

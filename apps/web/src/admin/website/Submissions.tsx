@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
 import { errorText } from '../../data/api';
 import { enquiryFromWebsite } from '../../data/enquiries';
+import { moduleStateAt } from '../../data/modules';
 import { deleteSubmission, downloadCsv, downloadResume, fetchResume, type Form, getSubmission, listSubmissions, markHandled, type Submission } from '../../data/site';
 import { viewFiles } from '../../shared/fileView';
 import { paths } from '../../paths';
@@ -163,17 +164,27 @@ export function SubmissionsPage() {
  */
 function MakeEnquiry({ s, onMade }: { s: Submission; onMade: () => void }) {
   const { claims } = useAuth();
-  const { moduleState } = useWorkspace();
+  const { org, modules } = useWorkspace();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (s.form !== 'MEMBERSHIP' || !s.orgId || !s.branchId || moduleState('enquiries') !== 'ON' || !can(claims, 'enquiries.manage', s.orgId, s.branchId)) return null;
+  if (s.form !== 'MEMBERSHIP' || !s.orgId || !s.branchId || !can(claims, 'enquiries.manage', s.orgId, s.branchId)) return null;
+  // The submission's own branch decides (the workspace's switches are of the organization at work; another's: the server decides).
+  if (s.orgId === org?.id && moduleStateAt(modules, 'enquiries', s.branchId) !== 'ON') return null;
   const { orgId } = s;
+  // Joined to an open enquiry at another branch: linked only for those who may open it there.
+  const opens = !!s.enquiryId && can(claims, 'enquiries.view', orgId, s.enquiryBranchId ?? s.branchId);
   return (
     <section className="card">
       <h2 className="h3">{eq.nav}</h2>
       {s.enquiryId ? (
         <p>
-          {eq.madeEnquiry} <Link to={paths.adminEnquiry(s.enquiryId)}>{eq.openMadeEnquiry}</Link>
+          {opens ? (
+            <>
+              {eq.madeEnquiry} <Link to={paths.adminEnquiry(s.enquiryId)}>{eq.openMadeEnquiry}</Link>
+            </>
+          ) : (
+            eq.madeEnquiryElsewhere
+          )}
         </p>
       ) : (
         <>

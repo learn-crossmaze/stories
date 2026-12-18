@@ -81,6 +81,8 @@ vi.mock('../data/billing', async (importOriginal) => ({
   listPlans: reads.listPlans,
   // No deposit yet: the plan chooser can work out the total to take.
   depositAccount: async () => null,
+  // 2026-12-18: the member's refer-a-friend rewards, read by the sale dialog.
+  saleRewards: async () => ({ count: 0, discountMinor: 0, bonusDays: 0 }),
 }));
 vi.mock('../data/catalogue', async (importOriginal) => {
   // What the title picker finds, whatever is typed.

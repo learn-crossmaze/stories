@@ -51,6 +51,7 @@ export const eq = {
   overdue: 'Overdue',
   today: 'Today',
   dueSummary: (count: number, overdue: number) => `${n(count, 'follow-up', 'follow-ups')} due${overdue ? `, ${overdue} of them overdue` : ''}.`,
+  dueMore: 'Only the latest overdue follow-ups are listed. Older ones show on their enquiries, under Open.',
 
   // ---- the form
   dialogNew: 'Add an enquiry',
@@ -134,7 +135,7 @@ export const eq = {
   period: 'Period',
   months: { 1: 'This month', 3: 'Last 3 months', 6: 'Last 6 months', 12: 'Last 12 months' } as Record<number, string>,
   scope: 'Branch',
-  allBranches: 'All branches',
+  allBranches: 'All branches using Enquiries',
   statCame: 'Came in',
   statJoined: 'Joined',
   statLost: 'Didn’t join',
@@ -228,6 +229,7 @@ export const eq = {
   makeEnquiry: 'Make an enquiry',
   makeEnquiryHint: 'Adds them under Enquiries at their branch (or to their open enquiry with the same number), and marks this handled.',
   madeEnquiry: 'The enquiry is ready.',
+  madeEnquiryElsewhere: 'They already had an open enquiry at another branch: this was added to it, and that branch was told.',
   openMadeEnquiry: 'Open it',
 
   // ---- the member area: refer a friend

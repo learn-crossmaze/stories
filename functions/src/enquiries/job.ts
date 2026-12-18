@@ -14,50 +14,63 @@ import { metaConfigRef, retryDueLeads } from './meta.js';
 /** The hour of the day in India (reminders wait for the morning). */
 const hourIST = (d: Date) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).format(d)) % 24;
 export const REMIND_FROM_HOUR = 9;
-/** Follow-ups reminded per organization per run (the rest wait for the next hour). */
-const PER_RUN = 1000;
+/** Follow-ups read at a time; each page is marked before the next is read, so it doesn't come back. */
+export const REMIND_PAGE = 400;
+/** Pages one run reads at a branch at most (10,000 follow-ups); the rest are reminded in the next hour's run. */
+const MAX_PAGES = 25;
 
-/** Reminds the owners of follow-ups due today or overdue at the branches where the module is On. Resolves to how many were reminded. */
+/** The day after a day (YYYY-MM-DD). */
+export const dayAfter = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Reminds the owners of follow-ups due today or overdue, once a day each, at the branches where the module is On.
+ * Each follow-up keeps the day it is next to be reminded (`remindOn`: its due day, then the day after each reminder),
+ * so a run reads only those not yet reminded today, however many overdue ones wait, and a branch where the module is
+ * Off is never read. Resolves to how many were reminded.
+ */
 export async function remindFollowUps(orgId: string, gate: (orgId: string, branchId?: string | null) => Promise<boolean>, now = new Date()): Promise<number> {
   const today = dateKeyIST(now);
-  const due = await followUpsCol(orgId).where('status', '==', 'OPEN').where('dueOn', '<=', today).orderBy('dueOn').limit(PER_RUN).get();
-  const list: { uid: string; notice: Notice }[] = [];
-  const reminded: FirebaseFirestore.DocumentReference[] = [];
-  const holders = new Map<string, Promise<string[]>>();
-  for (const f of due.docs) {
-    if (f.get('remindedOn') === today) continue;
-    const branchId = f.get('branchId') as string;
-    if (!(await gate(orgId, branchId))) continue;
-    const owner = (f.get('owner') as Owner | null) ?? null;
-    if (!owner && !holders.has(branchId)) holders.set(branchId, holdersAt(orgId, branchId, 'enquiries.manage'));
-    const uids = owner ? [owner.uid] : await holders.get(branchId)!;
-    const dueOn = f.get('dueOn') as string;
-    const name = String(f.get('name') ?? '');
-    const note = String(f.get('note') ?? '');
-    for (const uid of uids) {
-      list.push({
-        uid,
-        notice: {
-          orgId,
-          kind: 'enquiry.followUp',
-          title: dueOn < today ? `Follow-up overdue (since ${dueOn}): ${name}` : `Follow up today: ${name}`,
-          body: note || 'An enquiry to follow up.',
-          link: `${LINKS.enquiries}/${f.get('enquiryId') as string}`,
-          // Once a day for each follow-up, however often the job runs.
-          key: `${f.id}:${today}`,
-          branchId,
-        },
-      });
+  const branches = await db.collection(`orgs/${orgId}/branches`).select().get();
+  let reminded = 0;
+  for (const branch of branches.docs) {
+    if (!(await gate(orgId, branch.id))) continue;
+    let holders: Promise<string[]> | null = null;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const due = await followUpsCol(orgId).where('branchId', '==', branch.id).where('status', '==', 'OPEN').where('remindOn', '<=', today).orderBy('remindOn').limit(REMIND_PAGE).get();
+      if (due.empty) break;
+      const list: { uid: string; notice: Notice }[] = [];
+      for (const f of due.docs) {
+        const owner = (f.get('owner') as Owner | null) ?? null;
+        // Nobody's: those who follow up the branch's enquiries.
+        const uids = owner ? [owner.uid] : await (holders ??= holdersAt(orgId, branch.id, 'enquiries.manage'));
+        const dueOn = f.get('dueOn') as string;
+        const name = String(f.get('name') ?? '');
+        const note = String(f.get('note') ?? '');
+        for (const uid of uids) {
+          list.push({
+            uid,
+            notice: {
+              orgId,
+              kind: 'enquiry.followUp',
+              title: dueOn < today ? `Follow-up overdue (since ${dueOn}): ${name}` : `Follow up today: ${name}`,
+              body: note || 'An enquiry to follow up.',
+              link: `${LINKS.enquiries}/${f.get('enquiryId') as string}`,
+              // Once a day for each follow-up, however often the job runs (or a run stopped before marking it).
+              key: `${f.id}:${today}`,
+              branchId: branch.id,
+            },
+          });
+        }
+      }
+      await notifyNew(list);
+      const batch = db.batch();
+      for (const f of due.docs) batch.update(f.ref, { remindedOn: today, remindOn: dayAfter(today), remindedAt: FieldValue.serverTimestamp() });
+      await batch.commit();
+      reminded += due.size;
+      if (due.size < REMIND_PAGE) break;
     }
-    reminded.push(f.ref);
   }
-  await notifyNew(list);
-  for (let i = 0; i < reminded.length; i += 400) {
-    const batch = db.batch();
-    for (const ref of reminded.slice(i, i + 400)) batch.update(ref, { remindedOn: today, remindedAt: FieldValue.serverTimestamp() });
-    await batch.commit();
-  }
-  return reminded.length;
+  return reminded;
 }
 
 /** The job: every active organization, each step on its own (one failing leaves the others). */

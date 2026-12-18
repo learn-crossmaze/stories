@@ -343,6 +343,8 @@ export interface Submission {
   orgId?: string | null;
   /** The enquiry made from it (Members → Enquiries; docs/ENQUIRIES.md §4). */
   enquiryId?: string | null;
+  /** That enquiry's branch: another one's when the person already had an open enquiry there. */
+  enquiryBranchId?: string | null;
 }
 /** Enquiries, newest first: with `open`, only those still to follow up; otherwise the newest 500, handled or not. */
 export const listSubmissions = (open: boolean) => call<{ items: Submission[] }>('site-submissions', { open }).then((r) => r.items);

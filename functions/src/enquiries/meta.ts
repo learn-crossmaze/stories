@@ -382,15 +382,16 @@ export async function processLead(orgId: string, leadId: string): Promise<void> 
       const by = { actorUid: 'system' };
       const existing = same.find((d) => d.get('branchId') === branchId) ?? same[0];
       const r = done.exists
-        ? { enquiryId: done.get('enquiryId') as string, merged: false }
+        ? { enquiryId: done.get('enquiryId') as string, branchId, merged: false }
         : existing
-          ? { ...noteAskedAgain(tx, orgId, existing, n, by), merged: true }
-          : { ...writeNewEnquiry(tx, n, by), merged: false };
+          ? { ...noteAskedAgain(tx, orgId, existing, n, by), branchId: existing.get('branchId') as string, merged: true }
+          : { ...writeNewEnquiry(tx, n, by), branchId, merged: false };
       if (!done.exists) tx.create(sourceRef(orgId, `meta_${leadId}`), { enquiryId: r.enquiryId, createdAt: FieldValue.serverTimestamp() });
       tx.update(ref, { status: metaLeadMachine.assert('RECEIVED', 'DONE'), enquiryId: r.enquiryId, error: null, doneAt: FieldValue.serverTimestamp() });
       return { ...r, name: n.name, source: n.source };
     });
-    if (result) await announce(orgId, branchId, result, result.name, result.source === 'INSTAGRAM' ? 'From an Instagram lead form' : 'From a Facebook lead form', `meta_${leadId}`);
+    // Told at the branch whose enquiry it is (another branch's, when it joined their open one).
+    if (result) await announce(orgId, result.branchId, result, result.name, result.source === 'INSTAGRAM' ? 'From an Instagram lead form' : 'From a Facebook lead form', `meta_${leadId}`);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     await db.runTransaction(async (tx) => {

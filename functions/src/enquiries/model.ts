@@ -355,6 +355,8 @@ export function writeFollowUp(
     ...f,
     status: 'OPEN',
     outcome: '',
+    // The day the hourly job next reminds its owner (enquiries/job.ts): its due day, then the day after each reminder.
+    remindOn: f.dueOn,
     remindedOn: null,
     createdBy: actorUid,
     createdAt: FieldValue.serverTimestamp(),

@@ -13,7 +13,7 @@ import { depositAccountMachine, subscriptionMachine } from '../machines/billing.
 import { loadMember } from '../members/members.js';
 import type { Member } from '../members/model.js';
 import { balanceOf, depositRef, postLedger } from './ledger.js';
-import { availableRewards, grantReferralReward, planRewardsOf, type PlanRewards, type ReferralTerms, rewardsFor, useRewards } from './referrals.js';
+import { availableRewards, availableRewardsQuery, grantReferralReward, planRewardsOf, type PlanRewards, type ReferralTerms, rewardsFor, rewardTotals, useRewards } from './referrals.js';
 import { afterCancel, markRequestsCancelled, readOpenRequests } from './requests.js';
 import { DURATIONS, type Duration, planOptions, type Plan, priceFor } from './plans.js';
 import { currentTerm } from './term.js';
@@ -199,6 +199,20 @@ export const create = command('subscriptions-create', staffCreateSchema, ({ inpu
   // method or reference (or the amount, re-read) was corrected: only another plan or member is another sale.
   { replayKey: ({ payment, ...sale }) => ({ ...sale, paid: !!payment }) },
 );
+
+/**
+ * The refer-a-friend rewards the member's next plan takes (billing/referrals.ts), for the sale dialog: it takes the
+ * amount off each option's price, never below nothing, in the total it takes at the counter (as `startSubscription`
+ * does), and says how many extra days come at the end of the term. Amounts only: the friends who earned them may be
+ * members of a branch the caller doesn't see.
+ */
+export const saleRewards = query('subscriptions-rewards', z.strictObject({ orgId: id, memberId: id }), async ({ actor, input }) => {
+  const member = await db.doc(`orgs/${input.orgId}/members/${input.memberId}`).get();
+  if (!member.exists) throw errors.notFound('Member');
+  await actor.require('subscriptions.manage', input.orgId, member.get('homeBranchId') as string);
+  const snap = await availableRewardsQuery(input.orgId, input.memberId).get();
+  return { count: snap.size, ...rewardTotals(snap.docs.map((d) => d.get('terms') as ReferralTerms)) };
+});
 
 /** What upgrading the member's current plan would cost today, for every eligible plan (D7). */
 export const upgradeQuoteForStaff = query('subscriptions-upgradeQuote', quoteSchema, (ctx) =>

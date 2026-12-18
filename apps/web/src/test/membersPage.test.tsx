@@ -59,6 +59,8 @@ vi.mock('../data/billing', async (importOriginal) => ({
   memberSubscriptions: async () => [],
   listPlans: async () => [],
   depositAccount: async () => null,
+  // 2026-12-18: the plan chooser reads the member's referral rewards too.
+  saleRewards: async () => ({ count: 0, discountMinor: 0, bonusDays: 0 }),
   ledger: async () => [],
   memberAdjustments: async () => [],
 }));

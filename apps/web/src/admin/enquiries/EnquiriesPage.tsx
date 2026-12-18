@@ -226,7 +226,10 @@ function DueList({ orgId, branchId }: { orgId: string; branchId: string }) {
         <EmptyState icon="check" title={eq.noneDue} message={eq.noneDueHint} />
       ) : (
         <>
-          <p className="muted">{eq.dueSummary(items.length, items.filter((i) => i.overdue).length)}</p>
+          <p className="muted">
+            {eq.dueSummary(items.length, items.filter((i) => i.overdue).length)}
+            {due.data?.moreOverdue ? ` ${eq.dueMore}` : ''}
+          </p>
           <TableWrap label={eq.views.DUE}>
             <table className="table">
               <thead>

@@ -1,6 +1,6 @@
 // Making an enquiry a member (docs/ENQUIRIES.md §3): registering them from the enquiry (the member form opens filled
 // in from it) or linking a member who joined another way. Either way the enquiry is "joined", its follow-ups close,
-// and whoever referred them is written on the new member's record with the reward the enquiry's branch gives, which
+// and whoever referred them is written on the new member's record with the reward the referrer's branch gives, which
 // billing hands to the referrer at the friend's first payment (billing/referrals.ts).
 import { FieldValue, type DocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
@@ -15,7 +15,10 @@ import type { Member, MemberReferral } from '../members/model.js';
 import { cancelFollowUps, loadEnquiry } from './enquiries.js';
 import { type Enquiry, followUpsCol, settingsAt, settingsRef, termsOf, writeStats } from './model.js';
 
-/** Who referred them, as the new member's record keeps it, with the reward in effect at the enquiry's branch now. */
+/**
+ * Who referred them, as the new member's record keeps it, with the reward in effect now at the referrer's home branch
+ * (as it was when the friend asked): the one the member app promised them, whichever branch the friend chose.
+ */
 function referralOf(e: Enquiry, enquiryId: string, settings: DocumentSnapshot, paidBefore: boolean): MemberReferral | null {
   if (!e.referrer) return null;
   return {
@@ -24,7 +27,7 @@ function referralOf(e: Enquiry, enquiryId: string, settings: DocumentSnapshot, p
     referrerBranchId: e.referrer.branchId,
     enquiryId,
     // Someone who paid already joined before the referral counted: nothing is due for them.
-    reward: paidBefore ? null : termsOf(settingsAt(settings, e.branchId).reward),
+    reward: paidBefore ? null : termsOf(settingsAt(settings, e.referrer.branchId).reward),
     grantedAt: null,
   };
 }

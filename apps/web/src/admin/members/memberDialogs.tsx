@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { ApiError, call, command } from '../../data/api';
-import { depositAccount, listPlans, type Plan, pricesFor, startUpgrade, type Subscription, upgradeQuote } from '../../data/billing';
+import { depositAccount, listPlans, type Plan, pricesFor, rewardOff, saleRewards, startUpgrade, type Subscription, upgradeQuote } from '../../data/billing';
 import { PendingUpgrade, UpgradeChooser } from '../../shared/Upgrade';
 import { type Book } from '../../data/catalogue';
 import { DURATION_LABELS, type Duration, planWithOption } from '../../data/common';
@@ -93,7 +93,8 @@ export function UpgradeDialog({ orgId, member, onClose, onCreated }: { orgId: st
 /**
  * Sells or renews a plan. Staff who may take payments and see deposits (`canTakePayment`) see the total
  * and take the counter payment in the same step; "Save unpaid" keeps the plan waiting for payment
- * (to collect online or pay later). Everyone else only saves it unpaid, as before.
+ * (to collect online or pay later). Everyone else only saves it unpaid, as before. The member's refer-a-friend
+ * rewards come with the plan (an amount off, extra days): the dialog says so and takes the amount off the total.
  */
 export function SubscribeDialog({
   orgId,
@@ -117,9 +118,10 @@ export function SubscribeDialog({
   /** Sold and paid for in one step. */
   onPaid?: () => void;
 }) {
-  // Both read as the dialog opens. Never kept from an earlier sale: a stale price would make the server refuse the amount.
+  // All read as the dialog opens. Never kept from an earlier sale: a stale price would make the server refuse the amount.
   const plans = useAsync(() => listPlans(orgId), [orgId]);
   const deposit = useAsync(() => (canTakePayment ? depositAccount(orgId, member.id) : Promise.resolve(null)), [orgId, member.id, canTakePayment]);
+  const rewards = useAsync(() => saleRewards(orgId, member.id), [orgId, member.id]);
   const eligible = (plans.data ?? []).filter((p) => p.status === 'ACTIVE' && p.audiences.includes(member.audience));
   const [planId, setPlanId] = useState(previous?.planId ?? '');
   const [duration, setDuration] = useState<Duration | ''>(previous?.planSnapshot.duration ?? '');
@@ -136,12 +138,14 @@ export function SubscribeDialog({
   // gets the result of the first try, also after the method or the reference was corrected: a new request would be
   // taken as the member renewing early and a second payment would go on the books.
   const [saleRequestId] = useState(() => crypto.randomUUID());
-  const loading = plans.loading || (canTakePayment && deposit.loading);
-  // Taking the payment here needs the deposit balance (the total includes the top-up); without it the plan is saved unpaid.
-  const paying = canTakePayment && !deposit.error;
+  const loading = plans.loading || rewards.loading || (canTakePayment && deposit.loading);
+  // Taking the payment here needs the deposit balance and the rewards (the total includes the top-up and takes the
+  // rewards off); without either the plan is saved unpaid, and the server works the amount out when it is paid.
+  const paying = canTakePayment && !deposit.error && !rewards.error;
   const settling = paying && deposit.data?.status === 'SETTLING';
   const topUp = chosen ? Math.max(0, chosen.depositMinor - (deposit.data?.balanceMinor ?? 0)) : 0;
-  const total = (option?.priceMinor ?? 0) + topUp;
+  const off = option ? rewardOff(option.priceMinor, rewards.data) : 0;
+  const total = (option?.priceMinor ?? 0) - off + topUp;
   const referenceMissing = method !== 'OFFLINE_CASH' && reference.trim().length < 4;
 
   const action = useAction();
@@ -165,6 +169,7 @@ export function SubscribeDialog({
         if (e instanceof ApiError && e.reason === 'INVALID_INPUT') {
           plans.reload();
           deposit.reload();
+          rewards.reload();
           throw new ApiError(`${e.message} ${lt.totalChanged}`, e.reason);
         }
         throw e;
@@ -244,11 +249,23 @@ export function SubscribeDialog({
             {deposit.error} {lt.depositUnread}
           </Notice>
         )}
+        {canTakePayment && !deposit.error && rewards.error && (
+          <Notice tone="warn">
+            {rewards.error} {lt.rewardsUnread}
+          </Notice>
+        )}
+        {!loading && option && (off > 0 || (rewards.data?.bonusDays ?? 0) > 0) && <Notice tone="ok">{lt.rewardsWithPlan(off > 0 ? money(off) : null, rewards.data?.bonusDays ?? 0)}</Notice>}
         {!loading && paying && option && (
           <>
             <dl className="facts">
               <dt>{lt.planFee}</dt>
               <dd>{money(option.priceMinor)}</dd>
+              {off > 0 && (
+                <>
+                  <dt>{lt.referralReward}</dt>
+                  <dd>− {money(off)}</dd>
+                </>
+              )}
               <dt>{lt.depositTopUp}</dt>
               <dd>{money(topUp)}</dd>
               <dt>{lt.total}</dt>

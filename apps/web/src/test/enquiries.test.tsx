@@ -132,6 +132,26 @@ describe('adding an enquiry', () => {
   });
 });
 
+describe('due today', () => {
+  const item = (id: string, dueOn: string, overdue: boolean) => ({ id, enquiryId: `e${id}`, name: `Person ${id}`, phone: null, owner: null, dueOn, note: '', overdue });
+
+  it("lists today's follow-ups and says when older overdue ones were left off", async () => {
+    let more = true;
+    world.respond = ((d: Sent) =>
+      d.action === 'enquiries-due' ? { today: '2026-12-18', items: [item('1', '2026-12-10', true), item('2', '2026-12-18', false)], moreOverdue: more } : {}) as never;
+    const first = route(`${paths.adminEnquiries}?view=DUE`);
+    expect(await screen.findByText(new RegExp(eq.dueMore))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Person 2' })).toHaveAttribute('href', paths.adminEnquiry('e2'));
+    expect(sent('enquiries-due')[0]).toMatchObject({ orgId: 'corp', branchId: 'cen', mine: false });
+    first.unmount();
+
+    more = false;
+    route(`${paths.adminEnquiries}?view=DUE`);
+    expect(await screen.findByRole('link', { name: 'Person 1' })).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(eq.dueMore))).toBeNull();
+  });
+});
+
 describe('one enquiry', () => {
   const open = (over: Partial<Enquiry>) => {
     world.respond = ((d: Sent) => (d.action === 'enquiries-get' ? detail(over) : {})) as never;

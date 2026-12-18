@@ -29,10 +29,10 @@ export const RELEASES: Release[] = [
     for: [...COUNTER, 'SUPER_ADMIN'],
     lines: [
       'A new list, Enquiries → Enquiries, keeps everyone who asks about joining at your branch, wherever they came from: a walk-in, a call, the website, a QR code, a referral, Facebook or Instagram. It is switched on branch by branch in Master control → Modules.',
-      'Give each enquiry to someone to follow up and set the day to call them back. "Due today" lists the follow-ups for today and those left from earlier days, and each morning the person following up gets a reminder.',
-      'Mark an enquiry contacted, book a visit, or note why they didn’t join. Someone whose number already has an open enquiry, or who is already a member, is pointed out before a second one is added.',
+      'Give each enquiry to someone to follow up and set the day to call them back. "Due today" lists every follow-up for today and the latest ones left from earlier days, and each morning the person following up gets a reminder, however many are waiting.',
+      'Mark an enquiry contacted, book a visit, or note why they didn’t join. Someone whose number already has an open enquiry, or who is already a member, is pointed out before a second one is added; at a branch you don’t work at, without their name.',
       '"Make them a member" opens the member form filled in from the enquiry; the new member is linked to it. Enquiries → Enquiries overview shows how many joined from each source and for each member of staff.',
-      'A membership enquiry from the website can be made an enquiry with one click under Website → Submissions, or arrive by itself where an Owner switches that on in Master control → Enquiry settings.',
+      'A membership enquiry from the website can be made an enquiry with one click under Website → Submissions, or arrive by itself where an Owner switches that on in Master control → Enquiry settings. If the person already has an open enquiry at another branch, it is added to that one and that branch is told.',
       'Super Admins can connect the organization’s Facebook page in Master control → Facebook leads, so new leads from Facebook and Instagram lead ads arrive as enquiries at the branch each form is for.',
     ],
   },
@@ -42,7 +42,15 @@ export const RELEASES: Release[] = [
     for: ['MEMBERS', 'BRANCH_OWNER'],
     lines: [
       'Members now find their own invitation link and QR code in the member area, under Profile → Invite a friend. A friend who opens it leaves their details, and the branch calls them about joining.',
-      'Owners can give members a reward for each friend who joins and pays: an amount off, or extra days on, the member’s next plan. It is set in Master control → Enquiry settings and given once per friend.',
+      'Owners can give members a reward for each friend who joins and pays: an amount off, or extra days on, the member’s next plan. It is set in Master control → Enquiry settings and given once per friend, by the referring member’s own branch.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Referral rewards at the counter',
+    for: COUNTER,
+    lines: [
+      'When you sell or renew a plan for a member who has earned a referral reward, the dialog now shows it: the amount comes off the total and any extra days are added to the plan when it is paid.',
     ],
   },
   {

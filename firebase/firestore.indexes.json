@@ -1820,7 +1820,7 @@
         },
         {
           "fieldPath": "dueOn",
-          "order": "ASCENDING"
+          "order": "DESCENDING"
         }
       ]
     },
@@ -1829,11 +1829,37 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
+          "fieldPath": "branchId",
+          "order": "ASCENDING"
+        },
+        {
           "fieldPath": "status",
           "order": "ASCENDING"
         },
         {
+          "fieldPath": "owner.uid",
+          "order": "ASCENDING"
+        },
+        {
           "fieldPath": "dueOn",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "enquiryFollowUps",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "branchId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "remindOn",
           "order": "ASCENDING"
         }
       ]

@@ -24,7 +24,7 @@ export const guide: Guide = {
       title: 'Sell or renew a plan at the counter',
       steps: [
         'On the member\'s page (or the card at the desk), press "Subscribe", "Renew" or "Upgrade plan".',
-        'Choose the plan and how often they pay. The dialog shows the plan fee, the deposit top-up and the total.',
+        'Choose the plan and how often they pay. The dialog shows the plan fee, the deposit top-up, any referral reward the member has earned (an amount off, or extra days on the plan) and the total.',
         'Choose the payment method and enter the reference for UPI, card or bank transfer (not needed for cash).',
         'Press "Take payment". The plan is active at once and the member gets a WhatsApp message.',
         'Paying online or later? Press "Save unpaid" instead, then use "Collect online" or "Record payment" when they pay.',

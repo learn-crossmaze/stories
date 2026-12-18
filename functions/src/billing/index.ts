@@ -17,6 +17,7 @@ export const routes = {
     'plans-archive': plans.archive,
     'subscriptions-create': subscriptions.create,
     'subscriptions-cancelPending': subscriptions.cancelPending,
+    'subscriptions-rewards': subscriptions.saleRewards,
     'subscriptions-upgradeQuote': subscriptions.upgradeQuoteForStaff,
     'subscriptions-upgrade': subscriptions.upgrade,
     'payments-recordOffline': subscriptions.recordOfflinePayment,

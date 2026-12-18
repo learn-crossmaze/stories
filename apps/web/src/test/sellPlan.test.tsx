@@ -24,8 +24,10 @@ const world = vi.hoisted(() => ({
   respond: (() => ({})) as (data: never) => unknown,
   plans: [] as unknown[],
   deposit: null as unknown,
+  rewards: { count: 0, discountMinor: 0, bonusDays: 0 } as unknown,
   planReads: 0,
   depositReads: 0,
+  rewardReads: 0,
 }));
 const calls = world.calls as Sent[];
 
@@ -49,6 +51,12 @@ vi.mock('../data/billing', async (importOriginal) => ({
     world.depositReads++;
     if (world.deposit instanceof Error) throw world.deposit;
     return world.deposit;
+  },
+  // 2026-12-18: the member's refer-a-friend rewards (subscriptions-rewards), faked here like the plans and the deposit.
+  saleRewards: async () => {
+    world.rewardReads++;
+    if (world.rewards instanceof Error) throw world.rewards;
+    return world.rewards;
   },
 }));
 
@@ -113,8 +121,10 @@ beforeEach(() => {
   world.respond = () => ({ subscriptionId: 's9', paymentId: 'pay9' });
   world.plans = [plan('p1', 'Monthly Two')];
   world.deposit = null;
+  world.rewards = { count: 0, discountMinor: 0, bonusDays: 0 };
   world.planReads = 0;
   world.depositReads = 0;
+  world.rewardReads = 0;
   changed.mockReset();
   opened.mockReset();
   localStorage.clear();
@@ -256,6 +266,7 @@ describe('selling a plan and taking the payment in one step', () => {
     expect(await within(dialog).findByRole('button', { name: pay(35000) })).toBeEnabled();
     expect(world.planReads).toBe(2);
     expect(world.depositReads).toBe(2);
+    expect(world.rewardReads).toBe(2);
     expect(changed).not.toHaveBeenCalled();
     world.respond = () => ({ subscriptionId: 's9', paymentId: 'pay9' });
     await user.click(within(dialog).getByRole('button', { name: pay(35000) }));
@@ -264,6 +275,56 @@ describe('selling a plan and taking the payment in one step', () => {
     // Still the same sale: the refused try saved nothing, so the server runs this one.
     expect(calls[1].requestId).toBe(calls[0].requestId);
     expect(await screen.findByText(lt.paymentRecorded)).toBeInTheDocument();
+  });
+
+  it("takes the member's referral rewards off the total and says what comes with the plan", async () => {
+    const user = userEvent.setup();
+    world.deposit = { balanceMinor: 100000, status: 'OPEN' };
+    world.rewards = { count: 2, discountMinor: 20000, bonusDays: 30 };
+    const { unmount } = render(<Card />);
+    const dialog = await openDialog(user);
+    expect(await within(dialog).findByRole('button', { name: pay(10000) })).toBeEnabled();
+    expect(fact(dialog, lt.planFee)).toHaveTextContent(money(30000));
+    expect(fact(dialog, lt.referralReward)).toHaveTextContent(money(20000));
+    expect(fact(dialog, lt.total)).toHaveTextContent(money(10000));
+    expect(within(dialog).getByText(lt.rewardsWithPlan(money(20000), 30))).toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText(lt.paymentMethod), 'OFFLINE_CASH');
+    await user.click(within(dialog).getByRole('button', { name: pay(10000) }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].payment).toEqual({ method: 'OFFLINE_CASH', amountMinor: 10000, reference: '' });
+    unmount();
+
+    // More off than the plan costs: the plan is free, never below nothing, and the deposit is still taken.
+    calls.length = 0;
+    world.deposit = null;
+    world.rewards = { count: 1, discountMinor: 50000, bonusDays: 0 };
+    render(<Card />);
+    const free = await openDialog(user);
+    expect(await within(free).findByRole('button', { name: pay(100000) })).toBeEnabled();
+    expect(fact(free, lt.referralReward)).toHaveTextContent(money(30000));
+    expect(within(free).getByText(lt.rewardsWithPlan(money(30000), 0))).toBeInTheDocument();
+  });
+
+  it('extra days alone change no amount, and rewards that cannot be read leave the payment for later', async () => {
+    const user = userEvent.setup();
+    world.rewards = { count: 1, discountMinor: 0, bonusDays: 15 };
+    const { unmount } = render(<Card />);
+    const dialog = await openDialog(user);
+    expect(await within(dialog).findByRole('button', { name: pay(130000) })).toBeEnabled();
+    expect(within(dialog).queryByText(lt.referralReward)).toBeNull();
+    expect(within(dialog).getByText(lt.rewardsWithPlan(null, 15))).toBeInTheDocument();
+    unmount();
+
+    world.rewards = Object.assign(new Error('offline'), { code: 'unavailable' });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(<Card />);
+    const unread = await openDialog(user);
+    expect(await within(unread).findByText(lt.rewardsUnread, { exact: false })).toBeInTheDocument();
+    expect(within(unread).queryByRole('button', { name: /Take payment/ })).toBeNull();
+    await user.click(within(unread).getByRole('button', { name: t.create }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).not.toHaveProperty('payment');
+    vi.restoreAllMocks();
   });
 
   it('after a lost answer, taking the payment again is the same request even with the reference corrected', async () => {

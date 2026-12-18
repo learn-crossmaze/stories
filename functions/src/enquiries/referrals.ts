@@ -6,7 +6,8 @@
 //
 // The page is public (GET and POST /api/refer, joined to the sitePublic function in functions/src/index.ts), so like
 // the feedback page it has a field robots fill in and people can't see, and hourly limits per visitor, per link and
-// for everyone together, counted for every try. It shows only the referring member's first name.
+// for everyone together, counted for every try; opening it (GET) has its own, higher, limits. It shows only the
+// referring member's first name.
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import type { Request } from 'firebase-functions/v2/https';
@@ -100,9 +101,12 @@ export const mine = query(
 
 // ------------------------------------------------------------------ the public referral page
 
-/** Taken per clock hour: from one visitor, through one link, and from everyone together (across every library). */
-export const REFER_LIMITS = { perVisitor: 10, perCode: 30, all: 300 } as const;
-export const REFER_KEYS = { all: 'refer:all' } as const;
+/**
+ * Taken per clock hour: sent from one visitor, through one link, and from everyone together (across every library);
+ * and opened (GET: each reads the link, the member, the library and its branches) by one visitor and by everyone.
+ */
+export const REFER_LIMITS = { perVisitor: 10, perCode: 30, all: 300, showPerVisitor: 60, showAll: 3000 } as const;
+export const REFER_KEYS = { all: 'refer:all', showAll: 'refer-show:all' } as const;
 
 type Res = { status: (n: number) => Res; set: (k: string, v: string) => Res; json: (b: unknown) => void; send: (b?: unknown) => void };
 
@@ -141,6 +145,11 @@ const parseBody = (req: Request) => {
 
 /** GET ?c=<code>: who invited them (first name only), the library, and the branches to choose from. */
 async function show(req: Request, res: Res) {
+  const visitor: Limit = { key: `refer-show:visitor:${visitorKey(req, 'refer-show')}`, max: REFER_LIMITS.showPerVisitor };
+  // Counted before anything is read, so a flood of made-up codes costs no more than the count.
+  if (await take([visitor, { key: REFER_KEYS.showAll, max: REFER_LIMITS.showAll }])) {
+    return res.status(429).set('Cache-Control', 'no-store').json({ ok: false, error: 'This page is busy right now. Please try again in a little while, or call the library.' });
+  }
   const code = typeof req.query.c === 'string' ? req.query.c.toUpperCase() : '';
   const found = await openLink(code);
   if (!found) return res.status(404).set('Cache-Control', 'no-store').json({ ok: false, error: UNAVAILABLE });
@@ -216,10 +225,13 @@ async function send(req: Request, res: Res) {
     if (member.exists) return null;
     const existing = same.find((d) => d.get('branchId') === b.branchId) ?? same[0];
     const by = { actorUid: 'system' };
-    return existing ? { ...noteAskedAgain(tx, found.orgId, existing, n, by), merged: true } : { ...writeNewEnquiry(tx, n, by), merged: false };
+    return existing
+      ? { ...noteAskedAgain(tx, found.orgId, existing, n, by), branchId: existing.get('branchId') as string, merged: true }
+      : { ...writeNewEnquiry(tx, n, by), branchId: b.branchId, merged: false };
   });
   if (r) {
-    await announce(found.orgId, b.branchId, r, b.name, `Referred by ${found.referrer.name}`, `refer_${r.enquiryId}_${Date.now() - (Date.now() % 3_600_000)}`).catch((e: unknown) =>
+    // Told at the branch whose enquiry it is (another branch's, when it joined their open one).
+    await announce(found.orgId, r.branchId, r, b.name, `Referred by ${found.referrer.name}`, `refer_${r.enquiryId}_${Date.now() - (Date.now() % 3_600_000)}`).catch((e: unknown) =>
       logger.warn('enquiries: referral notice failed', { enquiryId: r.enquiryId, error: e instanceof Error ? e.message : String(e) }),
     );
   }

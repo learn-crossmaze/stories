@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import { moduleStateAt } from '../core/modules.js';
+import { moduleStateAt, requireModuleAt } from '../core/modules.js';
 import { id } from '../core/schemas.js';
 import {
   announce,
@@ -45,13 +45,13 @@ function membershipOf(s: DocumentSnapshot, orgId?: string) {
 
 /**
  * Takes one submission in (reads first, then writes): nothing when it was taken in already (its enquiry is returned),
- * else a new enquiry, or a note on the open one with the same number. The submission is marked followed up and
- * points to its enquiry.
+ * else a new enquiry, or a note on the open one with the same number (at its own branch, which may be another). The
+ * submission is marked followed up and points to its enquiry; `branchId` is that enquiry's branch.
  */
 async function takeIn(tx: Transaction, s: DocumentSnapshot, where: { orgId: string; branchId: string }, by: Doer & { name: string }, ownerUid: string | null) {
   const key = `web_${s.id}`;
   const [done, branch] = await Promise.all([tx.get(sourceRef(where.orgId, key)), tx.get(db.doc(`orgs/${where.orgId}/branches/${where.branchId}`))]);
-  if (done.exists) return { enquiryId: done.get('enquiryId') as string, merged: false, already: true };
+  if (done.exists) return { enquiryId: done.get('enquiryId') as string, branchId: (s.get('enquiryBranchId') as string | undefined) ?? where.branchId, merged: false, already: true };
   if (!branch.exists || branch.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'The branch this enquiry is for is no longer in use.');
   const phone = phoneOrNull(s.get('phone') as string);
   const [same, owner] = await Promise.all([openWithPhone(tx, where.orgId, phone), readOwner(tx, where.orgId, where.branchId, ownerUid)]);
@@ -70,13 +70,17 @@ async function takeIn(tx: Transaction, s: DocumentSnapshot, where: { orgId: stri
     origin: { kind: 'WEBSITE' as const, submissionId: s.id },
   };
   const existing = same.find((d) => d.get('branchId') === where.branchId) ?? same[0];
-  const r = existing ? { ...noteAskedAgain(tx, where.orgId, existing, n, by), merged: true } : { ...writeNewEnquiry(tx, n, by), merged: false };
+  const r = existing
+    ? { ...noteAskedAgain(tx, where.orgId, existing, n, by), branchId: existing.get('branchId') as string, merged: true }
+    : { ...writeNewEnquiry(tx, n, by), branchId: where.branchId, merged: false };
   tx.create(sourceRef(where.orgId, key), { enquiryId: r.enquiryId, createdAt: FieldValue.serverTimestamp() });
   tx.update(s.ref, {
     handled: true,
     handledBy: { uid: by.actorUid, name: by.name },
     handledAt: FieldValue.serverTimestamp(),
     enquiryId: r.enquiryId,
+    // Another branch's when it joined their open enquiry: the page links to it only for those who may open it.
+    enquiryBranchId: r.branchId,
   });
   return { ...r, already: false };
 }
@@ -93,8 +97,16 @@ export const fromWebsite = command(
       throw errors.notFound('Membership enquiry');
     }
     await actor.require('enquiries.manage', input.orgId, where.branchId, tx);
+    // The input names no branch, so the router only knew the module is On somewhere: it must be On at the submission's.
+    await requireModuleAt(input.orgId, 'enquiries', where.branchId);
     const r = await takeIn(tx, s, where, { actorUid: actor.uid, actorEmail: actor.email, requestId, name: actor.profile?.displayName || actor.email || 'Staff' }, input.ownerUid);
-    return { enquiryId: r.enquiryId, merged: r.merged, already: r.already };
+    // Joined to another branch's open enquiry: that branch is told after the commit, as when it comes in by itself.
+    const tell = r.merged && !r.already && r.branchId !== where.branchId ? { submissionId: s.id, name: String(s.get('name') ?? '') } : null;
+    return { enquiryId: r.enquiryId, branchId: r.branchId, merged: r.merged, already: r.already, tell };
+  },
+  async (r, ctx) => {
+    // Keyed like the automatic intake's notice, so it is sent once whichever took the submission in.
+    if (r.tell) await announce(ctx.orgId, r.branchId, { enquiryId: r.enquiryId, merged: true }, r.tell.name, 'From the website', `web_${r.tell.submissionId}`);
   },
 );
 
@@ -114,7 +126,8 @@ export async function takeInSubmission(submissionId: string) {
       if (!fresh.exists || fresh.get('handled') === true) return null;
       return takeIn(tx, fresh, where, { actorUid: 'system', name: 'Stories (automatic)' }, null);
     });
-    if (r && !r.already) await announce(where.orgId, where.branchId, r, String(s.get('name') ?? ''), 'From the website', `web_${s.id}`);
+    // Told at the branch whose enquiry it is now (another branch's, when it joined their open one).
+    if (r && !r.already) await announce(where.orgId, r.branchId, r, String(s.get('name') ?? ''), 'From the website', `web_${s.id}`);
   } catch (e) {
     // The submission stays on Website → Submissions, to make into an enquiry by hand.
     logger.warn('enquiries: website enquiry not taken in', { submissionId, error: e instanceof Error ? e.message : String(e) });

@@ -8,8 +8,9 @@ import { recordAudit } from '../core/audit.js';
 import { type AfterContext, command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { cachedModules, stateAt } from '../core/modules.js';
 import { LINKS, notifyNew } from '../core/notify.js';
-import { ALL_BRANCHES } from '../core/rbac.js';
+import { type Actor, ALL_BRANCHES } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { dateKeyIST } from '../core/time.js';
 import { type EnquiryStatus, enquiryMachine, followUpMachine } from '../machines/enquiries.js';
@@ -77,16 +78,22 @@ async function readReferrer(tx: Transaction, orgId: string, code: string): Promi
 
 /**
  * Who else already asked with this phone number (open enquiries anywhere in the organization) or is a member with it:
- * DUPLICATE_ENQUIRY names them, unless the caller said to add it anyway. Reads only.
+ * DUPLICATE_ENQUIRY, unless the caller said to add it anyway. It names the person only when the caller may see that
+ * enquiry (its own branch's); another branch's is refused in the reason's own words. Reads only.
  */
-async function refuseDuplicate(tx: Transaction, orgId: string, phone: string | null, selfId: string | null) {
+async function refuseDuplicate(tx: Transaction, actor: Actor, orgId: string, phone: string | null, selfId: string | null) {
   if (!phone) return;
   const [same, member] = await Promise.all([
     tx.get(enquiriesCol(orgId).where('phone', '==', phone).limit(20)),
     tx.get(db.doc(`orgs/${orgId}/phoneIndex/${phone}`)),
   ]);
-  const open = same.docs.find((d) => d.id !== selfId && isOpenStatus(d.get('status') as string));
-  if (open) throw errors.conflict('DUPLICATE_ENQUIRY', `${String(open.get('name'))} already asked with this mobile number, and that enquiry is still open. Open it instead, or add this one anyway.`, 'phone');
+  const open = same.docs.filter((d) => d.id !== selfId && isOpenStatus(d.get('status') as string));
+  for (const d of open) {
+    if (await actor.can('enquiries.view', orgId, d.get('branchId') as string, tx)) {
+      throw errors.conflict('DUPLICATE_ENQUIRY', `${String(d.get('name'))} already asked with this mobile number, and that enquiry is still open. Open it instead, or add this one anyway.`, 'phone');
+    }
+  }
+  if (open.length) throw errors.conflict('DUPLICATE_ENQUIRY', 'Someone with this mobile number already has an open enquiry at another branch. Ask that branch, or add this one anyway.', 'phone');
   if (member.exists) throw errors.conflict('DUPLICATE_ENQUIRY', 'A member already has this mobile number. Find them under Members, or add this enquiry anyway.', 'phone');
 }
 
@@ -165,7 +172,9 @@ export const get = query('enquiries-get', z.strictObject({ orgId: id, enquiryId:
     }
   }
   const memberId = member?.exists ? (member.get('memberId') as string) : null;
-  const memberSnap = memberId && (await actor.can('members.view', input.orgId)) ? await db.doc(`orgs/${input.orgId}/members/${memberId}`).get() : null;
+  const found = memberId ? await db.doc(`orgs/${input.orgId}/members/${memberId}`).get() : null;
+  // Named only to someone who may see that member, at their own home branch.
+  const memberSnap = found?.exists && (await actor.can('members.view', input.orgId, found.get('homeBranchId') as string)) ? found : null;
   return {
     enquiry: enquiryRow(snap),
     followUps: followUps.docs.map((f) => ({
@@ -177,29 +186,42 @@ export const get = query('enquiries-get', z.strictObject({ orgId: id, enquiryId:
       doneAt: millis(f.get('doneAt')),
     })),
     samePhone: others,
-    /** A member with this number, when the caller may see members (link it instead of registering them again). */
+    /** A member with this number, when the caller may see them at their home branch (link it instead of registering them again). */
     memberWithPhone: memberSnap?.exists ? { id: memberSnap.id, code: String(memberSnap.get('code') ?? ''), name: String(memberSnap.get('fullName') ?? '') } : null,
   };
 });
 
-/** The follow-ups due today and overdue at a branch, earliest first (all, or only the caller's). */
+/** Overdue follow-ups the day's list shows at most: the latest ones (the oldest wait on their enquiries). */
+export const DUE_OVERDUE_MAX = 300;
+/** Today's follow-ups the day's list shows at most. */
+const DUE_TODAY_MAX = 500;
+
+/**
+ * The follow-ups due today and overdue at a branch, earliest first (all, or only the caller's). Today's are read on
+ * their own and the overdue ones latest first, so however long the backlog, today's are always on the list;
+ * `moreOverdue` says older ones were left off.
+ */
 export const due = query('enquiries-due', z.strictObject({ orgId: id, branchId: id, mine: z.boolean().default(false) }), async ({ actor, input }) => {
   await actor.require('enquiries.view', input.orgId, input.branchId);
   const on = today();
-  const snap = await followUpsCol(input.orgId).where('branchId', '==', input.branchId).where('status', '==', 'OPEN').where('dueOn', '<=', on).orderBy('dueOn').limit(300).get();
-  const items = snap.docs
-    .filter((f) => !input.mine || (f.get('owner.uid') as string | undefined) === actor.uid)
-    .map((f) => ({
-      id: f.id,
-      enquiryId: f.get('enquiryId') as string,
-      name: String(f.get('name') ?? ''),
-      phone: (f.get('phone') as string | null) ?? null,
-      owner: (f.get('owner') as Owner | null) ?? null,
-      dueOn: f.get('dueOn') as string,
-      note: String(f.get('note') ?? ''),
-      overdue: (f.get('dueOn') as string) < on,
-    }));
-  return { today: on, items };
+  let open = followUpsCol(input.orgId).where('branchId', '==', input.branchId).where('status', '==', 'OPEN');
+  if (input.mine) open = open.where('owner.uid', '==', actor.uid);
+  const [todays, overdue] = await Promise.all([
+    open.where('dueOn', '==', on).limit(DUE_TODAY_MAX).get(),
+    open.where('dueOn', '<', on).orderBy('dueOn', 'desc').limit(DUE_OVERDUE_MAX + 1).get(),
+  ]);
+  const late = overdue.docs.slice(0, DUE_OVERDUE_MAX).reverse();
+  const items = [...late, ...todays.docs].map((f) => ({
+    id: f.id,
+    enquiryId: f.get('enquiryId') as string,
+    name: String(f.get('name') ?? ''),
+    phone: (f.get('phone') as string | null) ?? null,
+    owner: (f.get('owner') as Owner | null) ?? null,
+    dueOn: f.get('dueOn') as string,
+    note: String(f.get('note') ?? ''),
+    overdue: (f.get('dueOn') as string) < on,
+  }));
+  return { today: on, items, moreOverdue: overdue.size > DUE_OVERDUE_MAX };
 });
 
 /** The first month of the last `n` months, this one included (YYYY-MM; `on` is a day, YYYY-MM-DD). */
@@ -214,20 +236,23 @@ const zero = (): Tally => ({ created: 0, assigned: 0, joined: 0, lost: 0 });
 
 /**
  * How enquiries that came in over the last months turned out, per source and per member of staff: how many came in
- * (or were given to them), joined and were lost. For one branch, or every branch (with access to all of them).
+ * (or were given to them), joined and were lost. For one branch, or (no `branchId`) every branch where the module is
+ * On, with access to all of them (the router then needs it On at one branch at least; the figures of branches where
+ * it is off are left out).
  */
 export const overview = query(
   'enquiries-overview',
-  z.strictObject({ orgId: id, branchId: id.nullable().default(null), months: z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(12)]).default(3) }),
+  z.strictObject({ orgId: id, branchId: id.optional(), months: z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(12)]).default(3) }),
   async ({ actor, input }) => {
     await actor.require('enquiries.view', input.orgId, input.branchId ?? ALL_BRANCHES);
     const from = firstMonth(input.months);
     let q = db.collection(`orgs/${input.orgId}/enquiryStats`).where('month', '>=', from);
     if (input.branchId) q = q.where('branchId', '==', input.branchId);
-    const snap = await q.get();
+    const [snap, switches] = await Promise.all([q.get(), input.branchId ? null : cachedModules(input.orgId)]);
     const sources = new Map<string, Tally>(SOURCES.map((s) => [s, zero()]));
     const owners = new Map<string, Tally & { name: string }>();
     for (const d of snap.docs) {
+      if (switches && stateAt(switches, 'enquiries', d.get('branchId') as string) !== 'ON') continue;
       for (const [k, v] of Object.entries((d.get('sources') as Record<string, Partial<Tally>> | undefined) ?? {})) {
         const t = sources.get(k) ?? zero();
         t.created += v.created ?? 0;
@@ -287,7 +312,7 @@ export const create = command(
     const owner = await readOwner(tx, input.orgId, input.branchId, input.ownerUid);
     const planName = await readPlanName(tx, input.orgId, input.interests.planId);
     const referrer = await readReferrer(tx, input.orgId, input.referrerCode);
-    if (!input.allowDuplicate) await refuseDuplicate(tx, input.orgId, phone, null);
+    if (!input.allowDuplicate) await refuseDuplicate(tx, actor, input.orgId, phone, null);
     const { enquiryId } = writeNewEnquiry(
       tx,
       {
@@ -333,7 +358,7 @@ export const update = command(
     const owner = input.ownerUid === e.owner?.uid ? e.owner : await readOwner(tx, input.orgId, e.branchId, input.ownerUid);
     const planName = input.interests.planId === e.interests?.planId ? (e.interests?.planName ?? null) : await readPlanName(tx, input.orgId, input.interests.planId);
     // A joined enquiry's number is the member's business: only a still-open one is checked against others.
-    if (!input.allowDuplicate && phone !== e.phone && isOpenStatus(e.status)) await refuseDuplicate(tx, input.orgId, phone, snap.id);
+    if (!input.allowDuplicate && phone !== e.phone && isOpenStatus(e.status)) await refuseDuplicate(tx, actor, input.orgId, phone, snap.id);
     const copied = owner?.uid !== e.owner?.uid || input.name !== e.name || phone !== e.phone;
     const open = copied ? await openFollowUps(tx, input.orgId, snap.id) : null;
     const after = { source: input.source, name: input.name, phone, email: input.email, interests: { ...input.interests, planName }, notes: input.notes, owner };
