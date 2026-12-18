@@ -74,10 +74,13 @@ describe('routers', () => {
 
   it('only the actions meant for anyone signed in are open, and each says why (test/emulator/routesClosed.test.ts)', () => {
     const open = Object.entries(API_ROUTES).filter(([, fn]) => actionInfo(fn)?.open).map(([action]) => action);
-    expect(open.sort()).toEqual(['copies-availability', 'copies-availabilityMany', 'me-join', 'me-joinOptions', 'me-overview', 'platform-bootstrapSuperAdmin', 'users-ensureProfile']);
+    expect(open.sort()).toEqual([
+      'copies-availability', 'copies-availabilityMany', 'me-join', 'me-joinOptions', 'me-overview', 'platform-bootstrapSuperAdmin',
+      'signin-sendCode', 'signin-skip', 'signin-status', 'signin-verifyCode', 'users-ensureProfile',
+    ]);
   });
 
-  it('every member self-service action has an hourly limit per caller, as docs/API.md lists them', () => {
+  it('every member self-service action, and the second sign-in step’s, has an hourly limit per caller, as docs/API.md lists them', () => {
     const limits = Object.fromEntries(Object.entries(API_ROUTES).filter(([, fn]) => actionInfo(fn)?.limit).map(([action, fn]) => [action, actionInfo(fn)!.limit]));
     expect(limits).toEqual({
       'me-overview': { perUser: 240 },
@@ -95,9 +98,13 @@ describe('routers', () => {
       'me-cancelReservation': { perUser: 30 },
       'me-requestDelivery': { perUser: 20 },
       'me-cancelDelivery': { perUser: 20 },
+      // The second sign-in step (platform/secondStep.ts): what bounds guessing a code.
+      'signin-sendCode': { perUser: 10 },
+      'signin-verifyCode': { perUser: 20 },
+      'signin-skip': { perUser: 20 },
     });
     const selfService = Object.keys(API_ROUTES).filter((action) => action.startsWith('me-'));
-    expect(Object.keys(limits).sort()).toEqual(selfService.sort());
+    expect(Object.keys(limits).sort()).toEqual([...selfService, 'signin-sendCode', 'signin-skip', 'signin-verifyCode'].sort());
   });
 
   it('`ping` is the router\'s own and no action of that name exists', () => {

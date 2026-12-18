@@ -27,23 +27,38 @@ export interface TestUser {
   uid: string;
   email: string;
   verified: boolean;
+  /** The sign-in the calls are made from (the ID token's auth_time, seconds); TEST_SIGN_IN unless a test signs in anew. */
+  authTime?: number;
+  /** Custom claims the calls' token carries (none unless a test gives them: the pipeline reads the documents). */
+  claims?: Record<string, unknown>;
 }
 
-/** Creates an Auth user plus their users/{uid} profile, as first sign-in would. */
+/**
+ * The sign-in every test user's calls are made from (the ID token's auth_time, seconds). Every test user has passed
+ * the second sign-in step for it, so roles that ask for the step (Super Admin, Branch Owner) work as they did before
+ * it; functions/test/emulator/secondStep.test.ts signs in anew (`signedInAgain`) to test the step itself.
+ */
+export const TEST_SIGN_IN = 1_800_000_000;
+
+/** Creates an Auth user plus their users/{uid} profile, as first sign-in would (with the second step passed, see TEST_SIGN_IN). */
 export async function createUser(email: string, opts: { verified?: boolean; superAdmin?: boolean } = {}): Promise<TestUser> {
   const u = await auth.createUser({ email, password: 'password123', displayName: email.split('@')[0], emailVerified: opts.verified ?? true });
   await db.doc(`users/${u.uid}`).set({
     uid: u.uid, email, displayName: u.displayName, status: 'ACTIVE',
     platformRoles: opts.superAdmin ? ['SUPER_ADMIN'] : [], claimsVersion: 0,
+    secondStep: { done: [TEST_SIGN_IN] },
   });
   return { uid: u.uid, email, verified: opts.verified ?? true };
 }
+
+/** The same person signed in again (a new auth_time): the second sign-in step is asked for afresh. */
+export const signedInAgain = (user: TestUser, authTime = (user.authTime ?? TEST_SIGN_IN) + 60): TestUser => ({ ...user, authTime });
 
 /** Invokes a callable in-process as `user` (bypasses HTTP, keeps the full pipeline). */
 export function call<R>(fn: CallableFunction<unknown, unknown>, user: TestUser | null, data: Record<string, unknown>, requestId: string | null = randomUUID()): Promise<R> {
   const req = {
     data: requestId ? { ...data, requestId } : data,
-    auth: user ? { uid: user.uid, token: { email: user.email, email_verified: user.verified } } : undefined,
+    auth: user ? { uid: user.uid, token: { ...user.claims, email: user.email, email_verified: user.verified, auth_time: user.authTime ?? TEST_SIGN_IN } } : undefined,
     rawRequest: {},
     acceptsStreaming: false,
   } as unknown as CallableRequest;

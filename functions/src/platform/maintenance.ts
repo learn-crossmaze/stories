@@ -12,11 +12,14 @@ import { alertFailures, reapOutbox } from '../messaging/outbox.js';
 import '../routes.js';
 import { refreshShowcaseIfStale } from '../site/showcase.js';
 import { writeSealingCheck } from './sealingCheck.js';
+import { markForSecondStep } from './secondStep.js';
 
 /**
  * Every 15 minutes: finishes work whose first attempt was interrupted.
  * - Role changes whose token update failed (users marked `claimsStale`), so a
- *   revoked person never keeps access in their token.
+ *   revoked person never keeps access in their token. Before that, once after the list of roles that ask for the
+ *   second sign-in step changes (and after the release that brought the step), everyone it may concern is marked
+ *   for that sync (platform/secondStep.ts `markForSecondStep`).
  * - Steps after a command's commit that the call didn't finish (core/afterSteps.ts): Razorpay and courier
  *   cancellations, renamed names on books, files to delete, payslip notices.
  * - WhatsApp messages whose send trigger never ran, retries that are due, and sends left SENDING; then, once the
@@ -37,7 +40,13 @@ export async function runMaintenance() {
     await reapEmailOutbox();
     await alertEmailFailures();
   };
-  const steps = await Promise.allSettled([syncStaleClaims(), retryAfterSteps(), whatsapp(), email(), refreshShowcaseIfStale(), writeSealingCheck()]);
+  const claims = async () => {
+    // Marked first, so the sync takes them up in the same run; a failure to mark never holds back the sync.
+    const failed = await markForSecondStep().then(() => null, (e: unknown) => e);
+    await syncStaleClaims();
+    if (failed) throw failed;
+  };
+  const steps = await Promise.allSettled([claims(), retryAfterSteps(), whatsapp(), email(), refreshShowcaseIfStale(), writeSealingCheck()]);
   const failed = steps.filter((s) => s.status === 'rejected');
   for (const f of failed) logger.error('maintenance: a step failed', { error: String((f as PromiseRejectedResult).reason) });
   if (failed.length) throw new Error('maintenance: a step failed (see the log above)');

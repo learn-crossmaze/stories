@@ -60,6 +60,17 @@ export const REASONS = {
   TOO_MANY_ROLES: { kind: 'failed-precondition', message: 'This person has roles in too many organizations or branches to add more.' },
   EMPLOYEE_OFFBOARDED: { kind: 'failed-precondition', message: 'This person has been offboarded. Rehire them in People before granting roles.' },
 
+  // ---- Signing in: the second step, a code emailed after each sign-in (core/secondStep.ts, platform/secondStep.ts).
+  /** Someone whose roles ask for the second sign-in step called an action before passing it for this sign-in. */
+  SECOND_STEP_REQUIRED: { kind: 'permission-denied', message: 'Enter the code we emailed you to finish signing in.' },
+  /** Skipping the step was asked for, but email is set up, so the code is needed. */
+  SECOND_STEP_ON: { kind: 'failed-precondition', message: 'Email is set up, so enter the code we email you instead.' },
+  NO_CODE: { kind: 'failed-precondition', message: 'No code is waiting for this sign-in. Ask for a new code.' },
+  CODE_EXPIRED: { kind: 'failed-precondition', message: 'This code has expired. Ask for a new one.' },
+  CODE_TRIES_USED: { kind: 'failed-precondition', message: 'This code was entered wrongly too many times. Ask for a new one.' },
+  CODE_TOO_SOON: { kind: 'failed-precondition', message: 'A code was sent less than a minute ago. Check your email, or ask again in a minute.' },
+  NO_EMAIL_ADDRESS: { kind: 'failed-precondition', message: 'Your account has no email address to send the code to. Ask a Super Admin for help.' },
+
   // ---- Organizations and branches.
   ORG_INACTIVE: { kind: 'failed-precondition', message: 'This organization is not active.' },
   BRANCH_ARCHIVED: { kind: 'failed-precondition', message: 'This branch is archived and cannot change.' },
@@ -261,6 +272,8 @@ export const errors = {
   conflict: (reason: RuleReason, message?: string, path?: string) => new AppError(reason, message, issueAt(path, message ?? REASONS[reason].message)),
   /** An hourly limit is used up (core/limits.ts). */
   rateLimited: () => new AppError('RATE_LIMITED'),
+  /** The caller's roles ask for the second sign-in step and this sign-in hasn't passed it yet (core/secondStep.ts). */
+  secondStepRequired: () => new AppError('SECOND_STEP_REQUIRED'),
   /** The action's module isn't On where the call is about (core/modules.ts); the message names the module. */
   moduleOff: (message: string) => new AppError('MODULE_OFF', message),
   /** An action whose handler decided nothing about who may call it (core/rbac.ts `Actor.decided`): a bug in it, never the caller's doing. */

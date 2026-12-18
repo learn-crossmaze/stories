@@ -25,6 +25,17 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'A code by email after signing in, for Super Admins and Branch Owners',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER'],
+    lines: [
+      'Super Admins and Branch Owners now take one more step each time they sign in, with a password, Google or Zoho Mail: Stories emails them a 6-digit code, and they enter it before the console opens.',
+      'A code works for 10 minutes, for that sign-in only. A wrong code can be tried again up to 5 times; after that, or once it has expired, ask for a new one with “Send a new code” (a minute after the last). Signing in again on the same device, or on another, asks for a new code.',
+      'The code goes to the email address of your Stories account. If it hasn’t arrived, check your spam folder. If you didn’t just sign in and still get a code, change your password and tell a Super Admin.',
+      'Until email is set up under Master control → Email, the step is skipped, and the Dashboard tells Super Admins: “The second sign-in step is off until email is set up.”',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Emails, and one page for every notification',
     for: ['ALL_STAFF', 'MEMBERS'],
     lines: [

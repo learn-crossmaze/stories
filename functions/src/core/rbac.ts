@@ -33,6 +33,18 @@ export interface UserProfile {
   status: 'ACTIVE' | 'DISABLED';
   platformRoles: 'SUPER_ADMIN'[];
   claimsVersion: number;
+  /** The second sign-in step (core/secondStep.ts): whether their roles ask for it, and the sign-ins that passed it. */
+  secondStep?: SecondStepState;
+}
+
+/** What a profile keeps of the second sign-in step (core/secondStep.ts). Written by functions only. */
+export interface SecondStepState {
+  /** Whether the person's roles ask for the step, worked out for the list of roles in `roles`. */
+  needed?: boolean;
+  /** The roles that asked for the step when `needed` was worked out (SECOND_STEP_ROLES, joined): another list means work it out again. */
+  roles?: string;
+  /** The sign-ins (their auth_time, in seconds) that passed the step, oldest first, at most a few. */
+  done?: number[];
 }
 
 export const ALL_BRANCHES = '*';
@@ -89,6 +101,8 @@ export class Actor {
     readonly email: string | null,
     readonly emailVerified: boolean,
     readonly profile: UserProfile | null,
+    /** When this sign-in happened (the ID token's auth_time, in seconds; unchanged when the token is refreshed). */
+    readonly authTime: number | null = null,
   ) {}
 
   get isSuperAdmin() {

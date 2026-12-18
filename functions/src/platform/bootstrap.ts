@@ -7,6 +7,7 @@ import { command } from '../core/callable.js';
 import { syncClaims } from '../core/claims.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { neededFields } from '../core/secondStep.js';
 
 /** The one email allowed to claim the first Super Admin seat (functions/.env). */
 const bootstrapEmail = defineString('BOOTSTRAP_SUPER_ADMIN_EMAIL');
@@ -32,7 +33,7 @@ export const bootstrapSuperAdmin = command(
     }
     if (!user.exists) throw errors.conflict('NO_PROFILE', 'Please sign out and sign in again, then retry.');
     tx.set(stateRef, { superAdminBootstrapped: true, bootstrappedBy: actor.uid, at: FieldValue.serverTimestamp() });
-    tx.update(userRef, { platformRoles: ['SUPER_ADMIN'], claimsStale: true, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(userRef, { platformRoles: ['SUPER_ADMIN'], claimsStale: true, ...neededFields(['SUPER_ADMIN']), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, null, {
       action: 'platform.superAdmin.bootstrap',
       entityType: 'user',

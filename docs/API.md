@@ -97,8 +97,13 @@ actions are rejected (`not-found`, "Unknown action.").
   `payslips-download`). A new query of that kind does the same. An action meant for anyone signed in says so, with
   the reason, in its definition (`{ open: '…' }`); these are exactly `copies-availability`, `copies-availabilityMany`
   (counts only), `me-overview`, `me-joinOptions`, `me-join` (member self-service scoped to the caller),
-  `users-ensureProfile` (their own profile) and `platform-bootstrapSuperAdmin` (the configured email, once), plus the
-  router's `ping`. `functions/test/emulator/routesClosed.test.ts` calls every other action as a signed-in person with
+  `users-ensureProfile` (their own profile), `platform-bootstrapSuperAdmin` (the configured email, once) and the
+  second sign-in step's `signin-status`, `signin-sendCode`, `signin-verifyCode`, `signin-skip` (the caller's own
+  sign-in), plus the router's `ping`.
+- **The second sign-in step** (docs/RBAC.md §4.2): before the handler, the pipeline refuses someone whose roles ask
+  for it with `permission-denied`/`SECOND_STEP_REQUIRED` until this sign-in (the ID token's `auth_time`) has passed
+  it, decided from the profile it reads anyway. Only the step's own four actions answer before that; they say why in
+  their definition (`{ beforeSecondStep: '…' }`, which nothing else may set). `functions/test/emulator/routesClosed.test.ts` calls every other action as a signed-in person with
   no role and no membership, with made-up input that passes its validation, and fails if any answers, if any refuses
   only because its handler checked nothing, or if any document or stored file changed while they tried (it lists the
   whole database and bucket before and after), bar the count of their own tries at the actions with an hourly limit
@@ -164,6 +169,9 @@ values in `functions/src/members/limits.ts`, `ME_LIMITS`), and sign-up also one 
 | `me-reserve`, `me-cancelReservation` | 30 each | |
 | `me-requestDelivery`, `me-cancelDelivery` | 20 each | |
 
+The second sign-in step's actions have limits of their own (`SIGNIN_LIMITS`, `functions/src/platform/secondStep.ts`):
+`signin-sendCode` 10, `signin-verifyCode` 20, `signin-skip` 20 per person per hour (docs/RBAC.md §4.2).
+
 - **How it counts** (`functions/src/core/limits.ts`): one counter per action, key (`uid` or `orgId`) and clock hour
   (UTC), `rateLimits/{action}:uid:{uid}@{YYYY-MM-DDTHH}` (or `:org:{orgId}`), deleted by a TTL policy on `expireAt`
   an hour after its hour ends. Clients can neither read nor write them.
@@ -204,6 +212,10 @@ line per failed document (`path`). Useful Cloud Logging filters: `jsonPayload.fn
 |---|---|---|
 | `users-ensureProfile` | signed in | — (query) |
 | `platform-bootstrapSuperAdmin` | configured owner email, verified, once | — |
+| `signin-status` (query) | signed in; about their own sign-in; answers before the second sign-in step | — Returns `needed` (their roles ask for the step), `done` (this sign-in passed, or needn't), `emailReady` (to those who need the step and to Super Admins; else `null`), `code` (`sentTo` masked, `resendAt`, `expiresAt` in ms, `triesLeft`) or `null` (docs/RBAC.md §4.2) |
+| `signin-sendCode` (query) | same; 10 per hour | — Emails a new 6-digit code for this sign-in to the profile's address: `{ state: 'sent', sentTo, resendAt, expiresAt, triesLeft }`, or `{ state: 'done' }` (nothing to do), `{ state: 'off' }` (email not set up). A query on purpose: the code exists only in the call's memory, and the person must hear at once if the email failed (`EMAIL_ERROR`; the code is taken back). `CODE_TOO_SOON` within a minute of the last, `NO_EMAIL_ADDRESS` |
+| `signin-verifyCode` | same; 20 per hour | `code` (6 digits). `{ done: true }` (the sign-in is recorded as passed, the token's `s2at` updated before the answer), or `{ done: false, triesLeft }` for a wrong code (answered, not refused, so the try is stored); `NO_CODE`, `CODE_EXPIRED`, `CODE_TRIES_USED` (after 5) |
+| `signin-skip` | same; 20 per hour | — While email is not set up: records the sign-in as passed (`{ done: true }`); `SECOND_STEP_ON` once it is |
 | `orgs-create` / `orgs-update` | Super Admin | `name, type` / `orgId, name?, status?` |
 | `orgs-setBranding` | `config.manage` with all branches | `orgId, shortName` (`''` = none, ≤ 24 characters), `color` (`#rrggbb` or `null` for Stories' own) (docs/CONFIGURATION.md §Branding) |
 | `orgs-setLogo` | `config.manage` with all branches | `orgId, image` (base64 PNG or JPEG, ≤ 500 KB, checked by its first bytes; `null` removes it). Returns `logoUrl`; the replaced file is deleted after the commit |

@@ -177,7 +177,7 @@ export const setRoles = command(
       });
     }
     tx.set(ref, { ...membership, employeeId: staffId.employeeId, grantedBy: actor.uid, updatedAt: FieldValue.serverTimestamp() });
-    markClaimsStale(tx, target.uid);
+    markClaimsStale(tx, target.uid, input.roles);
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'staff.setRoles',
       entityType: 'membership',

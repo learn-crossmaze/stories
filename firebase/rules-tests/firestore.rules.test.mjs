@@ -173,6 +173,44 @@ describe('users', () => {
   });
 });
 
+describe('the second sign-in step (docs/RBAC.md §4.2)', () => {
+  // A token as Firebase issues it: auth_time is the sign-in (seconds); s2/s2at as the claims sync writes them.
+  const SIGNED_IN = 1_900_000_000;
+  const step = (s2at) => ({ auth_time: SIGNED_IN, s2: true, ...(s2at ? { s2at } : {}) });
+  const owner = (s2at) => as('fred', { ...claims({ [FRAN]: { r: ['OWN'], b: ['*'] } }), ...step(s2at) });
+  const admin = (s2at) => as('sam', { ...claims({}, true), ...step(s2at) });
+
+  it('refuses every read but the profile until this sign-in has passed the step', async () => {
+    for (const db of [owner([]), owner([SIGNED_IN - 60])]) {
+      await assertSucceeds(getDoc(doc(db, 'users/fred')));
+      await assertFails(getDoc(doc(db, `users/fred/memberships/${FRAN}`)));
+      await assertFails(getDocs(collection(db, 'users/fred/notifications')));
+      await assertFails(getDoc(doc(db, `orgs/${FRAN}`)));
+      await assertFails(getDocs(collection(db, `orgs/${FRAN}/branches`)));
+      await assertFails(getDoc(doc(db, 'books/b1')));
+      await assertFails(getDoc(doc(db, 'config/numbering')));
+    }
+    await assertFails(getDocs(collection(admin([]), 'orgs')));
+    await assertFails(getDoc(doc(admin(), `orgs/${CORP}`)));
+  });
+
+  it('lets the sign-in in once it is among those that passed', async () => {
+    const db = owner([SIGNED_IN - 60, SIGNED_IN]);
+    await assertSucceeds(getDoc(doc(db, `users/fred/memberships/${FRAN}`)));
+    await assertSucceeds(getDocs(collection(db, `orgs/${FRAN}/branches`)));
+    await assertSucceeds(getDoc(doc(db, 'config/numbering')));
+    await assertFails(getDoc(doc(db, `orgs/${FRAN2}`)));
+    await assertSucceeds(getDocs(collection(admin([SIGNED_IN]), 'orgs')));
+  });
+
+  it('asks nothing of a token without s2, and never opens another person’s profile', async () => {
+    await assertSucceeds(getDocs(collection(as('alice', { ...claims({ [CORP]: { r: ['LIB'], b: ['cen'] } }), auth_time: SIGNED_IN }), `orgs/${CORP}/branches`)));
+    await assertFails(getDoc(doc(owner([]), 'users/alice')));
+    await assertFails(setDoc(doc(owner([SIGNED_IN]), 'users/fred'), { secondStep: { done: [SIGNED_IN + 1] } }));
+    await assertFails(getDoc(doc(owner([SIGNED_IN]), `signinCodes/fred@${SIGNED_IN}`)));
+  });
+});
+
 describe('organization isolation', () => {
   const lib = () => as('alice', claims({ [CORP]: { r: ['LIB'], b: ['cen'] } }));
 

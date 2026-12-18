@@ -1,6 +1,8 @@
-import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 
-import { NO_CLAIMS, type StoriesClaims } from './claims';
+import { onSecondStepRequired } from '../data/api';
+
+import { NO_CLAIMS, type StoriesClaims, stepWaiting } from './claims';
 import type { AppUser } from './models';
 import type { AuthRepository, UserProfile } from './repository';
 
@@ -10,6 +12,13 @@ interface AuthState {
   user: AppUser | null | undefined;
   claims: StoriesClaims;
   profile: UserProfile | null;
+  /**
+   * This sign-in must still pass the second sign-in step (docs/RBAC.md §4.2): its token says so, or the server
+   * refused a call for it (SECOND_STEP_REQUIRED) before the token caught up. auth/SecondStep.tsx asks for the code.
+   */
+  stepPending: boolean;
+  /** Fetches a new ID token and its claims (after the step: the server has added this sign-in to them). */
+  refreshClaims: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -40,7 +49,16 @@ export function AuthProvider({ repo, children }: { repo: AuthRepository; childre
     [repo],
   );
 
+  // The server asked for the step: kept until the token is fetched again (refreshClaims) or another person signs in.
+  const [stepAsked, setStepAsked] = useState(false);
+  useEffect(() => onSecondStepRequired(() => setStepAsked(true)), []);
   const uid = user?.uid;
+  useEffect(() => setStepAsked(false), [uid]);
+  const refreshClaims = useCallback(async () => {
+    setClaims(await repo.getClaims(true));
+    setStepAsked(false);
+  }, [repo]);
+
   useEffect(() => {
     if (!uid) {
       setProfile(null);
@@ -63,7 +81,8 @@ export function AuthProvider({ repo, children }: { repo: AuthRepository; childre
     if (uid && serverVersion > claims.v) repo.getClaims(true).then(setClaims, () => undefined);
   }, [repo, uid, serverVersion, claims.v]);
 
-  return <AuthContext.Provider value={{ repo, user, claims, profile }}>{children}</AuthContext.Provider>;
+  const stepPending = !!user && (stepAsked || stepWaiting(claims));
+  return <AuthContext.Provider value={{ repo, user, claims, profile, stepPending, refreshClaims }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthState {

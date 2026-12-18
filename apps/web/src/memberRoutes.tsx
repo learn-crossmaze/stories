@@ -2,6 +2,7 @@ import { lazy } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { useAuth } from './auth/AuthContext';
+import { SecondStepGate } from './auth/SecondStep';
 import { MemberShell } from './member/MemberShell';
 import { SignInPage } from './public/SignIn';
 import { memberRedirect, paths } from './paths';
@@ -33,7 +34,12 @@ export const memberRoutes = [
       // The website is the same site (the member area is served at /account): its home is "/".
       { path: paths.signIn, element: <SignInPage staff={false} websiteUrl="/" /> },
       {
-        element: <MemberShell />,
+        // Staff whose roles ask for the second sign-in step pass it here too (auth/SecondStep.tsx).
+        element: (
+          <SecondStepGate>
+            <MemberShell />
+          </SecondStepGate>
+        ),
         children: [
           { path: paths.home, element: <HomePage /> },
           { path: paths.explore, element: <ExplorePage /> },

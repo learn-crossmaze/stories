@@ -6,19 +6,22 @@ functions, the Security Rules and the app all read; [RBAC.md](RBAC.md) explains 
 shows the same list; roles of an organization's own are made there, permission by permission, and are not listed
 here. `npm run gen:rbac -- --check` (CI) fails when this page is out of date.
 
+Holders of a role marked for the **second sign-in step** enter a code emailed to them after each sign-in before
+Stories answers them ([RBAC.md](RBAC.md) §4.2).
+
 ## Roles
 
-| Role | Code | Where it applies | What it is for | May give |
-|---|---|---|---|---|
-| Super Admin | `SA` | every organization | Everything in every organization: organizations, the shared catalogue, Master control. Can make roles for every organization. | every role |
-| Branch Owner | `OWN` | chosen branches, or all | Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings, and their own roles. With all branches: the organization's settings, HR and payroll too. | Senior Librarian, Librarian, Delivery Person, Employee, HR Admin, Finance Admin, Website Editor |
-| Senior Librarian | `SLIB` | chosen branches, or all | A Librarian who also approves: leave and attendance corrections, write-offs, deposit adjustments; gives Librarian and Delivery roles; branch delivery, WhatsApp and website pages. | Librarian, Delivery Person, Employee |
-| Librarian | `LIB` | chosen branches, or all | The counter: issue, return and exchange, reservations, members and payments, shelving and transfers, blog posts. | - |
-| Delivery Person | `DEL` | chosen branches, or all | Their own delivery runs: pick-ups and drop-offs assigned to them. | - |
-| Website Editor | `WEB` | the whole organization (corporate only) | The website: blog, branch pages, offers, festive cards, settings; publishing. | - |
-| HR Admin | `HR` | the whole organization | Employees and their documents, attendance and leave, HR settings, preparing payroll. | Employee |
-| Finance Admin | `FIN` | the whole organization | Payments, refunds, deposit approvals, payroll approval, bank details. | - |
-| Employee | `EMP` | chosen branches, or all | Self-service only: their profile, attendance, leave, payslips and tasks. | - |
+| Role | Code | Where it applies | What it is for | May give | Second sign-in step |
+|---|---|---|---|---|---|
+| Super Admin | `SA` | every organization | Everything in every organization: organizations, the shared catalogue, Master control. Can make roles for every organization. | every role | yes |
+| Branch Owner | `OWN` | chosen branches, or all | Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings, and their own roles. With all branches: the organization's settings, HR and payroll too. | Senior Librarian, Librarian, Delivery Person, Employee, HR Admin, Finance Admin, Website Editor | yes |
+| Senior Librarian | `SLIB` | chosen branches, or all | A Librarian who also approves: leave and attendance corrections, write-offs, deposit adjustments; gives Librarian and Delivery roles; branch delivery, WhatsApp and website pages. | Librarian, Delivery Person, Employee | - |
+| Librarian | `LIB` | chosen branches, or all | The counter: issue, return and exchange, reservations, members and payments, shelving and transfers, blog posts. | - | - |
+| Delivery Person | `DEL` | chosen branches, or all | Their own delivery runs: pick-ups and drop-offs assigned to them. | - | - |
+| Website Editor | `WEB` | the whole organization (corporate only) | The website: blog, branch pages, offers, festive cards, settings; publishing. | - | - |
+| HR Admin | `HR` | the whole organization | Employees and their documents, attendance and leave, HR settings, preparing payroll. | Employee | - |
+| Finance Admin | `FIN` | the whole organization | Payments, refunds, deposit approvals, payroll approval, bank details. | - | - |
+| Employee | `EMP` | chosen branches, or all | Self-service only: their profile, attendance, leave, payslips and tasks. | - | - |
 
 ## Permissions
 

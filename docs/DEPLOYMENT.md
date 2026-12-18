@@ -206,7 +206,8 @@ Without a key Google Books' shared anonymous quota is usually exhausted, and the
 
 1. **TTL policies** are deployed with the indexes (`fieldOverrides` with `"ttl": true` in
    `firebase/firestore.indexes.json`): `idempotency` (30 days), `notifications` and `whatsappOutbox` (90 days),
-   `siteCalls` (400 days), `rateLimits` (the hourly limits' counters, kept an hour past their hour) and `siteRate` (the website's
+   `siteCalls` (400 days), `rateLimits` (the hourly limits' counters, kept an hour past their hour), `signinCodes`
+   (codes of the second sign-in step nobody used, a day) and `siteRate` (the website's
    counters before `rateLimits`; nothing writes there any more, so its policy can go once the last ones have
    expired), all on `expireAt`. Nothing to do by hand; Firestore → TTL shows them a few minutes after the deploy.
 2. **Claim Super Admin:** sign in to the site as `learn@crossmaze.in` (email verified), open `/setup`, click

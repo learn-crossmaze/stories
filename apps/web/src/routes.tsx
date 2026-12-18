@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { useAuth } from './auth/AuthContext';
 import { isStaff, staffHome } from './auth/claims';
+import { SecondStepGate } from './auth/SecondStep';
 import { useSessionLimit } from './auth/session';
 import { env } from './config/env';
 import { SetupPage } from './public/Setup';
@@ -49,15 +50,19 @@ function AuthGate() {
 /**
  * Only staff reach the console; everyone else goes to the member area. The server enforces the real boundary.
  * A console session lasts at most as long as auth/session.ts allows (kept signed in or not), then signs out.
+ * Someone whose roles ask for the second sign-in step enters their code first (auth/SecondStep.tsx): the console,
+ * and everything it reads, is mounted only once this sign-in has passed it.
  */
 function StaffGate() {
   const { claims } = useAuth();
   useSessionLimit();
   if (!isStaff(claims)) return <ToMemberArea path="/" />;
   return (
-    <Suspense fallback={<p className="loading">{t.loading}</p>}>
-      <AdminApp />
-    </Suspense>
+    <SecondStepGate>
+      <Suspense fallback={<p className="loading">{t.loading}</p>}>
+        <AdminApp />
+      </Suspense>
+    </SecondStepGate>
   );
 }
 

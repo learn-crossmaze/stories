@@ -95,13 +95,15 @@ Global catalogue: Book ─N:M─ Author, Book ─N:1─ Publisher, Book ─N:M�
 
 | Path | Purpose | Key fields | Written by |
 |---|---|---|---|
-| `users/{uid}` | Identity profile (uid = Firebase Auth uid) | displayName, phoneE164, email, photoPath, defaultOrgId, fcmTokens (subcoll), status | function (profile fields: client, validated by rules) |
+| `users/{uid}` | Identity profile (uid = Firebase Auth uid) | displayName, phoneE164, email, photoPath, defaultOrgId, fcmTokens (subcoll), status; `secondStep` { needed, roles (the list `needed` was worked out for), done: the last 5 sign-ins (`auth_time`) that passed the second sign-in step } (docs/RBAC.md §4.2) | function (profile fields: client, validated by rules); `secondStep` functions only; the owner may read it before the step |
 | `users/{uid}/memberships/{orgId}` | **Authoritative** roles per org | roles[], branchScope (`ALL` \| branchIds[]), status | function only |
 | `users/{uid}/preferences/app` | Notification prefs, locale | channels{}, locale | client (own) |
 | `catalog/books/{bookId}` | Title-level catalogue (Stories-wide) | code, isbn13, title, subtitle, titleNormalized, searchTokens[], authorIds[], authorNames[], publisherId, language, genres[], categoryIds[], ageGroup (CHILDREN/TEENS/ADULTS), minAge, maxAge, readingLevel, contentTags[], synopsis, edition, publicationYear, coverPath, status | function |
 | `catalog/authors/{id}`, `catalog/publishers/{id}`, `catalog/categories/{id}` | Reference data | name, nameNormalized, status | function |
 | `platform/config` | Platform defaults (currency, statutory defaults) | versioned map | function |
 | `platform/email` | The one email sender (docs/EMAIL.md §1) | enabled, fromName, fromAddress, host, apiKey (sealed), updatedAt, updatedBy | `email-saveSettings` (Super Admin), audited in the platform log as `email.settings`; no client access |
+| `platform/secondStep` | The list of roles the maintenance job last marked people for a claims sync for (docs/RBAC.md §4.2) | roles, marked, at | maintenance job (`markForSecondStep`); no client access |
+| `signinCodes/{uid}@{authTime}` | The code waiting for one sign-in's second step (docs/RBAC.md §4.2) | uid, authTime, codeHash (keyed digest, never the code), nonce, sentTo (masked), sentAt, expiresAt (+10 min), tries, TTL `expireAt` (+1 day) | `signin-sendCode`, `signin-verifyCode` (deleted by the right code); no client access |
 | `platform/sealingCheck` | A fixed text sealed with the functions' sealing key, for the one-off migration to check its own key against (`platform/sealingCheck.ts`, docs/DEPLOYMENT.md) | value (sealed), at | maintenance job; no client access |
 | `phoneIndex/{e164}` | Uniqueness guard for member phone | uid | function |
 

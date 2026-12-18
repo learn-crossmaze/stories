@@ -120,6 +120,8 @@ Head-office staff (no branch) always use the organization's values.
 | Deploy credentials: `FIREBASE_SERVICE_ACCOUNT_STORIES_BY_CROSSMAZE`, `FUNCTIONS_ENV` | GitHub → Settings → Secrets and variables → Actions → Secrets | Stories-wide | GitHub admins of the repository |
 | Accepted dependency advisories (each with a reason and an expiry) | `tools/audit-allowlist.json` | Stories-wide | developers, by a pull request (docs/TESTING.md) |
 | Ready-made roles and what each permission allows | `firebase/rules-src/permissions.json`, then `npm run gen:rbac` | Stories-wide | developers, by a pull request (docs/RBAC.md) |
+| Which roles are asked for the second sign-in step (`"secondStep": true`; Super Admin and Branch Owner as standard). The step is on exactly while email is set up and switched on under Master control → Email | `firebase/rules-src/permissions.json`, then `npm run gen:rbac`; the maintenance job re-syncs the tokens of those it concerns after the deploy | Stories-wide | developers, by a pull request (docs/RBAC.md §4.2, D34) |
+| The second sign-in step's code: 10 minutes, 5 tries, a new one after a minute, 10 sent and 20 checked per person per hour, the last 5 sign-ins kept | `functions/src/platform/secondStep.ts` (`CODE_MINUTES`, `MAX_TRIES`, `RESEND_SECONDS`, `SIGNIN_LIMITS`), `functions/src/core/secondStep.ts` (`KEEP_SIGN_INS`) | Stories-wide | developers, by a pull request |
 
 `.env` files that are committed are scanned for secrets in CI (`npm run secrets:check`): a secret belongs in a
 git-ignored file, Secret Manager or a GitHub secret, never in a committed one.

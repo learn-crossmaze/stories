@@ -18,7 +18,7 @@ export const SUITES = {
  */
 export const AREAS = {
   core: ['core', 'router', 'routesClosed', 'limits', 'audit', 'secrets', 'sealing', 'reads', 'money', 'rbac', 'apiBackend', 'commandRetry', 'useAsync', 'usePagedQuery', 'sharedLoad'],
-  platform: ['m03', 'sealing', 'core'],
+  platform: ['m03', 'sealing', 'core', 'secondStep'],
   organization: ['m03', 'roles', 'accessPanel', 'staffData', 'numbering', 'auditPage', 'setupCounts', 'workspace', 'rbac'],
   catalogue: ['catalogue', 'book', 'isbn', 'covers', 'lookup', 'library', 'searchWords', 'orderSheet', 'phase1'],
   inventory: ['inventory', 'copy', 'shelve', 'receive', 'labels', 'barcode', 'scanInput', 'camera', 'library', 'phase1'],
@@ -32,7 +32,7 @@ export const AREAS = {
   console: [
     'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',
     'routeError', 'routeFocus', 'routes$', 'sameBuild', 'staffServiceWorker', 'topLoader', 'useWarmBackend', 'versions', 'a11y', 'ask', 'badge', 'dates',
-    'fileViewer', 'phoneCards', 'phoneLink', 'remember', 'xlsxExport', 'session', 'authRepository', 'zohoSignIn',
+    'fileViewer', 'phoneCards', 'phoneLink', 'remember', 'xlsxExport', 'session', 'authRepository', 'zohoSignIn', 'secondStep',
   ],
   rules: ['firestore', 'setupCounts'],
 };

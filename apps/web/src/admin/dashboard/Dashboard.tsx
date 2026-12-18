@@ -24,6 +24,7 @@ import { pageOn, visibleNav } from '../nav';
 import { useWorkspace } from '../Workspace';
 import { useTeamPaths } from '../view';
 import { useMyOnboarding } from '../people/OnboardingReminder';
+import { SecondStepOffCard } from './SecondStepCard';
 
 const membersWith = (renewal: RenewalFilter) => `${paths.adminMembers}?renewal=${renewal}`;
 
@@ -298,6 +299,7 @@ export function DashboardPage() {
         </section>
 
         <div className="dash-side">
+          {claims.sa && <SecondStepOffCard />}
           {usable(paths.adminMyAttendance) && <CheckInCard compact />}
           {c && branch && (
             <Figures

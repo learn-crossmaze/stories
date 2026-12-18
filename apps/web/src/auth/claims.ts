@@ -6,17 +6,35 @@ export interface StoriesClaims {
   sa: boolean;
   /** Per organization: ready-made role codes, branch scope, and every permission held there (2-character codes). */
   o: Record<string, { r: string[]; b: string[]; p?: string }>;
+  /** The holder must pass the second sign-in step (docs/RBAC.md §4.2): set only for them. */
+  s2?: boolean;
+  /** The sign-ins (auth_time, seconds) that passed it. */
+  s2at?: number[];
+  /** This token's sign-in (its auth_time, seconds). */
+  authTime?: number;
 }
 
 export const NO_CLAIMS: StoriesClaims = { v: 0, sa: false, o: {} };
 
 export function parseClaims(raw: Record<string, unknown>): StoriesClaims {
-  return {
+  const claims: StoriesClaims = {
     v: typeof raw.v === 'number' ? raw.v : 0,
     sa: raw.sa === true,
     o: raw.o && typeof raw.o === 'object' ? (raw.o as StoriesClaims['o']) : {},
   };
+  if (raw.s2 === true) {
+    claims.s2 = true;
+    claims.s2at = Array.isArray(raw.s2at) ? raw.s2at.filter((at): at is number => typeof at === 'number') : [];
+  }
+  if (typeof raw.auth_time === 'number') claims.authTime = raw.auth_time;
+  return claims;
 }
+
+/**
+ * Whether this sign-in must still pass the second sign-in step, as the token says: the server and the rules refuse
+ * it everything until then (auth/SecondStep.tsx asks for the code).
+ */
+export const stepWaiting = (c: StoriesClaims) => c.s2 === true && (c.authTime === undefined || !(c.s2at ?? []).includes(c.authTime));
 
 export const isStaff = (c: StoriesClaims) => c.sa || Object.keys(c.o).length > 0;
 

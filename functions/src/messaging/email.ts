@@ -69,6 +69,18 @@ export async function loadEmailSender(evenIfOff = false): Promise<EmailSender | 
   return { settings: { ...settings, fromAddress: settings.fromAddress }, provider: emailProvider(apiKey, settings.host) };
 }
 
+/**
+ * Whether email is set up and switched on (an address and an API key saved), from the settings document alone: the
+ * key is not opened. The second sign-in step (platform/secondStep.ts) is asked for exactly when this holds, so a key
+ * that no longer opens makes the code's email fail; it never switches the step off.
+ */
+export function emailSetUp(snap: DocumentSnapshot): boolean {
+  if (!snap.exists) return false;
+  const settings = emailSettingsOf(snap);
+  const key: unknown = snap.get('apiKey');
+  return settings.enabled && !!settings.fromAddress && typeof key === 'string' && key.length > 0;
+}
+
 // ------------------------------------------------------------------ queueing
 
 export const emailCol = (orgId: string) => db.collection(`orgs/${orgId}/emailOutbox`);

@@ -211,6 +211,11 @@ is queued.
   `notifications-overview` (query), `notifications-set` (command), `notifications-emailLog` (query), all for
   `config.manage` with all branches. Errors: `EMAIL_NOT_CONFIGURED` (a test before the sender is saved),
   `EMAIL_ERROR` (ZeptoMail refused the test).
+- **Sign-in codes** (the second sign-in step, docs/RBAC.md §4.2) are not notifications: `signin-sendCode`
+  (`platform/secondStep.ts`) sends each one at once through the same sender, never queued or retried (a code is only
+  good for minutes; the person asks again), and only needs email set up and switched on here: the Email module and
+  the notification choices of an organization don't apply. Email being set up (`emailSetUp`: switched on, a sender and
+  a key saved) is also what switches the step on. In the emulators the code is in the functions log.
 - **Files:** `core/notifyRegistry.ts`, `core/notifySettings.ts`, `core/channels.ts`, `core/outbox.ts`;
   `messaging/email.ts` (queue, send, maintenance, alert, trigger), `emailProvider.ts`, `emailRender.ts`,
   `emailSettings.ts`, `notifications.ts`; web `apps/web/src/admin/control/Email.tsx`, `Notifications.tsx`,

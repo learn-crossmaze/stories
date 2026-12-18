@@ -26,6 +26,10 @@ const OPEN = [
   'me-joinOptions',
   'me-overview',
   'platform-bootstrapSuperAdmin',
+  'signin-sendCode',
+  'signin-skip',
+  'signin-status',
+  'signin-verifyCode',
   'users-ensureProfile',
 ];
 

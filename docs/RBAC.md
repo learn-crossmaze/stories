@@ -20,8 +20,8 @@ Librarian → Librarian; the helper roles cover jobs a library also has.
 
 | Role | Scope | Summary |
 |---|---|---|
-| SUPER_ADMIN (SA) | platform | Everything in every organization: organizations, the shared catalogue, Master control; makes roles for every organization. MFA required. |
-| BRANCH_OWNER (OWN) | chosen branches, or all | Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings (delivery, WhatsApp, branch pages), and roles of their own. With **all branches** also the organization-wide settings, HR, payroll, plans and Library rules (a franchise's owner is a Branch Owner with all branches; in the corporate organization also the website and the shared catalogue). |
+| SUPER_ADMIN (SA) | platform | Everything in every organization: organizations, the shared catalogue, Master control; makes roles for every organization. Asked for the second sign-in step (§4.2). |
+| BRANCH_OWNER (OWN) | chosen branches, or all | Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings (delivery, WhatsApp, branch pages), and roles of their own. With **all branches** also the organization-wide settings, HR, payroll, plans and Library rules (a franchise's owner is a Branch Owner with all branches; in the corporate organization also the website and the shared catalogue). Asked for the second sign-in step (§4.2). |
 | SENIOR_LIBRARIAN (SLIB) | chosen branches | A Librarian who also approves: leave and attendance corrections, task skips, write-offs, deposit adjustments; gives Librarian, Delivery Person and Employee; branch delivery, WhatsApp and website pages; branch reports and audit. |
 | LIBRARIAN (LIB) | chosen branches | Circulation, reservations, members and payments at the counter, shelving and transfers, blog posts. |
 | DELIVERY_PERSON (DEL) | chosen branches | Their assigned deliveries only. |
@@ -127,6 +127,72 @@ own) always cover all branches; Website Editor only in the corporate organizatio
 signed in once. The first Super Admin is claimed once via `/setup` by the email in `functions/.env`
 (`BOOTSTRAP_SUPER_ADMIN_EMAIL`), which must be verified.
 
+### 4.2 The second sign-in step
+
+Holders of a role marked `"secondStep": true` in `permissions.json` (Super Admin and Branch Owner as standard; the
+generator writes them as `SECOND_STEP_ROLES`, and [RBAC_TABLE.md](RBAC_TABLE.md) shows them) enter a 6-digit code
+emailed to them after **each sign-in**, with a password, Google or Zoho alike, before Stories answers them (D34). One
+such role in one organization is enough; roles of an organization's own never ask for it.
+
+**A sign-in** is named by its ID token's `auth_time`: the moment of signing in, the same in every token refreshed from
+it, new at every sign-in. The sign-ins that passed are kept on the person's profile, `users/{uid}.secondStep.done`
+(the last 5, so a phone and a computer both stay in; a sixth device asks the oldest again), written only by functions.
+
+**The code** (`functions/src/platform/secondStep.ts`): 6 random digits, emailed to the address on the person's
+Stories profile (`users/{uid}.email`), not the one the sign-in carries: the account's email can be changed from a
+signed-in session, and the code must not follow it there. It works for 10 minutes, for the sign-in it was sent to only,
+and for 5 wrong tries; then a new one must be asked for, at the earliest a minute after the last. Only a keyed digest
+of it is stored (`keyedDigest`, core/secrets.ts, with the uid, the sign-in and a nonce), in
+`signinCodes/{uid}@{authTime}`, which no client reads; the right code deletes it, and a Firestore TTL removes the rest
+a day later. Hourly limits per person (core/limits.ts): 10 codes sent, 20 codes checked, which with the 5 tries per
+code bounds guessing at 20 tries an hour against a million codes. Every code sent, wrong try, accepted code and skip is
+in the platform audit log (`signin.*`).
+
+**While email is not set up** (Master control → Email: switched on, a sender and a key saved), the step is skipped:
+`signin-skip` records the sign-in as passed, as a code would (audited as `signin.stepSkipped`), and Super Admins see on
+the Dashboard “The second sign-in step is off until email is set up.” Skipping is refused once email is set up
+(`SECOND_STEP_ON`). A sign-in skipped before email was set up stays passed until the person signs in again: switching
+email on doesn't throw out a Super Admin who is setting it up. If email is set up but no code can reach anyone (a
+wrong sender, a key the provider refuses), a Super Admin still signed in switches email off under Master control →
+Email, or the owner sets `enabled` to `false` on `platform/email` in the Firebase console; new sign-ins then skip the
+step.
+
+**Enforced in two places, from the same record:**
+
+- **Every action** (`core/callable.ts`, `loadActor`) but the step's own four (`signin-status`, `signin-sendCode`,
+  `signin-verifyCode`, `signin-skip`, declared `beforeSecondStep`) refuses a sign-in that hasn't passed with
+  `SECOND_STEP_REQUIRED`, from the profile it reads anyway: `secondStep.needed`, which the claims sync keeps (with the
+  list of roles it was worked out for, `secondStep.roles`), and which giving a role that asks for the step sets in the
+  same transaction (`markClaimsStale(tx, uid, roles)`, the Super Admin bootstrap). A profile with no answer for today's
+  list is answered from the token's claims (`sa`, or a role code in `o`), or from the memberships while a role change
+  still waits for its sync. Taking the step's roles away waits for the sync, which only ever asks for less.
+- **The Firestore rules**: the claims of someone who must pass it carry `s2: true` and `s2at`, the sign-ins that did.
+  `signedIn()` holds only when the token's own `auth_time` is in `s2at` (`stepPassed()`), so until then every read is
+  refused but their own profile (`users/{uid}`, which the console watches for `claimsVersion`). Storage needs nothing
+  more: it refuses every client read but public covers.
+
+**The race, and how it is closed.** The rules can only see the token, and the token is only refreshed by the client:
+
+1. A right code (or a skip) records the sign-in on the profile and marks the claims stale in the same transaction;
+   the command's step after the commit runs `syncClaims` (adds the sign-in to `s2at`, bumps `claimsVersion`) **before
+   the caller gets the answer**. If that sync fails, the call is retried with the same requestId, and the maintenance
+   job finishes it (`claimsStale`) within 15 minutes.
+2. The console then fetches a new ID token (`getIdToken(true)`), which carries the new `s2at`. Nothing reads the
+   database before that: the console and the member area are mounted only once the token says this sign-in passed
+   (`auth/SecondStep.tsx`), so no listener has been refused and left dead. The profile watch, the one read made before,
+   is allowed throughout.
+3. The other way round: a role that asks for the step, given during someone's sign-in, makes the server refuse their
+   next call at once (the profile says so from the commit). The console shows the code screen on that refusal, before
+   its token has `s2`; the sync's `claimsVersion` bump then refreshes the token, and from then on the rules refuse too.
+   Until the refresh their reads follow the token they hold: at most the hour an ID token lives, for a client that
+   ignores `claimsVersion`, as in §4 for a revocation.
+4. A new sign-in (new `auth_time`) is never in `s2at`: it is refused by both until it passes, with no refresh needed.
+
+**After deploying the step** (and whenever the list of roles marked for it changes), the maintenance job marks
+everyone it may concern for a claims sync once (`markForSecondStep`: Super Admins, holders of a marked role, those the
+old list asked it of; `platform/secondStep` records the list it marked for). Until their claims carry `s2` the actions
+already ask for the step, from the token's roles; the rules ask from the sync on, within 15 minutes of the deploy.
+
 ## 5. Isolation model
 
 ```text
@@ -204,7 +270,9 @@ Entries written before the details moved are moved once by `migrate:audit-detail
 
 ```js
 // generated helpers (excerpt)
-function signedIn()          { return request.auth != null; }
+function stepPassed()        { return request.auth.token.get('s2', false) != true          // §4.2
+                                    || request.auth.token.get('auth_time', 0) in request.auth.token.get('s2at', []); }
+function signedIn()          { return request.auth != null && stepPassed(); }
 function org(o)              { return signedIn() && (o in request.auth.token.o); }
 function inBranch(o, b)      { return org(o) && (request.auth.token.o[o].b.hasAny(['*', b])); }
 function can(o, perm)        { return org(o) && request.auth.token.o[o].r.hasAny(PERM[perm]); } // PERM generated
@@ -247,7 +315,8 @@ Sensitive files are served via short-lived signed URLs from a callable when fine
 ## 8. Cloud Function authorization checklist (every callable)
 
 1. App Check token (enforced).
-2. `request.auth` present; user `status == ACTIVE`.
+2. `request.auth` present; user `status == ACTIVE`; this sign-in has passed the second sign-in step where the
+   person's roles ask for it (§4.2; the pipeline does this for every action but the step's own).
 3. Input validated by zod schema; unknown fields rejected.
 4. `requirePermission(actor, perm, { orgId, branchId })` using the **authoritative** membership for
    finance/HR/payroll operations, claims for the rest.

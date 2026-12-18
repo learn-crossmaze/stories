@@ -128,7 +128,7 @@ const API = 'api';
  * for one release. Remove this table and the fallback together with them.
  */
 const ROUTERS: Record<string, string> = {
-  users: 'admin', platform: 'admin', orgs: 'admin', branches: 'admin', departments: 'admin', staff: 'admin', roles: 'admin', config: 'admin', modules: 'admin', whatsapp: 'admin', email: 'admin', notifications: 'admin', site: 'admin',
+  users: 'admin', platform: 'admin', signin: 'admin', orgs: 'admin', branches: 'admin', departments: 'admin', staff: 'admin', roles: 'admin', config: 'admin', modules: 'admin', whatsapp: 'admin', email: 'admin', notifications: 'admin', site: 'admin',
   books: 'catalogue', authors: 'catalogue', publishers: 'catalogue', categories: 'catalogue',
   copies: 'inventory', locations: 'inventory',
   members: 'members', me: 'members',
@@ -193,6 +193,18 @@ export function resetBackendState(): void {
   warmAt = NEVER;
 }
 
+const stepListeners = new Set<() => void>();
+
+/**
+ * Calls `listener` whenever the server answers SECOND_STEP_REQUIRED: this sign-in must still pass the second sign-in
+ * step (its token may not say so yet, after a role that asks for it was just given). auth/AuthContext.tsx listens,
+ * and the console asks for the code. Returns a function that stops listening.
+ */
+export function onSecondStepRequired(listener: () => void): () => void {
+  stepListeners.add(listener);
+  return () => void stepListeners.delete(listener);
+}
+
 /**
  * Calls an action (reads and naturally idempotent actions; commands go through
  * `command`). It calls `api`; while the deployed backend is older than this app
@@ -201,6 +213,15 @@ export function resetBackendState(): void {
  * it can never run twice.
  */
 export async function callAction<R = unknown>(fns: Functions, action: string, data: Record<string, unknown>): Promise<R> {
+  try {
+    return await sendAction<R>(fns, action, data);
+  } catch (e) {
+    if (e instanceof FirebaseError && detailsOf(e)?.reason === 'SECOND_STEP_REQUIRED') stepListeners.forEach((listener) => listener());
+    throw e;
+  }
+}
+
+async function sendAction<R>(fns: Functions, action: string, data: Record<string, unknown>): Promise<R> {
   const payload = { action, ...data };
   const send = async (fn: string) => (await httpsCallable<Record<string, unknown>, R>(fns, fn)(payload)).data;
   const legacy = apiAnswered ? undefined : legacyRouter(action);

@@ -143,7 +143,7 @@ describe('which module each action belongs to', () => {
     const prefixes: Record<string, Set<string>> = {};
     for (const [action, fn] of Object.entries(API_ROUTES)) (prefixes[moduleOfRoute(fn)!] ??= new Set()).add(action.split('-')[0]);
     expect(Object.fromEntries(Object.entries(prefixes).map(([m, p]) => [m, [...p].sort()]))).toEqual({
-      core: ['authors', 'books', 'branches', 'categories', 'config', 'copies', 'departments', 'deposits', 'email', 'locations', 'me', 'members', 'modules', 'notifications', 'orgs', 'payments', 'plans', 'platform', 'publishers', 'roles', 'staff', 'subscriptions', 'users'],
+      core: ['authors', 'books', 'branches', 'categories', 'config', 'copies', 'departments', 'deposits', 'email', 'locations', 'me', 'members', 'modules', 'notifications', 'orgs', 'payments', 'plans', 'platform', 'publishers', 'roles', 'signin', 'staff', 'subscriptions', 'users'],
       desk: ['circulation'],
       reservations: ['me', 'reservations'],
       transfers: ['transfers'],

@@ -129,6 +129,8 @@ h2 { font-size: 22px; line-height: 1.25; }
   .editorial-title { font: 600 36px/1.12 var(--font-display); margin: 8px 0 0; }
   .editorial p { margin: 0; }
 }
+/* A sign-in page with no picture beside it (the second sign-in step, auth/SecondStep.tsx). */
+.sign-in.sign-in-single { grid-template-columns: 1fr; }
 .auth-form {
   width: 100%; max-width: 420px; margin: auto; padding: 24px 16px;
   display: flex; flex-direction: column; gap: 12px;

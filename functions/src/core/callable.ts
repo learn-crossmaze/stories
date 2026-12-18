@@ -14,6 +14,7 @@ import { type Limit, type RouteLimit, routeLimits, take } from './limits.js';
 import { Actor, type UserProfile } from './rbac.js';
 import { RetryLater } from './retry.js';
 import { id } from './schemas.js';
+import { authTimeOf, requireSecondStep } from './secondStep.js';
 import { keyedDigest } from './secrets.js';
 
 const IDEMPOTENCY_TTL_DAYS = 30;
@@ -60,6 +61,12 @@ export interface Access {
    * still gets its answer.
    */
   limit?: RouteLimit;
+  /**
+   * Why this action answers someone whose roles ask for the second sign-in step before this sign-in has passed it
+   * (core/secondStep.ts). Every other action refuses them (SECOND_STEP_REQUIRED). Only the step's own actions
+   * (platform/secondStep.ts) set it: asking for the code, entering it, and where they stand.
+   */
+  beforeSecondStep?: string;
 }
 
 /** What the pipeline knows of an action, for the checks that walk every route (test/emulator/routesClosed.test.ts). */
@@ -72,6 +79,8 @@ export interface ActionInfo {
   open?: string;
   /** Set for an action with hourly limits (see `Access.limit`). */
   limit?: RouteLimit;
+  /** Set for an action that answers before the second sign-in step (see `Access.beforeSecondStep`). */
+  beforeSecondStep?: string;
 }
 
 const ACTIONS = new WeakMap<object, ActionInfo>();
@@ -82,6 +91,7 @@ export const actionInfo = (fn: object): ActionInfo | undefined => ACTIONS.get(fn
 function describeAction<F extends object>(fn: F, info: ActionInfo, access: Access): F {
   // An empty reason would read as "not open" and fail every call: refuse it when the module loads instead.
   if (access.open !== undefined && !access.open.trim()) throw new Error(`${info.name}: an open action must say why it is open.`);
+  if (access.beforeSecondStep !== undefined && !access.beforeSecondStep.trim()) throw new Error(`${info.name}: an action before the second sign-in step must say why.`);
   // Likewise a limit that could never be counted: a broken one would refuse every call, or none.
   const { limit } = access;
   if (limit) {
@@ -92,7 +102,12 @@ function describeAction<F extends object>(fn: F, info: ActionInfo, access: Acces
     }
     if (limit.orgCounts && limit.perOrg === undefined) throw new Error(`${info.name}: orgCounts says who counts toward perOrg, which is not set.`);
   }
-  ACTIONS.set(fn, { ...info, ...(access.open !== undefined ? { open: access.open } : {}), ...(limit ? { limit } : {}) });
+  ACTIONS.set(fn, {
+    ...info,
+    ...(access.open !== undefined ? { open: access.open } : {}),
+    ...(limit ? { limit } : {}),
+    ...(access.beforeSecondStep !== undefined ? { beforeSecondStep: access.beforeSecondStep } : {}),
+  });
   return fn;
 }
 
@@ -156,18 +171,24 @@ export interface CommandOptions<I, P> extends Access {
 /**
  * The caller, from their profile. With `orgId` (a validated id, see `orgIdOf`) their membership of that
  * organization is read in the same round trip, for permission checks made outside a transaction.
+ *
+ * Someone whose roles ask for the second sign-in step is refused (SECOND_STEP_REQUIRED) until this sign-in has passed
+ * it, by every action but the step's own (`Access.beforeSecondStep`; core/secondStep.ts). Decided from the profile
+ * just read, so it costs nothing more.
  */
-async function loadActor(req: CallableRequest, orgId?: string): Promise<Actor> {
+async function loadActor(req: CallableRequest, orgId?: string, access: Access = {}): Promise<Actor> {
   if (!req.auth) throw errors.unauthenticated();
   const userRef = db.doc(`users/${req.auth.uid}`);
   const [snap, membership] = orgId ? await db.getAll(userRef, membershipRef(req.auth.uid, orgId)) : [await userRef.get()];
-  const profile = snap.exists ? (snap.data() as UserProfile) : null;
+  const profile = snap.exists ? (snap.data() as UserProfile & { claimsStale?: boolean }) : null;
   if (profile && profile.status !== 'ACTIVE') throw errors.inactiveUser();
+  if (!access.beforeSecondStep) await requireSecondStep(req.auth.uid, profile, req.auth.token);
   const actor = new Actor(
     req.auth.uid,
     (req.auth.token.email as string | undefined) ?? null,
     req.auth.token.email_verified === true,
     profile,
+    authTimeOf(req.auth.token),
   );
   if (orgId && membership) actor.seed(orgId, membership);
   return actor;
@@ -281,7 +302,7 @@ export function query<S extends z.ZodType, R>(
       const input = parse(schema, req.data);
       const orgId = orgIdOf(input);
       // The try is counted while the caller loads (an organization-wide limit: once they have), before the handler runs.
-      const loading = loadActor(req, orgId);
+      const loading = loadActor(req, orgId, access);
       const [actor, full] = await Promise.all([loading, takeTry(name, access.limit, req.auth.uid, orgId, loading)]);
       if (full) throw errors.rateLimited();
       const result = await handler({ actor, input });
@@ -352,7 +373,7 @@ export function command<S extends z.ZodObject, R, P = unknown>(
       const early = (e: unknown) => {
         throw e instanceof AppError || e instanceof EarlyStepFailure ? e : new EarlyStepFailure(e);
       };
-      const loading = loadActor(req).catch(early);
+      const loading = loadActor(req, undefined, options).catch(early);
       loading.catch(() => {});
       const idemRef = db.doc(`idempotency/${name}:${uid}:${requestId}`);
       const replayKey = options.replayKey ? options.replayKey(input) : input;

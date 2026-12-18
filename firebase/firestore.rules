@@ -9,7 +9,8 @@ rules_version = '2';
 // users/{uid}/memberships/{orgId}:
 //   { v, sa: bool, o: { <orgId>: { r: [roleCodes], b: [branchIds] | ['*'], p: 'permission codes' } } }
 // `p` holds the person's permissions there (from ready-made roles and roles of their own), two characters each
-// (perms() below; docs/RBAC.md §4).
+// (perms() below; docs/RBAC.md §4). Someone who must pass the second sign-in step also has `s2: true` and the
+// sign-ins that passed it, `s2at: [auth_time, …]` (stepPassed() below; docs/RBAC.md §4.2).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -86,8 +87,15 @@ service cloud.firestore {
       };
     }
 
+    // The second sign-in step (docs/RBAC.md §4.2): a token whose claims say its holder must pass it (`s2`) is let in
+    // only once its own sign-in (auth_time) is among those that did (`s2at`); before that it reads its profile only.
+    function stepPassed() {
+      return request.auth.token.get('s2', false) != true
+        || request.auth.token.get('auth_time', 0) in request.auth.token.get('s2at', []);
+    }
+
     function signedIn() {
-      return request.auth != null;
+      return request.auth != null && stepPassed();
     }
 
     function isSelf(uid) {
@@ -182,9 +190,10 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------------- users
-    // Profile: owner reads it; created/maintained by functions only.
+    // Profile: owner reads it, also before the second sign-in step (the console watches it for its claims version);
+    // created/maintained by functions only.
     match /users/{uid} {
-      allow get: if isSelf(uid);
+      allow get: if request.auth != null && request.auth.uid == uid;
       allow write: if false;
 
       // Authoritative roles per organization (functions only).

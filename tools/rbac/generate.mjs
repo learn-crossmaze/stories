@@ -31,6 +31,11 @@ for (const [role, list] of Object.entries(grantable)) {
   for (const r of list) if (!roles[r] || roles[r].scope === 'platform') throw new Error(`grantable.${role}: bad role ${r}`);
 }
 for (const p of [...orgWide, ...corporateOnly, ...superAdminOnly]) if (!permissions[p]) throw new Error(`unknown permission ${p}`);
+// The second sign-in step (docs/RBAC.md §4.2): a role either asks for it or not; anything else is a typo.
+for (const [role, r] of Object.entries(roles)) {
+  if (r.secondStep !== undefined && typeof r.secondStep !== 'boolean') throw new Error(`${role}.secondStep must be true or false`);
+}
+const secondStep = Object.keys(roles).filter((role) => roles[role].secondStep === true);
 const inAreas = areas.flatMap((a) => Object.keys(a.permissions));
 for (const p of Object.keys(permissions)) {
   const n = inAreas.filter((x) => x === p).length;
@@ -92,7 +97,9 @@ const ts =
   `export const SUPER_ADMIN_ONLY: readonly Permission[] = ${JSON.stringify(superAdminOnly)};\n\n` +
   `/** The permissions grouped as the role editor shows them. */\n` +
   `export const AREAS: readonly { key: string; name: string; permissions: Partial<Record<Permission, string>> }[] = ${JSON.stringify(areas, null, 2)};\n\n` +
-  `export const GRANTABLE: Partial<Record<Role, readonly Role[]>> = ${JSON.stringify(grantable, null, 2)};\n`;
+  `export const GRANTABLE: Partial<Record<Role, readonly Role[]>> = ${JSON.stringify(grantable, null, 2)};\n\n` +
+  `/** Roles whose holders are asked for a code emailed to them after each sign-in (the second sign-in step, docs/RBAC.md §4.2). */\n` +
+  `export const SECOND_STEP_ROLES: readonly Role[] = ${JSON.stringify(secondStep)};\n`;
 
 // The role × permission table people read (docs/RBAC_TABLE.md), so no hand-made copy can drift from the source.
 const roleList = Object.entries(roles);
@@ -107,13 +114,15 @@ const table =
   'functions, the Security Rules and the app all read; [RBAC.md](RBAC.md) explains the model). Master control → Roles\n' +
   'shows the same list; roles of an organization\'s own are made there, permission by permission, and are not listed\n' +
   'here. `npm run gen:rbac -- --check` (CI) fails when this page is out of date.\n\n' +
+  'Holders of a role marked for the **second sign-in step** enter a code emailed to them after each sign-in before\n' +
+  'Stories answers them ([RBAC.md](RBAC.md) §4.2).\n\n' +
   '## Roles\n\n' +
-  '| Role | Code | Where it applies | What it is for | May give |\n|---|---|---|---|---|\n' +
+  '| Role | Code | Where it applies | What it is for | May give | Second sign-in step |\n|---|---|---|---|---|---|\n' +
   roleList
     .map(([key, r]) => {
       const where = r.scope === 'platform' ? 'every organization' : r.scope === 'org' ? `the whole organization${r.orgTypes ? ` (${r.orgTypes.join(', ').toLowerCase()} only)` : ''}` : 'chosen branches, or all';
       const gives = key === 'SUPER_ADMIN' ? 'every role' : (grantable[key] ?? []).map((g) => roles[g].label).join(', ') || '-';
-      return `| ${cell(r.label)} | \`${r.code}\` | ${where} | ${cell(r.summary)} | ${cell(gives)} |`;
+      return `| ${cell(r.label)} | \`${r.code}\` | ${where} | ${cell(r.summary)} | ${cell(gives)} | ${r.secondStep ? 'yes' : '-'} |`;
     })
     .join('\n') +
   '\n\n## Permissions\n\n' +

@@ -4,12 +4,14 @@ export const ROLES = {
     "code": "SA",
     "scope": "platform",
     "label": "Super Admin",
+    "secondStep": true,
     "summary": "Everything in every organization: organizations, the shared catalogue, Master control. Can make roles for every organization."
   },
   "BRANCH_OWNER": {
     "code": "OWN",
     "scope": "branch",
     "label": "Branch Owner",
+    "secondStep": true,
     "summary": "Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings, and their own roles. With all branches: the organization's settings, HR and payroll too."
   },
   "SENIOR_LIBRARIAN": {
@@ -604,3 +606,6 @@ export const GRANTABLE: Partial<Record<Role, readonly Role[]>> = {
     "EMPLOYEE"
   ]
 };
+
+/** Roles whose holders are asked for a code emailed to them after each sign-in (the second sign-in step, docs/RBAC.md §4.2). */
+export const SECOND_STEP_ROLES: readonly Role[] = ["SUPER_ADMIN","BRANCH_OWNER"];
