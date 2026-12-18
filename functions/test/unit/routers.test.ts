@@ -95,6 +95,8 @@ describe('routers', () => {
       'me-cancelReservation': { perUser: 30 },
       'me-requestDelivery': { perUser: 20 },
       'me-cancelDelivery': { perUser: 20 },
+      'me-feedback': { perUser: 120 },
+      'me-feedbackAnswer': { perUser: 20 },
     });
     const selfService = Object.keys(API_ROUTES).filter((action) => action.startsWith('me-'));
     expect(Object.keys(limits).sort()).toEqual(selfService.sort());

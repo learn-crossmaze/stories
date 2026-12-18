@@ -69,6 +69,20 @@ export const mt = {
   cancelDeliveryYes: 'Yes, cancel it',
   keepIt: 'Keep it',
 
+  // Feedback forms of the home branch (docs/FEEDBACK.md), on the home page.
+  feedbackTitle: 'Tell us what you think',
+  feedbackIntro: 'Your branch would like to hear from you. Your answers are kept without your name.',
+  feedbackAnswer: (title: string) => `Answer: ${title}`,
+  feedbackAnswered: 'Answered, thank you',
+  feedbackSend: 'Send my answers',
+  feedbackThanks: 'Thank you! Your answers are sent.',
+  feedbackOptional: '(optional)',
+  feedbackNeeded: 'Please answer this question.',
+  feedbackRating: (n: number) => `${n} out of 5`,
+  feedbackPoor: 'Poor',
+  feedbackExcellent: 'Excellent',
+  feedbackCloses: (date: string) => `Open until ${date}`,
+
   // The library ID card when the account can't be loaded (offline): the last copy saved on this device.
   idCardOffline: (date: string) => `You're offline or your account couldn't load, so this is the card saved on this device on ${date}.`,
 } as const;

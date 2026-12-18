@@ -162,7 +162,7 @@ stories/
 │     ├─ admin/                     # staff console (lazy-loaded chunk; each page its own chunk)
 │     │  ├─ AdminApp.tsx AdminShell.tsx Workspace.tsx nav.ts guards.tsx grants.ts
 │     │  ├─ components/             # Dialog, kit, CameraScanner, scan.ts, barcode (+ worker)
-│     │  ├─ dashboard/  catalogue/  inventory/  circulation/  members/  organization/  people/
+│     │  ├─ dashboard/  catalogue/  inventory/  circulation/  members/  organization/  people/  feedback/  reviews/
 │     ├─ generated/rbac.ts          # generated from permissions.json (never edit)
 │     ├─ generated/errors.ts        # the server's error reasons, from functions/src/core/errors.ts (npm run gen:errors)
 │     ├─ help/                      # the Help guides as data (guides/<guide>.ts), their slide decks, the help index (docs/HELP.md)
@@ -183,6 +183,8 @@ stories/
 │  │  ├─ circulation/               # issue/return/exchange, reservations, transfers
 │  │  ├─ hr/                        # employees, lifecycle, HR settings
 │  │  ├─ generated/rbac.ts
+│  │  ├─ feedback/                  # feedback forms, answers (member area, the website's /api/feedback), results (docs/FEEDBACK.md)
+│  │  ├─ reviews/                   # weekly branch reviews and their action points (docs/REVIEWS.md)
 │  │  ├─ training/                  # Training hub progress (training-mine, -seen, -team; docs/HELP.md)
 │  │  └─ tools/                     # seed.ts (emulator demo data), stateMachineDocs.ts, errorReasons.ts, helpIndex.ts, one-off migrations
 │  └─ test/  unit/  emulator/

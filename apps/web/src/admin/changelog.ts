@@ -25,6 +25,34 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'Feedback forms and QR posters',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
+    lines: [
+      'Members → Feedback: make a short form of ratings from 1 to 5, choices and written answers, and publish it for the branches you choose. Members answer it in the member area; a form open to everyone can also be answered from its link or QR code, without signing in.',
+      'Each form’s results show how many answered, each rating’s average and spread, how many picked each option and the latest written answers, for all your branches or one. Export saves every answer as a spreadsheet. Answers never carry anyone’s name.',
+      'Members → QR posters prints an A4 poster or an A5 flyer with a QR code: “Scan to join” (sign-up with the branch already chosen), “Scan to give feedback”, or “Call or WhatsApp us”, in your organization’s logo and colour.',
+      'This is the new Feedback and QR posters module, which is Off until a Super Admin switches it on in Master control → Modules.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Tell your branch what you think',
+    for: ['MEMBERS'],
+    lines: ['When your branch asks for feedback, the home page shows its questions. Answer each form once; your answers are kept without your name.'],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Weekly branch reviews',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
+    lines: [
+      'Organization → Weekly reviews: one review a week for each branch. Starting it takes the week’s figures beside the week before (members, lending, reservations, payments, deliveries and attendance, as far as you may see them) and suggests what to talk about.',
+      'Keep the agenda, who came and the minutes with the review, and close it when the meeting is over.',
+      'Action points have an owner and a due date. The owner is told, and each comes back in every week’s review until it is marked done.',
+      'This is the new Weekly branch reviews module, which is Off until a Super Admin switches it on in Master control → Modules.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Help for every page, and a Training hub',
     for: ['ALL_STAFF'],
     lines: [

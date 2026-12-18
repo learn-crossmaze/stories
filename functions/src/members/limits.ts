@@ -37,6 +37,10 @@ export const ME_LIMITS = {
   cancelReservation: { perUser: 30 },
   requestDelivery: { perUser: 20 },
   cancelDelivery: { perUser: 20 },
+  /** The member area asks once each time the home page opens (feedback/member.ts). */
+  feedback: { perUser: 120 },
+  /** One answer per form and member; the rest are refused (ALREADY_ANSWERED), so a few tries an hour is plenty. */
+  feedbackAnswer: { perUser: 20 },
 } as const satisfies Record<string, RouteLimit>;
 
 /**

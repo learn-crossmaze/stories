@@ -176,6 +176,8 @@ opens that kind of record in the rules:
 | `payment.*` (payments, online requests, refunds), `delivery.fee` | `payments.view` |
 | `deposit.*` | `deposits.view` |
 | `copies.*`, `copy.*`, `location.*`, `transfer.*` | `books.view` |
+| `feedback.*` (forms; a member's `feedback.answer` has no details) | `feedback.manage` |
+| `review.*` (weekly reviews and their action points) | `reviews.manage` |
 | settings: `branch.*` (incl. gateway, delivery, WhatsApp, numbering), `whatsapp.*`, `plan.*`, `department.*`, `designation.*`, `documentType.*`, `leaveType.*`, `letterTemplate.*`, `shift.*`, `holiday.*`, `hr.*`, `payroll.settings`, `config.*`, `org.*`, `roles.*`, `site.*` | none: `audit.view` alone |
 
 An action that matches no key keeps its details for Super Admins (`org.manage`, which no role holds); a unit test

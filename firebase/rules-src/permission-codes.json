@@ -66,5 +66,7 @@
   "reports.view": "12",
   "config.manage": "13",
   "org.manage": "14",
-  "targets.manage": "15"
+  "targets.manage": "15",
+  "feedback.manage": "16",
+  "reviews.manage": "17"
 }

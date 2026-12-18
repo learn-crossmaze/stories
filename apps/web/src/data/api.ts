@@ -128,7 +128,7 @@ const API = 'api';
  * for one release. Remove this table and the fallback together with them.
  */
 const ROUTERS: Record<string, string> = {
-  users: 'admin', platform: 'admin', orgs: 'admin', branches: 'admin', departments: 'admin', staff: 'admin', roles: 'admin', config: 'admin', modules: 'admin', whatsapp: 'admin', site: 'admin', insights: 'admin', summary: 'admin', training: 'admin',
+  users: 'admin', platform: 'admin', orgs: 'admin', branches: 'admin', departments: 'admin', staff: 'admin', roles: 'admin', config: 'admin', modules: 'admin', whatsapp: 'admin', site: 'admin', insights: 'admin', summary: 'admin', training: 'admin', feedback: 'admin', reviews: 'admin',
   books: 'catalogue', authors: 'catalogue', publishers: 'catalogue', categories: 'catalogue',
   copies: 'inventory', locations: 'inventory',
   members: 'members', me: 'members',

@@ -59,8 +59,9 @@ describe('navigation', () => {
   it('shows each role only what it may use, in one menu', () => {
     // 58: Master control's Modules (module switches), All settings and Branding (organization branding) came on 2026-12-18;
     // 63: so did the members, lending and catalogue overviews, the monthly report and branch targets (docs/INSIGHTS.md);
-    // 65: and Help and the Training hub (docs/HELP.md).
-    expect(labels(claims({}, true))).toHaveLength(65);
+    // 65: and Help and the Training hub (docs/HELP.md);
+    // 68: and Feedback, QR posters (docs/FEEDBACK.md) and Weekly reviews (docs/REVIEWS.md).
+    expect(labels(claims({}, true))).toHaveLength(68);
     expect(menu(emp)).toEqual(['Dashboard', MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
@@ -110,6 +111,8 @@ describe('navigation', () => {
       ]),
     );
     expect(labels(bm)).not.toContain('Job titles & checklists');
+    // Branch managers run their branch's feedback, posters and weekly reviews; the counter staff don't.
+    expect(labels(bm)).toEqual(expect.arrayContaining(['Feedback', 'QR posters', 'Weekly reviews']));
     // Riders see their deliveries among their own pages.
     expect(labels(del)).toContain('My deliveries');
     // Roles in another organization don't show here (the menu follows the chosen organization).

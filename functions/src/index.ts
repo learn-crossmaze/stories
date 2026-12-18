@@ -15,6 +15,7 @@ import { expireHolds } from './circulation/index.js';
 import { REGION } from './core/firebase.js';
 import { SEALING_KEY } from './core/secrets.js';
 import { handleDeliveryWebhook } from './delivery/index.js';
+import { handleFeedbackPublic } from './feedback/index.js';
 import { router } from './core/router.js';
 import { accrueLeave, expireDocuments } from './hr/index.js';
 import { dailySummaries } from './insights/index.js';
@@ -67,9 +68,12 @@ export const deliveryWebhook = onRequest(WEBHOOK, (req, res) => handleDeliveryWe
 
 /**
  * Public website data (apps/site): branches, plans and prices; served as /api/public on the website through a Hosting
- * rewrite. Also the website's forms and taps, and both apps' browser error reports (/api/client-error, on both sites).
+ * rewrite. Also the website's forms and taps, both apps' browser error reports (/api/client-error, on both sites), and
+ * the feedback page's forms and answers (/api/feedback, joined here so the site module needn't import feedback).
  */
-export const sitePublic = onRequest(SITE, (req, res) => handleSitePublic(req, res));
+export const sitePublic = onRequest(SITE, (req, res) =>
+  (req.path || req.url || '').split('?')[0].endsWith('/api/feedback') ? handleFeedbackPublic(req, res) : handleSitePublic(req, res),
+);
 
 /** The website's server-rendered pages (blog, branch pages, About, previews): /blog/**, /branches/*, /about, /preview/** through Hosting rewrites. */
 export const sitePages = onRequest(SITE, (req, res) => handleSitePages(req, res));

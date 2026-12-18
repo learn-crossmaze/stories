@@ -91,6 +91,11 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // Someone pressed "Got it" on their daily summary (how much waited, how often they put it off): for those who see
   // staff, the same people who see who has read it (insights/summary.ts).
   'summary.': 'staff.view',
+  // Feedback forms and the answers members give (feedback/): for those who run the branch's feedback, who see the
+  // results anyway. A form for several branches is logged with no branch, so only those with every branch read it.
+  'feedback.': 'feedback.manage',
+  // Weekly branch reviews and their action points (reviews/): the minutes are for those who hold the reviews.
+  'review.': 'reviews.manage',
   'org.': null,
   'roles.': null,
   'site.': null,

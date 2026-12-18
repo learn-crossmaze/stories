@@ -175,6 +175,10 @@ export const PERMISSIONS = {
     "OWN",
     "FIN"
   ],
+  "feedback.manage": [
+    "OWN",
+    "SLIB"
+  ],
   "delivery.manage": [
     "OWN",
     "SLIB",
@@ -378,6 +382,10 @@ export const PERMISSIONS = {
   "targets.manage": [
     "OWN"
   ],
+  "reviews.manage": [
+    "OWN",
+    "SLIB"
+  ],
   "org.manage": []
 } as const satisfies Record<string, readonly string[]>;
 
@@ -407,6 +415,7 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "deposits.adjust": "0j",
   "deposits.approve": "0k",
   "deposits.refund": "0l",
+  "feedback.manage": "16",
   "delivery.manage": "0m",
   "delivery.assign": "0n",
   "delivery.execute": "0o",
@@ -452,6 +461,7 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "reports.view": "12",
   "config.manage": "13",
   "targets.manage": "15",
+  "reviews.manage": "17",
   "org.manage": "14"
 };
 
@@ -503,7 +513,8 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "deposits.view": "See deposits",
       "deposits.adjust": "Propose deposit deductions and adjustments",
       "deposits.approve": "Approve deposit adjustments (never your own)",
-      "deposits.refund": "Refund deposits"
+      "deposits.refund": "Refund deposits",
+      "feedback.manage": "Feedback forms for the branch (making, publishing, closing, results) and its QR posters"
     }
   },
   {
@@ -584,6 +595,7 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "audit.view": "See the audit log",
       "reports.view": "See reports: the monthly branch report and, with every branch, branches side by side",
       "targets.manage": "Set each branch's targets (new members, renewal rate, books issued)",
+      "reviews.manage": "Weekly branch reviews: the week's figures, minutes and action points",
       "config.manage": "Master control: branding, library rules, and seeing the module switches",
       "org.manage": "Organizations"
     }

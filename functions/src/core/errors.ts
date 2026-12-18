@@ -202,6 +202,14 @@ export const REASONS = {
   ALREADY_READ: { kind: 'failed-precondition', message: 'You have already read this summary.' },
   NO_MORE_SNOOZES: { kind: 'failed-precondition', message: 'You have put this summary off as often as you can today. Please read it now.' },
 
+  // ---- Feedback forms and weekly branch reviews.
+  QUESTIONS_LOCKED: { kind: 'failed-precondition', message: "The questions can't change once the form has been published. Make a copy to ask other questions." },
+  FORM_CLOSED: { kind: 'failed-precondition', message: 'This form is closed and takes no more answers.' },
+  ALREADY_ANSWERED: { kind: 'failed-precondition', message: 'You have already answered this form. Thank you for your answers.' },
+  REVIEW_STARTED: { kind: 'failed-precondition', message: "This week's review has already been started. Open it to carry on." },
+  CHANGED_MEANWHILE: { kind: 'failed-precondition', message: 'Someone else changed this since you opened it. Reload it to see their changes, then make yours again.' },
+  ACTION_DONE: { kind: 'failed-precondition', message: 'This action point is already done. Mark it as not done first to change it.' },
+
   // ---- The website and WhatsApp.
   NOTHING_TO_REVIEW: { kind: 'failed-precondition', message: 'There are no changes to review.' },
   NOT_PUBLISHED: { kind: 'failed-precondition', message: 'This has never been published.' },

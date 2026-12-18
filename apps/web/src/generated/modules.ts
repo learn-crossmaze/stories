@@ -25,6 +25,8 @@ export const MODULES = {
   hrDocuments: { label: "HR documents and letters", about: "Employees' documents and their checks, offer letters, other letters and their templates." },
   insights: { label: "Overviews and reports", about: "Branches side by side on the dashboard with each branch's targets, the members, lending and catalogue overviews, and the monthly branch report.", isNew: true },
   dailySummary: { label: "Daily summary", about: "A summary for each staff member at 10 am of what is waiting for them and what happened yesterday, and who has read it.", isNew: true },
+  feedback: { label: "Feedback and QR posters", about: "Feedback forms published for chosen branches, answered by members in the member app or by anyone through a link or QR code, their results, and printable QR posters and flyers.", member: true, isNew: true },
+  reviews: { label: "Weekly branch reviews", about: "One review per branch per week: an agenda filled from the week's figures, the minutes, and action points carried over until they are done.", isNew: true },
   training: { label: "Training hub", about: "Slide decks built from the Help guides, each person's progress through them, and their branch's progress for managers." },
 } as const satisfies Record<string, ModuleDef>;
 

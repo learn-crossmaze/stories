@@ -90,6 +90,10 @@ const PromotionsPage = lazyPage(() => import('./website/Promotions'), 'Promotion
 const PromotionEditorPage = lazyPage(() => import('./website/Promotions'), 'PromotionEditorPage');
 const CardsPage = lazyPage(() => import('./website/Cards'), 'CardsPage');
 const SiteSettingsPage = lazyPage(() => import('./website/Settings'), 'SiteSettingsPage');
+const FeedbackPage = lazyPage(() => import('./feedback/FeedbackPage'), 'FeedbackPage');
+const FeedbackResultsPage = lazyPage(() => import('./feedback/FeedbackResults'), 'FeedbackResultsPage');
+const PostersPage = lazyPage(() => import('./feedback/Posters'), 'PostersPage');
+const ReviewsPage = lazyPage(() => import('./reviews/ReviewsPage'), 'ReviewsPage');
 
 /**
  * Guards a page with the rule of the menu item it belongs to, and with its module's switch where the person works
@@ -130,6 +134,9 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminMembersOverview, guard(paths.adminMembersOverview, <MembersOverviewPage />)],
         [paths.adminLendingOverview, guard(paths.adminLendingOverview, <LendingOverviewPage />)],
         [paths.adminCatalogueOverview, guard(paths.adminCatalogueOverview, <CatalogueOverviewPage />)],
+        [paths.adminFeedback, guard(paths.adminFeedback, <FeedbackPage />)],
+        [paths.adminFeedbackForm(':formId'), guard(paths.adminFeedback, <FeedbackResultsPage />)],
+        [paths.adminPosters, guard(paths.adminPosters, <PostersPage />)],
     ] as [string, ReactNode][]),
     ...([
         [paths.adminMyAttendance, inModule(paths.adminMyAttendance, <MyAttendancePage />)],
@@ -178,6 +185,7 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminModules, guard(paths.adminModules, <ModulesPage />)],
         [paths.adminTargets, guard(paths.adminTargets, <TargetsPage />)],
         [paths.adminBranchReport, guard(paths.adminBranchReport, <BranchReportPage />)],
+        [paths.adminReviews, guard(paths.adminReviews, <ReviewsPage />)],
         [paths.adminVersions, guard(paths.adminVersions, <VersionsPage />)],
         [paths.adminAudit, guard(paths.adminAudit, <AuditPage />)],
     ] as [string, ReactNode][]),

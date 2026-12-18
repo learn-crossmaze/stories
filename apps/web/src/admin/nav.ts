@@ -11,6 +11,8 @@ import { dt } from '../strings/delivery';
 import { rt } from '../strings/insights';
 import { st } from '../strings/site';
 import { hp } from '../strings/help';
+import { fb } from '../strings/feedback';
+import { rv } from '../strings/reviews';
 import type { IconName } from '../shared/ui';
 import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
 
@@ -92,6 +94,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminPayments, label: lt.navPayments, icon: 'payments', requires: 'payments.view' },
       { to: paths.adminDeposits, label: t.navDepositApprovals, icon: 'wallet', requires: 'deposits.approve' },
       { to: paths.adminMembersOverview, label: rt.navMembers, icon: 'insights', requires: 'members.view', module: 'insights' },
+      { to: paths.adminFeedback, label: fb.nav, icon: 'chat', requires: 'feedback.manage', module: 'feedback' },
+      { to: paths.adminPosters, label: fb.navPosters, icon: 'print', requires: 'feedback.manage', module: 'feedback' },
     ],
   },
   // The website, in the order of the crossmaze.in admin panel.
@@ -158,6 +162,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminWebsiteAdmins, label: st.navWebsiteAdmins, icon: 'people', requires: 'website.manage', module: 'website' },
       // One branch's month beside the month before, printable (docs/INSIGHTS.md).
       { to: paths.adminBranchReport, label: rt.navReport, icon: 'print', requires: 'reports.view', module: 'insights' },
+      // A branch's week: its figures, the meeting's agenda and minutes, and action points until done (docs/REVIEWS.md).
+      { to: paths.adminReviews, label: rv.nav, icon: 'calendar', requires: 'reviews.manage', module: 'reviews' },
       { to: paths.adminAudit, label: t.navAudit, icon: 'history', requires: 'audit.view' },
     ],
   },

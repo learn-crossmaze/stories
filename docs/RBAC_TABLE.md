@@ -62,6 +62,7 @@ here. `npm run gen:rbac -- --check` (CI) fails when this page is out of date.
 | `deposits.adjust` | Propose deposit deductions and adjustments | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
 | `deposits.approve` ¹ | Approve deposit adjustments (never your own) | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `deposits.refund` ¹ | Refund deposits | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+| `feedback.manage` | Feedback forms for the branch (making, publishing, closing, results) and its QR posters | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 
 ### Delivery
 
@@ -136,5 +137,6 @@ here. `npm run gen:rbac -- --check` (CI) fails when this page is out of date.
 | `audit.view` | See the audit log | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
 | `reports.view` | See reports: the monthly branch report and, with every branch, branches side by side | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
 | `targets.manage` ¹ | Set each branch's targets (new members, renewal rate, books issued) | ✓ | ✓ |  |  |  |  |  |  |  |
+| `reviews.manage` | Weekly branch reviews: the week's figures, minutes and action points | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `config.manage` ¹ | Master control: branding, library rules, and seeing the module switches | ✓ | ✓ |  |  |  |  |  |  |  |
 | `org.manage` ³ | Organizations | ✓ |  |  |  |  |  |  |  |  |

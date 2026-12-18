@@ -42,6 +42,12 @@ export const paths = {
   adminPlans: '/ops/plans',
   adminDeposits: '/ops/deposits',
   adminPayments: '/ops/payments',
+  // Feedback forms, their results and the printable QR posters (docs/FEEDBACK.md).
+  adminFeedback: '/ops/feedback',
+  adminFeedbackForm: (id: string) => `/ops/feedback/${id}`,
+  adminPosters: '/ops/posters',
+  // Weekly branch reviews (docs/REVIEWS.md); functions/src/reviews/model.ts links notices here.
+  adminReviews: '/admin/reviews',
   adminAppearance: '/me/appearance',
   adminPeople: '/admin/people',
   adminPeopleOverview: '/admin/people-overview',

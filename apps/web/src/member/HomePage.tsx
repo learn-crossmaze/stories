@@ -8,6 +8,7 @@ import { t } from '../strings';
 import { mt } from '../strings/member';
 import { Icon } from '../shared/ui';
 import { days, Page, WithMembership, PlanBadge, LoanList, reservationAllowance, reservationsOn } from './common';
+import { FeedbackForms, feedbackOn } from './Feedback';
 
 // Member home: current plan, books at home, reservations.
 export function HomePage() {
@@ -87,6 +88,8 @@ function HomeBody({ m }: { m: Membership }) {
           </li>
         )}
       </ul>
+
+      {feedbackOn(m) && <FeedbackForms m={m} />}
 
       <section className="section">
         <h2>{t.meBorrowedNow}</h2>

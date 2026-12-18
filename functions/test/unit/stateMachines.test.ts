@@ -11,6 +11,7 @@ import { loanMachine, reservationMachine, transferMachine } from '../../src/mach
 import { copyMachine } from '../../src/machines/copies.js';
 import { renderMachines } from '../../src/machines/docs.js';
 import { courierMachine, courierReportMoves, deliveryMachine } from '../../src/machines/delivery.js';
+import { feedbackFormMachine } from '../../src/machines/feedback.js';
 import {
   attendanceMonthMachine,
   correctionMachine,
@@ -26,6 +27,7 @@ import {
 import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
 import { memberMachine } from '../../src/machines/members.js';
 import { whatsAppMachine } from '../../src/machines/messaging.js';
+import { reviewActionMachine, reviewMachine } from '../../src/machines/reviews.js';
 import { porterReopened } from '../../src/delivery/couriers.js';
 
 // The declared state machines (functions/src/machines, docs/STATE_MACHINES.md). Each machine's moves are written out
@@ -174,6 +176,9 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     ],
   },
   { machine: letterMachine, initial: ['RELEASED'], moves: ['RELEASED>SUPERSEDED', 'RELEASED>WITHDRAWN'] },
+  { machine: feedbackFormMachine, initial: ['DRAFT'], moves: ['DRAFT>PUBLISHED', 'PUBLISHED>CLOSED', 'CLOSED>PUBLISHED'] },
+  { machine: reviewMachine, initial: ['OPEN'], moves: ['OPEN>CLOSED', 'CLOSED>OPEN'] },
+  { machine: reviewActionMachine, initial: ['OPEN'], moves: ['OPEN>DONE', 'DONE>OPEN'] },
 ];
 
 describe('the state machine helper', () => {

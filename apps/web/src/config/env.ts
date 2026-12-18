@@ -17,6 +17,11 @@ export const env = {
   memberUrl: (e.VITE_MEMBER_URL ?? 'https://storiesforall.in/account').replace(/\/$/, ''),
   /** The staff app (the member area links staff to their console). */
   staffUrl: (e.VITE_STAFF_URL ?? 'https://app.storiesforall.in').replace(/\/$/, ''),
+  /**
+   * The website, for links staff print or share (the feedback page's QR codes). The member area is part of it, so it
+   * is that address's origin unless set: only the emulators serve the two apart.
+   */
+  siteUrl: (e.VITE_SITE_URL || new URL(e.VITE_MEMBER_URL || 'https://storiesforall.in/account').origin).replace(/\/$/, ''),
 };
 
 export function firebaseOptions(): FirebaseOptions {

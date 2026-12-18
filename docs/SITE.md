@@ -13,7 +13,7 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
 ## How it's built
 
 - **Plain HTML pages** (`apps/site/index.html`, `books/`, `plans/`, `branches/`, `how-it-works/`, `franchise/`, `contact/`,
-  `404.html`), so every page's text is in the HTML that search engines read. Vite builds them; the shared header,
+  `feedback/`, `404.html`), so every page's text is in the HTML that search engines read. Vite builds them; the shared header,
   footer and head tags are in `apps/site/src/partials` (included with `<!-- include:header -->`).
 - **Two looks**, both kept (`apps/site/src/site.css`; fonts Poppins and Nunito, self-hosted):
   - **Candy** (`data-theme="candy"`, the Crossmaze family style, as on crossmaze.in): a pastel colour flow down the
@@ -61,6 +61,10 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   |---|---|---|---|
   | `/api/submit` | 8 | 60 | `429` with a plain message asking them to call instead; nothing is kept |
   | `/api/tap` | 60 | 1,500 | still `204` (the page doesn't wait for it); the tap is not kept |
+
+  The feedback page (`/feedback?o=…&b=…`, not in the menu or the sitemap: a branch's link or QR code opens it) posts
+  answers to `/api/feedback`, served by `sitePublic` too, with the same kind of hidden field for robots and limits of
+  its own (10 an hour per visitor, 300 for everyone together; docs/FEEDBACK.md §4).
 
   A visitor is their address as the first `X-Forwarded-For` entry, hashed with the day (nothing that identifies them
   is kept). Anyone can claim any address there, so only the whole-website caps bound a flood; they sit far above real

@@ -119,7 +119,7 @@ export interface Membership {
      * The member features On at this branch (Master control → Modules). A feature that is off is hidden: the server
      * refuses it anyway. Missing (a server from before the switches): all on.
      */
-    modules?: { reservations: boolean; deliveries: boolean; onlinePayments: boolean };
+    modules?: { reservations: boolean; deliveries: boolean; onlinePayments: boolean; feedback?: boolean };
   };
   /** Latest home deliveries, newest first. */
   deliveries?: Delivery[];

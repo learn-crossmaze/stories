@@ -157,7 +157,8 @@
         "deposits.view": "See deposits",
         "deposits.adjust": "Propose deposit deductions and adjustments",
         "deposits.approve": "Approve deposit adjustments (never your own)",
-        "deposits.refund": "Refund deposits"
+        "deposits.refund": "Refund deposits",
+        "feedback.manage": "Feedback forms for the branch (making, publishing, closing, results) and its QR posters"
       }
     },
     {
@@ -238,6 +239,7 @@
         "audit.view": "See the audit log",
         "reports.view": "See reports: the monthly branch report and, with every branch, branches side by side",
         "targets.manage": "Set each branch's targets (new members, renewal rate, books issued)",
+        "reviews.manage": "Weekly branch reviews: the week's figures, minutes and action points",
         "config.manage": "Master control: branding, library rules, and seeing the module switches",
         "org.manage": "Organizations"
       }
@@ -355,6 +357,10 @@
     "deposits.refund": [
       "OWN",
       "FIN"
+    ],
+    "feedback.manage": [
+      "OWN",
+      "SLIB"
     ],
     "delivery.manage": [
       "OWN",
@@ -558,6 +564,10 @@
     ],
     "targets.manage": [
       "OWN"
+    ],
+    "reviews.manage": [
+      "OWN",
+      "SLIB"
     ],
     "org.manage": []
   }

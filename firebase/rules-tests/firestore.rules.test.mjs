@@ -650,4 +650,17 @@ describe('default deny', () => {
     await assertFails(setDoc(doc(alice, `orgs/${CORP}/trainingProgress/alice`), { decks: { desk: { intro: 'x' } } }));
     await assertFails(getDocs(collection(owner, `orgs/${CORP}/trainingProgress`)));
   });
+
+  it('feedback and weekly reviews are read and written only through their actions', async () => {
+    // docs/FEEDBACK.md, docs/REVIEWS.md: the answers name nobody, but which member answered a form is kept apart
+    // (feedbackAnswered), so neither may be read from a browser, not even by those who run the branch's feedback.
+    const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    const member = as('alice', claims({ [CORP]: { r: ['LIB'], b: ['cen'] } }));
+    for (const path of ['feedbackForms', 'feedbackResponses', 'feedbackAnswered', 'branchReviews', 'reviewActions']) {
+      await assertFails(getDocs(collection(owner, `orgs/${CORP}/${path}`)));
+      await assertFails(getDoc(doc(owner, `orgs/${CORP}/${path}/x`)));
+      await assertFails(setDoc(doc(owner, `orgs/${CORP}/${path}/x`), { orgId: CORP }));
+    }
+    await assertFails(setDoc(doc(member, `orgs/${CORP}/feedbackResponses/x`), { orgId: CORP, formId: 'f1', branchId: 'cen', answers: { q1: 5 } }));
+  });
 });

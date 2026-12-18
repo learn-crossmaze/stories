@@ -10,6 +10,7 @@ import { guide as deliveries } from './deliveries';
 import { guide as desk } from './desk';
 import { guide as employees } from './employees';
 import { guide as exportsFiles } from './exports-files';
+import { guide as feedback } from './feedback';
 import { guide as help } from './help';
 import { guide as hrDocuments } from './hr-documents';
 import { guide as inventory } from './inventory';
@@ -21,6 +22,7 @@ import { guide as payroll } from './payroll';
 import { guide as plansPayments } from './plans-payments';
 import { guide as reports } from './reports';
 import { guide as reservations } from './reservations';
+import { guide as reviews } from './reviews';
 import { guide as training } from './training';
 import { guide as transfers } from './transfers';
 import { guide as website } from './website';
@@ -38,6 +40,7 @@ export const GUIDES: readonly Guide[] = [
   inventory,
   members,
   plansPayments,
+  feedback,
   website,
   whatsapp,
   employees,
@@ -45,6 +48,7 @@ export const GUIDES: readonly Guide[] = [
   leave,
   payroll,
   hrDocuments,
+  reviews,
   myEmployment,
   masterControl,
   activityLog,

@@ -43,6 +43,13 @@ describe('the module list', () => {
     }
   });
 
+  it('feedback and the weekly reviews came later: Off on the live project until switched on, On in the emulators', () => {
+    for (const key of ['feedback', 'reviews'] as const) {
+      expect(standardState(key, true), key).toBe('OFF');
+      expect(standardState(key, false), key).toBe('ON');
+    }
+  });
+
   it('the Training hub came later but is On from the start, on the live project too (docs/DECISIONS.md D33)', () => {
     expect((MODULES.training as { isNew?: true }).isNew).toBeUndefined();
     expect(standardState('training', true)).toBe('ON');
@@ -57,8 +64,8 @@ describe('the module list', () => {
     expect(stateAt(configOf({ states: {} }), 'desk', null, true)).toBe('ON');
   });
 
-  it('the member features are reservations, home delivery and online payments', () => {
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual(['reservations', 'deliveries', 'onlinePayments']);
+  it('the member features are reservations, home delivery, online payments and feedback', () => {
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual(['reservations', 'deliveries', 'onlinePayments', 'feedback']);
   });
 
   it("the web's copy is up to date (npm run gen:switches)", () => {
@@ -135,6 +142,8 @@ describe('which module each action belongs to', () => {
       hrDocuments: ['documentTypes', 'documents', 'letterTemplates', 'letters', 'offers'],
       insights: ['insights'],
       dailySummary: ['summary'],
+      feedback: ['feedback', 'me'],
+      reviews: ['reviews'],
       training: ['training'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);
