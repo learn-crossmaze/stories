@@ -163,7 +163,7 @@ async function alert(submissionId: string, s: { form: Form; name: string; branch
   await notifyNew(
     [...recipients].map(([uid, orgId]) => ({
       uid,
-      notice: { orgId, kind: 'site.submission', title: `${what} from ${s.name}`, body: s.branchName ? `For ${s.branchName}` : 'From the website', link: `/website/submissions/${submissionId}`, key: submissionId },
+      notice: { orgId, kind: 'site.submission', title: `${what} from ${s.name}`, body: s.branchName ? `For ${s.branchName}` : 'From the website', link: `/website/submissions/${submissionId}`, key: submissionId, branchId: s.branchId },
     })),
   );
 }

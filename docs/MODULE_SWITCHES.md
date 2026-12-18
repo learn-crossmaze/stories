@@ -21,6 +21,7 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `deliveries` | Home delivery | Deliveries and pickups, riders and couriers, members' requests (`deliveries-*` and the member actions). | yes |
 | `onlinePayments` | Online payments | Razorpay links and UPI QR codes, members paying in the app, the branch gateway settings (`payments-createRequest`/`checkRequest`/`cancelRequest`, `me-pay`, `me-checkPayment`, `branches-setPaymentGateway`/`testPaymentGateway`). | yes |
 | `whatsapp` | WhatsApp messages | Messages to members and staff, and their settings (`whatsapp-*`). While it is off nothing is sent. | — |
+| `email` | Email messages | Emails to members and staff (receipts, renewals, leave, payslips), once a Super Admin has set email up (docs/EMAIL.md). New (`isNew`): Off on the live project until switched on. It has no actions of its own: Master control → Email and → Notifications are core, so email can be set up and chosen before it is switched on; while it is off nothing is sent. | — |
 | `website` | Website | The console's Website and Enquiries sections (`site-*`). Head office's alone (`headOffice`): one switch, on head office's list for the whole organization (§2). | — |
 | `people` | People (employees) | Employee records, private and bank details, designations, onboarding and offboarding (`employees-*`, `designations-*`, `hr-*`). | — |
 | `attendance` | Attendance | Check-in and out, shifts and holidays, corrections, finalizing months (`attendance-*`, `shifts-*`, `holidays-*`). | — |
@@ -136,6 +137,7 @@ the copy to the member it is held for, and when the hold runs out the copy goes 
 | Documents expiring (`expireDocuments`) | hrDocuments | documents keep their status until it is on |
 | Monthly leave credit (`accrueAll`) | leave | employees of that branch (head office: the organization's switch) get no credit; HR credits a missed month by hand (`leave-accrue`) once it is on |
 | WhatsApp sending (outbox) and the failure alerts | whatsapp | a queued message is dropped, not sent later (a reminder sent days late would mislead); no alerts for that branch |
+| Email sending (outbox) and the failure alert | email | a queued email is dropped where it is not On (its branch, else the organization), not sent later; no alert for the organization |
 
 **Not switched:** the nightly payments check (`paymentsNightly`) keeps checking payments already taken and refunds
 under way while Online payments is off, so no money is left unrecorded.

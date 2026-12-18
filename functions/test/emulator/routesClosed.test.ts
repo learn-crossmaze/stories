@@ -74,6 +74,8 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'modules-set': { states: { desk: 'OFF' } },
   'orgs-setBranding': { color: null },
   'shifts-setBranchTimings': { timings: null },
+  // An empty change is refused: name a switch, so the probe would see a write.
+  'notifications-set': { events: { leave_decided: { inApp: false } } },
 };
 
 /** Every document an id above names, each at its own branch (A) with whatever a handler reads before its check. */

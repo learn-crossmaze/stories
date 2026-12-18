@@ -531,7 +531,12 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 - **Never twice:** a notice's id comes from what caused it (the action's `requestId`, or for a job what it reports
   on, such as a branch and a day), the recipient and the kind. Work that runs again (a retried call, the step after
   an approval finished by the maintenance job, a scheduled job) writes the same notice instead of a second one, and
-  its WhatsApp copy (`staff_<id>` in the outbox) is never queued twice.
+  its WhatsApp copy (`staff_<id>` in the outbox) is never queued twice; nor is its email (`staff_<id>` in the email
+  outbox).
+- **Which channels:** each kind belongs to a notification of the one list (`core/notifyRegistry.ts`, docs/EMAIL.md
+  §2). In the app and the WhatsApp copy are on as before; an organization, or a branch, can switch either off, and
+  switch on an **email** copy (leave decided and payslip ready have one; off until chosen) under Master control →
+  Notifications.
 - **Rules:** the owner reads their notifications and may only change `read` to true. Functions write them.
 - **Retention:** `expireAt` is 90 days out. A Firestore TTL policy on `notifications.expireAt` (deployed from
   `firebase/firestore.indexes.json`) deletes old ones.

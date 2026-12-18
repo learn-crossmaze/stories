@@ -35,6 +35,7 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   area('documents', paths.adminSettingsDocuments, 'hr.config'),
   area('letters', paths.adminSettingsLetters, 'hr.config'),
   area('payroll', paths.adminSettingsPayroll, 'salary.edit'),
+  area('notifications', paths.adminNotifications, 'config.manage'),
   area('whatsapp', paths.adminSettingsWhatsApp, 'messaging.manage'),
   area('delivery', paths.adminSettingsDelivery, 'delivery.configure'),
   area('connections', paths.adminWebsiteConnections, 'website.manage'),
@@ -44,6 +45,7 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   area('catalogue', paths.adminBooks, 'books.edit', true),
   area('inventory', paths.adminInventory, 'copies.manage', true),
   area('website', paths.adminWebsiteSettings, 'website.manage'),
+  area('email', paths.adminEmail, 'superAdmin'),
   area('versions', paths.adminVersions, 'superAdmin'),
 ];
 

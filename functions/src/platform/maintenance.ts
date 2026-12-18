@@ -6,6 +6,7 @@ import { syncStaleClaims } from '../core/claims.js';
 import { REGION } from '../core/firebase.js';
 import { SEALING_KEY } from '../core/secrets.js';
 import { JOB_OPTIONS } from '../core/sweep.js';
+import { alertEmailFailures, reapEmailOutbox } from '../messaging/email.js';
 import { alertFailures, reapOutbox } from '../messaging/outbox.js';
 // Every action module, so the after-step sweep knows each command's step (they register as they load).
 import '../routes.js';
@@ -20,6 +21,8 @@ import { writeSealingCheck } from './sealingCheck.js';
  *   cancellations, renamed names on books, files to delete, payslip notices.
  * - WhatsApp messages whose send trigger never ran, retries that are due, and sends left SENDING; then, once the
  *   retries are done, an alert to a branch's WhatsApp managers when its failed messages pile up.
+ * - The same for emails (messaging/email.ts): sends missed, retries due, sends left SENDING, and an alert to those who
+ *   manage an organization's settings when its failed emails pile up.
  * - The website's book shelves (trending, new arrivals…), rebuilt every 6 hours.
  * - A value sealed with the functions' key, written once, for the one-off migration to check its key against
  *   (platform/sealingCheck.ts).
@@ -30,14 +33,19 @@ export async function runMaintenance() {
     await reapOutbox();
     await alertFailures();
   };
-  const steps = await Promise.allSettled([syncStaleClaims(), retryAfterSteps(), whatsapp(), refreshShowcaseIfStale(), writeSealingCheck()]);
+  const email = async () => {
+    await reapEmailOutbox();
+    await alertEmailFailures();
+  };
+  const steps = await Promise.allSettled([syncStaleClaims(), retryAfterSteps(), whatsapp(), email(), refreshShowcaseIfStale(), writeSealingCheck()]);
   const failed = steps.filter((s) => s.status === 'rejected');
   for (const f of failed) logger.error('maintenance: a step failed', { error: String((f as PromiseRejectedResult).reason) });
   if (failed.length) throw new Error('maintenance: a step failed (see the log above)');
 }
 
 /**
- * Bound to the sealing key: sending a WhatsApp message opens the branch's sealed access token, steps after a commit
- * open Razorpay and courier keys, and the sealing check is sealed with it (core/secrets.ts).
+ * Bound to the sealing key: sending a WhatsApp message opens the branch's sealed access token, an email the platform's
+ * sealed API key, steps after a commit open Razorpay and courier keys, and the sealing check is sealed with it
+ * (core/secrets.ts).
  */
 export const maintenance = onSchedule({ schedule: 'every 15 minutes', region: REGION, timeZone: 'Asia/Kolkata', ...JOB_OPTIONS, secrets: [SEALING_KEY] }, runMaintenance);

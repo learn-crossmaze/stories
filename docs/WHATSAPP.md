@@ -127,7 +127,7 @@ template per message, and each branch has its own copy:
 |---|---|---|
 | Welcome | a member registers or signs up | member_name, branch_name, member_code |
 | Plan activated | a plan is paid (counter or online) | member_name, branch_name, plan_name, amount, valid_until |
-| Renewal reminder | 7 days and 1 day before a plan ends, if not renewed | member_name, branch_name, plan_name, valid_until, days_left |
+| Plan ending soon (renewal reminder) | 7 days and 1 day before a plan ends, if not renewed | member_name, branch_name, plan_name, valid_until, days_left |
 | Books issued | books are issued (counter or exchange) | member_name, branch_name, book_titles |
 | Books returned | books are returned | member_name, branch_name, book_titles |
 | Reservation ready | a reserved book is set aside | member_name, branch_name, book_title, hold_until |
@@ -277,18 +277,24 @@ The backend deploy (`npm run publish:all`, docs/DEPLOYMENT.md §2) deploys two n
     (`secretsUnreadable`) instead of failing; saving asks for the token and app secret again and makes a new verify
     token (Meta needs it only when the webhook is verified again). Sending fails until then.
   - Templates in `orgs/{o}/branches/{b}/whatsappTemplates/{event}`.
+- **The notification list:** the messages, their values and standard wording are declared once with every other
+  notification in `functions/src/core/notifyRegistry.ts` (`messaging/events.ts EVENTS` is read from it). Under
+  Master control → Notifications an organization, or a branch, can switch an event's WhatsApp off (docs/EMAIL.md
+  §2); it is on as standard, so the switchboard below decides, as before.
 - **Switchboard:** `orgs/{o}/config/whatsapp.branches.{branchId}` lists the events each branch sends. Code that
-  queues messages checks it through a one-minute in-memory cache, so organizations without WhatsApp write nothing.
+  queues messages checks it, and the notification list, through one-minute in-memory caches, so organizations
+  without WhatsApp write nothing. Sending checks the notification list again.
 - **Queue:** events are queued in the same transaction as the change they report, with `queueWhatsApp(tx, …)`,
   into `orgs/{o}/whatsappOutbox/{id}`:
   - registration (`members.ts`), payment (`subscriptions.ts writeSettlement`), issue and return (`circulation.ts`);
   - allocation (`allocation.ts`, `reservations.ts`), payment links (`online.ts`), refunds (`refunds.ts`);
   - staff notifications (`core/notify.ts`);
-  - renewal reminders, from the hourly subscription sweep (`messaging/outbox.ts queueRenewalReminders`).
+  - renewal reminders, from the hourly subscription sweep (`messaging/outbox.ts queueRenewalReminders`, through
+    `core/channels.ts queueEventsNow`, which queues the email too when the organization has switched it on).
 - **Sending:** the Firestore trigger `whatsapp-send` (`messaging/outbox.ts deliver`) runs once per queued message:
   1. It claims the message.
-  2. It drops it if the branch or event is off, or WhatsApp messages is switched off for the branch under Master
-     control → Modules (docs/MODULE_SWITCHES.md; not kept to send later). The failure alerts skip such branches too.
+  2. It drops it if the branch or event is off (the switchboard, or the event's WhatsApp under Master control →
+     Notifications), or WhatsApp messages is switched off for the branch under Master control → Modules (docs/MODULE_SWITCHES.md; not kept to send later). The failure alerts skip such branches too.
   3. It finds the recipient (opt-out, guardian fallback).
   4. It fills the template's values in order of first use.
   5. It calls `POST /{phone-number-id}/messages`, then marks the message SENT (with the `wamid`), FAILED or SKIPPED.

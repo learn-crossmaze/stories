@@ -236,6 +236,7 @@ export const review = command(
         body: input.decision === 'REJECT' ? `${input.reason} Upload it again from My profile.` : undefined,
         link: LINKS.me,
         key: requestId,
+        branchId: (employee.get('branchId') as string | null | undefined) ?? null,
       },
       actor.uid,
     );

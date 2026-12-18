@@ -22,7 +22,5 @@
     "organization -> circulation",
     "organization -> hr"
   ],
-  "coreImports": [
-    "core -> messaging"
-  ]
+  "coreImports": []
 }

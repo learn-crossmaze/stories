@@ -1,8 +1,11 @@
 import { FieldValue, Timestamp, type Transaction, type WriteBatch } from 'firebase-admin/firestore';
 
+import { registerChannel, type QueuedMessage } from '../core/channels.js';
 import { hmacHexMatches } from '../core/crypto.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { notifyEvent } from '../core/notifyRegistry.js';
+import { channelWanted } from '../core/notifySettings.js';
 import { readSecret } from '../core/secrets.js';
 import { whatsAppMachine } from '../machines/messaging.js';
 import { defaultTemplateName, eventFor } from './events.js';
@@ -209,31 +212,21 @@ export function wanted(orgId: string, branchId: string | null, event: string): b
 /** For tests: forget the cached switchboard. */
 export const clearSwitchboardCache = () => cache.clear();
 
-export interface QueuedMessage {
-  orgId: string;
-  branchId: string | null;
-  event: string;
-  /** Who receives it: a member (their phone, or their guardian's) or a staff account. */
-  memberId?: string;
-  uid?: string;
-  /** Values the event knows; the sender adds names, phone and branch. */
-  vars?: Record<string, string>;
-  /** What it is about, e.g. { loanIds } or { subscriptionId } (for the log). */
-  ref?: Record<string, string | string[] | null>;
-  /** Fixed id for messages a job may queue more than once (e.g. one renewal reminder per plan and day); the second create fails. */
-  id?: string;
-}
+export type { QueuedMessage };
 
 /** Values as text; missing ones are left out (Firestore rejects `undefined`, and the template fills them with ''). */
 const textValues = (vars: Record<string, unknown> | undefined) =>
   Object.fromEntries(Object.entries(vars ?? {}).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, String(v)]));
 
 /**
- * Queues a WhatsApp message in the caller's transaction or batch (writes only),
- * so it goes out exactly when the change it reports commits.
+ * Queues a WhatsApp message in the caller's transaction or batch (writes only), so it goes out exactly when the change
+ * it reports commits; false when nothing was written: the branch has the event's template switched off, or the
+ * organization (or branch) has the event off on WhatsApp under Master control → Notifications (the notification
+ * registry, core/notifyRegistry.ts). A staff notice's copy (`staff_alert`) was checked against its own event by
+ * `notify` (core/notify.ts).
  */
-/** Queues a message in the caller's transaction or batch; false when the branch has the event switched off (nothing written). */
 export function queueWhatsApp(writer: Transaction | WriteBatch, m: QueuedMessage): boolean {
+  if (!notifyEvent(m.event)?.templateOnly && !channelWanted(m.orgId, m.branchId, m.event, 'whatsapp')) return false;
   if (!wanted(m.orgId, m.branchId, m.event)) return false;
   (writer as Transaction).create(m.id ? outboxCol(m.orgId).doc(m.id) : outboxCol(m.orgId).doc(), {
     branchId: m.branchId,
@@ -248,3 +241,5 @@ export function queueWhatsApp(writer: Transaction | WriteBatch, m: QueuedMessage
   });
   return true;
 }
+
+registerChannel('whatsapp', { ref: (orgId, id) => outboxCol(orgId).doc(id), queue: queueWhatsApp });

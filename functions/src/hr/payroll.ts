@@ -513,7 +513,7 @@ export const decide = command(
       notify(
         tx,
         uid,
-        { orgId: input.orgId, kind: approve ? 'payroll.approved' : 'payroll.rejected', title: `Payroll for ${when} ${approve ? 'approved' : 'sent back'}`, body: input.note || undefined, link: LINKS.payroll, key: requestId },
+        { orgId: input.orgId, kind: approve ? 'payroll.approved' : 'payroll.rejected', title: `Payroll for ${when} ${approve ? 'approved' : 'sent back'}`, body: input.note || undefined, link: LINKS.payroll, key: requestId, branchId: input.branchId ?? null },
         actor.uid,
       );
     }
@@ -546,7 +546,7 @@ export const decide = command(
     await notifyNew(
       slips.map((s) => ({
         uid: s.get('employeeUid') as string | null,
-        notice: { orgId, kind: 'payslip.published', title: `Your payslip for ${when} is ready`, body: `Net pay Rs. ${Number(s.get('net')).toLocaleString('en-IN')}.`, link: LINKS.myPayslips, key: requestId },
+        notice: { orgId, kind: 'payslip.published', title: `Your payslip for ${when} is ready`, body: `Net pay Rs. ${Number(s.get('net')).toLocaleString('en-IN')}.`, link: LINKS.myPayslips, key: requestId, branchId: (s.get('branchId') as string | null | undefined) ?? null },
       })),
       uid,
     );

@@ -2,6 +2,7 @@ import { FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestor
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
+import { queueEvent } from '../core/channels.js';
 import { type CallContext, command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
@@ -33,6 +34,16 @@ export const createSchema = z.strictObject({
 });
 
 const METHODS = ['OFFLINE_CASH', 'OFFLINE_UPI', 'OFFLINE_CARD', 'OFFLINE_BANK_TRANSFER'] as const;
+
+/** How a payment was made, in the member's receipt. */
+const PAID_BY: Record<string, string> = {
+  OFFLINE_CASH: 'cash at the counter',
+  OFFLINE_UPI: 'UPI at the counter',
+  OFFLINE_CARD: 'card at the counter',
+  OFFLINE_BANK_TRANSFER: 'bank transfer',
+  ONLINE_LINK: 'online, through the payment link',
+  ONLINE_UPI_QR: 'UPI, by scanning the QR code',
+};
 
 /** A payment taken at the counter: cash, or UPI / card / bank transfer with its reference number. */
 const counterPayment = z
@@ -395,6 +406,23 @@ export function writeSettlement(
     vars: { plan_name: planName, amount: rupeesText(due.totalMinor), valid_until: dateIN(end) },
     ref: { subscriptionId, paymentId: payRef.id },
   });
+  // By email, where the organization (and branch) switched them on (Master control → Notifications): the receipt for
+  // every payment, and the new term of a renewal.
+  queueEvent(tx, {
+    orgId, branchId, event: 'payment_receipt', memberId,
+    vars: {
+      plan_name: planName, amount: rupeesText(due.totalMinor), paid_on: dateIN(now), valid_until: dateIN(end),
+      payment_method: PAID_BY[payment.method] ?? payment.method, payment_id: payment.gateway?.paymentId ?? (payment.reference || payRef.id),
+    },
+    ref: { subscriptionId, paymentId: payRef.id },
+  });
+  if (kind === 'RENEWAL') {
+    queueEvent(tx, {
+      orgId, branchId, event: 'plan_renewed', memberId,
+      vars: { plan_name: planName, valid_from: dateIN(start), valid_until: dateIN(end) },
+      ref: { subscriptionId, paymentId: payRef.id },
+    });
+  }
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
     action: payment.gateway ? 'payment.online' : 'payment.recordOffline', entityType: 'subscription', entityId: subscriptionId, branchId, memberId,
     // (sold and paid in one step: it never waited for payment)

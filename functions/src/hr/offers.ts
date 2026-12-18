@@ -320,6 +320,7 @@ async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: Off
       body: kind === 'OFFER' ? `${inputs.designation}, joining on ${inputs.joiningDate}. Find it under My documents.` : 'Find it under My documents.',
       link: LINKS.me,
       key: requestId,
+      branchId: (employee.get('branchId') as string | null | undefined) ?? null,
     },
     actor.uid,
   );
@@ -366,7 +367,7 @@ export const withdraw = command('offers-withdraw', z.strictObject({ orgId: id, o
       updatedAt: FieldValue.serverTimestamp(),
     });
   }
-  notify(tx, employee.get('uid'), { orgId: input.orgId, kind: kind === 'OFFER' ? 'offer.withdrawn' : 'letter.withdrawn', title: `Your ${name.toLowerCase()} was withdrawn`, body: input.reason, link: LINKS.me, key: requestId }, actor.uid);
+  notify(tx, employee.get('uid'), { orgId: input.orgId, kind: kind === 'OFFER' ? 'offer.withdrawn' : 'letter.withdrawn', title: `Your ${name.toLowerCase()} was withdrawn`, body: input.reason, link: LINKS.me, key: requestId, branchId: (employee.get('branchId') as string | null | undefined) ?? null }, actor.uid);
   recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
     action: kind === 'OFFER' ? 'employee.offer.withdraw' : 'employee.letter.withdraw',
     entityType: 'employee',

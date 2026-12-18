@@ -7,6 +7,7 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 30_000,
     fileParallelism: false,
+    setupFiles: ['./test/setup.ts'],
     env: {
       GCLOUD_PROJECT: 'demo-stories',
       BOOTSTRAP_SUPER_ADMIN_EMAIL: 'owner@stories.test',

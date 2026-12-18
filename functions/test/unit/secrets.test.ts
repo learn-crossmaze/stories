@@ -150,12 +150,12 @@ describe('the deployed functions that need the key are bound to it', () => {
   const bound = (fn: unknown) =>
     ((fn as { __endpoint?: { secretEnvironmentVariables?: { key: string }[] } }).__endpoint?.secretEnvironmentVariables ?? []).some((s) => s.key === SEALING_KEY.name);
 
-  it('every router, webhook, the WhatsApp sender and the maintenance job; not the public website', () => {
+  it('every router, webhook, the WhatsApp and email senders and the maintenance job; not the public website', () => {
     const needs = {
       api: deployed.api, admin: deployed.admin, catalogue: deployed.catalogue, inventory: deployed.inventory, members: deployed.members,
       billing: deployed.billing, circulation: deployed.circulation, hr: deployed.hr,
       razorpayWebhook: deployed.razorpayWebhook, whatsappWebhook: deployed.whatsappWebhook, deliveryWebhook: deployed.deliveryWebhook,
-      'whatsapp.send': deployed.whatsapp.send, 'scheduled.maintenance': deployed.scheduled.maintenance,
+      'whatsapp.send': deployed.whatsapp.send, 'email.send': deployed.email.send, 'scheduled.maintenance': deployed.scheduled.maintenance,
     };
     for (const [name, fn] of Object.entries(needs)) expect(bound(fn), name).toBe(true);
     // Only where needed: these read no secret.

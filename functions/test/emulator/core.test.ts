@@ -10,7 +10,7 @@ import { recordAudit } from '../../src/core/audit.js';
 import { command, inputHash, legacyInputHash, query } from '../../src/core/callable.js';
 import { syncStaleClaims } from '../../src/core/claims.js';
 import { auth, db } from '../../src/core/firebase.js';
-import { noticeId, notify, notifyNew } from '../../src/core/notify.js';
+import { noticeId, notify, notifyNew, type Notice } from '../../src/core/notify.js';
 import type { Actor } from '../../src/core/rbac.js';
 import { RetryLater } from '../../src/core/retry.js';
 import { id } from '../../src/core/schemas.js';
@@ -494,7 +494,7 @@ describe('notifications', () => {
     clearSwitchboardCache();
     await db.doc('orgs/orgN/config/whatsapp').set({ branches: { b1: ['staff_alert'] } });
     const emp = await createUser('emp@stories.test');
-    const notice = { orgId: 'orgN', kind: 'leave.approved', title: 'Your leave was approved', key: 'request-1' };
+    const notice: Notice = { orgId: 'orgN', kind: 'leave.approved', title: 'Your leave was approved', key: 'request-1' };
     const id = noticeId('request-1', emp.uid, 'leave.approved');
     const outbox = async () => (await db.collection('orgs/orgN/whatsappOutbox').get()).docs.map((d) => d.id);
 

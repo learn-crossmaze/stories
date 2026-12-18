@@ -6,6 +6,7 @@ import { t } from '../strings';
 import { ct } from '../strings/control';
 import { ht } from '../strings/hr';
 import { lt } from '../strings/library';
+import { et } from '../strings/email';
 import { wt } from '../strings/messaging';
 import { dt } from '../strings/delivery';
 import { st } from '../strings/site';
@@ -167,6 +168,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminLibraryRules, label: ct.navRules, icon: 'book', requires: 'config.manage' },
       // Owners see the switches; only a Super Admin changes them (the page and functions/src/organization/modules.ts).
       { to: paths.adminModules, label: ct.navModules, icon: 'tune', requires: 'config.manage' },
+      // Every notification and the channels it goes out on (in the app, WhatsApp, email), per organization and branch.
+      { to: paths.adminNotifications, label: et.navNotifications, icon: 'bell', requires: 'config.manage' },
       { to: paths.adminHrSettings, label: ht.navJobSettings, icon: 'badge', requires: 'hr.config', module: 'people' },
       { to: paths.adminSettingsSchedule, label: ht.navScheduleSettings, icon: 'clock', requires: 'hr.config', module: 'attendance' },
       { to: paths.adminSettingsLeave, label: ht.navLeaveTypes, icon: 'calendar', requires: 'hr.config', module: 'leave' },
@@ -177,6 +180,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminSettingsDelivery, label: dt.navSettings, icon: 'parcel', requires: 'delivery.configure', module: 'deliveries' },
       { to: paths.adminWebsiteConnections, label: st.navConnections, icon: 'tune', requires: 'website.manage', module: 'website' },
       // Which build runs here and what changed in each release (admin/changelog.ts).
+      // The one sender of every organization's email and its ZeptoMail key (docs/EMAIL.md).
+      { to: paths.adminEmail, label: et.navEmail, icon: 'mail', requires: 'superAdmin' },
       { to: paths.adminVersions, label: ct.navVersions, icon: 'versions', requires: 'superAdmin' },
     ],
   },

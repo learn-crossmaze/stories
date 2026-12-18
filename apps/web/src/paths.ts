@@ -55,6 +55,8 @@ export const paths = {
   adminRoles: '/admin/settings/roles',
   adminLibraryRules: '/admin/settings/library',
   adminModules: '/admin/settings/modules',
+  adminNotifications: '/admin/settings/notifications',
+  adminEmail: '/admin/settings/email',
   adminVersions: '/admin/settings/versions',
   adminDocuments: '/admin/documents',
   adminOffers: '/admin/offer-letters',

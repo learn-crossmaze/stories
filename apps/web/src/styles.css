@@ -950,6 +950,9 @@ main h1[tabindex='-1']:focus { outline: none; }
 .wa-preview { background: #dcf8c6; color: #111; border-radius: 10px 10px 10px 2px; padding: 8px 12px; margin-bottom: 12px; max-width: 520px; }
 .wa-preview p { margin: 4px 0 0; white-space: pre-wrap; }
 .wa-preview .muted { color: #44524a; }
+/* Master control → Notifications: an email's wording with example values (admin/control/Notifications.tsx). */
+.email-preview { border: 1px solid var(--outline); background: var(--surface-raised); border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; max-width: 620px; }
+.email-preview p { margin: 8px 0 0; white-space: pre-wrap; }
 .field-label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
 .wa-reason { color: var(--on-surface); font-weight: 400; }
 

@@ -28,6 +28,7 @@ Docs:
 
 - [docs/LIBRARY.md](docs/LIBRARY.md), [docs/CIRCULATION.md](docs/CIRCULATION.md), [docs/SUBSCRIPTIONS.md](docs/SUBSCRIPTIONS.md), [docs/PAYMENTS.md](docs/PAYMENTS.md): Phase 1 modules
 - [docs/DELIVERY.md](docs/DELIVERY.md): home delivery — own staff, other couriers, Porter API
+- [docs/WHATSAPP.md](docs/WHATSAPP.md), [docs/EMAIL.md](docs/EMAIL.md): WhatsApp messages; email through ZeptoMail and the one list of notifications
 - [docs/SITE.md](docs/SITE.md): the public website at storiesforall.in (the app is at app.storiesforall.in)
 - [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md): Firebase + GitHub setup, local development, secrets policy
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): hosting and backend deploys, one-time console steps
@@ -38,7 +39,7 @@ Docs:
 - [docs/DATABASE.md](docs/DATABASE.md): Firestore data model, ERD, indexes, concurrency
 - [docs/RBAC.md](docs/RBAC.md): security architecture, roles & permissions, rules
 - [docs/BUSINESS_RULES.md](docs/BUSINESS_RULES.md): final rules, state machines, open decisions
-- [docs/DECISIONS.md](docs/DECISIONS.md): every decision (D1–D29), why, and where it lives
+- [docs/DECISIONS.md](docs/DECISIONS.md): every decision (D1–D33), why, and where it lives
 - [docs/CONFIGURATION.md](docs/CONFIGURATION.md): every setting, where it lives, organization or branch, who changes it
 - [docs/HARDCODING_REVIEW.md](docs/HARDCODING_REVIEW.md): what is a setting, what is fixed on purpose, what is still open
 - [docs/MODULES.md](docs/MODULES.md), [docs/MODULES_MAP.md](docs/MODULES_MAP.md): backend modules, their rules and who depends on whom

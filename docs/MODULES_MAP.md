@@ -33,7 +33,7 @@ Known loop edges (tools/modules-allowlist.json; no new ones, and the list only s
 
 ## The core importing a module, still to undo
 
-- `core -> messaging`
+None: the core imports no module.
 
 ## Diagram
 

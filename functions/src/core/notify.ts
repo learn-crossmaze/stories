@@ -1,22 +1,28 @@
 import { createHash } from 'node:crypto';
 
-import { FieldValue, Timestamp, type Transaction, type WriteBatch } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, type DocumentReference, type Transaction, type WriteBatch } from 'firebase-admin/firestore';
 
 import type { Permission } from '../generated/rbac.js';
-import { queueWhatsApp } from '../messaging/whatsapp.js';
+import { channelQueue } from './channels.js';
 import { db } from './firebase.js';
-import { coversBranch, holds, type Membership } from './rbac.js';
+import { eventOfKind, type NoticeKind } from './notifyRegistry.js';
+import { cachedNotifySettings, primeNotifySettings } from './notifySettings.js';
+import { ALL_BRANCHES, coversBranch, holds, type Membership } from './rbac.js';
 
 /**
  * In-app notifications (docs/HRMS.md §11): users/{uid}/notifications/{id},
  * written by functions when someone else acts on something of yours. The
  * owner reads them and may only mark them read. `expireAt` lets a Firestore
  * TTL policy clear old ones.
+ *
+ * Each kind belongs to an event of the notification registry (core/notifyRegistry.ts), which says the channels it
+ * goes out on: in the app, as a WhatsApp staff notification, by email. An organization (and a branch) may switch
+ * each on or off under Master control → Notifications (core/notifySettings.ts).
  */
 export interface Notice {
   orgId: string;
-  /** What happened, e.g. 'leave.approved'. */
-  kind: string;
+  /** What happened, e.g. 'leave.approved' (its event in the registry decides the channels). */
+  kind: NoticeKind;
   title: string;
   body?: string;
   /** A path in the web app to open. */
@@ -24,10 +30,12 @@ export interface Notice {
   /**
    * What makes this the same notice again: the requestId of the command that sends it, or what a job reports on
    * (an enquiry's id, a branch and a day). With the recipient and the kind it fixes the notification's id (and its
-   * WhatsApp copy's), so work that runs again writes the same notice instead of a second one.
+   * WhatsApp and email copies'), so work that runs again writes the same notice instead of a second one.
    */
   key: string;
-  /** Also sent as a WhatsApp staff alert where the branch sends those (default true). */
+  /** The branch it is about, when known: that branch's own notification switches apply (else the organization's). */
+  branchId?: string | null;
+  /** Also sent as a WhatsApp staff alert where the event, and the branch, send those (default true). */
   whatsapp?: boolean;
 }
 
@@ -38,39 +46,83 @@ export const noticeId = (key: string, uid: string, kind: string) => createHash('
 
 const noticeRef = (uid: string, id: string) => db.doc(`users/${uid}/notifications/${id}`);
 
+/** One write a notice makes: the notification in the app, or its copy queued on WhatsApp or by email. */
+interface Part {
+  ref: DocumentReference;
+  /** Writes it in the writer; false when nothing was written (the channel has it off). */
+  write(writer: Transaction | WriteBatch): boolean;
+}
+
+/** What a notice writes for `uid`, by its event's channels as the organization (and branch) have them. */
+function partsOf(uid: string, notice: Notice): Part[] {
+  const id = noticeId(notice.key, uid, notice.kind);
+  const event = eventOfKind(notice.kind);
+  const settings = cachedNotifySettings(notice.orgId);
+  const branchId = notice.branchId ?? null;
+  const parts: Part[] = [];
+  if (settings.channel(event, 'inApp', branchId).value) {
+    const ref = noticeRef(uid, id);
+    parts.push({
+      ref,
+      write: (writer) => {
+        (writer as Transaction).set(ref, {
+          orgId: notice.orgId,
+          kind: notice.kind,
+          title: notice.title,
+          body: notice.body ?? null,
+          link: notice.link ?? null,
+          read: false,
+          at: FieldValue.serverTimestamp(),
+          expireAt: Timestamp.fromMillis(Date.now() + KEEP_DAYS * 86_400_000),
+        });
+        return true;
+      },
+    });
+  }
+  // The same notice on WhatsApp, when the employee's branch sends staff notifications (the sender finds the branch).
+  const whatsapp = notice.whatsapp !== false && settings.channel(event, 'whatsapp', branchId).value ? channelQueue('whatsapp') : undefined;
+  if (whatsapp) {
+    const copy = `staff_${id}`;
+    parts.push({
+      ref: whatsapp.ref(notice.orgId, copy),
+      write: (writer) => whatsapp.queue(writer, { id: copy, orgId: notice.orgId, branchId: null, event: 'staff_alert', uid, vars: { title: notice.title, details: notice.body ?? '' }, ref: { kind: notice.kind } }),
+    });
+  }
+  // And by email, for the events that have one, where the organization (and branch) switched it on.
+  const email = event.channels.email && settings.channel(event, 'email', branchId).value ? channelQueue('email') : undefined;
+  if (email) {
+    const copy = `staff_${id}`;
+    parts.push({
+      ref: email.ref(notice.orgId, copy),
+      write: (writer) =>
+        email.queue(writer, { id: copy, orgId: notice.orgId, branchId, event: event.key, uid, vars: { title: notice.title, details: notice.body ?? '', link: notice.link ?? '' }, ref: { kind: notice.kind } }),
+    });
+  }
+  return parts;
+}
+
 /**
  * Writes a notification for `uid` in the caller's transaction or batch (skipped when there is no account, or it is
- * the person acting), and queues the same notice on WhatsApp. Its id comes from `notice.key`, so a transaction that
- * runs again overwrites it. The WhatsApp copy is created, never overwritten (a message already sent must not go
- * again), so a batch that may be replayed must leave out notices already written: use `notifyNew` there.
+ * the person acting), and queues its WhatsApp and email copies, each on the channels its event has on. Its id comes
+ * from `notice.key`, so a transaction that runs again overwrites it. The copies are created, never overwritten (a
+ * message already sent must not go again), so a batch that may be replayed must leave out what is already written:
+ * use `notifyNew` there. In a transaction the settings come from the cache the command pipeline fills
+ * (core/notifySettings.ts).
  */
 export function notify(writer: Transaction | WriteBatch, uid: string | null | undefined, notice: Notice, actorUid?: string) {
   if (!uid || uid === actorUid) return;
-  const id = noticeId(notice.key, uid, notice.kind);
-  (writer as Transaction).set(noticeRef(uid, id), {
-    orgId: notice.orgId,
-    kind: notice.kind,
-    title: notice.title,
-    body: notice.body ?? null,
-    link: notice.link ?? null,
-    read: false,
-    at: FieldValue.serverTimestamp(),
-    expireAt: Timestamp.fromMillis(Date.now() + KEEP_DAYS * 86_400_000),
-  });
-  // The same notice on WhatsApp, when the employee's branch sends staff notifications.
-  if (notice.whatsapp !== false) {
-    queueWhatsApp(writer, { id: `staff_${id}`, orgId: notice.orgId, branchId: null, event: 'staff_alert', uid, vars: { title: notice.title, details: notice.body ?? '' }, ref: { kind: notice.kind } });
-  }
+  for (const part of partsOf(uid, notice)) part.write(writer);
 }
 
-/** Notices written per batch by `notifyNew` (each is up to two writes). */
-const NOTIFY_PAGE = 200;
+/** Writes per batch by `notifyNew` (each notice is up to three). */
+const NOTIFY_PAGE = 150;
 
 /**
  * Writes the notices that are not there yet, a page at a time, outside any transaction: for steps after a commit and
- * for scheduled jobs, which may run again after failing part way. A notice already written (same key, recipient and
- * kind) is skipped with its WhatsApp copy, so nobody hears twice. Resolves to how many were written. Two runs at
- * once can't both write one: the second's batch fails on the WhatsApp copy, and it reads afresh and tries once more.
+ * for scheduled jobs, which may run again after failing part way. Each part of a notice (in the app, its WhatsApp
+ * copy, its email) already written (same key, recipient and kind) is left alone, so nobody hears twice. Resolves to
+ * how many notices had something written. Two runs at once can't both write one: the second's batch fails on a copy,
+ * and it reads afresh and tries once more.
  */
 export async function notifyNew(list: { uid: string | null | undefined; notice: Notice }[], actorUid?: string): Promise<number> {
   // By notification path: the same notice listed twice is written once.
@@ -78,19 +130,24 @@ export async function notifyNew(list: { uid: string | null | undefined; notice: 
   for (const { uid, notice } of list) {
     if (uid && uid !== actorUid) due.set(noticeRef(uid, noticeId(notice.key, uid, notice.kind)).path, { uid, notice });
   }
-  const all = [...due.entries()];
+  await Promise.all([...new Set([...due.values()].map((d) => d.notice.orgId))].map((o) => primeNotifySettings(o)));
+  const all = [...due.values()];
   let written = 0;
   for (let i = 0; i < all.length; i += NOTIFY_PAGE) {
     const page = all.slice(i, i + NOTIFY_PAGE);
     for (let attempt = 1; ; attempt++) {
-      const there = await db.getAll(...page.map(([path]) => db.doc(path)));
-      const missing = page.filter((_, n) => !there[n].exists);
-      if (!missing.length) break;
+      const parts = page.flatMap((d, n) => partsOf(d.uid, d.notice).map((part) => ({ n, part })));
+      if (!parts.length) break;
+      const there = await db.getAll(...parts.map((p) => p.part.ref));
       const batch = db.batch();
-      for (const [, { uid, notice }] of missing) notify(batch, uid, notice);
+      const wrote = new Set<number>();
+      parts.forEach(({ n, part }, k) => {
+        if (!there[k].exists && part.write(batch)) wrote.add(n);
+      });
+      if (!wrote.size) break;
       try {
         await batch.commit();
-        written += missing.length;
+        written += wrote.size;
         break;
       } catch (e) {
         // ALREADY_EXISTS: another run wrote some of them meanwhile; read again and write the rest.
@@ -113,6 +170,15 @@ export async function holdersAt(orgId: string, branchId: string, perm: Permissio
     .map((m) => m.uid);
 }
 
+/** The people who hold `perm` for the whole organization (an organization-wide permission, such as `config.manage`). */
+export async function holdersInOrg(orgId: string, perm: Permission): Promise<string[]> {
+  const members = await db.collectionGroup('memberships').where('orgId', '==', orgId).where('status', '==', 'ACTIVE').get();
+  return members.docs
+    .map((d) => d.data() as Membership)
+    .filter((m) => holds(m, perm) && coversBranch(m.branchIds ?? [], ALL_BRANCHES))
+    .map((m) => m.uid);
+}
+
 /** Web paths notifications point to. */
 export const LINKS = {
   me: '/me',
@@ -121,6 +187,7 @@ export const LINKS = {
   myPayslips: '/me/payslips',
   payroll: '/admin/payroll',
   whatsappLog: '/admin/settings/whatsapp',
+  notifications: '/admin/settings/notifications',
   payments: '/ops/payments',
   /** A member's page is this, then `/` and their id. */
   members: '/ops/members',

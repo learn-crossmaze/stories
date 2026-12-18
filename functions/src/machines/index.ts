@@ -10,7 +10,7 @@ import { copyMachine } from './copies.js';
 import { courierMachine, deliveryMachine } from './delivery.js';
 import { attendanceMonthMachine, correctionMachine, employeeMachine, hrDocumentMachine, leaveRequestMachine, letterMachine, payrollRunMachine } from './hr.js';
 import { memberMachine } from './members.js';
-import { whatsAppMachine } from './messaging.js';
+import { emailMachine, whatsAppMachine } from './messaging.js';
 
 export const ALL_MACHINES = [
   copyMachine,
@@ -26,6 +26,7 @@ export const ALL_MACHINES = [
   deliveryMachine,
   courierMachine,
   whatsAppMachine,
+  emailMachine,
   leaveRequestMachine,
   correctionMachine,
   attendanceMonthMachine,

@@ -58,3 +58,50 @@ export const whatsAppMachine = new StateMachine<WhatsAppStatus>({
     { from: 'DELIVERED', to: 'FAILED', note: 'Meta reports it failed after all.', by: ['report'] },
   ],
 });
+
+export const EMAIL_STATUSES = ['QUEUED', 'SENDING', 'SENT', 'SKIPPED', 'FAILED'] as const;
+export type EmailStatus = (typeof EMAIL_STATUSES)[number];
+
+/** An email in the outbox (messaging/email.ts; docs/EMAIL.md). Sent through the same steps as a WhatsApp message (core/outbox.ts). */
+export const emailMachine = new StateMachine<EmailStatus>({
+  name: 'email',
+  title: 'email',
+  collection: 'orgs/{orgId}/emailOutbox',
+  summary:
+    'An email, queued in the same transaction as the change it reports (or by a job) and sent through the email provider after the commit. ' +
+    'An email that can no longer go out (email not set up, the Email module or the event switched off since) is deleted rather than kept. ' +
+    'A send try saves its outcome against the status stored then: one the 15-minute check has already closed as failed is never queued ' +
+    'again or marked sent by a late try.',
+  states: {
+    QUEUED: 'waiting to be sent',
+    SENDING: 'being sent',
+    SENT: 'sent',
+    SKIPPED: 'skipped',
+    FAILED: 'failed',
+  },
+  initial: ['QUEUED'],
+  transitions: [
+    {
+      from: 'QUEUED',
+      to: 'SENDING',
+      note: 'A send try claims it: its trigger, or the maintenance job (a retry that is due, or a trigger that never ran). Each claim counts a try.',
+      by: ['system'],
+    },
+    { from: 'SENDING', to: 'SENT', note: 'The email provider took it. It is never sent again, whatever fails after that.', by: ['system'] },
+    {
+      from: 'SENDING',
+      to: 'QUEUED',
+      note: "The try failed in a way that may pass (the provider couldn't be reached, asked to slow down or failed on its side): queued again, up to 5 tries over about six hours.",
+      by: ['system'],
+    },
+    { from: 'SENDING', to: 'SKIPPED', note: 'Nobody to send it to: no email address.', by: ['system'] },
+    {
+      from: 'SENDING',
+      to: 'FAILED',
+      note:
+        'Refused for good, out of tries, sent without an answer (not sent again, in case it went out), or interrupted for 15 minutes. ' +
+        "Five failures in an organization in a day alert those who manage its settings.",
+      by: ['system'],
+    },
+  ],
+});

@@ -25,6 +25,19 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'Emails, and one page for every notification',
+    for: ['ALL_STAFF', 'MEMBERS'],
+    lines: [
+      'Stories can now send emails as well as WhatsApp messages and notices in the app: a payment receipt, “your plan is renewed”, “your plan ends soon”, and for staff “your leave was decided” and “your payslip is ready”. Each email carries your organization’s name, logo and colour, and replies go to the branch.',
+      'Email is off until a Super Admin sets it up under Master control → Email (the sender, its ZeptoMail key, and a test email to check it) and switches the new Email module on under Master control → Modules. Until then nothing changes.',
+      'A new page, Master control → Notifications, lists every notification Stories sends, who gets it, and how it goes out: in the app, on WhatsApp, by email. Branch Owners with all branches choose for the organization and, where a branch should differ, for that branch; each choice says where it comes from. Every email starts off.',
+      'The wording of each email can be changed on the same page, with the values it can use and a preview; “Use the standard wording” goes back to Stories’ own. Recent emails shows what was sent and why any failed.',
+      'If several emails fail in a day, those who manage the settings are told in the app. Alerts that something is failing always show in the app.',
+      'The WhatsApp message “Renewal reminder” is now called “Plan ending soon (renewal reminder)”. WhatsApp messages and notices in the app go out as before.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Switch parts of Stories on or off',
     for: ['ALL_STAFF', 'MEMBERS'],
     lines: [

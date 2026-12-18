@@ -1,0 +1,629 @@
+// The notification registry (docs/EMAIL.md §2): every notification Stories sends, in one list, with the channels each
+// may use (in the app, WhatsApp, email), whether each is on while an organization has chosen nothing, its standard
+// wording, and who gets it. Master control → Notifications lets an organization (and a branch) switch channels on or
+// off and reword the emails (core/notifySettings.ts); core/notify.ts and the WhatsApp queue (messaging/whatsapp.ts)
+// send through it, and messaging/events.ts takes its WhatsApp messages from it.
+//
+// The standard choices are what Stories did before the registry: every in-app notice and its WhatsApp copy on, the
+// WhatsApp messages to members on (each still needs its template switched on under Master control → WhatsApp), and
+// every email off. Data only: the core holds it so that every module can send through it.
+import type { Permission } from '../generated/rbac.js';
+
+export type ChannelKey = 'inApp' | 'whatsapp' | 'email';
+export const CHANNELS: readonly ChannelKey[] = ['inApp', 'whatsapp', 'email'];
+
+export interface EventVariable {
+  key: string;
+  label: string;
+  /** Example value: shown in the editors and previews (and sent to Meta with a WhatsApp template for review). */
+  sample: string;
+}
+
+export interface ChannelDef {
+  /** Whether it goes out while the organization (and branch) have chosen nothing. */
+  on: boolean;
+  /** Always on: an alert that something is failing can't be switched off. */
+  required?: true;
+}
+
+export interface WhatsAppChannel extends ChannelDef {
+  /**
+   * The standard wording of its own WhatsApp template ({{variable}} placeholders, at most 1024 characters: Meta's
+   * limit). Staff notices have none: their WhatsApp copy goes out as the one staff template (`staff_alert`).
+   */
+  body?: string;
+}
+
+export interface EmailChannel extends ChannelDef {
+  /** Standard subject and plain-text body, with {{variable}} placeholders; an organization may reword both. */
+  subject: string;
+  body: string;
+}
+
+/**
+ * Who gets it: the member (their guardian for a child without contact details), the staff member it is about, the
+ * people who hold a permission at the branch, or people chosen elsewhere (said in `who`).
+ */
+export type Recipients = { kind: 'member' } | { kind: 'person' } | { kind: 'holders'; permission: Permission; who: string } | { kind: 'chosen'; who: string };
+
+export type EventGroup = 'MEMBERSHIP' | 'PAYMENTS' | 'BORROWING' | 'RESERVATIONS' | 'DELIVERY' | 'STAFF' | 'ALERTS';
+
+export interface NotifyEvent {
+  key: string;
+  label: string;
+  group: EventGroup;
+  /** Members (WhatsApp, email) or staff (in the app, WhatsApp, email). */
+  audience: 'MEMBER' | 'STAFF';
+  /** When it is sent, in plain words. */
+  when: string;
+  to: Recipients;
+  variables: EventVariable[];
+  channels: { inApp?: ChannelDef; whatsapp?: WhatsAppChannel; email?: EmailChannel };
+  /** Nothing in Stories sends it yet: its switches and wording can be set ahead of time. */
+  planned?: true;
+  /** Not a notification of its own: the WhatsApp template every staff notice's copy goes out as. */
+  templateOnly?: true;
+}
+
+const v = (key: string, label: string, sample: string): EventVariable => ({ key, label, sample });
+const MEMBER = [v('member_name', 'Member name', 'Asha Rao'), v('branch_name', 'Branch name', 'Stories Central')];
+/** What every staff notice carries: its title and details, and (in an email) the button to open it in Stories. */
+const STAFF = [
+  v('employee_name', 'Employee name', 'Lata'),
+  v('title', 'Notification', 'Your leave was approved'),
+  v('details', 'Details', '2–3 Oct · Casual leave'),
+  v('link', 'Link to open it', 'https://app.storiesforall.in/me/leave'),
+];
+const member = { kind: 'member' } as const;
+const person = { kind: 'person' } as const;
+const holders = (permission: Permission, who: string) => ({ kind: 'holders', permission, who }) as const;
+/** A member's WhatsApp message, on unless switched off (its template must be on too, under Master control → WhatsApp). */
+const wa = (body: string): WhatsAppChannel => ({ on: true, body });
+/** A staff notice: in the app and as a WhatsApp staff notification, both on, as before the registry. */
+const staffNotice = { inApp: { on: true }, whatsapp: { on: true } };
+/** An alert that something is failing: always in the app (it can't be switched off). */
+const alert = { inApp: { on: true, required: true } } as const;
+
+export const NOTIFY_EVENTS: NotifyEvent[] = [
+  // ---------------------------------------------------------------- members
+  {
+    key: 'member_welcome',
+    group: 'MEMBERSHIP',
+    label: 'Welcome',
+    audience: 'MEMBER',
+    when: 'A member is registered at the counter or signs up.',
+    to: member,
+    variables: [...MEMBER, v('member_code', 'Member ID', 'CEN-M000123')],
+    // A plain account update (Meta rejects welcomes that read like marketing as INCORRECT_CATEGORY).
+    channels: { whatsapp: wa('Hello {{member_name}}, your membership at {{branch_name}} is registered. Member ID: {{member_code}}. Show it at the counter to borrow books.') },
+  },
+  {
+    key: 'subscription_active',
+    group: 'PAYMENTS',
+    label: 'Plan activated',
+    audience: 'MEMBER',
+    when: 'A subscription payment is received (counter or online).',
+    to: member,
+    variables: [...MEMBER, v('plan_name', 'Plan', 'Learner · 4 books'), v('amount', 'Amount paid', '₹1,399'), v('valid_until', 'Valid until', '30 Dec 2026')],
+    channels: {
+      whatsapp: wa(
+        'Hello {{member_name}}, we have received your payment of {{amount}} for the {{plan_name}} plan at {{branch_name}}. Your plan is now active and valid until {{valid_until}}. Happy reading!',
+      ),
+    },
+  },
+  {
+    key: 'payment_receipt',
+    group: 'PAYMENTS',
+    label: 'Payment receipt',
+    audience: 'MEMBER',
+    when: 'A plan is paid for (new, renewed or upgraded; at the counter or online).',
+    to: member,
+    variables: [
+      ...MEMBER,
+      v('plan_name', 'Plan', 'Learner · 4 books'),
+      v('amount', 'Amount paid', '₹1,399'),
+      v('paid_on', 'Paid on', '18 Dec 2026'),
+      v('payment_method', 'Paid by', 'UPI at the counter'),
+      v('payment_id', 'Payment reference', 'pay_8xK2mQ'),
+      v('valid_until', 'Valid until', '30 Dec 2026'),
+    ],
+    channels: {
+      email: {
+        on: false,
+        subject: 'Payment received: {{amount}} for {{plan_name}}',
+        body:
+          'Hello {{member_name}},\n\nWe have received {{amount}} from you at {{branch_name}} on {{paid_on}} for the {{plan_name}} plan ({{payment_method}}). Your plan is valid until {{valid_until}}.\n\nPayment reference: {{payment_id}}. Keep this email as your receipt.',
+      },
+    },
+  },
+  {
+    key: 'plan_renewed',
+    group: 'MEMBERSHIP',
+    label: 'Plan renewed',
+    audience: 'MEMBER',
+    when: 'A member renews their plan (counter or online).',
+    to: member,
+    variables: [...MEMBER, v('plan_name', 'Plan', 'Learner · 4 books'), v('valid_from', 'New term starts', '31 Dec 2026'), v('valid_until', 'Valid until', '30 Jan 2027')],
+    channels: {
+      email: {
+        on: false,
+        subject: 'Your {{plan_name}} plan is renewed',
+        body: 'Hello {{member_name}},\n\nYour {{plan_name}} plan at {{branch_name}} is renewed. The new term runs from {{valid_from}} to {{valid_until}}.\n\nHappy reading!',
+      },
+    },
+  },
+  {
+    key: 'renewal_reminder',
+    group: 'MEMBERSHIP',
+    label: 'Plan ending soon (renewal reminder)',
+    audience: 'MEMBER',
+    when: '7 days and 1 day before a plan ends (if not renewed yet).',
+    to: member,
+    variables: [...MEMBER, v('plan_name', 'Plan', 'Learner · 4 books'), v('valid_until', 'Ends on', '30 Dec 2026'), v('days_left', 'Days left', '7')],
+    channels: {
+      whatsapp: wa(
+        'Hello {{member_name}}, your {{plan_name}} plan at {{branch_name}} ends on {{valid_until}} ({{days_left}} days left). Renew at the counter or in the Stories app to keep borrowing.',
+      ),
+      email: {
+        on: false,
+        subject: 'Your {{plan_name}} plan ends on {{valid_until}}',
+        body:
+          'Hello {{member_name}},\n\nYour {{plan_name}} plan at {{branch_name}} ends on {{valid_until}} ({{days_left}} days left). Renew at the counter or in the member area to keep borrowing.\n\nThank you for reading with us.',
+      },
+    },
+  },
+  {
+    key: 'books_issued',
+    group: 'BORROWING',
+    label: 'Books issued',
+    audience: 'MEMBER',
+    when: 'Books are issued to a member (counter or exchange).',
+    to: member,
+    variables: [...MEMBER, v('book_titles', 'Book titles', 'The Jungle Book, Panchatantra')],
+    channels: { whatsapp: wa('Hello {{member_name}}, you have borrowed {{book_titles}} from {{branch_name}} today. Please take good care of the books and enjoy reading!') },
+  },
+  {
+    key: 'books_returned',
+    group: 'BORROWING',
+    label: 'Books returned',
+    audience: 'MEMBER',
+    when: 'Books are returned (counter or exchange).',
+    to: member,
+    variables: [...MEMBER, v('book_titles', 'Book titles', 'The Jungle Book')],
+    channels: { whatsapp: wa('Hello {{member_name}}, we have received {{book_titles}} back at {{branch_name}}. Thank you for returning them, and happy reading!') },
+  },
+  {
+    key: 'reservation_ready',
+    group: 'RESERVATIONS',
+    label: 'Reservation ready',
+    audience: 'MEMBER',
+    when: 'A reserved book is set aside for the member.',
+    to: member,
+    variables: [...MEMBER, v('book_title', 'Book title', 'The Jungle Book'), v('hold_until', 'Collect by', '3 Oct 2026, 6:00 pm')],
+    channels: {
+      whatsapp: wa(
+        'Hello {{member_name}}, the book you reserved, {{book_title}}, is now ready for you at {{branch_name}}. Please collect it from the counter by {{hold_until}}, after which it goes to the next reader.',
+      ),
+    },
+  },
+  {
+    key: 'payment_link',
+    group: 'PAYMENTS',
+    label: 'Payment link',
+    audience: 'MEMBER',
+    when: 'Staff send an online payment link.',
+    to: member,
+    variables: [...MEMBER, v('amount', 'Amount', '₹1,399'), v('payment_link', 'Payment link', 'https://rzp.io/i/AbCd123')],
+    channels: {
+      whatsapp: wa('Hello {{member_name}}, here is your secure link to pay {{amount}} to {{branch_name}}: {{payment_link}} . Please complete the payment to activate your plan. Thank you!'),
+    },
+  },
+  {
+    key: 'refund_processed',
+    group: 'PAYMENTS',
+    label: 'Refund',
+    audience: 'MEMBER',
+    when: 'A refund is paid out or recorded.',
+    to: member,
+    variables: [...MEMBER, v('amount', 'Amount', '₹500')],
+    channels: { whatsapp: wa('Hello {{member_name}}, {{branch_name}} has refunded {{amount}} to you. It may take a few days to reach your account.') },
+  },
+  {
+    key: 'plan_upgraded',
+    group: 'PAYMENTS',
+    label: 'Plan upgraded',
+    audience: 'MEMBER',
+    when: 'A member upgrades their plan mid-term (counter or online).',
+    to: member,
+    variables: [...MEMBER, v('plan_name', 'New plan', 'Explorer · 6 books'), v('amount', 'Amount paid', '₹640'), v('valid_until', 'Valid until', '30 Dec 2026')],
+    channels: {
+      whatsapp: wa('Hello {{member_name}}, your plan at {{branch_name}} is now {{plan_name}}. We received {{amount}} after the credit for unused days. Valid until {{valid_until}}.'),
+    },
+  },
+  {
+    key: 'plan_ended',
+    group: 'MEMBERSHIP',
+    label: 'Plan ended',
+    audience: 'MEMBER',
+    when: 'A plan ends and the member has not renewed.',
+    to: member,
+    variables: [...MEMBER, v('plan_name', 'Plan', 'Learner · 4 books')],
+    channels: { whatsapp: wa('Hello {{member_name}}, your {{plan_name}} plan at {{branch_name}} has ended. Renew at the counter or in the Stories app to keep borrowing.') },
+  },
+  {
+    key: 'membership_status',
+    group: 'MEMBERSHIP',
+    label: 'Membership paused, resumed or closed',
+    audience: 'MEMBER',
+    when: 'Staff pause (suspend), resume or close a membership.',
+    to: member,
+    variables: [...MEMBER, v('status', 'New status', 'paused')],
+    channels: { whatsapp: wa('Hello {{member_name}}, your membership at {{branch_name}} is now {{status}}. Please contact the branch if you have any questions.') },
+  },
+  {
+    key: 'book_lost',
+    group: 'BORROWING',
+    label: 'Book declared lost',
+    audience: 'MEMBER',
+    when: 'A borrowed book is declared lost.',
+    to: member,
+    variables: [...MEMBER, v('book_title', 'Book title', 'The Jungle Book'), v('amount', 'Replacement charge', '₹350')],
+    channels: {
+      whatsapp: wa('Hello {{member_name}}, {{book_title}} borrowed from {{branch_name}} is recorded as lost. Replacement charge: {{amount}}. Please contact the branch for details.'),
+    },
+  },
+  {
+    key: 'deposit_refunded',
+    group: 'PAYMENTS',
+    label: 'Deposit refunded',
+    audience: 'MEMBER',
+    when: "A member's security deposit is refunded on settlement.",
+    to: member,
+    variables: [...MEMBER, v('amount', 'Amount', '₹1,000')],
+    channels: { whatsapp: wa('Hello {{member_name}}, {{branch_name}} has refunded your security deposit of {{amount}}. Thank you for reading with us.') },
+  },
+  {
+    key: 'reservation_placed',
+    group: 'RESERVATIONS',
+    label: 'Added to waiting list',
+    audience: 'MEMBER',
+    when: 'A book is reserved and no copy is free yet (the member joins the waiting list).',
+    to: member,
+    variables: [...MEMBER, v('book_title', 'Book title', 'The Jungle Book')],
+    channels: { whatsapp: wa('Hello {{member_name}}, you are on the waiting list for {{book_title}} at {{branch_name}}. We will message you when it is ready to collect.') },
+  },
+  {
+    key: 'reservation_cancelled',
+    group: 'RESERVATIONS',
+    label: 'Reservation cancelled',
+    audience: 'MEMBER',
+    when: 'A reservation is cancelled (by staff or the member).',
+    to: member,
+    variables: [...MEMBER, v('book_title', 'Book title', 'The Jungle Book')],
+    channels: {
+      whatsapp: wa('Hello {{member_name}}, your reservation for {{book_title}} at {{branch_name}} has been cancelled. You can reserve it again any time in the Stories app.'),
+    },
+  },
+  {
+    key: 'reservation_expired',
+    group: 'RESERVATIONS',
+    label: 'Reservation not collected',
+    audience: 'MEMBER',
+    when: 'A book set aside was not collected in time and the hold ends.',
+    to: member,
+    variables: [...MEMBER, v('book_title', 'Book title', 'The Jungle Book')],
+    channels: {
+      whatsapp: wa('Hello {{member_name}}, your hold on {{book_title}} at {{branch_name}} has ended as it was not collected in time. You can reserve it again in the Stories app.'),
+    },
+  },
+  {
+    key: 'delivery_requested',
+    group: 'DELIVERY',
+    label: 'Home delivery booked',
+    audience: 'MEMBER',
+    when: 'A home delivery, pickup or exchange is requested (by the member or at the branch).',
+    to: member,
+    variables: [...MEMBER, v('delivery_date', 'Date and time', '14 Oct 2026, 10:00–13:00')],
+    channels: {
+      whatsapp: wa('Hello {{member_name}}, we have your home delivery request at {{branch_name}} for {{delivery_date}}. We will message you when it is on the way.'),
+    },
+  },
+  {
+    key: 'delivery_out',
+    group: 'DELIVERY',
+    label: 'Books on the way',
+    audience: 'MEMBER',
+    when: 'Books leave the branch for the member (own rider, courier or Porter).',
+    to: member,
+    variables: [...MEMBER, v('book_titles', 'Book titles', 'The Jungle Book, Panchatantra'), v('delivery_by', 'Delivered by', 'Ravi (98765 43210)')],
+    channels: {
+      whatsapp: wa('Hello {{member_name}}, your books from {{branch_name}} are on the way: {{book_titles}}. Delivery by {{delivery_by}}. Please keep your library ID handy.'),
+    },
+  },
+  {
+    key: 'pickup_out',
+    group: 'DELIVERY',
+    label: 'Pickup on the way',
+    audience: 'MEMBER',
+    when: 'Someone is on the way to collect books from the member.',
+    to: member,
+    variables: [...MEMBER, v('delivery_by', 'Collected by', 'Ravi (98765 43210)')],
+    channels: {
+      whatsapp: wa('Hello {{member_name}}, someone from {{branch_name}} is coming to collect your books. Pickup by {{delivery_by}}. Please keep the books ready.'),
+    },
+  },
+  {
+    key: 'delivery_completed',
+    group: 'DELIVERY',
+    label: 'Delivery completed',
+    audience: 'MEMBER',
+    when: 'The rider or courier completes the visit.',
+    to: member,
+    variables: [...MEMBER, v('delivery_summary', 'What was done', '2 books delivered, 1 collected')],
+    channels: {
+      whatsapp: wa('Hello {{member_name}}, your home delivery from {{branch_name}} is complete: {{delivery_summary}}. Thank you for reading with us!'),
+    },
+  },
+  {
+    key: 'delivery_failed',
+    group: 'DELIVERY',
+    label: 'Delivery not completed',
+    audience: 'MEMBER',
+    when: 'The rider or courier could not complete the visit.',
+    to: member,
+    variables: [...MEMBER, v('reason', 'Reason', 'nobody was at home')],
+    channels: {
+      whatsapp: wa('Hello {{member_name}}, we could not complete your home delivery from {{branch_name}} today ({{reason}}). Please contact the branch to choose another time.'),
+    },
+  },
+
+  // ---------------------------------------------------------------- staff
+  {
+    key: 'staff_alert',
+    group: 'STAFF',
+    label: 'Staff notification',
+    audience: 'STAFF',
+    when: 'Any staff notification in the app (leave decided, payslip ready, documents verified…).',
+    to: person,
+    variables: STAFF.slice(0, 3),
+    templateOnly: true,
+    channels: { whatsapp: wa('Hello {{employee_name}}, you have a new update in Stories: {{title}}. Details: {{details}}. Please open the Stories app to see more.') },
+  },
+  {
+    key: 'leave_decided',
+    group: 'STAFF',
+    label: 'Leave decided',
+    audience: 'STAFF',
+    when: 'A leave request is approved or not approved (also leave recorded and approved for someone).',
+    to: person,
+    variables: STAFF,
+    channels: {
+      ...staffNotice,
+      email: { on: false, subject: '{{title}}', body: 'Hello {{employee_name}},\n\n{{title}}.\n{{details}}\n\nOpen Stories to see your leave.' },
+    },
+  },
+  {
+    key: 'leave_changed',
+    group: 'STAFF',
+    label: 'Leave recorded or cancelled',
+    audience: 'STAFF',
+    when: 'Someone records leave for an employee that waits for approval, or cancels their leave.',
+    to: person,
+    variables: STAFF,
+    channels: staffNotice,
+  },
+  {
+    key: 'attendance_changed',
+    group: 'STAFF',
+    label: 'Attendance changed',
+    audience: 'STAFF',
+    when: "A correction is approved or not approved, or someone changes an employee's attendance for a day.",
+    to: person,
+    variables: STAFF,
+    channels: staffNotice,
+  },
+  {
+    key: 'payroll_decided',
+    group: 'STAFF',
+    label: 'Payroll approved or sent back',
+    audience: 'STAFF',
+    when: 'A payroll run is approved or sent back.',
+    to: { kind: 'chosen', who: 'Whoever prepared and submitted the payroll run' },
+    variables: STAFF,
+    channels: staffNotice,
+  },
+  {
+    key: 'payslip_ready',
+    group: 'STAFF',
+    label: 'Payslip ready',
+    audience: 'STAFF',
+    when: "A month's payroll is approved and the payslips are published.",
+    to: person,
+    variables: STAFF,
+    channels: {
+      ...staffNotice,
+      email: { on: false, subject: '{{title}}', body: 'Hello {{employee_name}},\n\n{{title}}. {{details}}\n\nOpen Stories to see and download it.' },
+    },
+  },
+  {
+    key: 'letter_issued',
+    group: 'STAFF',
+    label: 'Offer or letter issued',
+    audience: 'STAFF',
+    when: 'An offer letter is released or a letter is issued to an employee.',
+    to: person,
+    variables: STAFF,
+    channels: staffNotice,
+  },
+  {
+    key: 'letter_withdrawn',
+    group: 'STAFF',
+    label: 'Offer or letter withdrawn',
+    audience: 'STAFF',
+    when: "An employee's offer letter or letter is withdrawn.",
+    to: person,
+    variables: STAFF,
+    channels: staffNotice,
+  },
+  {
+    key: 'document_checked',
+    group: 'STAFF',
+    label: 'Document checked',
+    audience: 'STAFF',
+    when: "An employee's document is verified or sent back.",
+    to: person,
+    variables: STAFF,
+    channels: staffNotice,
+  },
+  {
+    key: 'post_published',
+    group: 'STAFF',
+    label: 'Blog post published',
+    audience: 'STAFF',
+    when: "Someone's blog post is published on the website.",
+    to: person,
+    variables: STAFF,
+    channels: staffNotice,
+  },
+  {
+    key: 'website_enquiry',
+    group: 'STAFF',
+    label: 'Website enquiry',
+    audience: 'STAFF',
+    when: 'Someone sends a form on the website (enquiry, membership, job application…).',
+    to: { kind: 'chosen', who: "The people chosen for enquiry alerts on Website → Connections, and the branch's website managers" },
+    variables: STAFF,
+    channels: staffNotice,
+  },
+  {
+    key: 'staff_invite',
+    group: 'STAFF',
+    label: 'Invitation to Stories',
+    audience: 'STAFF',
+    when: 'Someone is given a role in Stories for the first time (not sent yet).',
+    to: person,
+    variables: [v('name', 'Their name', 'Lata Iyer'), v('organization_name', 'Organization', 'Stories for All'), v('link', 'Where to sign in', 'https://app.storiesforall.in')],
+    planned: true,
+    channels: {
+      email: {
+        on: false,
+        subject: "You're invited to {{organization_name}} on Stories",
+        body:
+          'Hello {{name}},\n\n{{organization_name}} has given you access to Stories, its library staff console. Sign in with this email address at {{link}}.\n\nIf you weren\'t expecting this, you can ignore this email.',
+      },
+    },
+  },
+  {
+    key: 'daily_summary',
+    group: 'STAFF',
+    label: 'Daily summary',
+    audience: 'STAFF',
+    when: "Each morning, the day's figures for a branch (not sent yet).",
+    to: holders('reports.view', "Those who see the branch's reports"),
+    variables: [v('employee_name', 'Employee name', 'Lata'), v('branch_name', 'Branch name', 'Stories Central'), v('date', 'Day', '18 Dec 2026'), v('summary', 'Summary', '12 books issued, 3 new members, ₹4,200 received.')],
+    planned: true,
+    channels: {
+      email: { on: false, subject: '{{branch_name}}: summary for {{date}}', body: 'Hello {{employee_name}},\n\nHere is the summary for {{date}}:\n\n{{summary}}\n\nOpen Stories for the details.' },
+    },
+  },
+
+  // ---------------------------------------------------------------- alerts
+  {
+    key: 'payments_stuck',
+    group: 'ALERTS',
+    label: 'Payments need a look',
+    audience: 'STAFF',
+    when: "Refunds or payment requests Razorpay hasn't confirmed for over a day (checked every night).",
+    to: holders('payments.refund', 'Those who refund payments at the branch'),
+    variables: STAFF,
+    channels: { inApp: { on: true, required: true }, whatsapp: { on: true } },
+  },
+  {
+    key: 'whatsapp_failing',
+    group: 'ALERTS',
+    label: 'WhatsApp messages failing',
+    audience: 'STAFF',
+    when: "5 or more of a branch's WhatsApp messages failed within a day (at most once a day; never on WhatsApp).",
+    to: holders('messaging.manage', 'Those who manage WhatsApp at the branch'),
+    variables: STAFF,
+    channels: alert,
+  },
+  {
+    key: 'email_failing',
+    group: 'ALERTS',
+    label: 'Emails failing',
+    audience: 'STAFF',
+    when: "5 or more of an organization's emails failed within a day (at most once a day; never by email).",
+    to: holders('config.manage', "Those who manage the organization's settings"),
+    variables: STAFF,
+    channels: alert,
+  },
+];
+
+/**
+ * Every kind of in-app notice (core/notify.ts `Notice.kind`) and the event of the registry it belongs to. A notice's
+ * kind is typed from this list, so a new kind does not compile until it is given an event here.
+ */
+export const NOTICE_KINDS = {
+  'leave.approved': 'leave_decided',
+  'leave.rejected': 'leave_decided',
+  'leave.recorded': 'leave_changed',
+  'leave.cancelled': 'leave_changed',
+  'correction.approved': 'attendance_changed',
+  'correction.rejected': 'attendance_changed',
+  'attendance.adjusted': 'attendance_changed',
+  'payroll.approved': 'payroll_decided',
+  'payroll.rejected': 'payroll_decided',
+  'payslip.published': 'payslip_ready',
+  'offer.released': 'letter_issued',
+  'letter.issued': 'letter_issued',
+  'offer.withdrawn': 'letter_withdrawn',
+  'letter.withdrawn': 'letter_withdrawn',
+  'document.verified': 'document_checked',
+  'document.rejected': 'document_checked',
+  'site.post.published': 'post_published',
+  'site.submission': 'website_enquiry',
+  'payments.stuck': 'payments_stuck',
+  'whatsapp.failing': 'whatsapp_failing',
+  'email.failing': 'email_failing',
+} as const;
+
+export type NoticeKind = keyof typeof NOTICE_KINDS;
+
+const BY_KEY = new Map(NOTIFY_EVENTS.map((e) => [e.key, e]));
+
+/** The registry's event for a key (undefined: not in the registry). */
+export const notifyEvent = (key: string): NotifyEvent | undefined => BY_KEY.get(key);
+
+/** The event an in-app notice kind belongs to. */
+export const eventOfKind = (kind: NoticeKind): NotifyEvent => BY_KEY.get(NOTICE_KINDS[kind])!;
+
+/** The notice kinds an event covers. */
+export const kindsOf = (key: string): NoticeKind[] => (Object.keys(NOTICE_KINDS) as NoticeKind[]).filter((k) => NOTICE_KINDS[k] === key);
+
+/** Who gets an event, in plain words. */
+export function recipientsText(to: Recipients): string {
+  if (to.kind === 'member') return 'The member (a child’s guardian when the child has no contact details)';
+  if (to.kind === 'person') return 'The staff member it is about';
+  return to.who;
+}
+
+/** The events an organization can switch and reword (everything but the shared WhatsApp staff template). */
+export const SETTABLE_EVENTS = NOTIFY_EVENTS.filter((e) => !e.templateOnly);
+export const SETTABLE_KEYS = SETTABLE_EVENTS.map((e) => e.key) as [string, ...string[]];
+
+/** Placeholders in a text, in order of first use. */
+export function placeholders(text: string): string[] {
+  const seen: string[] = [];
+  for (const m of text.matchAll(/\{\{\s*([a-z_]+)\s*\}\}/g)) if (!seen.includes(m[1])) seen.push(m[1]);
+  return seen;
+}
+
+/** Values every email can use besides its event's own: the organization's name, and the branch's when there is one. */
+export const EMAIL_COMMON: EventVariable[] = [v('organization_name', 'Organization name', 'Stories for All'), v('branch_name', 'Branch name', 'Stories Central')];
+
+/** The values an event's email may use: its own and the common ones. */
+export function emailVariables(e: NotifyEvent): EventVariable[] {
+  const own = new Set(e.variables.map((x) => x.key));
+  return [...e.variables, ...EMAIL_COMMON.filter((x) => !own.has(x.key))];
+}

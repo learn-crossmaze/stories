@@ -21,6 +21,7 @@ export const MODULES = {
   deliveries: { label: "Home delivery", about: "Delivering books to members' homes and collecting them (riders and couriers), and members' delivery requests.", member: true },
   onlinePayments: { label: "Online payments", about: "Razorpay payment links and UPI QR codes, members paying in the member app, and the branch payment settings.", member: true },
   whatsapp: { label: "WhatsApp messages", about: "Messages to members and staff on WhatsApp, and their settings. While it is off, nothing is sent." },
+  email: { label: "Email messages", about: "Emails to members and staff (receipts, renewals, leave, payslips), once a Super Admin has set email up. While it is off, nothing is sent; the notification settings stay.", isNew: true },
   website: { label: "Website", about: "The console's Website and Enquiries sections: pages, posts, offers, enquiries and calls.", headOffice: true },
   people: { label: "People (employees)", about: "Employee records, their private and bank details, designations, and onboarding and offboarding checklists." },
   attendance: { label: "Attendance", about: "Checking in and out, shifts and holidays, corrections, and finalizing months." },

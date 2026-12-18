@@ -47,7 +47,8 @@ ones too: they tie modules together all the same; `tools/check-modules.mjs`, wit
 
 The list was frozen on 2026-12-18 with what the code did then: one loop through eight modules (`billing`,
 `catalogue`, `circulation`, `delivery`, `hr`, `inventory`, `members`, `organization`; 20 imports) and one core import
-(`core -> messaging`: `core/notify.ts` queues WhatsApp messages through `messaging/whatsapp.ts`). **Never add to it**:
+(`core -> messaging`: `core/notify.ts` queued WhatsApp messages through `messaging/whatsapp.ts`; removed on the same
+day: `messaging` now registers its WhatsApp and email queues with `core/channels.ts` when it loads). **Never add to it**:
 a new dependency between modules goes one way, or the check fails.
 
 ## Making the list shorter
@@ -59,7 +60,6 @@ dependency is only a shared helper or type:
   belong in `core/schemas.ts`.
 - `hr -> catalogue`: hr uses only the Storage helpers in `catalogue/covers.ts` (`bucket`, `downloadUrl`,
   `IMAGE_TYPES`), which belong in the core.
-- `core -> messaging`: let `messaging` register its WhatsApp sender with `core/notify.ts` when the functions start.
 
 Moving something from one module of the loop into another one only turns the arrow round, and the check refuses
 the new edge: move it into the core, or into a module outside the loop. Run `npm run modules:check` after the move:

@@ -31,6 +31,7 @@ import {
   LibraryBig,
   LogOut,
   type LucideIcon,
+  Mail,
   Menu,
   MessageSquare,
   Network,
@@ -117,6 +118,7 @@ const icons = {
   rotate: RotateCw,
   external: ExternalLink,
   sheet: FileSpreadsheet,
+  mail: Mail,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;

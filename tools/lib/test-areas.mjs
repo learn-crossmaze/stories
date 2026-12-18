@@ -27,7 +27,7 @@ export const AREAS = {
   circulation: ['desk', 'reserv', 'transfer', 'phase1'],
   delivery: ['deliver'],
   hr: ['hr', 'attendance', 'leave', 'payroll', 'employee', 'people', 'document', 'letter', 'onboarding', 'aadhaar', 'ifsc', 'myEmployee', 'myProfile', 'checklist', 'accessPanel'],
-  messaging: ['whatsapp'],
+  messaging: ['whatsapp', 'email', 'notification'],
   site: { match: ['site', 'website', 'blog'], site: true },
   console: [
     'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',

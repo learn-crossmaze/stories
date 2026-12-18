@@ -25,7 +25,7 @@ import {
 } from '../../src/machines/hr.js';
 import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
 import { memberMachine } from '../../src/machines/members.js';
-import { whatsAppMachine } from '../../src/machines/messaging.js';
+import { emailMachine, whatsAppMachine } from '../../src/machines/messaging.js';
 import { porterReopened } from '../../src/delivery/couriers.js';
 
 // The declared state machines (functions/src/machines, docs/STATE_MACHINES.md). Each machine's moves are written out
@@ -136,6 +136,11 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
       'QUEUED>SENDING', 'SENDING>SENT', 'SENDING>QUEUED', 'SENDING>SKIPPED', 'SENDING>FAILED',
       'SENT>DELIVERED', 'SENT>READ', 'DELIVERED>READ', 'SENT>FAILED', 'DELIVERED>FAILED',
     ],
+  },
+  {
+    machine: emailMachine,
+    initial: ['QUEUED'],
+    moves: ['QUEUED>SENDING', 'SENDING>SENT', 'SENDING>QUEUED', 'SENDING>SKIPPED', 'SENDING>FAILED'],
   },
   {
     machine: leaveRequestMachine,

@@ -32,6 +32,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Delivery (`delivery`) | `orgs/{orgId}/deliveries` | 6 | 8 |
 | Courier order (`courier`) | `orgs/{orgId}/deliveries` | 7 | 16 |
 | WhatsApp message (`whatsapp`) | `orgs/{orgId}/whatsappOutbox` | 7 | 10 |
+| Email (`email`) | `orgs/{orgId}/emailOutbox` | 5 | 5 |
 | Leave request (`leaveRequest`) | `orgs/{orgId}/leaveRequests` | 4 | 4 |
 | Attendance correction (`attendanceCorrection`) | `orgs/{orgId}/attendanceCorrections` | 3 | 4 |
 | Attendance month (`attendanceMonth`) | `orgs/{orgId}/attendanceLocks` | 3 | 5 |
@@ -551,6 +552,43 @@ stateDiagram-v2
 | `DELIVERED` | `READ` | the provider's report (webhook or status check) | — | Meta reports it read. |
 | `SENT` | `FAILED` | the provider's report (webhook or status check) | — | Meta reports it could not be delivered. |
 | `DELIVERED` | `FAILED` | the provider's report (webhook or status check) | — | Meta reports it failed after all. |
+
+## Email (`email`)
+
+An email, queued in the same transaction as the change it reports (or by a job) and sent through the email provider after the commit. An email that can no longer go out (email not set up, the Email module or the event switched off since) is deleted rather than kept. A send try saves its outcome against the status stored then: one the 15-minute check has already closed as failed is never queued again or marked sent by a late try.
+
+- Kept in: `orgs/{orgId}/emailOutbox`, field `status`
+- A new email starts as: `QUEUED`
+- Final (nothing leaves it): `SENT`, `SKIPPED`, `FAILED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> QUEUED
+  QUEUED --> SENDING
+  SENDING --> SENT
+  SENDING --> QUEUED
+  SENDING --> SKIPPED
+  SENDING --> FAILED
+  SENT --> [*]
+  SKIPPED --> [*]
+  FAILED --> [*]
+```
+
+| Status | Means the email is |
+|---|---|
+| `QUEUED` | waiting to be sent |
+| `SENDING` | being sent |
+| `SENT` | sent |
+| `SKIPPED` | skipped |
+| `FAILED` | failed |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `QUEUED` | `SENDING` | Stories (automatic) | — | A send try claims it: its trigger, or the maintenance job (a retry that is due, or a trigger that never ran). Each claim counts a try. |
+| `SENDING` | `SENT` | Stories (automatic) | — | The email provider took it. It is never sent again, whatever fails after that. |
+| `SENDING` | `QUEUED` | Stories (automatic) | — | The try failed in a way that may pass (the provider couldn't be reached, asked to slow down or failed on its side): queued again, up to 5 tries over about six hours. |
+| `SENDING` | `SKIPPED` | Stories (automatic) | — | Nobody to send it to: no email address. |
+| `SENDING` | `FAILED` | Stories (automatic) | — | Refused for good, out of tries, sent without an answer (not sent again, in case it went out), or interrupted for 15 minutes. Five failures in an organization in a day alert those who manage its settings. |
 
 ## Leave request (`leaveRequest`)
 

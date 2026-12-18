@@ -383,7 +383,7 @@ stories/
 - **Runtime:** 2nd-gen functions, Node 22, TypeScript strict, region `asia-south1` (Mumbai), `maxInstances: 5`.
   Every action is served by one function, `api` (docs/API.md), so any call keeps the whole backend awake; the app
   also pings it when it opens, and browsers may cache its CORS preflight for 2 hours. With the seven older routers
-  kept for one release there are 20 services in all, 13 once they are removed (docs/DEPLOYMENT.md).
+  kept for one release there are 21 services in all, 14 once they are removed (docs/DEPLOYMENT.md).
 - **Every command follows one pipeline** (`core/callable.ts`, details in docs/API.md):
 
 ```text
@@ -449,13 +449,15 @@ so it undoes nothing the handler already did (see Fail closed below).
   webhooks, each verified (HMAC signature or per-branch token, compared in constant time via `core/crypto.ts`).
 - **Scheduled jobs** (`core/sweep.ts`: paged, one failing document never blocks the rest, 540 s timeout, one summary
   log line): subscription expiry and renewal reminders (hourly), reservation holds (15 min), maintenance (15 min:
-  stale claims, commands' steps after the commit that failed, stuck WhatsApp messages and their retries, the
+  stale claims, commands' steps after the commit that failed, stuck WhatsApp messages and emails and their retries, the
   website's shelves, the sealing check value), document expiry, leave accrual and the nightly payment check against
   Razorpay (daily). All idempotent.
-- **Triggers:** one Firestore trigger, `whatsapp-send` (each queued message). Custom claims are synced by the
+- **Triggers:** two Firestore triggers, `whatsapp-send` (each queued WhatsApp message) and `email-send` (each queued
+  email, docs/EMAIL.md). Custom claims are synced by the
   role-changing commands after commit; users stay `claimsStale` until the token is updated, and the maintenance job
   finishes any sync that failed.
-- **Secrets:** per-branch payment, WhatsApp and courier keys live in `branches/{b}/private/*` documents that Security
+- **Secrets:** per-branch payment, WhatsApp and courier keys live in `branches/{b}/private/*` documents (the email
+  key in `platform/email`) that Security
   Rules deny to every client, sealed (AES-256-GCM, `functions/src/core/secrets.ts`) with a key held in Secret Manager
   (`STORIES_SEALING_KEY`, docs/DEPLOYMENT.md §0), each bound to its document and field, so the database console, an
   export or a backup shows none of them. Screens learn only that a key or secret is set (or that a saved one can no

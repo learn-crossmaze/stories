@@ -28,7 +28,7 @@ to its page. The list is declared once in `apps/web/src/admin/control/settingsIn
 `strings/control.ts` `areas`): a new setting is added there too, and a test checks that each area links to a page of
 the menu that asks the same permission.
 
-Secret values (payment, WhatsApp and courier keys) are written only: they are sealed when saved and never shown
+Secret values (payment, WhatsApp, courier and email keys) are written only: they are sealed when saved and never shown
 again; a page only says that one is set (docs/DECISIONS.md D23).
 
 ## Settings in the staff console
@@ -47,6 +47,8 @@ again; a page only says that one is set (docs/DECISIONS.md D23).
 | Membership plans: prices per billing period, deposit, books at a time, age groups, home delivery, a dated discount, renewal window | Members → Plans | `orgs/{o}/plans` (a sold subscription keeps a copy of its terms) | Organization | `plans.manage` with all branches (Branch Owner) |
 | Online payments: Razorpay on or off, key id, key secret and webhook secret (sealed), SMS and email of payment links | Organization → Branches → payments | `orgs/{o}/branches/{b}` (`payments.razorpay`), secrets in `…/private/razorpay` | Branch | `branches.manage` with all branches |
 | WhatsApp: connection (sealed access token, app secret, verify token), templates per event, which events are sent | Master control → WhatsApp | `orgs/{o}/branches/{b}`, `…/private/whatsapp`, `…/whatsappTemplates`; which events each branch sends in `orgs/{o}/config/whatsapp` | Branch | `messaging.manage` at the branch (Branch Owner, Senior Librarian) |
+| Notifications: for each notification, whether it goes out in the app, on WhatsApp and by email; each email's subject and wording (docs/EMAIL.md §2) | Master control → Notifications (Settings for: a branch) | `orgs/{o}/config/notifications` (`events.{event}`; a branch's own in `branches.{b}.{event}`) | Organization; a branch may keep its own channel choices (not the wording) | `config.manage`: with all branches for the organization, at the branch for a branch's own |
+| Email sender: on or off, sender name and address, ZeptoMail region, API key (sealed), test email (docs/EMAIL.md §1) | Master control → Email | `platform/email` | Stories-wide | Super Admin |
 | Home delivery: zones and fees, own riders, couriers and their API keys (sealed), the courier webhook | Master control → Delivery | `orgs/{o}/branches/{b}` (`delivery`), keys in `…/private/delivery` | Branch | `delivery.configure` at the branch (Branch Owner, Senior Librarian) |
 | Job titles, onboarding and offboarding checklists, what new staff fill in themselves | Master control → Job titles & checklists | `orgs/{o}/designations`, `orgs/{o}/config/hr` | Organization | `hr.config` with all branches (Branch Owner, HR Admin) |
 | Shifts (times, break, grace, half and full day) and holidays | Master control → Shifts & holidays (a shift's At branches) | `orgs/{o}/shifts` (a branch's own timings in `branches.{b}`), `orgs/{o}/holidays` | Organization; a branch may keep its own timings for a shift; a holiday may be for chosen branches | `hr.config` with all branches |
@@ -93,6 +95,7 @@ A few organization settings may differ by branch (docs/DECISIONS.md D31):
 | A shift's timings (start, end, break, grace, half and full day) | Master control → Shifts & holidays → At branches | attendance of that shift's staff at the branch |
 | Which leave types the branch offers | Master control → Leave types → Branch by branch | leave its staff may apply for; accrual credits only those types |
 | Professional tax slabs | Master control → Payroll settings → Professional tax by state, for the branch's state (Organization → Branches) | payroll of the branch's staff (each payslip records the state used) |
+| Which notifications go out in the app, on WhatsApp and by email | Master control → Notifications → Settings for: the branch | notices, WhatsApp messages and emails about the branch (docs/EMAIL.md §2) |
 
 A branch's own value is kept beside the organization's in the same document (`branches.{b}`). The server uses
 the branch's value if it has one, else the organization's, else the standard one (`functions/src/core/overrides.ts`),

@@ -232,6 +232,7 @@ async function alertStuck(now: number, requests: StuckRequest[]): Promise<number
           body: `${plural(s.refunds, "refund Razorpay hasn't", "refunds Razorpay hasn't")} confirmed for over a day. Open Payments & refunds and use Check status on ${s.refunds === 1 ? 'it' : 'each'}.`,
           link: LINKS.payments,
           key: `payments.stuck:refunds:${s.branchId}:${today}`,
+          branchId: s.branchId,
         });
       }
       if (s.requests.length) {
@@ -242,6 +243,7 @@ async function alertStuck(now: number, requests: StuckRequest[]): Promise<number
           title: `Payment requests at ${name} need a look`,
           ...requestsNotice(s.requests),
           key: `payments.stuck:requests:${s.branchId}:${today}`,
+          branchId: s.branchId,
         });
       }
       for (const { what, ...notice } of notices) {

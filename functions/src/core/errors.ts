@@ -198,7 +198,9 @@ export const REASONS = {
   RUN_STALE: { kind: 'failed-precondition', message: 'Something changed since this run was prepared. Prepare it again first.' },
   NOT_SUBMITTED: { kind: 'failed-precondition', message: 'This run is not waiting for approval.' },
 
-  // ---- The website and WhatsApp.
+  // ---- The website, WhatsApp and email.
+  EMAIL_ERROR: { kind: 'failed-precondition', message: "The email couldn't be sent. Please try again." },
+  EMAIL_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Email is not set up yet. A Super Admin sets it up under Master control → Email.' },
   NOTHING_TO_REVIEW: { kind: 'failed-precondition', message: 'There are no changes to review.' },
   NOT_PUBLISHED: { kind: 'failed-precondition', message: 'This has never been published.' },
   SLUG_TAKEN: { kind: 'failed-precondition', message: 'Another item already uses this address. Choose another.' },

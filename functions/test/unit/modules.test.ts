@@ -31,10 +31,18 @@ describe('the module list', () => {
   });
 
   it('every module Stories had before the switches is On while nothing is stored, so nothing changes for existing organizations', () => {
-    for (const key of MODULE_KEYS) {
+    const before = MODULE_KEYS.filter((k) => !(MODULES[k] as { isNew?: true }).isNew);
+    expect(before).toEqual(['desk', 'reservations', 'transfers', 'deliveries', 'onlinePayments', 'whatsapp', 'website', 'people', 'attendance', 'leave', 'payroll', 'hrDocuments']);
+    for (const key of before) {
       expect(standardState(key, true), key).toBe('ON');
       expect(standardState(key, false), key).toBe('ON');
     }
+  });
+
+  it('email came later: Off in production until a Super Admin switches it on, so nothing is emailed unasked', () => {
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual(['email']);
+    expect(standardState('email', true)).toBe('OFF');
+    expect(standardState('email', false)).toBe('ON');
   });
 
   it('a module added later is Off in production until switched on, and On in the emulators where it is built', () => {
@@ -135,7 +143,7 @@ describe('which module each action belongs to', () => {
     const prefixes: Record<string, Set<string>> = {};
     for (const [action, fn] of Object.entries(API_ROUTES)) (prefixes[moduleOfRoute(fn)!] ??= new Set()).add(action.split('-')[0]);
     expect(Object.fromEntries(Object.entries(prefixes).map(([m, p]) => [m, [...p].sort()]))).toEqual({
-      core: ['authors', 'books', 'branches', 'categories', 'config', 'copies', 'departments', 'deposits', 'locations', 'me', 'members', 'modules', 'orgs', 'payments', 'plans', 'platform', 'publishers', 'roles', 'staff', 'subscriptions', 'users'],
+      core: ['authors', 'books', 'branches', 'categories', 'config', 'copies', 'departments', 'deposits', 'email', 'locations', 'me', 'members', 'modules', 'notifications', 'orgs', 'payments', 'plans', 'platform', 'publishers', 'roles', 'staff', 'subscriptions', 'users'],
       desk: ['circulation'],
       reservations: ['me', 'reservations'],
       transfers: ['transfers'],

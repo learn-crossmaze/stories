@@ -100,6 +100,23 @@ export const ct = {
         ['Notifications', 'Which messages members get, and their templates.'],
       ],
     },
+    notifications: {
+      title: 'Notifications',
+      summary: 'Which notifications go out in the app, on WhatsApp and by email, and the wording of each email.',
+      settings: [
+        ['Channels', 'For each notification: in the app, on WhatsApp, by email, for the organization and per branch.'],
+        ['Email wording', 'The subject and words of each email, such as the payment receipt or the renewal reminder.'],
+        ['Recent emails', 'The latest emails and whether each was sent.'],
+      ],
+    },
+    email: {
+      title: 'Email',
+      summary: 'The sender of every email Stories sends, and its ZeptoMail key.',
+      settings: [
+        ['Email sender', 'The sender name and address, and whether email is switched on.'],
+        ['ZeptoMail API key', 'The send-mail token, kept sealed; send a test email.'],
+      ],
+    },
     delivery: {
       title: 'Delivery',
       summary: 'Home delivery: fees, areas, time slots and couriers.',

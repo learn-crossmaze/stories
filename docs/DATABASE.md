@@ -101,6 +101,7 @@ Global catalogue: Book ─N:M─ Author, Book ─N:1─ Publisher, Book ─N:M�
 | `catalog/books/{bookId}` | Title-level catalogue (Stories-wide) | code, isbn13, title, subtitle, titleNormalized, searchTokens[], authorIds[], authorNames[], publisherId, language, genres[], categoryIds[], ageGroup (CHILDREN/TEENS/ADULTS), minAge, maxAge, readingLevel, contentTags[], synopsis, edition, publicationYear, coverPath, status | function |
 | `catalog/authors/{id}`, `catalog/publishers/{id}`, `catalog/categories/{id}` | Reference data | name, nameNormalized, status | function |
 | `platform/config` | Platform defaults (currency, statutory defaults) | versioned map | function |
+| `platform/email` | The one email sender (docs/EMAIL.md §1) | enabled, fromName, fromAddress, host, apiKey (sealed), updatedAt, updatedBy | `email-saveSettings` (Super Admin), audited in the platform log as `email.settings`; no client access |
 | `platform/sealingCheck` | A fixed text sealed with the functions' sealing key, for the one-off migration to check its own key against (`platform/sealingCheck.ts`, docs/DEPLOYMENT.md) | value (sealed), at | maintenance job; no client access |
 | `phoneIndex/{e164}` | Uniqueness guard for member phone | uid | function |
 
@@ -162,13 +163,15 @@ gets the branding without the path). Each part is null until set.
 | `taskInstances/{scheduleId_occurrenceKey}` | templateSnapshot, sopVersionId, branchId, dateKey, dueAt, status, assigneeEmployeeIds[], nextReminderAt, escalationLevel, completedAt | |
 | `taskInstances/{id}/responses/{employeeId}` | checklist answers, evidencePaths[], submittedAt | |
 | `taskInstances/{id}/log/{id}` | reminders, escalations, reassignments, approvals | |
-| `notifications/{id}` | built as `users/{uid}/notifications/{id}` (docs/HRMS.md §11): orgId, kind, title, body, link, read, at, TTL `expireAt` (+90 days) | owner may only set `read` to true; push/email channels not built |
+| `notifications/{id}` | built as `users/{uid}/notifications/{id}` (docs/HRMS.md §11): orgId, kind, title, body, link, read, at, TTL `expireAt` (+90 days) | owner may only set `read` to true; which notices are written, and their WhatsApp and email copies, follow `config/notifications` (docs/EMAIL.md §2); push not built |
 | `auditLogs/{id}` | actorUid, actorEmail, action, entityType, entityId, branchId, memberId (member-related entries), reason, requestId, hasDetails, at | function-only write; no client update/delete; every `audit.view` reader at the branch |
 | `auditDetails/{same id as the auditLogs entry}` | branchId, need (permission name or null), before, after | written with the entry, only when something changed; read only with `audit.view` and `need` (docs/RBAC.md §5.1) |
 | `idempotency/{fn:requestId}` | result, createdAt, TTL `expireAt` (+30 days); for a command with a step after the commit: afterPending, requestId, afterOrgId, afterAttempts, afterDueAt (when the maintenance job may try it), afterError, afterGaveUpAt (docs/API.md) | Firestore TTL policy |
 | `rateLimits/{key}@{YYYY-MM-DDTHH}` | count (tries in that clock hour, UTC), TTL `expireAt` (an hour after the hour ends) | hourly limits (`core/limits.ts`; docs/API.md, Limits); keys such as `me-join:uid:{uid}`, `me-join:org:{orgId}`, `site-tap:all`; clients denied |
 | `config/{key}` | versioned business settings; `circulation`, `deposits` and `leave` also hold branches' own values in `branches.{branchId}` (docs/DECISIONS.md D31; docs/CONFIGURATION.md §Branch settings) | audited |
 | `config/modules` | module switches: `states` (the organization's), `branches.{branchId}` (a branch's own), `updatedAt`, `updatedBy` (docs/MODULE_SWITCHES.md §2) | written only by `modules-set` (Super Admin), audited as `config.modules`; read by the organization's staff |
+| `config/notifications` | which channels each notification uses: `events.{event}` (`inApp`, `whatsapp`, `email`: true or false; an email's `subject`, `body`), `branches.{branchId}.{event}` (a branch's own channel choices), `updatedAt`, `updatedBy` (docs/EMAIL.md §2) | written only by `notifications-set` (`config.manage`), audited as `config.notifications` / `config.notifications.branch`; read through a one-minute cache |
+| `emailOutbox/{id}` | an email to send: branchId, event, memberId or uid, vars, ref, status (QUEUED, SENDING, SENT, SKIPPED, FAILED; [moves](STATE_MACHINES.md#email-email)), attempts, nextAttemptAt, error, failedAt; once sent: messageId, toMasked, recipientName, subject, sentAt; TTL `expireAt` (+90 days) (docs/EMAIL.md §3) | queued in the transaction of the change it reports, sent by `email-send`; clients denied |
 | top-level `config/modules` | head office's state of its own modules (the Website): `{ website, updatedAt }`, a module left out at its standard state (docs/MODULE_SWITCHES.md §2) | copied by `modules-set` when head office's state changes; read by every signed-in console (`config/{k}`) |
 
 ## 4. Index plan (initial — only for known queries)

@@ -9,6 +9,7 @@ import { type AfterContext, pendingStep, registerAfterStep, stepDone } from './a
 import { AppError, errors } from './errors.js';
 import { db, ENFORCE_APP_CHECK, REGION } from './firebase.js';
 import { fieldIssues, plainErrors } from './issues.js';
+import { primeNotifySettings } from './notifySettings.js';
 import { type Limit, type RouteLimit, routeLimits, take } from './limits.js';
 import { Actor, type UserProfile } from './rbac.js';
 import { RetryLater } from './retry.js';
@@ -362,6 +363,9 @@ export function command<S extends z.ZodObject, R, P = unknown>(
       // reads below; what it found is looked at only once this is known not to be a replay.
       const taking = takeTry(name, options.limit, uid, orgId, loading).catch(early);
       taking.catch(() => {});
+      // The organization's notification settings, for notices and messages the handler queues in the transaction
+      // (core/notifySettings.ts): read alongside, at most once a minute per instance. Never fails.
+      const priming = primeNotifySettings(orgId);
 
       let ctx: CommandContext<z.infer<S>, P> | undefined;
       const discardPrepared = async () => {
@@ -393,7 +397,7 @@ export function command<S extends z.ZodObject, R, P = unknown>(
         outcome = await db
           .runTransaction(async (tx) => {
             // Runs again on every attempt of the transaction, so a retry re-reads the membership like any other read.
-            const [[prior, membership], loaded, full] = await Promise.all([tx.getAll(idemRef, ...(memRef ? [memRef] : [])), loading, taking]);
+            const [[prior, membership], loaded, full] = await Promise.all([tx.getAll(idemRef, ...(memRef ? [memRef] : [])), loading, taking, priming]);
             actor = loaded;
             ctx ??= { actor, input, requestId };
             if (prior.exists) {
