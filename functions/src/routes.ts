@@ -15,6 +15,7 @@ import * as messaging from './messaging/index.js';
 import * as organization from './organization/index.js';
 import * as platform from './platform/index.js';
 import * as site from './site/index.js';
+import * as training from './training/index.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Routes = Record<string, CallableFunction<any, any>>;
@@ -41,16 +42,17 @@ export const API_ROUTES = merge(
   circulation.routes, delivery.routes,
   hr.routes,
   insights.routes,
+  training.routes,
 );
 
 /**
  * The seven routers from before `api`. Kept for one release so open tabs and a web build older or newer than the
  * backend keep working (apps/web/src/data/api.ts falls back to them); then remove. Actions added since (module
- * switches, the overviews and the daily summary) are listed in them too, so `api` and the routers serve the same
- * table (test/unit/routers.test.ts checks it), although only a backend that has `api` ever had them.
+ * switches, the overviews, the daily summary and the Training hub) are listed in them too, so `api` and the routers
+ * serve the same table (test/unit/routers.test.ts checks it), although only a backend that has `api` ever had them.
  */
 export const ROUTES = {
-  admin: { ...platform.routes, ...organization.routes, ...messaging.routes, ...site.routes, ...insights.routes },
+  admin: { ...platform.routes, ...organization.routes, ...messaging.routes, ...site.routes, ...insights.routes, ...training.routes },
   catalogue: catalogue.routes,
   inventory: inventory.routes,
   members: { ...members.routes, ...delivery.memberRoutes },

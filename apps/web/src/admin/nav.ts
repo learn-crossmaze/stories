@@ -10,6 +10,7 @@ import { wt } from '../strings/messaging';
 import { dt } from '../strings/delivery';
 import { rt } from '../strings/insights';
 import { st } from '../strings/site';
+import { hp } from '../strings/help';
 import type { IconName } from '../shared/ui';
 import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
 
@@ -50,9 +51,10 @@ export const isGroup = (e: NavEntry): e is NavGroup => 'items' in e;
 /**
  * The staff console's one menu (as in LITMUS): the Dashboard, then groups by who the work is for, in the order it
  * happens: the branch's daily work (circulation, the collection, members), the website, staff and HR, the
- * organization and its settings, and last each person's own job ("My employment"). Everyone sees only what their
- * roles allow; a group with nothing left for someone isn't shown. Members never see this: they use the member area
- * on the website. Security is not decided here: the rules and functions check every read and write.
+ * organization and its settings, each person's own job ("My employment"), and last Help and the Training hub.
+ * Everyone sees only what their roles allow; a group with nothing left for someone isn't shown. Members never see
+ * this: they use the member area on the website. Security is not decided here: the rules and functions check every
+ * read and write.
  */
 export const MENU: NavEntry[] = [
   { to: paths.admin, label: t.navDashboard, icon: 'dashboard', requires: null, home: true },
@@ -199,6 +201,17 @@ export const MENU: NavEntry[] = [
       { to: paths.adminMyPayslips, label: ht.navMyPayslips, icon: 'payments', requires: null, module: 'payroll' },
       { to: paths.adminMyDeliveries, label: dt.navMine, icon: 'parcel', requires: ['delivery.execute', 'delivery.manage'], module: 'deliveries' },
       { to: paths.adminMyOnboarding, label: ht.obNav, icon: 'badge', requires: null, module: 'people' },
+    ],
+  },
+  // How each part of the console works, for everyone on staff: the guides, and their slide decks with each person's
+  // progress (docs/HELP.md).
+  {
+    id: 'help',
+    label: hp.group,
+    icon: 'help',
+    items: [
+      { to: paths.adminHelp, label: hp.navHelp, icon: 'help', requires: null },
+      { to: paths.adminTraining, label: hp.navTraining, icon: 'training', requires: null, module: 'training' },
     ],
   },
 ];

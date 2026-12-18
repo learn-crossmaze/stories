@@ -25,6 +25,19 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'Help for every page, and a Training hub',
+    for: ['ALL_STAFF'],
+    lines: [
+      'A new Help page (Help and training → Help) explains each part of the console: the steps for each job, a flow chart of how it goes, and what is good to know. Search it by any word, and show the guides for your roles, for another role or all of them.',
+      'The new ? button in the top bar, “Help for this page”, opens the guide for the page you are on.',
+      'Help also lists what is new for your roles, newest first.',
+      'The Training hub (Help and training → Training hub) has a slide deck for each guide. Go through the decks for your roles; Stories remembers how far you got. When a guide changes, the slides that changed show as not seen again, so you see what is different.',
+      'Branch Owners, Senior Librarians and HR Admins see how far each person at their branch is through their decks, on the Training hub’s Staff progress tab.',
+      'The Training hub is a module of its own (Master control → Modules), On from the start.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Overviews, a monthly branch report and branches side by side',
     for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN'],
     lines: [

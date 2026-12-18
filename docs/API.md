@@ -214,6 +214,8 @@ line per failed document (`path`). Useful Cloud Logging filters: `jsonPayload.fn
 | `staff-setRoles` | `staff.manageRoles` (checked before the email is looked up, so no one else learns whether it has an account) + grant rules (RBAC.md §4.1) | `orgId, email, roles[], branchIds[], employeeId?` (blank = keep or auto-number; the web no longer sends it: IDs are set on the employee record) |
 | `staff-revoke` | same | `orgId, uid, reason` |
 | `insights-*`, `summary-*` | see docs/INSIGHTS.md §9 | Branches side by side, branch targets (`insights-setTargets`, audited `config.targets`), the overviews, the monthly report; the daily summary (`summary-today`, `-read` (audited `summary.read`), `-snooze`, `-reads`) |
+| `training-mine` (query) / `training-seen` | a member of the organization's staff, for their own progress only | `orgId` / `orgId, requestId, deck, slides: [{ id, hash }]` (1–100; only what changed is written; not audited, D33). Returns the marks per deck, slide id → the hash it had when seen (docs/HELP.md §5) |
+| `training-team` (query) | `staff.view` at the branch (`branchId: null`: at every branch, listing those with every branch) | `orgId, branchId` → each person's name, roles, permissions and marks, the caller left out |
 | `modules-set` | Super Admin | `orgId, branchId (null: the organization), states: { <module>: 'ON' \| 'COMING_SOON' \| 'OFF' \| null }` (null clears; only changes are written, audited as `config.modules`; docs/MODULE_SWITCHES.md §3) |
 
 ## Phase 1 callables

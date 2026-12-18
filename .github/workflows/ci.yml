@@ -57,6 +57,8 @@ jobs:
         run: npm run errors:check
       - name: The web's copy of the module switches list is up to date (apps/web/src/generated/modules.ts)
         run: npm run switches:check
+      - name: The Help guides are well made and the help index is up to date (apps/web/src/generated/help.ts)
+        run: npm run help:check
       - run: npm --prefix functions run build
       - run: npm run test:functions
 

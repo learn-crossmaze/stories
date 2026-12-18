@@ -165,6 +165,8 @@ stories/
 │     │  ├─ dashboard/  catalogue/  inventory/  circulation/  members/  organization/  people/
 │     ├─ generated/rbac.ts          # generated from permissions.json (never edit)
 │     ├─ generated/errors.ts        # the server's error reasons, from functions/src/core/errors.ts (npm run gen:errors)
+│     ├─ help/                      # the Help guides as data (guides/<guide>.ts), their slide decks, the help index (docs/HELP.md)
+│     ├─ generated/help.ts          # the help index, from help/guides (npm run gen:help)
 │     └─ test/
 ├─ functions/                       # Cloud Functions v2, TypeScript, Node 22
 │  ├─ src/
@@ -181,7 +183,8 @@ stories/
 │  │  ├─ circulation/               # issue/return/exchange, reservations, transfers
 │  │  ├─ hr/                        # employees, lifecycle, HR settings
 │  │  ├─ generated/rbac.ts
-│  │  └─ tools/                     # seed.ts (emulator demo data), stateMachineDocs.ts, errorReasons.ts, one-off migrations
+│  │  ├─ training/                  # Training hub progress (training-mine, -seen, -team; docs/HELP.md)
+│  │  └─ tools/                     # seed.ts (emulator demo data), stateMachineDocs.ts, errorReasons.ts, helpIndex.ts, one-off migrations
 │  └─ test/  unit/  emulator/
 ├─ firebase/                        # rules (generated from rules-src), indexes, storage rules, rules tests
 ├─ tools/rbac/generate.mjs          # permissions.json → rules, functions and web RBAC

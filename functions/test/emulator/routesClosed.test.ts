@@ -74,6 +74,8 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'modules-set': { states: { desk: 'OFF' } },
   'orgs-setBranding': { color: null },
   'shifts-setBranchTimings': { timings: null },
+  // A slide id as the Training hub sends it (help/decks.ts), so a probe that got through would show as a write.
+  'training-seen': { deck: 'desk', slides: [{ id: 'task:issue-books-to-a-member:1', hash: 'abc123' }] },
 };
 
 /** Every document an id above names, each at its own branch (A) with whatever a handler reads before its check. */

@@ -28,7 +28,7 @@ describe('the module list', () => {
   });
 
   it('every module Stories had before the switches is On while nothing is stored, so nothing changes for existing organizations', () => {
-    const before = MODULE_KEYS.filter((k) => !(MODULES[k] as { isNew?: true }).isNew);
+    const before = MODULE_KEYS.filter((k) => !(MODULES[k] as { isNew?: true }).isNew && k !== 'training');
     expect(before).toEqual(['desk', 'reservations', 'transfers', 'deliveries', 'onlinePayments', 'whatsapp', 'website', 'people', 'attendance', 'leave', 'payroll', 'hrDocuments']);
     for (const key of before) {
       expect(standardState(key, true), key).toBe('ON');
@@ -41,6 +41,13 @@ describe('the module list', () => {
       expect(standardState(key, true), key).toBe('OFF');
       expect(standardState(key, false), key).toBe('ON');
     }
+  });
+
+  it('the Training hub came later but is On from the start, on the live project too (docs/DECISIONS.md D33)', () => {
+    expect((MODULES.training as { isNew?: true }).isNew).toBeUndefined();
+    expect(standardState('training', true)).toBe('ON');
+    expect(standardState('training', false)).toBe('ON');
+    expect(MODULE_KEYS.at(-1)).toBe('training');
   });
 
   it('a module added later is Off in production until switched on, and On in the emulators where it is built', () => {
@@ -128,6 +135,7 @@ describe('which module each action belongs to', () => {
       hrDocuments: ['documentTypes', 'documents', 'letterTemplates', 'letters', 'offers'],
       insights: ['insights'],
       dailySummary: ['summary'],
+      training: ['training'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);
     // Refunds go back the way the money came, so a payment taken online can be refunded with Online payments off.

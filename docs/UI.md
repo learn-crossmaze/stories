@@ -8,7 +8,7 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
 
 - **Shell** (`admin/AdminShell.tsx`): one left menu, the same for everyone, defined once in `admin/nav.ts` (`MENU`):
   Dashboard; Circulation, Collection, Members; Website, Enquiries; Staff; Organization; Master control; My
-  employment. An item shows only when the person's permissions allow it (the server still checks every read and
+  employment; Help and training. An item shows only when the person's permissions allow it (the server still checks every read and
   write); a group with nothing visible is removed; the group holding the current page opens on arrival and open
   groups are remembered. Each item shows how many things wait there for the person (`admin/attention.ts`; none at
   zero); a closed group shows its total and the browser tab the overall total. Under 900px the menu is a drawer
@@ -21,9 +21,16 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   shows `SourceBadge` ("Comes from: organisation" or "Comes from: this branch") and its dialog uses `OverrideField`
   (`admin/components/override.tsx`): the organization's value with "Set for this branch", or the branch's own field
   with "Use organisation setting".
-- **Top bar:** the workspace (organization and branch, each a choice only when there is one; remembered), the find
-  box (Ctrl+K, ⌘K or `/`, `admin/QuickFind.tsx`), notifications, and the account menu (my profile, Appearance,
-  member view, sign out). Website pages add a Publish all button.
+- **Top bar:** the workspace (organization and branch, each a choice only when there is one; remembered), "Help for
+  this page" (`admin/help/HelpButton.tsx`: the guide for the page on screen), the find box (Ctrl+K, ⌘K or `/`,
+  `admin/QuickFind.tsx`), notifications, and the account menu (my profile, Appearance, member view, sign out).
+  Website pages add a Publish all button.
+- **Help and the changelog** (docs/HELP.md): every change staff will notice updates its Help guide in the same
+  change: the steps, flow chart and tips in `apps/web/src/help/guides/<guide>.ts` say what the screen does now, a
+  new page is in a guide's `routes` (a test fails for a menu page with no guide), and `npm run gen:help` writes the
+  help index (`npm run help:check` fails CI until it has). The guide's Training hub deck follows by itself, and its
+  changed slides count as not seen again. The same change adds plain-words lines for the roles it affects under
+  today's date in `admin/changelog.ts`, which Help shows as "What's new".
 - **Dashboard:** what waits for the person, each line a link to exactly those records, then the branch's figures.
   It never says "all clear" while loading, and says when a part could not be loaded (with Try again) instead of
   hiding it.

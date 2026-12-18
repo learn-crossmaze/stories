@@ -24,6 +24,7 @@ composition root) and are left out too.
 | `platform` | `messaging`, `site` | `tools` |
 | `site` | `billing`, `catalogue` | `platform` |
 | `tools` | `billing`, `catalogue`, `circulation`, `delivery`, `hr`, `inventory`, `machines`, `members`, `platform` | - |
+| `training` | - | - |
 
 ## Loops still to undo
 

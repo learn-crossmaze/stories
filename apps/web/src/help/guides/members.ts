@@ -1,0 +1,60 @@
+import { paths } from '../../paths';
+import { ask, COUNTER, end, flow, type Guide, start, step, WHO } from '../kit';
+
+export const guide: Guide = {
+  key: 'members',
+  title: 'Members',
+  summary:
+    'Register members, find them, and look after their membership: their plan, the books they hold, their deposit, their reservations and their status.',
+  where: 'Members → Members',
+  roles: [...COUNTER, 'FINANCE_ADMIN'],
+  routes: [paths.adminMembers],
+  tasks: [
+    {
+      title: 'Register a new member',
+      steps: [
+        'Open Members and press "Register member".',
+        'Enter the full name and date of birth. Adults need a mobile number; it must not belong to another member.',
+        'For anyone under 18, search for and choose their parent or guardian under Guardian. Register the guardian first if they are not a member yet.',
+        'Save. The member\'s page opens with the plan chooser ready, so you can sell their first plan straight away.',
+      ],
+    },
+    {
+      title: 'Find a member',
+      steps: [
+        'Type a name, member code or mobile number in the search box. Every word you type narrows the list.',
+        'Use the chips to see members with an active plan, a renewal due within 15 days, an ended plan, or never subscribed.',
+        'Open a row to see the member\'s page: Overview, History and (with access to the audit log) Audit trail.',
+      ],
+    },
+    {
+      title: 'Look after a membership',
+      steps: [
+        'On the member\'s page, "Suspend" pauses a membership and "Reactivate" makes it active again.',
+        '"Close membership" needs every book returned and the deposit refunded first.',
+        'Under Current books, "Declare lost" closes the loan of a lost book and proposes a deduction from the deposit for someone else to approve.',
+        '"Propose adjustment" proposes a deduction or credit on the deposit; "Start settlement" and "Refund deposit" settle it when the member leaves.',
+        '"Library ID card" shows the member\'s card with its QR code, to print or download.',
+      ],
+    },
+  ],
+  flows: [
+    flow(
+      'A new member joins',
+      start('Someone wants to join', WHO.member),
+      ask('Under 18?', { label: 'No', text: 'Register them with their own mobile number', to: 'reg' }, { yes: 'Yes: the guardian must be a member' }),
+      step('Register or find the guardian first', WHO.counter),
+      step('Register member', WHO.counter, 'reg'),
+      step('Choose a plan and take the payment (or save it unpaid)', WHO.counter),
+      step('The member is told on WhatsApp and can borrow', WHO.stories),
+      end('Member active'),
+    ),
+  ],
+  tips: [
+    'A member borrows, exchanges and reserves at their home branch only.',
+    'Mobile numbers are unique within the organization: two members can\'t share one. Children without a number get messages through their guardian.',
+    'A deposit adjustment always needs a second person to approve it (Deposit approvals), unless Library rules let small ones through.',
+    '"Issue / return" on a member\'s page opens the desk with that member chosen.',
+    'Export the list you see (Excel or CSV) with "Export members".',
+  ],
+};

@@ -26,6 +26,8 @@
     "errors:check": "npm --prefix functions run errors:check",
     "gen:switches": "npm --prefix functions run gen:switches",
     "switches:check": "npm --prefix functions run switches:check",
+    "gen:help": "npm --prefix functions run gen:help",
+    "help:check": "npm --prefix functions run help:check",
     "test:functions": "npm --prefix functions run test:unit && firebase emulators:exec --project demo-stories --only firestore,auth,storage \"npm --prefix functions run test:emulator\"",
     "deploy:backend": "firebase deploy --only firestore,functions,storage --project stories-for-all",
     "deploy:site": "npm run build:site && firebase deploy --only hosting:site --project stories-for-all",
@@ -38,7 +40,7 @@
     "docs:links": "node tools/check-docs.mjs",
     "modules:check": "node tools/check-modules.mjs --check",
     "modules:map": "node tools/check-modules.mjs",
-    "ci": "npm run lint && npm run typecheck && npm run secrets:check && npm run audit:deps && npm run gen:rbac -- --check && npm run docs:links && npm run modules:check && npm run docs:check && npm run errors:check && npm run switches:check && npm run test:tools && npm run test:web && npm run test:site && npm run test:functions && npm run test:rules && npm run build && npm run build:site && npm --prefix functions run build"
+    "ci": "npm run lint && npm run typecheck && npm run secrets:check && npm run audit:deps && npm run gen:rbac -- --check && npm run docs:links && npm run modules:check && npm run docs:check && npm run errors:check && npm run switches:check && npm run help:check && npm run test:tools && npm run test:web && npm run test:site && npm run test:functions && npm run test:rules && npm run build && npm run build:site && npm --prefix functions run build"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

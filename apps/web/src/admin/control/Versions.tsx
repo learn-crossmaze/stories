@@ -11,12 +11,12 @@ import { type Audience, type Release, RELEASES, releasesByDay } from '../changel
 
 const longDay = new Intl.DateTimeFormat('en-IN', { dateStyle: 'long', timeZone: 'UTC' });
 /** "17 December 2026" for a YYYY-MM-DD day, the same everywhere. */
-const dayName = (date: string) => longDay.format(new Date(`${date}T00:00:00Z`));
+export const dayName = (date: string) => longDay.format(new Date(`${date}T00:00:00Z`));
 
 const isRole = (a: Audience): a is Role => a in ROLES;
 export const audienceName = (a: Audience) => (isRole(a) ? ROLES[a].label : (ct.audience[a] ?? a));
 
-function ReleaseEntry({ release }: { release: Release }) {
+export function ReleaseEntry({ release }: { release: Release }) {
   return (
     <article className="release">
       <h4>{release.title}</h4>

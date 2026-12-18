@@ -29,6 +29,7 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `hrDocuments` | HR documents and letters | Employees' documents and their checks, offer letters, letters and templates (`documents-*`, `documentTypes-*`, `offers-*`, `letters-*`, `letterTemplates-*`). | — |
 | `insights` | Overviews and reports *(new: Off until switched on)* | Branches side by side on the Dashboard, branch targets, the members, lending and catalogue overviews, the monthly branch report (`insights-*`; docs/INSIGHTS.md). | — |
 | `dailySummary` | Daily summary *(new: Off until switched on)* | The 10 am summary for each staff member, putting it off, "Got it" and who has read it (`summary-*`; docs/INSIGHTS.md §6). | — |
+| `training` | Training hub | Slide decks built from the Help guides, each person's progress through them, and a branch's progress for those who see its staff (`training-*`; docs/HELP.md). On from the start (D33). Help itself is core. | — |
 
 Everything else is **core** and always on: the organization and its branches, staff access and roles, Master control,
 members and plans, subscriptions and counter payments, deposits, the catalogue and copies, the audit log, the
@@ -41,7 +42,7 @@ module, so moving an action between modules is a decision someone reads.
 
 ### Adding a module later
 
-Planned next: enquiries, cash book, expenses, purchasing, assets, tasks, feedback, reviews, training.
+Planned next: enquiries, cash book, expenses, purchasing, assets, tasks, feedback, reviews.
 
 1. Add it to `MODULES` in `functions/src/core/modules.ts` with `isNew: true`, then `npm run gen:switches`.
 2. Declare its actions with `inModule('<key>', { … })` in its domain's `index.ts`, and add its prefixes to the
@@ -51,7 +52,8 @@ Planned next: enquiries, cash book, expenses, purchasing, assets, tasks, feedbac
 
 **Defaults:** with nothing stored, every module that was there when the switches came in is **On**. A module marked
 `isNew` (today `insights` and `dailySummary`, docs/DECISIONS.md D32) is **Off on the live project** until a Super
-Admin switches it on, and On in the emulators so it can be tried out. Removing `isNew` later
+Admin switches it on, and On in the emulators so it can be tried out. A later module that changes nothing anyone
+relies on may leave `isNew` out and be On from the start (`training`, D33). Removing `isNew` later
 does not change an organization that has a state stored for it.
 
 ## 2. How the states combine

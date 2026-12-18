@@ -39,6 +39,8 @@ const SettingsHubPage = lazyPage(() => import('./control/SettingsHub'), 'Setting
 const LibraryRulesPage = lazyPage(() => import('./control/LibraryRules'), 'LibraryRulesPage');
 const ModulesPage = lazyPage(() => import('./control/Modules'), 'ModulesPage');
 const VersionsPage = lazyPage(() => import('./control/Versions'), 'VersionsPage');
+const HelpPage = lazyPage(() => import('./help/HelpPage'), 'HelpPage');
+const TrainingPage = lazyPage(() => import('./help/TrainingPage'), 'TrainingPage');
 const BranchesPage = lazyPage(() => import('./organization/Branches'), 'BranchesPage');
 const DashboardPage = lazyPage(() => import('./dashboard/Dashboard'), 'DashboardPage');
 const DepartmentsPage = lazyPage(() => import('./organization/Departments'), 'DepartmentsPage');
@@ -135,6 +137,8 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminMyLeave, inModule(paths.adminMyLeave, <MyLeavePage />)],
         [paths.adminMyPayslips, inModule(paths.adminMyPayslips, <MyPayslipsPage />)],
         [paths.adminMyDeliveries, guard(paths.adminMyDeliveries, <MyDeliveriesPage />)],
+        [paths.adminHelp, guard(paths.adminHelp, <HelpPage />)],
+        [paths.adminTraining, guard(paths.adminTraining, <TrainingPage />)],
         [
           paths.adminAppearance,
           <>

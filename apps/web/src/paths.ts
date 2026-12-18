@@ -71,6 +71,11 @@ export const paths = {
   adminPayroll: '/admin/payroll',
   adminMyPayslips: '/me/payslips',
   adminMyDeliveries: '/me/deliveries',
+  // Help guides and the Training hub's slide decks (docs/HELP.md).
+  adminHelp: '/admin/help',
+  adminHelpGuide: (key: string) => `/admin/help?guide=${encodeURIComponent(key)}`,
+  adminTraining: '/admin/training',
+  adminTrainingDeck: (key: string) => `/admin/training?deck=${encodeURIComponent(key)}`,
   // The Website view (/website, like crossmaze.in/admin): what storiesforall.in shows.
   web: '/website',
   adminWebsite: '/website',

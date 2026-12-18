@@ -1,0 +1,85 @@
+import { paths } from '../../paths';
+import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
+
+export const guide: Guide = {
+  key: 'plans-payments',
+  title: 'Plans and payments',
+  summary:
+    'Set up the membership plans members buy, sell and renew them at the counter, take payments in person or online, refund them, and approve changes to deposits.',
+  where: 'Members → Subscription plans, Payments & refunds, Deposit approvals',
+  roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
+  routes: [paths.adminPlans, paths.adminPayments, paths.adminDeposits],
+  tasks: [
+    {
+      title: 'Set up a plan',
+      steps: [
+        'Open Subscription plans and press "New plan" (head office, with all branches).',
+        'Give it a name, the number of books at a time, the security deposit and who can buy it.',
+        'Tick each billing option you offer (monthly, quarterly, half-yearly, yearly) and enter its price for the whole period.',
+        'Tick "Home delivery available" if members on this plan may book home deliveries. Add a promotional discount with its dates if you want one.',
+        'Save. Editing a plan later makes a new version; members already on it keep the terms they bought.',
+      ],
+    },
+    {
+      title: 'Sell or renew a plan at the counter',
+      steps: [
+        'On the member\'s page (or the card at the desk), press "Subscribe", "Renew" or "Upgrade plan".',
+        'Choose the plan and how often they pay. The dialog shows the plan fee, the deposit top-up and the total.',
+        'Choose the payment method and enter the reference for UPI, card or bank transfer (not needed for cash).',
+        'Press "Take payment". The plan is active at once and the member gets a WhatsApp message.',
+        'Paying online or later? Press "Save unpaid" instead, then use "Collect online" or "Record payment" when they pay.',
+      ],
+    },
+    {
+      title: 'Collect a payment online',
+      steps: [
+        'On a plan waiting for payment, press "Collect online" (the branch needs online payments switched on).',
+        '"Send payment link" sends the member a link by WhatsApp; "Show UPI QR code" shows a code they scan at the counter.',
+        'The plan becomes active by itself when the payment arrives. If it seems stuck, press "Check payment status".',
+      ],
+    },
+    {
+      title: 'Refund a payment',
+      steps: [
+        'Open Payments & refunds and find the payment on the Received tab, or use "Refund" on a payment in the member\'s History tab.',
+        'Enter the amount and the reason. Part of it can come out of the member\'s deposit, up to what that payment collected.',
+        'Online payments are refunded through the payment gateway to the member\'s card, UPI or bank account; counter payments are recorded as paid back.',
+        'Refunds still on their way show as processing. "Check status" asks the gateway; never refund a second time while one is processing.',
+        'The Needs attention tab lists money that came in but could not be applied, and refunds to check.',
+      ],
+    },
+    {
+      title: 'Approve deposit adjustments',
+      steps: [
+        'Open Deposit approvals. Each row is a proposed deduction (damage, loss) or credit, with who proposed it.',
+        'Tick the ones you agree with and press "Approve N selected", or open one to approve or reject it with a reason.',
+        'You can never approve your own proposal: another person must.',
+      ],
+    },
+  ],
+  flows: [
+    flow(
+      'Selling a plan',
+      start('Member chooses a plan', WHO.member),
+      step('Subscribe or Renew on their page', WHO.counter),
+      ask('Paying now at the counter?', { label: 'No', text: 'Save unpaid, then Collect online (see "An online payment")' }),
+      step('Take payment with the method and reference', WHO.counter),
+      end('Plan active; the member is told on WhatsApp'),
+    ),
+    flow(
+      'An online payment',
+      start('Plan saved unpaid', WHO.counter),
+      step('Send payment link or Show UPI QR code', WHO.counter),
+      step('Member pays', WHO.member),
+      ask('Did the plan turn active?', { label: 'No', text: 'Press Check payment status; the nightly check also catches lost updates' }),
+      end('Plan active'),
+    ),
+  ],
+  tips: [
+    'Amounts are in rupees and paise; the total must match what is due exactly.',
+    'A renewal can be sold only inside the plan\'s renewal window before the current term ends.',
+    'A member\'s deposit being settled must be finished before a new plan is sold.',
+    'Online payments are refunded from the branch\'s gateway balance: keep enough there.',
+    'Each tab of Payments & refunds can be exported to Excel or CSV: every payment of that tab at the branch, up to 5,000 rows.',
+  ],
+};

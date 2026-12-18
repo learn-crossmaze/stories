@@ -29,6 +29,7 @@ import { groupFor, isGroup, type NavEntry, navItemFor, visibleMenu } from './nav
 import { NotificationBell } from './NotificationBell';
 import { OfflineBanner } from './components/OfflineBanner';
 import { QuickFind } from './QuickFind';
+import { HelpButton } from './help/HelpButton';
 import { useWorkspace, WorkspaceProvider } from './Workspace';
 import { OnboardingProvider, OnboardingReminder } from './people/OnboardingReminder';
 import { DailySummaryPrompt } from './insights/DailySummary';
@@ -417,6 +418,7 @@ function Shell() {
                   <PublishButton />
                 </Suspense>
               )}
+              <HelpButton />
               <QuickFind />
               <button
                 type="button"

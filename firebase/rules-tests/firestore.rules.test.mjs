@@ -642,5 +642,12 @@ describe('default deny', () => {
     await assertFails(deleteDoc(doc(root, 'rateLimits/me-join:uid:nobody@2026-12-17T09')));
     await assertFails(getDoc(doc(root, 'platform/state')));
     await assertFails(getDocs(collection(root, `orgs/${CORP}/branchCodes`)));
+    // Training hub progress (docs/HELP.md): read and written only through training-mine, -seen and -team, even
+    // by the person it belongs to and those who see their branch's staff.
+    const alice = as('alice', claims({ [CORP]: { r: ['LIB'], b: ['cen'] } }));
+    const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    await assertFails(getDoc(doc(alice, `orgs/${CORP}/trainingProgress/alice`)));
+    await assertFails(setDoc(doc(alice, `orgs/${CORP}/trainingProgress/alice`), { decks: { desk: { intro: 'x' } } }));
+    await assertFails(getDocs(collection(owner, `orgs/${CORP}/trainingProgress`)));
   });
 });

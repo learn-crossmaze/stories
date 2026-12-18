@@ -47,6 +47,8 @@ describe('navigation', () => {
   const del = claims({ corp: { r: ['DEL'], b: ['cen'] } });
   const web = claims({ corp: { r: ['WEB'], b: ['*'] } });
   const MY = 'My employment: My profile, My attendance, My leave, My payslips, Complete my profile';
+  // Everyone on staff has Help and the Training hub, last in the menu (docs/HELP.md).
+  const HELP = 'Help and training: Help, Training hub';
 
   it('starts people who only use their own pages on My profile, everyone else on the Dashboard', () => {
     expect(staffHome(claims({}, true))).toBe('/admin');
@@ -56,9 +58,10 @@ describe('navigation', () => {
 
   it('shows each role only what it may use, in one menu', () => {
     // 58: Master control's Modules (module switches), All settings and Branding (organization branding) came on 2026-12-18;
-    // 63: so did the members, lending and catalogue overviews, the monthly report and branch targets (docs/INSIGHTS.md).
-    expect(labels(claims({}, true))).toHaveLength(63);
-    expect(menu(emp)).toEqual(['Dashboard', MY]);
+    // 63: so did the members, lending and catalogue overviews, the monthly report and branch targets (docs/INSIGHTS.md);
+    // 65: and Help and the Training hub (docs/HELP.md).
+    expect(labels(claims({}, true))).toHaveLength(65);
+    expect(menu(emp)).toEqual(['Dashboard', MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
       'Circulation: Circulation desk, Reservations, Transfers, Deliveries, Lending overview',
@@ -66,6 +69,7 @@ describe('navigation', () => {
       'Members: Members, Payments & refunds, Members overview',
       'Website: Website overview, Blog',
       'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile',
+      HELP,
     ]);
     expect(menu(web)).toEqual([
       'Dashboard',
@@ -75,6 +79,7 @@ describe('navigation', () => {
       'Organization: Website admins',
       'Master control: All settings, Connections',
       MY,
+      HELP,
     ]);
     expect(menu(hr)).toEqual([
       'Dashboard',
@@ -82,6 +87,7 @@ describe('navigation', () => {
       'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Document types, Letter templates, Payroll settings',
       MY,
+      HELP,
     ]);
     // Finance sees lending at a glance, not the desk.
     expect(menu(fin)).toEqual([
@@ -92,6 +98,7 @@ describe('navigation', () => {
       'Staff: Payroll',
       'Organization: Monthly report, Audit log',
       MY,
+      HELP,
     ]);
     // Branch managers run their branch: its circulation, members, website page and enquiries, team and settings.
     expect(menu(bm)).toEqual(
@@ -106,7 +113,7 @@ describe('navigation', () => {
     // Riders see their deliveries among their own pages.
     expect(labels(del)).toContain('My deliveries');
     // Roles in another organization don't show here (the menu follows the chosen organization).
-    expect(menu(claims({ fran: { r: ['OWN'], b: ['*'] } }))).toEqual(['Dashboard', MY]);
+    expect(menu(claims({ fran: { r: ['OWN'], b: ['*'] } }))).toEqual(['Dashboard', MY, HELP]);
     // Members (no staff role) get no console menu at all: they use the member area.
     expect(visibleMenu(claims({}), 'corp')).toEqual([]);
   });
@@ -124,7 +131,7 @@ describe('navigation', () => {
   it('follows a role of the organization’s own exactly (permissions in the token, no ready-made role)', () => {
     const p = (perms: Permission[]) => perms.map((x) => PERMISSION_CODES[x]).join('');
     const shelver = claims({ corp: { r: [], b: ['cen'], p: p(['books.view', 'copies.manage']) } });
-    expect(menu(shelver)).toEqual(['Dashboard', 'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview', MY]);
+    expect(menu(shelver)).toEqual(['Dashboard', 'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview', MY, HELP]);
     expect(staffHome(shelver)).toBe('/admin');
     expect(can(shelver, 'copies.manage', 'corp', 'cen')).toBe(true);
     expect(can(shelver, 'loans.issue', 'corp')).toBe(false);
@@ -132,7 +139,7 @@ describe('navigation', () => {
   });
 
   it('drops a group when nothing in it is visible', () => {
-    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'me']);
+    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'me', 'help']);
   });
 });
 
