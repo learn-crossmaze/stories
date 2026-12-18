@@ -203,13 +203,16 @@ export function MonthColumns({ title, months, series }: { title: string; months:
   );
 }
 
-/** A labelled bar per row: the text carries the number, the bar only shows proportion. */
-export function Bars({ rows, label }: { rows: { name: string; value: number; text?: string }[]; label: string }) {
+/**
+ * A labelled bar per row: the text carries the number, the bar only shows proportion. `key` tells apart rows whose
+ * names may be the same (two books with one title); without it the name is the key.
+ */
+export function Bars({ rows, label }: { rows: { key?: string; name: string; value: number; text?: string }[]; label: string }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
     <ul className="bars" aria-label={label}>
       {rows.map((r) => (
-        <li key={r.name}>
+        <li key={r.key ?? r.name}>
           <span className="bar-label">{r.name}</span>
           <span className="bar-track" aria-hidden="true">
             <span className="bar-fill" style={{ width: `${(r.value / max) * 100}%` }} />
@@ -225,16 +228,28 @@ const STANDING_ICON = { met: 'check', onTrack: 'check', behind: 'alert', noTarge
 
 /**
  * A figure against its target: the words say it all (what, how much, and whether it is on course); the bar shows how
- * full it is and, for a month's count, a mark where an even pace would have it today.
+ * full it is and, for a month's count, a mark where an even pace would have it today. Without a gauge (a figure not
+ * counted at the branch), only the words: `value` and the `note` saying why.
  */
-export function TargetMeter({ label, value, gauge }: { label: string; value: string; gauge: Gauge }) {
+export function TargetMeter({ label, value, gauge, note }: { label: string; value: string; gauge: Gauge | null; note?: string }) {
+  const head = (
+    <div className="meter-head">
+      <span className="meter-label">{label}</span>
+      <span className="meter-value">{value}</span>
+    </div>
+  );
+  if (!gauge) {
+    return (
+      <div className="meter">
+        {head}
+        {note && <span className="meter-standing muted small">{note}</span>}
+      </div>
+    );
+  }
   const standing = rt.standing[gauge.standing];
   return (
     <div className="meter">
-      <div className="meter-head">
-        <span className="meter-label">{label}</span>
-        <span className="meter-value">{value}</span>
-      </div>
+      {head}
       <div className="meter-track" aria-hidden="true">
         <span className="meter-fill" style={{ width: `${gauge.fill * 100}%` }} />
         {gauge.pace !== null && <span className="meter-pace" style={{ left: `${gauge.pace * 100}%` }} />}

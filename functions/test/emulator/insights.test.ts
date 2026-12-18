@@ -78,17 +78,19 @@ interface Row {
   reservationsWaiting: number | null;
   openDeliveries: number | null;
   staff: { expected: number; present: number; late: number; onLeave: number } | null;
-  kpi: { newMembers: number; issues: number; renewalsDue: number; renewed: number } | null;
+  kpi: { newMembers: number; issues: number | null; renewalsDue: number; renewed: number } | null;
   targets: { newMembers: number | null; renewalRate: number | null; issues: number | null };
 }
 interface SideBySide {
   day: string;
   sees: { members: boolean; deliveries: boolean; staff: boolean };
   branches: Row[];
-  week: { days: { day: string; issued: number | null; returned: number | null; holidays: string[] }[]; coming: { day: string; name: string }[] } | null;
+  week: { branches: number; days: { day: string; issued: number | null; returned: number | null; holidays: string[] }[]; coming: { day: string; name: string }[] } | null;
   mayEditTargets: boolean;
 }
 const sideBy = (u: TestUser) => call<SideBySide>(sideBySide, u, { orgId: org }, null);
+/** Today's figures in "This week". */
+const weekToday = (v: SideBySide) => v.week!.days.find((d) => d.day === dateKeyIST(new Date()))!;
 
 describe('branches side by side', () => {
   it('is for people who see reports for every branch; others are told why in plain words', async () => {
@@ -139,7 +141,8 @@ describe('branches side by side', () => {
     // This month so far, and the renewal rate's terms over the last 30 days (none ended).
     expect(c.kpi).toEqual({ newMembers: 1, issues: 2, renewalsDue: 0, renewed: 0 });
     expect(n).toMatchObject({ branchId: nth, issuedToday: 1, activeMembers: 1, renewalsWeek: 0, reservationsWaiting: 0, openDeliveries: 0 });
-    const day = view.week!.days.find((d) => d.day === today)!;
+    const day = weekToday(view);
+    expect(view.week!.branches).toBe(2);
     expect(day).toEqual({ day: today, issued: 3, returned: 1, holidays: ['Founders day'] });
     // Days still to come this week have no counts yet.
     for (const d of view.week!.days.filter((x) => x.day > today)) expect(d.issued).toBeNull();
@@ -230,6 +233,8 @@ describe('overviews', () => {
       db.doc('public/showcase').set({ trending: [{ id: 'b9', title: 'Popular Now', count: 4 }] }),
     ]);
     expect(await failure(at(overviews.lendingOverview, worker, cen))).toBe('FORBIDDEN');
+    // Central's librarian may not see North's.
+    expect(await failure(at(overviews.lendingOverview, librarian, nth))).toBe('FORBIDDEN');
     const view = (await at(overviews.lendingOverview, librarian, cen)) as {
       onLoan: number;
       waiting: number;
@@ -260,6 +265,7 @@ describe('overviews', () => {
       put('copies/c3', { owningBranchId: nth, currentBranchId: cen, status: 'IN_TRANSIT', acquiredAt: ts(now) }),
     ]);
     expect(await failure(at(overviews.catalogue, worker, cen))).toBe('FORBIDDEN');
+    expect(await failure(at(overviews.catalogue, librarian, nth))).toBe('FORBIDDEN');
     const view = (await at(overviews.catalogue, librarian, cen)) as { titles: number; copies: number; byStatus: Record<string, number>; months: { titles: number; copies: number }[] };
     expect(view.titles).toBe(2);
     expect(view.copies).toBe(3);
@@ -355,6 +361,7 @@ describe('daily summary', () => {
   const docOf = async (u: TestUser, day = dateKeyIST(new Date())) => (await summaryRef(org, day, u.uid).get()).data();
   interface Today {
     day: string;
+    state: 'ready' | 'empty' | 'later' | 'none';
     summary: { waiting: Lines; happened: Lines; readAt: string | null } | null;
     show: boolean;
     snoozesLeft: number;
@@ -406,18 +413,28 @@ describe('daily summary', () => {
     const day = dateKeyIST(new Date());
     const first = await today(librarian);
     expect(first.summary).not.toBeNull();
+    expect(first.state).toBe('ready');
     expect(first.show).toBe(new Date() >= summaryTime(day));
     expect(first.snoozesLeft).toBe(MOST_SNOOZES);
-    expect((await today(worker)).summary).toBeNull();
-    expect((await today(worker)).show).toBe(false);
+    // The employee's was written empty: never shown, and the Dashboard can say there is nothing (not "at 10 am").
+    expect(await today(worker)).toMatchObject({ state: 'empty', summary: null, show: false });
+    // A Super Admin with no membership here has none coming.
+    expect(await today(sa)).toMatchObject({ state: 'none', summary: null, show: false });
     expect(await failure(today(stranger))).toBe('FORBIDDEN');
 
-    const snooze = (u: TestUser) => call<{ snoozedUntil: string; snoozesLeft: number }>(summary.snooze, u, { orgId: org, day });
-    expect((await snooze(librarian)).snoozesLeft).toBe(1);
+    const snooze = (u: TestUser, requestId?: string) => call<{ snoozedUntil: string; snoozesLeft: number }>(summary.snooze, u, { orgId: org, day }, requestId);
+    // A replay of a put-off answers the same and does not use up another one.
+    const once = randomUUID();
+    const putOffOnce = await snooze(librarian, once);
+    expect(putOffOnce.snoozesLeft).toBe(1);
+    expect(await snooze(librarian, once)).toEqual(putOffOnce);
+    expect((await today(librarian)).snoozesLeft).toBe(1);
+    expect((await docOf(librarian))!.snoozes).toBe(1);
     const putOff = await today(librarian);
     expect(putOff.show).toBe(false);
     expect(Date.parse(putOff.snoozedUntil!)).toBeGreaterThan(Date.now());
     expect((await snooze(librarian)).snoozesLeft).toBe(0);
+    expect((await docOf(librarian))!.snoozes).toBe(2);
     const third = await refusal(snooze(librarian));
     expect(third.reason).toBe('NO_MORE_SNOOZES');
     expect(third.message).toMatch(/Please read it now/);
@@ -447,10 +464,12 @@ describe('daily summary', () => {
     const view = await today(librarian);
     if (new Date() >= summaryTime(day)) {
       expect(view.summary).not.toBeNull();
+      expect(view.state).toBe('ready');
       expect(await docOf(librarian)).toMatchObject({ uid: librarian.uid, readAt: null });
     } else {
-      // Before 10 am nothing is built: the morning job will.
+      // Before 10 am nothing is built: the morning job will, and the Dashboard says when.
       expect(view.summary).toBeNull();
+      expect(view.state).toBe('later');
       expect(await docOf(librarian)).toBeUndefined();
     }
   });
@@ -471,6 +490,7 @@ describe('daily summary', () => {
     expect(one.people.map((p) => p.uid)).toEqual([librarian.uid]);
     expect(one.people[0].readAt).not.toBeNull();
     for (const u of [librarian, fin, worker, stranger]) expect(await failure(reads(u))).toBe('FORBIDDEN');
+    expect(await refusal(reads(librarian))).toEqual({ reason: 'FORBIDDEN', message: 'Only those who see their branch staff can see who has read the daily summary.' });
   });
 
   it('the email channel’s hook: unread summaries, each claimed once', async () => {
@@ -490,7 +510,13 @@ describe('daily summary', () => {
 
 describe('module switches (Master control → Modules)', () => {
   it('the overviews, the report and branch targets are refused where "Overviews and reports" is off, in plain words', async () => {
-    const month = dateKeyIST(new Date()).slice(0, 7);
+    const now = new Date();
+    const month = dateKeyIST(now).slice(0, 7);
+    await Promise.all([
+      put('loans/c1', { branchId: cen, status: 'ACTIVE', issuedAt: ts(now) }),
+      put('loans/c2', { branchId: cen, status: 'ACTIVE', issuedAt: ts(now) }),
+      put('loans/n1', { branchId: nth, status: 'ACTIVE', issuedAt: ts(now) }),
+    ]);
     await switchTo({ insights: 'OFF' });
     for (const [action, data] of [
       ['insights-branches', { orgId: org }],
@@ -508,11 +534,22 @@ describe('module switches (Master control → Modules)', () => {
     await switchTo({ insights: 'ON' }, nth);
     expect(await api('insights-members', { orgId: org, branchId: nth }, owner)).toBeTruthy();
     expect((await refusal(api('insights-members', { orgId: org, branchId: cen }, owner))).reason).toBe('MODULE_OFF');
-    expect((await api<SideBySide>('insights-branches', { orgId: org }, owner)).branches.map((b) => b.branchId)).toEqual([nth]);
+    const side = await api<SideBySide>('insights-branches', { orgId: org }, owner);
+    expect(side.branches.map((b) => b.branchId)).toEqual([nth]);
+    // This week counts the branches standing side by side, not Central's loans.
+    expect(side.week!.branches).toBe(1);
+    expect(weekToday(side).issued).toBe(1);
   });
 
   it("each figure follows its own module at the branch: the desk's lending, home delivery, reservations, attendance", async () => {
-    const month = dateKeyIST(new Date()).slice(0, 7);
+    const now = new Date();
+    const month = dateKeyIST(now).slice(0, 7);
+    await Promise.all([
+      put('loans/c1', { branchId: cen, status: 'ACTIVE', issuedAt: ts(now) }),
+      put('loans/c2', { branchId: cen, status: 'RETURNED', issuedAt: ts(now), returnedAt: ts(now) }),
+      put('loans/n1', { branchId: nth, status: 'ACTIVE', issuedAt: ts(now) }),
+      put('members/m1', { homeBranchId: cen, renewalDueAt: ts(new Date(now.getTime() + 40 * 86_400_000)), createdAt: ts(now) }),
+    ]);
     await switchTo({ desk: 'OFF', deliveries: 'OFF', attendance: 'OFF' }, cen);
     const r = await call<Report>(report, owner, { orgId: org, branchId: cen, month }, null);
     expect(r.sees).toEqual({ members: true, lending: false, payments: true, deliveries: false, attendance: false });
@@ -522,8 +559,32 @@ describe('module switches (Master control → Modules)', () => {
     const [c, n] = (await sideBy(owner)).branches;
     expect(c).toMatchObject({ branchId: cen, issuedToday: null, returnedToday: null, reservationsWaiting: null, openDeliveries: null, staff: null });
     expect(c.activeMembers).not.toBeNull();
-    expect(n).toMatchObject({ branchId: nth, issuedToday: 0, reservationsWaiting: 0, openDeliveries: 0 });
+    expect(n).toMatchObject({ branchId: nth, issuedToday: 1, reservationsWaiting: 0, openDeliveries: 0 });
     expect(n.staff).not.toBeNull();
+    // The month's targets: Central's books issued are not counted, its new members are; North's are.
+    expect(c.kpi).toEqual({ newMembers: 1, issues: null, renewalsDue: 0, renewed: 0 });
+    expect(n.kpi).toMatchObject({ issues: 1 });
+    // This week leaves out Central's loans.
+    const side = await sideBy(owner);
+    expect(side.week!.branches).toBe(1);
+    expect(weekToday(side)).toMatchObject({ issued: 1, returned: 0 });
+
+    // The Lending overview: the desk's figures and the queue are not counted at Central; North's are.
+    type Lending = { onLoan: number | null; waiting: number | null; holds: number | null; months: unknown[] | null; mostBorrowed: unknown[] | null; trending: unknown[] };
+    const lendingAt = (branchId: string) => call<Lending>(overviews.lendingOverview, owner, { orgId: org, branchId }, null);
+    expect(await lendingAt(cen)).toEqual({ onLoan: null, waiting: null, holds: null, months: null, mostBorrowed: null, trending: [] });
+    const north = await lendingAt(nth);
+    expect(north).toMatchObject({ onLoan: 1, waiting: 0, holds: 0, mostBorrowed: [] });
+    expect(north.months).toHaveLength(overviews.MONTHS);
+    // Reservations back on at Central, the desk still off: the queue is counted again, the desk's figures are not.
+    await switchTo({ reservations: 'ON' }, cen);
+    expect(await lendingAt(cen)).toMatchObject({ onLoan: null, waiting: 0, holds: 0, months: null });
+
+    // The desk off at every branch: nothing in this week is counted.
+    await switchTo({ desk: 'OFF' }, nth);
+    const none = await sideBy(owner);
+    expect(none.week!.branches).toBe(0);
+    expect(none.week!.days.every((d) => d.issued === null && d.returned === null)).toBe(true);
   });
 
   it('the daily summary: nothing is written or shown where it is off, and its lines follow their pages’ modules', async () => {

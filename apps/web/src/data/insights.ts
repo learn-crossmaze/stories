@@ -32,8 +32,11 @@ export interface BranchRow {
   reservationsWaiting: number | null;
   openDeliveries: number | null;
   staff: StaffToday | null;
-  /** This month so far (new members, books issued), and terms that ended in the last 30 days and those renewed. */
-  kpi: { newMembers: number; issues: number; renewalsDue: number; renewed: number } | null;
+  /**
+   * This month so far (new members, books issued), and terms that ended in the last 30 days and those renewed. Books
+   * issued is null where the desk is switched off.
+   */
+  kpi: { newMembers: number; issues: number | null; renewalsDue: number; renewed: number } | null;
   targets: Targets;
 }
 
@@ -50,7 +53,8 @@ export interface SideBySide {
   month: string;
   sees: { members: boolean; deliveries: boolean; staff: boolean };
   branches: BranchRow[];
-  week: { days: WeekDay[]; coming: { day: string; name: string }[] } | null;
+  /** `branches`: how many branches' lending it counts (those above where the desk is On; 0 counts nothing). */
+  week: { branches: number; days: WeekDay[]; coming: { day: string; name: string }[] } | null;
   mayEditTargets: boolean;
 }
 
@@ -85,12 +89,13 @@ export interface TitleLoans {
   title: string;
   loans: number;
 }
+/** Null where the module it belongs to is switched off at the branch: the desk's figures, or the reservation queue. */
 export interface LendingOverview {
-  onLoan: number;
-  waiting: number;
-  holds: number;
-  months: { month: string; issued: number; returned: number; exchanges: number }[];
-  mostBorrowed: TitleLoans[];
+  onLoan: number | null;
+  waiting: number | null;
+  holds: number | null;
+  months: { month: string; issued: number; returned: number; exchanges: number }[] | null;
+  mostBorrowed: TitleLoans[] | null;
   trending: TitleLoans[];
 }
 export const lendingOverview = (orgId: string, branchId: string) => call<LendingOverview>('insights-lending', { orgId, branchId });
@@ -163,8 +168,14 @@ export interface Summary {
   builtAt: string | null;
   readAt: string | null;
 }
+/**
+ * `ready`: a summary with something in it; `empty`: written with nothing waiting and nothing to report (never shown);
+ * `later`: not written yet, before 10 am; `none`: none today (not a member here, or switched off at their branches).
+ */
+export type SummaryState = 'ready' | 'empty' | 'later' | 'none';
 export interface SummaryToday {
   day: string;
+  state: SummaryState;
   summary: Summary | null;
   /** Whether to open it now: from 10 am, not read, not put off. */
   show: boolean;

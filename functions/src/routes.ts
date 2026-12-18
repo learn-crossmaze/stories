@@ -44,8 +44,10 @@ export const API_ROUTES = merge(
 );
 
 /**
- * The seven routers from before `api`, each with the actions it always served. Kept for one release so open tabs and a
- * web build older or newer than the backend keep working (apps/web/src/data/api.ts falls back to them); then remove.
+ * The seven routers from before `api`. Kept for one release so open tabs and a web build older or newer than the
+ * backend keep working (apps/web/src/data/api.ts falls back to them); then remove. Actions added since (module
+ * switches, the overviews and the daily summary) are listed in them too, so `api` and the routers serve the same
+ * table (test/unit/routers.test.ts checks it), although only a backend that has `api` ever had them.
  */
 export const ROUTES = {
   admin: { ...platform.routes, ...organization.routes, ...messaging.routes, ...site.routes, ...insights.routes },

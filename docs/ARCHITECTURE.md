@@ -382,7 +382,7 @@ stories/
 - **Runtime:** 2nd-gen functions, Node 22, TypeScript strict, region `asia-south1` (Mumbai), `maxInstances: 5`.
   Every action is served by one function, `api` (docs/API.md), so any call keeps the whole backend awake; the app
   also pings it when it opens, and browsers may cache its CORS preflight for 2 hours. With the seven older routers
-  kept for one release there are 20 services in all, 13 once they are removed (docs/DEPLOYMENT.md).
+  kept for one release there are 21 services in all, 14 once they are removed (docs/DEPLOYMENT.md).
 - **Every command follows one pipeline** (`core/callable.ts`, details in docs/API.md):
 
 ```text

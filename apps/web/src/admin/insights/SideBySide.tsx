@@ -128,7 +128,11 @@ function Targets({ data }: { data: SideBySide }) {
             <li key={r.branchId}>
               <h4>{r.name}</h4>
               <TargetMeter label={rt.kpiNewMembers} value={count(k.newMembers, r.targets.newMembers)} gauge={monthGauge(k.newMembers, r.targets.newMembers, data.month, data.day)} />
-              <TargetMeter label={rt.kpiIssues} value={count(k.issues, r.targets.issues)} gauge={monthGauge(k.issues, r.targets.issues, data.month, data.day)} />
+              {k.issues === null ? (
+                <TargetMeter label={rt.kpiIssues} value={rt.notCounted} gauge={null} note={rt.kpiDeskOff} />
+              ) : (
+                <TargetMeter label={rt.kpiIssues} value={count(k.issues, r.targets.issues)} gauge={monthGauge(k.issues, r.targets.issues, data.month, data.day)} />
+              )}
               <TargetMeter
                 label={rt.kpiRenewalRate}
                 value={rate === null ? rt.kpiNoneDue : r.targets.renewalRate === null ? `${rate}%` : rt.kpiRateOf(rate, r.targets.renewalRate)}
@@ -170,19 +174,25 @@ function ThisWeek({ week }: { week: NonNullable<SideBySide['week']> }) {
   return (
     <section className="card" aria-labelledby="side-week">
       <h3 id="side-week">{rt.weekTitle}</h3>
-      <p className="muted small">{rt.weekIntro}</p>
-      <Columns
-        title={rt.weekTitle}
-        summary={rt.weekChart(sum('issued'), sum('returned'))}
-        keyLabel={rt.day}
-        points={week.days.map((d) => ({ key: d.day, axis: dayName.format(at(d.day)), name: dayLong.format(at(d.day)) }))}
-        series={[
-          { name: rt.issuedSeries, values: week.days.map((d) => d.issued) },
-          { name: rt.returnedSeries, values: week.days.map((d) => d.returned) },
-        ]}
-        latest={(s) => rt.weekSoFar(s.values.reduce<number>((n, v) => n + (v ?? 0), 0))}
-        height={140}
-      />
+      {week.branches === 0 ? (
+        <p className="muted small">{rt.weekNotCounted}</p>
+      ) : (
+        <>
+          <p className="muted small">{rt.weekIntro}</p>
+          <Columns
+            title={rt.weekTitle}
+            summary={rt.weekChart(sum('issued'), sum('returned'))}
+            keyLabel={rt.day}
+            points={week.days.map((d) => ({ key: d.day, axis: dayName.format(at(d.day)), name: dayLong.format(at(d.day)) }))}
+            series={[
+              { name: rt.issuedSeries, values: week.days.map((d) => d.issued) },
+              { name: rt.returnedSeries, values: week.days.map((d) => d.returned) },
+            ]}
+            latest={(s) => rt.weekSoFar(s.values.reduce<number>((n, v) => n + (v ?? 0), 0))}
+            height={140}
+          />
+        </>
+      )}
       {holidays.length + week.coming.length === 0 ? (
         <p className="muted small">{rt.weekNoHolidays}</p>
       ) : (

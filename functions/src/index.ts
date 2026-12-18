@@ -38,8 +38,8 @@ const SITE = { region: REGION, maxInstances: 5 };
 /** Every action of every domain. 512MiB because one instance now holds all of them (the default 256MiB is tight). */
 export const api = router(API_ROUTES, { memory: '512MiB', maxInstances: 10 });
 
-// The seven routers the app called before `api`. Kept for one release, serving exactly what they always served, so
-// browser tabs still open on the older app and a web build that is ahead of or behind the backend keep working
+// The seven routers the app called before `api`. Kept for one release, serving the same actions as `api` (routes.ts),
+// so browser tabs still open on the older app and a web build that is ahead of or behind the backend keep working
 // (apps/web/src/data/api.ts ROUTERS names them; test/unit/routers.test.ts checks it). Remove them in a later release.
 /** Platform and organization administration. */
 export const admin = router(ROUTES.admin);

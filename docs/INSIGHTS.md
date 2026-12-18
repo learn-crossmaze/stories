@@ -29,8 +29,8 @@ emulators both are On, so they can be tried.
 
 Each figure also follows the module of the page it sums up, at the branch it is about: issues and returns need the
 desk (`desk`), the reservation queue `reservations`, open deliveries `deliveries`, staff and attendance
-`attendance`; a branch where a module is off shows "Not counted" (side by side) or leaves the part out (the report,
-the summary). Members, payments and the catalogue are core.
+`attendance`; a branch where a module is off shows "Not counted" (side by side, its targets and the Lending overview)
+or leaves the part out (the report, the summary). Members, payments and the catalogue are core.
 
 ## 2. Branches side by side (Dashboard)
 
@@ -49,15 +49,16 @@ words: one branch's staff have their own branch on the Dashboard already). One r
 
 A column the viewer may not see is left out; a cell for a module that is off at that branch says "Not counted".
 
-**This month against targets** (the gauges): new members and books issued this month so far, each against the
-branch's monthly target with a mark where an even pace would have it today: **Target met**, **On track** (at least
-90% of the pace), or **Behind**; and the share of terms that ended in the last 30 days that were renewed, against the
-branch's target rate. Without a target the figure stands alone ("No target set"). Words carry it all; the bar only
+**This month against targets** (the gauges): new members and books issued this month so far (books issued only
+where the desk is On; elsewhere "Not counted"), each against the branch's monthly target with a mark where an even
+pace would have it today: **Target met**, **On track** (at least 90% of the pace), or **Behind**; and the share of
+terms that ended in the last 30 days that were renewed, against the branch's target rate. Without a target the figure stands alone ("No target set"). Words carry it all; the bar only
 shows how full it is.
 
 **Staff today**: each branch's staff in on time, in late, on leave, and not in yet, as one bar with the counts beside
-it. **This week**: books issued and returned each day, Monday to Sunday, every branch together, and the holidays this
-week and in the three weeks after.
+it. **This week**: books issued and returned each day, Monday to Sunday, at the branches in the table where the desk is
+On, together (one count per day for up to 30 branches at a time, `branchId in [...]`; "Not counted" when the desk is
+off at all of them), and the holidays this week and in the three weeks after.
 
 One call counts at most 60 branches, six at a time.
 
@@ -82,7 +83,9 @@ counts only, never a name. Charts go back 12 months, this month so far on the ri
 - **Lending overview** (`insights-lending`, `members.view`): books out now, the reservation queue and the books held
   for collection; issues and returns each month (and exchanges); the branch's **most borrowed titles** (the loans of
   its copies of each title, from the copies' own loan counts, the 60 busiest copies looked at); and the **most
-  borrowed across Stories** in the last 30 days (the website's shelf, `public/showcase`).
+  borrowed across Stories** in the last 30 days (the website's shelf, `public/showcase`). Where the desk is off at the
+  branch, books out, the months and the most borrowed titles are not counted (`null`, "Not counted" on the page);
+  where reservations are off, the queue and the books held.
 - **Catalogue overview** (`insights-catalogue`, `books.view`): titles in the shared catalogue, the copies at the
   branch now by status, and each month the titles added to the catalogue and the copies the branch took into stock.
 
@@ -135,6 +138,12 @@ off while that is allowed. **Got it** (`summary-read`) records the time once and
 (no branch; details with `staff.view`). Today's summary stays on the Dashboard with links to each page. Those who see
 their branches' staff (`staff.view`) see **who has read it** there (`summary-reads`): everyone with a summary today
 at their branches, the unread first (those with every branch only for those who see every branch).
+
+`summary-today` also says where today's summary stands (`state`): `ready`, `empty` (written with nothing in it),
+`later` (not written yet: before 10 am) or `none` (not a member here, or the module is off at their branches). The
+Dashboard's card says "Nothing is waiting for you today" for an empty one, "ready at 10 am" only before then, and is
+left out when none is coming. A line whose kind the open page does not know (a newer server wrote it) is left out;
+the window, which sits outside the page's error boundary, draws nothing rather than fail.
 
 **Email (not built here):** the module exports the hook the email channel will use — `EMAIL_HOUR` (11 am),
 `unreadSummaries(orgId, day)` (unread, not empty, not yet emailed) and `markSummaryEmailed(orgId, id)` (claims one in

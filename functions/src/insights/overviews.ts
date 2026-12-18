@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { query } from '../core/callable.js';
 import { db } from '../core/firebase.js';
+import { cachedModules, stateAt } from '../core/modules.js';
 import { id } from '../core/schemas.js';
 import { dateKeyIST } from '../core/time.js';
 import {
@@ -50,27 +51,35 @@ export const members = query('insights-members', branchInput, async ({ actor, in
 /**
  * Lending at a branch: books out now, reservations, issues and returns each month, and its most borrowed titles (from
  * the copies' own loan counts, the busiest copies first) beside the most borrowed across Stories in the last 30 days
- * (the website's shelf of them, `public/showcase`, which the maintenance job keeps up to date).
+ * (the website's shelf of them, `public/showcase`, which the maintenance job keeps up to date). Each part follows its
+ * module at the branch (Master control → Modules): the desk's figures are null where the desk is off, the queue and
+ * the books held where reservations are off.
  */
 export const lendingOverview = query('insights-lending', branchInput, async ({ actor, input }) => {
   await actor.require('members.view', input.orgId, input.branchId);
   const now = new Date();
   const months = chartMonths(now);
+  const switches = await cachedModules(input.orgId);
+  const desk = stateAt(switches, 'desk', input.branchId) === 'ON';
+  const reserving = stateAt(switches, 'reservations', input.branchId) === 'ON';
+  const when = <T>(ok: boolean, load: () => Promise<T>) => (ok ? load() : Promise.resolve(null));
   const [out, queue, perMonth, busiest, showcase] = await Promise.all([
-    onLoan(input.orgId, input.branchId),
-    reservations(input.orgId, input.branchId),
-    Promise.all(months.map((m) => lending(input.orgId, input.branchId, soFar(m, now)))),
-    db
-      .collection(`orgs/${input.orgId}/copies`)
-      .where('owningBranchId', '==', input.branchId)
-      .orderBy('lifetimeLoans', 'desc')
-      .limit(TOP_COPIES)
-      .select('bookId', 'bookTitle', 'lifetimeLoans')
-      .get(),
+    when(desk, () => onLoan(input.orgId, input.branchId)),
+    when(reserving, () => reservations(input.orgId, input.branchId)),
+    when(desk, () => Promise.all(months.map((m) => lending(input.orgId, input.branchId, soFar(m, now))))),
+    when(desk, () =>
+      db
+        .collection(`orgs/${input.orgId}/copies`)
+        .where('owningBranchId', '==', input.branchId)
+        .orderBy('lifetimeLoans', 'desc')
+        .limit(TOP_COPIES)
+        .select('bookId', 'bookTitle', 'lifetimeLoans')
+        .get(),
+    ),
     db.doc('public/showcase').get(),
   ]);
   const titles = new Map<string, { bookId: string; title: string; loans: number }>();
-  for (const c of busiest.docs) {
+  for (const c of busiest?.docs ?? []) {
     const bookId = String(c.get('bookId') ?? '');
     const loans = Number(c.get('lifetimeLoans') ?? 0);
     if (!bookId || loans <= 0) continue;
@@ -81,10 +90,10 @@ export const lendingOverview = query('insights-lending', branchInput, async ({ a
   const trending = ((showcase.get('trending') as { id: string; title: string; count?: number }[] | undefined) ?? []).slice(0, TOP);
   return {
     onLoan: out,
-    waiting: queue.waiting,
-    holds: queue.holds,
-    months: months.map((month, i) => ({ month, issued: perMonth[i].issued, returned: perMonth[i].returned, exchanges: perMonth[i].exchanges })),
-    mostBorrowed: [...titles.values()].sort((a, b) => b.loans - a.loans || a.title.localeCompare(b.title)).slice(0, TOP),
+    waiting: queue?.waiting ?? null,
+    holds: queue?.holds ?? null,
+    months: perMonth && months.map((month, i) => ({ month, issued: perMonth[i].issued, returned: perMonth[i].returned, exchanges: perMonth[i].exchanges })),
+    mostBorrowed: busiest && [...titles.values()].sort((a, b) => b.loans - a.loans || a.title.localeCompare(b.title)).slice(0, TOP),
     trending: trending.map((b) => ({ bookId: b.id, title: b.title, loans: b.count ?? 0 })),
   };
 });

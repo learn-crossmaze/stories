@@ -40,6 +40,8 @@ const AT_ONCE = 6;
 const COMING_DAYS = 21;
 /** "Renewals due this week": terms ending within this many days. */
 const WEEK_DAYS = 7;
+/** The most values one `in` filter takes (Firestore's limit). */
+const IN_LIMIT = 30;
 
 export interface BranchRow {
   branchId: string;
@@ -54,8 +56,11 @@ export interface BranchRow {
   openDeliveries: number | null;
   /** Staff today (null without attendance.view, or where attendance is switched off). */
   staff: { expected: number; present: number; late: number; onLeave: number } | null;
-  /** This month so far and the renewal rate over the last RENEWAL_RATE_DAYS days, against the branch's targets. */
-  kpi: { newMembers: number; issues: number; renewalsDue: number; renewed: number } | null;
+  /**
+   * This month so far and the renewal rate over the last RENEWAL_RATE_DAYS days, against the branch's targets (null
+   * without members.view; `issues` null where the desk is switched off).
+   */
+  kpi: { newMembers: number; issues: number | null; renewalsDue: number; renewed: number } | null;
   targets: Targets;
 }
 
@@ -84,8 +89,10 @@ export const sideBySide = query('insights-branches', z.strictObject({ orgId: id 
   const rateSpan = { from: new Date(now.getTime() - RENEWAL_RATE_DAYS * DAY_MS), to: now };
   const monthSoFar = soFar(month, now);
   const when = <T>(ok: boolean, load: () => Promise<T>) => (ok ? load() : Promise.resolve(null));
+  // Lending is counted only where the desk is On (the same branches for today, this month and this week).
+  const lends = (branchId: string) => sees.members && on('desk', branchId);
   await inChunks(branches, AT_ONCE, async (b) => {
-    const desk = sees.members && on('desk', b.id);
+    const desk = lends(b.id);
     const [issuedToday, returnedToday, active, week, queue, deliveries, staff, newMembers, monthIssues, rate] = await Promise.all([
       when(desk, () => issued(o, b.id, daySpan(today))),
       when(desk, () => returned(o, b.id, daySpan(today))),
@@ -95,7 +102,7 @@ export const sideBySide = query('insights-branches', z.strictObject({ orgId: id 
       when(sees.deliveries && on('deliveries', b.id), () => openDeliveries(o, b.id)),
       when(sees.staff && on('attendance', b.id), () => staffOn(o, b.id, today)),
       when(sees.members, () => joined(o, b.id, monthSoFar)),
-      when(sees.members, () => issued(o, b.id, monthSoFar)),
+      when(desk, () => issued(o, b.id, monthSoFar)),
       when(sees.members, () => renewals(o, b.id, rateSpan)),
     ]);
     rows.push({
@@ -108,7 +115,7 @@ export const sideBySide = query('insights-branches', z.strictObject({ orgId: id 
       reservationsWaiting: queue?.waiting ?? null,
       openDeliveries: deliveries,
       staff,
-      kpi: newMembers !== null && monthIssues !== null && rate ? { newMembers, issues: monthIssues, renewalsDue: rate.due, renewed: rate.renewed } : null,
+      kpi: newMembers !== null && rate ? { newMembers, issues: monthIssues, renewalsDue: rate.due, renewed: rate.renewed } : null,
       targets: targets.exists ? targetsOf(targets, b.id) : NO_TARGETS,
     });
   });
@@ -118,24 +125,27 @@ export const sideBySide = query('insights-branches', z.strictObject({ orgId: id 
     month,
     sees,
     branches: rows,
-    week: sees.members ? await thisWeek(o, today) : null,
+    week: sees.members ? await thisWeek(o, today, branches.filter((b) => lends(b.id)).map((b) => b.id)) : null,
     mayEditTargets: perms.has('targets.manage'),
   };
 });
 
 /**
- * This week, Monday to Sunday, across the organization: books issued and returned each day so far, and the holidays
- * in it and in the three weeks after it (from the holiday calendar, whichever branches each is for).
+ * This week, Monday to Sunday: books issued and returned each day so far at `lending`, the branches in the table where
+ * the desk is On (none: nothing counted), and the holidays in it and in the three weeks after it (from the holiday
+ * calendar, whichever branches each is for). One count per day and up to 30 branches, not one per branch.
  */
-async function thisWeek(orgId: string, today: string) {
+async function thisWeek(orgId: string, today: string, lending: string[]) {
   const monday = mondayOf(today);
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
-  const loans = db.collection(`orgs/${orgId}/loans`);
+  const groups = Array.from({ length: Math.ceil(lending.length / IN_LIMIT) }, (_, i) => lending.slice(i * IN_LIMIT, (i + 1) * IN_LIMIT));
+  const loans = (group: string[]) => db.collection(`orgs/${orgId}/loans`).where('branchId', 'in', group);
+  const counted = async (field: 'issuedAt' | 'returnedAt', d: string) => (await Promise.all(groups.map((g) => count(within(loans(g), field, daySpan(d)))))).reduce((n, v) => n + v, 0);
   const [counts, holidays] = await Promise.all([
     Promise.all(
       days.map(async (d) => {
-        if (d > today) return null;
-        const [out, back] = await Promise.all([count(within(loans, 'issuedAt', daySpan(d))), count(within(loans, 'returnedAt', daySpan(d)))]);
+        if (d > today || !groups.length) return null;
+        const [out, back] = await Promise.all([counted('issuedAt', d), counted('returnedAt', d)]);
         return { issued: out, returned: back };
       }),
     ),
@@ -143,6 +153,8 @@ async function thisWeek(orgId: string, today: string) {
   ]);
   const holiday = holidays.docs.map((h) => ({ day: String(h.get('date')), name: String(h.get('name') ?? '') }));
   return {
+    /** Branches whose lending is counted (0: the desk is off at every one, and each day's counts are null). */
+    branches: lending.length,
     days: days.map((d, i) => ({ day: d, issued: counts[i]?.issued ?? null, returned: counts[i]?.returned ?? null, holidays: holiday.filter((h) => h.day === d).map((h) => h.name) })),
     coming: holiday.filter((h) => h.day > days[6]),
   };

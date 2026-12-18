@@ -2,8 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type BranchReport, type BranchRow, type SideBySide, SUMMARY_READ_EVENT, type SummaryToday } from '../data/insights';
+import { type BranchReport, type BranchRow, type LendingOverview, type SideBySide, SUMMARY_READ_EVENT, type SummaryToday } from '../data/insights';
 import { NO_SWITCHES } from '../data/modules';
+import { clear as clearCache } from '../shared/asyncCache';
 import { paths } from '../paths';
 import { t } from '../strings';
 import { rt } from '../strings/insights';
@@ -13,7 +14,17 @@ import { rt } from '../strings/insights';
 const org = { id: 'corp', name: 'Corp' };
 const branch = { id: 'cen', name: 'Central', status: 'ACTIVE' };
 const world = vi.hoisted(() => ({ summary: 'ON' as 'ON' | 'OFF' }));
-const calls = vi.hoisted(() => ({ today: vi.fn(), read: vi.fn(), snooze: vi.fn(), side: vi.fn(), report: vi.fn(), targets: vi.fn(), setTargets: vi.fn() }));
+const calls = vi.hoisted(() => ({
+  today: vi.fn(),
+  read: vi.fn(),
+  snooze: vi.fn(),
+  reads: vi.fn(),
+  side: vi.fn(),
+  report: vi.fn(),
+  targets: vi.fn(),
+  setTargets: vi.fn(),
+  lending: vi.fn(),
+}));
 
 vi.mock('../data/services', () => ({ services: () => ({ db: {}, fns: {} }) }));
 vi.mock('firebase/functions', () => ({ httpsCallable: () => async () => ({ data: {} }) }));
@@ -37,18 +48,21 @@ vi.mock('../data/insights', async (importOriginal) => ({
   summaryToday: calls.today,
   readSummary: calls.read,
   snoozeSummary: calls.snooze,
+  summaryReads: calls.reads,
   branchesSideBySide: calls.side,
+  lendingOverview: calls.lending,
   branchReport: calls.report,
   branchTargets: calls.targets,
   setTargets: calls.setTargets,
 }));
 
 const { change, longMonth, monthGauge, monthGone, niceMax, rateGauge, renewalRate, staffSegments } = await import('../admin/insights/gauge');
-const { Columns, MonthColumns, PartsBar, StageStrip, TargetMeter } = await import('../admin/insights/charts');
+const { Bars, Columns, MonthColumns, PartsBar, StageStrip, TargetMeter } = await import('../admin/insights/charts');
 const { parseTarget, TargetsPage } = await import('../admin/insights/Targets');
 const { BranchReportPage, monthChoices } = await import('../admin/insights/BranchReport');
 const { BranchesSideBySide } = await import('../admin/insights/SideBySide');
-const { ASK_EVERY_MS, DailySummaryPrompt } = await import('../admin/insights/DailySummary');
+const { ASK_EVERY_MS, DailySummaryPrompt, SummaryCard } = await import('../admin/insights/DailySummary');
+const { LendingOverviewPage } = await import('../admin/insights/Overviews');
 
 describe('gauges', () => {
   it('measures a month by the share of it gone by', () => {
@@ -189,6 +203,29 @@ describe('charts', () => {
     expect(screen.getByRole('link', { name: rt.stageOpen('Paid up', 4) }).getAttribute('href')).toBe('/admin/members?renewal=ACTIVE');
     expect(screen.getByRole('link', { name: rt.stageOpen('Lapsed', 1) }).getAttribute('href')).toBe('/admin/members?renewal=EXPIRED');
   });
+
+  it('keeps apart two rows with the same name (two books with one title)', () => {
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <Bars
+        label="Most borrowed"
+        rows={[
+          { key: 'b1', name: 'The River', value: 8 },
+          { key: 'b2', name: 'The River', value: 3 },
+        ]}
+      />,
+    );
+    expect(within(screen.getByRole('list', { name: 'Most borrowed' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['The River8', 'The River3']);
+    expect(warn.mock.calls.flat().join(' ')).not.toMatch(/same key/);
+    warn.mockRestore();
+  });
+
+  it('says why a figure without a gauge is not counted', () => {
+    render(<TargetMeter label="Books issued" value={rt.notCounted} gauge={null} note={rt.kpiDeskOff} />);
+    expect(screen.getByText(rt.notCounted)).toBeTruthy();
+    expect(screen.getByText(rt.kpiDeskOff)).toBeTruthy();
+    expect(document.querySelector('.meter-track')).toBeNull();
+  });
 });
 
 describe('the daily summary window', () => {
@@ -200,7 +237,7 @@ describe('the daily summary window', () => {
     builtAt: '2026-12-18T04:15:00.000Z',
     readAt: null,
   };
-  const answer = (over: Partial<SummaryToday> = {}): SummaryToday => ({ day: '2026-12-18', summary, show: true, snoozesLeft: 2, snoozedUntil: null, ...over });
+  const answer = (over: Partial<SummaryToday> = {}): SummaryToday => ({ day: '2026-12-18', state: 'ready', summary, show: true, snoozesLeft: 2, snoozedUntil: null, ...over });
   // Opening another page of the console.
   function Go() {
     const navigate = useNavigate();
@@ -266,6 +303,14 @@ describe('the daily summary window', () => {
     expect(within(again).getByText(rt.noMoreSnoozes)).toBeTruthy();
   });
 
+  it('leaves out a line this page has no words for (a newer server wrote it), and still opens', async () => {
+    const newer = { ...summary, waiting: [{ key: 'emails' as never, count: 4 }, ...summary.waiting], happened: [{ key: 'visits' as never, count: 1 }, ...summary.happened] };
+    calls.today.mockResolvedValue(answer({ summary: newer }));
+    render(shell());
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByRole('listitem').map((li) => li.textContent)).toEqual([rt.waiting.holds(2), rt.happened.issued(9)]);
+  });
+
   it('shows the server refusing a put-off in plain words, and stays open', async () => {
     calls.snooze.mockRejectedValue(new Error('You have put it off 2 times today. Please read it now.'));
     render(shell());
@@ -308,6 +353,85 @@ describe('the daily summary window', () => {
     render(shell());
     await act(async () => {});
     expect(calls.today).not.toHaveBeenCalled();
+  });
+});
+
+describe("the Dashboard's summary card", () => {
+  const card = () =>
+    render(
+      <MemoryRouter>
+        <SummaryCard />
+      </MemoryRouter>,
+    );
+  const today = (over: Partial<SummaryToday>): SummaryToday => ({ day: '2026-12-18', state: 'later', summary: null, show: false, snoozesLeft: 2, snoozedUntil: null, ...over });
+  beforeEach(() => {
+    world.summary = 'ON';
+    clearCache();
+  });
+  afterEach(() => vi.clearAllMocks());
+
+  it('says when it will be ready, before 10 am', async () => {
+    calls.today.mockResolvedValue(today({ state: 'later' }));
+    card();
+    expect(await screen.findByText(rt.todayCardNotYet)).toBeTruthy();
+  });
+
+  it('says there is nothing for someone whose summary is empty, not that it is still to come', async () => {
+    calls.today.mockResolvedValue(today({ state: 'empty' }));
+    card();
+    expect(await screen.findByText(rt.todayCardEmpty)).toBeTruthy();
+    expect(screen.queryByText(rt.todayCardNotYet)).toBeNull();
+  });
+
+  it('is left out for someone with no summary coming', async () => {
+    calls.today.mockResolvedValue(today({ state: 'none' }));
+    card();
+    await waitFor(() => expect(calls.today).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole('heading', { name: rt.todayCard })).toBeNull();
+    expect(screen.queryByText(rt.todayCardNotYet)).toBeNull();
+  });
+});
+
+describe('the lending overview', () => {
+  const overview = (over: Partial<LendingOverview> = {}): LendingOverview => ({
+    onLoan: 12,
+    waiting: 3,
+    holds: 1,
+    months: [{ month: '2026-12', issued: 40, returned: 35, exchanges: 2 }],
+    mostBorrowed: [
+      { bookId: 'b1', title: 'The River', loans: 8 },
+      { bookId: 'b2', title: 'The River', loans: 3 },
+    ],
+    trending: [],
+    ...over,
+  });
+  const page = () =>
+    render(
+      <MemoryRouter>
+        <LendingOverviewPage />
+      </MemoryRouter>,
+    );
+  beforeEach(() => clearCache());
+  afterEach(() => vi.clearAllMocks());
+
+  it('lists two books with the same title as two rows', async () => {
+    calls.lending.mockResolvedValue(overview());
+    page();
+    const list = await screen.findByRole('list', { name: rt.mostBorrowedTitle });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: new RegExp(rt.onLoan) })).toBeTruthy();
+  });
+
+  it('says what is not counted where the desk or reservations are switched off at the branch', async () => {
+    calls.lending.mockResolvedValue(overview({ onLoan: null, waiting: null, holds: null, months: null, mostBorrowed: null }));
+    page();
+    expect(await screen.findAllByText(rt.notCounted)).toHaveLength(3);
+    // Desk: books out, the months and the most borrowed; reservations: the queue and the books held.
+    expect(screen.getAllByText(rt.deskOffHere)).toHaveLength(3);
+    expect(screen.getAllByText(rt.reservationsOffHere)).toHaveLength(2);
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByRole('link', { name: new RegExp(rt.onLoan) })).toBeNull();
   });
 });
 
@@ -384,6 +508,27 @@ describe('branches side by side', () => {
     const table = await screen.findByRole('table');
     expect(within(within(table).getAllByRole('row')[0]).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([rt.colBranch, rt.colStaff]);
     expect(screen.queryByRole('link', { name: rt.setTargets })).toBeNull();
+  });
+
+  it('says where books issued and this week are not counted because the desk is off', async () => {
+    const week = {
+      branches: 0,
+      days: ['2026-12-14', '2026-12-15'].map((day) => ({ day, issued: null, returned: null, holidays: [] })),
+      coming: [],
+    };
+    calls.side.mockResolvedValue(data({ branches: [row({ kpi: { newMembers: 9, issues: null, renewalsDue: 10, renewed: 8 } })], week }));
+    render(
+      <MemoryRouter>
+        <BranchesSideBySide orgId="corp" />
+      </MemoryRouter>,
+    );
+    const targets = await screen.findByRole('region', { name: rt.targetsTitle });
+    expect(within(targets).getByText(rt.notCounted)).toBeTruthy();
+    expect(within(targets).getByText(rt.kpiDeskOff)).toBeTruthy();
+    expect(within(targets).getByText(rt.kpiOf(9, 20))).toBeTruthy();
+    const thisWeek = screen.getByRole('region', { name: rt.weekTitle });
+    expect(within(thisWeek).getByText(rt.weekNotCounted)).toBeTruthy();
+    expect(within(thisWeek).queryByRole('img')).toBeNull();
   });
 
   it('says when it could not be loaded, with Try again', async () => {

@@ -41,8 +41,8 @@ export const RELEASES: Release[] = [
     title: 'A daily summary at 10 am',
     for: ['ALL_STAFF'],
     lines: [
-      'From 10 am, the console shows a short summary when you open it: what is waiting for you (approvals, books held for members, renewals due, deliveries to send out or receive) and what happened at your branches yesterday, each a link to the page.',
-      'Press “Got it” when you have read it. “Remind me in 30 minutes” puts it off, twice at most. Today’s summary also stays on your Dashboard.',
+      'From 10 am, the console shows a short summary when you open it: what is waiting for you (approvals, books held for members, renewals due, deliveries to send out or receive) and what happened at your branches yesterday.',
+      'Press “Got it” when you have read it. “Remind me in 30 minutes” puts it off, twice at most. Today’s summary also stays on your Dashboard, where each line links to its page.',
       'Managers who see staff can see on the Dashboard who has read today’s summary.',
       'This is the new Daily summary module, which is Off until a Super Admin switches it on in Master control → Modules, for the organization or one branch.',
     ],

@@ -328,6 +328,13 @@ const view = (snap: FirebaseFirestore.DocumentSnapshot) => ({
 });
 
 /**
+ * Where the caller's summary for today stands: `ready` (it has something in it), `empty` (written with nothing waiting
+ * and nothing to report: never shown), `later` (not written yet: before 10 am) or `none` (none today: no membership
+ * here, or the daily summary is not On at their branches).
+ */
+export type SummaryState = 'ready' | 'empty' | 'later' | 'none';
+
+/**
  * The caller's summary for today, and whether to show it now: from 10 am, until they press "Got it", except while
  * they have put it off. Someone the morning job missed (given a role since, or the job had not run) gets theirs
  * built now.
@@ -352,8 +359,10 @@ export const today = query('summary-today', z.strictObject({ orgId: id }), async
   const snoozes = Number(snap.get('snoozes') ?? 0);
   const until = snap.get('snoozedUntil') instanceof Timestamp ? (snap.get('snoozedUntil') as Timestamp).toDate() : null;
   const summary = on && snap.exists && !snap.get('empty') ? view(snap) : null;
+  const state: SummaryState = !on ? 'none' : summary ? 'ready' : snap.exists ? 'empty' : now < summaryTime(day) ? 'later' : 'none';
   return {
     day,
+    state,
     summary,
     show: !!summary && !summary.readAt && now >= summaryTime(day) && !(until && until > now),
     snoozesLeft: Math.max(0, MOST_SNOOZES - snoozes),
@@ -409,7 +418,7 @@ export const snooze = command('summary-snooze', dayInput, async ({ actor, input 
  */
 export const reads = query('summary-reads', z.strictObject({ orgId: id }), async ({ actor, input }) => {
   const { perms, branchIds } = await actor.permissions(input.orgId);
-  if (!perms.has('staff.view')) throw errors.forbidden();
+  if (!perms.has('staff.view')) throw errors.forbidden('Only those who see their branch staff can see who has read the daily summary.');
   const day = dateKeyIST(new Date());
   const snaps = await summariesCol(input.orgId).where('day', '==', day).limit(1000).get();
   const all = branchIds.includes(ALL_BRANCHES);

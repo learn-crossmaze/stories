@@ -3,7 +3,7 @@
 // window), can be put off twice for half an hour, and then stays until "Got it", which is recorded. Today's summary
 // stays on the Dashboard, where those who see their branches' staff also see who has read it.
 // Server: functions/src/insights/summary.ts.
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Component, type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -22,6 +22,7 @@ import {
 } from '../../data/insights';
 import { paths } from '../../paths';
 import { firstName } from '../../shared/format';
+import { reportError } from '../../shared/reportError';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { rt } from '../../strings/insights';
@@ -56,17 +57,29 @@ export function useSummaryOn(): boolean {
   return !!org && myBranches.some((b) => moduleStateAt(modules, 'dailySummary', b.id) === 'ON');
 }
 
+/**
+ * The lines this build knows how to word. Summaries are stored and kept 60 days, and this page may be older than the
+ * server that wrote them: a line it has no words or page for is left out, never a reason to fail.
+ */
+export function knownLines(summary: Summary): Pick<Summary, 'waiting' | 'happened'> {
+  return {
+    waiting: summary.waiting.filter((w) => Object.hasOwn(rt.waiting, w.key) && Object.hasOwn(WAITING_PAGE, w.key)),
+    happened: summary.happened.filter((h) => Object.hasOwn(rt.happened, h.key)),
+  };
+}
+
 /** What waits and what happened: in the window (without links, so nothing opens under it) and on the Dashboard. */
 export function SummaryBody({ summary, links }: { summary: Summary; links: boolean }) {
   // The window and the Dashboard's card can both be on screen.
   const id = useId();
+  const { waiting, happened } = knownLines(summary);
   return (
     <div className="daily-summary">
       <section aria-labelledby={`${id}-waiting`}>
         <h3 id={`${id}-waiting`}>{rt.waitingTitle}</h3>
-        {summary.waiting.length ? (
+        {waiting.length ? (
           <ul className="summary-lines">
-            {summary.waiting.map((w) => {
+            {waiting.map((w) => {
               const text = rt.waiting[w.key](w.count, RENEWAL_DUE_DAYS);
               return <li key={w.key}>{links ? <Link to={WAITING_PAGE[w.key]}>{text}</Link> : text}</li>;
             })}
@@ -77,9 +90,9 @@ export function SummaryBody({ summary, links }: { summary: Summary; links: boole
       </section>
       <section aria-labelledby={`${id}-happened`}>
         <h3 id={`${id}-happened`}>{rt.happenedTitle}</h3>
-        {summary.happened.length ? (
+        {happened.length ? (
           <ul className="summary-lines">
-            {summary.happened.map((h) => (
+            {happened.map((h) => (
               <li key={h.key}>{rt.happened[h.key](h.count, h.amountMinor)}</li>
             ))}
           </ul>
@@ -92,10 +105,38 @@ export function SummaryBody({ summary, links }: { summary: Summary; links: boole
 }
 
 /**
+ * Around the window, which sits outside the page's own error boundary: it is a help, so if it fails to draw it is
+ * reported and draws nothing, and the console stays usable.
+ */
+class Quietly extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    reportError(error, 'page', { where: 'daily-summary' });
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+/**
  * The window, mounted once in the console's shell. Asked for when a page opens (at most every 5 minutes, or once a
  * put-off has ended); shown when the server says so and no other window is open.
  */
 export function DailySummaryPrompt() {
+  return (
+    <Quietly>
+      <Prompt />
+    </Quietly>
+  );
+}
+
+function Prompt() {
   const { user } = useAuth();
   const { org } = useWorkspace();
   const on = useSummaryOn();
@@ -197,11 +238,14 @@ export function SummaryCard() {
     window.addEventListener(SUMMARY_READ_EVENT, reload);
     return () => window.removeEventListener(SUMMARY_READ_EVENT, reload);
   }, [reload]);
-  if (!on || (!mine.data && !reads.data)) return null;
   const s = mine.data?.summary;
+  const state = mine.data?.state;
+  // None today (not a member here, or off at their branches): the card would only promise one that never comes.
+  const card = !!mine.data && state !== 'none';
+  if (!on || (!card && !reads.data)) return null;
   return (
     <>
-      {mine.data && (
+      {card && (
         <section className="card dash-card" aria-labelledby="dash-summary">
           <div className="dash-card-head">
             <h2 id="dash-summary">{rt.todayCard}</h2>
@@ -212,7 +256,7 @@ export function SummaryCard() {
               {s.readAt && <p className="muted small">{rt.todayCardRead(timeOf(s.readAt))}</p>}
             </>
           ) : (
-            <p className="muted">{rt.todayCardNotYet}</p>
+            <p className="muted">{state === 'empty' ? rt.todayCardEmpty : rt.todayCardNotYet}</p>
           )}
         </section>
       )}

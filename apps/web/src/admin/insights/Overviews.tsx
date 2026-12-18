@@ -16,6 +16,11 @@ import { Bars, MonthColumns, StageStrip } from './charts';
 
 const membersWith = (renewal: string) => `${paths.adminMembers}?renewal=${renewal}`;
 
+/** A figure, or "Not counted" and why, where its module is switched off at the branch (the server sends null). */
+function Counted({ value, label, to, off }: { value: number | null; label: string; to: string; off: string }) {
+  return value === null ? <Stat value={rt.notCounted} label={label} note={off} tone="muted" /> : <Stat value={value} label={label} to={to} />;
+}
+
 /** A page of one branch's figures: its heading, then the figures once they are in. */
 function OverviewPage<T>({
   title,
@@ -90,32 +95,44 @@ export function LendingOverviewPage() {
       {(d) => (
         <>
           <div className="stats">
-            <Stat value={d.onLoan} label={rt.onLoan} to={paths.adminDesk} />
-            <Stat value={d.waiting} label={rt.reservationsWaiting} to={paths.adminReservations} />
-            <Stat value={d.holds} label={rt.holdsReady} to={paths.adminReservations} />
+            <Counted value={d.onLoan} label={rt.onLoan} to={paths.adminDesk} off={rt.deskOffHere} />
+            <Counted value={d.waiting} label={rt.reservationsWaiting} to={paths.adminReservations} off={rt.reservationsOffHere} />
+            <Counted value={d.holds} label={rt.holdsReady} to={paths.adminReservations} off={rt.reservationsOffHere} />
           </div>
           <section className="card section" aria-labelledby="ov-lending">
             <h2 id="ov-lending">{rt.lendingTitle}</h2>
-            <MonthColumns
-              title={rt.lendingTitle}
-              months={d.months.map((m) => m.month)}
-              series={[
-                { name: rt.issuedSeries, values: d.months.map((m) => m.issued) },
-                { name: rt.returnedSeries, values: d.months.map((m) => m.returned) },
-              ]}
-            />
-            <p className="muted small">
-              {rt.exchanges}: {d.months.reduce((n, m) => n + m.exchanges, 0)}
-            </p>
+            {d.months ? (
+              <>
+                <MonthColumns
+                  title={rt.lendingTitle}
+                  months={d.months.map((m) => m.month)}
+                  series={[
+                    { name: rt.issuedSeries, values: d.months.map((m) => m.issued) },
+                    { name: rt.returnedSeries, values: d.months.map((m) => m.returned) },
+                  ]}
+                />
+                <p className="muted small">
+                  {rt.exchanges}: {d.months.reduce((n, m) => n + m.exchanges, 0)}
+                </p>
+              </>
+            ) : (
+              <p className="muted">{rt.deskOffHere}</p>
+            )}
           </section>
           <div className="overview-grid">
             <section className="card" aria-labelledby="ov-top">
               <h2 id="ov-top">{rt.mostBorrowedTitle}</h2>
-              <p className="muted small">{rt.mostBorrowedNote}</p>
-              {d.mostBorrowed.length ? (
-                <Bars label={rt.mostBorrowedTitle} rows={d.mostBorrowed.map((b) => ({ name: b.title || b.bookId, value: b.loans, text: rt.loans(b.loans) }))} />
+              {!d.mostBorrowed ? (
+                <p className="muted">{rt.deskOffHere}</p>
               ) : (
-                <p className="muted">{rt.noLoansYet}</p>
+                <>
+                  <p className="muted small">{rt.mostBorrowedNote}</p>
+                  {d.mostBorrowed.length ? (
+                    <Bars label={rt.mostBorrowedTitle} rows={d.mostBorrowed.map((b) => ({ key: b.bookId, name: b.title || b.bookId, value: b.loans, text: rt.loans(b.loans) }))} />
+                  ) : (
+                    <p className="muted">{rt.noLoansYet}</p>
+                  )}
+                </>
               )}
             </section>
             <section className="card" aria-labelledby="ov-trending">
