@@ -1,7 +1,7 @@
 // Master control → Modules (docs/MODULE_SWITCHES.md): a Super Admin switches parts of Stories On, Coming soon or Off for an
 // organization, or for one of its branches. Stored in orgs/{o}/config/modules, which everyone in the organization
-// reads through the rules (the staff menu, Owners' read-only view of this page); the switches themselves are
-// core/modules.ts's.
+// reads through the rules (the staff menu, Owners' read-only view of this page); head office's own modules (the
+// website) are also copied to config/modules for every console. The switches themselves are core/modules.ts's.
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
@@ -9,7 +9,18 @@ import { recordAudit } from '../core/audit.js';
 import { command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import { configOf, forgetModules, MODULE_KEYS, MODULE_STATES, type ModuleKey, type ModuleState, type ModuleStates, modulesRef } from '../core/modules.js';
+import {
+  configOf,
+  forgetModules,
+  headOfficeSwitchesRef,
+  MODULE_KEYS,
+  MODULE_STATES,
+  moduleDef,
+  type ModuleKey,
+  type ModuleState,
+  type ModuleStates,
+  modulesRef,
+} from '../core/modules.js';
 import { id } from '../core/schemas.js';
 
 const state = z.enum(MODULE_STATES);
@@ -36,6 +47,11 @@ export const set = command(
     ]);
     if (!org.exists) throw errors.notFound('Organization');
     if (branch && !branch.exists) throw errors.notFound('Branch');
+    // The website is head office's: one switch, head office's own (core/modules.ts `headOffice`). Clearing a state
+    // stored elsewhere is allowed, setting one is not.
+    const headOffice = org.get('type') === 'CORPORATE' && !input.branchId;
+    const misplaced = (Object.entries(input.states) as [ModuleKey, ModuleState | null][]).find(([k, to]) => to !== null && moduleDef(k).headOffice && !headOffice);
+    if (misplaced) throw errors.invalid(`${moduleDef(misplaced[0]).label} is head office's: switch it for head office as a whole.`, `states.${misplaced[0]}`);
     const cfg = configOf(snap.data());
     const before: ModuleStates = { ...(input.branchId ? cfg.branches[input.branchId] : cfg.states) };
     const after: ModuleStates = { ...before };
@@ -50,6 +66,9 @@ export const set = command(
     const patch = Object.fromEntries(changed.map((k) => [k, after[k] ?? FieldValue.delete()]));
     const meta = { updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid };
     tx.set(ref, input.branchId ? { branches: { [input.branchId]: patch }, ...meta } : { states: patch, ...meta }, { merge: true });
+    // Head office's own modules are copied where every console can read them (a franchise's staff can't read this).
+    const shared = headOffice ? changed.filter((k) => moduleDef(k).headOffice) : [];
+    if (shared.length) tx.set(headOfficeSwitchesRef(), { ...Object.fromEntries(shared.map((k) => [k, patch[k]])), updatedAt: meta.updatedAt }, { merge: true });
     const pick = (s: ModuleStates) => Object.fromEntries(changed.map((k) => [k, s[k] ?? null]));
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'config.modules',

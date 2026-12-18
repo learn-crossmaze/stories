@@ -30,7 +30,10 @@ export const RELEASES: Release[] = [
     lines: [
       'A new page, Master control → Modules, lists the parts of Stories (desk and lending, reservations, transfers, home delivery, online payments, WhatsApp messages, the website, employees, attendance, leave, payroll, HR documents and letters) and whether each is On, Coming soon or Off, for the whole organization or for one branch. Super Admins change them; Branch Owners can see them.',
       'A part that is Off disappears from the menu, the Dashboard and the find box, and its pages say it is switched off. A part that is Coming soon shows greyed out in the menu with a “Coming soon” badge. Nothing recorded in a part is lost while it is off.',
-      'While a part is off, Stories doesn’t do its work in the background either: reserved books aren’t released, documents don’t expire, leave isn’t credited and WhatsApp messages aren’t sent. Payments already made are still checked every night.',
+      'While a part is off, Stories doesn’t do its work in the background either: documents don’t expire, leave isn’t credited and WhatsApp messages aren’t sent. Payments already made are still checked every night.',
+      'With Reservations off at a branch, books that come back, are added or arrive there go on the shelf instead of to the members waiting (they keep their place in the queue for when it is on again). A book already held for a member can still be issued to them, and goes back on the shelf when the hold runs out.',
+      'Staff use a part for themselves only where it is on at their own branch: checking in, asking for an attendance correction and applying for leave follow the switch of the branch they work at.',
+      'The website belongs to head office: it is switched on or off on head office’s Modules page, for the Website and Enquiries pages of every organization, branch pages included.',
       'Members see only what is on at their branch: reserving books, home delivery and paying online are hidden when they are off.',
       'Everything is On for now, so nothing changes until a Super Admin switches something off.',
     ],

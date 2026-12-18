@@ -127,10 +127,12 @@ which then sees ISSUED and fails with "not available". Tested.
 - **Allocation** happens atomically whenever a copy becomes available at the branch (acquired or received,
   passed inspection, repaired, transfer received, hold released): the oldest WAITING reservation for the title gets
   it. Every path uses the one helper `allocate()` (`circulation/allocation.ts`), so the copy, reservation and member
-  counters always change together and the member is always told the book is ready (`reservation_ready`).
+  counters always change together and the member is always told the book is ready (`reservation_ready`). While
+  Reservations is switched off at the branch (docs/MODULE_SWITCHES.md §4) nobody waiting gets it (`nextWaiting` finds
+  none): the copy goes on the shelf, and the queue goes on once it is switched on again.
 - **Hold expiry** (`reservations-expireHolds`, every 15 min, idempotent): expired holds pass to the next member
-  waiting, else back to the shelf. Holds at a branch where Reservations is switched off (docs/MODULE_SWITCHES.md) wait, and
-  lapse on the first run after it is on again.
+  waiting, else back to the shelf. Holds at a branch where Reservations is switched off (docs/MODULE_SWITCHES.md) lapse
+  too, at the time the member was given; their copy goes back on the shelf.
 - Two members racing for the last copy: one ALLOCATED, one WAITING (tested).
 - **The Reservations page** reads both lists (ready for pickup, waiting) once and shows their counts on the tabs
   (no count on a full page of 100). The first time *Waiting* is opened it asks `copies-availabilityMany` (60 titles

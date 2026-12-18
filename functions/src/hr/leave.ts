@@ -8,7 +8,7 @@ import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { LINKS, notify } from '../core/notify.js';
 import { db, REGION } from '../core/firebase.js';
-import { jobGate } from '../core/modules.js';
+import { jobGate, requireModuleAt } from '../core/modules.js';
 import { branchValues } from '../core/overrides.js';
 import { readAll } from '../core/reads.js';
 import { id, name, reason } from '../core/schemas.js';
@@ -394,6 +394,9 @@ export const apply = command(
     if (input.approve && self) throw errors.forbidden("You can't approve your own leave.");
     const branchId = (employee.get('branchId') as string | null) ?? null;
     if (!self) await requireFor(actor, 'leave.approve', input.orgId, branchId, tx);
+    // One's own leave names no branch, so the router could only see Leave On somewhere: it is checked here, at the
+    // employee's own branch (Master control → Modules), so no request is left where nobody may decide it.
+    await requireModuleAt(input.orgId, 'leave', branchId);
     ensureWorking(employee);
     const [type, config] = await Promise.all([loadType(tx, input.orgId, input.typeId), tx.get(leaveConfigRef(input.orgId))]);
     if (type.status !== 'ACTIVE') throw errors.conflict('ARCHIVED', `${type.name} is no longer offered.`);

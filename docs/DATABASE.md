@@ -169,6 +169,7 @@ gets the branding without the path). Each part is null until set.
 | `rateLimits/{key}@{YYYY-MM-DDTHH}` | count (tries in that clock hour, UTC), TTL `expireAt` (an hour after the hour ends) | hourly limits (`core/limits.ts`; docs/API.md, Limits); keys such as `me-join:uid:{uid}`, `me-join:org:{orgId}`, `site-tap:all`; clients denied |
 | `config/{key}` | versioned business settings; `circulation`, `deposits` and `leave` also hold branches' own values in `branches.{branchId}` (docs/DECISIONS.md D31; docs/CONFIGURATION.md §Branch settings) | audited |
 | `config/modules` | module switches: `states` (the organization's), `branches.{branchId}` (a branch's own), `updatedAt`, `updatedBy` (docs/MODULE_SWITCHES.md §2) | written only by `modules-set` (Super Admin), audited as `config.modules`; read by the organization's staff |
+| top-level `config/modules` | head office's state of its own modules (the Website): `{ website, updatedAt }`, a module left out at its standard state (docs/MODULE_SWITCHES.md §2) | copied by `modules-set` when head office's state changes; read by every signed-in console (`config/{k}`) |
 
 ## 4. Index plan (initial — only for known queries)
 

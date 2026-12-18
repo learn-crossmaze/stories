@@ -9,7 +9,10 @@ import {
   MODULES,
   moduleOfRoute,
   moduleOffError,
+  namesRecord,
   onSomewhere,
+  placesNamed,
+  refusalAt,
   sameEverywhere,
   standardOf,
   standardState,
@@ -39,6 +42,10 @@ describe('the module list', () => {
     expect(standardOf(later, true)).toBe('OFF');
     expect(standardOf(later, false)).toBe('ON');
     expect(stateAt(configOf({ states: {} }), 'desk', null, true)).toBe('ON');
+  });
+
+  it('only the website is head office’s alone (one switch, theirs)', () => {
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { headOffice?: true }).headOffice)).toEqual(['website']);
   });
 
   it('the member features are reservations, home delivery and online payments', () => {
@@ -92,6 +99,30 @@ describe('a module’s state', () => {
     expect(moduleOffError('deliveries', 'OFF', true)).toMatchObject({ reason: 'MODULE_OFF', code: 'failed-precondition', message: 'Home delivery is switched off at this branch.' });
     expect(moduleOffError('payroll', 'OFF', false).message).toBe('Payroll is switched off for this organization.');
     expect(moduleOffError('payroll', 'COMING_SOON', false).message).toBe("Payroll is coming soon. It can't be used yet.");
+    expect(moduleOffError('website', 'OFF', false).message).toBe('Website is switched off by head office.');
+  });
+});
+
+describe('where a call is', () => {
+  it('the branches its input names, and head office for a branch field sent as null on purpose', () => {
+    expect(placesNamed({ orgId: 'o1', branchId: 'cen' })).toEqual(['cen']);
+    expect(placesNamed({ fromBranchId: 'nth', toBranchId: 'cen' })).toEqual(['nth', 'cen']);
+    expect(placesNamed({ orgId: 'o1', month: '2026-11', branchId: null })).toEqual([null]);
+    // Left out is not head office: the call names no place (a list across branches, a person's own records).
+    expect(placesNamed({ orgId: 'o1' })).toEqual([]);
+    // An id that isn't valid is skipped: the action refuses the input itself.
+    expect(placesNamed({ branchId: 'a/b', homeBranchId: '' })).toEqual([]);
+    expect([namesRecord({ employeeId: 'e1' }), namesRecord({ orgId: 'o1', branchId: null })]).toEqual([true, false]);
+  });
+
+  it('head office has the organization’s state, a branch its own (so a module tried at one branch is not head office’s)', () => {
+    const trial = configOf({ states: { payroll: 'OFF' }, branches: { cen: { payroll: 'ON' } } });
+    expect(refusalAt(trial, 'payroll', ['cen'])).toBeNull();
+    expect(refusalAt(trial, 'payroll', [null])?.message).toBe('Payroll is switched off for this organization.');
+    expect(refusalAt(trial, 'payroll', ['cen', 'nth'])?.message).toBe('Payroll is switched off for this organization.');
+    const one = configOf({ branches: { cen: { leave: 'OFF' } } });
+    expect(refusalAt(one, 'leave', ['cen'])?.message).toBe('Leave is switched off at this branch.');
+    expect(refusalAt(one, 'leave', [null, 'nth'])).toBeNull();
   });
 });
 

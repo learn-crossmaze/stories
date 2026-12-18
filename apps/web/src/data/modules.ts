@@ -48,6 +48,29 @@ export function moduleStateAt(cfg: ModuleConfig, key: ModuleKey, branchId?: stri
   return (branchId ? cfg.branches[branchId]?.[key] : undefined) ?? cfg.states[key] ?? standardState(key, production);
 }
 
+/**
+ * Head office's own modules (the website, which is the corporate organization's): one switch, head office's, for
+ * every organization's console. It has no branch overrides.
+ */
+export const headOfficeOnly = (key: ModuleKey) => !!(MODULES[key] as ModuleDef).headOffice;
+
+/**
+ * A module's state where someone works: head office's for its own modules (`shared`, from config/modules), else as
+ * `moduleStateAt` (the server combines them the same way, functions/src/core/modules.ts `moduleRefusal`).
+ */
+export function workingState(cfg: ModuleConfig, shared: ModuleStates, key: ModuleKey, branchId?: string | null, production = !env.useEmulators): ModuleState {
+  return headOfficeOnly(key) ? (shared[key] ?? standardState(key, production)) : moduleStateAt(cfg, key, branchId, production);
+}
+
+/**
+ * Head office's states of its own modules, which modules-set copies to config/modules so that every console can read
+ * them (a franchise's staff can't read head office's switches; firestore.rules: config/{k}, anyone signed in).
+ */
+export async function readHeadOfficeSwitches(): Promise<ModuleStates> {
+  const snap = await getDoc(doc(services().db, 'config/modules'));
+  return statesOf(snap.data());
+}
+
 /** An organization's switches. Its staff and Super Admins read them (firestore.rules: orgs/{o}/config). */
 export async function readModules(orgId: string): Promise<ModuleConfig> {
   const snap = await getDoc(doc(services().db, `orgs/${orgId}/config/modules`));

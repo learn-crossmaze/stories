@@ -209,9 +209,10 @@ stories/
   attendance, leave, payslips, deliveries, completing the profile). Members (no staff role) never see the console:
   they are sent to the member area on the website. Staff who are also members open it from the account menu.
 
-  **Module switches** (docs/MODULE_SWITCHES.md): a page whose module is Off at the branch the person works at is left out of
-  the menu, Quick find, the Dashboard and the counts; one Coming soon shows greyed out with a badge. The router refuses
-  calls to such a module (`MODULE_OFF`) whatever the console shows.
+  **Module switches** (docs/MODULE_SWITCHES.md): a page whose module is Off at the branch the person works at (the
+  Website: head office's switch) is left out of the menu, Quick find, the Dashboard and the counts, which wait for the
+  switches before reading; one Coming soon shows greyed out with a badge. The router refuses calls to such a module
+  (`MODULE_OFF`) whatever the console shows.
 
   **Landing:** after sign-in, people whose roles go beyond their own job land on the Dashboard (`/admin`); everyone
   else on My profile (`/me`) (`staffHome` in `auth/claims.ts`).

@@ -22,7 +22,10 @@ actions are rejected (`not-found`, "Unknown action.").
   to core, declared where its domain lists it (`inModule` in `core/modules.ts`). Before the handler runs, the router
   refuses a call to a module that isn't On for the organization or branch the call is about:
   `failed-precondition`/`MODULE_OFF`, with a message naming the module ("Home delivery is switched off at this
-  branch."). The switches are read once per 30 seconds per instance; if they can't be read the call is `BUSY`.
+  branch."). `branchId: null` is about head office (the organization's own state); a call about the caller's own
+  records checks again at their own branch; the Website follows head office's switch. Someone outside the
+  organization is refused `FORBIDDEN` instead, never told its switches. The switches are read once per 30 seconds per
+  instance; if they can't be read the call is `BUSY`.
 
 ## Two kinds of callable
 
@@ -213,7 +216,7 @@ line per failed document (`path`). Useful Cloud Logging filters: `jsonPayload.fn
 | `branches-setNumbering` | `branches.manage` (at branch) | `orgId, branchId, copy, member, location, employee` (patterns, `''` = default; see NUMBERING.md) |
 | `staff-setRoles` | `staff.manageRoles` (checked before the email is looked up, so no one else learns whether it has an account) + grant rules (RBAC.md §4.1) | `orgId, email, roles[], branchIds[], employeeId?` (blank = keep or auto-number; the web no longer sends it: IDs are set on the employee record) |
 | `staff-revoke` | same | `orgId, uid, reason` |
-| `modules-set` | Super Admin | `orgId, branchId (null: the organization), states: { <module>: 'ON' \| 'COMING_SOON' \| 'OFF' \| null }` (null clears; only changes are written, audited as `config.modules`; docs/MODULE_SWITCHES.md §3) |
+| `modules-set` | Super Admin | `orgId, branchId (null: the organization), states: { <module>: 'ON' \| 'COMING_SOON' \| 'OFF' \| null }` (null clears; only changes are written, audited as `config.modules`; the Website only for head office as a whole, copied to `config/modules`; docs/MODULE_SWITCHES.md §3) |
 
 ## Phase 1 callables
 

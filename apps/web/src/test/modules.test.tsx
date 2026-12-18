@@ -16,13 +16,14 @@ const world = vi.hoisted(() => ({
   stored: { states: {}, branches: {} } as unknown,
   sent: [] as unknown[][],
   reloadModules: vi.fn(),
+  orgType: 'CORPORATE' as 'CORPORATE' | 'FRANCHISE',
 }));
 
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: { uid: 'me' } }) }));
 vi.mock('../admin/Workspace', () => ({
   useWorkspace: () => ({
-    org: { id: 'corp', name: 'Stories Corporate' },
+    org: { id: 'corp', name: 'Stories Corporate', type: world.orgType },
     branches: [
       { id: 'cen', name: 'Central', code: 'CEN', status: 'ACTIVE' },
       { id: 'nth', name: 'North', code: 'NTH', status: 'ACTIVE' },
@@ -45,7 +46,7 @@ const { ALL_ON, isGroup, pageOn, visibleMenu, visibleNav } = await import('../ad
 const { onlyOn } = await import('../admin/attention');
 const { ModuleGate } = await import('../admin/guards');
 const { ModulesPage } = await import('../admin/control/Modules');
-const { configOf, moduleStateAt } = await import('../data/modules');
+const { configOf, moduleStateAt, workingState } = await import('../data/modules');
 
 const claims = (o: StoriesClaims['o'], sa = false): StoriesClaims => ({ v: 1, sa, o });
 const lib = claims({ corp: { r: ['LIB'], b: ['cen'] } });
@@ -63,6 +64,7 @@ beforeEach(() => {
   world.stored = { states: {}, branches: {} };
   world.sent.length = 0;
   world.reloadModules.mockReset();
+  world.orgType = 'CORPORATE';
 });
 
 describe('the menu follows the switches where the person works', () => {
@@ -116,6 +118,15 @@ describe('the switches, as the server combines them', () => {
     expect(moduleStateAt(cfg, 'payroll', 'cen')).toBe('OFF');
     expect(moduleStateAt(cfg, 'payroll', 'nth')).toBe('COMING_SOON');
     expect(moduleStateAt(cfg, 'desk', 'nth')).toBe('ON');
+  });
+
+  it('the Website is head office’s: its one switch, whatever the organization or branch says', () => {
+    const cfg: ModuleConfig = { states: { website: 'OFF' }, branches: { cen: { website: 'ON' } } };
+    expect(workingState(cfg, {}, 'website', 'cen')).toBe('ON');
+    expect(workingState(cfg, { website: 'OFF' }, 'website', 'cen')).toBe('OFF');
+    expect(workingState(configOf(undefined), { website: 'COMING_SOON' }, 'website', null)).toBe('COMING_SOON');
+    // Every other module as before.
+    expect(workingState({ states: { desk: 'OFF' }, branches: { cen: { desk: 'ON' } } }, { website: 'OFF' }, 'desk', 'cen')).toBe('ON');
   });
 
   it('ignores what it doesn’t know (a newer build may have stored more)', () => {
@@ -185,6 +196,27 @@ describe('Master control → Modules', () => {
     await userEvent.selectOptions(desk, 'COMING_SOON');
     await userEvent.click(screen.getByRole('button', { name: ct.modulesSave }));
     expect(world.sent).toEqual([['corp', 'nth', { desk: 'COMING_SOON', deliveries: null }]]);
+  });
+
+  it('the Website is switched on head office’s list for the whole organization only', async () => {
+    render(<ModulesPage />);
+    expect(await screen.findByRole('combobox', { name: ct.stateFor('Website') })).toBeTruthy();
+    expect(screen.queryByText(ct.modulesHeadOffice('Website'))).toBeNull();
+    // A branch of head office: no Website row.
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: ct.modulesWhere }), 'nth');
+    expect(screen.queryByRole('combobox', { name: ct.stateFor('Website') })).toBeNull();
+    expect(screen.getByText(ct.modulesHeadOffice('Website'))).toBeTruthy();
+    cleanup();
+
+    // A franchise: no Website row either, and saving never sends it.
+    world.orgType = 'FRANCHISE';
+    render(<ModulesPage />);
+    const desk = await screen.findByRole('combobox', { name: ct.stateFor('Desk and lending') });
+    expect(screen.queryByRole('combobox', { name: ct.stateFor('Website') })).toBeNull();
+    expect(screen.getByText(ct.modulesHeadOffice('Website'))).toBeTruthy();
+    await userEvent.selectOptions(desk, 'OFF');
+    await userEvent.click(screen.getByRole('button', { name: ct.modulesSave }));
+    expect(world.sent).toEqual([['corp', null, { desk: 'OFF' }]]);
   });
 
   it('an Owner sees the switches but cannot change them', async () => {

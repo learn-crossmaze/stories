@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
-import { type ModuleConfig, type ModuleKey, MODULE_KEYS, MODULES, type ModuleState, moduleStateAt, readModules, setModules } from '../../data/modules';
+import { headOfficeOnly, type ModuleConfig, type ModuleKey, MODULE_KEYS, MODULES, type ModuleState, moduleStateAt, readModules, setModules } from '../../data/modules';
 import { Badge, ErrorState, NoOrgState, SkeletonRows, TableWrap, type Tone } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -26,15 +26,23 @@ function storedChoices(cfg: ModuleConfig, branchId: string | null): Record<Modul
   return Object.fromEntries(MODULE_KEYS.map((k) => [k, branchId ? (cfg.branches[branchId]?.[k] ?? FOLLOW) : moduleStateAt(cfg, k)])) as Record<ModuleKey, Choice>;
 }
 
-function Switches({ orgId, cfg, editable, onSaved }: { orgId: string; cfg: ModuleConfig; editable: boolean; onSaved: () => void }) {
+/**
+ * The modules switched here: head office's own (the website) only on head office's list for the whole organization,
+ * where its one switch is (the server refuses it anywhere else).
+ */
+const switchedHere = (headOffice: boolean, branchId: string | null) => MODULE_KEYS.filter((k) => !headOfficeOnly(k) || (headOffice && !branchId));
+
+function Switches({ orgId, headOffice, cfg, editable, onSaved }: { orgId: string; headOffice: boolean; cfg: ModuleConfig; editable: boolean; onSaved: () => void }) {
   const { branches, branchName } = useWorkspace();
   const [where, setWhere] = useState<string>(FOLLOW);
   const branchId = where || null;
+  const keys = switchedHere(headOffice, branchId);
+  const elsewhere = MODULE_KEYS.filter((k) => !keys.includes(k));
   const stored = storedChoices(cfg, branchId);
   const [edits, setEdits] = useState<Partial<Record<ModuleKey, Choice>>>({});
   const [saved, setSaved] = useState<number | null>(null);
   const choice = (k: ModuleKey) => edits[k] ?? stored[k];
-  const changed = MODULE_KEYS.filter((k) => choice(k) !== stored[k]);
+  const changed = keys.filter((k) => choice(k) !== stored[k]);
   const active = branches.filter((b) => b.status === 'ACTIVE');
   // On the organization's list: the branches where a module is set differently from it.
   const differs = (k: ModuleKey) =>
@@ -85,7 +93,7 @@ function Switches({ orgId, cfg, editable, onSaved }: { orgId: string; cfg: Modul
               </tr>
             </thead>
             <tbody>
-              {MODULE_KEYS.map((k) => {
+              {keys.map((k) => {
                 const def = MODULES[k];
                 const current = choice(k);
                 const orgState = moduleStateAt(cfg, k);
@@ -128,6 +136,7 @@ function Switches({ orgId, cfg, editable, onSaved }: { orgId: string; cfg: Modul
           </>
         )}
       </section>
+      {elsewhere.length > 0 && <p className="muted small">{ct.modulesHeadOffice(elsewhere.map((k) => MODULES[k].label).join(', '))}</p>}
       <p className="muted small">{ct.modulesNote}</p>
     </form>
   );
@@ -155,6 +164,7 @@ export function ModulesPage() {
         <Switches
           key={org.id}
           orgId={org.id}
+          headOffice={org.type === 'CORPORATE'}
           cfg={data.data}
           editable={editable}
           onSaved={() => {

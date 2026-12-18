@@ -21,8 +21,9 @@ const PREFLIGHT_MAX_AGE_S = '7200';
  *
  * Three things the router does itself:
  * - An action of a module that isn't On for the organization or branch the call is about (Master control → Modules,
- *   core/modules.ts) is refused with MODULE_OFF before its handler runs. The switches are read at most every 30
- *   seconds per instance, so this costs no read on most calls.
+ *   core/modules.ts) is refused with MODULE_OFF before its handler runs (FORBIDDEN for someone outside the
+ *   organization, who is not told its switches). The switches are read at most every 30 seconds per instance, so
+ *   this costs no read on most calls.
  * - `{ action: 'ping' }` from a signed-in caller wakes the function up before
  *   the first real call (the console sends it on open). It reads the caller's
  *   own profile, so the database connection is open too, and writes nothing.
@@ -51,7 +52,7 @@ export function router(routes: Record<string, CallableFunction<any, any>>, opts:
     if (module && module !== 'core') {
       // Signed-in callers only: the action would refuse anyone else anyway, and nobody else makes this read.
       if (!req.auth) throw errors.unauthenticated();
-      const refused = await moduleRefusal(module, data).catch((e: unknown) => {
+      const refused = await moduleRefusal(module, data, req.auth.uid).catch((e: unknown) => {
         // Fail closed: when the switches can't be read, the call is refused as busy (the web retries it).
         logger.warn(`${String(action)}: could not read the module switches`, { module, error: e instanceof Error ? e.message : String(e) });
         throw errors.busy();

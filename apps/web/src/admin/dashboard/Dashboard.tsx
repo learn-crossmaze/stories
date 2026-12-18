@@ -94,10 +94,11 @@ function Figures({ id, title, rows }: { id: string; title: string; rows: { label
 export function DashboardPage() {
   const team = useTeamPaths();
   const { claims, user } = useAuth();
-  const { org, orgs, orgsLoading, branches, branchesLoading, branch, myBranches, moduleState } = useWorkspace();
+  const { org, orgs, orgsLoading, branches, branchesLoading, branch, myBranches, modulesLoading, moduleState } = useWorkspace();
   const uid = user?.uid ?? '';
-  // Master control → Modules: what belongs to a module that isn't On where the person works is neither read nor shown.
-  const usable = (to: string) => pageOn(to, moduleState);
+  // Master control → Modules: what belongs to a module that isn't On where the person works is neither read nor shown,
+  // and nothing of a module is read before the switches are in (each read below asks again once they are).
+  const usable = (to: string) => !modulesLoading && pageOn(to, moduleState);
   // Every read here paints what it showed on the last visit while it reads again (`cache`). What the menu also
   // counts is asked through `waiting`, so opening the console asks for it once, not once each.
   const staffVisible = !!org && can(claims, 'staff.view', org.id);
@@ -160,7 +161,7 @@ export function DashboardPage() {
   // What waits under Master control, as the menu loaded it (the same answer, so the two always agree).
   const { setup, total } = useWaiting();
 
-  if (orgsLoading || branchesLoading) return <SkeletonRows rows={3} />;
+  if (orgsLoading || branchesLoading || modulesLoading) return <SkeletonRows rows={3} />;
 
   // "All clear" only once everything has loaded; a part that fails says so instead of hiding its items.
   const parts = [staff, counts, members, unshelved, deliveries, catalogue, docs, att];

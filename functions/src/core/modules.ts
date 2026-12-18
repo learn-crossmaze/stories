@@ -28,6 +28,12 @@ export interface ModuleDef {
    * for the organizations already using Stories.
    */
   isNew?: true;
+  /**
+   * Head office's alone (the website, which is the corporate organization's): one switch, head office's own, for
+   * every call whichever organization it names. It has no branch overrides, other organizations have no switch for
+   * it, and its state is copied to config/modules (`headOfficeSwitchesRef`) so every console can follow it.
+   */
+  headOffice?: true;
 }
 
 /**
@@ -46,7 +52,7 @@ export const MODULES = {
   deliveries: { label: 'Home delivery', about: "Delivering books to members' homes and collecting them (riders and couriers), and members' delivery requests.", member: true },
   onlinePayments: { label: 'Online payments', about: 'Razorpay payment links and UPI QR codes, members paying in the member app, and the branch payment settings.', member: true },
   whatsapp: { label: 'WhatsApp messages', about: 'Messages to members and staff on WhatsApp, and their settings. While it is off, nothing is sent.' },
-  website: { label: 'Website', about: "The console's Website and Enquiries sections: pages, posts, offers, enquiries and calls." },
+  website: { label: 'Website', about: "The console's Website and Enquiries sections: pages, posts, offers, enquiries and calls.", headOffice: true },
   people: { label: 'People (employees)', about: 'Employee records, their private and bank details, designations, and onboarding and offboarding checklists.' },
   attendance: { label: 'Attendance', about: 'Checking in and out, shifts and holidays, corrections, and finalizing months.' },
   leave: { label: 'Leave', about: 'Leave types, applying for leave and approving it, balances and the monthly credit.' },
@@ -78,6 +84,14 @@ export interface ModuleConfig {
 }
 
 export const modulesRef = (orgId: string) => db.doc(`orgs/${orgId}/config/modules`);
+
+/**
+ * Head office's states of its own modules (`headOffice`: the website), copied by `modules-set` when they change:
+ * `{ website: 'OFF' }`, a module left out has its standard state. Every signed-in console reads it (the rules'
+ * config/{k}), as a franchise's staff can't read head office's switches. The router follows head office's own
+ * document, not this copy.
+ */
+export const headOfficeSwitchesRef = () => db.doc('config/modules');
 
 /** Only known modules with known states: a value written by an older or newer build is ignored, not trusted. */
 function statesOf(v: unknown): ModuleStates {
@@ -144,6 +158,16 @@ export const moduleOfRoute = (fn: object): RouteModule | undefined => ROUTE_MODU
 export const MODULES_CACHE_MS = 30_000;
 const cache = new Map<string, { at: number; cfg: Promise<ModuleConfig> }>();
 
+/** The head office (the corporate organization): the website is theirs, so its switch is theirs (`headOffice`). */
+let headOffice: { at: number; orgId: Promise<string | null> } | null = null;
+function headOfficeId(now = Date.now()): Promise<string | null> {
+  if (headOffice && now - headOffice.at < MODULES_CACHE_MS) return headOffice.orgId;
+  const orgId = db.collection('orgs').where('type', '==', 'CORPORATE').limit(1).get().then((s) => s.docs[0]?.id ?? null);
+  headOffice = { at: now, orgId };
+  orgId.catch(() => (headOffice = null));
+  return orgId;
+}
+
 /** An organization's switches, read now (scheduled jobs, the Modules page). */
 export const readModules = async (orgId: string): Promise<ModuleConfig> => configOf((await modulesRef(orgId).get()).data());
 
@@ -160,9 +184,17 @@ export function cachedModules(orgId: string, now = Date.now()): Promise<ModuleCo
   return cfg;
 }
 
-/** Forgets this instance's copy of an organization's switches (after a change, so it applies here at once). */
-export const forgetModules = (orgId: string) => {
-  cache.delete(orgId);
+/**
+ * Forgets this instance's copy of an organization's switches (after a change, so it applies here at once); with no
+ * organization, every copy and which organization is head office (tests, which start each from an empty database).
+ */
+export const forgetModules = (orgId?: string) => {
+  if (orgId !== undefined) {
+    cache.delete(orgId);
+    return;
+  }
+  cache.clear();
+  headOffice = null;
 };
 
 /** A module's state for an organization's branch (or, without one, the organization), as `cachedModules` has it. */
@@ -185,7 +217,7 @@ export function jobGate(key: ModuleKey): (orgId: string, branchId?: string | nul
 
 // ---------------------------------------------------------------- the router's check
 
-/** Input fields that name the branch a call is about. */
+/** Input fields that name the branch a call is about. Sent as null, they name head office (no branch). */
 const BRANCH_FIELDS = ['branchId', 'fromBranchId', 'toBranchId', 'homeBranchId'] as const;
 
 /**
@@ -209,61 +241,116 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);
 
-/** The head office (the corporate organization): the website is theirs, so a Website call naming no organization follows its switch. */
-let headOffice: { at: number; orgId: Promise<string | null> } | null = null;
-function headOfficeId(now = Date.now()): Promise<string | null> {
-  if (headOffice && now - headOffice.at < MODULES_CACHE_MS) return headOffice.orgId;
-  const orgId = db.collection('orgs').where('type', '==', 'CORPORATE').limit(1).get().then((s) => s.docs[0]?.id ?? null);
-  headOffice = { at: now, orgId };
-  orgId.catch(() => (headOffice = null));
-  return orgId;
+/** Where a call is: a branch, or null for head office (the organization's own state). */
+type Place = string | null;
+
+/**
+ * The places a call's input names: the branches (branchId; a transfer's two; a new member's home branch), and head
+ * office for a branch field sent as null on purpose (`branchId: null`: head office's payroll or attendance month, an
+ * employee there, a letter template for the whole organization). Ids that aren't valid are skipped: the action
+ * itself refuses such an input.
+ */
+export function placesNamed(data: Record<string, unknown>): Place[] {
+  const out: Place[] = [];
+  for (const field of BRANCH_FIELDS) {
+    if (data[field] === null) out.push(null);
+    else if (validId(data[field])) out.push(data[field] as string);
+  }
+  return out;
 }
 
-/** The branches a call is about, from its input, else from the record it names (null: neither, or a head-office record). */
-async function branchesOf(orgId: string, data: Record<string, unknown>): Promise<string[] | null> {
-  const named = BRANCH_FIELDS.map((f) => validId(data[f])).filter((b): b is string => !!b);
-  if (named.length) return named;
+/** Whether the input names a record whose branch decides (see RECORD_BRANCH). */
+export const namesRecord = (data: Record<string, unknown>) => RECORD_BRANCH.some(([field]) => validId(data[field]));
+
+/** The branches of the record a call names (none: a head-office record, or one that doesn't exist, which the action refuses). */
+async function recordPlaces(orgId: string, data: Record<string, unknown>): Promise<Place[]> {
   for (const [field, collection, fields] of RECORD_BRANCH) {
     const recordId = validId(data[field]);
     if (!recordId) continue;
     const [snap] = await db.getAll(db.doc(`orgs/${orgId}/${collection}/${recordId}`), { fieldMask: [...fields] });
     const found = fields.map((f) => validId(snap.get(f))).filter((b): b is string => !!b);
-    return found.length ? found : null;
+    return found.length ? found : [null];
+  }
+  return [null];
+}
+
+/**
+ * What the caller is told: the module's own name, and whether it is off (at this branch, for this organization, or
+ * by head office for a module that is theirs) or still to come.
+ */
+export function moduleOffError(key: ModuleKey, state: ModuleState, atBranch: boolean): AppError {
+  const { label, headOffice: theirs } = moduleDef(key);
+  if (state === 'COMING_SOON') return errors.moduleOff(`${label} is coming soon. It can't be used yet.`);
+  if (theirs) return errors.moduleOff(`${label} is switched off by head office.`);
+  return errors.moduleOff(atBranch ? `${label} is switched off at this branch.` : `${label} is switched off for this organization.`);
+}
+
+/** Why a module isn't usable at each of these places (null: On at all of them). Head office has the organization's state. */
+export function refusalAt(cfg: ModuleConfig, key: ModuleKey, places: Place[], production = IN_PRODUCTION): AppError | null {
+  for (const place of places) {
+    const state = stateAt(cfg, key, place, production);
+    if (state !== 'ON') return moduleOffError(key, state, place !== null && cfg.branches[place]?.[key] !== undefined);
   }
   return null;
 }
 
-/** What the caller is told: the module's own name, and whether it is off or still to come. */
-export function moduleOffError(key: ModuleKey, state: ModuleState, atBranch: boolean): AppError {
-  const { label } = moduleDef(key);
-  if (state === 'COMING_SOON') return errors.moduleOff(`${label} is coming soon. It can't be used yet.`);
-  return errors.moduleOff(atBranch ? `${label} is switched off at this branch.` : `${label} is switched off for this organization.`);
+/**
+ * Whether the caller may be told that a module is off: a Super Admin, or someone of the organization (its staff, a
+ * member's account holder, an employee, whose own records these may be); for head office's Website, staff of any
+ * organization (a franchise's staff edit their branch pages). Anyone else is refused as the action refuses them
+ * (FORBIDDEN): which parts an organization or one of its branches uses, and at which branch a record is, are the
+ * organization's own. Read only when a call is being refused, so most calls read nothing here.
+ */
+async function mayBeTold(uid: string, orgId: string, key: ModuleKey): Promise<boolean> {
+  const [profile, membership] = await db.getAll(db.doc(`users/${uid}`), db.doc(`users/${uid}/memberships/${orgId}`));
+  const platformRoles = (profile.get('platformRoles') as string[] | undefined) ?? [];
+  if (profile.get('status') === 'ACTIVE' && platformRoles.includes('SUPER_ADMIN')) return true;
+  if (membership.get('status') === 'ACTIVE') return true;
+  if (moduleDef(key).headOffice) return !(await db.collection(`users/${uid}/memberships`).where('status', '==', 'ACTIVE').limit(1).get()).empty;
+  const [member, employee] = await Promise.all([
+    db.collection(`orgs/${orgId}/members`).where('accountHolderUid', '==', uid).limit(1).get(),
+    db.collection(`orgs/${orgId}/employees`).where('uid', '==', uid).limit(1).get(),
+  ]);
+  return !member.empty || !employee.empty;
 }
 
 /**
- * Why a call to an action of module `key` must be refused (null: it may go ahead), from its input as sent:
- * - the branches it names (branchId; a transfer's two; a new member's home branch) must each have the module On;
- * - else the record it names (an employee, a delivery, a leave request…) decides, by its branch;
+ * Why a call to an action of module `key`, by the signed-in `uid`, must be refused (null: it may go ahead), from its
+ * input as sent:
+ * - the places it names (branches; head office for a branch field sent as null) must each have the module On;
+ * - else the record it names (an employee, a delivery, a leave request…) decides, by its branch (none: head office);
  * - else (the organization's settings, a list across branches, a person's own records) the module must be On for
- *   the organization or at one of its branches;
- * - a call naming no organization (most of the Website section) follows the head office's switch.
- * Ids that aren't valid are skipped: the action itself refuses such an input.
+ *   the organization or at one of its branches. An action about the caller's own records checks their branch
+ *   itself once it knows it (`requireModuleAt`);
+ * - a module that is head office's (the website) follows head office's own state, whatever organization is named.
+ * Someone outside the organization is refused with FORBIDDEN, never told about its switches (`mayBeTold`).
  */
-export async function moduleRefusal(key: RouteModule, data: Record<string, unknown>): Promise<AppError | null> {
+export async function moduleRefusal(key: RouteModule, data: Record<string, unknown>, uid: string): Promise<AppError | null> {
   if (key === 'core') return null;
-  const orgId = validId(data.orgId) ?? (await headOfficeId());
+  const theirs = moduleDef(key).headOffice;
+  const orgId = theirs ? await headOfficeId() : (validId(data.orgId) ?? (await headOfficeId()));
   if (!orgId) return null;
   const cfg = await cachedModules(orgId);
-  const branches = sameEverywhere(cfg, key) && !BRANCH_FIELDS.some((f) => validId(data[f])) ? null : await branchesOf(orgId, data);
-  if (branches) {
-    for (const b of branches) {
-      const state = stateAt(cfg, key, b);
-      if (state !== 'ON') return moduleOffError(key, state, cfg.branches[b]?.[key] !== undefined);
-    }
-    return null;
-  }
-  // The record names no branch (head office's), or the call names neither branch nor record.
-  const recordless = !RECORD_BRANCH.some(([field]) => validId(data[field]));
-  if (recordless ? onSomewhere(cfg, key) : stateAt(cfg, key) === 'ON') return null;
-  return moduleOffError(key, stateAt(cfg, key), false);
+  const named = placesNamed(data);
+  let refusal: AppError | null;
+  if (theirs) refusal = refusalAt(cfg, key, [null]);
+  else if (named.length) refusal = refusalAt(cfg, key, named);
+  else if (namesRecord(data)) refusal = refusalAt(cfg, key, sameEverywhere(cfg, key) ? [null] : await recordPlaces(orgId, data));
+  else refusal = onSomewhere(cfg, key) ? null : moduleOffError(key, stateAt(cfg, key), false);
+  if (!refusal) return null;
+  return (await mayBeTold(uid, orgId, key)) ? refusal : errors.forbidden();
+}
+
+/**
+ * For an action about the caller's own records that names no branch (their check-in, their leave, a correction they
+ * ask for): the router lets it through where the module is On somewhere in the organization, and the action, once it
+ * knows the caller's own branch (null: head office), checks the module there. Throws MODULE_OFF; BUSY when the
+ * switches can't be read (never let through unchecked).
+ */
+export async function requireModuleAt(orgId: string, key: ModuleKey, branchId: string | null): Promise<void> {
+  const cfg = await cachedModules(orgId).catch(() => {
+    throw errors.busy();
+  });
+  const refusal = refusalAt(cfg, key, [branchId]);
+  if (refusal) throw refusal;
 }

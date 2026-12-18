@@ -14,6 +14,7 @@ const world = vi.hoisted(() => ({
   branch: null as Branch | null,
   orgsLoading: false,
   branchesLoading: false,
+  modulesLoading: false,
   pathname: '/admin',
   missing: 0,
   // Master control → Modules, where the person works: everything On unless a test switches something.
@@ -42,7 +43,14 @@ vi.mock('firebase/functions', () => ({ httpsCallable: () => async () => ({ data:
 vi.mock('react-router', async (importOriginal) => ({ ...(await importOriginal<typeof import('react-router')>()), useLocation: () => ({ pathname: world.pathname }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: world.user }) }));
 vi.mock('../admin/Workspace', () => ({
-  useWorkspace: () => ({ org: world.org, branch: world.branch, orgsLoading: world.orgsLoading, branchesLoading: world.branchesLoading, moduleState: world.moduleState }),
+  useWorkspace: () => ({
+    org: world.org,
+    branch: world.branch,
+    orgsLoading: world.orgsLoading,
+    branchesLoading: world.branchesLoading,
+    modulesLoading: world.modulesLoading,
+    moduleState: world.moduleState,
+  }),
 }));
 vi.mock('../admin/people/OnboardingReminder', () => ({
   useMyOnboarding: () => ({ data: world.missing ? { missing: Array.from({ length: world.missing }) } : null }),
@@ -102,7 +110,18 @@ beforeEach(() => {
   // A day outside December, so one year's holidays are asked for.
   vi.useFakeTimers({ now: new Date('2026-06-15T06:00:00Z') });
   forget();
-  Object.assign(world, { claims: OWNER, user: { uid: 'u1' }, org: { id: 'corp' }, branch: branch('cen'), orgsLoading: false, branchesLoading: false, pathname: '/admin', missing: 0, moduleState: () => 'ON' });
+  Object.assign(world, {
+    claims: OWNER,
+    user: { uid: 'u1' },
+    org: { id: 'corp' },
+    branch: branch('cen'),
+    orgsLoading: false,
+    branchesLoading: false,
+    modulesLoading: false,
+    pathname: '/admin',
+    missing: 0,
+    moduleState: () => 'ON',
+  });
   for (const f of Object.values(read)) f.mockReset();
   read.waitingCounts.mockResolvedValue({ inspection: 2, incoming: 1, approvals: 0 });
   read.unshelvedCount.mockResolvedValue(4);
@@ -126,6 +145,35 @@ afterEach(() => {
 });
 
 describe('the everyday counts', () => {
+  it('waits for the module switches after the branches, and asks nothing of a module they switch off', async () => {
+    Object.assign(world, { modulesLoading: true });
+    const view = mount();
+    await settle();
+    for (const f of [...everyday(), ...setupReads()]) expect(f).not.toHaveBeenCalled();
+
+    Object.assign(world, { modulesLoading: false, moduleState: (k: string) => (k === 'deliveries' || k === 'leave' ? 'OFF' : 'ON') });
+    view.rerender();
+    await settle();
+    expect(read.deliveryCounts).not.toHaveBeenCalled();
+    expect(read.pendingLeave).not.toHaveBeenCalled();
+    expect(read.listLeaveTypes).not.toHaveBeenCalled();
+    for (const f of [read.waitingCounts, read.documentQueueCounts, read.submittedRuns, read.hasHolidays]) expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts a module switched on since the last count at once, not on the next refresh', async () => {
+    world.moduleState = (k: string) => (k === 'deliveries' ? 'OFF' : 'ON');
+    const view = mount();
+    await settle();
+    expect(read.deliveryCounts).not.toHaveBeenCalled();
+    expect(view.result.current.counts[paths.opsDeliveries]).toBeUndefined();
+
+    world.moduleState = () => 'ON';
+    view.rerender();
+    await settle();
+    expect(read.deliveryCounts).toHaveBeenCalledTimes(1);
+    expect(view.result.current.counts[paths.opsDeliveries]).toBe(3);
+  });
+
   it('waits for the branches, then asks once: one run at the start, not two', async () => {
     Object.assign(world, { branch: null, branchesLoading: true });
     const view = mount();

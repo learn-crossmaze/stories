@@ -297,7 +297,9 @@ export const ct = {
   modulesNone: '—',
   modulesSave: 'Save switches',
   modulesSaved: (n: number) => (n ? `Saved. ${n} module${n === 1 ? '' : 's'} changed. Everyone sees it within a minute.` : 'Nothing to change.'),
-  modulesNote: 'Scheduled work (holds lapsing, documents expiring, leave credits, WhatsApp messages) waits where a module is not on, and carries on once it is switched on again. Payments already made are still checked every night.',
+  modulesNote:
+    'Scheduled work (documents expiring, leave credits, WhatsApp messages) waits where a module is not on, and carries on once it is switched on again. Books already held for members still go back on the shelf when the hold runs out, and payments already made are still checked every night.',
+  modulesHeadOffice: (modules: string) => `${modules} belongs to head office: it is switched on or off for everyone on head office’s list for the whole organization.`,
   moduleState: { ON: 'On', COMING_SOON: 'Coming soon', OFF: 'Off' } as Record<string, string>,
   stateFor: (module: string) => `${module}: state`,
 

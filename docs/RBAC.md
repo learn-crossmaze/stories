@@ -77,7 +77,8 @@ D31). Same pattern for refunds and payroll approval.
 
 **Master control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
 branches), read-only; only a **Super Admin** changes the switches (`modules-set`). A module switched off is refused
-to everyone, Super Admins included, until it is switched on again.
+to everyone, Super Admins included, until it is switched on again; someone outside the organization is refused
+`FORBIDDEN` instead, as the action would, and never told which modules it uses.
 
 ## 4. Where authorization data lives
 

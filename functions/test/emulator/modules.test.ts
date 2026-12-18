@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -6,7 +8,8 @@ import * as subs from '../../src/billing/subscriptions.js';
 import * as catalog from '../../src/catalogue/books.js';
 import * as res from '../../src/circulation/reservations.js';
 import { db } from '../../src/core/firebase.js';
-import { MODULES_CACHE_MS } from '../../src/core/modules.js';
+import { forgetModules, MODULES_CACHE_MS } from '../../src/core/modules.js';
+import { businessDate } from '../../src/hr/attendanceRules.js';
 import { expireDocuments } from '../../src/hr/documents.js';
 import * as leave from '../../src/hr/leave.js';
 import * as fns from '../../src/index.js';
@@ -45,6 +48,8 @@ async function outcome(p: Promise<unknown>): Promise<string> {
 
 beforeEach(async () => {
   await resetEmulators();
+  // Each test has new organizations: nothing this instance kept of the last one's switches (or head office) applies.
+  forgetModules();
   sa = await createUser('sa@stories.test', { superAdmin: true });
   [owner, lib] = await Promise.all(['owner', 'lib'].map((n) => createUser(`${n}@stories.test`)));
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
@@ -95,6 +100,53 @@ describe('Master control → Modules', () => {
     expect(await failure(setModules({ cashBook: 'OFF' }))).toBe('INVALID_INPUT');
     expect(await failure(setModules({ desk: 'MAYBE' as 'OFF' }))).toBe('INVALID_INPUT');
   });
+
+  it('a replay answers the same and changes or logs nothing more', async () => {
+    const requestId = randomUUID();
+    const once = () => call<{ changed: string[] }>(modules.set, sa, { orgId: org, branchId: north, states: { deliveries: 'OFF' } }, requestId);
+    expect((await once()).changed).toEqual(['deliveries']);
+    // Switched back since: the replay answers what it did then, and does not switch the module off again.
+    await setModules({ deliveries: null }, north);
+    expect((await once()).changed).toEqual(['deliveries']);
+    expect((await stored())?.branches[north]).toEqual({});
+    expect(await auditEntries(org, 'config.modules')).toHaveLength(2);
+    // The same request id with other switches is refused.
+    expect(await failure(call(modules.set, sa, { orgId: org, branchId: north, states: { desk: 'OFF' } }, requestId))).toBe('REQUEST_ID_REUSED');
+  });
+
+  it('two Super Admins switching at once: both changes are kept, each in the audit log', async () => {
+    const sa2 = await createUser('sa2@stories.test', { superAdmin: true });
+    // Two modules of the same branch, then the organization's and a branch's state of one module.
+    await Promise.all([setModules({ deliveries: 'OFF' }, north), setModules({ payroll: 'COMING_SOON' }, north, sa2)]);
+    expect((await stored())?.branches[north]).toEqual({ deliveries: 'OFF', payroll: 'COMING_SOON' });
+    await Promise.all([setModules({ leave: 'OFF' }), setModules({ leave: 'ON' }, central, sa2)]);
+    expect(await stored()).toMatchObject({ states: { leave: 'OFF' }, branches: { [north]: { deliveries: 'OFF', payroll: 'COMING_SOON' }, [central]: { leave: 'ON' } } });
+    const entries = await auditEntries(org, 'config.modules');
+    expect(entries.map((e) => [e.actorUid, e.branchId, e.after])).toEqual(
+      expect.arrayContaining([
+        [sa.uid, north, { deliveries: 'OFF' }],
+        [sa2.uid, north, { payroll: 'COMING_SOON' }],
+        [sa.uid, null, { leave: 'OFF' }],
+        [sa2.uid, central, { leave: 'ON' }],
+      ]),
+    );
+    expect(entries).toHaveLength(4);
+  });
+
+  it('the Website is head office’s: switched on its own list only, and copied where every console reads it', async () => {
+    const fr = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Readers Franchise', type: 'FRANCHISE' })).orgId;
+    expect(await failure(call(modules.set, sa, { orgId: fr, branchId: null, states: { website: 'OFF' } }))).toBe('INVALID_INPUT');
+    expect(await failure(setModules({ website: 'OFF' }, north))).toBe('INVALID_INPUT');
+    // Clearing a state stored where it does nothing is allowed.
+    expect((await setModules({ website: null }, north)).changed).toEqual([]);
+    const shared = async () => (await db.doc('config/modules').get()).data();
+    expect(await shared()).toBeUndefined();
+
+    await setModules({ website: 'OFF', deliveries: 'OFF' });
+    expect(await shared()).toEqual({ website: 'OFF', updatedAt: expect.anything() });
+    await setModules({ website: null });
+    expect((await shared())?.website).toBeUndefined();
+  });
 });
 
 describe('the router refuses a module that is not On', () => {
@@ -103,7 +155,7 @@ describe('the router refuses a module that is not On', () => {
     expect(await outcome(counts())).toBe('ok');
     await setModules({ deliveries: 'OFF' });
     expect(await outcome(counts())).toBe('MODULE_OFF: Home delivery is switched off for this organization.');
-    // Even someone the action itself would refuse is told the module is off: nothing of the action runs.
+    // Someone of the organization is told the module is off: nothing of the action runs.
     expect(await outcome(api('deliveries-counts', { orgId: org, branchId: central }, owner))).toMatch(/^MODULE_OFF/);
     // Core actions, and the actions of modules still on, answer as before.
     expect(await outcome(api('config-libraryRules', { orgId: org }))).toBe('ok');
@@ -151,14 +203,122 @@ describe('the router refuses a module that is not On', () => {
     expect(await outcome(api('transfers-create', { orgId: org, fromBranchId: north, toBranchId: central, copyIds: ['c1'] }))).toMatch(/^MODULE_OFF/);
   });
 
-  it('the Website, which names no organization, follows head office’s switch', async () => {
+  it('the Website follows head office’s switch, whichever organization a call names', async () => {
     expect(await outcome(api('site-overview', {}))).toBe('ok');
     await setModules({ website: 'OFF' });
-    expect(await outcome(api('site-overview', {}))).toBe('MODULE_OFF: Website is switched off for this organization.');
+    expect(await outcome(api('site-overview', {}))).toBe('MODULE_OFF: Website is switched off by head office.');
+
+    // A franchise's owner editing their branch page: the call names the franchise, the switch is head office's.
+    await setModules({ website: null });
+    const fr = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Readers Franchise', type: 'FRANCHISE' })).orgId;
+    const frBranch = (await call<{ branchId: string }>(branches.create, sa, { orgId: fr, code: 'FRA', name: 'Franchise Main', address, contact })).branchId;
+    const frOwner = await createUser('fr-owner@stories.test');
+    await call(staff.setRoles, sa, { orgId: fr, email: frOwner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+    const asked = async () => [
+      await outcome(api('site-get', { kind: 'branch', id: frBranch, orgId: fr }, frOwner)),
+      await outcome(api('site-save', { kind: 'branch', id: frBranch, orgId: fr, draft: { slug: 'franchise-main' } }, frOwner)),
+      await outcome(api('site-publish', { kind: 'branch', id: frBranch }, frOwner)),
+    ];
+    expect((await asked())[0]).toBe('ok');
+    await setModules({ website: 'OFF' });
+    expect(await asked()).toEqual(Array(3).fill('MODULE_OFF: Website is switched off by head office.'));
+    // A branch of head office trying it changes nothing: the Website has one switch.
+    await db.doc(`orgs/${org}/config/modules`).set({ branches: { [central]: { website: 'ON' } } }, { merge: true });
+    await setModules({ deliveries: 'OFF' }, north);
+    expect((await asked())[0]).toBe('MODULE_OFF: Website is switched off by head office.');
+  });
+
+  it('a call about head office (a branch field sent as null) follows the organization, not a branch trying the module', async () => {
+    await setModules({ payroll: 'OFF', attendance: 'OFF', people: 'OFF' });
+    await setModules({ payroll: 'ON', attendance: 'ON', people: 'ON' }, central);
+    const month = businessDate(Date.now() - 40 * 86_400_000).slice(0, 7);
+    const payrollOff = 'MODULE_OFF: Payroll is switched off for this organization.';
+    expect(await outcome(api('payroll-prepare', { orgId: org, month, branchId: null }))).toBe(payrollOff);
+    expect(await outcome(api('payroll-submit', { orgId: org, month, branchId: null }))).toBe(payrollOff);
+    expect(await outcome(api('payroll-decide', { orgId: org, month, branchId: null, decision: 'APPROVE', note: '' }))).toBe(payrollOff);
+    const attendanceOff = 'MODULE_OFF: Attendance is switched off for this organization.';
+    expect(await outcome(api('attendance-finalize', { orgId: org, month, branchId: null }))).toBe(attendanceOff);
+    expect(await outcome(api('attendance-reopen', { orgId: org, month, branchId: null, reason: 'A late correction' }))).toBe(attendanceOff);
+    expect(await outcome(api('employees-create', { orgId: org, branchId: null, fullName: 'Head Office Clerk' }))).toBe('MODULE_OFF: People (employees) is switched off for this organization.');
+    // The branch trying it is let through (the action itself then decides).
+    expect(await outcome(api('payroll-submit', { orgId: org, month, branchId: central, requestId: randomUUID() }))).toBe('NOT_FOUND');
+    // On for the organization, head office's calls go through too.
+    await setModules({ payroll: 'ON' });
+    expect(await outcome(api('payroll-submit', { orgId: org, month, branchId: null, requestId: randomUUID() }))).toBe('NOT_FOUND');
+  });
+
+  it('someone outside the organization is refused as the action refuses them, and never told its switches', async () => {
+    const other = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Readers Franchise', type: 'FRANCHISE' })).orgId;
+    const outsider = await createUser('outsider@stories.test');
+    await call(staff.setRoles, sa, { orgId: other, email: outsider.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+    const nobody = await createUser('nobody@stories.test');
+    const delivery = (id: string, branchId: string) => db.doc(`orgs/${org}/deliveries/${id}`).set({ orgId: org, branchId, memberId: 'm1', status: 'REQUESTED', sent: [], collected: [] });
+    await Promise.all([delivery('d-cen', central), delivery('d-nth', north)]);
+    const asked = async (by: TestUser) => [
+      await outcome(api('deliveries-counts', { orgId: org, branchId: central }, by)),
+      await outcome(api('deliveries-get', { orgId: org, deliveryId: 'd-cen' }, by)),
+      await outcome(api('deliveries-get', { orgId: org, deliveryId: 'd-nth' }, by)),
+    ];
+    const asOn = ['FORBIDDEN', 'FORBIDDEN', 'FORBIDDEN'];
+    expect([await asked(outsider), await asked(nobody)]).toEqual([asOn, asOn]);
+    // Off at one branch, then for the whole organization: the same answers, so nothing tells which.
+    await setModules({ deliveries: 'OFF' }, central);
+    expect([await asked(outsider), await asked(nobody)]).toEqual([asOn, asOn]);
+    await setModules({ deliveries: 'OFF' });
+    expect([await asked(outsider), await asked(nobody)]).toEqual([asOn, asOn]);
+    // Someone of the organization is told.
+    expect(await outcome(api('deliveries-counts', { orgId: org, branchId: central }, lib))).toBe('MODULE_OFF: Home delivery is switched off at this branch.');
   });
 
   it('the switches are kept by each instance for a short while only', () => {
     expect(MODULES_CACHE_MS).toBeLessThanOrEqual(60_000);
+  });
+});
+
+describe('an action about the caller’s own records follows their own branch', () => {
+  // Their own check-in, correction and leave name no branch: the router lets them through where the module is On
+  // somewhere, and the action checks it at the employee's own branch.
+  let atCentral: TestUser, atNorth: TestUser;
+  const yesterday = businessDate(Date.now() - 86_400_000);
+  const ahead = (days: number) => businessDate(Date.now() + days * 86_400_000);
+  const punch = (by: TestUser) => outcome(api('attendance-punch', { orgId: org, punch: 'IN', requestId: randomUUID() }, by));
+  const correct = (by: TestUser) =>
+    outcome(api('attendance-requestCorrection', { orgId: org, date: yesterday, checkIn: '10:00', checkOut: '18:00', reason: 'Forgot to check in', requestId: randomUUID() }, by));
+  const applyLeave = (by: TestUser) => outcome(api('leave-apply', { orgId: org, typeId: 'lop', from: ahead(30), to: ahead(32), reason: 'Family wedding', requestId: randomUUID() }, by));
+  const leaveAt = async (branchId: string) => (await db.collection(`orgs/${org}/leaveRequests`).where('branchId', '==', branchId).get()).size;
+
+  beforeEach(async () => {
+    [atCentral, atNorth] = await Promise.all(['emp-cen', 'emp-nth'].map((n) => createUser(`${n}@stories.test`)));
+    await call(staff.setRoles, sa, { orgId: org, email: atCentral.email, roles: ['EMPLOYEE'], branchIds: [central] });
+    await call(staff.setRoles, sa, { orgId: org, email: atNorth.email, roles: ['EMPLOYEE'], branchIds: [north] });
+  });
+
+  it('switched off at one branch: its employees can’t check in, ask for a correction or apply for leave; elsewhere they can', async () => {
+    await setModules({ attendance: 'OFF', leave: 'OFF' }, central);
+    expect([await punch(atCentral), await correct(atCentral)]).toEqual(Array(2).fill('MODULE_OFF: Attendance is switched off at this branch.'));
+    expect(await applyLeave(atCentral)).toBe('MODULE_OFF: Leave is switched off at this branch.');
+    expect(await leaveAt(central)).toBe(0);
+    expect(await punch(atNorth)).toBe('ok');
+    expect(await correct(atNorth)).not.toMatch(/^MODULE_OFF/);
+    expect(await applyLeave(atNorth)).toBe('ok');
+    expect(await leaveAt(north)).toBe(1);
+  });
+
+  it('tried at one branch: only its employees use it, so no request is left where nobody may decide it', async () => {
+    await setModules({ attendance: 'OFF', leave: 'OFF' });
+    await setModules({ attendance: 'ON', leave: 'ON' }, central);
+    expect([await punch(atNorth), await correct(atNorth)]).toEqual(Array(2).fill('MODULE_OFF: Attendance is switched off for this organization.'));
+    expect(await applyLeave(atNorth)).toBe('MODULE_OFF: Leave is switched off for this organization.');
+    expect(await leaveAt(north)).toBe(0);
+    // Head office's own employees (no branch) follow the organization.
+    expect(await punch(owner)).toBe('MODULE_OFF: Attendance is switched off for this organization.');
+    expect(await punch(atCentral)).toBe('ok');
+    expect(await applyLeave(atCentral)).toBe('ok');
+    // A punch recorded for an employee by someone else names them, and the router checks their branch.
+    const northId = (await db.collection(`orgs/${org}/employees`).where('uid', '==', atNorth.uid).get()).docs[0].id;
+    expect(await outcome(api('attendance-punch', { orgId: org, employeeId: northId, punch: 'IN', requestId: randomUUID() }))).toBe(
+      'MODULE_OFF: Attendance is switched off for this organization.',
+    );
   });
 });
 
@@ -179,31 +339,76 @@ describe('the member app sees only the member features that are On at the home b
   });
 });
 
-describe('scheduled jobs leave a module alone where it is not On', () => {
-  it('holds at a branch with Reservations off do not lapse; elsewhere they do', async () => {
-    const authorId = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Ruskin Bond' })).id;
-    const { bookId } = await call<{ bookId: string }>(catalog.create, sa, { title: 'The Blue Umbrella', isbn: '', authorIds: [authorId], language: 'en', genres: ['FICTION'], ageGroup: 'CHILDREN', readingLevel: 'BEGINNER' });
-    const { planId } = await call<{ planId: string }>(plans.create, sa, { orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 0, maxSimultaneousBooks: 2, audiences: ['CHILDREN', 'TEENS', 'ADULTS'] });
-    const holdAt = async (branchId: string, phone: string) => {
+/** A title, a plan, and members at a branch who hold a copy of it (the hold already due) or wait for one. */
+async function reservationsSetup() {
+  const authorId = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Ruskin Bond' })).id;
+  const { bookId } = await call<{ bookId: string }>(catalog.create, sa, { title: 'The Blue Umbrella', isbn: '', authorIds: [authorId], language: 'en', genres: ['FICTION'], ageGroup: 'CHILDREN', readingLevel: 'BEGINNER' });
+  const { planId } = await call<{ planId: string }>(plans.create, sa, { orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 0, maxSimultaneousBooks: 2, audiences: ['CHILDREN', 'TEENS', 'ADULTS'] });
+  const reader = async (branchId: string, phone: string) => {
+    const { memberId } = await call<{ memberId: string }>(members.register, lib, { orgId: org, homeBranchId: branchId, fullName: `Reader ${phone}`, dob: '1990-05-01', phone });
+    const { subscriptionId, amountDue } = await call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, lib, { orgId: org, memberId, planId });
+    await call(subs.recordOfflinePayment, lib, { orgId: org, subscriptionId, method: 'OFFLINE_CASH', amountMinor: amountDue.totalMinor });
+    return memberId;
+  };
+  const reserve = async (branchId: string, memberId: string, expected: string) => {
+    const { reservationId, status } = await call<{ reservationId: string; status: string }>(res.place, lib, { orgId: org, memberId, bookId, branchId });
+    expect(status).toBe(expected);
+    return reservationId;
+  };
+  return {
+    bookId,
+    holdAt: async (branchId: string, phone: string) => {
       await call(copies.acquire, lib, { orgId: org, branchId, bookId, quantity: 1, acquisitionCostMinor: 19900 });
-      const { memberId } = await call<{ memberId: string }>(members.register, lib, { orgId: org, homeBranchId: branchId, fullName: `Reader ${phone}`, dob: '1990-05-01', phone });
-      const { subscriptionId, amountDue } = await call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, lib, { orgId: org, memberId, planId });
-      await call(subs.recordOfflinePayment, lib, { orgId: org, subscriptionId, method: 'OFFLINE_CASH', amountMinor: amountDue.totalMinor });
-      const { reservationId, status } = await call<{ reservationId: string; status: string }>(res.place, lib, { orgId: org, memberId, bookId, branchId });
-      expect(status).toBe('ALLOCATED');
+      const reservationId = await reserve(branchId, await reader(branchId, phone), 'ALLOCATED');
       await db.doc(`orgs/${org}/reservations/${reservationId}`).update({ holdUntil: Timestamp.fromMillis(Date.now() - 60_000) });
       return reservationId;
-    };
-    const [atCentral, atNorth] = [await holdAt(central, '9800000011'), await holdAt(north, '9800000012')];
+    },
+    waitAt: async (branchId: string, phone: string) => reserve(branchId, await reader(branchId, phone), 'WAITING'),
+  };
+}
+
+describe('Reservations switched off at a branch', () => {
+  it('copies that come back, are added or arrive there go on the shelf, not to the members waiting; switched on, the queue goes on', async () => {
+    const { bookId, waitAt } = await reservationsSetup();
+    const queued = await waitAt(central, '9800000021');
+    const memberOf = async (id: string) => (await db.doc(`orgs/${org}/reservations/${id}`).get()).get('memberId') as string;
+    const allocatedCount = async () => (await db.doc(`orgs/${org}/members/${await memberOf(queued)}`).get()).get('allocatedCount');
     await setModules({ reservations: 'OFF' }, central);
 
-    expect(await res.expireHolds()).toBe(1);
-    const status = async (id: string) => (await db.doc(`orgs/${org}/reservations/${id}`).get()).get('status');
-    expect([await status(atCentral), await status(atNorth)]).toEqual(['ALLOCATED', 'EXPIRED']);
-    // Switched on again, the next run picks it up.
+    // Added (copies-acquire) and inspected after a return (copies-inspect).
+    const { copyIds } = await call<{ copyIds: string[] }>(copies.acquire, lib, { orgId: org, branchId: central, bookId, quantity: 2, acquisitionCostMinor: 19900 });
+    const copy = async (id: string) => (await db.doc(`orgs/${org}/copies/${id}`).get()).data()!;
+    expect([(await copy(copyIds[0])).status, (await copy(copyIds[1])).status]).toEqual(['AVAILABLE', 'AVAILABLE']);
+    await db.doc(`orgs/${org}/copies/${copyIds[0]}`).update({ status: 'UNDER_INSPECTION' });
+    await call(copies.inspect, lib, { orgId: org, copyId: copyIds[0], outcome: 'PASS', condition: 'GOOD', note: '' });
+    expect(await copy(copyIds[0])).toMatchObject({ status: 'AVAILABLE', activeReservationId: null });
+    expect((await db.doc(`orgs/${org}/reservations/${queued}`).get()).get('status')).toBe('WAITING');
+    expect(await allocatedCount()).toBe(0);
+    expect((await db.collection(`orgs/${org}/reservations`).where('status', '==', 'ALLOCATED').get()).size).toBe(0);
+
+    // Switched on again: the next copy back goes to the member who has been waiting.
     await setModules({ reservations: null }, central);
-    expect(await res.expireHolds()).toBe(1);
-    expect(await status(atCentral)).toBe('EXPIRED');
+    await db.doc(`orgs/${org}/copies/${copyIds[1]}`).update({ status: 'UNDER_INSPECTION' });
+    await call(copies.inspect, lib, { orgId: org, copyId: copyIds[1], outcome: 'PASS', condition: 'GOOD', note: '' });
+    expect(await copy(copyIds[1])).toMatchObject({ status: 'RESERVED', activeReservationId: queued });
+    expect((await db.doc(`orgs/${org}/reservations/${queued}`).get()).get('status')).toBe('ALLOCATED');
+    expect(await allocatedCount()).toBe(1);
+  });
+});
+
+describe('scheduled jobs leave a module alone where it is not On', () => {
+  it('holds lapse also where Reservations is off: the copy goes back on the shelf, not to the next member waiting', async () => {
+    const { bookId, holdAt, waitAt } = await reservationsSetup();
+    const [atCentral, atNorth] = [await holdAt(central, '9800000011'), await holdAt(north, '9800000012')];
+    const queued = await waitAt(central, '9800000013');
+    await setModules({ reservations: 'OFF' }, central);
+
+    expect(await res.expireHolds()).toBe(2);
+    const status = async (id: string) => (await db.doc(`orgs/${org}/reservations/${id}`).get()).get('status');
+    expect([await status(atCentral), await status(atNorth), await status(queued)]).toEqual(['EXPIRED', 'EXPIRED', 'WAITING']);
+    const copiesAt = async (branchId: string) =>
+      (await db.collection(`orgs/${org}/copies`).where('bookId', '==', bookId).where('currentBranchId', '==', branchId).get()).docs.map((d) => d.get('status'));
+    expect(await copiesAt(central)).toEqual(['AVAILABLE']);
   });
 
   it('employees’ documents do not expire where HR documents is off', async () => {

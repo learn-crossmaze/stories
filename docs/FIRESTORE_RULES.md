@@ -58,7 +58,8 @@ Org isolation, Franchise A ↛ Franchise B, branch isolation (audit + staff dire
 role self-grant, default deny (even for Super Admin from the client); Phase 1: copies/members/loans/money
 scoped to branch and role, franchise members invisible to other orgs and to corporate staff, transfers visible
 to both ends, no client writes. The module switches (`orgs/{o}/config/modules`, docs/MODULE_SWITCHES.md) are read by the
-organization's staff and Super Admins, by no other organization, and written by no client.
+organization's staff and Super Admins, by no other organization, and written by no client; head office's Website switch
+is copied to the top-level `config/modules`, which anyone signed in reads (as the other top-level `config/{k}`).
 
 ## Indexes
 

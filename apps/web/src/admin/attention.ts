@@ -15,6 +15,7 @@ import { documentQueueCounts } from '../data/hrDocuments';
 import { unshelvedCount } from '../data/inventory';
 import { type LeaveType, listLeaveTypes, pendingLeave } from '../data/leave';
 import { renewalsDueCount } from '../data/members';
+import { MODULE_KEYS } from '../data/modules';
 import type { Branch } from '../data/org';
 import { submittedRuns } from '../data/payroll';
 import { draftTemplateCount, hasHolidays, payrollOnBuiltInValues } from '../data/setupCounts';
@@ -232,11 +233,12 @@ export interface AttentionState {
  * seconds), every 2 minutes while the tab is in view and every 10 minutes while it is not, and straight away when
  * it comes back into view. The Master control counts have their own slow cycle: a new organization or branch,
  * leaving one of the Master control pages (so a fix shows at once), and otherwise at most every 10 minutes.
- * Nothing starts until the organization's branches are known, so there is one run at the start, not two.
+ * Nothing starts until the organization's branches and its module switches are known, so there is one run at the
+ * start, not two, and nothing is asked of a module that isn't On; a change of the switches counts afresh.
  */
 export function useAttention(): AttentionState {
   const { claims, user } = useAuth();
-  const { org, branch, orgsLoading, branchesLoading, moduleState } = useWorkspace();
+  const { org, branch, orgsLoading, branchesLoading, modulesLoading, moduleState } = useWorkspace();
   const { pathname } = useLocation();
   const onboarding = useMyOnboarding();
   const [loaded, setLoaded] = useState<AttentionData>(NOTHING);
@@ -254,7 +256,9 @@ export function useAttention(): AttentionState {
   const siteVersion = useRef(0);
   const now = useRef({ claims, org, user, moduleState });
   now.current = { claims, org, user, moduleState };
-  const ready = !orgsLoading && !branchesLoading;
+  const ready = !orgsLoading && !branchesLoading && !modulesLoading;
+  // Every module's state where the person works, as one plain value: it changes only when a state does.
+  const switches = MODULE_KEYS.map((k) => moduleState(k)).join(',');
 
   useEffect(() => {
     const again = () => setTick((n) => n + 1);
@@ -272,12 +276,12 @@ export function useAttention(): AttentionState {
     };
   }, []);
 
-  // A new organization or branch: forget the old counts and count afresh straight away. (Declared before the
-  // effects that load, so it has run by the time they look at `last`.)
+  // A new organization or branch, or switches that changed there: forget the old counts and count afresh straight
+  // away. (Declared before the effects that load, so it has run by the time they look at `last`.)
   useEffect(() => {
     // Only for a real change of place: an effect that merely runs again (React's development double run) must
     // not throw away the run that has just started.
-    const here = `${org?.id ?? ''}|${branch?.id ?? ''}`;
+    const here = `${org?.id ?? ''}|${branch?.id ?? ''}|${switches}`;
     if (place.current === here) return;
     place.current = here;
     last.current = 0;
@@ -286,7 +290,7 @@ export function useAttention(): AttentionState {
     slowRun.current += 1;
     setLoaded(NOTHING);
     setSlow(null);
-  }, [org?.id, branch?.id]);
+  }, [org?.id, branch?.id, switches]);
 
   // Something in the Website section was saved, published or followed up: read its counts again, and only those.
   useEffect(
@@ -343,7 +347,7 @@ export function useAttention(): AttentionState {
     const version = siteVersion.current;
     show(countsWebsite(claims, o) && on(paths.adminWebsite) ? siteOverview(uid) : null, (v) => (version === siteVersion.current ? websitePart(v, may('website.manage')) : {}));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, org?.id, branch?.id, user?.uid, pathname, tick]);
+  }, [ready, org?.id, branch?.id, user?.uid, pathname, tick, switches]);
 
   // The Master control counts, on their own slow cycle.
   useEffect(() => {
@@ -361,7 +365,7 @@ export function useAttention(): AttentionState {
       if (id === slowRun.current) setSlow(s);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, org?.id, branch?.id, user?.uid, pathname, tick]);
+  }, [ready, org?.id, branch?.id, user?.uid, pathname, tick, switches]);
 
   // The self-onboarding count and the courier check need no read here: the first is the shell's shared answer,
   // the second is on the branch document the workspace already holds.

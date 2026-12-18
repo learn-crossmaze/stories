@@ -99,6 +99,7 @@ beforeEach(async () => {
     await put(`orgs/${CORP}/plans/plan1`, { name: 'Monthly', status: 'ACTIVE' });
     await put('config/numbering', { book: 'B{YY}-{SEQ:5}' });
     await put(`orgs/${CORP}/config/modules`, { states: { deliveries: 'OFF' }, branches: { nth: { deliveries: 'ON' } } });
+    await put('config/modules', { website: 'OFF' });
     await put(`orgs/${CORP}/branches/cen/private/razorpay`, { keySecret: 's', webhookSecret: 'w' });
     await put(`orgs/${CORP}/paymentRequests/plink_1`, { branchId: 'cen', status: 'OPEN' });
     await put(`orgs/${CORP}/paymentRequests/plink_2`, { branchId: 'nth', status: 'OPEN' });
@@ -211,6 +212,10 @@ describe('organization isolation', () => {
     await assertFails(getDoc(doc(as('nobody', claims()), path)));
     await assertFails(setDoc(doc(as('root', claims({}, true)), path), { states: { deliveries: 'ON' } }));
     await assertFails(setDoc(doc(as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } })), path), { states: {} }));
+    // Head office's Website switch, copied for every console: a franchise's staff read it, no app writes it.
+    await assertSucceeds(getDoc(doc(as('fred', claims({ [FRAN]: { r: ['OWN'], b: ['*'] } })), 'config/modules')));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'config/modules')));
+    await assertFails(setDoc(doc(as('root', claims({}, true)), 'config/modules'), { website: 'ON' }));
   });
 
   it('payment gateway secrets are unreadable; payment requests follow branch scope', async () => {

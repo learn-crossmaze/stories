@@ -21,7 +21,7 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `deliveries` | Home delivery | Deliveries and pickups, riders and couriers, members' requests (`deliveries-*` and the member actions). | yes |
 | `onlinePayments` | Online payments | Razorpay links and UPI QR codes, members paying in the app, the branch gateway settings (`payments-createRequest`/`checkRequest`/`cancelRequest`, `me-pay`, `me-checkPayment`, `branches-setPaymentGateway`/`testPaymentGateway`). | yes |
 | `whatsapp` | WhatsApp messages | Messages to members and staff, and their settings (`whatsapp-*`). While it is off nothing is sent. | — |
-| `website` | Website | The console's Website and Enquiries sections (`site-*`). | — |
+| `website` | Website | The console's Website and Enquiries sections (`site-*`). Head office's alone (`headOffice`): one switch, on head office's list for the whole organization (§2). | — |
 | `people` | People (employees) | Employee records, private and bank details, designations, onboarding and offboarding (`employees-*`, `designations-*`, `hr-*`). | — |
 | `attendance` | Attendance | Check-in and out, shifts and holidays, corrections, finalizing months (`attendance-*`, `shifts-*`, `holidays-*`). | — |
 | `leave` | Leave | Leave types, applying and approving, balances, the monthly credit (`leave-*`, `leaveTypes-*`). | — |
@@ -66,6 +66,13 @@ state **for the organization** (a call about no branch) is the organization's, e
 states (written by a newer build) are ignored. The organization's staff and Super Admins read the document through
 the rules (`orgs/{o}/config/{k}`: `inOrg`); only `modules-set` writes it.
 
+**Head office's modules** (`headOffice` in the list: the Website, which belongs to the corporate organization) have one
+switch: head office's own state for the whole organization, whatever organization a call names. They have no branch
+overrides and other organizations have no switch for them. `modules-set` copies head office's state of them to
+**`config/modules`** (`{ website: 'OFF', updatedAt }`, a module left out has its standard state), which every signed-in
+console reads (the rules' `config/{k}`), as a franchise's staff can't read head office's switches. The router follows
+head office's own document, not the copy.
+
 **On**: in use. **Coming soon**: listed in the menu, greyed out with a "Coming soon" badge, and refused like Off (with
 "… is coming soon. It can't be used yet."). **Off**: hidden, and refused. Switching a module off **keeps everything
 recorded in it**; switching it on again brings it all back.
@@ -75,7 +82,9 @@ recorded in it**; switching it on again brings it all back.
 `modules-set { orgId, branchId: id | null, states: { <module>: 'ON' | 'COMING_SOON' | 'OFF' | null } }` — Super Admin
 only (`FORBIDDEN` for everyone else, Owners included). `branchId: null` sets the organization's states; a branch id
 sets that branch's (the branch must exist). `null` clears a state: the organization's module goes back to its
-standard state, the branch follows the organization again. Only the modules that change are written (a merge, so
+standard state, the branch follows the organization again. A head office's module (the Website) is set only for head
+office as a whole: a state for a branch or another organization is refused (`INVALID_INPUT`; clearing one is allowed),
+and a change of it is copied to `config/modules` in the same transaction. Only the modules that change are written (a merge, so
 switches a newer build stored are kept) and the answer lists them (`{ changed }`); nothing changed, nothing is written
 or logged. Each change is in the audit log as **`config.modules`** (entity `config`/`modules`, the branch, before and
 after of the changed modules; details readable by every auditor of that branch).
@@ -84,27 +93,46 @@ after of the changed modules; details readable by every auditor of that branch).
 
 **The router** (`core/router.ts`) checks the action's module before its handler runs, for `api` and the older
 routers alike. A call to a module that isn't On is refused with **`failed-precondition`/`MODULE_OFF`** and a plain
-message naming the module ("Home delivery is switched off at this branch.", "… for this organization.", "Payroll is
-coming soon. It can't be used yet."). Not signed in is refused first (`UNAUTHENTICATED`), as before. Which branch a
-call is about:
+message naming the module ("Home delivery is switched off at this branch.", "… for this organization.", "Website is
+switched off by head office.", "Payroll is coming soon. It can't be used yet."). Not signed in is refused first
+(`UNAUTHENTICATED`), as before. Which branch a call is about:
 
-- the branch(es) the input names (`branchId`, `fromBranchId`, `toBranchId`, `homeBranchId`): each must be On;
+- the places the input names (`branchId`, `fromBranchId`, `toBranchId`, `homeBranchId`): each branch must have it On,
+  and a branch field **sent as null** names head office (head office's payroll or attendance month, an employee there,
+  a letter template for the whole organization), which follows the organization's own state; a branch trying the
+  module doesn't make it On there;
 - else the record it names (a delivery, transfer, reservation, loan, subscription, payment request, employee, leave
   request, correction, offer letter, letter template), read only when the module is not the same at every branch:
   the record's branch (both branches of a transfer); a record with no branch (head office) follows the organization;
 - else (a call about the whole organization: settings, lists across branches, a person's own records) the module
   must be On for the organization **or at one of its branches**, so a module tried at one branch can be used there.
-- Website actions that name no organization follow the head office's switch (the corporate organization).
+  An action about the caller's own records that names no branch checks the module again at **their own branch** once it
+  knows it (`requireModuleAt`): their check-in (`attendance-punch` without `employeeId`), a correction they ask for
+  (`attendance-requestCorrection`) and their own leave (`leave-apply` without `employeeId`). So nobody checks in or
+  applies for leave where the module is off, and no request is left at a branch where nobody may decide it;
+- a head office's module (the Website) follows head office's own state, whatever organization the call names (a
+  franchise's branch page included).
+
+**Someone outside the organization** (not a Super Admin, not its staff, not a member's account holder or employee
+there; for the Website, not staff of any organization) is refused with **`FORBIDDEN`**, as the action refuses them,
+never with `MODULE_OFF`: which parts an organization or a branch uses, and at which branch a record is, are the
+organization's own. This is read only when a call is being refused.
 
 Each instance keeps an organization's switches for **30 seconds** (`MODULES_CACHE_MS`); `modules-set` forgets the
 instance's copy at once, so a change reaches every caller within a minute. If the switches can't be read, the call
 is refused as `BUSY` (retryable): never let through unchecked.
 
+**Reservations off at a branch:** copies that come back (`copies-inspect`, `copies-inspectMany`, `copies-repair`), are
+added (`copies-acquire`, bulk receiving) or arrive (`transfers-receive`) there go on the shelf, not to the members
+waiting (`nextWaiting` finds none): nobody could cancel or collect such a hold through Reservations. The queue keeps
+its order and goes on once it is switched on again. Holds already made keep their deadline: the desk can still issue
+the copy to the member it is held for, and when the hold runs out the copy goes back on the shelf.
+
 **Scheduled jobs** skip records where their module is not On (`jobGate`, read once per run):
 
 | Job | Module | While not On |
 |---|---|---|
-| Reserved copies lapsing (`expireHolds`) | reservations | holds at that branch wait; they lapse on the first run after it is on again |
+| Reserved copies lapsing (`expireHolds`) | reservations | not switched: holds still lapse when due, and their copy goes back on the shelf (nobody waiting gets one while it is off) |
 | Documents expiring (`expireDocuments`) | hrDocuments | documents keep their status until it is on |
 | Monthly leave credit (`accrueAll`) | leave | employees of that branch (head office: the organization's switch) get no credit; HR credits a missed month by hand (`leave-accrue`) once it is on |
 | WhatsApp sending (outbox) and the failure alerts | whatsapp | a queued message is dropped, not sent later (a reminder sent days late would mislead); no alerts for that branch |
@@ -113,12 +141,17 @@ is refused as `BUSY` (retryable): never let through unchecked.
 under way while Online payments is off, so no money is left unrecorded.
 
 **The staff console** reads the switches when it opens (and again after a change on the Modules page) and follows the
-state **at the branch chosen in the top bar** (the organization's for someone with no branch):
+state **at the branch chosen in the top bar** (the organization's for someone with no branch); for the Website, head
+office's (from `config/modules`), whichever organization the person works in (`Workspace` `moduleState`):
 
 - the menu leaves out a page whose module is Off and shows one Coming soon greyed out with its badge (not a link);
   a group with nothing left is not shown;
 - Quick find, the Dashboard (its list, figures, quick actions and check-in card) and the menu counts leave out what
-  belongs to a module that isn't On, and don't read it;
+  belongs to a module that isn't On, and don't read it. The counts and the Dashboard wait until the switches are in
+  (`modulesLoading`), so nothing is asked of a module that turns out to be Off, and count again when they change (a
+  module switched on is counted at once);
+- the Modules page shows the Website row only on head office's list for the whole organization, and says elsewhere
+  that the Website is head office's;
 - Master control → All settings leaves out the areas of such a module, and is itself left out of the menu when none
   of the areas the person may change is left;
 - a page of such a module, opened by its address, says "… is switched off" or "… is coming soon" instead.
@@ -128,6 +161,11 @@ state **at the branch chosen in the top bar** (the organization's for someone wi
 delivery off, `branch.delivery.enabled` is false and the delivery section is hidden; with Online payments off,
 `branch.onlinePayments` is false and members are told to pay at the branch.
 
-**Known limits:** a button for a switched-off module on a page of another module (for example a payment link button
-on a member's page with Online payments off) still shows; using it is refused with the plain message. Firestore reads
-the console makes directly are not switched (the data is kept and the rules still decide who reads it).
+**Known limits:** requests recorded before a module was switched off stay as they were: a leave request or a
+correction left pending at a branch where Leave or Attendance is then switched off still holds up finalizing that
+month (`LEAVE_PENDING`, `CORRECTIONS_PENDING`) until the module is on again to decide it. A button for a switched-off
+module on a page of another module (for example a payment link button on a member's page with Online payments off)
+still shows; using it is refused with the plain message. Firestore reads the console makes directly are not switched
+(the data is kept and the rules still decide who reads it). Someone outside an organization who sends an id that
+doesn't exist is refused by the action (`NOT_FOUND`) where the module is On for the organization and by the router
+(`FORBIDDEN`) where it is not.

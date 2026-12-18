@@ -248,7 +248,8 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 **Flow**
 
 - **Check in and out** (`attendance-punch`, with `punch: IN | OUT`): staff use the Today card on the dashboard or
-  My attendance. The server sets the time.
+  My attendance. The server sets the time. Refused where Attendance is switched off at the employee's own branch
+  (head office: the organization's switch; docs/MODULE_SWITCHES.md §4), as is asking for a correction.
   - A manager (`attendance.manage`) can record a check-in or check-out for someone at the desk.
   - A check-out after midnight closes an overnight shift that started the day before.
   - The punch answers with the day it wrote (its date, times and flags), so the card shows it without reading the
@@ -364,7 +365,8 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 **Flow**
 
 - **Apply** (`leave-apply`): the employee applies for their own leave. A leave approver can also record leave for
-  someone at their branch.
+  someone at their branch. Refused where Leave is switched off at the employee's own branch (docs/MODULE_SWITCHES.md
+  §4), so no request waits where nobody may decide it.
   - Refused when the dates overlap a waiting or approved request, fall in a finalized month, or come before
     the joining date.
   - Refused when the balance does not cover the days, unless the type is unlimited.

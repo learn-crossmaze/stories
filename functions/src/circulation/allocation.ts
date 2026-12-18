@@ -1,6 +1,8 @@
 import { type DocumentReference, FieldValue, type DocumentSnapshot, Timestamp, type Transaction } from 'firebase-admin/firestore';
 
+import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { moduleStateAt } from '../core/modules.js';
 import { branchValues, inEffect } from '../core/overrides.js';
 import { copyMachine } from '../inventory/copyState.js';
 import { type CopyEvent, logEvent } from '../inventory/copyOps.js';
@@ -20,8 +22,16 @@ export async function readCirculationConfig(tx: Transaction, orgId: string, bran
   return { holdHours: inEffect(num(branchValues(snap, branchId).reservationHoldHours), num(snap.get('reservationHoldHours')), DEFAULT_HOLD_HOURS).value };
 }
 
-/** Oldest WAITING reservations for a title at a branch (read phase). */
+/**
+ * Oldest WAITING reservations for a title at a branch (read phase). None while Reservations isn't On at the branch
+ * (Master control → Modules): a copy that comes back, is added or arrives there goes on the shelf, not to a hold
+ * nobody could cancel or collect through Reservations; the queue keeps its place until it is switched on again.
+ */
 export async function nextWaiting(tx: Transaction, orgId: string, branchId: string, bookId: string, limit = 1) {
+  const state = await moduleStateAt(orgId, 'reservations', branchId).catch(() => {
+    throw errors.busy();
+  });
+  if (state !== 'ON') return [];
   const q = db
     .collection(`orgs/${orgId}/reservations`)
     .where('bookId', '==', bookId)

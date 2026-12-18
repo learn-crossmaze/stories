@@ -2,18 +2,26 @@ import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { StoriesClaims } from '../auth/claims';
+import type { ModuleConfig, ModuleStates } from '../data/modules';
 import type { Branch, Org } from '../data/org';
 
 let claims: StoriesClaims = { v: 1, sa: false, o: {} };
 const getOrgs = vi.fn<(ids: string[]) => Promise<Org[]>>();
 const listAllOrgs = vi.fn<() => Promise<Org[]>>();
 const listBranches = vi.fn<(orgId: string) => Promise<Branch[]>>();
+const readModules = vi.fn<(orgId: string) => Promise<ModuleConfig>>();
+const readHeadOfficeSwitches = vi.fn<() => Promise<ModuleStates>>();
 
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ user: { uid: 'u1' }, claims }) }));
 vi.mock('../data/org', () => ({
   getOrgs: (ids: string[]) => getOrgs(ids),
   listAllOrgs: () => listAllOrgs(),
   listBranches: (orgId: string) => listBranches(orgId),
+}));
+vi.mock('../data/modules', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../data/modules')>()),
+  readModules: (orgId: string) => readModules(orgId),
+  readHeadOfficeSwitches: () => readHeadOfficeSwitches(),
 }));
 
 const { likelyOrgId, useWorkspace, WorkspaceProvider } = await import('../admin/Workspace');
@@ -79,6 +87,8 @@ beforeEach(() => {
   getOrgs.mockReset();
   listAllOrgs.mockReset();
   listBranches.mockReset();
+  readModules.mockReset().mockResolvedValue({ states: {}, branches: {} });
+  readHeadOfficeSwitches.mockReset().mockResolvedValue({});
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
@@ -214,5 +224,31 @@ describe('WorkspaceProvider', () => {
     act(() => workspace.reloadBranches());
     await waitFor(() => expect(last().branches).toEqual(['a1', 'a2']));
     expect(seen.slice(from).every((s) => !s.loading && s.org === 'alpha')).toBe(true);
+  });
+  it('says the switches are loading until both the organization’s and head office’s are in; the Website follows head office’s', async () => {
+    getOrgs.mockResolvedValue([org('alpha')]);
+    listBranches.mockResolvedValue([branch('a1')]);
+    const own = pending<ModuleConfig>();
+    const shared = pending<ModuleStates>();
+    readModules.mockReturnValue(own.promise);
+    readHeadOfficeSwitches.mockReturnValue(shared.promise);
+    mount();
+    await waitFor(() => expect(last()).toMatchObject({ org: 'alpha', branch: 'a1', loading: false }));
+    expect(workspace.modulesLoading).toBe(true);
+    await act(async () => own.resolve({ states: { website: 'ON' }, branches: { a1: { deliveries: 'OFF' } } }));
+    expect(workspace.modulesLoading).toBe(true);
+    await act(async () => shared.resolve({ website: 'OFF' }));
+    expect(workspace.modulesLoading).toBe(false);
+    expect([workspace.moduleState('deliveries'), workspace.moduleState('website'), workspace.moduleState('desk')]).toEqual(['OFF', 'OFF', 'ON']);
+  });
+
+  it('a switches read that fails counts as in (every module at its standard state; the server still refuses)', async () => {
+    getOrgs.mockResolvedValue([org('alpha')]);
+    listBranches.mockResolvedValue([branch('a1')]);
+    readModules.mockRejectedValue(new Error('offline'));
+    readHeadOfficeSwitches.mockRejectedValue(new Error('offline'));
+    mount();
+    await waitFor(() => expect(workspace.modulesLoading).toBe(false));
+    expect(workspace.moduleState('website')).toBe('ON');
   });
 });

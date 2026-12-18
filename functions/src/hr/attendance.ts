@@ -9,6 +9,7 @@ import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { LINKS, notify } from '../core/notify.js';
 import { db } from '../core/firebase.js';
+import { requireModuleAt } from '../core/modules.js';
 import { branchValues } from '../core/overrides.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
@@ -148,6 +149,9 @@ export const punch = command(
     const employee = input.employeeId ? await loadEmployee(tx, input.orgId, input.employeeId) : await ownEmployee(tx, input.orgId, actor);
     const self = isOwnRecord(actor, employee);
     if (!self) await requireFor(actor, 'attendance.manage', input.orgId, employee.get('branchId'), tx);
+    // One's own punch names no branch, so the router could only see Attendance On somewhere: it is checked here,
+    // at the employee's own branch (Master control → Modules).
+    await requireModuleAt(input.orgId, 'attendance', (employee.get('branchId') as string | null) ?? null);
     ensureWorking(employee);
     const now = Date.now();
     const today = businessDate(now);
@@ -249,6 +253,8 @@ export const requestCorrection = command(
   z.strictObject({ orgId: id, date, checkIn: time.nullable(), checkOut: time.nullable(), reason }),
   async ({ actor, input, requestId }, tx) => {
     const employee = await ownEmployee(tx, input.orgId, actor);
+    // Attendance at the employee's own branch: the request names none for the router to check.
+    await requireModuleAt(input.orgId, 'attendance', (employee.get('branchId') as string | null) ?? null);
     // The uid stays on the record after offboarding: only someone still working here may ask for a correction.
     ensureWorking(employee);
     if (input.date > businessDate(Date.now())) throw errors.invalid('That day has not happened yet.');
