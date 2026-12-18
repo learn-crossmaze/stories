@@ -76,10 +76,17 @@ export const seen = command('training-seen', seenInput, async ({ actor, input },
   if (!changed) return { deck: input.deck, marked: 0, slides: before };
   const merged = { ...before, ...fresh };
   const kept = Object.keys(merged).length > MOST_SLIDES ? fresh : merged;
-  // The deck's map is written whole, so slide ids are never read as field paths (they hold ":" and "~").
+  // The deck's map is written whole, so slide ids are never read as field paths (they hold ":" and "~"); the whole
+  // document is replaced, so when it was first written is carried over from what was read.
   tx.set(
     ref,
-    { uid: actor.uid, orgId: input.orgId, decks: { ...decks, [input.deck]: kept }, updatedAt: FieldValue.serverTimestamp(), ...(snap.exists ? {} : { createdAt: FieldValue.serverTimestamp() }) },
+    {
+      uid: actor.uid,
+      orgId: input.orgId,
+      decks: { ...decks, [input.deck]: kept },
+      updatedAt: FieldValue.serverTimestamp(),
+      createdAt: (snap.get('createdAt') as Timestamp | undefined) ?? FieldValue.serverTimestamp(),
+    },
     { merge: false },
   );
   return { deck: input.deck, marked: Object.entries(fresh).filter(([slide, hash]) => before[slide] !== hash).length, slides: kept };

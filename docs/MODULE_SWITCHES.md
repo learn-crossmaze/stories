@@ -49,6 +49,8 @@ Planned next: enquiries, cash book, expenses, purchasing, assets, tasks, feedbac
    pinned map in `functions/test/unit/modules.test.ts`.
 3. Give its menu items `module: '<key>'` (`apps/web/src/admin/nav.ts`; a group can carry it for all its items).
 4. A scheduled job for it checks `jobGate('<key>')` for each organization and branch it works on.
+5. Its Help guide carries `module: '<key>'` (`apps/web/src/help/guides/`, docs/HELP.md), so the guide and its slide
+   deck are hidden where the module is not On; a guide with no module may not cover its pages (a test fails).
 
 **Defaults:** with nothing stored, every module that was there when the switches came in is **On**. A module marked
 `isNew` (today `insights` and `dailySummary`, docs/DECISIONS.md D32) is **Off on the live project** until a Super

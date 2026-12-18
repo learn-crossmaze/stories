@@ -4,12 +4,13 @@ import type { Guide } from '../kit';
 import { guide as activityLog } from './activity-log';
 import { guide as attendance } from './attendance';
 import { guide as catalogue } from './catalogue';
-import { guide as dashboardReports } from './dashboard-reports';
+import { guide as dailySummary } from './daily-summary';
+import { guide as dashboard } from './dashboard';
 import { guide as deliveries } from './deliveries';
 import { guide as desk } from './desk';
 import { guide as employees } from './employees';
 import { guide as exportsFiles } from './exports-files';
-import { guide as helpTraining } from './help-training';
+import { guide as help } from './help';
 import { guide as hrDocuments } from './hr-documents';
 import { guide as inventory } from './inventory';
 import { guide as leave } from './leave';
@@ -18,13 +19,17 @@ import { guide as members } from './members';
 import { guide as myEmployment } from './my-employment';
 import { guide as payroll } from './payroll';
 import { guide as plansPayments } from './plans-payments';
+import { guide as reports } from './reports';
 import { guide as reservations } from './reservations';
+import { guide as training } from './training';
 import { guide as transfers } from './transfers';
 import { guide as website } from './website';
 import { guide as whatsapp } from './whatsapp';
 
 export const GUIDES: readonly Guide[] = [
-  dashboardReports,
+  dashboard,
+  dailySummary,
+  reports,
   desk,
   reservations,
   transfers,
@@ -44,7 +49,8 @@ export const GUIDES: readonly Guide[] = [
   masterControl,
   activityLog,
   exportsFiles,
-  helpTraining,
+  help,
+  training,
 ];
 
 export const guideByKey = (key: string): Guide | undefined => GUIDES.find((g) => g.key === key);

@@ -188,7 +188,7 @@ function DeckPage({ orgId, deckKey }: { orgId: string; deckKey: string }) {
       ) : (
         <>
           {progress.error && <Notice tone="warn">{hp.progressFailed}</Notice>}
-          <Slides orgId={orgId} deck={deck} seen={withSaved(orgId, progress.data?.decks)[deck.key] ?? {}} roles={guide.roles.map(roleName).join(', ')} />
+          <Slides orgId={orgId} deck={deck} seen={withSaved(orgId, progress.data?.decks)[deck.key] ?? {}} />
         </>
       )}
     </>
@@ -198,7 +198,7 @@ function DeckPage({ orgId, deckKey }: { orgId: string; deckKey: string }) {
 /** How long a slide's mark waits for the next before they are saved together. */
 export const SAVE_AFTER_MS = 1500;
 
-function Slides({ orgId, deck, seen, roles }: { orgId: string; deck: Deck; seen: Record<string, string>; roles: string }) {
+function Slides({ orgId, deck, seen }: { orgId: string; deck: Deck; seen: Record<string, string> }) {
   const [at, setAt] = useState(() => {
     const first = deck.slides.findIndex((s) => seen[s.id] !== s.hash);
     return first < 0 ? 0 : first;
@@ -328,7 +328,7 @@ function Slides({ orgId, deck, seen, roles }: { orgId: string; deck: Deck; seen:
         <progress value={progress.done} max={progress.total} aria-label={hp.progressLabel(deck.title)} />
       </div>
       <section className="card slide" aria-labelledby={`slide-${at}`}>
-        <SlideBody slide={slide} headingId={`slide-${at}`} roles={roles} />
+        <SlideBody slide={slide} headingId={`slide-${at}`} />
       </section>
       {saveFailed && <Notice tone="warn">{hp.savedFailed}</Notice>}
       <div className="deck-actions">
@@ -350,7 +350,7 @@ function Slides({ orgId, deck, seen, roles }: { orgId: string; deck: Deck; seen:
   );
 }
 
-function SlideBody({ slide, headingId, roles }: { slide: Slide; headingId: string; roles: string }) {
+function SlideBody({ slide, headingId }: { slide: Slide; headingId: string }) {
   const heading = (
     <h2 id={headingId} className="slide-title">
       {slide.title}
@@ -366,7 +366,7 @@ function SlideBody({ slide, headingId, roles }: { slide: Slide; headingId: strin
           </p>
         ))}
         {slide.where && <p>{hp.introWhere(slide.where)}</p>}
-        <p>{hp.introFor(roles)}</p>
+        {slide.roles?.length ? <p>{hp.introFor(slide.roles.map(roleName).join(', '))}</p> : null}
       </>
     );
   }

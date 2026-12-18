@@ -5,6 +5,7 @@
 // Each slide has an id that stays while its heading stays, and a hash of what it says. Someone's progress is the
 // hash they saw for each slide id (stored on the server, functions/src/training): when a slide's words change, its
 // hash changes and it counts as not seen again. Plain data, no React: the help index generator loads it too.
+import type { Role } from '../generated/rbac';
 import type { Flow, Guide } from './kit';
 
 export type SlideKind = 'intro' | 'steps' | 'flow' | 'tips';
@@ -20,6 +21,8 @@ export interface Slide {
   firstStep?: number;
   /** The intro: where it is in the menu. */
   where?: string;
+  /** The intro: the roles the guide is written for (part of what the slide says, so hashed with it). */
+  roles?: readonly Role[];
   flow?: Flow;
   /** What the slide says, hashed: a change makes it "not seen" again. */
   hash: string;
@@ -81,7 +84,7 @@ const part = (title: string, i: number, n: number) => (n > 1 ? `${title} (${i + 
 
 /** One guide's deck. */
 export function deckOf(g: Guide): Deck {
-  const raw: Omit<Slide, 'hash'>[] = [{ id: 'intro', kind: 'intro', title: g.title, lines: [g.summary], where: g.where }];
+  const raw: Omit<Slide, 'hash'>[] = [{ id: 'intro', kind: 'intro', title: g.title, lines: [g.summary], where: g.where, roles: g.roles }];
   for (const task of g.tasks) {
     const parts = chunks(task.steps, STEPS_PER_SLIDE);
     let first = 1;

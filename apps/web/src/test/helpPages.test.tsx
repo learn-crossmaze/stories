@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DeckMarks, TeamMember } from '../data/training';
+import type { ModuleKey } from '../generated/modules';
 import { paths } from '../paths';
 import { hp } from '../strings/help';
 
@@ -55,6 +56,7 @@ const { HelpPage } = await import('../admin/help/HelpPage');
 const { HelpButton } = await import('../admin/help/HelpButton');
 const { TrainingPage } = await import('../admin/help/TrainingPage');
 const { guidesFor } = await import('../admin/help/match');
+const { moduleStateAt } = await import('../data/modules');
 const { RELEASES } = await import('../admin/changelog');
 const { deckOf } = await import('../help/decks');
 const { GUIDES } = await import('../help/guides');
@@ -278,8 +280,11 @@ describe('the Training hub', () => {
     await user.click(await screen.findByRole('tab', { name: hp.tabStaff }));
     const lataRow = (await screen.findByRole('rowheader', { name: 'Lata' })).closest('tr')!;
     expect(world.teamAsked).toEqual(['cen']);
-    const decks = guidesFor({ roles: ['LIBRARIAN'], perms: new Set() }).length;
-    expect(lataRow).toHaveTextContent(`1 / ${decks}`);
+    // The decks as the switches have them at the branch: new modules (the reports, the daily summary) are Off there.
+    const atCentral = (key: ModuleKey) => moduleStateAt({ states: {}, branches: {} }, key, 'cen');
+    const decks = guidesFor({ roles: ['LIBRARIAN'], perms: new Set() }, atCentral);
+    expect(decks.map((e) => e.key)).not.toContain('reports');
+    expect(lataRow).toHaveTextContent(`1 / ${decks.length}`);
     expect(within(lataRow).getByText('Librarian')).toBeInTheDocument();
     const raviRow = screen.getByRole('rowheader', { name: 'Ravi' }).closest('tr')!;
     expect(raviRow).toHaveTextContent(hp.rolesOwn);

@@ -7,11 +7,12 @@ import { guideForPath, guidesFor, guidesForRole, isFor, searchGuides } from '../
 import { NAV, navItemFor, visibleNav } from '../admin/nav';
 import type { StoriesClaims } from '../auth/claims';
 import { HELP_INDEX } from '../generated/help';
+import { MODULES, type ModuleKey } from '../generated/modules';
 import { ROLES, type Role } from '../generated/rbac';
 import { deckOf, progressOf, STEPS_PER_SLIDE } from '../help/decks';
 import { GUIDES } from '../help/guides';
 import { checkGuides, helpEntries } from '../help/indexFile';
-import type { Guide } from '../help/kit';
+import { EVERYONE, type Guide } from '../help/kit';
 import { paths } from '../paths';
 
 // The Help guides (docs/HELP.md): well made, the help index written from them, every page of the menu with a guide,
@@ -32,7 +33,7 @@ describe('the guides', () => {
   });
 
   it('cover every area the console has', () => {
-    const want = ['desk', 'members', 'plans-payments', 'reservations', 'transfers', 'deliveries', 'catalogue', 'inventory', 'website', 'whatsapp', 'employees', 'attendance', 'leave', 'payroll', 'hr-documents', 'master-control', 'activity-log', 'exports-files', 'dashboard-reports'];
+    const want = ['desk', 'members', 'plans-payments', 'reservations', 'transfers', 'deliveries', 'catalogue', 'inventory', 'website', 'whatsapp', 'employees', 'attendance', 'leave', 'payroll', 'hr-documents', 'master-control', 'activity-log', 'exports-files', 'dashboard', 'reports', 'daily-summary', 'help', 'training'];
     expect(GUIDES.map((g) => g.key)).toEqual(expect.arrayContaining(want));
   });
 
@@ -64,10 +65,11 @@ describe('the guides', () => {
 
   it('belong to the module of their pages', () => {
     for (const g of GUIDES) {
-      if (!g.module) continue;
-      const modules = g.routes.map((r) => navItemFor(r)?.module).filter(Boolean);
-      expect(modules.length, g.key).toBeGreaterThan(0);
-      expect(modules.every((m) => m === g.module), g.key).toBe(true);
+      const modules = g.routes.map((r) => navItemFor(r)?.module);
+      // A module's guide covers its pages only (the daily summary has no page of its own, so it names none).
+      if (g.module) expect(modules.every((m) => m === g.module), g.key).toBe(true);
+      // A guide shown whatever is switched off covers no page a switch can hide: that page needs a guide of its module.
+      else expect(modules.filter(Boolean), g.key).toEqual([]);
     }
   });
 });
@@ -77,7 +79,7 @@ describe('the slide decks', () => {
 
   it('are built from the guide: an opening slide, its steps a few at a time, each flow chart and its tips', () => {
     const deck = deckOf(desk);
-    expect(deck.slides[0]).toMatchObject({ id: 'intro', kind: 'intro', title: desk.title, lines: [desk.summary], where: desk.where });
+    expect(deck.slides[0]).toMatchObject({ id: 'intro', kind: 'intro', title: desk.title, lines: [desk.summary], where: desk.where, roles: desk.roles });
     const steps = deck.slides.filter((s) => s.kind === 'steps');
     expect(steps.every((s) => s.lines.length <= STEPS_PER_SLIDE)).toBe(true);
     expect(steps.flatMap((s) => s.lines)).toEqual(desk.tasks.flatMap((t) => t.steps));
@@ -111,6 +113,10 @@ describe('the slide decks', () => {
     expect(p).toMatchObject({ total: after.slides.length, done: after.slides.length - 1, changed: 1 });
     expect(p.percent).toBeLessThan(100);
 
+    // The opening slide says who the guide is for: another role changes it too.
+    const widened = deckOf({ ...desk, roles: [...desk.roles, 'EMPLOYEE'] });
+    expect(widened.slides.filter((s, i) => s.hash !== before.slides[i].hash).map((s) => s.id)).toEqual(['intro']);
+
     // A new task is a new slide, not seen yet and not "changed".
     const grown: Guide = { ...desk, tasks: [...desk.tasks, { title: 'Something new', steps: ['Do the new thing.'] }] };
     expect(progressOf(marks(grown), seen)).toMatchObject({ done: before.slides.length, changed: 0, total: before.slides.length + 1 });
@@ -129,9 +135,11 @@ describe('finding guides', () => {
     expect(guideForPath(paths.adminModules)?.key).toBe('master-control');
     expect(guideForPath(paths.adminAudit)?.key).toBe('activity-log');
     // The Dashboard's address starts every Admin page's: it is its guide's only on the Dashboard itself.
-    expect(guideForPath(paths.admin)?.key).toBe('dashboard-reports');
+    expect(guideForPath(paths.admin)?.key).toBe('dashboard');
     expect(guideForPath('/admin/nowhere')).toBeUndefined();
-    expect(guideForPath(paths.adminHelp)?.key).toBe('help-training');
+    expect(guideForPath(paths.adminBranchReport)?.key).toBe('reports');
+    expect(guideForPath(paths.adminHelp)?.key).toBe('help');
+    expect(guideForPath(paths.adminTraining)?.key).toBe('training');
   });
 
   it('gives each person the guides for their roles, or for the pages a role of their own opens', () => {
@@ -146,6 +154,12 @@ describe('finding guides', () => {
     const shelver = keys({ roles: [], perms: new Set<string>(['books.view', 'copies.manage']) });
     expect(shelver).toEqual(expect.arrayContaining(['catalogue', 'inventory']));
     expect(shelver).not.toContain('payroll');
+    // Whatever their roles, everyone on staff gets the guides for the pages every menu has and those for everyone.
+    const forAll = ['dashboard', 'daily-summary', 'my-employment', 'exports-files', 'help', 'training'];
+    for (const g of forAll) expect(entry(g).roles, g).toEqual(EVERYONE);
+    expect(shelver).toEqual(expect.arrayContaining(forAll));
+    const nothing = keys({ roles: [], perms: new Set() });
+    expect([...nothing].sort()).toEqual([...forAll].sort());
     expect(keys({ roles: [], perms: new Set(), sa: true })).toHaveLength(HELP_INDEX.length);
     expect(isFor(entry('desk'), { roles: ['EMPLOYEE'], perms: new Set() })).toBe(false);
   });
@@ -155,6 +169,13 @@ describe('finding guides', () => {
     expect(guidesFor({ roles: ['HR_ADMIN'], perms: new Set() }, off).map((e) => e.key)).not.toContain('payroll');
     expect(guidesForRole('HR_ADMIN', off).map((e) => e.key)).not.toContain('payroll');
     expect(guidesForRole('HR_ADMIN').map((e) => e.key)).toContain('payroll');
+    // New modules start Off on the live project: the reports and the daily summary stay out of Help and the
+    // Training hub until they are switched on, while the Dashboard's own guide is always there.
+    const live = (key: ModuleKey) => ('isNew' in MODULES[key] ? 'OFF' : 'ON');
+    const owner = guidesFor({ roles: ['BRANCH_OWNER'], perms: new Set() }, live).map((e) => e.key);
+    expect(owner).toContain('dashboard');
+    expect(owner).not.toContain('reports');
+    expect(owner).not.toContain('daily-summary');
   });
 
   it('finds a guide by every word typed, in any order, in its headings or (given) anything it says', () => {

@@ -24,7 +24,7 @@ show the same words. Each `help/guides/<key>.ts` exports `guide: Guide` (`help/k
 | `title`, `summary`, `where` | What the area is, one or two sentences on what it is for, and where it is in the menu in the menu's own words ("Circulation → Circulation desk"). |
 | `roles` | The ready-made roles it is written for (kit.ts has `COUNTER` and `EVERYONE` for the usual sets). |
 | `routes` | The console pages it covers (paths from `paths.ts`); Help for this page opens it there and on the pages under them. |
-| `module` | Its module switch (docs/MODULE_SWITCHES.md), if any: where that is not On, the guide and its deck are hidden. |
+| `module` | Its module switch (docs/MODULE_SWITCHES.md), if any: where that is not On, the guide and its deck are hidden. A guide covers the pages of one module, or of none: a part of a page that has its own switch gets its own guide (the Dashboard's guide is core; the overviews and reports, and the daily summary, which has no page of its own and so no `routes`, are guides of their modules). |
 | `tasks` | Each job done on the page, as short numbered steps in the screen's own words. |
 | `flows` | Flow charts: `flow(title, start(…), step(…, who), ask(question, { text, to? }), …, end(…))`. |
 | `tips` | Good to know: rules, shortcuts and what happens by itself, one line each. |
@@ -54,8 +54,8 @@ changelog gets its lines. Then `npm run gen:help`. The checks:
   key and file name, words missing, an empty step, a chart that doesn't start or end or points at a box it doesn't
   have, a screenshot file name, a guide file not listed in `guides/index.ts`) or while the help index is out of date.
 - `apps/web/src/test/helpGuides.test.ts` fails for a menu page with no guide, a guide naming a page the console
-  doesn't have, a guide written for a role that can't open any of its pages, or a guide whose module differs from
-  its pages'.
+  doesn't have, a guide written for a role that can't open any of its pages, a guide whose module differs from
+  its pages', or a guide with no module naming a page that a module switch can hide.
 
 ## 2. The help index
 
@@ -69,7 +69,8 @@ index; the guides themselves (most of the words) load when a guide or deck is op
 - **Help** (Help and training → Help, `/admin/help`; everyone on staff): a search over every word of the guides (all
   the words typed, in any order), and "Show guides for": **Me** (the default), one ready-made role, or everyone.
   "Me" is the guides written for the person's roles; with roles of the organization's own (which no guide names),
-  the guides for the pages their menu shows; a Super Admin gets them all. A guide whose module is not On where the
+  the guides for the pages their menu shows (the Dashboard, My employment and Help and training are in everyone's);
+  whatever their roles, the guides written for every ready-made role (`EVERYONE`); a Super Admin gets them all. A guide whose module is not On where the
   person works is left out. Each guide opens on its own page, with a link to its slide deck while the Training hub
   is On.
 - **Help for this page** (the ? in the top bar): the guide whose `routes` name the longest part of the page's address
@@ -84,9 +85,9 @@ Help and training → Training hub (`/admin/training`), module `training` (docs/
 start** (docs/DECISIONS.md D33).
 
 **Decks are built from the guides** (`help/decks.ts`), never written by hand: an opening slide (what it is for,
-where, for whom), each task's steps at most four to a slide (a long task numbers on over several slides), each flow
+where, for which roles), each task's steps at most four to a slide (a long task numbers on over several slides), each flow
 chart, and the tips at most five to a slide. A slide's id stays while its heading stays (`intro`, `task:<heading>:<part>`,
-`flow:<title>`, `tips:<part>`); its **hash** is of what it says.
+`flow:<title>`, `tips:<part>`); its **hash** is of what it says (the opening slide's includes the roles it names).
 
 **Progress** is the hash each slide had when the person saw it, per deck. Worked out in the browser against the
 decks as they are now (`progressOf`): a slide counts as seen only if it was seen as it is now. When a guide changes,
@@ -112,7 +113,8 @@ that didn't change stay seen; a new slide is simply not seen. A deck is finished
 | `training-team` | query | `staff.view` at the branch (`branchId: null`: at every branch) | `{ orgId, branchId }` → `{ branchId, people: [{ uid, name, roles, perms, allBranches, decks, updatedAt }] }`, the caller left out |
 
 - Stored in **`orgs/{orgId}/trainingProgress/{uid}`**: `uid`, `orgId`, `decks` (deck → slide id → hash),
-  `updatedAt`, `createdAt`. Written only by `training-seen`, in a transaction (two marks at once both stay); read
+  `updatedAt`, `createdAt` (the first mark's time, carried over each time the document is written again). Written
+  only by `training-seen`, in a transaction (two marks at once both stay); read
   only through these actions (the rules deny every client read and write).
 - Limits: a deck key is a guide key (`a-z`, digits and `-`, at most 40 characters), a slide id at most 80 characters, at most 60 decks a
   person and 200 slides a deck (past that the deck keeps only the latest marks), 100 slides a call.

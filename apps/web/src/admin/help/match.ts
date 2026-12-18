@@ -5,6 +5,7 @@ import { permsIn, rolesIn } from '../../auth/claims';
 import { HELP_INDEX } from '../../generated/help';
 import type { ModuleKey } from '../../generated/modules';
 import type { HelpEntry } from '../../help/indexFile';
+import { EVERYONE } from '../../help/kit';
 import { paths } from '../../paths';
 import { ALL_ON, type ModuleStateOf, navItemFor, type Requirement } from '../nav';
 
@@ -42,19 +43,23 @@ export const personOf = (claims: StoriesClaims, orgId: string | null): Person =>
   sa: claims.sa,
 });
 
+/** Whether someone sees a menu item (`null`: everyone on staff does, as `visibleMenu` has it). */
 const meets = (p: Person, req: Requirement): boolean =>
-  req === null ? false : req === 'superAdmin' ? !!p.sa : (Array.isArray(req) ? req : [req]).some((perm) => p.perms.has(perm));
+  req === null ? true : req === 'superAdmin' ? !!p.sa : (Array.isArray(req) ? req : [req]).some((perm) => p.perms.has(perm));
+
+/** Written for every ready-made role: a guide for anyone on staff, whatever their roles (some cover no page). */
+const forEveryone = (e: HelpEntry) => EVERYONE.every((r) => e.roles.includes(r));
 
 /** Whether a guide's module is in use (a guide with none always is). */
 export const guideOn = (e: HelpEntry, stateOf: ModuleStateOf = ALL_ON) => !e.module || stateOf(e.module as ModuleKey) === 'ON';
 
 /**
- * Whether a guide is someone's: written for one of their roles, or (for roles of the organization's own, which no
- * guide names) covering a page whose menu item they see.
+ * Whether a guide is someone's: written for one of their roles or for everyone on staff, or (for roles of the
+ * organization's own, which no guide names) covering a page whose menu item they see.
  */
 export function isFor(e: HelpEntry, p: Person): boolean {
   if (p.sa) return true;
-  if (e.roles.some((r) => p.roles.includes(r))) return true;
+  if (forEveryone(e) || e.roles.some((r) => p.roles.includes(r))) return true;
   return e.routes.some((r) => {
     const item = navItemFor(r);
     return !!item && meets(p, item.requires);

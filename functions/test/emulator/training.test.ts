@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { db } from '../../src/core/firebase.js';
@@ -72,6 +73,8 @@ describe('training-seen and training-mine: a person\'s own progress', () => {
       ['task:issue-books-to-a-member:1', 'bbb2'],
     ]);
     expect(first).toEqual({ deck: 'desk', marked: 2, slides: { intro: 'aaa1', 'task:issue-books-to-a-member:1': 'bbb2' } });
+    const createdAt = (await progressDoc(worker).get()).get('createdAt') as Timestamp;
+    expect(createdAt).toBeInstanceOf(Timestamp);
     await mark(worker, 'help-training', [['intro', 'ccc3']]);
     // The guide changed: the slide seen again takes its new hash, the others stay.
     expect((await mark(worker, 'desk', [['intro', 'ddd4']])).marked).toBe(1);
@@ -80,7 +83,10 @@ describe('training-seen and training-mine: a person\'s own progress', () => {
     expect(back.updatedAt).not.toBeNull();
     // Only their own: another person's progress is apart.
     expect((await mineOf(librarian)).decks).toEqual({});
-    expect((await progressDoc(worker).get()).data()).toMatchObject({ uid: worker.uid, orgId: org });
+    // Each mark rewrites the whole document; when it was first written stays.
+    const stored = (await progressDoc(worker).get()).data()!;
+    expect(stored).toMatchObject({ uid: worker.uid, orgId: org });
+    expect((stored.createdAt as Timestamp).isEqual(createdAt)).toBe(true);
   });
 
   it('someone outside the organization may do neither', async () => {
