@@ -1,22 +1,149 @@
-// The actions each deployed function serves. Each domain's index.ts lists its
-// own actions; this file only joins them. Not exported from index.ts (Firebase
-// would deploy every entry as its own function).
+// The actions each deployed function serves, each domain loaded on first use. Each domain's index.ts lists its own
+// actions; this file says which domain holds each action prefix (`books` in `books-create`), so a call loads only the
+// domain it needs (and what that domain imports), and the deploy's discovery step, which loads index.ts, loads none
+// (docs/ARCHITECTURE.md, "Loading on first use"). Not exported from index.ts (Firebase would deploy every entry as
+// its own function). test/unit/routers.test.ts checks that every action is found through its prefix.
 import type { CallableFunction } from 'firebase-functions/v2/https';
 
-import * as billing from './billing/index.js';
-import * as catalogue from './catalogue/index.js';
-import * as circulation from './circulation/index.js';
-import * as delivery from './delivery/index.js';
-import * as hr from './hr/index.js';
-import * as inventory from './inventory/index.js';
-import * as members from './members/index.js';
-import * as messaging from './messaging/index.js';
-import * as organization from './organization/index.js';
-import * as platform from './platform/index.js';
-import * as site from './site/index.js';
+import type { ActionLookup } from './core/router.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Routes = Record<string, CallableFunction<any, any>>;
+export type Routes = Record<string, CallableFunction<any, any>>;
+
+export type TableName =
+  | 'platform'
+  | 'organization'
+  | 'messaging'
+  | 'site'
+  | 'catalogue'
+  | 'inventory'
+  | 'members'
+  | 'memberDelivery'
+  | 'billing'
+  | 'circulation'
+  | 'delivery'
+  | 'hr';
+
+/**
+ * Every table of actions, by name, in the order `api` has always joined them: each loads its domain when first asked
+ * for (Node keeps a module once loaded, so asking again costs nothing). Home delivery has two: its staff actions and
+ * the member self-service ones.
+ */
+const TABLES: Record<TableName, () => Promise<Routes>> = {
+  platform: async () => (await import('./platform/index.js')).routes,
+  organization: async () => (await import('./organization/index.js')).routes,
+  messaging: async () => (await import('./messaging/index.js')).routes,
+  site: async () => (await import('./site/index.js')).routes,
+  catalogue: async () => (await import('./catalogue/index.js')).routes,
+  inventory: async () => (await import('./inventory/index.js')).routes,
+  members: async () => (await import('./members/index.js')).routes,
+  memberDelivery: async () => (await import('./delivery/index.js')).memberRoutes,
+  billing: async () => (await import('./billing/index.js')).routes,
+  circulation: async () => (await import('./circulation/index.js')).routes,
+  delivery: async () => (await import('./delivery/index.js')).routes,
+  hr: async () => (await import('./hr/index.js')).routes,
+};
+
+export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
+
+/**
+ * The tables holding the actions of each prefix. A new prefix goes here (and in the web's ROUTERS,
+ * apps/web/src/data/api.ts); a unit test fails for an action its prefix doesn't lead to, and for a prefix that leads
+ * nowhere. `me` (member self-service) is in two: the members' own and home delivery's.
+ */
+export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
+  users: ['platform'],
+  platform: ['platform'],
+  signin: ['platform'],
+  orgs: ['organization'],
+  branches: ['organization'],
+  departments: ['organization'],
+  roles: ['organization'],
+  staff: ['organization'],
+  config: ['organization'],
+  modules: ['organization'],
+  whatsapp: ['messaging'],
+  email: ['messaging'],
+  notifications: ['messaging'],
+  site: ['site'],
+  books: ['catalogue'],
+  authors: ['catalogue'],
+  publishers: ['catalogue'],
+  categories: ['catalogue'],
+  copies: ['inventory'],
+  locations: ['inventory'],
+  members: ['members'],
+  me: ['members', 'memberDelivery'],
+  plans: ['billing'],
+  subscriptions: ['billing'],
+  payments: ['billing'],
+  deposits: ['billing'],
+  circulation: ['circulation'],
+  reservations: ['circulation'],
+  transfers: ['circulation'],
+  deliveries: ['delivery'],
+  employees: ['hr'],
+  designations: ['hr'],
+  hr: ['hr'],
+  documents: ['hr'],
+  documentTypes: ['hr'],
+  salary: ['hr'],
+  payroll: ['hr'],
+  payrollSettings: ['hr'],
+  payslips: ['hr'],
+  attendance: ['hr'],
+  shifts: ['hr'],
+  holidays: ['hr'],
+  leave: ['hr'],
+  leaveTypes: ['hr'],
+  letterTemplates: ['hr'],
+  letters: ['hr'],
+  offers: ['hr'],
+};
+
+/**
+ * The seven routers from before `api`, each with the tables it always served. Kept for one release so open tabs and a
+ * web build older or newer than the backend keep working (apps/web/src/data/api.ts falls back to them); then remove.
+ */
+export const ROUTERS = {
+  admin: ['platform', 'organization', 'messaging', 'site'],
+  catalogue: ['catalogue'],
+  inventory: ['inventory'],
+  members: ['members', 'memberDelivery'],
+  billing: ['billing'],
+  circulation: ['circulation', 'delivery'],
+  hr: ['hr'],
+} as const satisfies Record<string, readonly TableName[]>;
+
+export type RouterName = keyof typeof ROUTERS;
+
+/**
+ * What every function needs besides its own domain: the notification channels (WhatsApp, email), which messaging
+ * registers with the core as it loads (core/channels.ts). Any action, webhook or job may queue a notice, so each
+ * loads them before it runs.
+ */
+export const channels = async (): Promise<void> => {
+  await Promise.all([import('./messaging/whatsapp.js'), import('./messaging/email.js')]);
+};
+
+/** The action of that name among `tables`, loading only the domains its prefix leads to (undefined: none such). */
+export function lookupIn(tables: readonly TableName[]): ActionLookup {
+  const served = new Set(tables);
+  return async (action) => {
+    const prefix = action.split('-')[0];
+    const names = Object.hasOwn(PREFIXES, prefix) ? PREFIXES[prefix].filter((t) => served.has(t)) : [];
+    if (!names.length) return undefined;
+    const [found] = await Promise.all([Promise.all(names.map((t) => TABLES[t]())), channels()]);
+    const routes = found.find((r) => Object.hasOwn(r, action));
+    return routes?.[action];
+  };
+}
+
+/** Every action `api` serves. */
+export const lookupAction = lookupIn(TABLE_NAMES);
+
+/** The actions an older router served. */
+export const lookupLegacy = (router: RouterName) => lookupIn(ROUTERS[router]);
 
 /** Joins action tables into one. Two tables defining the same action is a mistake (a plain spread would silently keep the last), so it throws. */
 export function merge(...tables: Routes[]): Routes {
@@ -30,29 +157,23 @@ export function merge(...tables: Routes[]): Routes {
   return all;
 }
 
-/** Every action of every domain: what the one `api` function serves. */
-export const API_ROUTES = merge(
-  platform.routes, organization.routes, messaging.routes, site.routes,
-  catalogue.routes,
-  inventory.routes,
-  members.routes, delivery.memberRoutes,
-  billing.routes,
-  circulation.routes, delivery.routes,
-  hr.routes,
-);
+/** One table, loaded (tests). */
+export const loadTable = (name: TableName): Promise<Routes> => TABLES[name]();
 
 /**
- * The seven routers from before `api`, each with the actions it always served. Kept for one release so open tabs and a
- * web build older or newer than the backend keep working (apps/web/src/data/api.ts falls back to them); then remove.
+ * Every action of every domain, all loaded: for the maintenance job (each command's step after its commit is known by
+ * name once its module has loaded, core/afterSteps.ts) and for tests that walk every action.
  */
-export const ROUTES = {
-  admin: { ...platform.routes, ...organization.routes, ...messaging.routes, ...site.routes },
-  catalogue: catalogue.routes,
-  inventory: inventory.routes,
-  members: { ...members.routes, ...delivery.memberRoutes },
-  billing: billing.routes,
-  circulation: { ...circulation.routes, ...delivery.routes },
-  hr: hr.routes,
-};
+export async function everyAction(): Promise<Routes> {
+  const [tables] = await Promise.all([Promise.all(TABLE_NAMES.map((t) => TABLES[t]())), channels()]);
+  return merge(...tables);
+}
 
-export type RouterName = keyof typeof ROUTES;
+/** The actions of each older router, all loaded (tests). */
+export async function legacyRoutes(): Promise<Record<RouterName, Routes>> {
+  const out = {} as Record<RouterName, Routes>;
+  for (const [router, tables] of Object.entries(ROUTERS) as [RouterName, readonly TableName[]][]) {
+    out[router] = merge(...(await Promise.all(tables.map((t) => TABLES[t]()))));
+  }
+  return out;
+}

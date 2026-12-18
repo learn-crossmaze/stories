@@ -1,11 +1,9 @@
 import { FieldValue, type QueryDocumentSnapshot, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
 
-import { REGION, db } from '../core/firebase.js';
+import { db } from '../core/firebase.js';
 import { holdersAt, LINKS, type Notice, notifyNew } from '../core/notify.js';
-import { SEALING_KEY } from '../core/secrets.js';
-import { JOB_OPTIONS, sweep } from '../core/sweep.js';
+import { sweep } from '../core/sweep.js';
 import { dateKeyIST } from '../core/time.js';
 import { recheckCancelled, recheckRequest } from './online.js';
 import { recheckRefund } from './refunds.js';
@@ -259,8 +257,3 @@ async function alertStuck(now: number, requests: StuckRequest[]): Promise<number
   }
   return told;
 }
-
-/** 02:10 India time, every night. Bound to the sealing key: it opens each branch's Razorpay key (core/secrets.ts). */
-export const nightlyCheck = onSchedule({ schedule: 'every day 02:10', region: REGION, timeZone: 'Asia/Kolkata', ...JOB_OPTIONS, secrets: [SEALING_KEY] }, async () => {
-  await checkPayments();
-});

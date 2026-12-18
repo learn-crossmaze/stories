@@ -8,6 +8,8 @@ export default defineConfig({
     hookTimeout: 30_000,
     fileParallelism: false,
     setupFiles: ['./test/setup.ts'],
+    // The index audit: emulator runs record each query's shape and check them all at the end (docs/TESTING.md).
+    globalSetup: ['./test/indexAudit/globalSetup.ts'],
     env: {
       GCLOUD_PROJECT: 'demo-stories',
       BOOTSTRAP_SUPER_ADMIN_EMAIL: 'owner@stories.test',

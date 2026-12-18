@@ -1750,6 +1750,17 @@
       "fieldPath": "expireAt",
       "ttl": true,
       "indexes": []
+    },
+    {
+      "collectionGroup": "perfStats",
+      "fieldPath": "calls",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "perfStats",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
     }
   ]
 }

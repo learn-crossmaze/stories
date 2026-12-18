@@ -704,5 +704,9 @@ describe('default deny', () => {
     await assertFails(deleteDoc(doc(root, 'rateLimits/me-join:uid:nobody@2026-12-17T09')));
     await assertFails(getDoc(doc(root, 'platform/state')));
     await assertFails(getDocs(collection(root, `orgs/${CORP}/branchCodes`)));
+    // The speed figures (functions/src/core/perf.ts): Super Admins read them through platform-speed, never directly.
+    await assertFails(getDoc(doc(root, 'perfStats/2026-12-18')));
+    await assertFails(getDocs(collection(root, 'perfStats')));
+    await assertFails(setDoc(doc(root, 'perfStats/2026-12-18'), { calls: {} }));
   });
 });

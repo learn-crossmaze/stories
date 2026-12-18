@@ -1,15 +1,10 @@
 import { logger } from 'firebase-functions';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
 
 import { retryAfterSteps } from '../core/afterSteps.js';
 import { syncStaleClaims } from '../core/claims.js';
-import { REGION } from '../core/firebase.js';
-import { SEALING_KEY } from '../core/secrets.js';
-import { JOB_OPTIONS } from '../core/sweep.js';
 import { alertEmailFailures, reapEmailOutbox } from '../messaging/email.js';
 import { alertFailures, reapOutbox } from '../messaging/outbox.js';
-// Every action module, so the after-step sweep knows each command's step (they register as they load).
-import '../routes.js';
+import { everyAction } from '../routes.js';
 import { refreshShowcaseIfStale } from '../site/showcase.js';
 import { writeSealingCheck } from './sealingCheck.js';
 import { markForSecondStep } from './secondStep.js';
@@ -32,6 +27,8 @@ import { markForSecondStep } from './secondStep.js';
  * Each step is independent; one failing never stops the others.
  */
 export async function runMaintenance() {
+  // Every action module, so the after-step sweep knows each command's step (they register as their modules load).
+  await everyAction();
   const whatsapp = async () => {
     await reapOutbox();
     await alertFailures();
@@ -51,10 +48,3 @@ export async function runMaintenance() {
   for (const f of failed) logger.error('maintenance: a step failed', { error: String((f as PromiseRejectedResult).reason) });
   if (failed.length) throw new Error('maintenance: a step failed (see the log above)');
 }
-
-/**
- * Bound to the sealing key: sending a WhatsApp message opens the branch's sealed access token, an email the platform's
- * sealed API key, steps after a commit open Razorpay and courier keys, and the sealing check is sealed with it
- * (core/secrets.ts).
- */
-export const maintenance = onSchedule({ schedule: 'every 15 minutes', region: REGION, timeZone: 'Asia/Kolkata', ...JOB_OPTIONS, secrets: [SEALING_KEY] }, runMaintenance);

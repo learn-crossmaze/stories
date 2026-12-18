@@ -39,6 +39,7 @@ const SettingsHubPage = lazyPage(() => import('./control/SettingsHub'), 'Setting
 const LibraryRulesPage = lazyPage(() => import('./control/LibraryRules'), 'LibraryRulesPage');
 const ModulesPage = lazyPage(() => import('./control/Modules'), 'ModulesPage');
 const VersionsPage = lazyPage(() => import('./control/Versions'), 'VersionsPage');
+const SpeedPage = lazyPage(() => import('./control/Speed'), 'SpeedPage');
 const NotificationsPage = lazyPage(() => import('./control/Notifications'), 'NotificationsPage');
 const EmailPage = lazyPage(() => import('./control/Email'), 'EmailPage');
 const BranchesPage = lazyPage(() => import('./organization/Branches'), 'BranchesPage');
@@ -169,6 +170,7 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminNotifications, guard(paths.adminNotifications, <NotificationsPage />)],
         [paths.adminEmail, guard(paths.adminEmail, <EmailPage />)],
         [paths.adminVersions, guard(paths.adminVersions, <VersionsPage />)],
+        [paths.adminSpeed, guard(paths.adminSpeed, <SpeedPage />)],
         [paths.adminAudit, guard(paths.adminAudit, <AuditPage />)],
     ] as [string, ReactNode][]),
     ...([

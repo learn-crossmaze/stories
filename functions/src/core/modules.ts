@@ -10,6 +10,7 @@ import type { DocumentData } from 'firebase-admin/firestore';
 
 import { AppError, errors } from './errors.js';
 import { db } from './firebase.js';
+import { IN_PRODUCTION } from './options.js';
 import { id } from './schemas.js';
 
 export const MODULE_STATES = ['ON', 'COMING_SOON', 'OFF'] as const;
@@ -71,8 +72,8 @@ export const isModuleKey = (k: unknown): k is ModuleKey => typeof k === 'string'
 export const isModuleState = (s: unknown): s is ModuleState => (MODULE_STATES as readonly unknown[]).includes(s);
 export const moduleDef = (key: ModuleKey): ModuleDef => MODULES[key];
 
-/** The live project, not the emulators (the emulators set these for every process they start). */
-export const IN_PRODUCTION = !process.env.FUNCTIONS_EMULATOR && !process.env.FIRESTORE_EMULATOR_HOST;
+/** The live project, not the emulators (core/options.ts). */
+export { IN_PRODUCTION };
 
 /** A module's state while Master control has stored none for it (see `ModuleDef.isNew`). */
 export const standardOf = (def: ModuleDef, production = IN_PRODUCTION): ModuleState => (def.isNew && production ? 'OFF' : 'ON');

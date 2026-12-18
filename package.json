@@ -37,8 +37,9 @@
     "audit:deps": "node tools/audit-deps.mjs",
     "docs:links": "node tools/check-docs.mjs",
     "modules:check": "node tools/check-modules.mjs --check",
+    "functions:package": "node tools/check-functions-package.mjs",
     "modules:map": "node tools/check-modules.mjs",
-    "ci": "npm run lint && npm run typecheck && npm run secrets:check && npm run audit:deps && npm run gen:rbac -- --check && npm run docs:links && npm run modules:check && npm run docs:check && npm run errors:check && npm run switches:check && npm run test:tools && npm run test:web && npm run test:site && npm run test:functions && npm run test:rules && npm run build && npm run build:site && npm --prefix functions run build"
+    "ci": "npm run lint && npm run typecheck && npm run secrets:check && npm run audit:deps && npm run gen:rbac -- --check && npm run docs:links && npm run modules:check && npm run docs:check && npm run errors:check && npm run switches:check && npm run test:tools && npm run test:web && npm run test:site && npm run test:functions && npm run test:rules && npm run build && npm run build:site && npm --prefix functions run build && npm run functions:package"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

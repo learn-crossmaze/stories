@@ -8,6 +8,7 @@ import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { bookNumber } from '../core/numbering.js';
+import { cachedDoc } from '../core/readCache.js';
 import { planAcquisition } from './acquisition.js';
 import { id, reason } from '../core/schemas.js';
 import { type Copy, copyRef, loadCopy, requireStatus, transition } from './copyOps.js';
@@ -347,7 +348,8 @@ export const locate = query(
     }
     if (!snap?.exists) throw errors.notFound('Copy');
     const c = snap.data()!;
-    const branchName = async (branchId: string) => ((await db.doc(`orgs/${input.orgId}/branches/${branchId}`).get()).get('name') as string | undefined) ?? branchId;
+    // Names shown at the desk, on every scan: a copy from the last few seconds will do (core/readCache.ts).
+    const branchName = async (branchId: string) => ((await cachedDoc(db.doc(`orgs/${input.orgId}/branches/${branchId}`))).get('name') as string | undefined) ?? branchId;
     const [currentBranchName, owningBranchName, canOpen] = await Promise.all([
       branchName(c.currentBranchId),
       branchName(c.owningBranchId),

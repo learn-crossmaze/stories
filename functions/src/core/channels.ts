@@ -8,8 +8,8 @@ import { primeNotifySettings } from './notifySettings.js';
 /**
  * The channels a notification can be queued on besides the app: WhatsApp and email (docs/EMAIL.md §3). Each is run
  * by the messaging module, which registers its queue here when it loads (messaging/whatsapp.ts, messaging/email.ts),
- * so the core can send through it without importing a module (D27). Every deployed function loads every module
- * (functions/src/index.ts), so in production both are always there.
+ * so the core can send through it without importing a module (D27). Every deployed function loads both before it runs
+ * anything (`channels()` in functions/src/routes.ts), so in production both are always there.
  */
 export type QueueChannel = 'whatsapp' | 'email';
 

@@ -23,6 +23,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   Folder,
+  Gauge,
   History,
   House,
   IdCard,
@@ -119,6 +120,7 @@ const icons = {
   external: ExternalLink,
   sheet: FileSpreadsheet,
   mail: Mail,
+  speed: Gauge,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;

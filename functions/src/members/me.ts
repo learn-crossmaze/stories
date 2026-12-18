@@ -8,6 +8,7 @@ import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { cachedModules, stateAt } from '../core/modules.js';
 import type { Actor } from '../core/rbac.js';
+import { cachedDoc } from '../core/readCache.js';
 import { id } from '../core/schemas.js';
 import { cancelReservation, placeReservation } from '../circulation/reservations.js';
 import { hasVerifiedEmail, MAX_CHILDREN_PER_ACCOUNT, ME_LIMITS } from './limits.js';
@@ -128,8 +129,9 @@ export const overview = query('me-overview', z.strictObject({}), async ({ actor 
       const member = m.data() as Member & { address: unknown };
       const o = (path: string) => db.collection(`orgs/${orgId}/${path}`);
       const [org, branch, subs, payments, loans, reservations, deposit, ledger, plans, deliveries, switches] = await Promise.all([
-        once(`orgs/${orgId}`, () => db.doc(`orgs/${orgId}`).get()),
-        once(`branches/${orgId}/${member.homeBranchId}`, () => db.doc(`orgs/${orgId}/branches/${member.homeBranchId}`).get()),
+        // Shown only (names, contact, whether online payment is offered): a copy from the last few seconds will do.
+        once(`orgs/${orgId}`, () => cachedDoc(db.doc(`orgs/${orgId}`))),
+        once(`branches/${orgId}/${member.homeBranchId}`, () => cachedDoc(db.doc(`orgs/${orgId}/branches/${member.homeBranchId}`))),
         o('subscriptions').where('memberId', '==', m.id).orderBy('createdAt', 'desc').limit(12).get(),
         o('payments').where('memberId', '==', m.id).orderBy('at', 'desc').limit(30).get(),
         o('loans').where('memberId', '==', m.id).orderBy('issuedAt', 'desc').limit(50).get(),

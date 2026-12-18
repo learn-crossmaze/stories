@@ -25,6 +25,16 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'Speed: how long the work behind each screen takes',
+    for: ['SUPER_ADMIN'],
+    lines: [
+      'A new page for Super Admins, Master control → Speed, shows the slowest work on the live site (each screen’s actions, the scheduled jobs, messages from Razorpay, WhatsApp and couriers) and the work that reads the most records from the database, for today, the last 7 days or the last 30.',
+      'It shows numbers only: how many calls, how long they took on average and at most, how many took over 2 seconds or failed, and how many records they read. Who called, and with what, is never kept.',
+      'The server also starts faster after a quiet spell: each part of Stories now loads the first time it is used, not all at once.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'A code by email after signing in, for Super Admins and Branch Owners',
     for: ['SUPER_ADMIN', 'BRANCH_OWNER'],
     lines: [

@@ -2,7 +2,8 @@ import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } f
 
 import type { DocumentReference, DocumentSnapshot } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
-import { defineSecret } from 'firebase-functions/params';
+
+import { SEALING_KEY } from './options.js';
 
 // Secrets a branch enters (its Razorpay key secret, its WhatsApp access token, a courier's API key) are stored sealed:
 // AES-256-GCM with a key that lives in Secret Manager, never in Firestore. Security Rules already keep clients away
@@ -18,13 +19,8 @@ import { defineSecret } from 'firebase-functions/params';
 // The key (`STORIES_SEALING_KEY`, 32 random bytes, base64) never changes: values sealed with it and the index entries
 // keyed with it would no longer open or match. docs/DEPLOYMENT.md says how it is created.
 
-/**
- * Bound to every function that seals, opens or digests (functions/src/index.ts; test/unit/secrets.test.ts checks). The
- * description is what a deploy shows when it asks for a missing key.
- */
-export const SEALING_KEY = defineSecret('STORIES_SEALING_KEY', {
-  description: `32 random bytes, base64. Make one with: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))" and paste what it prints. Set it once and never change it (docs/DEPLOYMENT.md §0).`,
-});
+/** Bound to every function that seals, opens or digests; declared with the functions' other options (core/options.ts). */
+export { SEALING_KEY };
 
 /** The prefix of a sealed value. Anything else in a secret field is plaintext saved before sealing (opened as is). */
 const VERSION = 'v1:';

@@ -36,6 +36,7 @@ export const routes = {
   }),
 };
 
-export const sendWhatsApp = outbox.sendQueued;
-export const sendEmail = email.sendQueuedEmail;
+// What the senders run as each message is queued (functions/src/index.ts declares their triggers).
+export const sendWhatsApp = outbox.deliver;
+export const sendEmail = email.deliverEmail;
 export const handleWhatsAppWebhook = outbox.handleWebhook;

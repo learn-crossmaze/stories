@@ -1,10 +1,9 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
 
 import { recordAudit } from '../core/audit.js';
-import { db, REGION } from '../core/firebase.js';
-import { JOB_OPTIONS, sweep } from '../core/sweep.js';
+import { db } from '../core/firebase.js';
+import { sweep } from '../core/sweep.js';
 import { subscriptionMachine } from '../machines/billing.js';
 import { queueRenewalReminders } from '../messaging/outbox.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
@@ -49,10 +48,13 @@ export async function expireDueSubscriptions(now = new Date()): Promise<number> 
   return run.changed;
 }
 
-/** Hourly: ends terms, then queues renewal reminders for the scheduled hour (each step runs even if the other fails). */
-export const expireSweep = onSchedule({ schedule: 'every 60 minutes', region: REGION, timeZone: 'Asia/Kolkata', ...JOB_OPTIONS }, async (event) => {
-  const hour = new Date(event.scheduleTime);
+/**
+ * The hourly job (functions/src/index.ts): ends terms, then queues renewal reminders for the scheduled hour (each step
+ * runs even if the other fails).
+ */
+export async function expireAndRemind(scheduleTime: string) {
+  const hour = new Date(scheduleTime);
   const results = await Promise.allSettled([expireDueSubscriptions(hour), queueRenewalReminders(hour)]);
   for (const r of results) if (r.status === 'rejected') logger.error('expireSubscriptions: a step failed', { error: String(r.reason) });
   if (results.some((r) => r.status === 'rejected')) throw new Error('expireSubscriptions: a step failed (see the log above)');
-});
+}

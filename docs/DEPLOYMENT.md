@@ -104,7 +104,7 @@ npm run publish:all
 
 It gets the latest code (refusing a copy with changes or new files, as the deploy guard below does, whatever the
 options), installs (`npm ci` for the apps and the functions), signs you in to Firebase if needed, and deploys
-`firestore,functions,storage` (with `FUNCTIONS_DISCOVERY_TIMEOUT` set for Windows). No tests and no site builds run
+`firestore,functions,storage`. No tests and no site builds run
 on your computer: GitHub has done them. Options: `--dry-run`, `--no-pull`, `--no-install`, `--skip-ci-check`
 (emergency only, below). The script is `tools/publish.mjs`.
 
@@ -181,6 +181,13 @@ docs/EMAIL.md), and the website's book shelves (rebuilt every 6 hours). `payment
 §Nightly check). Don't split actions back into separate exported functions: a new action in its domain's
 `index.ts` is served by `api` (`functions/src/routes.ts`).
 
+Reading `functions/src/index.ts` loads only `firebase-functions` and three small files (`core/options.ts`,
+`core/router.ts`, `routes.ts`); each domain loads on its first call (docs/ARCHITECTURE.md §Loading on first use). So
+the deploy's discovery step, which reads that file with a 10-second limit, takes about 0.6 seconds (it took 1.1 to 1.2
+before), and a new instance starts sooner. `npm run functions:package` (in CI after the functions build) fails if the
+entry loads anything else, or if the upload, as the Firebase CLI computes it from `firebase.json`, would miss a file
+the functions load.
+
 `api` goes to sleep when nobody has called it for about 15 minutes, and the first call after that waits a few
 seconds while it starts. The app softens this by pinging it when someone opens the console or the member area.
 To remove the wait altogether, keep one instance always running: add `minInstances: 1` next to `memory` on the
@@ -207,7 +214,7 @@ Without a key Google Books' shared anonymous quota is usually exhausted, and the
 1. **TTL policies** are deployed with the indexes (`fieldOverrides` with `"ttl": true` in
    `firebase/firestore.indexes.json`): `idempotency` (30 days), `notifications` and `whatsappOutbox` (90 days),
    `siteCalls` (400 days), `rateLimits` (the hourly limits' counters, kept an hour past their hour), `signinCodes`
-   (codes of the second sign-in step nobody used, a day) and `siteRate` (the website's
+   (codes of the second sign-in step nobody used, a day), `perfStats` (the speed figures, 60 days) and `siteRate` (the website's
    counters before `rateLimits`; nothing writes there any more, so its policy can go once the last ones have
    expired), all on `expireAt`. Nothing to do by hand; Firestore → TTL shows them a few minutes after the deploy.
 2. **Claim Super Admin:** sign in to the site as `learn@crossmaze.in` (email verified), open `/setup`, click

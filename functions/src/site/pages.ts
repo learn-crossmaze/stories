@@ -6,6 +6,7 @@ import { logger } from 'firebase-functions';
 import type { Request } from 'firebase-functions/v2/https';
 
 import { db } from '../core/firebase.js';
+import { cachedDoc } from '../core/readCache.js';
 import type { BranchDraft, JobDraft, PostDraft, SectionsDraft, SettingsDraft } from './content.js';
 import { sectionsDraft, settingsDraft, todayInIndia } from './content.js';
 import type { SiteDoc } from './admin.js';
@@ -121,7 +122,9 @@ async function postPage(doc: SiteDoc, draft: PostDraft, preview: boolean): Promi
 
 async function branchPage(doc: SiteDoc, draft: BranchDraft, preview: boolean): Promise<Page | null> {
   if (!doc.orgId || !doc.branchId) return null;
-  const snap = await db.doc(`orgs/${doc.orgId}/branches/${doc.branchId}`).get();
+  // A preview shows what was just saved; the live page may use a copy from the last few seconds (core/readCache.ts).
+  const ref = db.doc(`orgs/${doc.orgId}/branches/${doc.branchId}`);
+  const snap = await (preview ? ref.get() : cachedDoc(ref));
   if (!snap.exists || snap.get('status') !== 'ACTIVE') return null;
   const branch = toPublicBranch(snap, doc.orgId);
   const [books, posts] = await Promise.all([

@@ -95,9 +95,8 @@ else run('npx firebase login', { what: 'Firebase sign-in' });
 
 // ------------------------------------------------------------------ 4. backend
 step(4, 'Deploying the backend (functions, Firestore rules and indexes, Storage rules)');
-// Loading the functions code can take longer than Firebase's default 10 seconds on Windows.
 run(`npx firebase deploy --only firestore,functions,storage --project ${PROJECT}`, {
-  env: { FUNCTIONS_DISCOVERY_TIMEOUT: '60', ...(force ? { STORIES_DEPLOY_FORCE: '1' } : {}) },
+  env: force ? { STORIES_DEPLOY_FORCE: '1' } : {},
   what: 'The backend deploy',
 });
 

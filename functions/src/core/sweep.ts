@@ -1,8 +1,8 @@
 import type { Query, QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 
-/** Options every scheduled job should run with: room for a full sweep instead of the 60 s default. */
-export const JOB_OPTIONS = { timeoutSeconds: 540, memory: '512MiB' } as const;
+/** Options every scheduled job runs with (functions/src/index.ts declares the jobs). */
+export { JOB_OPTIONS } from './options.js';
 
 export interface SweepOptions {
   /** Documents read per page. */

@@ -52,8 +52,9 @@ actions are rejected (`not-found`, "Unknown action.").
     `afterPending` 5 minutes after the commit (`afterDueAt`) is claimed, its try counted (`afterAttempts`), and the
     step run again, up to 6 times, waiting 15 minutes, then 30, 1, 2 and 4 hours. Then it gives up: the record keeps
     `afterError` and `afterGaveUpAt`, and the log has `afterStep: GAVE_UP` at error level. Every command's `after`
-    is registered by name as its module loads (the maintenance job imports `routes.ts`); a record whose action no
-    longer has one is given up at once.
+    is registered by name as its module loads (domains load on first use; the maintenance job loads every one
+    through `everyAction()` in `routes.ts` before it starts); a record whose action no longer has one is given up at
+    once.
   - **Records from before the sweep** (`adoptOldRecords`) kept only the action, the caller and the result, so the
     sweep's query can't see them. Each run of the job takes them up once: the requestId from the record's id, the
     organization from the audit entry the command wrote with that requestId, due once its 5 minutes have passed.
@@ -209,12 +210,20 @@ logged. Scheduled jobs log one summary per run (`job`, `processed`, `changed`, `
 line per failed document (`path`). Useful Cloud Logging filters: `jsonPayload.fn="copies-receive"`,
 `severity>=WARNING AND jsonPayload.job:*`.
 
+Every call through a deployed function (an action through `api` or an older router, `ping`, a webhook, the
+website's endpoints, a sender, a scheduled job) also writes one speed line: `"<name>: <ms> ms, <reads> reads"` with
+`perf: true`, `call`, `ms`, `reads` (documents read, as Firestore bills them) and `outcome` (`ok`, `refused`: a reason
+the caller is told, `failed`). Filter: `jsonPayload.perf=true AND jsonPayload.ms>2000`. The same figures are added up
+per day for Master control → Speed (`platform-speed`; docs/ARCHITECTURE.md §5, Speed figures). The first load of a
+domain on an instance, when it takes over 250 ms, has a line of its own (`loadMs`).
+
 ## Phase 0 callables
 
 | Name | Permission | Input (besides `requestId`) |
 |---|---|---|
 | `users-ensureProfile` | signed in | — (query) |
 | `platform-bootstrapSuperAdmin` | configured owner email, verified, once | — |
+| `platform-speed` (query) | Super Admin | `days`: 1, 7 (default) or 30. Returns `from`, `to` (India dates), `slowMs` and `calls`: per action, job, webhook or sender, `calls`, `avgMs`, `maxMs`, `avgReads`, `maxReads`, `reads` (all its calls), `slow`, `refused`, `failed`; the most time spent first (Master control → Speed) |
 | `signin-status` (query) | signed in; about their own sign-in; answers before the second sign-in step | — Returns `needed` (their roles ask for the step), `done` (this sign-in passed, or needn't), `emailReady` (to those who need the step and to Super Admins; else `null`), `code` (`sentTo` masked, `resendAt`, `expiresAt` in ms, `triesLeft`) or `null` (docs/RBAC.md §4.2) |
 | `signin-sendCode` (query) | same; 10 per hour | — Emails a new 6-digit code for this sign-in to the profile's address: `{ state: 'sent', sentTo, resendAt, expiresAt, triesLeft }`, or `{ state: 'done' }` (nothing to do), `{ state: 'off' }` (email not set up). A query on purpose: the code exists only in the call's memory, and the person must hear at once if the email failed (`EMAIL_ERROR`; the code is taken back and logged as not sent; `signin.codeSent` is written only once the email service has taken it). `CODE_TOO_SOON` within a minute of the last, `NO_EMAIL_ADDRESS` |
 | `signin-verifyCode` | same; 20 per hour | `code` (6 digits). `{ done: true }` (the sign-in is recorded as passed, the token's `s2at` updated before the answer), or `{ done: false, triesLeft }` for a wrong code (answered, not refused, so the try is stored); `NO_CODE`, `CODE_EXPIRED`, `CODE_TRIES_USED` (after 5) |

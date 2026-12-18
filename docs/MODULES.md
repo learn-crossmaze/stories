@@ -25,7 +25,9 @@ work on one module. Who depends on whom today is generated: [MODULES_MAP.md](MOD
 | `tools` | scripts run by hand (seed, one-off migrations); nothing imports them |
 
 `functions/src/index.ts` (the deployed functions, schedules and webhooks) and `functions/src/routes.ts` (every action
-of the `api` router) join all modules together: they are the composition root and may import anything.
+of the `api` router) join all modules together: they are the composition root and may import anything. They load a
+module with `import()` when it is first needed (docs/ARCHITECTURE.md §5, Loading on first use); what they import
+when read is checked by `npm run functions:package`.
 
 ## The rules (checked in CI; docs/DECISIONS.md D27)
 

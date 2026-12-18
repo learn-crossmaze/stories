@@ -1,14 +1,13 @@
 import { FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
 import { type CallContext, command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
-import { db, REGION } from '../core/firebase.js';
+import { db } from '../core/firebase.js';
 import { id, reason } from '../core/schemas.js';
-import { JOB_OPTIONS, sweep } from '../core/sweep.js';
+import { sweep } from '../core/sweep.js';
 import { inOrder } from '../core/reads.js';
 import { reservationMachine } from '../machines/circulation.js';
 import { memberRef } from '../members/members.js';
@@ -175,7 +174,3 @@ export async function expireHolds(now = new Date()): Promise<number> {
   }, { concurrency: 1 });
   return run.changed;
 }
-
-export const expireHoldsSweep = onSchedule({ schedule: 'every 15 minutes', region: REGION, timeZone: 'Asia/Kolkata', ...JOB_OPTIONS }, async () => {
-  await expireHolds();
-});

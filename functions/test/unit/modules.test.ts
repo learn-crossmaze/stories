@@ -18,7 +18,9 @@ import {
   standardState,
   stateAt,
 } from '../../src/core/modules.js';
-import { API_ROUTES } from '../../src/routes.js';
+import { everyAction } from '../../src/routes.js';
+
+const API_ROUTES = await everyAction();
 import { renderWebModules, WEB_MODULES_FILE } from '../../src/tools/moduleList.js';
 
 describe('the module list', () => {

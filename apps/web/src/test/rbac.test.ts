@@ -56,8 +56,8 @@ describe('navigation', () => {
 
   it('shows each role only what it may use, in one menu', () => {
     // 58: Master control's Modules (module switches), All settings and Branding (organization branding) came on 2026-12-18;
-    // 60: Notifications and Email (docs/EMAIL.md) the same day.
-    expect(labels(claims({}, true))).toHaveLength(60);
+    // 60: Notifications and Email (docs/EMAIL.md) the same day; 61: Speed (Super Admins) the same day too.
+    expect(labels(claims({}, true))).toHaveLength(61);
     expect(menu(emp)).toEqual(['Dashboard', MY]);
     expect(menu(lib)).toEqual([
       'Dashboard',

@@ -155,7 +155,7 @@ export const MENU: NavEntry[] = [
     ],
   },
   // Master control (as in LITMUS): what each role allows, the organization's rules, every other setting, and (Super
-  // Admins) the versions.
+  // Admins) the email sender, the versions and the speed figures.
   {
     id: 'settings',
     label: ct.group,
@@ -183,6 +183,8 @@ export const MENU: NavEntry[] = [
       // The one sender of every organization's email and its ZeptoMail key (docs/EMAIL.md).
       { to: paths.adminEmail, label: et.navEmail, icon: 'mail', requires: 'superAdmin' },
       { to: paths.adminVersions, label: ct.navVersions, icon: 'versions', requires: 'superAdmin' },
+      // How long each action takes on the live site and how much it reads (core/perf.ts).
+      { to: paths.adminSpeed, label: ct.navSpeed, icon: 'speed', requires: 'superAdmin' },
     ],
   },
   // Every staff member's own job: their profile, attendance, leave, payslips and documents.

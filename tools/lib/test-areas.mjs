@@ -17,7 +17,7 @@ export const SUITES = {
  * several areas (phase1.test.ts covers the whole lending loop). `site: true` takes every test of apps/site too.
  */
 export const AREAS = {
-  core: ['core', 'router', 'routesClosed', 'limits', 'audit', 'secrets', 'sealing', 'reads', 'money', 'rbac', 'apiBackend', 'commandRetry', 'useAsync', 'usePagedQuery', 'sharedLoad'],
+  core: ['core', 'router', 'routesClosed', 'limits', 'audit', 'secrets', 'sealing', 'reads', 'money', 'rbac', 'apiBackend', 'commandRetry', 'useAsync', 'usePagedQuery', 'sharedLoad', 'perf', 'readCache'],
   platform: ['m03', 'sealing', 'core', 'secondStep'],
   organization: ['m03', 'roles', 'accessPanel', 'staffData', 'numbering', 'auditPage', 'setupCounts', 'workspace', 'rbac'],
   catalogue: ['catalogue', 'book', 'isbn', 'covers', 'lookup', 'library', 'searchWords', 'orderSheet', 'phase1'],
@@ -32,7 +32,7 @@ export const AREAS = {
   console: [
     'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',
     'routeError', 'routeFocus', 'routes$', 'sameBuild', 'staffServiceWorker', 'topLoader', 'useWarmBackend', 'versions', 'a11y', 'ask', 'badge', 'dates',
-    'fileViewer', 'phoneCards', 'phoneLink', 'remember', 'xlsxExport', 'session', 'authRepository', 'zohoSignIn', 'secondStep',
+    'fileViewer', 'phoneCards', 'phoneLink', 'remember', 'xlsxExport', 'session', 'authRepository', 'zohoSignIn', 'secondStep', 'speedPage',
   ],
   rules: ['firestore', 'setupCounts'],
 };

@@ -58,6 +58,8 @@ jobs:
       - name: The web's copy of the module switches list is up to date (apps/web/src/generated/modules.ts)
         run: npm run switches:check
       - run: npm --prefix functions run build
+      - name: The deploy reads only firebase-functions, and its upload holds every file the functions load
+        run: npm run functions:package
       - run: npm run test:functions
 
   # What tests don't catch (docs/DECISIONS.md D26-D27): secrets in committed files, known advisories in production

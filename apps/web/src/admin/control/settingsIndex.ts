@@ -47,6 +47,7 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   area('website', paths.adminWebsiteSettings, 'website.manage'),
   area('email', paths.adminEmail, 'superAdmin'),
   area('versions', paths.adminVersions, 'superAdmin'),
+  area('speed', paths.adminSpeed, 'superAdmin'),
 ];
 
 /** The pages behind All settings in the menu: it shows while one of them is allowed and its module is in use. */

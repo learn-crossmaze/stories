@@ -1,6 +1,5 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
-import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import type { Request } from 'firebase-functions/v2/https';
 
 import { queueEventsNow } from '../core/channels.js';
@@ -11,9 +10,8 @@ import { readNotifySettings } from '../core/notifySettings.js';
 import { Outbox } from '../core/outbox.js';
 import { backoffMs, transientStatus } from '../core/retry.js';
 import { AppError, type Reason } from '../core/errors.js';
-import { db, REGION } from '../core/firebase.js';
+import { db } from '../core/firebase.js';
 import { jobGate, moduleStateAt } from '../core/modules.js';
-import { SEALING_KEY } from '../core/secrets.js';
 import { sweep } from '../core/sweep.js';
 import { dateKeyIST } from '../core/time.js';
 import { whatsAppMachine } from '../machines/messaging.js';
@@ -253,11 +251,6 @@ export async function alertFailures(now = Date.now()) {
   }
   return { alerts };
 }
-
-/** Sends each message as soon as it is queued (functions/src/index.ts deploys it); opens the branch's sealed token. */
-export const sendQueued = onDocumentCreated({ document: 'orgs/{orgId}/whatsappOutbox/{id}', region: REGION, retry: false, secrets: [SEALING_KEY] }, async (e) => {
-  await deliver(e.params.orgId, e.params.id);
-});
 
 // ------------------------------------------------------------------ webhook
 

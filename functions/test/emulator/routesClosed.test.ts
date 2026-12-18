@@ -5,9 +5,12 @@ import { bucket } from '../../src/catalogue/covers.js';
 import { actionInfo } from '../../src/core/callable.js';
 import { db } from '../../src/core/firebase.js';
 import * as staff from '../../src/organization/staff.js';
-import { API_ROUTES } from '../../src/routes.js';
+import { everyAction } from '../../src/routes.js';
 import { call, createUser, resetEmulators, signedInAgain, type TestUser } from './helpers.js';
 import { sampleInputs } from './sampleInput.js';
+
+// Every domain loaded (`api` loads each on its first call; routes.ts).
+const API_ROUTES = await everyAction();
 
 /**
  * Every action refuses a signed-in person who holds no role and no membership: none answers them, and no document or

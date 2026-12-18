@@ -1,18 +1,18 @@
 import { FieldValue, Timestamp, type DocumentSnapshot, type Transaction, type WriteBatch } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
-import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { z } from 'zod';
 
 import { brandingOf } from '../core/branding.js';
 import { registerChannel, type QueuedMessage } from '../core/channels.js';
-import { db, REGION } from '../core/firebase.js';
+import { db } from '../core/firebase.js';
 import { jobGate, readModules, stateAt } from '../core/modules.js';
 import { holdersInOrg, LINKS, notifyNew } from '../core/notify.js';
 import { emailVariables, notifyEvent } from '../core/notifyRegistry.js';
 import { channelWanted, readNotifySettings } from '../core/notifySettings.js';
 import { Outbox } from '../core/outbox.js';
+import { cachedDoc } from '../core/readCache.js';
 import { backoffMs } from '../core/retry.js';
-import { readSecret, SEALING_KEY } from '../core/secrets.js';
+import { readSecret } from '../core/secrets.js';
 import { dateKeyIST } from '../core/time.js';
 import { emailMachine } from '../machines/messaging.js';
 import { EMAIL_HOSTS, EMAIL_NO_ANSWER, EmailError, emailProvider, type EmailHost, type EmailProvider } from './emailProvider.js';
@@ -191,7 +191,8 @@ export async function deliverEmail(orgId: string, outboxId: string, now = Date.n
       await emailOutbox.settle(ref, 'SKIPPED', { error: who.skip, nextAttemptAt: FieldValue.delete() });
       return 'SKIPPED';
     }
-    const [org, branch] = await Promise.all([db.doc(`orgs/${orgId}`).get(), branchId ? db.doc(`orgs/${orgId}/branches/${branchId}`).get() : Promise.resolve(null)]);
+    // The email's look and signature only: a copy from the last few seconds will do (core/readCache.ts).
+    const [org, branch] = await Promise.all([cachedDoc(db.doc(`orgs/${orgId}`)), branchId ? cachedDoc(db.doc(`orgs/${orgId}/branches/${branchId}`)) : Promise.resolve(null)]);
     const branding = brandingOf(org);
     const orgName = (org.get('name') as string | undefined) ?? 'Stories';
     const branchName = (branch?.get('name') as string | undefined) ?? null;
@@ -287,8 +288,3 @@ export async function alertEmailFailures(now = Date.now()) {
   }
   return { alerts };
 }
-
-/** Sends each email as soon as it is queued (functions/src/index.ts deploys it); opens the sealed API key. */
-export const sendQueuedEmail = onDocumentCreated({ document: 'orgs/{orgId}/emailOutbox/{id}', region: REGION, retry: false, secrets: [SEALING_KEY] }, async (e) => {
-  await deliverEmail(e.params.orgId, e.params.id);
-});

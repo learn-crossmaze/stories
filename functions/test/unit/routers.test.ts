@@ -9,7 +9,11 @@ import { ENFORCE_APP_CHECK, REGION } from '../../src/core/firebase.js';
 import { router } from '../../src/core/router.js';
 import { SEALING_KEY } from '../../src/core/secrets.js';
 import { hasVerifiedEmail } from '../../src/members/limits.js';
-import { API_ROUTES, merge, ROUTES } from '../../src/routes.js';
+import { everyAction, legacyRoutes, loadTable, lookupAction, lookupLegacy, merge, PREFIXES, ROUTERS, type RouterName, TABLE_NAMES } from '../../src/routes.js';
+
+// Every domain loaded, as the maintenance job loads them (routes.ts); `api` loads each on its first call.
+const API_ROUTES = await everyAction();
+const ROUTES = await legacyRoutes();
 
 /** The options each callable was declared with (the real `onCall` still does the work). */
 const onCallOptions = vi.hoisted(() => [] as unknown[]);
@@ -123,8 +127,42 @@ describe('routers', () => {
     const name = /const API = '(\w+)';/.exec(src)?.[1];
     expect(name).toBe('api');
     const index = readFileSync(new URL('../../src/index.ts', import.meta.url), 'utf8');
-    expect(index).toMatch(new RegExp(`export const ${name} = router\\(API_ROUTES\\b`));
-    for (const legacy of Object.keys(ROUTES)) expect(index).toMatch(new RegExp(`export const ${legacy} = router\\(ROUTES\\.${legacy}\\)`));
+    expect(index).toMatch(new RegExp(`export const ${name} = router\\(lookupAction\\b`));
+    for (const legacy of Object.keys(ROUTES)) expect(index).toMatch(new RegExp(`export const ${legacy} = router\\(lookupLegacy\\('${legacy}'\\)\\)`));
+  });
+});
+
+// `api` loads each domain on its first call, found by the action's prefix (routes.ts), so the deploy's discovery step
+// loads none of them (index.ts).
+describe('loading each domain on first use', () => {
+  it('every action is found through its prefix, as `api` finds it, and is the same callable', async () => {
+    for (const [action, fn] of Object.entries(API_ROUTES)) expect(await lookupAction(action), action).toBe(fn);
+  });
+
+  it('each older router finds exactly the actions it always served', async () => {
+    for (const [router, routes] of Object.entries(ROUTES) as [RouterName, Record<string, unknown>][]) {
+      const lookup = lookupLegacy(router);
+      for (const [action, fn] of Object.entries(API_ROUTES)) expect(await lookup(action), `${router}: ${action}`).toBe(Object.hasOwn(routes, action) ? fn : undefined);
+    }
+  });
+
+  it('every prefix leads only to tables that hold actions of it, and every table is reachable', async () => {
+    const reached = new Set<string>();
+    for (const [prefix, tables] of Object.entries(PREFIXES)) {
+      expect(tables.length, prefix).toBeGreaterThan(0);
+      for (const t of tables) {
+        reached.add(t);
+        expect(Object.keys(await loadTable(t)).some((a) => a.split('-')[0] === prefix), `${prefix} -> ${t}`).toBe(true);
+      }
+    }
+    expect([...reached].sort()).toEqual([...TABLE_NAMES].sort());
+    for (const tables of Object.values(ROUTERS)) for (const t of tables) expect(TABLE_NAMES).toContain(t);
+  });
+
+  it('a name that is no action finds nothing, whatever it looks like', async () => {
+    for (const name of ['nope', 'toString', '__proto__', 'constructor', 'books-nope', 'books-', '-create', 'hasOwnProperty-x', '']) {
+      expect(await lookupAction(name), name).toBeUndefined();
+    }
   });
 });
 
@@ -132,14 +170,14 @@ describe('routers', () => {
 // callable in-process, and the browser's preflight must come back cacheable.
 describe('router()', () => {
   it('stays a deployable callable that tests can run in-process', () => {
-    const fn = router({});
+    const fn = router(async () => undefined);
     expect(typeof fn).toBe('function');
     expect(fn.__endpoint.callableTrigger).toBeDefined();
     expect(typeof fn.run).toBe('function');
   });
 
   it('lets the browser cache the CORS preflight for 2 hours', async () => {
-    const fn = router({});
+    const fn = router(async () => undefined);
     const server = createServer((req, res) => void fn(req as never, res as never));
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     try {
@@ -156,7 +194,7 @@ describe('router()', () => {
   });
 
   it('takes extra options such as memory, but cannot be moved to another region, have App Check switched off or lose the sealing key', () => {
-    const fn = router({}, { region: 'us-central1', enforceAppCheck: !ENFORCE_APP_CHECK, memory: '512MiB', secrets: [] });
+    const fn = router(async () => undefined, { region: 'us-central1', enforceAppCheck: !ENFORCE_APP_CHECK, memory: '512MiB', secrets: [] });
     expect(onCallOptions.at(-1)).toEqual({ memory: '512MiB', region: REGION, enforceAppCheck: ENFORCE_APP_CHECK, secrets: [SEALING_KEY] });
     expect(fn.__endpoint.region).toEqual([REGION]);
     expect(fn.__endpoint.availableMemoryMb).toBe(512);

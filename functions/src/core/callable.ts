@@ -12,6 +12,7 @@ import { fieldIssues, plainErrors } from './issues.js';
 import { primeNotifySettings } from './notifySettings.js';
 import { type Limit, type RouteLimit, routeLimits, take } from './limits.js';
 import { Actor, type UserProfile } from './rbac.js';
+import { forgetReads } from './readCache.js';
 import { RetryLater } from './retry.js';
 import { id } from './schemas.js';
 import { authTimeOf, requireSecondStep } from './secondStep.js';
@@ -456,6 +457,9 @@ export function command<S extends z.ZodObject, R, P = unknown>(
       }
       const { result, replayed, afterPending } = outcome;
       if (replayed) await discardPrepared();
+      // Whoever changed their organization's or a branch's settings sees the change at once on this instance
+      // (core/readCache.ts); other instances within a few seconds.
+      else if (orgId) forgetReads(`orgs/${orgId}`);
 
       if (after && afterPending) {
         log.phase = 'after';

@@ -168,8 +168,8 @@ stories/
 │     └─ test/
 ├─ functions/                       # Cloud Functions v2, TypeScript, Node 22
 │  ├─ src/
-│  │  ├─ index.ts                   # deployed functions only (api, webhooks, scheduled jobs)
-│  │  ├─ routes.ts                  # every domain's actions joined for `api` (and the older routers, kept one release)
+│  │  ├─ index.ts                   # deployed functions only (api, webhooks, scheduled jobs); loads no domain
+│  │  ├─ routes.ts                  # which domain holds each action prefix, loaded on first use (and the older routers, kept one release)
 │  │  ├─ core/                      # callable pipeline, router, RBAC actor, audit, errors (the closed list of reasons) and input issues, numbering, counters, state machines
 │  │  ├─ machines/                  # every declared status machine (docs/STATE_MACHINES.md is generated from them)
 │  │  ├─ platform/                  # user profiles, Super Admin bootstrap, browser error reports (/api/client-error)
@@ -192,6 +192,7 @@ stories/
 
 - A new action goes in its domain's `index.ts` (`'<prefix>-<verb>': handler`); `api` then serves it. Two domains
   may not define the same action (`routes.ts` refuses to start, and `functions/test/unit/routers.test.ts` fails).
+  A new prefix also goes in `PREFIXES` in `routes.ts` (the same test fails until it does).
   While the seven older routers are kept (one release, see docs/API.md), a new prefix also goes in the web `ROUTERS`
   table (`apps/web/src/data/api.ts`), which the same test checks against them.
 - The deployed function names (`api`, `razorpayWebhook`, `scheduled-*`, …) do not change; moving code between
@@ -384,6 +385,35 @@ stories/
   Every action is served by one function, `api` (docs/API.md), so any call keeps the whole backend awake; the app
   also pings it when it opens, and browsers may cache its CORS preflight for 2 hours. With the seven older routers
   kept for one release there are 21 services in all, 14 once they are removed (docs/DEPLOYMENT.md).
+- **Loading on first use:** `functions/src/index.ts` loads only `firebase-functions` and three small files:
+  `core/options.ts` (region, secrets, settings), `core/router.ts` (the callable wrapper) and `routes.ts`, which maps
+  each action prefix (`books`, `hr`, `me`, …) to the domain `index.ts` files that may hold it and imports them with
+  `import()` on the first call that needs them. Webhooks, the website's endpoints, triggers and scheduled jobs load
+  their domain inside the function. So the deploy's discovery step (10-second limit) and a new instance's start read
+  little: discovery takes about 0.6 s instead of 1.2 s. The two message channels (`messaging/whatsapp.ts`,
+  `messaging/email.ts`) register themselves when loaded, so every lookup loads them first; `maintenance` loads every
+  domain, since it finishes any command's steps after the commit. `functions/test/unit/routers.test.ts` checks that
+  every action is found through its prefix, and `npm run functions:package` that the entry loads nothing heavier and
+  that the upload holds every file loaded this way.
+- **Speed figures** (`core/perf.ts`; Master control → Speed for Super Admins; D35): every call through a deployed
+  function (each action through `api` or an older router, `ping`, the webhooks, the website's endpoints, the two
+  senders, each scheduled job) is timed and the Firestore documents it reads are counted, as Firestore bills them (a
+  query's documents, one for an empty answer, one per document of a `getAll`, one per 1,000 counted). The count wraps
+  the Admin SDK's read methods once and keeps each call's own tally in an `AsyncLocalStorage`, so calls served at
+  the same time never mix. Each call writes one log line (`perf: true`, `call`, `ms`, `reads`, `outcome`: docs/API.md,
+  Logs) and is added to its instance's tally per call name, written at most every 2 minutes (a job's at once) to
+  `perfStats/{India date}` in a transaction, so instances add up. Numbers only, never who called or with what; kept
+  60 days (TTL); only on the live project (tests and the emulators count and log, and write nothing). An instance that
+  stops loses at most its last 2 minutes of figures. The page shows the slowest calls and those that read the most,
+  for today, 7 or 30 days (`platform-speed`).
+- **Read cache** (`core/readCache.ts`): an instance remembers, for 5 seconds, an organization's or a branch's own
+  document where it is only shown: the member area's overview, the desk's copy lookup (branch names on every scan),
+  each email's look and signature, the website's live branch pages. Never for a decision (a permission, a rule, a
+  status, a secret), never in a transaction, never on a settings page or a preview; a failed read is not kept; a
+  command forgets its organization's copies on its instance once it commits, and other instances follow within the 5
+  seconds. Off in tests and the emulators. The module switches (30 seconds) and the notification settings keep their
+  own copies the same way; roles cost no read (they are compiled into the code and copied into each membership), and
+  a caller's profile and membership are read afresh on every call.
 - **Every command follows one pipeline** (`core/callable.ts`, details in docs/API.md):
 
 ```text

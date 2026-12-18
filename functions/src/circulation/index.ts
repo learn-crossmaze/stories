@@ -24,4 +24,5 @@ export const routes = {
   }),
 };
 
-export const expireHolds = reservations.expireHoldsSweep;
+/** What the scheduled job runs (functions/src/index.ts declares it and its schedule). */
+export const expireHolds = reservations.expireHolds;

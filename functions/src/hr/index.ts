@@ -86,5 +86,6 @@ export const routes = {
   }),
 };
 
-export const expireDocuments = documents.expireSweep;
-export const accrueLeave = leave.accrueSweep;
+// What the scheduled jobs run (functions/src/index.ts declares them and their schedules).
+export const expireDocuments = documents.expireDocuments;
+export const accrueLeave = leave.accrueAll;

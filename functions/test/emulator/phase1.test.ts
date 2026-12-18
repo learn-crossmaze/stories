@@ -926,8 +926,9 @@ describe('member audit trail', () => {
     await issue(a, [c1]);
     await issue(r, [c2]);
     await giveBack([c1, c2]);
+    // Read as the member's trail is read (newest first, the index firebase/firestore.indexes.json has), oldest first here.
     const trail = async (m: string) =>
-      (await db.collection(`orgs/${org}/auditLogs`).where('memberId', '==', m).orderBy('at', 'asc').get()).docs.map((d) => d.get('action'));
+      (await db.collection(`orgs/${org}/auditLogs`).where('memberId', '==', m).orderBy('at', 'desc').get()).docs.map((d) => d.get('action')).reverse();
     expect(await trail(a)).toEqual(['member.register', 'subscription.create', 'payment.recordOffline', 'circulation.issue', 'circulation.return']);
     expect(await trail(r)).toEqual(['member.register', 'subscription.create', 'payment.recordOffline', 'circulation.issue', 'circulation.return']);
     const ret = await withDetails(org, (await db.collection(`orgs/${org}/auditLogs`).where('memberId', '==', a).where('action', '==', 'circulation.return').get()).docs);

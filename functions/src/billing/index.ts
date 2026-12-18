@@ -34,6 +34,7 @@ export const routes = {
   }),
 };
 
-export const expireSubscriptions = sweep.expireSweep;
-export const paymentsNightly = nightly.nightlyCheck;
+// What the scheduled jobs run (functions/src/index.ts declares them and their schedules).
+export const expireSubscriptions = sweep.expireAndRemind;
+export const paymentsNightly = nightly.checkPayments;
 export const handleRazorpayWebhook = online.handleWebhook;

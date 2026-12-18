@@ -1,6 +1,5 @@
 import { FieldValue, type DocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { z } from 'zod';
 
 import { recordAudit, recordAuditNow } from '../core/audit.js';
@@ -8,11 +7,11 @@ import { bucket } from '../catalogue/covers.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { LINKS, notify } from '../core/notify.js';
-import { db, REGION } from '../core/firebase.js';
+import { db } from '../core/firebase.js';
 import { jobGate } from '../core/modules.js';
 import type { Actor } from '../core/rbac.js';
 import { id, name, reason } from '../core/schemas.js';
-import { JOB_OPTIONS, sweep } from '../core/sweep.js';
+import { sweep } from '../core/sweep.js';
 import { dateKeyIST } from '../core/time.js';
 import { hrDocumentMachine, type HrDocumentStatus } from '../machines/hr.js';
 import { auditCtx, date } from './common.js';
@@ -390,7 +389,3 @@ export async function expireDocuments(now = new Date()): Promise<number> {
   });
   return result.changed;
 }
-
-export const expireSweep = onSchedule({ schedule: 'every day 00:30', timeZone: 'Asia/Kolkata', region: REGION, ...JOB_OPTIONS }, async () => {
-  await expireDocuments();
-});

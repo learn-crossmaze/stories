@@ -1,18 +1,17 @@
 import { FieldValue, type DocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { z } from 'zod';
 
 import { recordAudit, recordAuditNow } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { LINKS, notify } from '../core/notify.js';
-import { db, REGION } from '../core/firebase.js';
+import { db } from '../core/firebase.js';
 import { jobGate, requireModuleAt } from '../core/modules.js';
 import { branchValues } from '../core/overrides.js';
 import { readAll } from '../core/reads.js';
 import { id, name, reason } from '../core/schemas.js';
-import { inChunks, JOB_OPTIONS, sweep } from '../core/sweep.js';
+import { inChunks, sweep } from '../core/sweep.js';
 import { leaveRequestMachine } from '../machines/hr.js';
 import { contextFrom, ensureWorking, isClosed, lockRef, ms, ownEmployee, recordFor, recordRef } from './attendance.js';
 import { businessDate, datesOfMonth, type DayLeave, monthOf } from './attendanceRules.js';
@@ -349,10 +348,6 @@ export async function accrueAll(now = Date.now()): Promise<{ orgs: number; emplo
   (summary.failedEmployees || summary.failedOrgs ? logger.warn : logger.info)(`leave-accrual: credited ${summary.employees} employees in ${summary.orgs} organizations`, { job: 'leave-accrual', ...summary });
   return summary;
 }
-
-export const accrueSweep = onSchedule({ schedule: 'every day 00:45', timeZone: 'Asia/Kolkata', region: REGION, ...JOB_OPTIONS }, async () => {
-  await accrueAll();
-});
 
 // ---------------------------------------------------------------- requests
 

@@ -138,6 +138,14 @@ export const ct = {
       summary: 'Which version runs, and what changed in each release.',
       settings: [['Releases', 'What changed, release by release, and who it affects.']],
     },
+    speed: {
+      title: 'Speed',
+      summary: 'How long the work of each screen takes on the server, and how much it reads.',
+      settings: [
+        ['Slowest', 'What takes longest on average, and how often it took over 2 seconds.'],
+        ['Most records read', 'What reads the most records from the database, which is what it bills.'],
+      ],
+    },
     branches: {
       title: 'Branches',
       summary: 'Each branch’s details, opening hours, state, numbering and online payments.',
@@ -340,6 +348,44 @@ export const ct = {
   releasesHeading: 'Releases',
   releaseFor: 'For',
   audience: { ALL_STAFF: 'Everyone on staff', MEMBERS: 'Members' } as Record<string, string>,
+
+  // Master control → Speed (Super Admins): how long each action took on the live site and how much it read
+  // (functions/src/core/perf.ts).
+  navSpeed: 'Speed',
+  speedTitle: 'Speed',
+  speedIntro:
+    'How long the work behind each screen, each scheduled job and each message takes on the server, and how many records it reads from the database (what the database bills). Use it to find what to make faster. Only the live site keeps these figures.',
+  speedPeriod: 'Period',
+  speedDays: { 1: 'Today', 7: 'Last 7 days', 30: 'Last 30 days' } as Record<number, string>,
+  speedSummary: (calls: string, from: string, to: string) => (from === to ? `${calls} calls on ${from}.` : `${calls} calls from ${from} to ${to}.`),
+  speedEmptyTitle: 'No figures for this period',
+  speedEmptyMessage: 'Figures appear once the live site has been used. Test copies and the local emulators keep none.',
+  speedSlowestHeading: 'Slowest',
+  speedSlowestIntro: (slow: string) => `The work that takes longest on average. A call over ${slow} feels slow.`,
+  speedReadsHeading: 'Most records read',
+  speedReadsIntro: 'The work that reads the most records in all. Each record read is billed, and each one adds to the wait.',
+  speedColName: 'What ran',
+  speedColCalls: 'Calls',
+  speedColAvg: 'Average time',
+  speedColMax: 'Longest',
+  speedColSlow: (slow: string) => `Over ${slow}`,
+  speedColFailed: 'Failed',
+  speedColReads: 'Records read',
+  speedColAvgReads: 'Per call',
+  speedColMaxReads: 'Most in one call',
+  speedMs: (ms: number) => (ms >= 1000 ? `${Math.round(ms / 100) / 10} s` : `${ms} ms`),
+  /** What a measured call that is not an action is, in words (functions/src/index.ts names them). */
+  speedNames: {
+    ping: 'Waking the server (when the console opens)',
+    'webhook:razorpay': 'Payment updates from Razorpay',
+    'webhook:whatsapp': 'Replies and delivery reports from WhatsApp',
+    'webhook:delivery': 'Updates from couriers',
+    'site:public': 'Website: data and forms',
+    'site:pages': 'Website: pages',
+    'send:whatsapp': 'Sending a WhatsApp message',
+    'send:email': 'Sending an email',
+  } as Record<string, string>,
+  speedJob: (name: string) => `Scheduled job: ${name}`,
 
   // What waits under Master control (the menu counts and the Dashboard's list): only what is missing or broken.
   todoHolidays: (year: string) => `Enter the holidays for ${year}`,

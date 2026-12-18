@@ -35,7 +35,7 @@ letter templates, one payroll settings row, one salary row), in the shape the co
 | `orgs/{o}/branches/*`, `orgs/{o}/departments/*` | any role in `o` | functions |
 | `orgs/{o}/auditLogs/*` | `audit.view` in `o`; branch-scoped auditors only entries with their `branchId` | never (functions only) |
 | `orgs/{o}/auditDetails/*` | one at a time (`get`): `audit.view` and the entry's `need` (the permission that opens that kind of record; null: none more) in `o`, at the entry's `branchId` (null: all-branches readers only); docs/RBAC.md §5.1 | never (functions only) |
-| `idempotency/*`, `rateLimits/*`, `platform/*`, `platformAuditLogs/*`, `orgs/{o}/branchCodes/*`, `signinCodes/*` | nobody | functions |
+| `idempotency/*`, `rateLimits/*`, `platform/*`, `platformAuditLogs/*`, `orgs/{o}/branchCodes/*`, `signinCodes/*`, `perfStats/*` | nobody | functions |
 
 ### Phase 1
 
