@@ -8,6 +8,7 @@ import * as catalogue from './catalogue/index.js';
 import * as circulation from './circulation/index.js';
 import * as delivery from './delivery/index.js';
 import * as hr from './hr/index.js';
+import * as insights from './insights/index.js';
 import * as inventory from './inventory/index.js';
 import * as members from './members/index.js';
 import * as messaging from './messaging/index.js';
@@ -39,6 +40,7 @@ export const API_ROUTES = merge(
   billing.routes,
   circulation.routes, delivery.routes,
   hr.routes,
+  insights.routes,
 );
 
 /**
@@ -46,7 +48,7 @@ export const API_ROUTES = merge(
  * web build older or newer than the backend keep working (apps/web/src/data/api.ts falls back to them); then remove.
  */
 export const ROUTES = {
-  admin: { ...platform.routes, ...organization.routes, ...messaging.routes, ...site.routes },
+  admin: { ...platform.routes, ...organization.routes, ...messaging.routes, ...site.routes, ...insights.routes },
   catalogue: catalogue.routes,
   inventory: inventory.routes,
   members: { ...members.routes, ...delivery.memberRoutes },

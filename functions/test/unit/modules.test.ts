@@ -28,8 +28,17 @@ describe('the module list', () => {
   });
 
   it('every module Stories had before the switches is On while nothing is stored, so nothing changes for existing organizations', () => {
-    for (const key of MODULE_KEYS) {
+    const before = MODULE_KEYS.filter((k) => !(MODULES[k] as { isNew?: true }).isNew);
+    expect(before).toEqual(['desk', 'reservations', 'transfers', 'deliveries', 'onlinePayments', 'whatsapp', 'website', 'people', 'attendance', 'leave', 'payroll', 'hrDocuments']);
+    for (const key of before) {
       expect(standardState(key, true), key).toBe('ON');
+      expect(standardState(key, false), key).toBe('ON');
+    }
+  });
+
+  it('the overviews and the daily summary came later: Off on the live project until switched on, On in the emulators', () => {
+    for (const key of ['insights', 'dailySummary'] as const) {
+      expect(standardState(key, true), key).toBe('OFF');
       expect(standardState(key, false), key).toBe('ON');
     }
   });
@@ -117,6 +126,8 @@ describe('which module each action belongs to', () => {
       leave: ['leave', 'leaveTypes'],
       payroll: ['payroll', 'payrollSettings', 'payslips', 'salary'],
       hrDocuments: ['documentTypes', 'documents', 'letterTemplates', 'letters', 'offers'],
+      insights: ['insights'],
+      dailySummary: ['summary'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);
     // Refunds go back the way the money came, so a payment taken online can be refunded with Online payments off.

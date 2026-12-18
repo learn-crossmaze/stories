@@ -82,6 +82,7 @@ service cloud.firestore {
         'audit.view': '11',
         'reports.view': '12',
         'config.manage': '13',
+        'targets.manage': '15',
         'org.manage': '14'
       };
     }

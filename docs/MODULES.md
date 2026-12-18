@@ -22,6 +22,7 @@ work on one module. Who depends on whom today is generated: [MODULES_MAP.md](MOD
 | `hr` | employees, documents, attendance, leave, payroll, letters, offers |
 | `messaging` | WhatsApp settings, the outbox and its webhook |
 | `site` | the public website's content, pages and inbox |
+| `insights` | figures drawn from the other modules' records (overviews, the monthly branch report, branches side by side, targets) and the daily summary; reads only, except targets and the summaries (docs/INSIGHTS.md) |
 | `tools` | scripts run by hand (seed, one-off migrations); nothing imports them |
 
 `functions/src/index.ts` (the deployed functions, schedules and webhooks) and `functions/src/routes.ts` (every action

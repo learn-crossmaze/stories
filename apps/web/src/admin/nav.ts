@@ -8,6 +8,7 @@ import { ht } from '../strings/hr';
 import { lt } from '../strings/library';
 import { wt } from '../strings/messaging';
 import { dt } from '../strings/delivery';
+import { rt } from '../strings/insights';
 import { st } from '../strings/site';
 import type { IconName } from '../shared/ui';
 import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
@@ -64,6 +65,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminReservations, label: t.navReservations, icon: 'bookmark', requires: 'reservations.manage', module: 'reservations' },
       { to: paths.adminTransfers, label: t.navTransfers, icon: 'truck', requires: 'books.transfer', module: 'transfers' },
       { to: paths.opsDeliveries, label: dt.nav, icon: 'parcel', requires: 'delivery.manage', module: 'deliveries' },
+      { to: paths.adminLendingOverview, label: rt.navLending, icon: 'insights', requires: 'members.view', module: 'insights' },
     ],
   },
   {
@@ -75,6 +77,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminBooksBulk, label: lt.bulkNav, icon: 'plus', requires: ['copies.manage', 'books.create'] },
       { to: paths.adminInventory, label: t.navInventory, icon: 'shelves', requires: 'books.view' },
       { to: paths.adminShelve, label: lt.shelveNav, icon: 'shelves', requires: 'copies.manage' },
+      { to: paths.adminCatalogueOverview, label: rt.navCatalogue, icon: 'insights', requires: 'books.view', module: 'insights' },
     ],
   },
   {
@@ -86,6 +89,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminPlans, label: t.navPlans, icon: 'card', requires: 'plans.manage' },
       { to: paths.adminPayments, label: lt.navPayments, icon: 'payments', requires: 'payments.view' },
       { to: paths.adminDeposits, label: t.navDepositApprovals, icon: 'wallet', requires: 'deposits.approve' },
+      { to: paths.adminMembersOverview, label: rt.navMembers, icon: 'insights', requires: 'members.view', module: 'insights' },
     ],
   },
   // The website, in the order of the crossmaze.in admin panel.
@@ -150,6 +154,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminDepartments, label: t.navDepartments, icon: 'tree', requires: ['departments.manage', 'staff.view'], page: 'branches.view' },
       { to: paths.adminStaff, label: t.navStaff, icon: 'key', requires: 'staff.view' },
       { to: paths.adminWebsiteAdmins, label: st.navWebsiteAdmins, icon: 'people', requires: 'website.manage', module: 'website' },
+      // One branch's month beside the month before, printable (docs/INSIGHTS.md).
+      { to: paths.adminBranchReport, label: rt.navReport, icon: 'print', requires: 'reports.view', module: 'insights' },
       { to: paths.adminAudit, label: t.navAudit, icon: 'history', requires: 'audit.view' },
     ],
   },
@@ -167,6 +173,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminLibraryRules, label: ct.navRules, icon: 'book', requires: 'config.manage' },
       // Owners see the switches; only a Super Admin changes them (the page and functions/src/organization/modules.ts).
       { to: paths.adminModules, label: ct.navModules, icon: 'tune', requires: 'config.manage' },
+      { to: paths.adminTargets, label: rt.navTargets, icon: 'insights', requires: 'targets.manage', module: 'insights' },
       { to: paths.adminHrSettings, label: ht.navJobSettings, icon: 'badge', requires: 'hr.config', module: 'people' },
       { to: paths.adminSettingsSchedule, label: ht.navScheduleSettings, icon: 'clock', requires: 'hr.config', module: 'attendance' },
       { to: paths.adminSettingsLeave, label: ht.navLeaveTypes, icon: 'calendar', requires: 'hr.config', module: 'leave' },

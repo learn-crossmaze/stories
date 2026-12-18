@@ -17,6 +17,7 @@ import { SEALING_KEY } from './core/secrets.js';
 import { handleDeliveryWebhook } from './delivery/index.js';
 import { router } from './core/router.js';
 import { accrueLeave, expireDocuments } from './hr/index.js';
+import { dailySummaries } from './insights/index.js';
 import { handleWhatsAppWebhook, sendWhatsApp } from './messaging/index.js';
 import { maintenance } from './platform/maintenance.js';
 import { API_ROUTES, ROUTES } from './routes.js';
@@ -79,5 +80,6 @@ export const whatsapp = { send: sendWhatsApp };
 /**
  * Scheduled jobs (idempotent). `maintenance` finishes interrupted work: claims syncs, steps after a commit, WhatsApp
  * sends and their retries. `paymentsNightly` asks Razorpay about payments and refunds its webhooks may have missed.
+ * `dailySummaries` writes each staff member's daily summary before 10 am (docs/INSIGHTS.md).
  */
-export const scheduled = { expireSubscriptions, expireHolds, expireDocuments, accrueLeave, maintenance, paymentsNightly };
+export const scheduled = { expireSubscriptions, expireHolds, expireDocuments, accrueLeave, maintenance, paymentsNightly, dailySummaries };

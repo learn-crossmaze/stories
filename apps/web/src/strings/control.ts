@@ -39,6 +39,15 @@ export const ct = {
         ['Deposit adjustments needing a second approval', 'Above this amount, a deduction or adjustment waits for a second person. Can differ by branch.'],
       ],
     },
+    targets: {
+      title: 'Branch targets',
+      summary: 'What each branch aims for in a month, measured on the Dashboard and in the monthly report.',
+      settings: [
+        ['New members a month', 'How many people each branch aims to sign up in a month.'],
+        ['Books issued a month', 'How many books each branch aims to lend in a month.'],
+        ['Share of ending terms renewed', 'The share of members whose term ends that each branch aims to keep, in per cent.'],
+      ],
+    },
     roles: {
       title: 'Roles',
       summary: 'What each role lets people do, and roles of your own.',

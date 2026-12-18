@@ -134,6 +134,7 @@ here. `npm run gen:rbac -- --check` (CI) fails when this page is out of date.
 | `roles.manage` | Make roles of their own (from permissions they hold) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `messaging.manage` | WhatsApp connection, templates and log | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `audit.view` | See the audit log | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
-| `reports.view` | See reports | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
+| `reports.view` | See reports: the monthly branch report and, with every branch, branches side by side | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
+| `targets.manage` ¹ | Set each branch's targets (new members, renewal rate, books issued) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `config.manage` ¹ | Master control: branding, library rules, and seeing the module switches | ✓ | ✓ |  |  |  |  |  |  |  |
 | `org.manage` ³ | Organizations | ✓ |  |  |  |  |  |  |  |  |

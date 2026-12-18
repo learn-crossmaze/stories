@@ -23,6 +23,8 @@ export const MODULES = {
   leave: { label: "Leave", about: "Leave types, applying for leave and approving it, balances and the monthly credit." },
   payroll: { label: "Payroll", about: "Salaries, payroll settings, preparing and approving payroll, and payslips." },
   hrDocuments: { label: "HR documents and letters", about: "Employees' documents and their checks, offer letters, other letters and their templates." },
+  insights: { label: "Overviews and reports", about: "Branches side by side on the dashboard with each branch's targets, the members, lending and catalogue overviews, and the monthly branch report.", isNew: true },
+  dailySummary: { label: "Daily summary", about: "A summary for each staff member at 10 am of what is waiting for them and what happened yesterday, and who has read it.", isNew: true },
 } as const satisfies Record<string, ModuleDef>;
 
 export type ModuleKey = keyof typeof MODULES;

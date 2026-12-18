@@ -375,6 +375,9 @@ export const PERMISSIONS = {
   "config.manage": [
     "OWN"
   ],
+  "targets.manage": [
+    "OWN"
+  ],
   "org.manage": []
 } as const satisfies Record<string, readonly string[]>;
 
@@ -448,11 +451,12 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "audit.view": "11",
   "reports.view": "12",
   "config.manage": "13",
+  "targets.manage": "15",
   "org.manage": "14"
 };
 
 /** Count only for someone whose access covers all branches. */
-export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage"];
+export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage"];
 
 /** Count only in the corporate organization (head office: the shared catalogue, the website). */
 export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete","website.manage"];
@@ -578,7 +582,8 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "roles.manage": "Make roles of their own (from permissions they hold)",
       "messaging.manage": "WhatsApp connection, templates and log",
       "audit.view": "See the audit log",
-      "reports.view": "See reports",
+      "reports.view": "See reports: the monthly branch report and, with every branch, branches side by side",
+      "targets.manage": "Set each branch's targets (new members, renewal rate, books issued)",
       "config.manage": "Master control: branding, library rules, and seeing the module switches",
       "org.manage": "Organizations"
     }

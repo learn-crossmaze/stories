@@ -32,6 +32,12 @@ export const paths = {
   adminTransfers: '/ops/transfers',
   opsDeliveries: '/ops/deliveries',
   adminMembers: '/ops/members',
+  // Overviews and the monthly report (docs/INSIGHTS.md).
+  adminMembersOverview: '/ops/members-overview',
+  adminLendingOverview: '/ops/lending-overview',
+  adminCatalogueOverview: '/ops/catalogue-overview',
+  adminBranchReport: '/admin/branch-report',
+  adminTargets: '/admin/settings/targets',
   adminMember: (id: string) => `/ops/members/${id}`,
   adminPlans: '/ops/plans',
   adminDeposits: '/ops/deposits',

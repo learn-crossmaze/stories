@@ -55,6 +55,14 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   `library.ts`, `hr.ts`, `site.ts`, …), never in a component. Plain words people at a counter use ("Return",
   "Books out", "Waiting for approval"), not codes or database terms; dates and money through `shared/dates.ts` and
   `shared/format.ts` (India time; `money` for paise, `rupees` for payroll's whole rupees).
+- **Charts** (`admin/insights/charts.tsx`; docs/INSIGHTS.md §7): small SVG drawn by our own code (no chart
+  library): `Columns` / `MonthColumns` for counts over days or months, `Bars` for a ranked list, `TargetMeter` for a
+  figure against a target, `PartsBar` for the parts of a whole and `StageStrip` for stages that link to a filtered
+  list. Each has a title and one sentence that says what it shows (its `aria-label`), a "Show the numbers" table,
+  one axis starting at zero, a tooltip per column, and a legend only for two series or more (one series is named
+  in a caption). Series colours are `--chart-1` and `--chart-2` in that order, never cycled (validated for colour
+  blindness in light and dark); text stays in the text colours, and a standing against a target is a word and an
+  icon, never colour alone. A single figure is a `Stat`, not a chart.
 - **Phone numbers, files, scans:** a number is a `PhoneLink` (tap to call, WhatsApp beside a mobile). A file
   (letters, documents, payslips, CVs) opens in the console's `FileViewer`, not a new tab. A field that takes a
   barcode is a `ScanInput` (one lookup at a time, a stack queued, a scanner's Enter never confirms).

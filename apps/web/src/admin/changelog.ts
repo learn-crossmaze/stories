@@ -25,6 +25,30 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'Overviews, a monthly branch report and branches side by side',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN'],
+    lines: [
+      'Three new overview pages: Members overview (how many members are paid up, ending soon, ended or never joined, each a link to those members, and new members each month), Lending overview (books issued and returned each month and the most borrowed titles) and Catalogue overview (copies taken into stock each month and copies by status).',
+      'Organization → Monthly report compares a branch’s month with the month before (members, lending, payments, deliveries and attendance, as far as you may see them) and lists what needs attention. Print it, or save it as a PDF from the print window.',
+      'People with every branch see “Branches side by side” at the end of the Dashboard: today’s issues and returns, active members, renewals due this week, reservations waiting, open deliveries and staff present at each branch, with each branch’s month against its targets, who is in today and the week so far.',
+      'Branch Owners with every branch set each branch’s monthly targets (new members, renewal rate, books issued) in Master control → Branch targets.',
+      'Each chart has a short description and a “Show the numbers” table beside it.',
+      'These are part of the new Overviews and reports module, which is Off until a Super Admin switches it on in Master control → Modules.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'A daily summary at 10 am',
+    for: ['ALL_STAFF'],
+    lines: [
+      'From 10 am, the console shows a short summary when you open it: what is waiting for you (approvals, books held for members, renewals due, deliveries to send out or receive) and what happened at your branches yesterday, each a link to the page.',
+      'Press “Got it” when you have read it. “Remind me in 30 minutes” puts it off, twice at most. Today’s summary also stays on your Dashboard.',
+      'Managers who see staff can see on the Dashboard who has read today’s summary.',
+      'This is the new Daily summary module, which is Off until a Super Admin switches it on in Master control → Modules, for the organization or one branch.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Switch parts of Stories on or off',
     for: ['ALL_STAFF', 'MEMBERS'],
     lines: [

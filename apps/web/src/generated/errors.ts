@@ -154,6 +154,8 @@ export const REASONS = {
   RUN_PROBLEMS: { kind: "failed-precondition", message: "Fix the problems listed and prepare the run again." },
   RUN_STALE: { kind: "failed-precondition", message: "Something changed since this run was prepared. Prepare it again first." },
   NOT_SUBMITTED: { kind: "failed-precondition", message: "This run is not waiting for approval." },
+  ALREADY_READ: { kind: "failed-precondition", message: "You have already read this summary." },
+  NO_MORE_SNOOZES: { kind: "failed-precondition", message: "You have put this summary off as often as you can today. Please read it now." },
   NOTHING_TO_REVIEW: { kind: "failed-precondition", message: "There are no changes to review." },
   NOT_PUBLISHED: { kind: "failed-precondition", message: "This has never been published." },
   SLUG_TAKEN: { kind: "failed-precondition", message: "Another item already uses this address. Choose another." },

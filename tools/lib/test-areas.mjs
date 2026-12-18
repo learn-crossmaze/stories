@@ -28,6 +28,8 @@ export const AREAS = {
   delivery: ['deliver'],
   hr: ['hr', 'attendance', 'leave', 'payroll', 'employee', 'people', 'document', 'letter', 'onboarding', 'aadhaar', 'ifsc', 'myEmployee', 'myProfile', 'checklist', 'accessPanel'],
   messaging: ['whatsapp'],
+  // Overviews, the monthly report, branches side by side and the daily summary (docs/INSIGHTS.md).
+  insights: ['insights'],
   site: { match: ['site', 'website', 'blog'], site: true },
   console: [
     'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',

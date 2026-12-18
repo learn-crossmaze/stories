@@ -31,6 +31,7 @@ import { OfflineBanner } from './components/OfflineBanner';
 import { QuickFind } from './QuickFind';
 import { useWorkspace, WorkspaceProvider } from './Workspace';
 import { OnboardingProvider, OnboardingReminder } from './people/OnboardingReminder';
+import { DailySummaryPrompt } from './insights/DailySummary';
 
 /** The Website view's Publish button (loaded with the Website pages). */
 const PublishButton = lazy(() => track(import('./website/Overview')).then((m) => ({ default: m.PublishButton })));
@@ -435,6 +436,8 @@ function Shell() {
           <main className="admin-main" id={MAIN_ID} tabIndex={-1}>
             <OfflineBanner />
             <OnboardingReminder />
+            {/* From 10 am: what waits for the person and what happened yesterday (docs/INSIGHTS.md). */}
+            <DailySummaryPrompt />
             {/* A page that crashes shows a message in its place; the menu and the top bar stay. */}
             <PageErrorBoundary where="console" resetKey={`${pathname}|${freshness}`}>
               <Suspense fallback={<SkeletonRows />}>

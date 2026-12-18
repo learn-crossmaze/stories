@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AttentionState, SetupWaiting } from '../admin/attention';
 import type { StoriesClaims } from '../auth/claims';
+import { NO_SWITCHES } from '../data/modules';
 import { paths } from '../paths';
 import { t } from '../strings';
 import { ct } from '../strings/control';
@@ -20,7 +21,7 @@ vi.mock('../data/services', () => ({ services: () => ({ db: {}, fns: {} }) }));
 vi.mock('firebase/functions', () => ({ httpsCallable: () => async () => ({ data: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: OWNER, user: { uid: 'u1', displayName: 'Omar Khan', emailVerified: true } }) }));
 vi.mock('../admin/Workspace', () => ({
-  useWorkspace: () => ({ org, orgs: [org], orgsLoading: false, branches: [branch], branchesLoading: false, branch, myBranches: [branch], moduleState: () => 'ON' }),
+  useWorkspace: () => ({ org, orgs: [org], orgsLoading: false, branches: [branch], branchesLoading: false, branch, myBranches: [branch], moduleState: () => 'ON', modules: NO_SWITCHES }),
 }));
 vi.mock('../admin/people/MyAttendance', () => ({ CheckInCard: () => null }));
 vi.mock('../admin/people/OnboardingReminder', () => ({ useMyOnboarding: () => ({ data: null }) }));

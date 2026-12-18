@@ -55,20 +55,21 @@ describe('navigation', () => {
   });
 
   it('shows each role only what it may use, in one menu', () => {
-    // 58: Master control's Modules (module switches), All settings and Branding (organization branding) came on 2026-12-18.
-    expect(labels(claims({}, true))).toHaveLength(58);
+    // 58: Master control's Modules (module switches), All settings and Branding (organization branding) came on 2026-12-18;
+    // 63: so did the members, lending and catalogue overviews, the monthly report and branch targets (docs/INSIGHTS.md).
+    expect(labels(claims({}, true))).toHaveLength(63);
     expect(menu(emp)).toEqual(['Dashboard', MY]);
     expect(menu(lib)).toEqual([
       'Dashboard',
-      'Circulation: Circulation desk, Reservations, Transfers, Deliveries',
-      'Collection: Catalogue, Receive books, Inventory, Shelve books',
-      'Members: Members, Payments & refunds',
+      'Circulation: Circulation desk, Reservations, Transfers, Deliveries, Lending overview',
+      'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview',
+      'Members: Members, Payments & refunds, Members overview',
       'Website: Website overview, Blog',
       'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile',
     ]);
     expect(menu(web)).toEqual([
       'Dashboard',
-      'Collection: Catalogue, Inventory',
+      'Collection: Catalogue, Inventory, Catalogue overview',
       'Website: Website overview, Site settings, Page sections, Branch pages, Offers, Jobs, Blog, Festival greetings, Testimonials',
       'Enquiries: Submissions, Calls',
       'Organization: Website admins',
@@ -78,11 +79,20 @@ describe('navigation', () => {
     expect(menu(hr)).toEqual([
       'Dashboard',
       'Staff: Overview, Employees, Documents, Letters, Attendance, Leave, Payroll',
-      'Organization: Branches, Departments, Staff access, Audit log',
+      'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Document types, Letter templates, Payroll settings',
       MY,
     ]);
-    expect(menu(fin)).toEqual(['Dashboard', 'Collection: Catalogue, Inventory', 'Members: Members, Payments & refunds, Deposit approvals', 'Staff: Payroll', 'Organization: Audit log', MY]);
+    // Finance sees lending at a glance, not the desk.
+    expect(menu(fin)).toEqual([
+      'Dashboard',
+      'Circulation: Lending overview',
+      'Collection: Catalogue, Inventory, Catalogue overview',
+      'Members: Members, Payments & refunds, Deposit approvals, Members overview',
+      'Staff: Payroll',
+      'Organization: Monthly report, Audit log',
+      MY,
+    ]);
     // Branch managers run their branch: its circulation, members, website page and enquiries, team and settings.
     expect(menu(bm)).toEqual(
       expect.arrayContaining([
@@ -114,7 +124,7 @@ describe('navigation', () => {
   it('follows a role of the organization’s own exactly (permissions in the token, no ready-made role)', () => {
     const p = (perms: Permission[]) => perms.map((x) => PERMISSION_CODES[x]).join('');
     const shelver = claims({ corp: { r: [], b: ['cen'], p: p(['books.view', 'copies.manage']) } });
-    expect(menu(shelver)).toEqual(['Dashboard', 'Collection: Catalogue, Receive books, Inventory, Shelve books', MY]);
+    expect(menu(shelver)).toEqual(['Dashboard', 'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview', MY]);
     expect(staffHome(shelver)).toBe('/admin');
     expect(can(shelver, 'copies.manage', 'corp', 'cen')).toBe(true);
     expect(can(shelver, 'loans.issue', 'corp')).toBe(false);

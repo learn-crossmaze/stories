@@ -13,8 +13,9 @@ composition root) and are left out too.
 | `billing` | `catalogue`, `machines`, `members`, `messaging` | `circulation`, `delivery`, `members`, `organization`, `site`, `tools` |
 | `catalogue` | `organization` | `billing`, `hr`, `inventory`, `members`, `site`, `tools` |
 | `circulation` | `billing`, `inventory`, `machines`, `members`, `messaging` | `delivery`, `inventory`, `members`, `organization`, `tools` |
-| `delivery` | `billing`, `circulation`, `inventory`, `machines`, `members`, `messaging` | `members`, `tools` |
+| `delivery` | `billing`, `circulation`, `inventory`, `machines`, `members`, `messaging` | `insights`, `members`, `tools` |
 | `hr` | `catalogue`, `machines` | `organization`, `tools` |
+| `insights` | `delivery` | - |
 | `inventory` | `catalogue`, `circulation`, `machines` | `circulation`, `delivery`, `tools` |
 | `machines` | - | `billing`, `circulation`, `delivery`, `hr`, `inventory`, `members`, `messaging`, `tools` |
 | `members` | `billing`, `catalogue`, `circulation`, `delivery`, `machines`, `messaging` | `billing`, `circulation`, `delivery`, `tools` |
@@ -59,6 +60,7 @@ flowchart LR
   delivery --> messaging
   hr -.-> catalogue
   hr --> machines
+  insights --> delivery
   inventory -.-> catalogue
   inventory -.-> circulation
   inventory --> machines

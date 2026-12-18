@@ -53,6 +53,11 @@ const MyProfilePage = lazyPage(() => import('./people/MyProfile'), 'MyProfilePag
 const MyOnboardingPage = lazyPage(() => import('./people/MyOnboarding'), 'MyOnboardingPage');
 const PayrollPage = lazyPage(() => import('./people/Payroll'), 'PayrollPage');
 const PeopleOverviewPage = lazyPage(() => import('./people/PeopleOverview'), 'PeopleOverviewPage');
+const MembersOverviewPage = lazyPage(() => import('./insights/Overviews'), 'MembersOverviewPage');
+const LendingOverviewPage = lazyPage(() => import('./insights/Overviews'), 'LendingOverviewPage');
+const CatalogueOverviewPage = lazyPage(() => import('./insights/Overviews'), 'CatalogueOverviewPage');
+const BranchReportPage = lazyPage(() => import('./insights/BranchReport'), 'BranchReportPage');
+const TargetsPage = lazyPage(() => import('./insights/Targets'), 'TargetsPage');
 const EmployeeProfilePage = lazyPage(() => import('./people/EmployeeProfile'), 'EmployeeProfilePage');
 const JobSettingsPage = lazyPage(() => import('./people/HrSettings'), 'JobSettingsPage');
 const DocumentTypesSettingsPage = lazyPage(() => import('./people/SettingsPages'), 'DocumentTypesSettingsPage');
@@ -120,6 +125,9 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminPlans, guard(paths.adminPlans, <PlansPage />)],
         [paths.adminPayments, guard(paths.adminPayments, <PaymentsPage />)],
         [paths.adminDeposits, guard(paths.adminDeposits, <DepositApprovalsPage />)],
+        [paths.adminMembersOverview, guard(paths.adminMembersOverview, <MembersOverviewPage />)],
+        [paths.adminLendingOverview, guard(paths.adminLendingOverview, <LendingOverviewPage />)],
+        [paths.adminCatalogueOverview, guard(paths.adminCatalogueOverview, <CatalogueOverviewPage />)],
     ] as [string, ReactNode][]),
     ...([
         [paths.adminMyAttendance, inModule(paths.adminMyAttendance, <MyAttendancePage />)],
@@ -164,6 +172,8 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminRoles, guard(paths.adminRoles, <RolesPage />)],
         [paths.adminLibraryRules, guard(paths.adminLibraryRules, <LibraryRulesPage />)],
         [paths.adminModules, guard(paths.adminModules, <ModulesPage />)],
+        [paths.adminTargets, guard(paths.adminTargets, <TargetsPage />)],
+        [paths.adminBranchReport, guard(paths.adminBranchReport, <BranchReportPage />)],
         [paths.adminVersions, guard(paths.adminVersions, <VersionsPage />)],
         [paths.adminAudit, guard(paths.adminAudit, <AuditPage />)],
     ] as [string, ReactNode][]),

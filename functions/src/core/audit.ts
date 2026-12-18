@@ -86,6 +86,11 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'config.': null,
   // Which modules are switched on, for the organization or a branch (Master control → Modules): nothing private.
   'config.modules': null,
+  // Branch targets for the dashboard (insights/targets.ts): settings, every audit reader.
+  'config.targets': null,
+  // Someone pressed "Got it" on their daily summary (how much waited, how often they put it off): for those who see
+  // staff, the same people who see who has read it (insights/summary.ts).
+  'summary.': 'staff.view',
   'org.': null,
   'roles.': null,
   'site.': null,

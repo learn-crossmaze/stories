@@ -169,6 +169,8 @@ gets the branding without the path). Each part is null until set.
 | `rateLimits/{key}@{YYYY-MM-DDTHH}` | count (tries in that clock hour, UTC), TTL `expireAt` (an hour after the hour ends) | hourly limits (`core/limits.ts`; docs/API.md, Limits); keys such as `me-join:uid:{uid}`, `me-join:org:{orgId}`, `site-tap:all`; clients denied |
 | `config/{key}` | versioned business settings; `circulation`, `deposits` and `leave` also hold branches' own values in `branches.{branchId}` (docs/DECISIONS.md D31; docs/CONFIGURATION.md §Branch settings) | audited |
 | `config/modules` | module switches: `states` (the organization's), `branches.{branchId}` (a branch's own), `updatedAt`, `updatedBy` (docs/MODULE_SWITCHES.md §2) | written only by `modules-set` (Super Admin), audited as `config.modules`; read by the organization's staff |
+| `config/targets` | each branch's monthly targets in `branches.{branchId}`: `newMembers`, `renewalRate` (%), `issues` (a field left out is no target), `updatedAt`, `updatedBy` (docs/INSIGHTS.md §3) | written only by `insights-setTargets` (`targets.manage`), audited as `config.targets`; read by the organization's staff |
+| `dailySummaries/{day}__{uid}` | uid, name, email, day, branchIds, waiting[{key, count}], happened[{key, count, amountMinor?}], waitingCount, empty, builtAt, readAt, snoozes, snoozedUntil, emailedAt, TTL `expireAt` (+60 days) (docs/INSIGHTS.md §6) | function-only; created once, never overwritten; `readAt` set once by `summary-read` (audited `summary.read`) |
 
 ## 4. Index plan (initial — only for known queries)
 
@@ -185,6 +187,7 @@ gets the branding without the path). Each part is null until set.
 | `attendance` | branch day view | `branchId ASC, dateKey ASC` |
 | `catalog/books` | explore filters | `status, ageGroup, genres CONTAINS, titleNormalized`; `searchTokens CONTAINS, titleNormalized` |
 | `members` | lookup | single-field on `code`; phone via `phoneIndex` |
+| several | the overviews', report's and side-by-side counts | `firebase/firestore.indexes.json`; listed in docs/INSIGHTS.md §8 |
 
 Single-field exemptions for large text fields (`synopsis`, `before`/`after` in audit) to avoid index write costs.
 
