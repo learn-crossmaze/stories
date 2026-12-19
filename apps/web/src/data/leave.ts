@@ -2,6 +2,7 @@
 import { collection, doc, getDoc, getDocs, limit, query, type QueryConstraint, where } from 'firebase/firestore';
 
 import { call, command } from './api';
+import type { Weekday } from './attendance';
 import { db, scoped, toDate } from './common';
 
 export interface LeaveType {
@@ -10,7 +11,7 @@ export interface LeaveType {
   code: string;
   paid: boolean;
   annualQuota: number;
-  accrual: 'MONTHLY' | 'YEARLY' | 'MANUAL';
+  accrual: 'MONTHLY' | 'YEARLY' | 'AFTER_PROBATION' | 'MANUAL';
   carryForwardMax: number;
   allowHalfDay: boolean;
   unlimited: boolean;
@@ -23,6 +24,8 @@ export const DEFAULT_LEAVE_TYPES: LeaveType[] = [
   { id: 'sick', name: 'Sick leave', code: 'SL', paid: true, annualQuota: 12, accrual: 'YEARLY', carryForwardMax: 0, allowHalfDay: true, unlimited: false, status: 'ACTIVE' },
   { id: 'earned', name: 'Earned leave', code: 'EL', paid: true, annualQuota: 15, accrual: 'MONTHLY', carryForwardMax: 30, allowHalfDay: false, unlimited: false, status: 'ACTIVE' },
   { id: 'lop', name: 'Loss of pay', code: 'LOP', paid: false, annualQuota: 0, accrual: 'YEARLY', carryForwardMax: 0, allowHalfDay: true, unlimited: true, status: 'ACTIVE' },
+  // Days earned by working on a day off, once approved (docs/DECISIONS.md D63); offered where the leave policy has comp-off.
+  { id: 'compoff', name: 'Comp-off', code: 'CO', paid: true, annualQuota: 0, accrual: 'MANUAL', carryForwardMax: 0, allowHalfDay: true, unlimited: false, status: 'ACTIVE' },
 ];
 
 export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
@@ -50,6 +53,8 @@ export interface LeaveRequest {
   decidedByEmail: string | null;
   decisionNote: string | null;
   cancelNote?: string | null;
+  /** Weekly offs and holidays the sandwich rule counted as leave (docs/HRMS.md §9). */
+  sandwich?: string[];
 }
 
 export interface TypeBalance {
@@ -74,7 +79,7 @@ export interface LeaveBalance {
 export interface LedgerEntry {
   id: string;
   typeId: string;
-  kind: 'ACCRUAL' | 'CARRY' | 'CARRY_OUT' | 'ADJUST' | 'TAKEN' | 'RETURNED';
+  kind: 'ACCRUAL' | 'CARRY' | 'CARRY_OUT' | 'ADJUST' | 'TAKEN' | 'RETURNED' | 'COMP_OFF' | 'EXPIRED';
   days: number;
   period: string | null;
   note: string | null;
@@ -198,3 +203,175 @@ export async function awayWarning(orgId: string): Promise<{ org: number | null; 
 }
 
 export const setAwayWarning = (orgId: string, branchId: string | null, percent: number | null) => command('leave-setAwayWarning', { orgId, branchId, percent });
+
+// ---------------------------------------------------------------- leave policies (docs/HRMS.md §9; D60)
+
+export type Accrual = 'MONTHLY' | 'YEARLY' | 'AFTER_PROBATION' | 'MANUAL';
+
+/** A leave type under a policy: its own numbers, or null for the leave type's own. */
+export interface PolicyType {
+  annualQuota: number | null;
+  accrual: Accrual | null;
+  carryForwardMax: number | null;
+  encashable: boolean;
+}
+
+/** Mirrors functions/src/hr/policyRules.ts PolicyRules. */
+export interface PolicyRules {
+  types: Record<string, PolicyType>;
+  otherTypes: boolean;
+  probationMonths: number;
+  weeklyOffs: Weekday[] | null;
+  saturdaysOff: number[];
+  late: { allowed: number; every: number } | null;
+  shortLeave: { maxMinutes: number; perMonth: number } | null;
+  sandwich: boolean;
+  compOffDays: number | null;
+}
+
+export interface LeavePolicy {
+  id: string;
+  name: string;
+  status: 'ACTIVE' | 'ARCHIVED';
+  versions: { from: string | null; rules: PolicyRules }[];
+}
+
+export const STANDARD_POLICY_ID = 'standard';
+export const COMP_OFF_TYPE = 'compoff';
+
+export const standardRules = (): PolicyRules => ({
+  types: {},
+  otherTypes: true,
+  probationMonths: 0,
+  weeklyOffs: null,
+  saturdaysOff: [],
+  late: null,
+  shortLeave: null,
+  sandwich: false,
+  compOffDays: null,
+});
+
+/** The built-in standard policy, followed until HR sets policies up (leavePolicies-backfill). */
+const STANDARD: LeavePolicy = { id: STANDARD_POLICY_ID, name: 'Standard', status: 'ACTIVE', versions: [{ from: null, rules: standardRules() }] };
+
+/** The rules of a policy in effect in a month: its latest version from that month or before. */
+export function rulesIn(policy: Pick<LeavePolicy, 'versions'>, month: string): PolicyRules {
+  const best = [...policy.versions].filter((v) => v.from === null || v.from <= month).sort((a, b) => (a.from ?? '').localeCompare(b.from ?? '')).at(-1);
+  return { ...standardRules(), ...(best ?? policy.versions[0])?.rules };
+}
+
+/** The rules waiting to apply from a later month, if a change is waiting. */
+export const waitingChange = (policy: LeavePolicy, month: string) => policy.versions.find((v) => v.from !== null && v.from > month) ?? null;
+
+/** Whether a policy's rules offer a leave type (mirrors typeUnder on the server). */
+export const offers = (rules: PolicyRules, typeId: string) => (typeId === COMP_OFF_TYPE ? !!rules.compOffDays : !!rules.types[typeId] || rules.otherTypes);
+
+export interface LeavePolicies {
+  policies: LeavePolicy[];
+  /** Whether the standard policy is set up (saved), not only built in. */
+  setUp: boolean;
+  defaultPolicyId: string | null;
+  /** Job title id → policy id. */
+  jobTitles: Record<string, string>;
+}
+
+export async function listPolicies(orgId: string): Promise<LeavePolicies> {
+  const [snap, config] = await Promise.all([getDocs(collection(db(), `orgs/${orgId}/leavePolicies`)), getDoc(doc(db(), `orgs/${orgId}/config/leave`))]);
+  const saved = snap.docs.map((d) => ({ ...(d.data() as Omit<LeavePolicy, 'id'>), id: d.id }));
+  const setUp = saved.some((p) => p.id === STANDARD_POLICY_ID);
+  const policies = (setUp ? saved : [STANDARD, ...saved]).sort((a, b) => (a.id === STANDARD_POLICY_ID ? -1 : b.id === STANDARD_POLICY_ID ? 1 : a.name.localeCompare(b.name)));
+  const data = config.data() ?? {};
+  return {
+    policies,
+    setUp,
+    defaultPolicyId: typeof data.defaultPolicyId === 'string' ? data.defaultPolicyId : null,
+    jobTitles: Object.fromEntries(Object.entries((data.jobTitles ?? {}) as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === 'string')),
+  };
+}
+
+/** The policy someone follows: their own, else their job title's, else the default, else the standard one. */
+export function policyOf(all: LeavePolicies, employee: { leavePolicyId?: string | null; designationId: string | null }): { policy: LeavePolicy; how: 'OWN' | 'JOB_TITLE' | 'DEFAULT' } {
+  const find = (id: string | null | undefined) => (id ? all.policies.find((p) => p.id === id) : undefined);
+  const own = find(employee.leavePolicyId);
+  if (own) return { policy: own, how: 'OWN' };
+  const title = find(employee.designationId ? all.jobTitles[employee.designationId] : null);
+  if (title) return { policy: title, how: 'JOB_TITLE' };
+  return { policy: find(all.defaultPolicyId) ?? find(STANDARD_POLICY_ID) ?? STANDARD, how: 'DEFAULT' };
+}
+
+export const savePolicy = (input: { orgId: string; policyId?: string; name: string; rules: PolicyRules }) => command<{ policyId: string; from: string | null }>('leavePolicies-save', input);
+export const archivePolicy = (orgId: string, policyId: string, reason: string) => command('leavePolicies-archive', { orgId, policyId, reason });
+export const setJobTitlePolicy = (orgId: string, designationId: string | null, policyId: string | null) => command('leavePolicies-setJobTitle', { orgId, designationId, policyId });
+export const assignPolicy = (orgId: string, employeeId: string, policyId: string | null, reason: string) => command('leavePolicies-assign', { orgId, employeeId, policyId, reason });
+export const setUpPolicies = (orgId: string) => command<{ created: boolean; defaultSet: boolean }>('leavePolicies-backfill', { orgId });
+
+// ---------------------------------------------------------------- short leave (D62)
+
+export interface ShortLeave {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  employeeUid: string | null;
+  branchId: string | null;
+  date: string;
+  month: string;
+  from: string;
+  minutes: number;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  decisionNote: string | null;
+  cancelNote?: string | null;
+}
+
+const toShort = (id: string, d: Record<string, unknown>) => ({ ...d, id }) as ShortLeave;
+
+export async function pendingShortLeaves(orgId: string, scope: string[] | 'ALL'): Promise<ShortLeave[]> {
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/shortLeaves`), where('status', '==', 'PENDING'), ...branchFilter(scope), limit(300)));
+  return snap.docs.map((d) => toShort(d.id, d.data())).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** The signed-in person's own short leave, newest first. */
+export async function myShortLeaves(orgId: string, uid: string): Promise<ShortLeave[]> {
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/shortLeaves`), where('employeeUid', '==', uid), limit(200)));
+  return snap.docs.map((d) => toShort(d.id, d.data())).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export const applyShortLeave = (input: { orgId: string; employeeId?: string; date: string; from: string; minutes: number; reason: string }) => command<{ shortLeaveId: string }>('leave-shortApply', input);
+export const decideShortLeave = (orgId: string, shortLeaveId: string, decision: 'APPROVE' | 'REJECT', note = '') => command('leave-shortDecide', { orgId, shortLeaveId, decision, note });
+export const cancelShortLeave = (orgId: string, shortLeaveId: string, note = '') => command('leave-shortCancel', { orgId, shortLeaveId, note });
+
+// ---------------------------------------------------------------- comp-off (D63)
+
+export interface CompOff {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  employeeUid: string | null;
+  branchId: string | null;
+  date: string;
+  dayOff: 'WEEKLY_OFF' | 'HOLIDAY';
+  workedMinutes: number;
+  days: number;
+  expiresOn: string;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED';
+  decisionNote: string | null;
+  lapsedDays: number | null;
+}
+
+const toCompOff = (id: string, d: Record<string, unknown>) => ({ ...d, id }) as CompOff;
+
+/** Comp-offs waiting for a decision, or approved ones (listed with their expiry), at the viewer's branches. */
+export async function compOffsIn(orgId: string, status: 'PENDING' | 'APPROVED', scope: string[] | 'ALL'): Promise<CompOff[]> {
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/compOffs`), where('status', '==', status), ...branchFilter(scope), limit(500)));
+  return snap.docs.map((d) => toCompOff(d.id, d.data())).sort((a, b) => (status === 'APPROVED' ? a.expiresOn.localeCompare(b.expiresOn) : a.date.localeCompare(b.date)));
+}
+
+export async function myCompOffs(orgId: string, uid: string): Promise<CompOff[]> {
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/compOffs`), where('employeeUid', '==', uid), limit(200)));
+  return snap.docs.map((d) => toCompOff(d.id, d.data())).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export const requestCompOff = (input: { orgId: string; employeeId?: string; date: string; reason: string }) => command<{ compOffId: string; days: number; expiresOn: string }>('leave-compOffRequest', input);
+export const decideCompOff = (orgId: string, compOffId: string, decision: 'APPROVE' | 'REJECT', note = '') => command('leave-compOffDecide', { orgId, compOffId, decision, note });
+export const cancelCompOff = (orgId: string, compOffId: string) => command('leave-compOffCancel', { orgId, compOffId });

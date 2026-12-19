@@ -88,6 +88,8 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'designation.': null,
   'documentType.': null,
   'leaveType.': null,
+  // Leave policies and which job title follows which (hr/leavePolicies.ts): settings, every audit reader.
+  'leavePolicy.': null,
   'letterTemplate.': null,
   'shift.': null,
   'holiday.': null,

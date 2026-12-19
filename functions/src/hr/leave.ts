@@ -13,11 +13,13 @@ import { readAll } from '../core/reads.js';
 import { id, name, reason } from '../core/schemas.js';
 import { inChunks, sweep } from '../core/sweep.js';
 import { leaveRequestMachine } from '../machines/hr.js';
-import { contextFrom, ensureWorking, isClosed, lockRef, ms, ownEmployee, recordFor, recordRef } from './attendance.js';
+import { contextFrom, ensureWorking, isClosed, lockRef, ms, ownEmployee, recordFor, recordRef, shortLeaveOf } from './attendance.js';
 import { businessDate, datesOfMonth, type DayLeave, monthOf } from './attendanceRules.js';
-import { auditCtx, date, holidayApplies, month, WORKING, weeklyOffsOf, year } from './common.js';
-import { DEFAULT_LEAVE_TYPES, days2, type LeaveType, leaveDays, monthlyCredit, yearlyCredit } from './leaveRules.js';
+import { auditCtx, date, holidayApplies, month, WORKING, year } from './common.js';
+import { DEFAULT_LEAVE_TYPES, days2, type LeaveType, monthlyCredit, yearlyCredit } from './leaveRules.js';
 import { canFor, employeesCol, isOwnRecord, loadEmployee, requireFor } from './model.js';
+import { COMP_OFF_TYPE, dayKind, isWeeklyOff, requestDays, typeUnder } from './policyRules.js';
+import { calendarCol, calendarKindOf, calendarRef, employeePolicy, leaveConfigRef, policyBook, reader, weekOf } from './policyStore.js';
 
 /**
  * Leave (docs/HRMS.md §9). Types are defaults overridden or added to by
@@ -33,14 +35,21 @@ import { canFor, employeesCol, isOwnRecord, loadEmployee, requireFor } from './m
 const note = z.string().trim().max(500).default('');
 
 const typeRef = (orgId: string, typeId: string) => db.doc(`orgs/${orgId}/leaveTypes/${typeId}`);
-/** Which leave types each branch uses (`branches.{branchId}.typeIds`); a branch not listed uses them all. */
-const leaveConfigRef = (orgId: string) => db.doc(`orgs/${orgId}/config/leave`);
 export const balanceRef = (orgId: string, employeeId: string, y: string) => db.doc(`orgs/${orgId}/leaveBalances/${employeeId}_${y}`);
-const ledgerRef = (orgId: string, entryId: string) => db.doc(`orgs/${orgId}/leaveLedger/${entryId}`);
-const requestsCol = (orgId: string) => db.collection(`orgs/${orgId}/leaveRequests`);
+export const ledgerRef = (orgId: string, entryId: string) => db.doc(`orgs/${orgId}/leaveLedger/${entryId}`);
+export const requestsCol = (orgId: string) => db.collection(`orgs/${orgId}/leaveRequests`);
 
 /** Longest request, in calendar days (a request touches each of its days on approval). */
 const MAX_SPAN = 45;
+/** How far around a request the sandwich rule looks for days off next to it, in calendar days. */
+const SANDWICH_REACH = 15;
+const shiftDate = (d: string, n: number) => {
+  const t = new Date(`${d}T12:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+};
+/** Comp-off days earned (docs/HRMS.md §9; D63). */
+export const compOffsCol = (orgId: string) => db.collection(`orgs/${orgId}/compOffs`);
 const span_ = (from: string, to: string) => (from === to ? from : `${from} – ${to}`);
 
 /** The org's leave types: defaults, overridden or added to by its own. */
@@ -59,9 +68,9 @@ export function branchTypeIds(config: DocumentSnapshot | undefined, branchId: st
   const ids = branchValues(config, branchId).typeIds;
   return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : null;
 }
-const usedAt = (ids: string[] | null, typeId: string) => ids === null || ids.includes(typeId);
+export const usedAt = (ids: string[] | null, typeId: string) => ids === null || ids.includes(typeId);
 
-async function loadType(tx: Transaction, orgId: string, typeId: string): Promise<LeaveType> {
+export async function loadType(tx: Transaction, orgId: string, typeId: string): Promise<LeaveType> {
   const snap = await tx.get(typeRef(orgId, typeId));
   const t = snap.exists ? (snap.data() as LeaveType) : DEFAULT_LEAVE_TYPES[typeId];
   if (!t) throw errors.notFound('Leave type');
@@ -81,7 +90,7 @@ const balanceBase = (orgId: string, employee: DocumentSnapshot, y: string) => ({
 });
 
 /** Adds to a type's numbers in a balance (created on first use). */
-function bump(tx: Transaction, orgId: string, employee: DocumentSnapshot, y: string, typeId: string, delta: Partial<Record<'credited' | 'adjusted' | 'used' | 'pending' | 'carriedOut', number>>) {
+export function bump(tx: Transaction, orgId: string, employee: DocumentSnapshot, y: string, typeId: string, delta: Partial<Record<'credited' | 'adjusted' | 'used' | 'pending' | 'carriedOut', number>>) {
   const inc = Object.fromEntries(Object.entries(delta).map(([k, v]) => [k, FieldValue.increment(v)]));
   tx.set(balanceRef(orgId, employee.id, y), { ...balanceBase(orgId, employee, y), types: { [typeId]: inc } }, { merge: true });
 }
@@ -92,7 +101,7 @@ export function available(balance: DocumentSnapshot, typeId: string): number {
   return days2((t.credited ?? 0) + (t.adjusted ?? 0) - (t.used ?? 0) - (t.pending ?? 0) - (t.carriedOut ?? 0));
 }
 
-function ledger(tx: Transaction, entryId: string, orgId: string, employee: DocumentSnapshot, entry: { year: string; typeId: string; kind: string; days: number; by: string; note?: string | null; requestId?: string | null; period?: string | null }) {
+export function ledger(tx: Transaction, entryId: string, orgId: string, employee: DocumentSnapshot, entry: { year: string; typeId: string; kind: string; days: number; by: string; note?: string | null; requestId?: string | null; period?: string | null }) {
   tx.set(ledgerRef(orgId, entryId), {
     orgId,
     employeeId: employee.id,
@@ -233,13 +242,28 @@ export const adjust = command(
   },
 );
 
+/** The date `months` months after `date` (the end of probation). */
+function monthsAfter(date: string, months: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + months, d));
+  // 31 January + 1 month: the last day of February, not 3 March.
+  if (t.getUTCDate() !== d) t.setUTCDate(0);
+  return t.toISOString().slice(0, 10);
+}
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+
 /**
- * The credits due to one employee for a month (idempotent: ledger ids are
- * fixed per period). Someone still joining without a joining date gets
- * nothing yet: a yearly credit is worked out from the joining date, and its
- * ledger entry is written once.
+ * The credits due to one employee for a month under their leave policy's rules for that month (docs/HRMS.md §9;
+ * D60). Idempotent: ledger ids are fixed per period. Someone still joining without a joining date gets nothing yet: a
+ * yearly credit is worked out from the joining date, and its ledger entry is written once.
+ *
+ * A policy change (or a move to another policy) applies from the next accrual and never changes what was credited: a
+ * yearly credit already made covers the year, so a type that turns monthly is credited monthly from the next year; a
+ * type that turns yearly mid-year is credited the year's share less what the months already gave. A type credited
+ * after probation gets nothing until probation ends (no entry is written, so the credit comes once it does).
  */
-async function accrueEmployee(orgId: string, employeeId: string, m: string, types: Record<string, LeaveType>, config: DocumentSnapshot): Promise<number> {
+async function accrueEmployee(orgId: string, employeeId: string, m: string, types: Record<string, LeaveType>, config: DocumentSnapshot, book: Awaited<ReturnType<typeof policyBook>>): Promise<number> {
   const y = m.slice(0, 4);
   const prevYear = String(Number(y) - 1);
   return db.runTransaction(async (tx) => {
@@ -247,22 +271,45 @@ async function accrueEmployee(orgId: string, employeeId: string, m: string, type
     if (!employee.exists) return 0;
     const joined = (employee.get('joiningDate') as string | null) ?? null;
     if (!joined && employee.get('status') === 'ONBOARDING') return 0;
-    const due: { entryId: string; typeId: string; kind: string; period: string; days: (prev: DocumentSnapshot) => number }[] = [];
-    // Only the types the employee's branch uses: a branch that doesn't offer a type credits none of it.
+    const rules = book.of(employee).rulesIn(m);
+    const monthEnd = datesOfMonth(m).at(-1)!;
+    type Due = { entryId: string; typeId: string; kind: string; period: string; days: (prev: DocumentSnapshot, monthly: number) => number; yearly?: boolean; monthly?: boolean };
+    const due: Due[] = [];
+    // Only the types the employee's branch uses and their policy offers.
     const used = branchTypeIds(config, (employee.get('branchId') as string | null) ?? null);
-    for (const [typeId, t] of Object.entries(types)) {
-      if (t.status !== 'ACTIVE' || t.unlimited || t.accrual === 'MANUAL' || !usedAt(used, typeId)) continue;
-      if (t.accrual === 'MONTHLY') due.push({ entryId: `${employeeId}_${typeId}_${m}_monthly`, typeId, kind: 'ACCRUAL', period: m, days: () => monthlyCredit(t) });
-      else due.push({ entryId: `${employeeId}_${typeId}_${y}_yearly`, typeId, kind: 'ACCRUAL', period: y, days: () => yearlyCredit(t, y, joined) });
+    for (const [typeId, base] of Object.entries(types)) {
+      if (base.status !== 'ACTIVE' || base.unlimited || !usedAt(used, typeId)) continue;
+      const t = typeUnder(rules, typeId, base);
+      if (!t || t.accrual === 'MANUAL') continue;
+      if (t.accrual === 'MONTHLY') due.push({ entryId: `${employeeId}_${typeId}_${m}_monthly`, typeId, kind: 'ACCRUAL', period: m, days: () => monthlyCredit(t), monthly: true });
+      else {
+        // After probation: from the day it ends (no joining date: taken as past probation).
+        const from = t.accrual === 'AFTER_PROBATION' && joined && rules.probationMonths > 0 ? monthsAfter(joined, rules.probationMonths) : joined;
+        if (from && from > monthEnd && t.accrual === 'AFTER_PROBATION') continue;
+        due.push({ entryId: `${employeeId}_${typeId}_${y}_yearly`, typeId, kind: 'ACCRUAL', period: y, days: (_p, monthly) => Math.max(0, yearlyCredit(t, y, from) - monthly), yearly: true });
+      }
       // Carried days come from last year's balance, if the employee had one.
       if (t.carryForwardMax > 0 && (!joined || joined.slice(0, 4) < y))
         due.push({ entryId: `${employeeId}_${typeId}_${y}_carry`, typeId, kind: 'CARRY', period: y, days: (prev) => Math.min(t.carryForwardMax, Math.max(0, available(prev, typeId))) });
     }
     const [prev, ...entries] = await Promise.all([tx.get(balanceRef(orgId, employeeId, prevYear)), ...due.map((d) => tx.get(ledgerRef(orgId, d.entryId)))]);
+    // A month's credit is not due where the year was credited in advance (the type was yearly earlier in the year),
+    // and a yearly credit made mid-year counts what the months already gave. Read only for credits still to make.
+    const open = due.map((d, i) => ({ d, done: entries[i].exists })).filter((x) => !x.done);
+    const checks = await Promise.all(
+      open.map(async ({ d }) => {
+        if (d.monthly) return (await tx.get(ledgerRef(orgId, `${employeeId}_${d.typeId}_${y}_yearly`))).get('days') ?? 0;
+        if (d.yearly) {
+          const months = await Promise.all(MONTHS.map((mm) => tx.get(ledgerRef(orgId, `${employeeId}_${d.typeId}_${y}-${mm}_monthly`))));
+          return months.reduce((n, e) => n + ((e.get('days') as number | undefined) ?? 0), 0);
+        }
+        return 0;
+      }),
+    );
     let credited = 0;
-    due.forEach((d, i) => {
-      if (entries[i].exists) return;
-      const days = days2(d.days(prev));
+    open.forEach(({ d }, i) => {
+      if (d.monthly && (checks[i] as number) > 0) return;
+      const days = days2(d.days(prev, d.yearly ? (checks[i] as number) : 0));
       // A zero entry still marks the period done, so a later run doesn't recompute it.
       ledger(tx, d.entryId, orgId, employee, { year: y, typeId: d.typeId, kind: d.kind, days, by: 'system', period: d.period });
       if (days) bump(tx, orgId, employee, y, d.typeId, { credited: days });
@@ -289,7 +336,8 @@ const ACCRUAL_CONCURRENCY = 8;
  * once it is on (leave-accrue).
  */
 export async function accrueMonth(orgId: string, m: string, on = jobGate('leave')): Promise<{ employees: number; days: number; failed: number }> {
-  const [types, staff, config] = await Promise.all([leaveTypes(orgId), employeesCol(orgId).where('status', 'in', WORKING).get(), leaveConfigRef(orgId).get()]);
+  const [types, staff, book] = await Promise.all([leaveTypes(orgId), employeesCol(orgId).where('status', 'in', WORKING).get(), policyBook(orgId)]);
+  const config = book.config;
   const last = datesOfMonth(m).at(-1)!;
   const working = staff.docs.filter((e) => {
     const joined = (e.get('joiningDate') as string | null) ?? null;
@@ -301,7 +349,7 @@ export async function accrueMonth(orgId: string, m: string, on = jobGate('leave'
   let failed = 0;
   await inChunks(due, ACCRUAL_CONCURRENCY, async (e) => {
     try {
-      const credited = await accrueEmployee(orgId, e.id, m, types, config);
+      const credited = await accrueEmployee(orgId, e.id, m, types, config, book);
       if (credited) employees += 1;
       days += credited;
     } catch (err) {
@@ -358,7 +406,7 @@ async function holidaysBetween(tx: Transaction, orgId: string, branchId: string 
 }
 
 /** Refuses dates in a month that is finalized (or being finalized). */
-async function ensureOpen(tx: Transaction, orgId: string, branchId: string | null, dates: string[]) {
+export async function ensureOpen(tx: Transaction, orgId: string, branchId: string | null, dates: string[]) {
   const months = [...new Set(dates.map(monthOf))];
   const locks = await Promise.all(months.map((mm) => tx.get(lockRef(orgId, mm, branchId))));
   const shut = locks.find(isClosed);
@@ -393,9 +441,15 @@ export const apply = command(
     // employee's own branch (Master control → Modules), so no request is left where nobody may decide it.
     await requireModuleAt(input.orgId, 'leave', branchId);
     ensureWorking(employee);
-    const [type, config] = await Promise.all([loadType(tx, input.orgId, input.typeId), tx.get(leaveConfigRef(input.orgId))]);
-    if (type.status !== 'ACTIVE') throw errors.conflict('ARCHIVED', `${type.name} is no longer offered.`);
-    if (!usedAt(branchTypeIds(config, branchId), input.typeId)) throw errors.conflict('NOT_AT_BRANCH', `${type.name} isn't offered at this branch.`);
+    const [base, config] = await Promise.all([loadType(tx, input.orgId, input.typeId), tx.get(leaveConfigRef(input.orgId))]);
+    if (base.status !== 'ACTIVE') throw errors.conflict('ARCHIVED', `${base.name} is no longer offered.`);
+    if (!usedAt(branchTypeIds(config, branchId), input.typeId)) throw errors.conflict('NOT_AT_BRANCH', `${base.name} isn't offered at this branch.`);
+    // The employee's leave policy in the month the leave starts: whether it offers the type, the working week and the
+    // sandwich rule (D60, D62).
+    const policy = await employeePolicy(reader(tx), input.orgId, employee, config);
+    const rules = policy.rulesIn(monthOf(input.from));
+    const type = typeUnder(rules, input.typeId, base);
+    if (!type) throw errors.conflict('NOT_IN_POLICY', `${base.name} isn't part of ${self ? 'your' : `${employee.get('fullName')}'s`} leave policy.`, 'typeId');
     if (input.halfDay !== 'NONE' && !type.allowHalfDay) throw errors.invalid(`${type.name} can't be taken for half a day.`, 'halfDay');
     const joined = (employee.get('joiningDate') as string | null) ?? null;
     if (joined && input.from < joined) throw errors.invalid('Leave cannot start before the joining date.', 'from');
@@ -403,22 +457,45 @@ export const apply = command(
     if (span > MAX_SPAN) throw errors.invalid(`Apply for at most ${MAX_SPAN} days at a time.`, 'to');
     const y = input.from.slice(0, 4);
 
-    const [branch, holidays, balance, mine] = await Promise.all([
+    // The days around the request too: the sandwich rule looks at the days off next to it.
+    const [lo, hi] = [shiftDate(input.from, -SANDWICH_REACH), shiftDate(input.to, SANDWICH_REACH)];
+    const [branch, holidays, calendar, balance, mine, compOffs] = await Promise.all([
       branchId ? tx.get(db.doc(`orgs/${input.orgId}/branches/${branchId}`)) : null,
-      holidaysBetween(tx, input.orgId, branchId, input.from, input.to),
+      holidaysBetween(tx, input.orgId, branchId, lo, hi),
+      branchId ? tx.get(calendarCol(input.orgId).where('branchId', '==', branchId).where('date', '>=', lo).where('date', '<=', hi)) : null,
       tx.get(balanceRef(input.orgId, employee.id, y)),
       tx.get(requestsCol(input.orgId).where('employeeId', '==', employee.id).where('year', '==', y)),
+      input.typeId === COMP_OFF_TYPE ? tx.get(compOffsCol(input.orgId).where('employeeId', '==', employee.id).where('status', '==', 'APPROVED')) : null,
     ]);
-    const { dates, days } = leaveDays(input.from, input.to, weeklyOffsOf(employee, branch), holidays, input.halfDay !== 'NONE');
+    const week = weekOf(employee, rules, branch);
+    const calendarOn = new Map((calendar?.docs ?? []).map((c) => [c.get('date') as string, calendarKindOf(c)]));
+    const kindOf = (d: string) => dayKind(isWeeklyOff(week, d), holidays.has(d), calendarOn.get(d) ?? null);
+    const open = mine.docs.filter((r) => ['PENDING', 'APPROVED'].includes(r.get('status')));
+    const fullLeave = new Set(open.filter((r) => r.get('halfDay') === 'NONE').flatMap((r) => r.get('dates') as string[]));
+    const { dates, days, sandwich } = requestDays({
+      from: input.from,
+      to: input.to,
+      isOff: (d) => kindOf(d).weeklyOff || kindOf(d).holiday,
+      halfWorking: (d) => kindOf(d).halfDay,
+      halfDay: input.halfDay !== 'NONE',
+      sandwich: rules.sandwich,
+      otherLeave: (d) => fullLeave.has(d),
+    });
     if (!days) throw errors.invalid('Those dates are all weekly offs or holidays.');
-    const clash = mine.docs.find((r) => ['PENDING', 'APPROVED'].includes(r.get('status')) && (r.get('dates') as string[]).some((d) => dates.includes(d)));
+    if (input.halfDay !== 'NONE' && kindOf(input.from).halfDay) throw errors.invalid('That day is already a half working day: take a full day of leave for it.', 'halfDay');
+    const clash = open.find((r) => (r.get('dates') as string[]).some((d) => dates.includes(d)));
     if (clash) throw errors.conflict('OVERLAPS', `Leave from ${clash.get('from')} to ${clash.get('to')} already covers some of these dates.`);
     await ensureOpen(tx, input.orgId, branchId, dates);
     if (!type.unlimited && available(balance, input.typeId) < days)
       throw errors.conflict('INSUFFICIENT_BALANCE', `Only ${available(balance, input.typeId)} days of ${type.name} are available for ${y}.`);
+    if (compOffs) {
+      // Comp-off days are taken before they expire (D63).
+      const last = compOffs.docs.reduce((a, c) => ((c.get('expiresOn') as string) > a ? (c.get('expiresOn') as string) : a), '');
+      if (input.to > last) throw errors.conflict('COMP_OFF_EXPIRED', last ? `Your comp-off days can be taken up to ${last}.` : 'You have no comp-off days to take.', 'to');
+    }
 
     // Approving now: the days' attendance is read here, before the first write.
-    const markLeave = input.approve ? await markDays(tx, input.orgId, employee, dates, { paid: type.paid, half: input.halfDay !== 'NONE', typeId: input.typeId }) : null;
+    const markLeave = input.approve ? await markDays(tx, input.orgId, employee, dates, { paid: type.paid, half: input.halfDay !== 'NONE', typeId: input.typeId }, sandwich) : null;
 
     const ref = requestsCol(input.orgId).doc();
     const approved = input.approve;
@@ -438,8 +515,11 @@ export const apply = command(
       to: input.to,
       halfDay: input.halfDay,
       dates,
+      // Days off counted as leave by the sandwich rule (D62).
+      sandwich,
       months: [...new Set(dates.map(monthOf))],
       days,
+      policyId: policy.policyId,
       year: y,
       reason: input.reason,
       status: leaveRequestMachine.start(approved ? 'APPROVED' : 'PENDING'),
@@ -510,25 +590,36 @@ function writeApproval(
  * makes a finalization running at the same time conflict). The shift and the
  * branch are read once, and the day records and holidays in one read.
  */
-async function markDays(tx: Transaction, orgId: string, employee: DocumentSnapshot, dates: string[], leave: DayLeave | null) {
+export async function markDays(tx: Transaction, orgId: string, employee: DocumentSnapshot, dates: string[], leave: DayLeave | null, sandwich: readonly string[] = []) {
   const today = businessDate(Date.now());
   const branchId = (employee.get('branchId') as string | null) ?? null;
   const shiftId = (employee.get('shiftId') as string | null | undefined) ?? null;
-  const [shift, branch, snaps] = await Promise.all([
+  const [shift, branch, snaps, policy] = await Promise.all([
     shiftId ? tx.get(db.doc(`orgs/${orgId}/shifts/${shiftId}`)) : null,
     branchId ? tx.get(db.doc(`orgs/${orgId}/branches/${branchId}`)) : null,
-    readAll(tx, [...dates.map((day) => recordRef(orgId, employee.id, day)), ...dates.map((day) => db.doc(`orgs/${orgId}/holidays/${day}`))]),
+    readAll(tx, [
+      ...dates.map((day) => recordRef(orgId, employee.id, day)),
+      ...dates.map((day) => db.doc(`orgs/${orgId}/holidays/${day}`)),
+      ...(branchId ? dates.map((day) => calendarRef(orgId, branchId, day)) : []),
+    ]),
+    employeePolicy(reader(tx), orgId, employee),
   ]);
-  const days = dates.map((day, i) => ({ day, current: snaps[i], ctx: contextFrom(employee, day, shift, branch, snaps[dates.length + i], false) }));
+  const n = dates.length;
+  const days = dates.map((day, i) => ({
+    day,
+    current: snaps[i],
+    ctx: contextFrom(employee, day, shift, branch, snaps[n + i], false, { rules: policy.rulesIn(monthOf(day)), calendar: branchId ? snaps[2 * n + i] : null }),
+  }));
   return () => {
     for (const { day, current, ctx } of days) {
       const checkIn = ms(current.get('checkIn'));
-      if (!leave && !checkIn && day > today) {
+      if (!leave && !checkIn && !shortLeaveOf(current) && day > today) {
         // Nothing left on a future day: the record goes away.
         if (current.exists) tx.delete(current.ref);
         continue;
       }
-      const record = recordFor(orgId, employee, day, ctx, checkIn, ms(current.get('checkOut')), (current.get('source') as string | undefined) ?? 'LEAVE', leave);
+      const onDay = leave && sandwich.includes(day) ? { ...leave, sandwich: true } : leave;
+      const record = recordFor(orgId, employee, day, ctx, checkIn, ms(current.get('checkOut')), (current.get('source') as string | undefined) ?? 'LEAVE', onDay, false, shortLeaveOf(current));
       tx.set(current.ref, record, { merge: true });
     }
   };
@@ -558,7 +649,7 @@ export const decide = command(
     let write: (() => void) | null = null;
     if (approve) {
       await ensureOpen(tx, input.orgId, employee.get('branchId') ?? null, dates);
-      write = await markDays(tx, input.orgId, employee, dates, { paid: req.get('paid'), half: req.get('halfDay') !== 'NONE', typeId });
+      write = await markDays(tx, input.orgId, employee, dates, { paid: req.get('paid'), half: req.get('halfDay') !== 'NONE', typeId }, (req.get('sandwich') as string[] | undefined) ?? []);
     }
     write?.();
     tx.update(req.ref, {

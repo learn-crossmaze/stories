@@ -3,6 +3,8 @@ import { inModule } from '../core/modules.js';
 import * as attendance from './attendance.js';
 import * as attendanceLimits from './attendanceLimits.js';
 import * as attendancePlaces from './attendancePlaces.js';
+import * as calendar from './calendar.js';
+import * as compOff from './compOff.js';
 import * as del from './delete.js';
 import * as documents from './documents.js';
 import * as employeePrivate from './employeePrivate.js';
@@ -10,6 +12,7 @@ import * as employees from './employees.js';
 import * as employeesBackfill from './employeesBackfill.js';
 import * as kiosk from './kiosk.js';
 import * as leave from './leave.js';
+import * as leavePolicies from './leavePolicies.js';
 import * as letterTemplates from './letterTemplates.js';
 import * as offerAnswers from './offerAnswers.js';
 import * as offers from './offers.js';
@@ -17,6 +20,7 @@ import * as payroll from './payroll.js';
 import * as register from './register.js';
 import * as schedule from './schedule.js';
 import * as settings from './settings.js';
+import * as shortLeave from './shortLeave.js';
 
 /** Each action's module (core/modules.ts). */
 export const routes = {
@@ -82,6 +86,10 @@ export const routes = {
     'attendance-setRules': attendanceLimits.setRules,
     'attendance-reviewException': attendanceLimits.reviewException,
     'attendance-register': register.register,
+    // A branch's own calendar: holidays, working days and half days asked for by the branch, approved by HR (§8).
+    'holidays-request': calendar.request,
+    'holidays-decide': calendar.decide,
+    'holidays-cancelRequest': calendar.cancel,
   }),
   // Check-in kiosks at the branch door (docs/HRMS.md §8); the kiosk's own calls are /api/kiosk (kioskPublic.ts).
   ...inModule('kiosk', {
@@ -104,6 +112,18 @@ export const routes = {
     'leave-accrue': leave.accrue,
     'leave-alsoAway': leave.alsoAway,
     'leave-setAwayWarning': leave.setAwayWarning,
+    // Leave policies by job title, short leave and comp-off (docs/HRMS.md §9).
+    'leavePolicies-save': leavePolicies.save,
+    'leavePolicies-archive': leavePolicies.archive,
+    'leavePolicies-setJobTitle': leavePolicies.setJobTitle,
+    'leavePolicies-assign': leavePolicies.assign,
+    'leavePolicies-backfill': leavePolicies.backfill,
+    'leave-shortApply': shortLeave.apply,
+    'leave-shortDecide': shortLeave.decide,
+    'leave-shortCancel': shortLeave.cancel,
+    'leave-compOffRequest': compOff.request,
+    'leave-compOffDecide': compOff.decide,
+    'leave-compOffCancel': compOff.cancel,
   }),
   ...inModule('payroll', {
     'payrollSettings-save': payroll.saveSettings,
@@ -119,4 +139,9 @@ export const routes = {
 
 // What the scheduled jobs run (functions/src/index.ts declares them and their schedules).
 export const expireDocuments = documents.expireDocuments;
-export const accrueLeave = leave.accrueAll;
+/** Daily: credits the month's leave, then lapses comp-offs that expired. */
+export async function accrueLeave(now = Date.now()) {
+  const accrued = await leave.accrueAll(now);
+  const compOffs = await compOff.expireAll(now);
+  return { ...accrued, compOffs };
+}

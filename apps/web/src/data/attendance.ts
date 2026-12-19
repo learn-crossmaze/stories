@@ -391,6 +391,16 @@ export interface RegisterCell {
   halfLeave?: true;
   field?: 'F' | 'B';
   edited?: true;
+  /** A weekly off or holiday the sandwich rule counted as leave (docs/HRMS.md §9). */
+  sandwich?: true;
+  /** Minutes of approved short leave that day. */
+  short?: number;
+  /** A late mark beyond the allowance: which one of the month, and how many were free (half a day's pay off). */
+  penalty?: { n: number; allowed: number };
+  /** A half working day in the branch's calendar. */
+  halfWorking?: true;
+  /** A weekly off or holiday the branch's calendar made a working day. */
+  madeWorking?: true;
 }
 
 export interface RegisterPerson {
@@ -400,7 +410,7 @@ export interface RegisterPerson {
   designation: string | null;
   movedAway: boolean;
   cells: RegisterCell[];
-  totals: { present: number; halfDays: number; absent: number; leaveDays: number; weeklyOffs: number; holidays: number; lateDays: number; missedCheckouts: number; payableDays: number };
+  totals: { present: number; halfDays: number; absent: number; leaveDays: number; weeklyOffs: number; holidays: number; lateDays: number; latePenaltyDays: number; missedCheckouts: number; payableDays: number };
   look: { mondaysFridays: number; nextToBreaks: number; flagged: boolean };
   fieldDays: number;
   exceptions: number;
@@ -412,9 +422,61 @@ export interface Register {
   branchId: string | null;
   today: string;
   finalized: boolean;
-  days: { date: string; weekday: Weekday; holiday: string | null }[];
-  people: RegisterPerson[];
+  /** `branchDay`: the change the branch's own calendar makes that day (D61). */
+  days: { date: string; weekday: Weekday; holiday: string | null; branchDay: { kind: CalendarKind; reason: string } | null }[];
+  people: (RegisterPerson & { policyId?: string })[];
 }
 
 /** A branch's month (null: head office), people by days (docs/HRMS.md §8, Register). */
 export const attendanceRegister = (orgId: string, branchId: string | null, month: string) => call<Register>('attendance-register', { orgId, branchId, month });
+
+// ---------------------------------------------------------------- a branch's own calendar (docs/HRMS.md §8; D61)
+
+export type CalendarKind = 'HOLIDAY' | 'WORKING_DAY' | 'HALF_DAY';
+
+/** An approved change in a branch's calendar. */
+export interface CalendarEntry {
+  id: string;
+  branchId: string;
+  date: string;
+  kind: CalendarKind;
+  reason: string;
+  changeId: string;
+}
+
+export interface CalendarRequest {
+  id: string;
+  branchId: string;
+  branchName: string;
+  date: string;
+  kind: CalendarKind;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  requestedBy: string;
+  requestedByEmail: string | null;
+  decidedByEmail?: string | null;
+  decisionNote: string | null;
+  cancelNote?: string | null;
+}
+
+/** A branch's approved calendar changes in a year. */
+export async function branchCalendar(orgId: string, branchId: string, year: string): Promise<CalendarEntry[]> {
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/branchCalendar`), where('branchId', '==', branchId), where('year', '==', year)));
+  return snap.docs.map((d) => ({ ...(d.data() as Omit<CalendarEntry, 'id'>), id: d.id })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Every request for a branch's calendar in a year, newest date first. */
+export async function calendarRequests(orgId: string, branchId: string, year: string): Promise<CalendarRequest[]> {
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/calendarRequests`), where('branchId', '==', branchId), where('year', '==', year), limit(500)));
+  return snap.docs.map((d) => ({ ...(d.data() as Omit<CalendarRequest, 'id'>), id: d.id })).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Requests waiting for HR at the viewer's branches. */
+export async function pendingCalendarRequests(orgId: string, scope: string[] | 'ALL'): Promise<CalendarRequest[]> {
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/calendarRequests`), where('status', '==', 'PENDING'), ...branchFilter(scope), limit(300)));
+  return snap.docs.map((d) => ({ ...(d.data() as Omit<CalendarRequest, 'id'>), id: d.id })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export const askCalendarChange = (input: { orgId: string; branchId: string; date: string; kind: CalendarKind; reason: string }) => command<{ changeId: string }>('holidays-request', input);
+export const decideCalendarChange = (orgId: string, changeId: string, decision: 'APPROVE' | 'REJECT', note = '') => command('holidays-decide', { orgId, changeId, decision, note });
+export const withdrawCalendarChange = (orgId: string, changeId: string, note = '') => command('holidays-cancelRequest', { orgId, changeId, note });

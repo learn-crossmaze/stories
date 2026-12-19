@@ -6,6 +6,7 @@ import { t } from '../strings';
 import { ct } from '../strings/control';
 import { ht } from '../strings/hr';
 import { atx } from '../strings/attendance';
+import { lr } from '../strings/leaveRules';
 import { lt } from '../strings/library';
 import { et } from '../strings/email';
 import { wt } from '../strings/messaging';
@@ -191,6 +192,15 @@ export const MENU: NavEntry[] = [
         page: 'attendance.view',
         module: 'attendance',
       },
+      // A branch's year: its holidays and its own changes, asked for by the branch and approved by HR (D61).
+      {
+        to: paths.adminHolidayCalendar,
+        label: lr.navCalendar,
+        icon: 'calendar',
+        requires: ['attendance.manage', 'hr.config'],
+        page: 'attendance.view',
+        module: 'attendance',
+      },
       // A tablet at the branch door where staff check in and out (docs/HRMS.md §8).
       { to: paths.adminKiosks, label: atx.navKiosks, icon: 'clock', requires: 'kiosks.manage', module: 'kiosk' },
       { to: paths.adminLeave, label: ht.navLeave, icon: 'calendar', requires: ['leave.approve', 'leave.adjust'], page: 'attendance.view', module: 'leave' },
@@ -236,6 +246,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminHrSettings, label: ht.navJobSettings, icon: 'badge', requires: 'hr.config', module: 'people' },
       { to: paths.adminSettingsSchedule, label: ht.navScheduleSettings, icon: 'clock', requires: 'hr.config', module: 'attendance' },
       { to: paths.adminSettingsLeave, label: ht.navLeaveTypes, icon: 'calendar', requires: 'hr.config', module: 'leave' },
+      { to: paths.adminSettingsLeavePolicies, label: lr.navPolicies, icon: 'calendar', requires: 'hr.config', module: 'leave' },
       { to: paths.adminSettingsDocuments, label: ht.navDocumentTypes, icon: 'folder', requires: 'hr.config', module: 'hrDocuments' },
       { to: paths.adminSettingsLetters, label: ht.navLetterTemplates, icon: 'folder', requires: 'hr.config', module: 'hrDocuments' },
       { to: paths.adminSettingsPayroll, label: ht.navPayrollSettings, icon: 'payments', requires: 'salary.edit', module: 'payroll' },

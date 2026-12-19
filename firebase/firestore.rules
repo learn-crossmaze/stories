@@ -506,6 +506,19 @@ service cloud.firestore {
         allow read: if inOrg(o);
         allow write: if false;
       }
+      // Short leave and comp-off follow the leave rule; leave policies are org settings (docs/HRMS.md §9).
+      match /shortLeaves/{s} {
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid);
+        allow write: if false;
+      }
+      match /compOffs/{c} {
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid);
+        allow write: if false;
+      }
+      match /leavePolicies/{p} {
+        allow read: if inOrg(o);
+        allow write: if false;
+      }
       // Payroll (docs/HRMS.md §10). Salaries, monthly inputs and runs are for
       // salary viewers at the employee's branch (employees see their own
       // salary); payslips for those who see all payslips, and for the employee
@@ -540,6 +553,16 @@ service cloud.firestore {
       }
       match /holidays/{h} {
         allow read: if inOrg(o);
+        allow write: if false;
+      }
+      // A branch's own calendar (approved changes: everyone in the org, like holidays) and the changes asked for it
+      // (attendance viewers at the branch, and whoever asked) (docs/HRMS.md §8).
+      match /branchCalendar/{c} {
+        allow read: if inOrg(o);
+        allow write: if false;
+      }
+      match /calendarRequests/{r} {
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.requestedBy == request.auth.uid);
         allow write: if false;
       }
 

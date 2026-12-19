@@ -6,21 +6,39 @@ import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { monthIST, todayIST } from '../../shared/dates';
 import { type Employee, listEmployees } from '../../data/hr';
-import { accrueLeave, approvedLeaveIn, available, balancesFor, daysLabel, listLeaveTypes, type LeaveRequest, type LeaveType, pendingLeave } from '../../data/leave';
+import {
+  accrueLeave,
+  approvedLeaveIn,
+  available,
+  balancesFor,
+  type CompOff,
+  compOffsIn,
+  daysLabel,
+  decideCompOff,
+  decideShortLeave,
+  listLeaveTypes,
+  type LeaveRequest,
+  type LeaveType,
+  pendingLeave,
+  pendingShortLeaves,
+  type ShortLeave,
+} from '../../data/leave';
 import type { Permission } from '../../generated/rbac';
 import { paths } from '../../paths';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { type AsyncState, useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { ht } from '../../strings/hr';
-import { Dialog, DialogActions, FormError, TextField, useSubmit } from '../components/Dialog';
+import { lr } from '../../strings/leaveRules';
+import { ConfirmWithReason, Dialog, DialogActions, FormError, TextField, useAction, useSubmit } from '../components/Dialog';
 import { Notice, TabPanel, Tabs } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 import { DecideButtons, DecisionNotices, useHidden, useTicks } from './decisions';
 import { AlsoAwayDialog, ApproveManyDialog } from './AlsoAway';
 import { AdjustBalanceDialog, ApplyLeaveDialog, CancelLeaveDialog, RequestTable, useLeaveDecision } from './leaveKit';
+import { CompOffTable, ShortLeaveTable } from './leaveRulesKit';
 
-type Tab = 'requests' | 'away' | 'balances';
+type Tab = 'requests' | 'short' | 'compOff' | 'away' | 'balances';
 type Scope = string[] | 'ALL';
 const WORKING = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING'];
 
@@ -110,6 +128,118 @@ function RequestsView({ orgId, scope, list, rows, decision }: { orgId: string; s
         />
       )}
       {decision.dialog}
+    </>
+  );
+}
+
+/** Short leave waiting for a decision (docs/HRMS.md §9, D62). Never one's own: the server refuses it too. */
+function ShortView({ orgId, scope }: { orgId: string; scope: Scope }) {
+  const { user } = useAuth();
+  const { branchName } = useWorkspace();
+  const permFor = usePermFor(orgId, scope);
+  const list = useAsync(() => pendingShortLeaves(orgId, scope), [orgId, JSON.stringify(scope)]);
+  const action = useAction();
+  const [rejecting, setRejecting] = useState<ShortLeave | null>(null);
+  const mayDecide = (r: ShortLeave) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId);
+  if (list.loading && !list.data) return <SkeletonRows />;
+  if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;
+  return (
+    <>
+      <FormError error={action.error} />
+      <ShortLeaveTable
+        rows={list.data ?? []}
+        empty={lr.shortWaitingEmpty}
+        who={(r) => `${r.employeeName} · ${r.branchId ? branchName(r.branchId) : ht.headOffice}`}
+        actions={(r) =>
+          mayDecide(r) && (
+            <DecideButtons
+              busy={action.pending === r.id}
+              hold={action.busy}
+              onApprove={() =>
+                void action.run(async () => {
+                  await decideShortLeave(orgId, r.id, 'APPROVE');
+                  list.reload();
+                }, r.id)
+              }
+              onReject={() => setRejecting(r)}
+              approveLabel={lr.approveShort(r.employeeName)}
+              rejectLabel={lr.rejectShort(r.employeeName)}
+            />
+          )
+        }
+      />
+      {rejecting && (
+        <ConfirmWithReason
+          title={lr.rejectShortTitle(rejecting.employeeName)}
+          body={lr.rejectBody}
+          confirmLabel={lr.reject}
+          onConfirm={async (note) => {
+            await decideShortLeave(orgId, rejecting.id, 'REJECT', note);
+            setRejecting(null);
+            list.reload();
+          }}
+          onClose={() => setRejecting(null)}
+        />
+      )}
+    </>
+  );
+}
+
+/** Comp-offs waiting for a decision, and the approved ones still to use with their expiry (D63). */
+function CompOffView({ orgId, scope }: { orgId: string; scope: Scope }) {
+  const { user } = useAuth();
+  const { branchName } = useWorkspace();
+  const permFor = usePermFor(orgId, scope);
+  const list = useAsync(async () => {
+    const [waiting, given] = await Promise.all([compOffsIn(orgId, 'PENDING', scope), compOffsIn(orgId, 'APPROVED', scope)]);
+    return { waiting, given };
+  }, [orgId, JSON.stringify(scope)]);
+  const action = useAction();
+  const [rejecting, setRejecting] = useState<CompOff | null>(null);
+  const mayDecide = (r: CompOff) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId);
+  const who = (r: CompOff) => `${r.employeeName} · ${r.branchId ? branchName(r.branchId) : ht.headOffice}`;
+  if (list.loading && !list.data) return <SkeletonRows />;
+  if (list.error || !list.data) return <ErrorState message={list.error ?? t.errorGeneric} onRetry={list.reload} />;
+  return (
+    <>
+      <FormError error={action.error} />
+      <CompOffTable
+        rows={list.data.waiting}
+        empty={lr.compOffWaitingEmpty}
+        who={who}
+        actions={(r) =>
+          mayDecide(r) && (
+            <DecideButtons
+              busy={action.pending === r.id}
+              hold={action.busy}
+              onApprove={() =>
+                void action.run(async () => {
+                  await decideCompOff(orgId, r.id, 'APPROVE');
+                  list.reload();
+                }, r.id)
+              }
+              onReject={() => setRejecting(r)}
+              approveLabel={lr.approveCompOff(r.employeeName)}
+              rejectLabel={lr.rejectCompOff(r.employeeName)}
+            />
+          )
+        }
+      />
+      <h2>{lr.compOffGiven}</h2>
+      <CompOffTable rows={list.data.given} empty={lr.compOffDaysEmpty} who={who} />
+      {rejecting && (
+        <ConfirmWithReason
+          title={lr.rejectCompOffTitle(rejecting.employeeName)}
+          body={lr.rejectBody}
+          confirmLabel={lr.reject}
+          onConfirm={async (note) => {
+            await decideCompOff(orgId, rejecting.id, 'REJECT', note);
+            setRejecting(null);
+            list.reload();
+          }}
+          onClose={() => setRejecting(null)}
+        />
+      )}
     </>
   );
 }
@@ -326,12 +456,16 @@ export function LeavePage() {
         onChange={pick}
         tabs={[
           { value: 'requests' as const, label: ht.tabRequests, count: list.loading ? undefined : shown?.filter((r) => r.employeeUid !== user?.uid).length },
+          { value: 'short' as const, label: lr.tabShort },
+          { value: 'compOff' as const, label: lr.tabCompOff },
           { value: 'away' as const, label: ht.tabAway },
           { value: 'balances' as const, label: ht.tabBalances },
         ]}
       />
       <TabPanel idBase={tabsId} value={tab}>
         {tab === 'requests' && <RequestsView orgId={org.id} scope={scope} list={list} rows={shown ?? []} decision={decision} />}
+        {tab === 'short' && <ShortView orgId={org.id} scope={scope} />}
+        {tab === 'compOff' && <CompOffView orgId={org.id} scope={scope} />}
         {tab === 'away' && <AwayView orgId={org.id} scope={scope} />}
         {tab === 'balances' && <BalancesView orgId={org.id} scope={scope} onRecorded={list.reload} />}
       </TabPanel>

@@ -221,6 +221,22 @@ export const REASONS = {
   MONTH_FINALIZING: { kind: 'failed-precondition', message: 'This month is being finalized. Try again in a few minutes.' },
   NOT_FINALIZED: { kind: 'failed-precondition', message: 'This month is not finalized.' },
   INSUFFICIENT_BALANCE: { kind: 'failed-precondition', message: 'Not enough leave is left for this.' },
+  /** A leave type the person's leave policy doesn't offer (hr/leave.ts; docs/DECISIONS.md D60). */
+  NOT_IN_POLICY: { kind: 'failed-precondition', message: "This leave type isn't part of the leave policy." },
+  /** Archiving a leave policy a job title, a person or the default still follows. */
+  POLICY_IN_USE: { kind: 'failed-precondition', message: 'Job titles or people still follow this leave policy. Move them to another first.' },
+  /** A branch calendar date that already has a change asked for or approved (hr/calendar.ts; D61). */
+  CALENDAR_EXISTS: { kind: 'failed-precondition', message: 'This date already has a change asked for or approved at this branch.' },
+  /** Short leave where the leave policy has none, or beyond its times a month (hr/shortLeave.ts; D62). */
+  NO_SHORT_LEAVE: { kind: 'failed-precondition', message: 'The leave policy has no short leave.' },
+  SHORT_LEAVE_LIMIT: { kind: 'failed-precondition', message: 'Short leave has been asked for as many times this month as allowed.' },
+  /** Comp-off (hr/compOff.ts; D63): none in the policy, not a day off, not worked, asked already, too late, or taken after it expires. */
+  NO_COMP_OFF: { kind: 'failed-precondition', message: 'The leave policy has no comp-off.' },
+  NOT_DAY_OFF: { kind: 'failed-precondition', message: 'This was a working day: a comp-off is for working on a weekly off or a holiday.' },
+  NOT_WORKED: { kind: 'failed-precondition', message: "The attendance for this day shows no full or half day's work." },
+  COMP_OFF_EXISTS: { kind: 'failed-precondition', message: 'A comp-off for this day has already been asked for.' },
+  COMP_OFF_LAPSED: { kind: 'failed-precondition', message: 'It is too late for a comp-off for this day: it would already have expired.' },
+  COMP_OFF_EXPIRED: { kind: 'failed-precondition', message: 'Comp-off days can only be taken before they expire.' },
   OVERLAPS: { kind: 'failed-precondition', message: 'Leave already covers some of these dates.' },
   LETTER_CHANGED: { kind: 'failed-precondition', message: 'Something this letter depends on changed while it was being prepared. Please try again.' },
   NOT_OFFERABLE: { kind: 'failed-precondition', message: 'Offer letters can only be released to employees who are in draft, onboarding or active.' },

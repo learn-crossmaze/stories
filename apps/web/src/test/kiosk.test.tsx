@@ -147,8 +147,8 @@ describe('staff cards and the register', () => {
       today: '2026-12-19',
       finalized: false,
       days: [
-        { date: '2026-12-01', weekday: 'TUE', holiday: null },
-        { date: '2026-12-02', weekday: 'WED', holiday: 'Founders day' },
+        { date: '2026-12-01', weekday: 'TUE', holiday: null, branchDay: null },
+        { date: '2026-12-02', weekday: 'WED', holiday: 'Founders day', branchDay: null },
       ],
       people: [
         {
@@ -158,7 +158,7 @@ describe('staff cards and the register', () => {
           designation: null,
           movedAway: false,
           cells: [{ c: 'P', late: true, edited: true }, { c: 'HO' }],
-          totals: { present: 1, halfDays: 0, absent: 0, leaveDays: 0, weeklyOffs: 0, holidays: 1, lateDays: 1, missedCheckouts: 0, payableDays: 2 },
+          totals: { present: 1, halfDays: 0, absent: 0, leaveDays: 0, weeklyOffs: 0, holidays: 1, lateDays: 1, latePenaltyDays: 0, missedCheckouts: 0, payableDays: 2 },
           look: { mondaysFridays: 0, nextToBreaks: 0, flagged: false },
           fieldDays: 0,
           exceptions: 0,
@@ -169,6 +169,7 @@ describe('staff cards and the register', () => {
     const sheet = registerSheet(r, 'Central');
     expect(sheet.rows[0].slice(0, 5)).toEqual([expect.any(String), expect.any(String), expect.any(String), '01', '02']);
     expect(sheet.rows[1].slice(0, 5)).toEqual(['EMP-1', 'Asha Kumar', 'Central', 'P•*', 'HO']);
-    expect(sheet.rows[1].slice(5)).toEqual([1, 0, 0, 0, 0, 1, 1, 0, 2]);
+    // 2026-12-19: the late-penalty days column follows the late days (docs/DECISIONS.md D62).
+    expect(sheet.rows[1].slice(5)).toEqual([1, 0, 0, 0, 0, 1, 1, 0, 0, 2]);
   });
 });

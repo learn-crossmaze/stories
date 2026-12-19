@@ -100,6 +100,10 @@ async function everyRead() {
     // 2026-12-19: field days from today on and the changes beyond the limits (docs/HRMS.md §8).
     await attendance.listFieldDays(O, '2026-12-18', staff.scope);
     await attendance.openExceptions(O, staff.scope);
+    // 2026-12-19: calendar requests, short leave and comp-off waiting, comp-off days with their expiry (D61–D63).
+    await attendance.pendingCalendarRequests(O, staff.scope);
+    await leave.pendingShortLeaves(O, staff.scope);
+    for (const status of ['PENDING', 'APPROVED'] as const) await leave.compOffsIn(O, status, staff.scope);
     await leave.balancesFor(O, YEAR, staff.scope);
     await leave.employeeRequests(O, 'e1', YEAR, staff);
     await leave.pendingLeave(O, staff.scope);
@@ -136,6 +140,8 @@ async function everyRead() {
   await attendance.myCorrectionCount(O, 'u1', MONTH);
   await leave.myRequests(O, 'u1', YEAR);
   await leave.myLedger(O, 'u1', YEAR);
+  await leave.myShortLeaves(O, 'u1');
+  await leave.myCompOffs(O, 'u1');
   await payroll.salaryHistory(O, '', own);
   await payroll.employeePayslips(O, '', own);
   await hrDocuments.employeeDocuments(O, 'e1');
@@ -146,6 +152,8 @@ async function everyRead() {
   void notifications;
   // Organization and HR set-up.
   await attendance.listHolidays(O, YEAR);
+  await attendance.branchCalendar(O, B, YEAR);
+  await attendance.calendarRequests(O, B, YEAR);
   await payroll.runPayslips(O, MONTH, B);
   await hr.listHistory(O, 'e1');
   await hr.listDesignations(O);

@@ -157,7 +157,7 @@ describe('the attendance register', () => {
     ];
     const days = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'];
     const cells = days.map((d, i) => cellOf(d, today, recs[i], true, day));
-    expect(totalsOf(cells, recs)).toEqual({ present: 1, halfDays: 2, absent: 1, leaveDays: 1, weeklyOffs: 1, holidays: 0, lateDays: 1, missedCheckouts: 1, payableDays: 4 });
+    expect(totalsOf(cells, recs)).toEqual({ present: 1, halfDays: 2, absent: 1, leaveDays: 1, weeklyOffs: 1, holidays: 0, lateDays: 1, latePenaltyDays: 0, missedCheckouts: 1, payableDays: 4 });
   });
 
   it('looks at absences on Mondays and Fridays and next to holidays and leave', () => {

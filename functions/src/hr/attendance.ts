@@ -15,11 +15,13 @@ import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { inChunks } from '../core/sweep.js';
 import { attendanceMonthMachine, type AttendanceMonthStatus, correctionMachine } from '../machines/hr.js';
-import { atIST, businessDate, datesOfMonth, type DayLeave, DEFAULT_RULES, evaluateDay, monthOf, type ShiftRules, summarize, weekdayOf } from './attendanceRules.js';
+import { atIST, businessDate, datesOfMonth, type DayLeave, type DayResult, type DayShortLeave, DEFAULT_RULES, evaluateDay, monthOf, type ShiftRules, summarize } from './attendanceRules.js';
 import { checkCorrectionLimits, checkEditLimits, countChange, recordException } from './attendanceLimits.js';
 import { fieldDayOn, type FieldDayNote, type PlaceNote, placeForPunch, position } from './attendancePlaces.js';
-import { auditCtx, date, holidayApplies, month, time, WORKING, weeklyOffsOf } from './common.js';
+import { auditCtx, date, holidayApplies, month, time, WORKING } from './common.js';
 import { canFor, employeesCol, isOwnRecord, loadEmployee, requireFor } from './model.js';
+import { type CalendarKind, dayKind, isWeeklyOff, latePenalties, type PolicyRules } from './policyRules.js';
+import { calendarCol, calendarKindOf, calendarRef, employeePolicy, policyBook, reader, weekOf } from './policyStore.js';
 
 /**
  * Attendance (docs/HRMS.md §8). One record per employee per business day:
@@ -48,20 +50,26 @@ export interface DayContext {
   shiftName: string | null;
   weeklyOff: boolean;
   holiday: boolean;
+  /** A half working day at the branch (its calendar, docs/HRMS.md §8). */
+  halfDay: boolean;
+  /** The branch's own calendar change that day, if any. */
+  calendar: CalendarKind | null;
   locked: boolean;
 }
 
-/** Everything needed to evaluate a day (reads only). */
+/** Everything needed to evaluate a day (reads only): the shift, the branch, the holiday, the branch's calendar, the policy's working week and the month's lock. */
 export async function dayContext(tx: Transaction, orgId: string, employee: DocumentSnapshot, day: string): Promise<DayContext> {
   const branchId = (employee.get('branchId') as string | null) ?? null;
   const shiftId = (employee.get('shiftId') as string | null | undefined) ?? null;
-  const [shift, branch, holiday, lock] = await Promise.all([
+  const [shift, branch, holiday, lock, calendar, policy] = await Promise.all([
     shiftId ? tx.get(db.doc(`orgs/${orgId}/shifts/${shiftId}`)) : null,
     branchId ? tx.get(db.doc(`orgs/${orgId}/branches/${branchId}`)) : null,
     tx.get(db.doc(`orgs/${orgId}/holidays/${day}`)),
     tx.get(lockRef(orgId, monthOf(day), branchId)),
+    branchId ? tx.get(calendarRef(orgId, branchId, day)) : null,
+    employeePolicy(reader(tx), orgId, employee),
   ]);
-  return contextFrom(employee, day, shift, branch, holiday, isClosed(lock));
+  return contextFrom(employee, day, shift, branch, holiday, isClosed(lock), { rules: policy.rulesIn(monthOf(day)), calendar });
 }
 
 /**
@@ -73,15 +81,28 @@ export function shiftRules(shift: DocumentSnapshot, branchId: string | null): Sh
   return (Object.keys(own).length ? own : shift.data()) as ShiftRules;
 }
 
-/** A day's context from documents already read: the employee's shift and branch, and the holiday document of that day. */
-export function contextFrom(employee: DocumentSnapshot, day: string, shift: DocumentSnapshot | null, branch: DocumentSnapshot | null, holiday: DocumentSnapshot, locked: boolean): DayContext {
+/**
+ * A day's context from documents already read: the employee's shift and branch, the holiday document of that day,
+ * and their leave policy's rules and the branch's calendar change that day (`policy`).
+ */
+export function contextFrom(
+  employee: DocumentSnapshot,
+  day: string,
+  shift: DocumentSnapshot | null,
+  branch: DocumentSnapshot | null,
+  holiday: DocumentSnapshot,
+  locked: boolean,
+  policy: { rules: PolicyRules; calendar: DocumentSnapshot | null },
+): DayContext {
   const branchId = (employee.get('branchId') as string | null) ?? null;
+  const calendar = calendarKindOf(policy.calendar);
+  const kind = dayKind(isWeeklyOff(weekOf(employee, policy.rules, branch), day), holiday.exists && holidayApplies(holiday.get('branchIds') as string[] | undefined, branchId), calendar);
   return {
     rules: shift?.exists ? shiftRules(shift, branchId) : DEFAULT_RULES,
     shiftId: shift?.exists ? shift.id : null,
     shiftName: shift?.exists ? (shift.get('name') as string) : null,
-    weeklyOff: weeklyOffsOf(employee, branch).includes(weekdayOf(day)),
-    holiday: holiday.exists && holidayApplies(holiday.get('branchIds') as string[] | undefined, branchId),
+    ...kind,
+    calendar,
     locked,
   };
 }
@@ -90,6 +111,8 @@ export const ms = (t: unknown) => (t instanceof Timestamp ? t.toMillis() : null)
 
 /** Approved leave kept on a day's record (set and cleared by leave decisions, docs/HRMS.md §9). */
 export const leaveOf = (record: DocumentSnapshot | undefined) => (record?.get('leave') as DayLeave | null | undefined) ?? null;
+/** Approved short leave kept on a day's record (set and cleared by short leave decisions). */
+export const shortLeaveOf = (record: DocumentSnapshot | undefined) => (record?.get('shortLeave') as DayShortLeave | null | undefined) ?? null;
 
 /** The full record for a day from its punches and any approved leave. */
 export function recordFor(
@@ -102,8 +125,9 @@ export function recordFor(
   source: string,
   leave: DayLeave | null,
   closing = false,
+  shortLeave: DayShortLeave | null = null,
 ) {
-  const result = evaluateDay({ date: day, rules: ctx.rules, checkIn, checkOut, weeklyOff: ctx.weeklyOff, holiday: ctx.holiday, closing, leave });
+  const result = evaluateDay({ date: day, rules: ctx.rules, checkIn, checkOut, weeklyOff: ctx.weeklyOff, holiday: ctx.holiday, closing, leave, halfWorkingDay: ctx.halfDay, shortLeave });
   return {
     orgId,
     employeeId: employee.id,
@@ -120,6 +144,9 @@ export function recordFor(
     checkIn: checkIn === null ? null : Timestamp.fromMillis(checkIn),
     checkOut: checkOut === null ? null : Timestamp.fromMillis(checkOut),
     leave,
+    shortLeave,
+    halfWorkingDay: ctx.halfDay,
+    calendar: ctx.calendar,
     ...result,
     source,
     updatedAt: FieldValue.serverTimestamp(),
@@ -230,7 +257,7 @@ export function writePunch(
 ): PunchResult {
   const { day, current, ctx, direction } = target;
   const checkIn = ms(current.get('checkIn'));
-  const record = recordFor(orgId, employee, day, ctx, direction === 'IN' ? now : checkIn, direction === 'OUT' ? now : null, how.source, leaveOf(current));
+  const record = recordFor(orgId, employee, day, ctx, direction === 'IN' ? now : checkIn, direction === 'OUT' ? now : null, how.source, leaveOf(current), false, shortLeaveOf(current));
   tx.set(
     current.ref,
     {
@@ -305,7 +332,7 @@ async function correctDay(tx: Transaction, orgId: string, employee: DocumentSnap
   const [current, ctx] = await Promise.all([tx.get(ref), dayContext(tx, orgId, employee, day)]);
   if (ctx.locked) throw errors.conflict('MONTH_FINALIZED', 'Attendance for this month is finalized. Ask HR to reopen it.');
   const { inMs, outMs } = instants(day, checkIn, checkOut);
-  const record = recordFor(orgId, employee, day, ctx, inMs, outMs, source, leaveOf(current));
+  const record = recordFor(orgId, employee, day, ctx, inMs, outMs, source, leaveOf(current), false, shortLeaveOf(current));
   const before = { checkIn: ms(current.get('checkIn')), checkOut: ms(current.get('checkOut')), status: current.get('status') ?? null };
   return { record, before, write: (extra: Record<string, unknown>) => tx.set(ref, { ...record, ...extra }, { merge: true }) };
 }
@@ -471,9 +498,30 @@ const BATCH = 400;
 const READ_AT_ONCE = 10;
 const COMMITS_AT_ONCE = 4;
 
+/**
+ * The policy's late-mark rule over a month's evaluated days (docs/HRMS.md §8, "Leave policy rules"; D62): the late
+ * marks beyond those allowed that cost half a day each lose half a day's pay (never below nothing). Changes the
+ * results in place; returns the late mark's number by date for each day it took half a day from, so the register can
+ * say why.
+ */
+export function applyLateRule(results: (DayResult & { date: string })[], rules: PolicyRules): Map<string, { n: number; allowed: number }> {
+  const late = results.filter((r) => r.late && r.status !== 'ON_LEAVE').map((r) => r.date);
+  const hits = latePenalties(late, rules.late);
+  const out = new Map<string, { n: number; allowed: number }>();
+  for (const r of results) {
+    const hit = hits.get(r.date);
+    if (!hit) continue;
+    const taken = Math.min(0.5, r.payable);
+    r.payable -= taken;
+    r.latePenalty = taken;
+    out.set(r.date, { n: hit.n, allowed: rules.late?.allowed ?? 0 });
+  }
+  return out;
+}
+
 /** The fields of a day record that finalization sets: its evaluation, never the punches or leave. */
 function evaluationOf(record: ReturnType<typeof recordFor>) {
-  const { checkIn: _in, checkOut: _out, leave: _leave, ...rest } = record;
+  const { checkIn: _in, checkOut: _out, leave: _leave, shortLeave: _short, ...rest } = record;
   return rest;
 }
 
@@ -527,16 +575,19 @@ export const finalize = query(
     let totalPayable = 0;
     try {
       const days = datesOfMonth(m);
-      const [employees, shifts, holidays, branch, oldSummaries] = await Promise.all([
+      const [employees, shifts, holidays, branch, oldSummaries, book, calendar] = await Promise.all([
         employeesFor(orgId, branchId, m),
         db.collection(`orgs/${orgId}/shifts`).get(),
         db.collection(`orgs/${orgId}/holidays`).where('date', '>=', days[0]).where('date', '<=', days.at(-1)!).get(),
         branchId ? db.doc(`orgs/${orgId}/branches/${branchId}`).get() : null,
         db.collection(`orgs/${orgId}/attendanceSummaries`).where('month', '==', m).where('branchId', '==', branchId).get(),
+        policyBook(orgId),
+        branchId ? calendarCol(orgId).where('branchId', '==', branchId).where('month', '==', m).get() : null,
       ]);
       covered = employees.length;
       const shiftById = new Map(shifts.docs.map((s) => [s.id, s]));
       const holidayOn = new Map(holidays.docs.map((h) => [h.id, h.get('branchIds') as string[] | undefined]));
+      const calendarOn = new Map((calendar?.docs ?? []).map((c) => [c.get('date') as string, calendarKindOf(c)]));
 
       // Each person's days, read by employee (not by branch: someone who moved here keeps the days recorded at the old branch), a few people at a time.
       const employedDays = (e: DocumentSnapshot) => {
@@ -563,24 +614,27 @@ export const finalize = query(
       };
       for (const e of employees) {
         const shift = e.get('shiftId') ? shiftById.get(e.get('shiftId')) : undefined;
-        const offs = weeklyOffsOf(e, branch);
+        // The month's rules of the person's leave policy: their working week and the late-mark rule (D60, D62).
+        const rules = book.of(e).rulesIn(m);
+        const week = weekOf(e, rules, branch);
         const employed = employedDays(e);
         const records = recordsOf.get(e.id)!;
-        const results = [];
+        const results: ReturnType<typeof recordFor>[] = [];
         for (const [i, day] of employed.entries()) {
+          const calendarKind = calendarOn.get(day) ?? null;
           const ctx: DayContext = {
             rules: shift ? shiftRules(shift, branchId) : DEFAULT_RULES,
             shiftId: shift ? shift.id : null,
             shiftName: shift ? (shift.get('name') as string) : null,
-            weeklyOff: offs.includes(weekdayOf(day)),
-            holiday: holidayOn.has(day) && holidayApplies(holidayOn.get(day), branchId),
+            ...dayKind(isWeeklyOff(week, day), holidayOn.has(day) && holidayApplies(holidayOn.get(day), branchId), calendarKind),
+            calendar: calendarKind,
             locked: false,
           };
           const prior = records[i].exists ? records[i] : undefined;
-          const record = recordFor(orgId, e, day, ctx, ms(prior?.get('checkIn')), ms(prior?.get('checkOut')), (prior?.get('source') as string | undefined) ?? 'FINALIZE', leaveOf(prior), true);
-          results.push(record);
-          put((b) => b.set(records[i].ref, { ...evaluationOf(record), finalized: true }, { merge: true }));
+          results.push(recordFor(orgId, e, day, ctx, ms(prior?.get('checkIn')), ms(prior?.get('checkOut')), (prior?.get('source') as string | undefined) ?? 'FINALIZE', leaveOf(prior), true, shortLeaveOf(prior)));
         }
+        const penalties = applyLateRule(results, rules);
+        for (const [i, record] of results.entries()) put((b) => b.set(records[i].ref, { ...evaluationOf(record), latePenalty: record.latePenalty ?? null, lateMark: penalties.get(record.date) ?? null, finalized: true }, { merge: true }));
         const summary = summarize(results);
         totalPayable += summary.payableDays;
         put((b) =>

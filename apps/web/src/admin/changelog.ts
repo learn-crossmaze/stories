@@ -25,6 +25,38 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'Leave policies per job title',
+    for: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
+    lines: [
+      'Master control → Leave policies: a policy gives leave types with their own days a year, how they are credited (monthly, yearly, after probation or by hand), how many carry forward and whether unused days may be paid out, and its own working week (weekdays off and alternate Saturdays).',
+      'Each job title follows a policy, and the rest follow the default; HR can pick another for one person from their profile (Leave → Change leave policy).',
+      'Press “Set up the Standard policy” once: it is exactly what everyone has today, so nobody’s leave changes until you change it. A change to a policy starts next month and never rewrites what was credited or finalized.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Holiday calendar for each branch',
+    for: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
+    lines: [
+      'Staff → Holiday calendar shows a branch’s year: the organisation’s holidays and the branch’s own changes. Export it to Excel or CSV.',
+      'A branch manager asks for a holiday, an extra working day or a half day at the branch, with the reason; HR approves or rejects it. Approved days count in attendance and leave.',
+      'A month that is finalized can no longer change.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Late marks, short leave, the sandwich rule and comp-offs',
+    for: ['ALL_STAFF'],
+    lines: [
+      'Where your leave policy says so, My leave has “Ask for short leave” (a few hours of one day) and “Ask for a comp-off” (a day back for working on a weekly off or holiday). Both are approved like leave.',
+      'An approved comp-off adds a day to your Comp-off balance; use it before the date shown, or it expires.',
+      'Your policy may allow a number of late marks a month; beyond them, each further one (or every few) takes half a day when the month is finalized. The register shows the reason on the day.',
+      'With the sandwich rule on, weekly offs and holidays between two days of leave count as leave too; the request says which days.',
+      'Leave approvers find short leave and comp-offs on their own tabs under Staff → Leave.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Attendance register',
     for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN'],
     lines: [

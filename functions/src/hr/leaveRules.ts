@@ -14,9 +14,10 @@ export interface LeaveType {
   /**
    * MONTHLY: a twelfth of the quota each month; YEARLY: the quota each January
    * (joiners get a share); MANUAL: never credited automatically, HR grants days
-   * when needed (maternity, bereavement).
+   * when needed (maternity, bereavement). A leave policy may also credit a type
+   * AFTER_PROBATION (policyRules.ts).
    */
-  accrual: 'MONTHLY' | 'YEARLY' | 'MANUAL';
+  accrual: 'MONTHLY' | 'YEARLY' | 'MANUAL' | 'AFTER_PROBATION';
   /** Unused days carried into the next year, at most. */
   carryForwardMax: number;
   allowHalfDay: boolean;
@@ -30,6 +31,8 @@ export const DEFAULT_LEAVE_TYPES: Record<string, LeaveType> = {
   sick: { name: 'Sick leave', code: 'SL', paid: true, annualQuota: 12, accrual: 'YEARLY', carryForwardMax: 0, allowHalfDay: true, unlimited: false, status: 'ACTIVE' },
   earned: { name: 'Earned leave', code: 'EL', paid: true, annualQuota: 15, accrual: 'MONTHLY', carryForwardMax: 30, allowHalfDay: false, unlimited: false, status: 'ACTIVE' },
   lop: { name: 'Loss of pay', code: 'LOP', paid: false, annualQuota: 0, accrual: 'YEARLY', carryForwardMax: 0, allowHalfDay: true, unlimited: true, status: 'ACTIVE' },
+  // Days earned by working on a day off, once approved; offered only where the leave policy has comp-off (D63).
+  compoff: { name: 'Comp-off', code: 'CO', paid: true, annualQuota: 0, accrual: 'MANUAL', carryForwardMax: 0, allowHalfDay: true, unlimited: false, status: 'ACTIVE' },
 };
 
 /** Rounds to 2 decimals (1.25 days a month for 15 a year). */
@@ -61,7 +64,8 @@ export function datesBetween(from: string, to: string): string[] {
  * The days a leave request uses: every date in the range except weekly offs
  * and holidays. A half-day request is one date counting 0.5.
  */
-export function leaveDays(from: string, to: string, weeklyOffs: Weekday[], holidays: Set<string>, halfDay: boolean): { dates: string[]; days: number } {
-  const dates = datesBetween(from, to).filter((d) => !weeklyOffs.includes(weekdayOf(d)) && !holidays.has(d));
+export function leaveDays(from: string, to: string, weeklyOffs: Weekday[] | ((date: string) => boolean), holidays: Set<string>, halfDay: boolean): { dates: string[]; days: number } {
+  const off = typeof weeklyOffs === 'function' ? weeklyOffs : (d: string) => weeklyOffs.includes(weekdayOf(d));
+  const dates = datesBetween(from, to).filter((d) => !off(d) && !holidays.has(d));
   return { dates, days: halfDay ? dates.length * 0.5 : dates.length };
 }

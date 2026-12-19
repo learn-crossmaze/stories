@@ -19,7 +19,7 @@ import { exportName } from '../exports';
 import { posterBrand } from '../feedback/Posters';
 import { useWorkspace } from '../Workspace';
 
-const TOTALS = ['present', 'halfDays', 'absent', 'leaveDays', 'weeklyOffs', 'holidays', 'lateDays', 'missedCheckouts', 'payableDays'] as const;
+const TOTALS = ['present', 'halfDays', 'absent', 'leaveDays', 'weeklyOffs', 'holidays', 'lateDays', 'latePenaltyDays', 'missedCheckouts', 'payableDays'] as const;
 const WEEKDAY_LETTER: Record<string, string> = { MON: 'M', TUE: 'T', WED: 'W', THU: 'T', FRI: 'F', SAT: 'S', SUN: 'S' };
 
 /** The cell's marks, as characters beside its letter and as words for its label. */
@@ -33,6 +33,12 @@ function marksOf(cell: RegisterCell): { chars: string; words: string[] } {
     [cell.field === 'F', 'F', m.fieldF],
     [cell.field === 'B', 'B', m.fieldB],
     [cell.edited, '*', m.edited],
+    // The leave policy's rules and the branch's calendar (docs/HRMS.md §8, §9), each with its reason in words.
+    [cell.sandwich, 'S', m.sandwich],
+    [!!cell.short, '⏱', cell.short ? m.short(cell.short) : ''],
+    [!!cell.penalty, '₹', cell.penalty ? m.penalty(cell.penalty.n, cell.penalty.allowed) : ''],
+    [cell.halfWorking, '◐', m.halfWorking],
+    [cell.madeWorking, '+', m.madeWorking],
   ];
   const on = pairs.filter(([is]) => is);
   return { chars: on.map(([, c]) => c).join(''), words: on.map(([, , w]) => w) };
@@ -78,7 +84,12 @@ function RegisterTable({ register }: { register: Register }) {
               {atx.colPerson}
             </th>
             {register.days.map((d) => (
-              <th key={d.date} scope="col" className={`reg-day${d.holiday ? ' reg-holiday' : ''}`} title={d.holiday ?? undefined}>
+              <th
+                key={d.date}
+                scope="col"
+                className={`reg-day${d.holiday || d.branchDay?.kind === 'HOLIDAY' ? ' reg-holiday' : ''}`}
+                title={[d.holiday, d.branchDay ? atx.branchDayTitle(d.branchDay.kind, d.branchDay.reason) : null].filter(Boolean).join(' · ') || undefined}
+              >
                 <span aria-hidden="true">
                   {Number(d.date.slice(8))}
                   <br />

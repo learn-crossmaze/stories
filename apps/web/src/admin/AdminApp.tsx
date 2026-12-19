@@ -71,6 +71,8 @@ const EmployeeProfilePage = lazyPage(() => import('./people/EmployeeProfile'), '
 const JobSettingsPage = lazyPage(() => import('./people/HrSettings'), 'JobSettingsPage');
 const DocumentTypesSettingsPage = lazyPage(() => import('./people/SettingsPages'), 'DocumentTypesSettingsPage');
 const LeaveTypesSettingsPage = lazyPage(() => import('./people/SettingsPages'), 'LeaveTypesSettingsPage');
+const LeavePoliciesPage = lazyPage(() => import('./people/LeavePolicies'), 'LeavePoliciesPage');
+const HolidayCalendarPage = lazyPage(() => import('./people/HolidayCalendar'), 'HolidayCalendarPage');
 const LetterTemplatesSettingsPage = lazyPage(() => import('./people/SettingsPages'), 'LetterTemplatesSettingsPage');
 const PayrollSettingsPage = lazyPage(() => import('./people/SettingsPages'), 'PayrollSettingsPage');
 const WhatsAppPage = lazyPage(() => import('./organization/WhatsApp'), 'WhatsAppPage');
@@ -216,12 +218,14 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminDocuments, guard(paths.adminDocuments, <DocumentsPage />)],
         [paths.adminOffers, guard(paths.adminOffers, <OfferLettersPage />)],
         [paths.adminAttendance, guard(paths.adminAttendance, <AttendancePage />)],
+        [paths.adminHolidayCalendar, guard(paths.adminHolidayCalendar, <HolidayCalendarPage />)],
         [paths.adminKiosks, guard(paths.adminKiosks, <KiosksPage />)],
         [paths.adminLeave, guard(paths.adminLeave, <LeavePage />)],
         [paths.adminPayroll, guard(paths.adminPayroll, <PayrollPage />)],
         [paths.adminHrSettings, guard(paths.adminHrSettings, <JobSettingsPage />)],
         [paths.adminSettingsSchedule, guard(paths.adminSettingsSchedule, <ScheduleSettingsPage />)],
         [paths.adminSettingsLeave, guard(paths.adminSettingsLeave, <LeaveTypesSettingsPage />)],
+        [paths.adminSettingsLeavePolicies, guard(paths.adminSettingsLeavePolicies, <LeavePoliciesPage />)],
         [paths.adminSettingsDocuments, guard(paths.adminSettingsDocuments, <DocumentTypesSettingsPage />)],
         [paths.adminSettingsLetters, guard(paths.adminSettingsLetters, <LetterTemplatesSettingsPage />)],
         [paths.adminSettingsPayroll, guard(paths.adminSettingsPayroll, <PayrollSettingsPage />)],

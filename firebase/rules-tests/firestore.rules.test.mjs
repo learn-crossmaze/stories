@@ -143,6 +143,14 @@ beforeEach(async () => {
     await put(`orgs/${CORP}/leaveRequests/lv1`, { branchId: 'cen', employeeUid: 'alice', status: 'PENDING', year: '2026', dates: ['2026-10-05'] });
     await put(`orgs/${CORP}/leaveRequests/lv2`, { branchId: 'nth', employeeUid: 'bob', status: 'APPROVED', year: '2026', dates: ['2026-10-06'] });
     await put(`orgs/${CORP}/leaveBalances/e-cen_2026`, { branchId: 'cen', employeeUid: 'alice', year: '2026', types: { casual: { credited: 9 } } });
+    // 2026-12-19: leave policies, short leave, comp-off and a branch's own calendar (docs/HRMS.md §8, §9; D60–D63).
+    await put(`orgs/${CORP}/leavePolicies/standard`, { name: 'Standard', status: 'ACTIVE', versions: [] });
+    await put(`orgs/${CORP}/shortLeaves/s1`, { branchId: 'cen', employeeUid: 'alice', status: 'PENDING', date: '2026-10-07', month: '2026-10' });
+    await put(`orgs/${CORP}/shortLeaves/s2`, { branchId: 'nth', employeeUid: 'bob', status: 'PENDING', date: '2026-10-07', month: '2026-10' });
+    await put(`orgs/${CORP}/compOffs/e-cen_2026-10-04`, { branchId: 'cen', employeeUid: 'alice', status: 'PENDING', date: '2026-10-04', expiresOn: '2026-11-03' });
+    await put(`orgs/${CORP}/compOffs/e-nth_2026-10-04`, { branchId: 'nth', employeeUid: 'bob', status: 'APPROVED', date: '2026-10-04', expiresOn: '2026-11-03' });
+    await put(`orgs/${CORP}/calendarRequests/c1`, { branchId: 'nth', requestedBy: 'bob', status: 'PENDING', date: '2026-11-02', year: '2026' });
+    await put(`orgs/${CORP}/branchCalendar/nth_2026-11-09`, { branchId: 'nth', date: '2026-11-09', year: '2026', kind: 'HOLIDAY' });
     await put(`orgs/${CORP}/leaveLedger/l1`, { branchId: 'nth', employeeUid: 'bob', year: '2026', typeId: 'casual', days: 1 });
     await put(`orgs/${CORP}/leaveTypes/casual`, { name: 'Casual leave', status: 'ACTIVE' });
     await put(`orgs/${CORP}/payrollSettings/2026-04`, { effectiveFrom: '2026-04' });
@@ -673,6 +681,34 @@ describe('HRMS leave', () => {
     await assertFails(getDoc(doc(alice(), `orgs/${CORP}/leaveLedger/l1`)));
     await assertFails(getDoc(doc(bmCen(), `orgs/${CORP}/leaveLedger/l1`)));
     await assertSucceeds(getDoc(doc(hrAdmin(), `orgs/${CORP}/leaveLedger/l1`)));
+  });
+
+  it('short leave and comp-offs follow the attendance: viewers at the branch and the employee; policies are for the org', async () => {
+    await assertSucceeds(getDocs(query(collection(bmCen(), `orgs/${CORP}/shortLeaves`), where('status', '==', 'PENDING'), where('branchId', 'in', ['cen']))));
+    await assertFails(getDocs(query(collection(bmCen(), `orgs/${CORP}/shortLeaves`), where('status', '==', 'PENDING'))));
+    await assertSucceeds(getDocs(query(collection(hrAdmin(), `orgs/${CORP}/shortLeaves`), where('status', '==', 'PENDING'))));
+    await assertSucceeds(getDocs(query(collection(alice(), `orgs/${CORP}/shortLeaves`), where('employeeUid', '==', 'alice'))));
+    await assertFails(getDoc(doc(alice(), `orgs/${CORP}/shortLeaves/s2`)));
+    await assertSucceeds(getDocs(query(collection(alice(), `orgs/${CORP}/compOffs`), where('employeeUid', '==', 'alice'))));
+    await assertFails(getDoc(doc(alice(), `orgs/${CORP}/compOffs/e-nth_2026-10-04`)));
+    await assertFails(getDoc(doc(bmCen(), `orgs/${CORP}/compOffs/e-nth_2026-10-04`)));
+    await assertSucceeds(getDocs(query(collection(hrAdmin(), `orgs/${CORP}/compOffs`), where('status', '==', 'APPROVED'))));
+    await assertSucceeds(getDoc(doc(alice(), `orgs/${CORP}/leavePolicies/standard`)));
+    await assertFails(getDoc(doc(as('zed', claims({})), `orgs/${CORP}/leavePolicies/standard`)));
+    await assertFails(setDoc(doc(hrAdmin(), `orgs/${CORP}/leavePolicies/standard`), { name: 'Mine', status: 'ACTIVE', versions: [] }));
+    await assertFails(setDoc(doc(alice(), `orgs/${CORP}/compOffs/e-cen_2026-10-11`), { employeeUid: 'alice', branchId: 'cen', status: 'APPROVED' }));
+    await assertFails(setDoc(doc(bmCen(), `orgs/${CORP}/shortLeaves/s1`), { status: 'APPROVED' }));
+  });
+
+  it('a branch\'s calendar is read in the org; its requests by viewers at the branch and the asker; nobody writes', async () => {
+    await assertSucceeds(getDoc(doc(alice(), `orgs/${CORP}/branchCalendar/nth_2026-11-09`)));
+    await assertFails(getDoc(doc(as('zed', claims({})), `orgs/${CORP}/branchCalendar/nth_2026-11-09`)));
+    await assertSucceeds(getDoc(doc(hrAdmin(), `orgs/${CORP}/calendarRequests/c1`)));
+    await assertSucceeds(getDoc(doc(as('bob', claims({ [CORP]: { r: ['LIB'], b: ['nth'] } })), `orgs/${CORP}/calendarRequests/c1`)));
+    await assertFails(getDoc(doc(bmCen(), `orgs/${CORP}/calendarRequests/c1`)));
+    await assertFails(getDoc(doc(alice(), `orgs/${CORP}/calendarRequests/c1`)));
+    await assertFails(setDoc(doc(hrAdmin(), `orgs/${CORP}/branchCalendar/cen_2026-11-09`), { branchId: 'cen', kind: 'HOLIDAY' }));
+    await assertFails(setDoc(doc(bmCen(), `orgs/${CORP}/calendarRequests/c2`), { branchId: 'cen', requestedBy: 'bina', status: 'PENDING' }));
   });
 
   it('leave types are readable in the org; nobody writes leave from a client', async () => {

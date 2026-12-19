@@ -83,6 +83,19 @@ export const ct = {
         ['Leave types by branch', 'Which leave types a branch offers its staff. Can differ by branch.'],
       ],
     },
+    leavePolicies: {
+      title: 'Leave policies',
+      summary: 'Which leave each job title gets and on what terms, its working week, and its rules for late marks, short leave and comp-off.',
+      settings: [
+        ['Leave policies', 'Yearly quota, how leave is credited (monthly, yearly, after probation), carry forward and pay-out of unused days, per leave type.'],
+        ['Policy by job title', 'Which policy each job title follows, and the default. HR can pick another for one person on their profile.'],
+        ['Working week', 'Weekly days off and alternate Saturdays off, or the branch’s own weekly offs.'],
+        ['Late marks', 'Late marks allowed a month, then half a day’s pay for each further one (or every few).'],
+        ['Short leave', 'A few hours away, asked for and approved like leave: the longest and how many times a month.'],
+        ['Sandwich rule', 'Weekly offs and holidays between two days of leave count as leave.'],
+        ['Comp-off', 'Working on a weekly off or holiday earns a day, which expires after the days set.'],
+      ],
+    },
     documents: {
       title: 'Document types',
       summary: 'The documents staff hand in, and which are required.',
@@ -552,6 +565,8 @@ export const ct = {
     leaveRequests: 'Leave requests',
     leaveBalances: 'Leave balances',
     leaveLedger: 'Leave balance entries',
+    shortLeaves: 'Short leave',
+    compOffs: 'Comp-offs',
     copy: 'The copy record',
     events: 'Its history (received, shelved, inspected)',
     barcode: 'Its barcode’s entry, so the barcode can be used again',

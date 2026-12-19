@@ -5,10 +5,10 @@ export const guide: Guide = {
   key: 'leave',
   title: 'Leave',
   summary:
-    'Leave waiting for a decision, who is away, and everyone\'s balances. Balances are credited by themselves each month or year, by the rules of each leave type.',
-  where: 'Staff → Leave; Master control → Leave types',
+    'Leave, short leave and comp-offs waiting for a decision, who is away, and everyone\'s balances. Balances are credited by themselves each month or year, by the rules of each leave type and the person\'s leave policy.',
+  where: 'Staff → Leave; Master control → Leave types; Master control → Leave policies',
   roles: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
-  routes: [paths.adminLeave, paths.adminSettingsLeave],
+  routes: [paths.adminLeave, paths.adminSettingsLeave, paths.adminSettingsLeavePolicies],
   module: 'leave',
   tasks: [
     {
@@ -26,6 +26,16 @@ export const guide: Guide = {
         'On the Requests tab (or an employee\'s Leave tab), press "Approve" on a waiting request. Nothing is approved yet.',
         'The window lists everyone else at the branch on approved or waiting leave on any of those days, marking those in the same department, and says how many would be away on the busiest day.',
         'If that is more than the branch\'s warning share of its staff (or of the department), it warns you. The decision is still yours: Approve or Reject from the same window.',
+      ],
+    },
+    {
+      title: 'Decide short leave and comp-offs',
+      steps: [
+        'Open Leave, tab Short leave: each request shows the day, the time and for how long. Approve, or reject with a reason.',
+        'Approved short leave counts as time worked: the day is not marked late or as leaving early.',
+        'Tab Comp-off: someone who worked on a weekly off or a holiday asks for the day back. Stories has checked their attendance for that day. Approve, or reject with a reason.',
+        'An approved comp-off is added to their Comp-off balance, to take like any leave before it expires. The same tab lists the comp-off days still to use and when each expires.',
+        'You can never decide your own.',
       ],
     },
     {
@@ -53,6 +63,17 @@ export const guide: Guide = {
         'Under "Warn when many are away", set the share of staff away on one day above which approvers are warned (25% unless you change it). A branch may keep its own.',
       ],
     },
+    {
+      title: 'Set leave policies',
+      steps: [
+        'Open Master control → Leave policies. The first time, press "Set up the Standard policy": it is what everyone has today, now shown and changeable. Nothing changes for anyone.',
+        'Press "New policy" (or "Edit" on one). Choose the leave types it gives, each with its own days a year, how they are credited (monthly, yearly, after probation or by hand), how many carry into the next year, and whether unused days may be paid out.',
+        'Set its working week (weekdays off, or the branch\'s, and which Saturdays are off), the late marks allowed a month and how often one more takes half a day, short leave (how long, how many times a month), the sandwich rule, and after how many days a comp-off expires.',
+        'A change to a policy people already follow starts next month: what was credited and the months already finalized stay as they were.',
+        'Under "Which policy each job title follows", choose a policy for each job title, and the default for the rest.',
+        'For one person, open their profile, tab Leave, and press "Change leave policy" (with a reason).',
+      ],
+    },
   ],
   flows: [
     flow(
@@ -66,6 +87,8 @@ export const guide: Guide = {
   ],
   tips: [
     'Leave days skip the person\'s weekly offs and holidays at their branch. A half day is a single date.',
+    'With the sandwich rule on, weekly offs and holidays between two days of leave count as leave too. The request says which days.',
+    'A person sees and asks only for the leave types their policy gives.',
     'The leave year is the calendar year; one request stays within one year and covers at most 45 days.',
     'Unused days carry into the new year up to the type\'s limit, when the year\'s first credit runs.',
     'Cancelling someone else\'s leave needs a note, and works out attendance for those days again.',

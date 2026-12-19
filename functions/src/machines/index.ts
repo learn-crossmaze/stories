@@ -16,6 +16,8 @@ import { feedbackFormMachine } from './feedback.js';
 import {
   attendanceExceptionMachine,
   attendanceMonthMachine,
+  calendarRequestMachine,
+  compOffMachine,
   correctionMachine,
   employeeMachine,
   hrDocumentMachine,
@@ -24,6 +26,7 @@ import {
   letterMachine,
   offerAcceptanceMachine,
   payrollRunMachine,
+  shortLeaveMachine,
 } from './hr.js';
 import { memberMachine } from './members.js';
 import { emailMachine, whatsAppMachine } from './messaging.js';
@@ -49,8 +52,11 @@ export const ALL_MACHINES = [
   whatsAppMachine,
   emailMachine,
   leaveRequestMachine,
+  shortLeaveMachine,
+  compOffMachine,
   correctionMachine,
   attendanceMonthMachine,
+  calendarRequestMachine,
   attendanceExceptionMachine,
   kioskMachine,
   payrollRunMachine,

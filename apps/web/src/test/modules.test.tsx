@@ -110,9 +110,10 @@ describe('the menu follows the switches where the person works', () => {
       // 2026-12-18: HR raises expenses and approves those above a branch's limit (docs/EXPENSES.md).
       'Cash and bills: Expenses, Bills due, Expense reports',
       // Kiosks came on 2026-12-19 (module `kiosk`, docs/HRMS.md §8), for those who manage a branch's kiosks.
-      'Staff: Overview, Employees, Attendance, Kiosks, Leave, Payroll (soon)',
+      // Holiday calendar and Leave policies came on 2026-12-19 (modules `attendance` and `leave`, docs/HRMS.md §8, §9).
+      'Staff: Overview, Employees, Attendance, Holiday calendar, Kiosks, Leave, Payroll (soon)',
       'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
-      'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Payroll settings (soon)',
+      'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Leave policies, Payroll settings (soon)',
       'My employment: My profile, My attendance, My leave, My payslips (soon), Complete my profile',
       'Help and training: Help, Training hub',
     ]);

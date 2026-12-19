@@ -70,8 +70,8 @@ describe('navigation', () => {
     // (docs/EXPENSES.md), 2026-12-18;
     // 90: and Purchase orders, Vendors, Vendor bills, Purchasing reports and Purchasing settings (docs/PURCHASING.md),
     // 2026-12-19; 94: and Tax invoices, GST invoices, Member discounts and Discount approvals (docs/INVOICES.md), 2026-12-19
-    // (both lanes met on 2026-12-19).
-    expect(labels(claims({}, true))).toHaveLength(94);
+    // (both lanes met on 2026-12-19); 96: and Holiday calendar and Leave policies (docs/HRMS.md §8, §9), 2026-12-19.
+    expect(labels(claims({}, true))).toHaveLength(96);
     expect(menu(emp)).toEqual(['Dashboard', MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
@@ -105,9 +105,10 @@ describe('navigation', () => {
       'Members: Birthdays, Missing details',
       // HR raises and approves expenses for all branches; the cash book isn't theirs (2026-12-18).
       'Cash and bills: Expenses, Bills due, Expense reports',
-      'Staff: Overview, Employees, Documents, Letters, Attendance, Kiosks, Leave, Payroll',
+      // HR decides the branches' calendar requests and keeps the leave policies (2026-12-19).
+      'Staff: Overview, Employees, Documents, Letters, Attendance, Holiday calendar, Kiosks, Leave, Payroll',
       'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
-      'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Document types, Letter templates, Payroll settings',
+      'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Leave policies, Document types, Letter templates, Payroll settings',
       MY,
       HELP,
     ]);
@@ -136,7 +137,8 @@ describe('navigation', () => {
         'Enquiries: Enquiries, Enquiries overview, Submissions',
         // and finds its tax invoices (docs/INVOICES.md, 2026-12-19).
         'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports, Tax invoices',
-        'Staff: Overview, Employees, Letters, Attendance, Kiosks, Leave',
+        // A branch manager asks for changes to the branch's calendar (2026-12-19).
+        'Staff: Overview, Employees, Letters, Attendance, Holiday calendar, Kiosks, Leave',
         'Master control: All settings, WhatsApp, Delivery',
       ]),
     );

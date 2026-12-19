@@ -19,7 +19,7 @@ import { LOCKED, PREPARING_TIMEOUT_MS, runRef } from './payroll.js';
 // or a payroll run that uses their attendance is being prepared. With them go their history, private details,
 // documents and letters, their employee ID's index entry, salary and payroll inputs, attendance and its corrections
 // and month summaries, field days, counts of hand-made changes and exceptions, their kiosk PIN, and leave requests,
-// balances and ledger; a draft payroll run worked out from that attendance
+// balances and ledger, short leave and comp-offs; a draft payroll run worked out from that attendance
 // must be prepared again. Their stored files (photo, documents, letters) go after the commit.
 
 /** Most of one kind of linked record a delete reads; reaching it refuses the delete as too large. */
@@ -40,6 +40,9 @@ const LINKED = [
   'leaveRequests',
   'leaveBalances',
   'leaveLedger',
+  // 2026-12-19: short leave and comp-off (shortLeave.ts, compOff.ts; docs/DECISIONS.md D62, D63).
+  'shortLeaves',
+  'compOffs',
 ] as const;
 
 async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, employeeId: string): Promise<RecordDelete> {

@@ -22,6 +22,9 @@ import {
   employeeMachine,
   hrDocumentMachine,
   kioskMachine,
+  calendarRequestMachine,
+  compOffMachine,
+  shortLeaveMachine,
   leaveRequestMachine,
   letterMachine,
   moveAction,
@@ -162,6 +165,9 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     initial: ['PENDING', 'APPROVED'],
     moves: ['PENDING>APPROVED', 'PENDING>REJECTED', 'PENDING>CANCELLED', 'APPROVED>CANCELLED'],
   },
+  // 2026-12-19: short leave and comp-off (docs/DECISIONS.md D62, D63).
+  { machine: shortLeaveMachine, initial: ['PENDING'], moves: ['PENDING>APPROVED', 'PENDING>REJECTED', 'PENDING>CANCELLED', 'APPROVED>CANCELLED'] },
+  { machine: compOffMachine, initial: ['PENDING'], moves: ['PENDING>APPROVED', 'PENDING>REJECTED', 'PENDING>CANCELLED', 'REJECTED>PENDING', 'CANCELLED>PENDING', 'APPROVED>EXPIRED'] },
   {
     machine: correctionMachine,
     initial: ['PENDING'],
@@ -172,6 +178,8 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     initial: ['FINALIZING'],
     moves: ['FINALIZING>FINALIZED', 'FINALIZING>FINALIZING', 'FINALIZING>REOPENED', 'FINALIZED>REOPENED', 'REOPENED>FINALIZING'],
   },
+  // 2026-12-19: a branch's calendar requests (docs/DECISIONS.md D61).
+  { machine: calendarRequestMachine, initial: ['PENDING'], moves: ['PENDING>APPROVED', 'PENDING>REJECTED', 'PENDING>CANCELLED', 'APPROVED>CANCELLED'] },
   // 2026-12-19: a change beyond the limits, looked at by HR; a check-in kiosk, switched off for good (docs/DECISIONS.md D57, D58).
   { machine: attendanceExceptionMachine, initial: ['OPEN'], moves: ['OPEN>REVIEWED'] },
   { machine: kioskMachine, initial: ['ACTIVE'], moves: ['ACTIVE>REVOKED'] },

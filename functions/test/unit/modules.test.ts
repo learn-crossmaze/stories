@@ -210,7 +210,8 @@ describe('which module each action belongs to', () => {
       website: ['site'],
       people: ['designations', 'employees', 'hr'],
       attendance: ['attendance', 'holidays', 'shifts'],
-      leave: ['leave', 'leaveTypes'],
+      // 2026-12-19: leave policies per job title (docs/DECISIONS.md D60).
+      leave: ['leave', 'leavePolicies', 'leaveTypes'],
       payroll: ['payroll', 'payrollSettings', 'payslips', 'salary'],
       hrDocuments: ['documentTypes', 'documents', 'letterTemplates', 'letters', 'offers'],
       insights: ['insights'],

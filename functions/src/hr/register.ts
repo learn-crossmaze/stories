@@ -5,9 +5,11 @@ import { query } from '../core/callable.js';
 import { db } from '../core/firebase.js';
 import { id } from '../core/schemas.js';
 import { lockRef, isClosed } from './attendance.js';
-import { businessDate, datesOfMonth, type Weekday, weekdayOf } from './attendanceRules.js';
-import { holidayApplies, month, weeklyOffsOf } from './common.js';
+import { businessDate, datesOfMonth, weekdayOf } from './attendanceRules.js';
+import { holidayApplies, month } from './common.js';
 import { employeesCol, requireFor } from './model.js';
+import { dayKind, isWeeklyOff } from './policyRules.js';
+import { calendarKindOf, policyBook, weekOf } from './policyStore.js';
 import { absenceLook, cellOf, type DayRecord, totalsOf } from './registerRules.js';
 
 /**
@@ -23,7 +25,7 @@ export const register = query('attendance-register', z.strictObject({ orgId: id,
   const days = datesOfMonth(input.month);
   const [first, last] = [days[0], days.at(-1)!];
   const byBranchMonth = (name: string) => db.collection(`orgs/${orgId}/${name}`).where('branchId', '==', branchId).where('month', '==', input.month);
-  const [staff, records, summaries, holidays, branch, fieldDays, exceptions, lock] = await Promise.all([
+  const [staff, records, summaries, holidays, branch, fieldDays, exceptions, lock, book, calendar] = await Promise.all([
     employeesCol(orgId).where('branchId', '==', branchId).limit(1000).get(),
     byBranchMonth('attendance').limit(20_000).get(),
     byBranchMonth('attendanceSummaries').limit(1000).get(),
@@ -32,6 +34,8 @@ export const register = query('attendance-register', z.strictObject({ orgId: id,
     byBranchMonth('fieldDays').limit(5000).get(),
     byBranchMonth('attendanceExceptions').limit(1000).get(),
     lockRef(orgId, input.month, branchId).get(),
+    policyBook(orgId),
+    branchId ? byBranchMonth('branchCalendar').get() : null,
   ]);
   const employedIn = (e: DocumentSnapshot) => {
     if (e.get('status') === 'DRAFT') return false;
@@ -51,6 +55,8 @@ export const register = query('attendance-register', z.strictObject({ orgId: id,
   if (away.length) for (const e of await db.getAll(...away.map((x) => employeesCol(orgId).doc(x)))) if (e.exists) here.set(e.id, e);
 
   const holidayOn = new Map(holidays.docs.filter((h) => holidayApplies(h.get('branchIds') as string[] | undefined, branchId)).map((h) => [h.id, h.get('name') as string]));
+  // The branch's own calendar: holidays, working days and half days it asked for (D61).
+  const calendarOn = new Map((calendar?.docs ?? []).map((c) => [c.get('date') as string, { kind: calendarKindOf(c), reason: (c.get('reason') as string) ?? '' }]));
   const summaryOf = new Map(summaries.docs.map((s) => [s.get('employeeId') as string, s]));
   const fieldOf = new Map<string, number>();
   for (const f of fieldDays.docs) fieldOf.set(f.get('employeeId') as string, (fieldOf.get(f.get('employeeId') as string) ?? 0) + 1);
@@ -62,17 +68,21 @@ export const register = query('attendance-register', z.strictObject({ orgId: id,
     .map((e) => {
       const joined = (e.get('joiningDate') as string | null) ?? null;
       const exit = (e.get('exitDate') as string | null) ?? null;
-      const offs: Weekday[] = weeklyOffsOf(e, branch);
+      const policy = book.of(e);
+      const week = weekOf(e, policy.rulesIn(input.month), branch);
       const recs = days.map((d) => recordsOf.get(e.id)?.get(d));
-      const cells = days.map((d, i) =>
-        cellOf(d, today, recs[i], !((joined && d < joined) || (exit && d > exit)), { holiday: holidayOn.has(d), weeklyOff: offs.includes(weekdayOf(d)) }),
-      );
+      const cells = days.map((d, i) => {
+        const off = isWeeklyOff(week, d);
+        const kind = dayKind(off, holidayOn.has(d), calendarOn.get(d)?.kind ?? null);
+        return cellOf(d, today, recs[i], !((joined && d < joined) || (exit && d > exit)), { ...kind, madeWorking: (off || holidayOn.has(d)) && !kind.weeklyOff && !kind.holiday });
+      });
       const summary = summaryOf.get(e.id);
       return {
         employeeId: e.id,
         name: (e.get('fullName') as string) ?? '',
         code: (e.get('code') as string) ?? '',
         designation: (e.get('designationName') as string | null) ?? null,
+        policyId: policy.policyId,
         movedAway: e.get('branchId') !== branchId,
         cells,
         totals: totalsOf(cells, recs),
@@ -89,7 +99,7 @@ export const register = query('attendance-register', z.strictObject({ orgId: id,
     branchId,
     today,
     finalized: isClosed(lock),
-    days: days.map((d) => ({ date: d, weekday: weekdayOf(d), holiday: holidayOn.get(d) ?? null })),
+    days: days.map((d) => ({ date: d, weekday: weekdayOf(d), holiday: holidayOn.get(d) ?? null, branchDay: calendarOn.get(d) ?? null })),
     people,
   };
 });

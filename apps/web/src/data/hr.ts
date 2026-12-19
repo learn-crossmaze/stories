@@ -43,6 +43,8 @@ export interface Employee {
   phone: string;
   designationId: string | null;
   designationName: string | null;
+  /** The leave policy HR picked for this person; none: their job title's (docs/DECISIONS.md D60). */
+  leavePolicyId?: string | null;
   departmentId: string | null;
   departmentName: string | null;
   branchId: string | null;

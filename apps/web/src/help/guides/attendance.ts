@@ -5,10 +5,10 @@ export const guide: Guide = {
   key: 'attendance',
   title: 'Attendance',
   summary:
-    'Who is in today, each person\'s month, the register, where staff check in, changes made beyond the limits, and corrections waiting for a decision. At the end of the month the attendance is finalized, and payroll is worked out from it.',
-  where: 'Staff → Attendance; Master control → Shifts & holidays',
+    'Who is in today, each person\'s month, the register, where staff check in, changes made beyond the limits, corrections waiting for a decision, and each branch\'s own holidays. At the end of the month the attendance is finalized, and payroll is worked out from it.',
+  where: 'Staff → Attendance; Staff → Holiday calendar; Master control → Shifts & holidays',
   roles: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
-  routes: [paths.adminAttendance, paths.adminSettingsSchedule],
+  routes: [paths.adminAttendance, paths.adminHolidayCalendar, paths.adminSettingsSchedule],
   module: 'attendance',
   tasks: [
     {
@@ -25,6 +25,7 @@ export const guide: Guide = {
       steps: [
         'Open Attendance, tab Register, and choose the month and the branch (or head office).',
         'Each row is a person, each column a day: P present, H half day, A absent, L on leave, WO weekly off, HO holiday. A dot means late, ! no check-out, F in the field, B at another branch, * changed by hand.',
+        'The leave rules add their own marks: S a day off counted as leave (sandwich rule), ⏱ short leave, ₹ a late mark that took half a day, ◐ a half working day, + a day off the branch made a working day. Point at a cell to read why.',
         'Totals follow each row. "Absences worth a look" lists people with two or more absences on Mondays or Fridays, or next to a holiday or leave.',
         'Press "Print" for a landscape copy with your organisation\'s logo, or "Export" for Excel or CSV.',
       ],
@@ -47,6 +48,24 @@ export const guide: Guide = {
       ],
     },
     {
+      title: 'Ask for a holiday, a working day or a half day at your branch',
+      steps: [
+        'Open Staff → Holiday calendar and choose your branch and the year. The list shows the organisation\'s holidays and your branch\'s own changes.',
+        'Press "Ask for a change", choose the date and what it should be: a holiday (the branch is closed), a working day (a weekly off or holiday becomes a normal day) or a half day. Give the reason.',
+        'HR approves or rejects it; you get a notice either way. You can withdraw it while it waits.',
+        'A month that is finalized cannot change: ask before the month is closed.',
+      ],
+    },
+    {
+      title: 'Decide the branches\' calendar requests (HR)',
+      steps: [
+        'Open Staff → Holiday calendar and choose the branch. Requests waiting show Approve and Reject.',
+        'Approving puts the day in the branch\'s calendar: attendance and new leave count it from then on. Rejecting needs a reason.',
+        '"Undo" takes an approved change off the calendar again, with a reason, while its month is open.',
+        'Press "Export" for the year\'s calendar of the branch as Excel or CSV.',
+      ],
+    },
+    {
       title: 'Decide corrections',
       steps: [
         'Open the Corrections tab. Each row shows the times the person asked for and why.',
@@ -59,7 +78,7 @@ export const guide: Guide = {
       steps: [
         'Open the Month tab and choose the month and where (a branch, or head office).',
         'Decide the corrections and leave still waiting for that month first: finalizing waits for them.',
-        'Press "Finalize month". Every day gets its final status and each person\'s summary (payable days) is worked out.',
+        'Press "Finalize month". Every day gets its final status and each person\'s summary (payable days) is worked out. The leave policy\'s late-mark rule is applied now: beyond the late marks allowed, each further one (or every few) takes half a day.',
         'Need a change afterwards? "Reopen month", correct it, and finalize again. Payroll should not use the month while it is open.',
       ],
     },
@@ -88,7 +107,8 @@ export const guide: Guide = {
     ),
   ],
   tips: [
-    'Late means checking in more than the grace minutes after the shift starts.',
+    'Late means checking in more than the grace minutes after the shift starts. A day with approved short leave is never marked late.',
+    'On a half working day, half the usual hours make a full day.',
     'A missing check-out counts as half a day when the month is finalized.',
     'Payable days are present days, half days counted as half, weekly offs, holidays and paid leave.',
     'Nobody can adjust their own attendance.',

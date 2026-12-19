@@ -37,6 +37,14 @@ export const guide: Guide = {
       ],
     },
     {
+      title: 'Ask for short leave or a comp-off',
+      steps: [
+        'Where your leave policy allows it, My leave has "Ask for short leave": choose the day, the time you leave and for how long, and give a reason. It waits for your manager like leave.',
+        'Worked on a weekly off or a holiday? Press "Ask for a comp-off" and choose that day. Once approved, the day is added to your Comp-off balance; use it before the date shown.',
+        'Your short leave and comp-offs are listed on the same page. Cancel short leave before the day, or withdraw a comp-off while it waits.',
+      ],
+    },
+    {
       title: 'See your payslips',
       steps: [
         'Open My payslips. A month shows once its payroll is approved.',

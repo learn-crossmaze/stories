@@ -75,7 +75,7 @@ DRAFT ──start onboarding──▶ ONBOARDING ──mark as joined──▶ A
   again. One stalled for 15 minutes no longer holds it up, as the next try takes it over. Anyone else is offboarded
   instead. The dialog lists what goes: the record, its history, private and bank details, documents and letters, the
   employee ID's index entry, salary and payroll inputs, attendance with its corrections and month summaries, and leave
-  requests, balances and ledger. A revoked sign-in that pointed at the record is unlinked. A draft payroll run worked
+  requests, balances and ledger, short leave and comp-offs. A revoked sign-in that pointed at the record is unlinked. A draft payroll run worked
   out from their attendance is marked out of date with its version moved on (it must be prepared again, and a
   preparation finishing late comes out out of date too). It also lists the stored files (photo, documents, letters), which are deleted after the commit. It says
   whether the employee ID will be issued again (only when no later ID was issued after it). The employee ID is typed to
@@ -273,6 +273,8 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 | `orgs/{o}/attendanceExceptions/{id}` | a manager's change beyond the limits: the person, day, times and status set, `why` (MONTH_LIMIT, DAYS_BACK), the limits then, the manager's `reason` and `exception` (why beyond), who and when, `status` (OPEN, REVIEWED), `reviewedBy`, `reviewNote` | attendance viewers at the branch (not the employee) |
 | `orgs/{o}/kiosks/{kioskId}` | `branchId`, `name`, `status` (ACTIVE, REVOKED), `sleep` (HOURS, NEVER), `token` (the kiosk's secret, sealed, D23; deleted when switched off), who set it up, `lastSeenAt`, `lastPunchAt`, `revokeReason` | functions only (the Kiosks page reads `kiosk-list`) |
 | `orgs/{o}/kioskPins/{employeeId}` | `digest` (keyed digest of the PIN, D23), `failures`, `lockedUntil`, `setAt` | functions only |
+| `orgs/{o}/calendarRequests/{id}` | a branch's asked-for change: `branchId`, `date`, `year`, `kind` (HOLIDAY, WORKING_DAY, HALF_DAY), `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), who asked, who decided or withdrew and their note | attendance viewers at the branch; the person who asked |
+| `orgs/{o}/branchCalendar/{branchId}_{date}` | an approved change: `branchId`, `date`, `year`, `kind`, `reason`, `changeId` (its request), who approved it | anyone in the org |
 | employee record | `cardCode` (the code on their staff card's QR for the kiosk), `cardCodeAt` | as the record |
 
 **Rules** (`functions/src/hr/attendanceRules.ts`, unit tested):
@@ -396,13 +398,43 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   only). People: those at the branch employed in the month, and anyone with days recorded there (moved away).
 - Each day is a letter with a colour and its words for screen readers: P present, H half day, A absent, L leave, WO
   weekly off, HO holiday, IN checked in (today); marks for late (•), no check-out (!), half day on leave (½), field
-  (F, B) and changed by hand (*). A past day with nothing recorded shows as finalizing will make it (holiday, weekly
-  off, or absent), and a missing check-out as a half day.
-- Totals per person (present, half days, absent, leave, weekly offs, holidays, late, no check-out, payable days so far)
+  (F, B) and changed by hand (*); and from the leave rules (§9, D62, D63): a day off counted as leave by the sandwich
+  rule (S), short leave (⏱, with how long), a late mark that took half a day (₹, with its number and how many are
+  allowed), a half working day (◐) and a day off the branch's calendar made a working day (+). A day the branch's
+  calendar changed says so in its column's title. A past day with nothing recorded shows as finalizing will make it
+  (holiday, weekly off, or absent), and a missing check-out as a half day.
+- Totals per person (present, half days, absent, leave, weekly offs, holidays, late, half days taken for late marks,
+  no check-out, payable days so far)
   and, once finalized, the summary's payable days. **Absences worth a look**: two or more absences on Mondays or
   Fridays, or next to a holiday or leave.
 - **Print** (landscape A4, the organization's logo and colour) and **Export** (Excel or CSV,
   `attendance-register-<month>-<branch>-<date>`).
+
+**Branch calendar** (`functions/src/hr/calendar.ts`; module `attendance`; D61)
+
+- A branch manager (`attendance.manage` at the branch) asks for a change on one date at their branch, with the
+  reason (`holidays-request`): a **holiday** (the branch is closed: a paid day off for everyone there), an extra
+  **working day** (a weekly off or the organization's holiday becomes a normal working day) or a **half day** (half
+  the day's full-day minutes make a full day; the other half is paid). One open (waiting or approved) per branch and date
+  (`CALENDAR_EXISTS`, also for a date with an approved change: undo that first). HR finds it on the Holiday calendar
+  page.
+- HR (`hr.config`, organization-wide) approves or rejects with a reason (`holidays-decide`). Approving writes the
+  branch's calendar entry for the date (`branchCalendar/{branchId}_{date}`). The asker is told
+  (`calendar.approved`, `calendar.rejected`; Notifications: *Branch calendar request decided*).
+- **Withdraw** (`holidays-cancelRequest`): the asker, while it waits; HR, a waiting one or an approved one (**Undo**,
+  with a reason), which takes the entry off the calendar.
+- **Nothing changes a finalized month:** asking, approving and undoing are refused while the date's month is
+  finalized or being finalized at the branch (`MONTH_FINALIZED`); a waiting request there can still be withdrawn.
+- **What reads it:** finalizing and the day's evaluation (`dayKind` in `policyRules.ts`: a working day turns a
+  weekly off or holiday into a working day, a holiday closes the branch, a half day halves the minutes needed), leave
+  counting (leave skips the branch's holidays and counts a half working day as half), and the register. Leave already
+  applied for keeps the days it counted when the calendar changes later; cancel and apply again to count afresh.
+- Every step is audited (`holiday.request`, `holiday.approve`, `holiday.reject`, `holiday.cancelRequest`); moves in
+  `machines/hr.ts` ([STATE_MACHINES.md](STATE_MACHINES.md)).
+- **Holiday calendar** (Staff → Holiday calendar, `/admin/holiday-calendar`): a branch and a year; the year's lines
+  (the organization's holidays for the branch and its own changes), exported (Excel or CSV,
+  `holiday-calendar-<branch>-<year>-<date>`); the requests with Approve, Reject, Withdraw and Undo; **Ask for a
+  change**.
 
 **Check-in kiosk** (module `kiosk`, Off on the live project until switched on; `functions/src/hr/kiosk.ts`,
 `kioskPublic.ts`, `kioskRules.ts`; D57)
@@ -500,8 +532,13 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 | `orgs/{o}/leaveTypes/{id}` | `name`, `code`, `paid`, `annualQuota`, `accrual` (MONTHLY, YEARLY, MANUAL), `carryForwardMax`, `allowHalfDay`, `unlimited`, `status`. Four defaults live in code (casual 12 a year monthly, sick 12 yearly, earned 15 monthly carrying up to 30, loss of pay unlimited); an org document with the same id overrides one | anyone in the org |
 | `orgs/{o}/config/leave` | `branches.{branchId}.typeIds`: the leave types a branch offers (docs/DECISIONS.md D31); a branch not listed offers every type. `awayWarnPercent` and `branches.{branchId}.awayWarnPercent`: the share of staff away above which approvals warn (D44) | anyone in the org |
 | `orgs/{o}/leaveBalances/{employeeId}_{year}` | per type: `credited`, `adjusted`, `used`, `pending`, `carriedOut`. Available = credited + adjusted − used − pending − carriedOut | attendance viewers at the branch; the employee |
-| `orgs/{o}/leaveLedger/{id}` | append-only: `kind` (ACCRUAL, CARRY, CARRY_OUT, ADJUST, TAKEN, RETURNED), `typeId`, `year`, `days` (+/−), `period`, `note`, `requestId`, who and when | as above |
-| `orgs/{o}/leaveRequests/{id}` | employee copies, type (name, code, paid), `from`, `to`, `halfDay` (NONE, FIRST, SECOND), `dates` (the working days it covers), `months`, `days`, `year`, `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), decision | as above |
+| `orgs/{o}/leaveLedger/{id}` | append-only: `kind` (ACCRUAL, CARRY, CARRY_OUT, ADJUST, TAKEN, RETURNED, COMP_OFF, EXPIRED), `typeId`, `year`, `days` (+/−), `period`, `note`, `requestId`, who and when | as above |
+| `orgs/{o}/leaveRequests/{id}` | employee copies, type (name, code, paid), `from`, `to`, `halfDay` (NONE, FIRST, SECOND), `dates` (the working days it covers), `months`, `days`, `year`, `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), decision; since 2026-12-19 also `sandwich` (the days off the sandwich rule counted) and `policyId` | as above |
+| `orgs/{o}/leavePolicies/{id}` | `name`, `status` (ACTIVE, ARCHIVED), `versions` (each `from`: a month or null for the start, and `rules`: `types` (per leave type `annualQuota`, `accrual`, `carryForwardMax`, `encashable`; null fields: the type's own), `otherTypes`, `probationMonths`, `weeklyOffs` (null: the branch's), `saturdaysOff`, `late` (`allowed`, `every`), `shortLeave` (`maxMinutes`, `perMonth`), `sandwich`, `compOffDays`). The id `standard` is the Standard policy | anyone in the org |
+| `orgs/{o}/config/leave` (more) | `defaultPolicyId`, `jobTitles.{designationId}` (the policy a job title follows) | anyone in the org |
+| employee record | `leavePolicyId`: a policy HR picked for this person (null: their job title's) | as the record |
+| `orgs/{o}/shortLeaves/{id}` | employee copies, `branchId`, `date`, `month`, `from` (HH:MM), `minutes`, `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), decision and cancel notes | attendance viewers at the branch; the employee |
+| `orgs/{o}/compOffs/{employeeId}_{date}` | employee copies, `branchId`, `date` (the day worked), `dayOff` (WEEKLY_OFF, HOLIDAY), `workedMinutes`, `days` (1 or 0.5), `expiresOn`, `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED, EXPIRED), decision, `lapsedDays` | as above |
 
 **Rules** (`functions/src/hr/leaveRules.ts`, unit tested):
 
@@ -571,22 +608,89 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   organization's, and a branch's own or "Use organisation setting" (`leave-setAwayWarning`, `hr.config`; stored in
   `config/leave` `awayWarnPercent` and `branches.{branchId}.awayWarnPercent`, audited `leaveType.awayWarning`).
 
+**Leave policies** (`functions/src/hr/leavePolicies.ts`, `policyRules.ts`, `policyStore.ts`; module `leave`; D60)
+
+- A policy names leave types with their own **yearly quota**, **accrual** (MONTHLY, YEARLY, AFTER_PROBATION: nothing
+  during the policy's probation months from the joining date, then the share of the year left, then the quota each
+  January; MANUAL), **carry-forward cap** and whether unused days may be **encashed** (a flag HR settles at exit;
+  payroll does not pay it out). A blank number uses the leave type's own. **Other leave types** says whether the
+  organization's types it doesn't name are offered too, on their own terms.
+- Its **working week**: the weekdays off (or the branch's) and Saturdays of the month off as well (say the second and
+  fourth). Someone with their own weekly offs (set with their shift) keeps those.
+- Its rules: **late marks**, **short leave**, the **sandwich rule** and **comp-off** (below).
+- **Who follows which:** each job title follows a policy (Master control → Leave policies → Job titles); one with
+  none follows the organization's **default**; HR may pick another for one person (employee profile → Leave →
+  **Change leave policy**, `leavePolicies-assign`, with a reason, never their own; audited `employee.leavePolicy`).
+  Leave apply refuses a type the person's policy doesn't offer (`NOT_IN_POLICY`); accrual credits only those.
+- **Changes never rewrite the past:** saving a policy in use (`leavePolicies-save`, `hr.config` organization-wide)
+  adds a version from next month (`from`); a second change before then replaces the waiting one. Accrual, leave
+  apply and finalize read the version of their month, so what was credited or finalized stays. Picking another
+  policy for a person or a job title applies to the next accrual and to months not yet finalized.
+- **Archive** (`leavePolicies-archive`, with a reason) once no job title, nobody and not the default follows it
+  (`POLICY_IN_USE`).
+- **The Standard policy** is what Stories did before policies: every leave type on its own terms, the branch's weekly
+  offs, none of the newer rules. Until it is set up it applies as built into the code, so nothing changes on the day
+  this ships. **Set up the Standard policy** (`leavePolicies-backfill`, HR, once per organization) saves it and makes
+  it the default, so it can be seen and changed; safe to repeat (one already set up is left as it is).
+- Audited `leavePolicy.create`, `leavePolicy.update`, `leavePolicy.archive`, `leavePolicy.jobTitle`,
+  `leavePolicy.backfill`.
+
+**Late marks** (D62): a policy may allow so many late marks a month; after them each further one (or every Nth: 1
+means each) takes half a day's pay. Worked out when the month is **finalized** (`applyLateRule` in `attendance.ts`),
+in date order; a day on leave or short leave is never marked late. The day keeps `latePenalty` and `lateMark` (the
+mark's number and how many are allowed), the summary `latePenaltyDays`, and payable days are lower by as much, so
+payroll pays for them as before. The register shows ₹ on the day with the reason.
+
+**Short leave** (`functions/src/hr/shortLeave.ts`; D62): permission to be away for part of one day, up to the
+policy's minutes, so many times a month (waiting and approved count together; `SHORT_LEAVE_LIMIT`). Asked for by
+the person or recorded by a leave approver (`leave-shortApply`, 15 minutes to 4 hours, `NO_SHORT_LEAVE` where the
+policy has none); decided by a leave approver at the branch, never one's own (`leave-shortDecide`). Approved, it is
+kept on the day: its minutes count as worked and the day is not marked late or as leaving early. The person cancels
+one waiting or not yet started, HR (`leave.adjust`) any outside a finalized month (`leave-shortCancel`). Audited
+`leave.short*`; moves in `machines/hr.ts`.
+
+**Sandwich rule** (D62): with it on, weekly offs and holidays between two full days of leave count as leave too,
+when the request is made: inside the request, or next to another waiting or approved request on the other side
+(within the same year, up to 14 days off in a row). The request lists them (`sandwich`), the days count against the
+balance, and the days are marked on attendance (register: S). Half-day requests never sandwich.
+
+**Comp-off** (`functions/src/hr/compOff.ts`; D63): someone who worked on their weekly off or a holiday (the day's
+record: checked in and out, a full day's or half day's work) asks for it back (`leave-compOffRequest`; a leave
+approver may ask for them), within the policy's days and only where it sets them (`NO_COMP_OFF`, `NOT_DAY_OFF`,
+`NOT_WORKED`; one per day, `COMP_OFF_EXISTS`; not once it would already have expired, `COMP_OFF_LAPSED`). A leave approver at the branch approves (never their own; `leave-compOffDecide`): the day (or half)
+is credited to the **Comp-off** leave type (`compoff`, a default type, paid) of the work date's year with a COMP_OFF
+ledger entry. It is taken like any leave type, up to the latest expiry of the approved ones (`COMP_OFF_EXPIRED`). It
+expires after the policy's days, at the latest on 31 December; the daily leave job (`scheduled-accrueLeave`) lapses
+what is left of each expired one (an EXPIRED ledger entry; days taken use the comp-off that expires first) and audits
+it (`leave.compOffExpire`). The person may withdraw one still waiting (`leave-compOffCancel`).
+
 **Screens**
 
 - **Leave** (Operations → My team → Leave requests; Admin → Time & leave → Leave):
   - **Requests**: approve or reject, one or several.
   - **Away**: approved leave in a month, and who is on leave today.
+  - **Short leave**: short leave waiting, approve or reject.
+  - **Comp-off**: comp-offs waiting, approve or reject; and the comp-off days given and still to use, with when each
+    expires.
   - **Balances**: everyone's days left for a year, record leave (and approve it in the same step), adjust, and
     **Credit leave**.
-- **Leave** in My employment (`/me/leave`): balances, apply, cancel, and the ledger history.
-- The employee profile's **Leave** tab: balances, requests with decisions, the ledger, record and adjust.
-- **Settings → Leave types**.
+- **Leave** in My employment (`/me/leave`): balances, apply (only the types the person's policy offers), cancel, the
+  ledger history, and where the policy allows them **Ask for short leave** and **Ask for a comp-off** with their lists.
+- The employee profile's **Leave** tab: the person's leave policy (and **Change leave policy** for HR), balances,
+  requests with decisions, the ledger, record and adjust.
+- **Settings → Leave types**, and **Master control → Leave policies** (`/admin/settings/leave-policies`): the
+  policies, the job titles and the default, **Set up the Standard policy**.
 - The attendance board shows **On leave**. The dashboard reminds approvers of leave to decide.
 
 **Known limits:**
 
-- There are no sandwich rules: weekly offs and holidays inside a leave are never counted.
-- There is no encashment, compensatory off or negative balance; loss of pay is its own unlimited type.
+- The sandwich rule is applied when leave is asked for. Cancelling one request doesn't give back the days off a later
+  request next to it counted; cancel and apply again. Calendar changes made later don't recount leave already asked
+  for either.
+- Encashment is a flag on the policy: payroll doesn't pay it out. There is no negative balance; loss of pay is its
+  own unlimited type.
+- Picking another policy for a person or a job title applies at once to accruals not yet made and months not yet
+  finalized (a change to a policy itself waits for next month).
 - One approval step. Leave does not go to a reporting manager first.
 - Changing a type applies to future credits and requests only; balances already credited stay.
 

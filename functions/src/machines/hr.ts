@@ -34,6 +34,59 @@ export const leaveRequestMachine = new StateMachine<LeaveRequestStatus>({
   ],
 });
 
+export const SHORT_LEAVE_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
+export type ShortLeaveStatus = (typeof SHORT_LEAVE_STATUSES)[number];
+
+/** Permission to be away a few hours of one day (hr/shortLeave.ts; docs/HRMS.md §9; docs/DECISIONS.md D62). */
+export const shortLeaveMachine = new StateMachine<ShortLeaveStatus>({
+  name: 'shortLeave',
+  title: 'short leave',
+  collection: 'orgs/{orgId}/shortLeaves',
+  summary:
+    "A staff member's short leave: up to the hours their leave policy allows, as many times a month as it allows, asked for and approved like " +
+    'leave. Approved, its hours count as worked that day and the day is not marked late or as leaving early. A finalized month must be reopened ' +
+    'before it changes.',
+  states: { PENDING: 'waiting for a decision', APPROVED: 'approved', REJECTED: 'rejected', CANCELLED: 'cancelled' },
+  initial: ['PENDING'],
+  transitions: [
+    { from: 'PENDING', to: 'APPROVED', note: "Approved by a leave approver for the person's branch (never their own): marked on the day.", permission: 'leave.approve', action: 'leave.shortApprove' },
+    { from: 'PENDING', to: 'REJECTED', note: 'Rejected, with the reason.', permission: 'leave.approve', action: 'leave.shortReject' },
+    { from: 'PENDING', to: 'CANCELLED', note: 'Withdrawn by the person, or cancelled by HR with a reason.', permission: 'leave.adjust', by: ['employee'], action: 'leave.shortCancel' },
+    {
+      from: 'APPROVED',
+      to: 'CANCELLED',
+      note: 'Cancelled by the person before the day, or by HR with a reason: the day is worked out again without it.',
+      permission: 'leave.adjust',
+      by: ['employee'],
+      action: 'leave.shortCancel',
+    },
+  ],
+});
+
+export const COMP_OFF_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED'] as const;
+export type CompOffStatus = (typeof COMP_OFF_STATUSES)[number];
+
+/** A comp-off day earned by working on a weekly off or holiday (hr/compOff.ts; docs/HRMS.md §9; docs/DECISIONS.md D63). */
+export const compOffMachine = new StateMachine<CompOffStatus>({
+  name: 'compOff',
+  title: 'comp-off',
+  collection: 'orgs/{orgId}/compOffs',
+  summary:
+    "A day (or half day) worked on a weekly off or holiday, from the attendance, asked to be given back as a comp-off. Approved, it is credited " +
+    "to the person's Comp-off balance and expires after the days their leave policy allows (at the latest at the end of the year); what is " +
+    'left of it then lapses. One per person and day.',
+  states: { PENDING: 'waiting for a decision', APPROVED: 'credited', REJECTED: 'rejected', CANCELLED: 'withdrawn', EXPIRED: 'expired' },
+  initial: ['PENDING'],
+  transitions: [
+    { from: 'PENDING', to: 'APPROVED', note: "Approved by a leave approver for the person's branch (never their own): the days are credited.", permission: 'leave.approve', action: 'leave.compOffApprove' },
+    { from: 'PENDING', to: 'REJECTED', note: 'Rejected, with the reason.', permission: 'leave.approve', action: 'leave.compOffReject' },
+    { from: 'PENDING', to: 'CANCELLED', note: 'Withdrawn by the person.', by: ['employee'], action: 'leave.compOffCancel' },
+    { from: 'REJECTED', to: 'PENDING', note: 'Asked for again for the same day.', permission: 'leave.approve', by: ['employee'], action: 'leave.compOffRequest' },
+    { from: 'CANCELLED', to: 'PENDING', note: 'Asked for again for the same day.', permission: 'leave.approve', by: ['employee'], action: 'leave.compOffRequest' },
+    { from: 'APPROVED', to: 'EXPIRED', note: 'Its expiry date passed (daily job): what is left of it lapses from the balance.', by: ['system'], action: 'leave.compOffExpire' },
+  ],
+});
+
 export const CORRECTION_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
 export type CorrectionStatus = (typeof CORRECTION_STATUSES)[number];
 
@@ -58,6 +111,28 @@ export const correctionMachine = new StateMachine<CorrectionStatus>({
     { from: 'PENDING', to: 'REJECTED', note: 'Rejected, with the reason.', permission: 'corrections.approve', action: 'attendance.rejectCorrection' },
     { from: 'APPROVED', to: 'PENDING', note: 'The person asks again for the same day.', by: ['employee'], action: 'attendance.requestCorrection' },
     { from: 'REJECTED', to: 'PENDING', note: 'The person asks again for the same day.', by: ['employee'], action: 'attendance.requestCorrection' },
+  ],
+});
+
+export const CALENDAR_REQUEST_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
+export type CalendarRequestStatus = (typeof CALENDAR_REQUEST_STATUSES)[number];
+
+/** A change to one branch's calendar on one date: a holiday, a working day or a half day (hr/calendar.ts; docs/DECISIONS.md D61). */
+export const calendarRequestMachine = new StateMachine<CalendarRequestStatus>({
+  name: 'calendarRequest',
+  title: 'branch calendar request',
+  collection: 'orgs/{orgId}/calendarRequests',
+  summary:
+    "A branch manager asks for a holiday, an extra working day or a half day at their branch on one date, with the reason; HR decides. " +
+    "Approved, it is the branch's calendar entry for that date, which attendance and leave go by. Nothing changes a finalized month: asking, " +
+    'deciding and undoing are refused there. One open request per branch and date.',
+  states: { PENDING: 'waiting for HR', APPROVED: "in the branch's calendar", REJECTED: 'rejected', CANCELLED: 'withdrawn' },
+  initial: ['PENDING'],
+  transitions: [
+    { from: 'PENDING', to: 'APPROVED', note: "Approved by HR (never by whoever asked): it lands in the branch's calendar.", permission: 'hr.config', action: 'holiday.approve' },
+    { from: 'PENDING', to: 'REJECTED', note: 'Rejected, with the reason.', permission: 'hr.config', action: 'holiday.reject' },
+    { from: 'PENDING', to: 'CANCELLED', note: 'Withdrawn by whoever asked, or by HR with a reason.', permission: ['attendance.manage', 'hr.config'], action: 'holiday.cancelRequest' },
+    { from: 'APPROVED', to: 'CANCELLED', note: "Undone by HR with a reason: it leaves the branch's calendar.", permission: 'hr.config', action: 'holiday.cancelRequest' },
   ],
 });
 

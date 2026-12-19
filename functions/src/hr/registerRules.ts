@@ -26,6 +26,16 @@ export interface RegisterCell {
   field?: 'F' | 'B';
   /** Changed by hand: a manager's change or an approved correction. */
   edited?: true;
+  /** A weekly off or holiday counted as leave by the sandwich rule. */
+  sandwich?: true;
+  /** Approved short leave that day, in minutes. */
+  short?: number;
+  /** A late mark that took half a day (once finalized): which late mark of the month it was, and how many are allowed. */
+  penalty?: { n: number; allowed: number };
+  /** A half working day at the branch (its calendar). */
+  halfWorking?: true;
+  /** The branch's own calendar made the day a working day (it would have been off). */
+  madeWorking?: true;
 }
 
 /** What a day's record holds that the register needs. */
@@ -34,11 +44,15 @@ export interface DayRecord {
   late?: boolean;
   missedCheckout?: boolean;
   checkOut?: unknown;
-  leave?: { half: boolean; paid: boolean } | null;
+  leave?: { half: boolean; paid: boolean; sandwich?: boolean } | null;
   leaveDays?: number;
   payable?: number;
   source?: string;
   fieldDay?: { kind: 'FIELD' | 'BRANCH' } | null;
+  shortLeave?: { minutes: number } | null;
+  halfWorkingDay?: boolean;
+  latePenalty?: number | null;
+  lateMark?: { n: number; allowed: number } | null;
 }
 
 export interface RegisterTotals {
@@ -49,8 +63,10 @@ export interface RegisterTotals {
   weeklyOffs: number;
   holidays: number;
   lateDays: number;
+  /** Half days taken for late marks beyond the allowance (once finalized). */
+  latePenaltyDays: number;
   missedCheckouts: number;
-  /** Days paid for so far: present, half days ÷ 2, weekly offs, holidays and paid leave. */
+  /** Days paid for so far: present, half days ÷ 2, weekly offs, holidays and paid leave, less late penalties. */
   payableDays: number;
 }
 
@@ -66,27 +82,40 @@ export interface AbsenceLook {
 const PAYABLE: Record<RegisterCode, number> = { P: 1, H: 0.5, A: 0, L: 0, WO: 1, HO: 1, IN: 0, NONE: 0, '': 0, '-': 0 };
 
 /** The cell of a day from its record (if any) and what the day was. */
-export function cellOf(day: string, today: string, rec: DayRecord | undefined, employed: boolean, offDay: { holiday: boolean; weeklyOff: boolean }): RegisterCell {
+export function cellOf(
+  day: string,
+  today: string,
+  rec: DayRecord | undefined,
+  employed: boolean,
+  offDay: { holiday: boolean; weeklyOff: boolean; halfDay?: boolean; madeWorking?: boolean },
+): RegisterCell {
   if (!employed) return { c: '-' };
   if (day > today) return { c: '' };
   const field = rec?.fieldDay ? { field: rec.fieldDay.kind === 'FIELD' ? ('F' as const) : ('B' as const) } : {};
   const edited = rec && ['ADJUSTED', 'CORRECTION'].includes(rec.source ?? '') ? { edited: true as const } : {};
+  const calendar = { ...(offDay.halfDay || rec?.halfWorkingDay ? { halfWorking: true as const } : {}), ...(offDay.madeWorking ? { madeWorking: true as const } : {}) };
   if (!rec) {
     if (offDay.holiday) return { c: 'HO' };
     if (offDay.weeklyOff) return { c: 'WO' };
-    return day === today ? { c: 'NONE' } : { c: 'A', none: true };
+    return day === today ? { c: 'NONE', ...calendar } : { c: 'A', none: true, ...calendar };
   }
   const late = rec.late ? { late: true as const } : {};
   const halfLeave = rec.leave?.half ? { halfLeave: true as const } : {};
+  const rules = {
+    ...(rec.leave?.sandwich ? { sandwich: true as const } : {}),
+    ...(rec.shortLeave ? { short: rec.shortLeave.minutes } : {}),
+    ...(rec.latePenalty && rec.lateMark ? { penalty: rec.lateMark } : {}),
+    ...calendar,
+  };
   // Checked in and never out: today it is still going; a past day counts as a half day, as finalizing makes it.
-  if (rec.status === 'IN_PROGRESS') return day === today ? { c: 'IN', ...late, ...field } : { c: 'H', missed: true, ...late, ...field, ...edited };
+  if (rec.status === 'IN_PROGRESS') return day === today ? { c: 'IN', ...late, ...field, ...rules } : { c: 'H', missed: true, ...late, ...field, ...edited, ...rules };
   const code: Record<Exclude<DayStatus, 'IN_PROGRESS'>, RegisterCode> = { PRESENT: 'P', HALF_DAY: 'H', ABSENT: 'A', ON_LEAVE: 'L', WEEKLY_OFF: 'WO', HOLIDAY: 'HO' };
-  return { c: code[rec.status], ...late, ...(rec.missedCheckout ? { missed: true as const } : {}), ...halfLeave, ...field, ...edited };
+  return { c: code[rec.status], ...late, ...(rec.missedCheckout ? { missed: true as const } : {}), ...halfLeave, ...field, ...edited, ...rules };
 }
 
 /** A person's totals from their cells (and the records' own leave and pay where they have them). */
 export function totalsOf(cells: readonly RegisterCell[], recs: readonly (DayRecord | undefined)[]): RegisterTotals {
-  const t: RegisterTotals = { present: 0, halfDays: 0, absent: 0, leaveDays: 0, weeklyOffs: 0, holidays: 0, lateDays: 0, missedCheckouts: 0, payableDays: 0 };
+  const t: RegisterTotals = { present: 0, halfDays: 0, absent: 0, leaveDays: 0, weeklyOffs: 0, holidays: 0, lateDays: 0, latePenaltyDays: 0, missedCheckouts: 0, payableDays: 0 };
   cells.forEach((cell, i) => {
     const rec = recs[i];
     if (cell.c === 'P') t.present += 1;
@@ -96,9 +125,15 @@ export function totalsOf(cells: readonly RegisterCell[], recs: readonly (DayReco
     if (cell.c === 'HO') t.holidays += 1;
     if (cell.late) t.lateDays += 1;
     if (cell.missed) t.missedCheckouts += 1;
+    t.latePenaltyDays += rec?.latePenalty ?? 0;
     t.leaveDays += rec?.leaveDays ?? (cell.c === 'L' ? 1 : 0);
     // A finished day's own pay (it knows its leave); a half day never checked out pays half, as finalizing makes it.
-    t.payableDays += cell.missed ? 0.5 + (rec?.leave?.paid && rec.leave.half ? 0.5 : 0) : rec && rec.status !== 'IN_PROGRESS' && typeof rec.payable === 'number' ? rec.payable : PAYABLE[cell.c];
+    // A half working day pays its other half whatever happened (a day with no record: absent, so that half).
+    t.payableDays += cell.missed
+      ? 0.5 + (rec?.leave?.paid && rec.leave.half ? 0.5 : 0)
+      : rec && rec.status !== 'IN_PROGRESS' && typeof rec.payable === 'number'
+        ? rec.payable
+        : PAYABLE[cell.c] + (cell.halfWorking && cell.c === 'A' ? 0.5 : 0);
   });
   return t;
 }

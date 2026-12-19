@@ -146,7 +146,8 @@ counters, searchTokens), `orgs/{o}/plans` (+ `versions`), `subscriptions`, `paym
 number only in `members/{m}/private/aadhaar`, functions-only, audited reveal) and `whatsappOptOut`. HRMS
 collections (docs/HRMS.md): `employees` (+ `history`, `private/{profile|bank|aadhaar}`, `documents`),
 `designations`, `documentTypes`, `shifts`, `holidays`, `attendance`, `attendanceCorrections`,
-`attendanceSummaries`, `attendanceLocks`, `leaveTypes`, `leaveBalances`, `leaveLedger`, `leaveRequests`,
+`attendanceSummaries`, `attendanceLocks`, `leaveTypes`, `leaveBalances`, `leaveLedger`, `leaveRequests`, `leavePolicies`, `shortLeaves`, `compOffs`,
+`calendarRequests`, `branchCalendar`,
 `payrollSettings`, `salaries`, `payrollInputs`, `payrollRuns`, `payslips`, `offerLetters`, `letterTemplates`;
 `users/{uid}/notifications`. WhatsApp (docs/WHATSAPP.md): `branches/{b}.whatsapp` (public settings),
 `branches/{b}/private/whatsapp` (token, app secret, verify token), `branches/{b}/whatsappTemplates/{event}`,

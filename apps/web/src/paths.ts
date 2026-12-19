@@ -84,6 +84,8 @@ export const paths = {
   adminHrSettings: '/admin/settings/jobs',
   adminSettingsSchedule: '/admin/settings/schedule',
   adminSettingsLeave: '/admin/settings/leave',
+  // Leave policies per job title (docs/HRMS.md §9; D60).
+  adminSettingsLeavePolicies: '/admin/settings/leave-policies',
   adminSettingsDocuments: '/admin/settings/documents',
   adminSettingsLetters: '/admin/settings/letters',
   adminSettingsPayroll: '/admin/settings/payroll',
@@ -107,6 +109,8 @@ export const paths = {
   adminDocuments: '/admin/documents',
   adminOffers: '/admin/offer-letters',
   adminAttendance: '/admin/attendance',
+  // A branch's year: holidays, extra working days and half days (docs/HRMS.md §8; D61).
+  adminHolidayCalendar: '/admin/holiday-calendar',
   // A branch's check-in kiosks (docs/HRMS.md §8), and the kiosk page itself, which has no one signed in.
   adminKiosks: '/admin/kiosks',
   kiosk: '/kiosk',

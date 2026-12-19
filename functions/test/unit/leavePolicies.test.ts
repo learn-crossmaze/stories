@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+
+import { atIST, evaluateDay, summarize } from '../../src/hr/attendanceRules.js';
+import { DEFAULT_LEAVE_TYPES } from '../../src/hr/leaveRules.js';
+import {
+  COMP_OFF_TYPE,
+  compOffExpiry,
+  compOffLapse,
+  dayKind,
+  isWeeklyOff,
+  latePenalties,
+  nextMonth,
+  type PolicyRules,
+  requestDays,
+  rulesIn,
+  standardPolicy,
+  standardRules,
+  typeUnder,
+  withChange,
+  workWeek,
+} from '../../src/hr/policyRules.js';
+
+const rules = (over: Partial<PolicyRules> = {}): PolicyRules => ({ ...standardRules(), ...over });
+const casual = DEFAULT_LEAVE_TYPES.casual;
+
+describe('leave policies', () => {
+  it('start with the standard policy, which is what Stories did before policies', () => {
+    const std = standardPolicy();
+    expect(rulesIn(std, '2026-12')).toEqual(standardRules());
+    // Every type on its own terms; comp-off is not offered.
+    expect(typeUnder(std.versions[0].rules, 'casual', casual)).toMatchObject({ annualQuota: casual.annualQuota, accrual: casual.accrual, encashable: false });
+    expect(typeUnder(std.versions[0].rules, COMP_OFF_TYPE, DEFAULT_LEAVE_TYPES.compoff)).toBeNull();
+  });
+
+  it("offer a type on the policy's own terms, or not at all when other types are off", () => {
+    const r = rules({ types: { casual: { annualQuota: 6, accrual: 'AFTER_PROBATION', carryForwardMax: null, encashable: true } }, otherTypes: false });
+    expect(typeUnder(r, 'casual', casual)).toMatchObject({ annualQuota: 6, accrual: 'AFTER_PROBATION', carryForwardMax: casual.carryForwardMax, encashable: true });
+    expect(typeUnder(r, 'sick', DEFAULT_LEAVE_TYPES.sick)).toBeNull();
+    expect(typeUnder({ ...r, otherTypes: true }, 'sick', DEFAULT_LEAVE_TYPES.sick)).toMatchObject({ annualQuota: DEFAULT_LEAVE_TYPES.sick.annualQuota });
+    expect(typeUnder({ ...r, compOffDays: 30 }, COMP_OFF_TYPE, DEFAULT_LEAVE_TYPES.compoff)).not.toBeNull();
+  });
+
+  it('change from the next month, never the month already running or the past', () => {
+    expect(nextMonth('2026-12')).toBe('2027-01');
+    const first = standardPolicy().versions;
+    const changed = withChange(first, rules({ sandwich: true }), '2026-12');
+    expect(changed.map((v) => v.from)).toEqual([null, '2027-01']);
+    expect(rulesIn({ versions: changed }, '2026-12').sandwich).toBe(false);
+    expect(rulesIn({ versions: changed }, '2027-01').sandwich).toBe(true);
+    expect(rulesIn({ versions: changed }, '2027-06').sandwich).toBe(true);
+    // A second change before then replaces the waiting version, not the one in effect.
+    const again = withChange(changed, rules({ sandwich: false, compOffDays: 30 }), '2026-12');
+    expect(again.map((v) => v.from)).toEqual([null, '2027-01']);
+    expect(rulesIn({ versions: again }, '2027-01')).toMatchObject({ sandwich: false, compOffDays: 30 });
+  });
+
+  it('have their own working week, which a person’s own weekly offs replace', () => {
+    const r = rules({ weeklyOffs: ['SUN'], saturdaysOff: [2, 4] });
+    const week = workWeek(null, r, ['MON']);
+    expect(isWeeklyOff(week, '2026-12-06')).toBe(true); // a Sunday
+    expect(isWeeklyOff(week, '2026-12-05')).toBe(false); // the first Saturday
+    expect(isWeeklyOff(week, '2026-12-12')).toBe(true); // the second
+    expect(isWeeklyOff(week, '2026-12-26')).toBe(true); // the fourth
+    expect(isWeeklyOff(week, '2026-12-07')).toBe(false); // the branch's Monday is not the policy's
+    expect(workWeek(null, rules(), ['MON']).offs).toEqual(['MON']);
+    expect(workWeek(['TUE'], r, ['MON'])).toEqual({ offs: ['TUE'], saturdaysOff: [] });
+  });
+});
+
+describe("a branch's calendar", () => {
+  it('turns a day into a holiday, a working day or a half working day', () => {
+    expect(dayKind(false, false, null)).toEqual({ weeklyOff: false, holiday: false, halfDay: false });
+    expect(dayKind(false, true, null)).toEqual({ weeklyOff: false, holiday: true, halfDay: false });
+    expect(dayKind(false, false, 'HOLIDAY')).toEqual({ weeklyOff: false, holiday: true, halfDay: false });
+    expect(dayKind(true, true, 'WORKING_DAY')).toEqual({ weeklyOff: false, holiday: false, halfDay: false });
+    expect(dayKind(true, false, 'HALF_DAY')).toEqual({ weeklyOff: false, holiday: false, halfDay: true });
+  });
+});
+
+describe('late marks beyond the allowance', () => {
+  const lates = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08'];
+
+  it('cost nothing without a rule or within the allowance', () => {
+    expect(latePenalties(lates, null).size).toBe(0);
+    expect(latePenalties(lates.slice(0, 3), { allowed: 3, every: 1 }).size).toBe(0);
+  });
+
+  it('take half a day for each further one, or every N further ones', () => {
+    expect([...latePenalties(lates, { allowed: 3, every: 1 }).keys()]).toEqual(['2026-12-04', '2026-12-07', '2026-12-08']);
+    const everyThird = latePenalties([...lates].reverse(), { allowed: 0, every: 3 });
+    expect([...everyThird.entries()]).toEqual([
+      ['2026-12-03', { n: 3 }],
+      ['2026-12-08', { n: 6 }],
+    ]);
+  });
+});
+
+describe('days a leave request uses', () => {
+  // December 2026: the 5th and 6th are a Saturday and Sunday, the 12th and 13th too.
+  const weekend = (d: string) => ['2026-12-05', '2026-12-06', '2026-12-12', '2026-12-13'].includes(d);
+
+  it('count working days only, without the sandwich rule', () => {
+    expect(requestDays({ from: '2026-12-04', to: '2026-12-07', isOff: weekend, halfDay: false, sandwich: false })).toEqual({ dates: ['2026-12-04', '2026-12-07'], days: 2, sandwich: [] });
+  });
+
+  it('count the weekend between two days of leave with the sandwich rule', () => {
+    const r = requestDays({ from: '2026-12-04', to: '2026-12-07', isOff: weekend, halfDay: false, sandwich: true });
+    expect(r).toEqual({ dates: ['2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'], days: 4, sandwich: ['2026-12-05', '2026-12-06'] });
+  });
+
+  it('count it across two requests, once', () => {
+    const friday = (d: string) => d === '2026-12-04';
+    const monday = requestDays({ from: '2026-12-07', to: '2026-12-07', isOff: weekend, halfDay: false, sandwich: true, otherLeave: friday });
+    expect(monday.sandwich).toEqual(['2026-12-05', '2026-12-06']);
+    expect(monday.days).toBe(3);
+    // The weekend already in the other request is not counted again.
+    const held = (d: string) => d === '2026-12-04' || weekend(d);
+    expect(requestDays({ from: '2026-12-07', to: '2026-12-07', isOff: weekend, halfDay: false, sandwich: true, otherLeave: held }).days).toBe(1);
+  });
+
+  it('leave a weekend alone when only one side is leave, or for half a day', () => {
+    expect(requestDays({ from: '2026-12-07', to: '2026-12-07', isOff: weekend, halfDay: false, sandwich: true }).days).toBe(1);
+    expect(requestDays({ from: '2026-12-04', to: '2026-12-04', isOff: weekend, halfDay: true, sandwich: true })).toEqual({ dates: ['2026-12-04'], days: 0.5, sandwich: [] });
+  });
+
+  it('count a half working day as half', () => {
+    const half = (d: string) => d === '2026-12-08';
+    expect(requestDays({ from: '2026-12-07', to: '2026-12-09', isOff: weekend, halfWorking: half, halfDay: false, sandwich: false }).days).toBe(2.5);
+  });
+
+  it('never reach into another year', () => {
+    const newYear = (d: string) => d === '2026-12-31' || d === '2027-01-01';
+    const r = requestDays({ from: '2026-12-30', to: '2027-01-02', isOff: newYear, halfDay: false, sandwich: true });
+    // The run is in two years: not added.
+    expect(r.sandwich).toEqual([]);
+  });
+});
+
+describe('comp-off', () => {
+  it('expires after the policy’s days, and at the latest at the end of its year', () => {
+    expect(compOffExpiry('2026-03-01', 30)).toBe('2026-03-31');
+    expect(compOffExpiry('2026-12-20', 30)).toBe('2026-12-31');
+  });
+
+  it('lapses only what is left after the later comp-offs (the earliest is used first)', () => {
+    expect(compOffLapse(1, 2, 1)).toBe(1);
+    expect(compOffLapse(1, 1, 1)).toBe(0);
+    expect(compOffLapse(1, 1.5, 1)).toBe(0.5);
+    expect(compOffLapse(1, 0, 0)).toBe(0);
+  });
+});
+
+describe('the day with the newer rules', () => {
+  const shift = { start: '09:30', end: '18:00', breakMinutes: 30, graceMinutes: 10, halfDayMinutes: 240, fullDayMinutes: 480 };
+  const day = '2026-12-07';
+  const at = (t: string) => atIST(day, t);
+  const base = { date: day, rules: shift, weeklyOff: false, holiday: false };
+
+  it('a half working day: half the minutes make the day, the other half is paid', () => {
+    expect(evaluateDay({ ...base, checkIn: at('09:30'), checkOut: at('14:00'), halfWorkingDay: true })).toMatchObject({ status: 'PRESENT', payable: 1, earlyExit: false });
+    expect(evaluateDay({ ...base, checkIn: null, checkOut: null, halfWorkingDay: true, closing: true })).toMatchObject({ status: 'ABSENT', payable: 0.5 });
+    expect(evaluateDay({ ...base, checkIn: null, checkOut: null, halfWorkingDay: true, leave: { typeId: 'casual', half: false, paid: false } })).toMatchObject({
+      status: 'ON_LEAVE',
+      leaveDays: 0.5,
+      payable: 0.5,
+    });
+  });
+
+  it('short leave: no late mark or early exit, and its minutes count as worked', () => {
+    const late = evaluateDay({ ...base, checkIn: at('11:30'), checkOut: at('18:00') });
+    expect(late).toMatchObject({ late: true, status: 'HALF_DAY' });
+    const excused = evaluateDay({ ...base, checkIn: at('11:30'), checkOut: at('18:00'), shortLeave: { minutes: 120, from: '09:30' } });
+    expect(excused).toMatchObject({ late: false, earlyExit: false, status: 'PRESENT', payable: 1 });
+  });
+
+  it('late penalties come off the month’s paid days', () => {
+    const days = [evaluateDay({ ...base, checkIn: at('09:30'), checkOut: at('18:00') })];
+    days[0] = { ...days[0], payable: 0.5, latePenalty: 0.5 };
+    expect(summarize(days)).toMatchObject({ latePenaltyDays: 0.5, payableDays: 0.5 });
+  });
+});

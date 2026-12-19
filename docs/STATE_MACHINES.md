@@ -37,8 +37,11 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | WhatsApp message (`whatsapp`) | `orgs/{orgId}/whatsappOutbox` | 7 | 10 |
 | Email (`email`) | `orgs/{orgId}/emailOutbox` | 5 | 5 |
 | Leave request (`leaveRequest`) | `orgs/{orgId}/leaveRequests` | 4 | 4 |
+| Short leave (`shortLeave`) | `orgs/{orgId}/shortLeaves` | 4 | 4 |
+| Comp-off (`compOff`) | `orgs/{orgId}/compOffs` | 5 | 6 |
 | Attendance correction (`attendanceCorrection`) | `orgs/{orgId}/attendanceCorrections` | 3 | 4 |
 | Attendance month (`attendanceMonth`) | `orgs/{orgId}/attendanceLocks` | 3 | 5 |
+| Branch calendar request (`calendarRequest`) | `orgs/{orgId}/calendarRequests` | 4 | 4 |
 | Attendance exception (`attendanceException`) | `orgs/{orgId}/attendanceExceptions` | 2 | 1 |
 | Check-in kiosk (`kiosk`) | `orgs/{orgId}/kiosks` | 2 | 1 |
 | Payroll run (`payrollRun`) | `orgs/{orgId}/payrollRuns` | 4 | 6 |
@@ -728,6 +731,76 @@ stateDiagram-v2
 | `PENDING` | `CANCELLED` | `leave.adjust`, the employee (their own) | `leave.cancel` | Withdrawn by the person, or cancelled by HR with a reason. |
 | `APPROVED` | `CANCELLED` | `leave.adjust`, the employee (their own) | `leave.cancel` | Cancelled by the person before it starts, or by HR with a reason: the days go back and the attendance is worked out again. |
 
+## Short leave (`shortLeave`)
+
+A staff member's short leave: up to the hours their leave policy allows, as many times a month as it allows, asked for and approved like leave. Approved, its hours count as worked that day and the day is not marked late or as leaving early. A finalized month must be reopened before it changes.
+
+- Kept in: `orgs/{orgId}/shortLeaves`, field `status`
+- A new short leave starts as: `PENDING`
+- Final (nothing leaves it): `REJECTED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDING
+  PENDING --> APPROVED: leave.shortApprove
+  PENDING --> REJECTED: leave.shortReject
+  PENDING --> CANCELLED: leave.shortCancel
+  APPROVED --> CANCELLED: leave.shortCancel
+  REJECTED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the short leave is |
+|---|---|
+| `PENDING` | waiting for a decision |
+| `APPROVED` | approved |
+| `REJECTED` | rejected |
+| `CANCELLED` | cancelled |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `PENDING` | `APPROVED` | `leave.approve` | `leave.shortApprove` | Approved by a leave approver for the person's branch (never their own): marked on the day. |
+| `PENDING` | `REJECTED` | `leave.approve` | `leave.shortReject` | Rejected, with the reason. |
+| `PENDING` | `CANCELLED` | `leave.adjust`, the employee (their own) | `leave.shortCancel` | Withdrawn by the person, or cancelled by HR with a reason. |
+| `APPROVED` | `CANCELLED` | `leave.adjust`, the employee (their own) | `leave.shortCancel` | Cancelled by the person before the day, or by HR with a reason: the day is worked out again without it. |
+
+## Comp-off (`compOff`)
+
+A day (or half day) worked on a weekly off or holiday, from the attendance, asked to be given back as a comp-off. Approved, it is credited to the person's Comp-off balance and expires after the days their leave policy allows (at the latest at the end of the year); what is left of it then lapses. One per person and day.
+
+- Kept in: `orgs/{orgId}/compOffs`, field `status`
+- A new comp-off starts as: `PENDING`
+- Final (nothing leaves it): `EXPIRED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDING
+  PENDING --> APPROVED: leave.compOffApprove
+  PENDING --> REJECTED: leave.compOffReject
+  PENDING --> CANCELLED: leave.compOffCancel
+  REJECTED --> PENDING: leave.compOffRequest
+  CANCELLED --> PENDING: leave.compOffRequest
+  APPROVED --> EXPIRED: leave.compOffExpire
+  EXPIRED --> [*]
+```
+
+| Status | Means the comp-off is |
+|---|---|
+| `PENDING` | waiting for a decision |
+| `APPROVED` | credited |
+| `REJECTED` | rejected |
+| `CANCELLED` | withdrawn |
+| `EXPIRED` | expired |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `PENDING` | `APPROVED` | `leave.approve` | `leave.compOffApprove` | Approved by a leave approver for the person's branch (never their own): the days are credited. |
+| `PENDING` | `REJECTED` | `leave.approve` | `leave.compOffReject` | Rejected, with the reason. |
+| `PENDING` | `CANCELLED` | the employee (their own) | `leave.compOffCancel` | Withdrawn by the person. |
+| `REJECTED` | `PENDING` | `leave.approve`, the employee (their own) | `leave.compOffRequest` | Asked for again for the same day. |
+| `CANCELLED` | `PENDING` | `leave.approve`, the employee (their own) | `leave.compOffRequest` | Asked for again for the same day. |
+| `APPROVED` | `EXPIRED` | Stories (automatic) | `leave.compOffExpire` | Its expiry date passed (daily job): what is left of it lapses from the balance. |
+
 ## Attendance correction (`attendanceCorrection`)
 
 A staff member asks for the times of one of their days to be corrected. There is one per person and day: asking again for a day already decided starts it over. A finalized month must be reopened first.
@@ -789,6 +862,39 @@ stateDiagram-v2
 | `FINALIZING` | `REOPENED` | `attendance.finalize` | — | Finalizing a reopened month failed: it is put back as it was. |
 | `FINALIZED` | `REOPENED` | `attendance.finalize` | `attendance.reopen` | Reopened with a reason, unless its payroll is submitted or approved: summaries and a draft payroll are marked out of date. |
 | `REOPENED` | `FINALIZING` | `attendance.finalize` | — | Finalized again (nothing may be waiting for a decision). |
+
+## Branch calendar request (`calendarRequest`)
+
+A branch manager asks for a holiday, an extra working day or a half day at their branch on one date, with the reason; HR decides. Approved, it is the branch's calendar entry for that date, which attendance and leave go by. Nothing changes a finalized month: asking, deciding and undoing are refused there. One open request per branch and date.
+
+- Kept in: `orgs/{orgId}/calendarRequests`, field `status`
+- A new branch calendar request starts as: `PENDING`
+- Final (nothing leaves it): `REJECTED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDING
+  PENDING --> APPROVED: holiday.approve
+  PENDING --> REJECTED: holiday.reject
+  PENDING --> CANCELLED: holiday.cancelRequest
+  APPROVED --> CANCELLED: holiday.cancelRequest
+  REJECTED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the branch calendar request is |
+|---|---|
+| `PENDING` | waiting for HR |
+| `APPROVED` | in the branch's calendar |
+| `REJECTED` | rejected |
+| `CANCELLED` | withdrawn |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `PENDING` | `APPROVED` | `hr.config` | `holiday.approve` | Approved by HR (never by whoever asked): it lands in the branch's calendar. |
+| `PENDING` | `REJECTED` | `hr.config` | `holiday.reject` | Rejected, with the reason. |
+| `PENDING` | `CANCELLED` | `attendance.manage`, `hr.config` | `holiday.cancelRequest` | Withdrawn by whoever asked, or by HR with a reason. |
+| `APPROVED` | `CANCELLED` | `hr.config` | `holiday.cancelRequest` | Undone by HR with a reason: it leaves the branch's calendar. |
 
 ## Attendance exception (`attendanceException`)
 

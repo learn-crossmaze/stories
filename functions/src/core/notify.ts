@@ -193,6 +193,8 @@ export const LINKS = {
   me: '/me',
   myLeave: '/me/leave',
   myAttendance: '/me/attendance',
+  /** A branch's holiday calendar and the changes asked for it (docs/HRMS.md §8). */
+  calendar: '/admin/holiday-calendar',
   myPayslips: '/me/payslips',
   payroll: '/admin/payroll',
   whatsappLog: '/admin/settings/whatsapp',
