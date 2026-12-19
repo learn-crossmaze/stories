@@ -246,6 +246,18 @@ export const REASONS = {
   NO_BILL: { kind: 'failed-precondition', message: 'Attach the bill or receipt, or say why there is none, before sending it for approval.' },
   NOT_WITH_RIDER: { kind: 'failed-precondition', message: "No cash from this delivery is with the rider: it was handed in at the counter already, or the fee wasn't paid in cash at the door." },
 
+  // ---- Purchasing: vendors, purchase orders, deliveries and vendor bills (purchasing/; docs/PURCHASING.md).
+  DUPLICATE_VENDOR: { kind: 'failed-precondition', message: 'Another vendor already has this GSTIN or phone number. Open that vendor instead.' },
+  VENDOR_INACTIVE: { kind: 'failed-precondition', message: 'This vendor is no longer in use. Choose another, or make it active again under Vendors.' },
+  OWN_ORDER: { kind: 'failed-precondition', message: "You can't approve or send back a purchase order you raised yourself. Someone else decides it." },
+  ORDER_NOT_OPEN: { kind: 'failed-precondition', message: "This purchase order isn't open for deliveries: it isn't approved yet, or it was closed or cancelled." },
+  ORDER_LINE_MISMATCH: { kind: 'failed-precondition', message: "This book isn't the one on that line of the purchase order. Pick the right line, or receive it without the order." },
+  MORE_THAN_ORDERED: { kind: 'failed-precondition', message: 'That is more than was ordered. Say why more came, or receive only what was ordered.' },
+  ORDER_HAS_DELIVERIES: { kind: 'failed-precondition', message: 'Something was already received or billed against this order, so it can’t be cancelled. Close it instead.' },
+  BILL_DIFFERENCE: { kind: 'failed-precondition', message: 'The bill differs from what was received at the order’s prices. Say why, or correct the amounts.' },
+  NO_VENDOR_EMAIL: { kind: 'failed-precondition', message: 'This vendor has no email address. Add one under Vendors, or download the order and send it yourself.' },
+  EMAIL_OFF: { kind: 'failed-precondition', message: 'Email isn’t on for this branch, or the email to vendors is switched off. Download the order and send it yourself, then mark it as sent.' },
+
   // ---- The website, WhatsApp and email.
   EMAIL_ERROR: { kind: 'failed-precondition', message: "The email couldn't be sent. Please try again." },
   EMAIL_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Email is not set up yet. A Super Admin sets it up under Master control → Email.' },

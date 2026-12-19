@@ -35,6 +35,7 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `enquiries` | Enquiries *(new: Off until switched on)* | People who may join, per branch: follow-ups and the day's list, making them members, the overview per source and per member of staff, the website's membership enquiries made into enquiries, members' refer-a-friend links and rewards, and Facebook and Instagram lead forms (`enquiries-*`, `me-referral`, the website's referral page `/api/refer`, and Meta's webhook; docs/ENQUIRIES.md). Its hourly job (reminders, lead retries) skips a branch where it is not On. | yes |
 | `cashbook` | Cash book *(new: Off until switched on)* | Each branch's cash: cash payments taken at the counter entered by themselves, other cash in and out with a reason, petty cash with receipts, handovers to the accountant, closing the day with the count, corrections and the cash reports (`cash-*`; docs/CASHBOOK.md). While it is off at a branch, cash payments are still taken there but not entered, and expenses can't be paid from petty cash. | — |
 | `expenses` | Bills and expenses *(new: Off until switched on)* | Expenses and vendor bills raised at a branch with the bill attached, approval by amount, paying from petty cash or by bank, the bills due with their morning reminder (which skips a branch where it is not On), the monthly reports and Expense settings (`expenses-*`; docs/EXPENSES.md). | — |
+| `purchasing` | Purchasing *(new: Off until switched on)* | Vendors, purchase orders approved by amount and sent to the vendor, receiving books against an order (Receive books offers no order where it is off, and refuses a delivery naming one), other items received, vendor bills checked against what came, the reports and Purchasing settings (`vendors-*`, `purchasing-*`; docs/PURCHASING.md). | — |
 | `training` | Training hub | Slide decks built from the Help guides, each person's progress through them, and a branch's progress for those who see its staff (`training-*`; docs/HELP.md). On from the start (D38). Help itself is core. | — |
 
 Everything else is **core** and always on: the organization and its branches, staff access and roles, Master control,
@@ -48,7 +49,7 @@ module, so moving an action between modules is a decision someone reads.
 
 ### Adding a module later
 
-Planned next: purchasing, assets, tasks.
+Planned next: assets, tasks.
 
 1. Add it to `MODULES` in `functions/src/core/modules.ts` with `isNew: true`, then `npm run gen:switches`.
 2. Declare its actions with `inModule('<key>', { … })` in its domain's `index.ts`, and add its prefixes to the
@@ -59,7 +60,7 @@ Planned next: purchasing, assets, tasks.
    deck are hidden where the module is not On; a guide with no module may not cover its pages (a test fails).
 
 **Defaults:** with nothing stored, every module that was there when the switches came in is **On**. A module marked
-`isNew` (today `email`, `insights`, `dailySummary`, `feedback`, `reviews`, `enquiries`, `cashbook` and `expenses`, docs/DECISIONS.md D32, D37, D39, D50, D51) is
+`isNew` (today `email`, `insights`, `dailySummary`, `feedback`, `reviews`, `enquiries`, `cashbook`, `expenses` and `purchasing`, docs/DECISIONS.md D32, D37, D39, D50, D51, D52) is
 **Off on the live project** until a Super Admin switches it on, and On in the emulators so it can be tried out. A
 later module that changes nothing anyone relies on may leave `isNew` out and be On from the start (`training`, D38).
 Removing `isNew` later does not change an organization that has a state stored for it.

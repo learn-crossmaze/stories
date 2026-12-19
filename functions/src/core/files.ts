@@ -40,6 +40,8 @@ export const FILE_AREAS = {
   cashReceipt: { pattern: 'cash/{orgId}/{entryId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/cashEntries/{entryId}', field: 'receipt.path' } },
   /** The bill or receipt of an expense, a photo or PDF (expenses/expenses.ts). */
   expenseFile: { pattern: 'expenses/{orgId}/{expenseId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/expenses/{expenseId}', field: 'attachment.path' } },
+  /** A purchase order as the PDF last sent to its vendor by email (purchasing/send.ts), made again on each send. */
+  purchaseOrderPdf: { pattern: 'purchasing/{orgId}/{orderId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/purchaseOrders/{orderId}', field: 'pdf.path' } },
   /** Organization logos (organization/branding.ts). */
   logo: { pattern: 'branding/{orgId}/{file}', public: false, owner: { doc: 'orgs/{orgId}', field: 'branding.logoPath' } },
 } as const satisfies Record<string, FileArea>;

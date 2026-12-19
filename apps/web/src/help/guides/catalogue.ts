@@ -59,5 +59,6 @@ export const guide: Guide = {
     'Members already waiting for a title get the new copies first and are told the book is ready.',
     'Labels print as QR codes, on A4 sticker sheets or a 4-inch thermal label printer.',
     'Covers of new titles arrive by themselves after saving; a missing one can be added from a photo.',
+    'Where Purchasing is on, Receive books can pick a purchase order: its books fill the rows and are counted on the order as they come (see the Purchasing guide).',
   ],
 };

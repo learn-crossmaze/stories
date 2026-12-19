@@ -58,6 +58,7 @@ it, so nothing is listed twice.
 | Members, email | **payment receipt**, **plan renewed**, **plan ending soon** | email off |
 | Staff | leave decided, leave recorded or cancelled, attendance changed, payroll approved or sent back, **payslip ready**, letter issued or withdrawn, document checked, blog post published, action point from a weekly review, website enquiry, cash handed over and received or sent back, a cash count that differs (docs/CASHBOOK.md), an expense to approve and one approved, rejected or paid, bills due (docs/EXPENSES.md) | in the app on, WhatsApp copy on; email off for leave decided and payslip ready |
 | Staff, not sent yet | staff invite, daily summary (§6) | email off |
+| Vendors | **purchase order to the vendor** (to the vendor's address, with the order attached as a PDF; docs/PURCHASING.md §6) | email off |
 | Alerts for managers | payments need a look, WhatsApp messages failing, emails failing | in the app, always (can't be switched off); WhatsApp copy on for payments |
 
 Who gets each one is shown on the page (the member, or a child's guardian; the person it is about; those who hold a
@@ -122,8 +123,10 @@ Sending follows the same steps as WhatsApp (`core/outbox.ts`, shared by both out
    On where the email is about, or the event off for email (switched off since it was queued, or queued where the
    settings weren't read). It reads the notification settings and the module switches afresh for this; when they
    can't be read, that is an error on our side and the email is tried again (step 5).
-3. It finds the address: a member's own email, else their guardian's (a child); a staff member's sign-in email. Without
-   one the email is kept as SKIPPED ("No email address").
+3. It finds the address: a member's own email, else their guardian's (a child); a staff member's sign-in email; for an
+   email to someone outside Stories (a vendor), the address it was queued with. Without one the email is kept as
+   SKIPPED ("No email address"). An email queued with a file (a purchase order's PDF, kept in the file register)
+   reads it from Storage and sends it attached; a file that can't be read is an error on our side, tried again.
 4. It renders the email (§4) and calls ZeptoMail (`POST https://{region}/v1.1/email`).
 5. SENT, with ZeptoMail's request id, the masked address and the subject. A failure that may pass (ZeptoMail couldn't
    be reached, 408, 429 or 5xx, or an error on our side) goes back to QUEUED with `nextAttemptAt` (15 minutes, then
@@ -151,7 +154,8 @@ The email's statuses and moves are declared in `functions/src/machines/messaging
 - **Colour:** the organization's brand colour for the top line and the button, when white text on it is easy to read
   (4.5:1); else Stories' own.
 - **Body:** the wording with its values filled in. Everything is escaped: nothing a person typed becomes HTML.
-- **Button:** "Open your account" (the member area) for members; "Open in Stories" for staff, to the notice's page.
+- **Button:** "Open your account" (the member area) for members; "Open in Stories" for staff, to the notice's page;
+  none for a vendor (the order is attached).
 - **Footer:** the organization and branch, and the reply address.
 
 ## 5. Turning email on, step by step

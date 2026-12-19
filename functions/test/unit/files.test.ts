@@ -99,6 +99,8 @@ describe('the file register', () => {
       // 2026-12-18: petty cash receipts and expense bills.
       cashReceipt: { orgId: 'o1', entryId: 'c1', file: 'receipt.jpg' },
       expenseFile: { orgId: 'o1', expenseId: 'x1', file: 'bill-1.pdf' },
+      // 2026-12-19: a purchase order's PDF, as emailed to its vendor.
+      purchaseOrderPdf: { orgId: 'o1', orderId: 'po1', file: 'PO-2026-00001.pdf' },
     };
     expect(Object.keys(samples).sort()).toEqual([...FILE_AREA_KEYS].sort());
     for (const area of FILE_AREA_KEYS) {

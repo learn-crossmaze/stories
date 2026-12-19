@@ -17,7 +17,7 @@ import { branchState, stateCode } from '../core/states.js';
 import { lockId, lockRef, ms } from './attendance.js';
 import { datesOfMonth } from './attendanceRules.js';
 import { auditCtx, last4, month } from './common.js';
-import { letterheadBrand } from './letterhead.js';
+import { letterheadBrand } from '../core/letterhead.js';
 import { canFor, loadEmployee, requireFor } from './model.js';
 import { computePay, DEFAULT_SETTINGS, inForce, type MonthInputs, monthlyGross, NO_INPUTS, type ProfessionalTax, ptFor, type SalaryStructure, type StatutorySettings } from './payrollRules.js';
 import { payslipPdf } from './payslipPdf.js';

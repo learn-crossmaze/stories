@@ -108,6 +108,11 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'cash.': 'cash.view',
   // Bills and expenses (expenses/): amounts, vendors and how they were paid, for those who approve the branch's.
   'expense.': 'expenses.approve',
+  // Purchasing (purchasing/): vendors (never their bank account, only its last digits), purchase orders, their
+  // deliveries and the vendors' bills, for those who see the branch's purchasing. A vendor is the organization's, so
+  // its entries have no branch and need every branch.
+  'vendor.': 'purchasing.view',
+  'purchase.': 'purchasing.view',
   // The Facebook lead connection (Super Admins): the Page and which form goes to which branch, never the token.
   'config.metaLeads': null,
   'org.': null,

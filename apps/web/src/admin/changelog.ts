@@ -25,6 +25,20 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'Purchasing: vendors, purchase orders, deliveries and bills',
+    for: [...COUNTER, 'FINANCE_ADMIN'],
+    lines: [
+      'A new menu, Purchasing, keeps the organisation’s vendors (phone, email, GSTIN, payment terms and the bank account shown by its last 4 digits only) and the branch’s purchase orders. It is switched on branch by branch in Master control → Modules.',
+      'Raise a purchase order for books (found in the catalogue, or a new ISBN looked up) and other items, with the quantity, price, discount and GST of each. It is numbered PO-2026-00001 and so on for the whole organisation.',
+      'Orders are approved by their total: up to a set amount as they are sent, then by the branch, and above the branch’s limit by someone for all branches. Nobody approves their own. Master control → Purchasing settings sets the amounts.',
+      'Send an approved order to the vendor by email with the order attached as a PDF on your letterhead (where email is on), or download the PDF and mark it as sent.',
+      'In Collection → Receive books, pick the purchase order and "Fill in what is still to come": the books are counted on the order as they are received, the copies are made as before, and more than was ordered needs a reason. What was short and what came beyond the order are listed on it.',
+      'Record the vendor’s bill against the order: it is checked against what came at the order’s prices, and a difference is flagged with a reason. Mark it paid with the bank reference under Purchasing → Vendor bills.',
+      'Purchasing → Purchasing reports shows the open orders, the deliveries still to come and the spend per vendor, each ready to save as Excel or CSV.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Cash book: the cash at each branch',
     for: [...COUNTER, 'FINANCE_ADMIN'],
     lines: [

@@ -29,6 +29,7 @@ import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
 import { memberMachine } from '../../src/machines/members.js';
 import { emailMachine, whatsAppMachine } from '../../src/machines/messaging.js';
 import { expenseMachine } from '../../src/machines/expenses.js';
+import { purchaseOrderMachine, vendorBillMachine, vendorMachine } from '../../src/machines/purchasing.js';
 import { reviewActionMachine, reviewMachine } from '../../src/machines/reviews.js';
 import { enquiryMachine, followUpMachine, metaLeadMachine, referralRewardMachine } from '../../src/machines/enquiries.js';
 import { porterReopened } from '../../src/delivery/couriers.js';
@@ -216,6 +217,18 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     initial: ['DRAFT', 'SUBMITTED'],
     moves: ['DRAFT>SUBMITTED', 'REJECTED>SUBMITTED', 'SUBMITTED>DRAFT', 'SUBMITTED>APPROVED', 'SUBMITTED>REJECTED', 'APPROVED>PAID'],
   },
+  { machine: vendorMachine, initial: ['ACTIVE'], moves: ['ACTIVE>INACTIVE', 'INACTIVE>ACTIVE'] },
+  {
+    machine: purchaseOrderMachine,
+    initial: ['DRAFT', 'PENDING', 'APPROVED'],
+    moves: [
+      'DRAFT>PENDING', 'DRAFT>APPROVED', 'PENDING>APPROVED', 'PENDING>DRAFT', 'APPROVED>SENT',
+      'APPROVED>PARTLY_RECEIVED', 'APPROVED>RECEIVED', 'SENT>PARTLY_RECEIVED', 'SENT>RECEIVED', 'PARTLY_RECEIVED>RECEIVED',
+      'PARTLY_RECEIVED>CLOSED', 'RECEIVED>CLOSED',
+      'DRAFT>CANCELLED', 'PENDING>CANCELLED', 'APPROVED>CANCELLED', 'SENT>CANCELLED',
+    ],
+  },
+  { machine: vendorBillMachine, initial: ['UNPAID'], moves: ['UNPAID>PAID', 'UNPAID>CANCELLED'] },
 ];
 
 describe('the state machine helper', () => {

@@ -1,7 +1,7 @@
 import { PDFDocument, type PDFFont, type PDFPage, rgb, StandardFonts } from 'pdf-lib';
 
 import { pdfText } from '../core/pdfText.js';
-import { brandRgb, embedLogo, type LetterheadBrand, NO_LETTERHEAD_BRAND } from './letterhead.js';
+import { brandRgb, embedLogo, type LetterheadBrand, NO_LETTERHEAD_BRAND } from '../core/letterhead.js';
 import { inWords, rupees } from './payrollRules.js';
 
 /**

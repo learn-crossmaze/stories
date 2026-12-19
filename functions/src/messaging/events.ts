@@ -20,8 +20,9 @@ export interface MessageEvent {
   body: string;
 }
 
+// Vendors get email only: a WhatsApp template is for members and staff.
 export const EVENTS: MessageEvent[] = NOTIFY_EVENTS.flatMap((e) =>
-  e.channels.whatsapp?.body ? [{ key: e.key, label: e.label, audience: e.audience, group: e.group, when: e.when, variables: e.variables, body: e.channels.whatsapp.body }] : [],
+  e.channels.whatsapp?.body && e.audience !== 'VENDOR' ? [{ key: e.key, label: e.label, audience: e.audience, group: e.group, when: e.when, variables: e.variables, body: e.channels.whatsapp.body }] : [],
 );
 
 export const EVENT_KEYS = EVENTS.map((e) => e.key) as [string, ...string[]];

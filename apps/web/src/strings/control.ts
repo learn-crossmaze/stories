@@ -135,6 +135,16 @@ export const ct = {
         ['Bills due soon', 'How many days before its due date a bill is shown as due soon, and those who pay are reminded.'],
       ],
     },
+    purchasing: {
+      title: 'Purchasing settings',
+      summary: 'How purchase orders are approved, how far a vendor’s bill may differ before it is flagged, and what every order prints.',
+      settings: [
+        ['Approved as it is sent', 'An order up to this total needs nobody else’s approval.'],
+        ['Branch approval limit', 'Up to this total the branch’s approvers decide an order; above it, someone who approves for all branches does.'],
+        ['Bill tolerance', 'A vendor’s bill within this much of what came at the order’s prices is not flagged.'],
+        ['GSTIN and terms', 'The organisation’s GSTIN and the terms printed on every purchase order.'],
+      ],
+    },
     facebookLeads: {
       title: 'Facebook leads',
       summary: 'The Facebook page whose lead ads come in as enquiries, and which branch each form goes to.',
@@ -520,6 +530,7 @@ export const ct = {
     employeePhoto: 'Staff photos',
     cashReceipt: 'Receipts of petty cash spends',
     expenseFile: 'Bills and receipts of expenses',
+    purchaseOrderPdf: 'Purchase orders emailed to vendors',
     logo: 'Organization logos',
   } as Record<string, string>,
   leftoverWhy: {

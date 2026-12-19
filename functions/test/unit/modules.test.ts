@@ -45,7 +45,8 @@ describe('the module list', () => {
     // With the modules that came after it too (below), each Off on the live project until switched on.
     // 2026-12-18: Enquiries joined the list (Off on the live project until a Super Admin switches it on).
     // 2026-12-18: so did the cash book and bills and expenses.
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual(['email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews', 'cashbook', 'expenses']);
+    // 2026-12-19: and purchasing.
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual(['email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews', 'cashbook', 'expenses', 'purchasing']);
     expect(standardState('email', true)).toBe('OFF');
     expect(standardState('email', false)).toBe('ON');
   });
@@ -69,6 +70,11 @@ describe('the module list', () => {
       expect(standardState(key, true), key).toBe('OFF');
       expect(standardState(key, false), key).toBe('ON');
     }
+  });
+
+  it('purchasing came later: Off on the live project until switched on, On in the emulators', () => {
+    expect(standardState('purchasing', true)).toBe('OFF');
+    expect(standardState('purchasing', false)).toBe('ON');
   });
 
   it('the Training hub came later but is On from the start, on the live project too (docs/DECISIONS.md D38)', () => {
@@ -199,6 +205,8 @@ describe('which module each action belongs to', () => {
       // 2026-12-18: the branch cash book, and bills and expenses.
       cashbook: ['cash'],
       expenses: ['expenses'],
+      // 2026-12-19: purchasing (vendors, purchase orders, their deliveries and bills).
+      purchasing: ['purchasing', 'vendors'],
       training: ['training'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);

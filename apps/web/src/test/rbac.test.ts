@@ -65,8 +65,10 @@ describe('navigation', () => {
     // 72: and Feedback, QR posters (docs/FEEDBACK.md) and Weekly reviews (docs/REVIEWS.md);
     // 76: and Enquiries, Enquiries overview, Enquiry settings and Facebook leads (docs/ENQUIRIES.md), 2026-12-18;
     // 82: and Cash book, Cash reports (docs/CASHBOOK.md), Expenses, Bills due, Expense reports and Expense settings
-    // (docs/EXPENSES.md), 2026-12-18.
-    expect(labels(claims({}, true))).toHaveLength(82);
+    // (docs/EXPENSES.md), 2026-12-18;
+    // 87: and Purchase orders, Vendors, Vendor bills, Purchasing reports and Purchasing settings (docs/PURCHASING.md),
+    // 2026-12-19.
+    expect(labels(claims({}, true))).toHaveLength(87);
     expect(menu(emp)).toEqual(['Dashboard', MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
@@ -78,6 +80,8 @@ describe('navigation', () => {
       'Enquiries: Enquiries, Enquiries overview',
       // The counter keeps the branch's cash book and raises expenses; approving and paying are for others (2026-12-18).
       'Cash and bills: Cash book, Cash reports, Expenses',
+      // The counter sees the branch's purchase orders and receives books against them (2026-12-19).
+      'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
       'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile',
       HELP,
     ]);
@@ -109,6 +113,8 @@ describe('navigation', () => {
       'Members: Members, Payments & refunds, Deposit approvals, Members overview',
       // Finance receives the branches' cash and approves and pays expenses (2026-12-18).
       'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports',
+      // Finance approves purchase orders for all branches and keeps the vendors (2026-12-19).
+      'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
       'Staff: Payroll',
       'Organization: Monthly report, Audit log',
       MY,
@@ -151,6 +157,9 @@ describe('navigation', () => {
     // Expense categories and the approval limits are the organization's, for an Owner of every branch (2026-12-18).
     expect(labels(owner)).not.toContain('Expense settings');
     expect(labels(allOwner)).toContain('Expense settings');
+    // So are the purchasing approval amounts (2026-12-19).
+    expect(labels(owner)).not.toContain('Purchasing settings');
+    expect(labels(allOwner)).toContain('Purchasing settings');
     expect(labels(claims({}, true))).toContain('Facebook leads');
   });
 
@@ -166,8 +175,9 @@ describe('navigation', () => {
 
   it('drops a group when nothing in it is visible', () => {
     // 'enquiries' since the counter staff follow up enquiries, 'money' since they keep the cash book (both 2026-12-18);
-    // Staff, Organization and Master control stay dropped.
-    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'money', 'me', 'help']);
+    // 'purchasing' since they see the branch's purchase orders (2026-12-19). Staff, Organization and Master control stay
+    // dropped.
+    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'money', 'purchasing', 'me', 'help']);
   });
 });
 

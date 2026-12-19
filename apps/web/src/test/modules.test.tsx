@@ -80,10 +80,13 @@ describe('the menu follows the switches where the person works', () => {
       // The cash book and expenses came on 2026-12-18 (docs/CASHBOOK.md, docs/EXPENSES.md): a Librarian keeps the
       // branch's cash and raises expenses.
       'Cash and bills: Cash book, Cash reports, Expenses',
+      // Purchasing came on 2026-12-19 (docs/PURCHASING.md): a Librarian sees the branch's purchase orders.
+      'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
       'My employment: My profile, My attendance, My leave, My payslips, Complete my profile',
       'Help and training: Help, Training hub',
     ]);
     expect(menu(lib, { enquiries: 'OFF' }).filter((g) => g.startsWith('Enquiries'))).toEqual([]);
+    expect(menu(lib, { purchasing: 'OFF' }).filter((g) => g.startsWith('Purchasing'))).toEqual([]);
     // Quick find and the Dashboard only offer what can be opened.
     expect(labels(lib, { reservations: 'COMING_SOON' })).not.toContain('Reservations');
     expect(labels(lib, {})).toContain('Reservations');

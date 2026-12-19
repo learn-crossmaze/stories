@@ -50,6 +50,7 @@ Docs:
 - [docs/ENQUIRIES.md](docs/ENQUIRIES.md): enquiries from people who may join, follow-ups, making them members, refer-a-friend and Facebook and Instagram lead ads
 - [docs/CASHBOOK.md](docs/CASHBOOK.md): each branch's cash book — cash payments entered by themselves, petty cash, handovers to the accountant, closing the day, reports
 - [docs/EXPENSES.md](docs/EXPENSES.md): bills and expenses — raised with the bill, approved by amount, paid from petty cash or by bank, bills due, reports
+- [docs/PURCHASING.md](docs/PURCHASING.md): purchasing — vendors, purchase orders approved by amount and sent to the vendor, receiving books against them, vendor bills checked against what came, reports
 - [docs/HELP.md](docs/HELP.md): the Help guides, Help for this page, What's new, and the Training hub (`npm run gen:help` writes the help index)
 - [docs/RBAC_TABLE.md](docs/RBAC_TABLE.md): which role holds which permission (generated)
 - [docs/UI.md](docs/UI.md): the staff console's UI standard

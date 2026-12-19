@@ -154,8 +154,8 @@ export function onCoverProgress(watcher: (progress: CoverProgress) => void): () 
   return () => void coverWatchers.delete(watcher);
 }
 
-/** One title in a delivery: already in the catalogue (`bookId`) or new (`book`), with its copies. */
-export type ReceiveItem = ({ bookId: string } | { book: BulkItem }) & { quantity: number; acquisitionCostMinor: number };
+/** One title in a delivery: already in the catalogue (`bookId`) or new (`book`), with its copies; `poLineId` the purchase order's line it is for. */
+export type ReceiveItem = ({ bookId: string } | { book: BulkItem }) & { quantity: number; acquisitionCostMinor: number; poLineId?: string };
 
 export interface ReceiveResult {
   /** `held`: how many of the copies (the first ones) went to waiting members; sent only by a backend that says so. */
@@ -163,6 +163,8 @@ export interface ReceiveResult {
   newTitles: { isbn: string; bookId: string; code: string }[];
   copies: number;
   allocated: number;
+  /** Received against a purchase order (docs/PURCHASING.md §5): what its lines counted, and its status now. */
+  order?: { orderId: string; number: string; status: string; received: { lineId: string; title: string; quantity: number; excess: number }[] } | null;
 }
 
 /** The server takes 25 titles and 100 copies per call; a bigger delivery goes in several calls. */
@@ -188,7 +190,7 @@ export function receiveChunks(items: Pick<ReceiveItem, 'quantity'>[]): ChunkRang
 
 /** Receives a delivery at a branch (functions/src/inventory/receive.ts): new titles and every copy. */
 export async function receiveStock(
-  target: { orgId: string; branchId: string; locationId: string | null; condition: string },
+  target: { orgId: string; branchId: string; locationId: string | null; condition: string; purchaseOrderId?: string | null; excessReason?: string },
   items: ReceiveItem[],
   options: ChunkOptions<ReceiveResult> = {},
 ): Promise<ReceiveResult> {
@@ -199,6 +201,7 @@ export async function receiveStock(
     out.newTitles.push(...res.newTitles);
     out.copies += res.copies;
     out.allocated += res.allocated;
+    if (res.order) out.order = res.order;
     options.onChunk?.(res, range);
   }
   return out;

@@ -92,6 +92,10 @@ const IDS: Record<string, string> = {
   handoverId: 'hand_1',
   entryId: 'ent_1',
   expenseId: 'exp_1',
+  // 2026-12-19: purchasing (a vendor, a purchase order, a vendor's bill).
+  vendorId: 'ven_1',
+  orderId: 'po_1',
+  billId: 'bill_1',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -111,6 +115,10 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'cash-spendPetty': { noReceiptReason: 'Probe reason' },
   // 2026-12-18: the list of expense categories needs one in use.
   'expenses-saveSettings': { categories: [{ id: null, name: 'Probe category', active: true }] },
+  // 2026-12-19: an order needs a line, and its deliveries and bills name lines of it.
+  'purchasing-save': { lines: [{ kind: 'OTHER', title: 'Probe item', quantity: 1, unitPriceMinor: 100 }] },
+  'purchasing-receiveItems': { lines: [{ lineId: 'L1', quantity: 1 }] },
+  'purchasing-saveBill': { lines: [{ lineId: 'L1', quantity: 1 }] },
   // A week is named by its Monday.
   ...Object.fromEntries(
     ['reviews-get', 'reviews-start', 'reviews-refreshFigures', 'reviews-save', 'reviews-close', 'reviews-reopen', 'reviews-addAction'].map((a) => [a, { week: '2026-11-16' }]),
@@ -174,6 +182,17 @@ async function seed() {
       number: 'EX-PRB-00001', kind: 'EXPENSE', category: { id: 'cat_1', name: 'Stationery' }, vendor: 'Probe vendor', description: 'Probe expense', billDate: '2026-11-20',
       month: '2026-11', amountMinor: 1000, gstMinor: 0, dueOn: null, attachment: null, noBillReason: 'None', status: 'SUBMITTED',
       approval: { level: 'BRANCH', limitMinor: 500000 }, createdBy: { uid: 'someone-else', name: 'Someone' }, paid: null,
+    }),
+    org(`vendors/${IDS.vendorId}`, { name: 'Probe vendor', nameLower: 'probe vendor', phone: '+91 98765 43210', email: '', gstin: null, paymentTermsDays: 30, bank: null }),
+    org(`purchaseOrders/${IDS.orderId}`, {
+      number: 'PO-2026-00001', vendor: { id: IDS.vendorId, name: 'Probe vendor', gstin: null, phone: '', email: 'probe@example.test', address: null, paymentTermsDays: 30 },
+      orderDate: '2026-11-20', expectedOn: null, notes: '', status: 'PENDING', approval: { level: 'BRANCH', selfApproveMinor: 0, branchLimitMinor: 500000 },
+      lines: [{ lineId: 'L1', kind: 'OTHER', bookId: null, isbn: null, title: 'Probe item', author: '', quantity: 2, unitPriceMinor: 100, discountBp: 0, gstBp: 0, grossMinor: 200, discountMinor: 0, taxableMinor: 200, gstMinor: 0, totalMinor: 200, receivedQty: 0, billedQty: 0 }],
+      totals: { grossMinor: 200, discountMinor: 0, taxableMinor: 200, gstMinor: 0, totalMinor: 200 }, createdBy: { uid: 'someone-else', name: 'Someone' }, sent: null, pdf: null, billedMinor: 0,
+    }),
+    org(`vendorBills/${IDS.billId}`, {
+      orderId: IDS.orderId, orderNumber: 'PO-2026-00001', vendor: { id: IDS.vendorId, name: 'Probe vendor' }, billNumber: 'INV-1', billDate: '2026-11-20', month: '2026-11', dueOn: '2026-12-20',
+      lines: [{ lineId: 'L1', title: 'Probe item', quantity: 1, expectedMinor: 100 }], amountMinor: 100, gstMinor: 0, expectedMinor: 100, differenceMinor: 0, flags: [], differenceNote: '', status: 'UNPAID', paid: null,
     }),
   ]);
 }

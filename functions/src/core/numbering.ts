@@ -16,8 +16,11 @@ import { dateKeyIST } from './time.js';
  * Tokens: {SEQ} or {SEQ:n} (running number, zero-padded to n digits; exactly
  * once), {BRANCH} (branch code), {BOOK} (catalogue number, 6 digits),
  * {KIND} (shelf type: SH, DS, DK, BR), {YYYY}, {YY}, {MM} (date in India).
+ *
+ * Purchase orders are numbered per organization with a fixed pattern (`purchaseOrder`, docs/PURCHASING.md): the
+ * counter starts again each year, as the {YYYY} in it says.
  */
-export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee';
+export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee' | 'purchaseOrder';
 export const BRANCH_KINDS = ['copy', 'member', 'location', 'employee'] as const;
 export type BranchKind = (typeof BRANCH_KINDS)[number];
 
@@ -27,6 +30,7 @@ export const DEFAULT_PATTERNS: Record<CodeKind, string> = {
   member: '{BRANCH}-M{SEQ:6}',
   location: '{BRANCH}-{KIND}-{SEQ:3}',
   employee: '{BRANCH}-E{SEQ:4}',
+  purchaseOrder: 'PO-{YYYY}-{SEQ:5}',
 };
 
 /** The defaults before September 2026, still in use where a branch chose them explicitly. */
@@ -42,10 +46,11 @@ export const TOKENS: Record<CodeKind, string[]> = {
   member: ['BRANCH', ...DATE_TOKENS],
   location: ['BRANCH', 'KIND'],
   employee: ['BRANCH', ...DATE_TOKENS],
+  purchaseOrder: [...DATE_TOKENS],
 };
 
 /** Longest code each kind may produce (copy codes double as barcodes). */
-export const MAX_LENGTH: Record<CodeKind, number> = { book: 24, copy: 32, member: 24, location: 16, employee: 24 };
+export const MAX_LENGTH: Record<CodeKind, number> = { book: 24, copy: 32, member: 24, location: 16, employee: 24, purchaseOrder: 24 };
 
 export const LOCATION_KIND_CODES: Record<string, string> = { SHELF: 'SH', DISPLAY: 'DS', DESK: 'DK', BACKROOM: 'BR' };
 

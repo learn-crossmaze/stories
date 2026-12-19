@@ -15,6 +15,7 @@ import { feedbackFormMachine } from './feedback.js';
 import { attendanceMonthMachine, correctionMachine, employeeMachine, hrDocumentMachine, leaveRequestMachine, letterMachine, payrollRunMachine } from './hr.js';
 import { memberMachine } from './members.js';
 import { emailMachine, whatsAppMachine } from './messaging.js';
+import { purchaseOrderMachine, vendorBillMachine, vendorMachine } from './purchasing.js';
 import { reviewActionMachine, reviewMachine } from './reviews.js';
 
 export const ALL_MACHINES = [
@@ -48,6 +49,9 @@ export const ALL_MACHINES = [
   referralRewardMachine,
   cashHandoverMachine,
   expenseMachine,
+  vendorMachine,
+  purchaseOrderMachine,
+  vendorBillMachine,
 ] as const;
 
 /** A status field no machine declares yet: its writes are checked by their commands alone. */

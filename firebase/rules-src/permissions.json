@@ -178,6 +178,15 @@
       }
     },
     {
+      "key": "purchasing",
+      "name": "Purchasing",
+      "permissions": {
+        "purchasing.view": "See vendors (bank accounts masked), the branch's purchase orders, deliveries and vendor bills, and the purchasing reports; receive books against an order",
+        "purchasing.manage": "Raise and send the branch's purchase orders, record deliveries of other items and vendor bills, and mark bills paid; with all branches, add and change vendors",
+        "purchasing.approve": "Approve or send back the branch's purchase orders up to the branch's limit (never your own); with all branches, any amount"
+      }
+    },
+    {
       "key": "delivery",
       "name": "Delivery",
       "permissions": {
@@ -417,6 +426,21 @@
     "expenses.pay": [
       "OWN",
       "SLIB",
+      "FIN"
+    ],
+    "purchasing.view": [
+      "OWN",
+      "SLIB",
+      "LIB",
+      "FIN"
+    ],
+    "purchasing.manage": [
+      "OWN",
+      "SLIB",
+      "FIN"
+    ],
+    "purchasing.approve": [
+      "OWN",
       "FIN"
     ],
     "delivery.manage": [

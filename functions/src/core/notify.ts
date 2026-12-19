@@ -207,4 +207,6 @@ export const LINKS = {
   /** An expense's page is this, then `/` and its id. */
   expenses: '/ops/expenses',
   billsDue: '/ops/bills-due',
+  /** A purchase order's page is this, then `/` and its id. */
+  purchaseOrders: '/ops/purchase-orders',
 };

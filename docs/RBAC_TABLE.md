@@ -79,6 +79,14 @@ Stories answers them ([RBAC.md](RBAC.md) §4.2).
 | `expenses.approve` | Approve or reject the branch's expenses and bills up to the branch's limit (never your own); with all branches, any amount | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
 | `expenses.pay` | Pay approved expenses and bills, from petty cash or by bank, and see the bills due | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
 
+### Purchasing
+
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `purchasing.view` | See vendors (bank accounts masked), the branch's purchase orders, deliveries and vendor bills, and the purchasing reports; receive books against an order | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
+| `purchasing.manage` | Raise and send the branch's purchase orders, record deliveries of other items and vendor bills, and mark bills paid; with all branches, add and change vendors | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
+| `purchasing.approve` | Approve or send back the branch's purchase orders up to the branch's limit (never your own); with all branches, any amount | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+
 ### Delivery
 
 | Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |

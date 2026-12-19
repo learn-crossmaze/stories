@@ -59,6 +59,12 @@ export const paths = {
   adminExpense: (id: string) => `/ops/expenses/${id}`,
   adminBillsDue: '/ops/bills-due',
   adminExpenseReports: '/ops/expense-reports',
+  // Purchasing (docs/PURCHASING.md); notices link to an order (functions/src/core/notify.ts LINKS.purchaseOrders).
+  adminPurchaseOrders: '/ops/purchase-orders',
+  adminPurchaseOrder: (id: string) => `/ops/purchase-orders/${id}`,
+  adminVendors: '/ops/vendors',
+  adminVendorBills: '/ops/vendor-bills',
+  adminPurchasingReports: '/ops/purchasing-reports',
   // Weekly branch reviews (docs/REVIEWS.md); functions/src/reviews/model.ts links notices here.
   adminReviews: '/admin/reviews',
   adminAppearance: '/me/appearance',
@@ -77,6 +83,7 @@ export const paths = {
   adminSettingsDelivery: '/admin/settings/delivery',
   adminSettingsEnquiries: '/admin/settings/enquiries',
   adminSettingsExpenses: '/admin/settings/expenses',
+  adminSettingsPurchasing: '/admin/settings/purchasing',
   adminFacebookLeads: '/admin/settings/facebook-leads',
   adminSettings: '/admin/settings',
   adminBranding: '/admin/settings/branding',

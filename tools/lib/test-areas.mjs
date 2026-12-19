@@ -43,6 +43,9 @@ export const AREAS = {
   cashbook: ['cashbook', 'payment', 'deliver'],
   // Expenses and vendor bills, approval by amount, paying them and the bills due (docs/EXPENSES.md).
   expenses: ['expenses'],
+  // Vendors, purchase orders, receiving books against them and vendor bills (docs/PURCHASING.md); Receive books takes
+  // the order's lines, so its tests come too.
+  purchasing: ['purchasing', 'receive'],
   site: { match: ['site', 'website', 'blog'], site: true },
   console: [
     'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',

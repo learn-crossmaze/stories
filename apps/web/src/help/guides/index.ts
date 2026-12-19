@@ -24,6 +24,7 @@ import { guide as members } from './members';
 import { guide as myEmployment } from './my-employment';
 import { guide as payroll } from './payroll';
 import { guide as plansPayments } from './plans-payments';
+import { guide as purchasing } from './purchasing';
 import { guide as reports } from './reports';
 import { guide as reservations } from './reservations';
 import { guide as reviews } from './reviews';
@@ -52,6 +53,7 @@ export const GUIDES: readonly Guide[] = [
   whatsapp,
   cashBook,
   expenses,
+  purchasing,
   employees,
   attendance,
   leave,

@@ -46,14 +46,14 @@ export interface EmailChannel extends ChannelDef {
  */
 export type Recipients = { kind: 'member' } | { kind: 'person' } | { kind: 'holders'; permission: Permission; who: string } | { kind: 'chosen'; who: string };
 
-export type EventGroup = 'MEMBERSHIP' | 'PAYMENTS' | 'BORROWING' | 'RESERVATIONS' | 'DELIVERY' | 'STAFF' | 'ALERTS';
+export type EventGroup = 'MEMBERSHIP' | 'PAYMENTS' | 'BORROWING' | 'RESERVATIONS' | 'DELIVERY' | 'STAFF' | 'VENDORS' | 'ALERTS';
 
 export interface NotifyEvent {
   key: string;
   label: string;
   group: EventGroup;
-  /** Members (WhatsApp, email) or staff (in the app, WhatsApp, email). */
-  audience: 'MEMBER' | 'STAFF';
+  /** Members (WhatsApp, email), staff (in the app, WhatsApp, email) or a vendor (email, to the address on the vendor). */
+  audience: 'MEMBER' | 'STAFF' | 'VENDOR';
   /** When it is sent, in plain words. */
   when: string;
   to: Recipients;
@@ -586,6 +586,26 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     channels: staffNotice,
   },
   {
+    key: 'purchase_order_to_approve',
+    group: 'STAFF',
+    label: 'Purchase order to approve',
+    audience: 'STAFF',
+    when: 'Someone sends a purchase order for approval (above the amount that is approved as it is sent).',
+    to: { kind: 'chosen', who: "Those who may approve it: the branch's approvers up to its limit, those for all branches above it (never the person who raised it)" },
+    variables: STAFF,
+    channels: staffNotice,
+  },
+  {
+    key: 'purchase_order_decided',
+    group: 'STAFF',
+    label: 'Purchase order approved or sent back',
+    audience: 'STAFF',
+    when: 'A purchase order someone raised is approved or sent back.',
+    to: { kind: 'chosen', who: 'The person who raised it' },
+    variables: STAFF,
+    channels: staffNotice,
+  },
+  {
     key: 'staff_invite',
     group: 'STAFF',
     label: 'Invitation to Stories',
@@ -614,6 +634,31 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     planned: true,
     channels: {
       email: { on: false, subject: '{{branch_name}}: summary for {{date}}', body: 'Hello {{employee_name}},\n\nHere is the summary for {{date}}:\n\n{{summary}}\n\nOpen Stories for the details.' },
+    },
+  },
+
+  // ---------------------------------------------------------------- vendors
+  {
+    key: 'purchase_order_vendor',
+    group: 'VENDORS',
+    label: 'Purchase order to the vendor',
+    audience: 'VENDOR',
+    when: 'Staff send an approved purchase order to its vendor by email (the order goes with it as a PDF).',
+    to: { kind: 'chosen', who: "The vendor (the email address on the vendor, or one typed when sending)" },
+    variables: [
+      v('vendor_name', 'Vendor name', 'Lotus Book Distributors'),
+      v('order_number', 'Order number', 'PO-2026-00012'),
+      v('order_total', 'Order total', '₹18,450'),
+      v('expected_on', 'Wanted by', '24 Dec 2026'),
+      v('delivery_address', 'Deliver to', 'Stories Central, 12 MG Road, Bengaluru 560001'),
+    ],
+    channels: {
+      email: {
+        on: false,
+        subject: 'Purchase order {{order_number}} from {{organization_name}}',
+        body:
+          'Dear {{vendor_name}},\n\nPlease find attached our purchase order {{order_number}} for {{order_total}}. We would like it delivered by {{expected_on}} to:\n{{delivery_address}}\n\nPlease quote the order number on your delivery note and your bill.\n\nThank you,\n{{organization_name}}',
+      },
     },
   },
 
@@ -686,6 +731,9 @@ export const NOTICE_KINDS = {
   'expense.rejected': 'expense_decided',
   'expense.paid': 'expense_decided',
   'expense.billsDue': 'bills_due',
+  'purchase.submitted': 'purchase_order_to_approve',
+  'purchase.approved': 'purchase_order_decided',
+  'purchase.sentBack': 'purchase_order_decided',
   'payments.stuck': 'payments_stuck',
   'whatsapp.failing': 'whatsapp_failing',
   'email.failing': 'email_failing',

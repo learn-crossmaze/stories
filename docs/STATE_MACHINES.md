@@ -49,6 +49,9 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Referral reward (`referralReward`) | `orgs/{orgId}/referralRewards` | 2 | 1 |
 | Cash handover (`cashHandover`) | `orgs/{orgId}/cashHandovers` | 4 | 3 |
 | Expense (`expense`) | `orgs/{orgId}/expenses` | 5 | 6 |
+| Vendor (`vendor`) | `orgs/{orgId}/vendors` | 2 | 2 |
+| Purchase order (`purchaseOrder`) | `orgs/{orgId}/purchaseOrders` | 8 | 16 |
+| Vendor bill (`vendorBill`) | `orgs/{orgId}/vendorBills` | 3 | 2 |
 
 ## Copy (`copy`)
 
@@ -1126,6 +1129,122 @@ stateDiagram-v2
 | `SUBMITTED` | `APPROVED` | `expenses.approve` | `expense.approve` | Approved: at the branch up to its limit, for all branches above it; never by the person who raised it. |
 | `SUBMITTED` | `REJECTED` | `expenses.approve` | `expense.reject` | Rejected with a reason, by someone who could approve it. |
 | `APPROVED` | `PAID` | `expenses.pay` | `expense.pay` | Paid from the petty cash (an entry in the cash book) or by bank, with the date and reference. |
+
+## Vendor (`vendor`)
+
+A vendor the organization buys from, for every branch. One no longer used is made inactive: new purchase orders can’t name it, and the orders, deliveries and bills it has keep it. It can be made active again.
+
+- Kept in: `orgs/{orgId}/vendors`, field `status`
+- A new vendor starts as: `ACTIVE`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> INACTIVE: vendor.deactivate
+  INACTIVE --> ACTIVE: vendor.activate
+```
+
+| Status | Means the vendor is |
+|---|---|
+| `ACTIVE` | in use |
+| `INACTIVE` | no longer used for new orders |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `INACTIVE` | `purchasing.manage` | `vendor.deactivate` | No longer used: new purchase orders can’t name it. |
+| `INACTIVE` | `ACTIVE` | `purchasing.manage` | `vendor.activate` | In use again. |
+
+## Purchase order (`purchaseOrder`)
+
+A branch’s order to a vendor for books and other items, numbered for the organization. Sent for approval, it is decided by its total: up to the self-approval amount it is approved as it is sent, up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. Approved, it is sent to the vendor (by email with the order as a PDF where email is on, or by hand), and its deliveries are received against its lines: books through Receive books, which adds the copies, other items on the order’s page. It is partly received until everything ordered has come, and closed when nothing more will come (what was short is listed). Before anything comes it can be cancelled instead.
+
+- Kept in: `orgs/{orgId}/purchaseOrders`, field `status`
+- A new purchase order starts as: `DRAFT` or `PENDING` or `APPROVED`
+- Final (nothing leaves it): `CLOSED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> DRAFT
+  [*] --> PENDING
+  [*] --> APPROVED
+  DRAFT --> PENDING: purchase.submit
+  DRAFT --> APPROVED: purchase.submit
+  PENDING --> APPROVED: purchase.approve
+  PENDING --> DRAFT
+  APPROVED --> SENT: purchase.send
+  APPROVED --> PARTLY_RECEIVED
+  APPROVED --> RECEIVED
+  SENT --> PARTLY_RECEIVED
+  SENT --> RECEIVED
+  PARTLY_RECEIVED --> RECEIVED
+  PARTLY_RECEIVED --> CLOSED: purchase.close
+  RECEIVED --> CLOSED: purchase.close
+  DRAFT --> CANCELLED: purchase.cancel
+  PENDING --> CANCELLED: purchase.cancel
+  APPROVED --> CANCELLED: purchase.cancel
+  SENT --> CANCELLED: purchase.cancel
+  CLOSED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the purchase order is |
+|---|---|
+| `DRAFT` | being written, not sent for approval yet |
+| `PENDING` | waiting for approval |
+| `APPROVED` | approved, not sent to the vendor yet |
+| `SENT` | sent to the vendor, waiting for the delivery |
+| `PARTLY_RECEIVED` | partly received |
+| `RECEIVED` | received in full |
+| `CLOSED` | closed: nothing more will come |
+| `CANCELLED` | cancelled before anything came |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `DRAFT` | `PENDING` | `purchasing.manage` | `purchase.submit` | Sent for approval (its total above the self-approval amount). |
+| `DRAFT` | `APPROVED` | `purchasing.manage` | `purchase.submit` | Sent for approval with a total within the self-approval amount: approved as it is sent. |
+| `PENDING` | `APPROVED` | `purchasing.approve` | `purchase.approve` | Approved: at the branch up to its limit, for all branches above it; never by the person who raised it. |
+| `PENDING` | `DRAFT` | `purchasing.approve`, `purchasing.manage` | `purchase.sendBack`, `purchase.withdraw` | Sent back with a reason by someone who could approve it, or taken back by the person who raised it. |
+| `APPROVED` | `SENT` | `purchasing.manage` | `purchase.send` | Sent to the vendor: emailed with the order as a PDF, or marked as sent by hand. |
+| `APPROVED` | `PARTLY_RECEIVED` | `copies.manage`, `purchasing.manage` | `copies.receive`, `purchase.receive` | Part of it received before it was marked as sent. |
+| `APPROVED` | `RECEIVED` | `copies.manage`, `purchasing.manage` | `copies.receive`, `purchase.receive` | All of it received before it was marked as sent. |
+| `SENT` | `PARTLY_RECEIVED` | `copies.manage`, `purchasing.manage` | `copies.receive`, `purchase.receive` | Part of it received: books through Receive books, other items on the order’s page. |
+| `SENT` | `RECEIVED` | `copies.manage`, `purchasing.manage` | `copies.receive`, `purchase.receive` | All of it received. |
+| `PARTLY_RECEIVED` | `RECEIVED` | `copies.manage`, `purchasing.manage` | `copies.receive`, `purchase.receive` | The rest received. |
+| `PARTLY_RECEIVED` | `CLOSED` | `purchasing.manage` | `purchase.close` | Closed with a reason: the rest will not come (what was short is listed). |
+| `RECEIVED` | `CLOSED` | `purchasing.manage` | `purchase.close` | Closed once everything came. |
+| `DRAFT` | `CANCELLED` | `purchasing.manage` | `purchase.cancel` | Cancelled with a reason. |
+| `PENDING` | `CANCELLED` | `purchasing.manage` | `purchase.cancel` | Cancelled with a reason. |
+| `APPROVED` | `CANCELLED` | `purchasing.manage` | `purchase.cancel` | Cancelled with a reason, before anything came. |
+| `SENT` | `CANCELLED` | `purchasing.manage` | `purchase.cancel` | Cancelled with a reason, before anything came or was billed. |
+
+## Vendor bill (`vendorBill`)
+
+A vendor’s bill for what came against a purchase order, checked against what was received at the order’s prices: a difference is flagged and needs a reason. It is to be paid by its due date (the vendor’s payment terms), then marked paid with the date and the bank’s reference. One recorded by mistake is cancelled with a reason.
+
+- Kept in: `orgs/{orgId}/vendorBills`, field `status`
+- A new vendor bill starts as: `UNPAID`
+- Final (nothing leaves it): `PAID`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> UNPAID
+  UNPAID --> PAID: purchase.billPaid
+  UNPAID --> CANCELLED: purchase.billCancel
+  PAID --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the vendor bill is |
+|---|---|
+| `UNPAID` | recorded, to be paid by its due date |
+| `PAID` | paid |
+| `CANCELLED` | cancelled (recorded by mistake) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `UNPAID` | `PAID` | `purchasing.manage` | `purchase.billPaid` | Marked paid, with the date and the bank’s reference. |
+| `UNPAID` | `CANCELLED` | `purchasing.manage` | `purchase.billCancel` | Cancelled with a reason: what it billed can be billed again. |
 
 ## Statuses without a machine
 

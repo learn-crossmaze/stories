@@ -9,7 +9,7 @@ import { db } from '../core/firebase.js';
 import { id, name, reason } from '../core/schemas.js';
 import { dateKeyIST } from '../core/time.js';
 import { auditCtx } from './common.js';
-import { letterheadBrand } from './letterhead.js';
+import { letterheadBrand } from '../core/letterhead.js';
 import { letterPdf, longDate } from './letterPdf.js';
 import { inWords, rupees } from './payrollRules.js';
 

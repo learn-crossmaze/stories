@@ -30,6 +30,7 @@ record the decision in [DECISIONS.md](DECISIONS.md).
 | Who hears about website enquiries | a list of people, and the branch's managers or not | Master control → Connections |
 | Roles beyond the ready-made ones | an organization's own roles, permission by permission | Master control → Roles |
 | Expense categories and who approves which amount | categories of the organization's own; the approval limit, and a branch's own (D31, D51); how many days ahead a bill counts as due | Master control → Expense settings |
+| Who approves which purchase order, and how far a vendor's bill may differ | the amount approved as it is sent, the branch's approval limit, the bill tolerance, the GSTIN and terms printed on orders (D52) | Master control → Purchasing settings |
 
 ## Fixed on purpose
 

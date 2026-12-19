@@ -17,6 +17,7 @@ import { rv } from '../strings/reviews';
 import { eq } from '../strings/enquiries';
 import { cb } from '../strings/cash';
 import { ex } from '../strings/expenses';
+import { pu } from '../strings/purchasing';
 import type { IconName } from '../shared/ui';
 import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
 
@@ -147,6 +148,19 @@ export const MENU: NavEntry[] = [
       { to: paths.adminExpenseReports, label: ex.navReports, icon: 'sheet', requires: ['expenses.approve', 'expenses.pay'], module: 'expenses' },
     ],
   },
+  // Buying for the branches: vendors, purchase orders, their deliveries and bills (docs/PURCHASING.md).
+  {
+    id: 'purchasing',
+    label: pu.group,
+    icon: 'parcel',
+    module: 'purchasing',
+    items: [
+      { to: paths.adminPurchaseOrders, label: pu.navOrders, icon: 'parcel', requires: 'purchasing.view' },
+      { to: paths.adminVendors, label: pu.navVendors, icon: 'store', requires: 'purchasing.view' },
+      { to: paths.adminVendorBills, label: pu.navBills, icon: 'payments', requires: 'purchasing.view' },
+      { to: paths.adminPurchasingReports, label: pu.navReports, icon: 'sheet', requires: 'purchasing.view' },
+    ],
+  },
   {
     id: 'staff',
     label: t.groupStaff,
@@ -215,6 +229,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminSettingsDelivery, label: dt.navSettings, icon: 'parcel', requires: 'delivery.configure', module: 'deliveries' },
       { to: paths.adminSettingsEnquiries, label: eq.navSettings, icon: 'chat', requires: 'config.manage', module: 'enquiries' },
       { to: paths.adminSettingsExpenses, label: ex.navSettings, icon: 'payments', requires: 'config.manage', module: 'expenses' },
+      { to: paths.adminSettingsPurchasing, label: pu.navSettings, icon: 'parcel', requires: 'config.manage', module: 'purchasing' },
       { to: paths.adminWebsiteConnections, label: st.navConnections, icon: 'tune', requires: 'website.manage', module: 'website' },
       // Which build runs here and what changed in each release (admin/changelog.ts).
       // The one sender of every organization's email and its ZeptoMail key (docs/EMAIL.md).

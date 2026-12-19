@@ -774,4 +774,24 @@ describe('default deny', () => {
     await assertFails(setDoc(doc(owner, `orgs/${CORP}/config/expenses`), { limitMinor: 1 }));
     await assertFails(setDoc(doc(root, `orgs/${CORP}/config/expenses`), { limitMinor: 1 }));
   });
+
+  it('purchasing is read and written only through its actions', async () => {
+    // docs/PURCHASING.md: vendors (their bank account sealed), purchase orders and their deliveries, vendor bills and the
+    // month's spend reach a browser only through actions that check the branch; nothing is written from a browser.
+    const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    const senior = as('senior', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
+    const root = as('root', claims({}, true));
+    for (const path of ['vendors', 'vendorKeys', 'purchaseOrders', 'vendorBills', 'purchaseStats']) {
+      for (const who of [owner, senior, root]) {
+        await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
+        await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
+      }
+      await assertFails(setDoc(doc(owner, `orgs/${CORP}/${path}/x`), { orgId: CORP, branchId: 'cen', amountMinor: 100 }));
+    }
+    for (const who of [owner, senior, root]) await assertFails(getDocs(collection(who, `orgs/${CORP}/purchaseOrders/x/receipts`)));
+    await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/purchaseOrders`), where('branchId', '==', 'cen'))));
+    // The approval amounts are read like other settings, and written only by purchasing-saveSettings.
+    await assertFails(setDoc(doc(owner, `orgs/${CORP}/config/purchasing`), { selfApproveMinor: 1 }));
+    await assertFails(setDoc(doc(root, `orgs/${CORP}/config/purchasing`), { selfApproveMinor: 1 }));
+  });
 });

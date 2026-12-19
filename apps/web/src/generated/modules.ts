@@ -35,6 +35,7 @@ export const MODULES = {
   reviews: { label: "Weekly branch reviews", about: "One review per branch per week: an agenda filled from the week's figures, the minutes, and action points carried over until they are done.", isNew: true },
   cashbook: { label: "Cash book", about: "Each branch's cash: cash payments taken at the counter flow in by themselves, other cash in and out with a reason, petty cash with receipts, handovers to the accountant, closing the day with the count, and the cash reports. While it is off, cash payments are still taken but not entered in the book.", isNew: true },
   expenses: { label: "Bills and expenses", about: "Expenses and vendor bills raised at each branch with the bill attached, their approval by amount, paying them from petty cash or by bank, the bills due and the monthly expense reports.", isNew: true },
+  purchasing: { label: "Purchasing", about: "Vendors, purchase orders for books and other items approved by amount and sent to the vendor, receiving books against an order (Receive books picks its lines), the vendor's bills checked against what came, and the open orders, pending deliveries and spend per vendor.", isNew: true },
   training: { label: "Training hub", about: "Slide decks built from the Help guides, each person's progress through them, and their branch's progress for managers." },
 } as const satisfies Record<string, ModuleDef>;
 

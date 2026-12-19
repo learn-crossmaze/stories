@@ -76,5 +76,8 @@
   "cash.manage": "1c",
   "expenses.submit": "1d",
   "expenses.approve": "1e",
-  "expenses.pay": "1f"
+  "expenses.pay": "1f",
+  "purchasing.view": "1g",
+  "purchasing.manage": "1h",
+  "purchasing.approve": "1i"
 }

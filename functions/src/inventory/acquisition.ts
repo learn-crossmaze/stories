@@ -18,6 +18,8 @@ export interface AcquisitionLine {
   /** Pre-printed barcodes, one per copy; empty = the copy code is the barcode. */
   barcodes?: string[];
   isNew?: boolean;
+  /** The purchase order the copies were received against (Receive books with an order picked; docs/PURCHASING.md §5). */
+  purchaseOrder?: { orderId: string; number: string };
 }
 
 /**
@@ -76,6 +78,7 @@ export async function planAcquisition(
           status,
           condition: opts.condition,
           acquisitionCostMinor: l.acquisitionCostMinor,
+          purchaseOrder: l.purchaseOrder ?? null,
           acquiredAt: FieldValue.serverTimestamp(),
           activeLoanId: null,
           activeReservationId: null,

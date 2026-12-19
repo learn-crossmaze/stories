@@ -39,7 +39,7 @@ export const sendTestEmail = (to: string | null) => call<{ sentTo: string; messa
 export type ChannelKey = 'inApp' | 'whatsapp' | 'email';
 export const CHANNELS: ChannelKey[] = ['inApp', 'whatsapp', 'email'];
 
-export type EventGroup = 'MEMBERSHIP' | 'PAYMENTS' | 'BORROWING' | 'RESERVATIONS' | 'DELIVERY' | 'STAFF' | 'ALERTS';
+export type EventGroup = 'MEMBERSHIP' | 'PAYMENTS' | 'BORROWING' | 'RESERVATIONS' | 'DELIVERY' | 'STAFF' | 'VENDORS' | 'ALERTS';
 
 export interface EventVariable {
   key: string;
@@ -60,7 +60,7 @@ export interface NotifyEvent {
   key: string;
   label: string;
   group: EventGroup;
-  audience: 'MEMBER' | 'STAFF';
+  audience: 'MEMBER' | 'STAFF' | 'VENDOR';
   when: string;
   /** Who gets it, in words. */
   who: string;

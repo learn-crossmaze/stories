@@ -1,7 +1,7 @@
 import { PDFDocument, type PDFFont, rgb, StandardFonts } from 'pdf-lib';
 
 import { pdfText } from '../core/pdfText.js';
-import { brandRgb, embedLogo, type LetterheadBrand, NO_LETTERHEAD_BRAND } from './letterhead.js';
+import { brandRgb, embedLogo, type LetterheadBrand, NO_LETTERHEAD_BRAND } from '../core/letterhead.js';
 
 /** A letter ready to print: the template already filled in (docs/HRMS.md §13). */
 export interface RenderedLetter {

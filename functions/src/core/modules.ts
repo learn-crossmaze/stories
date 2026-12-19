@@ -42,7 +42,7 @@ export interface ModuleDef {
  * Every module, in the staff menu's order. The web app gets a copy (apps/web/src/generated/modules.ts, written by
  * `npm run gen:switches`; a unit test fails when it is out of date).
  *
- * To add one (purchasing, assets and tasks are to come): list
+ * To add one (assets and tasks are to come): list
  * it here with `isNew: true`, run `npm run gen:switches`, declare its actions with `inModule` in its
  * domain's index.ts, give its menu items `module` (apps/web/src/admin/nav.ts), and gate its scheduled jobs with
  * `jobGate`. It stays Off in production until a Super Admin switches it on, for one branch to try or for everyone.
@@ -103,6 +103,12 @@ export const MODULES = {
   expenses: {
     label: 'Bills and expenses',
     about: 'Expenses and vendor bills raised at each branch with the bill attached, their approval by amount, paying them from petty cash or by bank, the bills due and the monthly expense reports.',
+    isNew: true,
+  },
+  purchasing: {
+    label: 'Purchasing',
+    about:
+      "Vendors, purchase orders for books and other items approved by amount and sent to the vendor, receiving books against an order (Receive books picks its lines), the vendor's bills checked against what came, and the open orders, pending deliveries and spend per vendor.",
     isNew: true,
   },
   // Came after the switches but On from the start (docs/DECISIONS.md D38): it shows each person only the slide decks
@@ -296,6 +302,8 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['handoverId', 'cashHandovers', ['branchId']],
   ['entryId', 'cashEntries', ['branchId']],
   ['expenseId', 'expenses', ['branchId']],
+  ['orderId', 'purchaseOrders', ['branchId']],
+  ['billId', 'vendorBills', ['branchId']],
 ];
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);

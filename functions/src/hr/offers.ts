@@ -16,7 +16,7 @@ import { dateKeyIST } from '../core/time.js';
 import { hrDocumentMachine, letterMachine } from '../machines/hr.js';
 import { auditCtx, date } from './common.js';
 import { ROLES, type Permission, type Role } from '../generated/rbac.js';
-import { letterheadBrand } from './letterhead.js';
+import { letterheadBrand } from '../core/letterhead.js';
 import { letterPdf } from './letterPdf.js';
 import { fill, fillBody, type LetterInputs, type LetterKind, type LetterTemplate, placeholderValues, requireValues, resolveTemplate } from './letterTemplates.js';
 import { EMPLOYMENT_TYPES, canFor, employeesCol, loadEmployee } from './model.js';
