@@ -79,6 +79,8 @@ export interface TaxDocument {
   memberCode: string;
   memberName: string;
   place: StateCode;
+  /** Where the place came from: the member's address, or (it names no state recognised) the branch's or the GSTIN's. */
+  placeFrom: 'member' | 'branch' | 'registration' | null;
   interState: boolean;
   totals: Totals;
   paymentId: string;

@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Payment } from '../data/billing';
-import type { InvoiceSettings, WaitingDiscount } from '../data/invoices';
+import type { InvoiceSettings, TaxDocument, WaitingDiscount } from '../data/invoices';
 import { money } from '../shared/format';
 import { iv } from '../strings/invoices';
 
@@ -50,6 +50,7 @@ vi.mock('../data/files', async (importOriginal) => ({
 const { PaymentPapers } = await import('../admin/members/papers');
 const { DiscountApprovalsPage } = await import('../admin/invoices/DiscountApprovals');
 const { GstSettingsPage } = await import('../admin/invoices/GstSettings');
+const { documentsSheet } = await import('../admin/invoices/InvoicesPage');
 
 const payment = (over: Partial<Payment> = {}) =>
   ({
@@ -91,6 +92,29 @@ describe("a payment's papers", () => {
     unmount();
     const { container } = render(<PaymentPapers orgId="o1" payment={payment({ status: 'PENDING', receipt: undefined } as Partial<Payment>)} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('offers the receipt of money held for finance where it was numbered, not of older ones', () => {
+    const { unmount } = render(<PaymentPapers orgId="o1" payment={payment({ status: 'NEEDS_ATTENTION' } as Partial<Payment>)} />);
+    expect(screen.getByRole('button', { name: iv.receiptOf('CEN-R2627-00001') })).toBeInTheDocument();
+    unmount();
+    const { container } = render(<PaymentPapers orgId="o1" payment={payment({ status: 'NEEDS_ATTENTION', receipt: undefined } as Partial<Payment>)} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('the month’s documents as a sheet', () => {
+  it('says where each place of supply came from', () => {
+    const doc = (placeFrom: TaxDocument['placeFrom']): TaxDocument => ({
+      id: 'inv_p1', type: 'INVOICE', number: 'INV/2627/00001', issuedOn: '2026-12-19', branchId: 'b1', gstin: '29ABCDE1234F1ZW', memberId: 'm1', memberCode: 'CEN-M0001',
+      memberName: 'Asha Rao', place: 'KA', placeFrom, interState: false,
+      totals: { taxableMinor: 25424, cgstMinor: 2288, sgstMinor: 2288, igstMinor: 0, taxMinor: 4576, totalMinor: 30000 },
+      paymentId: 'p1', receiptNo: 'CEN-R2627-00001', of: null, refundId: null,
+    });
+    const sheet = documentsSheet([doc('member'), doc('branch'), doc(null)], () => 'Central');
+    const column = sheet.rows[0].indexOf(iv.colPlaceFrom);
+    expect(column).toBeGreaterThan(0);
+    expect(sheet.rows.slice(1).map((r) => r[column])).toEqual([iv.placeFrom.member, iv.placeFrom.branch, '']);
   });
 });
 

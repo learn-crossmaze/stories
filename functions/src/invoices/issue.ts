@@ -14,12 +14,14 @@ import { dateKeyIST } from '../core/time.js';
 import {
   type ChargeKind,
   creditNoteIdOf,
+  type Deduction,
   type Invoice,
   invoiceIdOf,
   type InvoiceLine,
   type InvoiceRef,
   invoicesCol,
   monthOf,
+  type PlaceSource,
   readTaxTerms,
   type Registration,
   registrationAt,
@@ -38,8 +40,8 @@ export interface ChargeLine {
   amountMinor: number;
   /** The tax added on top when its price was fixed (prices leave tax out): that tax, at that rate. */
   taxOnTop?: { rateBps: number; taxMinor: number } | null;
-  /** Discounts taken off it (shown on the invoice; the amount is after them). */
-  discountMinor?: number;
+  /** What came off it before it was paid, each by name (shown on the invoice; the amount is after them). */
+  deductions?: Deduction[];
 }
 
 export interface PaymentForInvoice {
@@ -90,15 +92,23 @@ function addToStats(tx: Transaction, orgId: string, doc: Pick<Invoice, 'type' | 
 export function lineFigures(terms: Pick<TaxTerms, 'charges'>, l: ChargeLine, interState: boolean): InvoiceLine {
   const rateBps = l.taxOnTop ? l.taxOnTop.rateBps : terms.charges[l.kind].rateBps;
   const { taxableMinor, taxMinor } = l.taxOnTop ? { taxableMinor: l.amountMinor - l.taxOnTop.taxMinor, taxMinor: l.taxOnTop.taxMinor } : taxIncluded(l.amountMinor, rateBps);
+  const deductions = (l.deductions ?? []).filter((d) => d.amountMinor > 0);
   return {
-    kind: l.kind, description: l.description, sac: terms.charges[l.kind].sac, rateBps, discountMinor: l.discountMinor ?? 0,
+    kind: l.kind, description: l.description, sac: terms.charges[l.kind].sac, rateBps,
+    discountMinor: deductions.filter((d) => d.kind === 'DISCOUNT').reduce((n, d) => n + d.amountMinor, 0), deductions,
+    // Whether the tax was added on top is the line's own (a delivery fee is charged with GST inside it whatever the
+    // organization's setting), so the invoice says it per line.
+    taxAdded: !!l.taxOnTop,
     taxableMinor, ...splitTax(taxMinor, interState), totalMinor: l.amountMinor,
   };
 }
 
-/** Where a member's supply is: their state, else the branch's, else where the registration is. */
-export const placeOf = (memberState: StateCode | null, branchState: StateCode | null, registration: Registration): StateCode =>
-  memberState ?? branchState ?? registration.stateCode;
+/** Where a member's supply is, and where that came from: their state, else the branch's, else where the registration is. */
+export function placeOf(memberState: StateCode | null, branchState: StateCode | null, registration: Registration): { place: StateCode; from: PlaceSource } {
+  if (memberState) return { place: memberState, from: 'member' };
+  if (branchState) return { place: branchState, from: 'branch' };
+  return { place: registration.stateCode, from: 'registration' };
+}
 
 /**
  * Reads what issuing a payment's invoice at a branch needs (call before the transaction's first write): the tax terms
@@ -114,7 +124,7 @@ export async function invoiceCapture(tx: Transaction, orgId: string, branchId: s
     terms,
     issue(p) {
       if (issued) throw new Error('invoiceCapture: one invoice per capture.');
-      const place = placeOf(p.member.stateCode, p.branchState, reg);
+      const { place, from } = placeOf(p.member.stateCode, p.branchState, reg);
       const interState = place !== reg.stateCode;
       const lines = p.lines.filter((l) => l.amountMinor > 0).map((l) => lineFigures(terms, l, interState));
       if (!lines.length) return null;
@@ -125,7 +135,7 @@ export async function invoiceCapture(tx: Transaction, orgId: string, branchId: s
         type: 'INVOICE', number: next.number, series: reg.invoiceSeries, fy: next.fy, seq: next.seq, issuedOn, month: monthOf(issuedOn),
         issuedAt: Timestamp.fromDate(at), branchId, supplier: reg,
         recipient: { memberId: p.member.id, memberCode: p.member.code, name: p.member.name, address: p.member.address },
-        place, interState, lines, totals: sumTotals(lines), pricesIncludeTax: terms.pricesIncludeTax, paymentId: p.paymentId, receiptNo: p.receiptNo,
+        place, placeFrom: from, interState, lines, totals: sumTotals(lines), pricesIncludeTax: terms.pricesIncludeTax, paymentId: p.paymentId, receiptNo: p.receiptNo,
       };
       const id = invoiceIdOf(p.paymentId);
       tx.create(invoicesCol(orgId).doc(id), doc);
@@ -184,7 +194,7 @@ export async function creditNoteCapture(tx: Transaction, orgId: string, ref: Inv
           const [before, after] = [splitTax(taxBefore[i], inv.interState), splitTax(taxAfter[i], inv.interState)];
           const taxable = taxableAfter[i] - taxableBefore[i];
           return {
-            ...l, discountMinor: 0, taxableMinor: taxable,
+            ...l, discountMinor: 0, deductions: [], taxableMinor: taxable,
             cgstMinor: after.cgstMinor - before.cgstMinor, sgstMinor: after.sgstMinor - before.sgstMinor, igstMinor: after.igstMinor - before.igstMinor,
             totalMinor: taxable + taxAfter[i] - taxBefore[i],
           };
@@ -194,7 +204,8 @@ export async function creditNoteCapture(tx: Transaction, orgId: string, ref: Inv
       const issuedOn = dateKeyIST(at);
       const doc: Invoice = {
         type: 'CREDIT_NOTE', number: next.number, series: reg.creditNoteSeries, fy: next.fy, seq: next.seq, issuedOn, month: monthOf(issuedOn),
-        issuedAt: Timestamp.fromDate(at), branchId: inv.branchId, supplier: inv.supplier, recipient: inv.recipient, place: inv.place, interState: inv.interState,
+        issuedAt: Timestamp.fromDate(at), branchId: inv.branchId, supplier: inv.supplier, recipient: inv.recipient, place: inv.place,
+        ...(inv.placeFrom ? { placeFrom: inv.placeFrom } : {}), interState: inv.interState,
         lines, totals: sumTotals(lines), pricesIncludeTax: inv.pricesIncludeTax, paymentId: inv.paymentId, receiptNo: inv.receiptNo,
         refundId: id, of: { invoiceId: invoice.id, number: inv.number, issuedOn: inv.issuedOn }, reason,
       };

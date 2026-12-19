@@ -35,6 +35,13 @@ Both modules can be switched on for the organization or for one branch ([MODULE_
 they are On in the emulators. Where *GST invoices* is off at a branch its payments get receipts only; where *Member
 discounts* is off, a sale naming a discount is refused (`MODULE_OFF`) and the sale dialog offers none.
 
+**Switching *GST invoices* off at a branch after it issued documents:** the documents stay (they are never changed or
+deleted), and a refund of an invoiced payment still gets its credit note (§5). But the console's routes of the module
+follow the switch at the document's own branch (`invoices-pdf`, the list), so staff there can't open those documents
+until it is On again; a member still downloads theirs from their account (`me-invoice` is a member-area route, not the
+module's), and the monthly summary is read by those with all branches. A plan sold there with GST added on top can't
+be paid while the switch is off (§3).
+
 | Permission | Who holds it | What it gives |
 |---|---|---|
 | `payments.view` (existing) | | a payment's receipt, at the payment's branch |
@@ -55,9 +62,18 @@ invoices** (`/admin/settings/gst-invoices`, under Master control).
 Every payment a member makes (a plan at the counter or online, a renewal, an upgrade, a home delivery fee) is numbered
 from its **branch's receipt series for the financial year** — `{BRANCH}-R{FY}-{SEQ:5}`, e.g. `CEN-R2627-00001` for
 Central's first receipt of April 2026 to March 2027 — in the payment's own transaction ([NUMBERING.md](NUMBERING.md)).
-The payment keeps what its receipt prints (`receipt`: number, what was paid for, the member discount and referral
-reward taken off, the deposit held after it, what is still to pay), so the receipt never changes when the plan or the
-member does.
+The payment keeps what its receipt prints (`receipt`: number, what was paid for, what came off it by name — a plan
+offer, the member discount, a referral reward, an upgrade's credit for the days left — and the deposit held after
+it), so the receipt never changes when the plan or the member does. A payment is only applied for exactly what is due,
+so the receipt prints *Balance due: Nil*. Its stamp says *Refunded* once refunds reach the whole payment, *Part
+refunded* before that.
+
+- **Money that couldn't be applied** (paid online through a link that was cancelled, for the wrong amount, while a
+  discount awaited approval, after an upgrade's price lapsed, or for a plan whose GST can't be invoiced now: the
+  payment marked `NEEDS_ATTENTION` for finance, [PAYMENTS.md](PAYMENTS.md)) gets a receipt too, numbered from the same
+  series in the same transaction, which says the money was received but not yet applied — **and no tax invoice**,
+  since nothing was supplied for it. It isn't emailed: finance applies or refunds it and the member hears then.
+  Unapplied payments from before this have no receipt.
 
 - **The PDF is made when asked for**, on the organization's letterhead (logo, colour, branch address): staff press
   *Receipt* on the payment in *Payments & refunds* or the member's *History* (`payments-receipt`, `payments.view` at
@@ -85,7 +101,14 @@ Kept in `orgs/{orgId}/config/invoices` and set under **Master control → GST in
   *home delivery fees* (`DELIVERY_FEE`).
 - **Whether plan prices include GST** (standard: yes). Yes: the price members see is what they pay, the tax worked out
   inside it. No: **GST is added on top when a plan is sold** (the sale's figures, §6, show it; the plan's
-  `amountDue` carries `taxMinor` and `taxRateBps`). **Delivery fees always include it.**
+  `amountDue` carries `taxMinor` and `taxRateBps`). **Delivery fees always include it.** Each invoice line says which
+  (`taxAdded`), and the PDF says so line by line, whatever the setting is now.
+- **GST on top is charged only with its invoice.** The tax is fixed when the plan is sold, but the invoice is issued
+  when it is paid. If by then the branch no longer issues invoices (the module was switched off there, or the GSTIN
+  removed), the payment is refused (`GST_TERMS_CHANGED`: at the counter, and no payment link or QR code is made) and
+  money that still arrives online is held for finance (`NEEDS_ATTENTION`, with a receipt and no invoice, §2). Cancel the
+  plan and sell it again, or switch GST invoices back on. So the member is never charged GST without a tax invoice,
+  and the summary never misses tax collected.
 - **Security deposits are never taxable** — they are given back — so they never appear on an invoice (the receipt
   shows them).
 
@@ -102,11 +125,17 @@ replay or a webhook delivered twice never issues a second.
   from 1, the number taken in the same transaction as the invoice (`reserveSeriesNumber`): **no gaps, no repeats**,
   also with two payments at the same moment (a test pays two at once and checks the numbers run 1, 2).
 - **Lines:** one per taxable charge of the payment (the plan, a delivery fee), with its SAC, rate, taxable value and
-  tax. The taxable value is after a member discount and a referral reward. Where the price included tax, the tax is
+  tax. The taxable value is after what came off; the line names each (`deductions`: the plan offer, the member
+  discount, a referral reward — the discounts, summed in `discountMinor` — and an upgrade's credit for the days left,
+  shown as a credit, not a discount). Where the price included tax, the tax is
   worked out inside it (`core/gst.ts`, rounded through `core/money.ts`, D25); where it was added on top, the tax
   charged at the sale is the tax on the invoice.
 - **CGST and SGST, or IGST:** the place of supply is the member's state (from their address), else the branch's, else
-  the registration's. **The same state as the registration: half CGST, half SGST** (an odd paisa split by `core/money.ts`);
+  the registration's. A member's address is typed freely, so its state is read leniently (`core/states.ts`
+  `stateOfAddress`): the full name in any case or spacing (*Tamilnadu*), the state's code (*KA*), older names (*Orissa*,
+  *Pondicherry*), "&" for "and", a postal code after it, or the last part after a comma (*Bengaluru, KA*). Where none
+  is recognised the invoice records where the place came from (`placeFrom`: `branch` or `registration`), and the
+  *Tax invoices* list and its export say so, for staff to correct the member's address before their next payment. **The same state as the registration: half CGST, half SGST** (an odd paisa split by `core/money.ts`);
   **another state: IGST**.
 - **Never changed or deleted:** a mistake or a refund is a credit note (§5). Invoices are read only through the
   server (rules deny clients). The member downloads theirs from their account (`me-invoice`, 60 an hour); staff from
@@ -146,7 +175,8 @@ reason): the plan waiting for payment is cancelled, to be sold again. The approv
 branch's own, or those for all branches where the branch has none other than the giver); the giver is told the
 decision. Deciding one already decided is refused (`DISCOUNT_DECIDED`). Each decision is audited.
 
-**On the papers:** the receipt and the tax invoice show the discount by name and amount.
+**On the papers:** the receipt and the tax invoice show the discount by name and amount (with any plan offer and
+referral reward; an upgrade's credit is named as a credit).
 
 **Reports:** *Member discounts → Discounts given* (`discounts-report`, `discounts.approve` or `discounts.manage`):
 per discount and branch, the plans paid for with it and how much came off, by the month paid, from figures added up
@@ -157,8 +187,10 @@ in each payment's transaction (`discountStats`), ready to export.
 *Tax invoices → Monthly GST summary* (`invoices-summary`, `invoices.view` for all branches): for each GSTIN, the
 month's invoices and credit notes (how many, and their taxable value, tax and total), and the **sales to members (B2C) by tax rate
 and place of supply, after credit notes** — what GSTR-1's B2C sections ask for. It reads figures added up as documents
-are issued (`orgs/{orgId}/invoiceStats/{gstin}_{month}`), never the invoices themselves. The export gives a sheet each
-for the summary, B2C by rate, the credit notes and the month's documents.
+are issued (`orgs/{orgId}/invoiceStats/{gstin}_{month}`), never the invoices themselves. Its export is **one sheet**:
+each GSTIN's invoices and credit notes, then its B2C rows by rate and place of supply, then the month's credit notes,
+one row each. The month's documents, one row each (with where each place of supply came from), are a separate export
+from the *Invoices and credit notes* tab.
 
 ## 8. Switching it on (the owner's steps)
 

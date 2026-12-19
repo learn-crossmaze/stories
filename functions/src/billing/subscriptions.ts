@@ -10,7 +10,7 @@ import { db } from '../core/firebase.js';
 import { inOrder } from '../core/reads.js';
 import { id, reason } from '../core/schemas.js';
 import { addMonths } from '../core/time.js';
-import { rateOnTop, readTaxTerms } from '../invoices/model.js';
+import { type Deduction, rateOnTop, readTaxTerms } from '../invoices/model.js';
 import { depositAccountMachine, subscriptionMachine } from '../machines/billing.js';
 import { loadMember } from '../members/members.js';
 import type { Member } from '../members/model.js';
@@ -378,6 +378,8 @@ export const recordOfflinePayment = command(
     // A discount above the limit is approved by a second person before the payment is taken (billing/discounts.ts).
     const held = discountHold(s.memberDiscount);
     if (held) throw errors.conflict('DISCOUNT_NEEDS_APPROVAL', held);
+    // GST added on top at the sale is charged only with the tax invoice it belongs on.
+    if (taxProblem(s)) throw errors.conflict('GST_TERMS_CHANGED');
     if (input.amountMinor !== s.due.totalMinor) throw exactly(s.due.totalMinor);
     // A link or QR code still open for it would let the member pay a second time.
     const open = await readOpenRequests(tx, input.orgId, [input.subscriptionId]);
@@ -455,15 +457,16 @@ function settlementPapers(s: Pick<Settlement, 'due' | 'planName' | 'planSnapshot
   const items: ReceiptItem[] = [{ label: planLine, detail: `Valid ${dateIN(start)} to ${dateIN(end)}`, amountMinor: s.due.subscriptionMinor - tax }];
   if (tax > 0) items.push({ label: `GST at ${(s.due.taxRateBps ?? 0) / 100}%`, amountMinor: tax });
   if (s.due.depositMinor > 0) items.push({ label: 'Security deposit (refundable)', amountMinor: s.due.depositMinor });
-  const notes: ReceiptItem[] = [];
-  if (snap.discountMinor) notes.push({ label: snap.discountLabel || 'Plan offer', amountMinor: snap.discountMinor });
-  if (s.memberDiscount) notes.push({ label: `${s.memberDiscount.name} (member discount)`, amountMinor: s.memberDiscount.offMinor });
-  if (s.rewards?.discountMinor) notes.push({ label: 'Refer-a-friend reward', amountMinor: s.rewards.discountMinor });
-  if (s.upgrade?.creditMinor) notes.push({ label: `Credit for the ${s.upgrade.unusedDays} days left on the plan upgraded`, amountMinor: s.upgrade.creditMinor });
-  const offMinor = notes.reduce((n, x) => n + x.amountMinor, 0);
+  // What came off, each by name: the discounts, then an upgrade's credit for the days left (a credit, not a discount).
+  const off: Deduction[] = [];
+  if (snap.discountMinor) off.push({ label: snap.discountLabel || 'Plan offer', amountMinor: snap.discountMinor, kind: 'DISCOUNT' });
+  if (s.memberDiscount) off.push({ label: `${s.memberDiscount.name} (member discount)`, amountMinor: s.memberDiscount.offMinor, kind: 'DISCOUNT' });
+  if (s.rewards?.discountMinor) off.push({ label: 'Refer-a-friend reward', amountMinor: s.rewards.discountMinor, kind: 'DISCOUNT' });
+  if (s.upgrade?.creditMinor) off.push({ label: `Credit for the ${s.upgrade.unusedDays} days left on the plan upgraded`, amountMinor: s.upgrade.creditMinor, kind: 'CREDIT' });
+  const notes: ReceiptItem[] = off.map(({ label, amountMinor }) => ({ label, amountMinor }));
   const charges = [{
     kind: 'SUBSCRIPTION' as const, description: planLine, amountMinor: s.due.subscriptionMinor,
-    taxOnTop: tax > 0 ? { rateBps: s.due.taxRateBps ?? 0, taxMinor: tax } : null, discountMinor: offMinor,
+    taxOnTop: tax > 0 ? { rateBps: s.due.taxRateBps ?? 0, taxMinor: tax } : null, deductions: off,
   }];
   const depositHeldMinor = s.due.depositMinor > 0 || s.deposit.exists ? balanceOf(s.deposit) + s.due.depositMinor : null;
   return { receipt: { items, notes, depositHeldMinor }, charges, planLine };
@@ -479,6 +482,18 @@ export function settlementProblem(s: Settlement): string | null {
   if (s.member.status !== 'ACTIVE') return `The membership is ${s.member.status.toLowerCase()}.`;
   if (s.deposit.exists && s.deposit.get('status') === 'SETTLING') return 'The deposit is being settled.';
   return null;
+}
+
+/**
+ * Why a plan sold with GST added on top can't be paid now, or null: the tax was fixed at the sale, and no tax invoice
+ * can be issued with the payment (the Invoices module is off at the branch since, or no GSTIN is set any more). Charging
+ * that tax without its invoice would collect GST the GST summary never shows (docs/INVOICES.md §4): the counter is
+ * refused, a payment link isn't made, and money that arrives online anyway is held for finance (NEEDS_ATTENTION).
+ */
+export function taxProblem(s: Pick<Settlement, 'due' | 'papers'>): string | null {
+  return (s.due.taxMinor ?? 0) > 0 && !s.papers.invoice
+    ? 'GST was added to the plan’s price when it was sold, but the branch doesn’t issue tax invoices now.'
+    : null;
 }
 
 export interface SettlementPayment {

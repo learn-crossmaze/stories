@@ -37,7 +37,8 @@ Until the online gateway arrives (Phase 2, Razorpay), subscriptions and deposits
   transaction and has a receipt (*Receipt* on the payment, or the member's account); where the branch issues GST
   invoices the same transaction issues the tax invoice, and a refund of it a credit note once the money has gone back
   (docs/INVOICES.md). A plan with a member discount waiting for approval can't be paid (`DISCOUNT_NEEDS_APPROVAL`,
-  docs/INVOICES.md §6).
+  docs/INVOICES.md §6), nor one sold with GST added on top while its branch no longer issues tax invoices
+  (`GST_TERMS_CHANGED`, docs/INVOICES.md §3).
 
 Amounts are integers in **paise**; currency INR.
 
@@ -94,8 +95,10 @@ Amounts are integers in **paise**; currency INR.
   `ONLINE_UPI_QR`, reference = Razorpay payment id, `gateway` ids), subscription activated, deposit collected into
   the ledger, audit entry. It is **idempotent** (a repeated webhook does nothing). Money that can't be applied —
   the request or the subscription was cancelled, the subscription was already paid, the amount differs, the
-  membership is suspended or closed, or the deposit is being settled — is recorded with status `NEEDS_ATTENTION`
-  for finance to refund or apply by hand; the subscription is not changed.
+  membership is suspended or closed, the deposit is being settled, a member discount still awaits approval, or GST
+  was added on top at the sale and the branch no longer issues tax invoices — is recorded with status
+  `NEEDS_ATTENTION` for finance to refund or apply by hand; the subscription is not changed. It still gets a receipt
+  saying it isn't applied yet, without a tax invoice (docs/INVOICES.md §2).
 - *Cancel request* (`payments-cancelRequest`) asks Razorpay to cancel the link / close the QR code first, outside
   any transaction, then records it if the request is still open. "Already cancelled" at Razorpay counts as done, so
   repeating it is safe; a link that was paid meanwhile can't be cancelled (the payment is applied instead).

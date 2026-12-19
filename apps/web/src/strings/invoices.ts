@@ -38,6 +38,12 @@ export const iv = {
   colDate: 'Date',
   colMember: 'Member',
   colPlace: 'Place of supply',
+  colPlaceFrom: 'Place taken from',
+  placeFrom: {
+    member: 'Member’s address',
+    branch: 'Branch’s state: the member’s address names no state recognised',
+    registration: 'GSTIN’s state: the member’s address names no state recognised',
+  },
   colTaxable: 'Taxable value',
   colCgst: 'CGST',
   colSgst: 'SGST',

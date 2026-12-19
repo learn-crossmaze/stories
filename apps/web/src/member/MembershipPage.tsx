@@ -35,11 +35,13 @@ import { Page, WithMembership, PlanBadge } from './common';
 const openPaymentUrl = (m: Membership) =>
   [...m.paymentRequests].filter((r) => r.url && Date.parse(r.expiresAt) > Date.now()).sort((a, b) => b.expiresAt.localeCompare(a.expiresAt))[0]?.url ?? null;
 
-/** Upgrade mid-term: the credit for the days left and the price of each bigger plan today. */
-/** A payment's receipt (money received and applied), its tax invoice where one was issued, a refund's credit note. */
+/**
+ * A payment's receipt (money received; money that couldn't be applied has one when it was numbered), its tax invoice
+ * where one was issued, a refund's credit note.
+ */
 function Papers({ m, p }: { m: Membership; p: MyPayment }) {
   const action = useAction();
-  const receipt = p.direction === 'IN' && p.status === 'SUCCESS';
+  const receipt = p.direction === 'IN' && (p.status === 'SUCCESS' || (p.status === 'NEEDS_ATTENTION' && !!p.receipt));
   const invoice = p.direction === 'IN' ? p.invoice : null;
   const credit = p.direction === 'OUT' ? p.creditNote : null;
   if (!receipt && !invoice && !credit) return null;
@@ -69,6 +71,7 @@ function Papers({ m, p }: { m: Membership; p: MyPayment }) {
   );
 }
 
+/** Upgrade mid-term: the credit for the days left and the price of each bigger plan today. */
 function UpgradeSection({ m, busy, onUpgrade }: { m: Membership; busy: boolean; onUpgrade: Parameters<typeof UpgradeChooser>[0]['onUpgrade'] }) {
   const quote = useAsync(() => myUpgradeQuote(m), [m.orgId, m.memberId, m.subscriptions.length]);
   // Nothing to offer (already on the biggest plan, or the term is about to end): stay out of the way.

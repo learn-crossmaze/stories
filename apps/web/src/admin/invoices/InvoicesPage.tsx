@@ -31,9 +31,9 @@ export function documentsSheet(docs: TaxDocument[], branchName: (id: string) => 
   return {
     name: iv.sheetDocuments,
     rows: [
-      [iv.colNumber, iv.type, iv.colDate, iv.colGstin, iv.branch, iv.colMember, iv.colPlace, iv.colOf, iv.colTaxable, iv.colCgst, iv.colSgst, iv.colIgst, iv.colTotal],
+      [iv.colNumber, iv.type, iv.colDate, iv.colGstin, iv.branch, iv.colMember, iv.colPlace, iv.colPlaceFrom, iv.colOf, iv.colTaxable, iv.colCgst, iv.colSgst, iv.colIgst, iv.colTotal],
       ...docs.map((d) => [
-        d.number, iv.typeOne[d.type], d.issuedOn, d.gstin, branchName(d.branchId), `${d.memberName} (${d.memberCode})`, place(d.place), d.of?.number ?? '',
+        d.number, iv.typeOne[d.type], d.issuedOn, d.gstin, branchName(d.branchId), `${d.memberName} (${d.memberCode})`, place(d.place), d.placeFrom ? iv.placeFrom[d.placeFrom] : '', d.of?.number ?? '',
         inRupees(d.totals.taxableMinor), inRupees(d.totals.cgstMinor), inRupees(d.totals.sgstMinor), inRupees(d.totals.igstMinor), inRupees(d.totals.totalMinor),
       ]),
     ],
@@ -147,7 +147,10 @@ function DocumentList({ orgId, month, seesAll }: { orgId: string; month: string;
                         <Link to={paths.adminMember(d.memberId)}>{d.memberName}</Link>
                         <div className="small muted mono">{d.memberCode}</div>
                       </td>
-                      <td>{place(d.place)}</td>
+                      <td>
+                        {place(d.place)}
+                        {d.placeFrom && d.placeFrom !== 'member' && <div className="small muted">{iv.placeFrom[d.placeFrom]}</div>}
+                      </td>
                       <td className="num">
                         {sign}
                         {money(d.totals.taxableMinor)}

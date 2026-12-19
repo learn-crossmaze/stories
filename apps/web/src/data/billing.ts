@@ -236,8 +236,12 @@ export interface Payment {
   at: unknown;
 }
 
-/** Whether a payment has a receipt to open: money received from a member and applied (as the server decides). */
-export const hasReceipt = (p: Pick<Payment, 'direction' | 'status'>) => p.direction === 'IN' && p.status === 'SUCCESS';
+/**
+ * Whether a payment has a receipt to open (as the server decides): money received from a member; money that couldn't
+ * be applied has one when it was numbered.
+ */
+export const hasReceipt = (p: Pick<Payment, 'direction' | 'status' | 'receipt'>) =>
+  p.direction === 'IN' && (p.status === 'SUCCESS' || (p.status === 'NEEDS_ATTENTION' && !!p.receipt));
 
 /** What is left to refund on a received payment. */
 export const refundable = (p: Payment) =>

@@ -8,6 +8,7 @@ import * as catalog from '../../src/catalogue/books.js';
 import * as res from '../../src/circulation/reservations.js';
 import * as circ from '../../src/circulation/circulation.js';
 import { db } from '../../src/core/firebase.js';
+import { financialYear, gstinCheck } from '../../src/core/gst.js';
 import { isSealed, readSecret } from '../../src/core/secrets.js';
 import * as courier from '../../src/delivery/courierBooking.js';
 import { setCourierTransport, type HttpReply } from '../../src/delivery/couriers.js';
@@ -19,6 +20,7 @@ import * as orders from '../../src/delivery/orders.js';
 import * as dsettings from '../../src/delivery/settings.js';
 import { handleDeliveryWebhook } from '../../src/delivery/webhook.js';
 import * as copies from '../../src/inventory/copies.js';
+import * as invoiceSettings from '../../src/invoices/settings.js';
 import * as me from '../../src/members/me.js';
 import * as members from '../../src/members/members.js';
 import * as branches from '../../src/organization/branches.js';
@@ -699,5 +701,53 @@ describe('a fee paid in cash and the branch’s cash book', () => {
     const later = await delivered(memberId, b, null);
     await call(fees.recordFee, lib, { orgId: org, deliveryId: later, method: 'OFFLINE_CASH' });
     expect((await db.collection(`orgs/${org}/cashEntries`).where('payment.purpose', '==', 'DELIVERY_FEE').get()).size).toBe(0);
+  });
+});
+
+describe('a delivery fee’s receipt and tax invoice', () => {
+  // docs/INVOICES.md §2–§4: the fee is charged as set, GST inside it, whatever the organization says of plan prices.
+  const FY = financialYear(new Date());
+  const GSTIN = `29ABCDE1234F1Z${gstinCheck('29ABCDE1234F1Z')}`;
+  const gstOn = () =>
+    call(invoiceSettings.save, sa, {
+      orgId: org,
+      registration: { legalName: 'Stories Library Private Limited', gstin: GSTIN, stateCode: 'KA', address: '12 MG Road, Bengaluru', invoiceSeries: 'INV/', creditNoteSeries: 'CN/' },
+      charges: { SUBSCRIPTION: { sac: '999293', ratePercent: 18 }, DELIVERY_FEE: { sac: '996812', ratePercent: 18 } },
+      pricesIncludeTax: false,
+    });
+
+  it('is issued with the fee taken at the door and with one recorded at the counter later, once each', async () => {
+    await settings();
+    const memberId = await register('Asha Rao');
+    await subscribe(memberId);
+    await gstOn();
+    const [a, b] = await acquire('The Blue Umbrella', 2);
+
+    // Taken at the door in cash (held by the rider): the receipt and the invoice are issued as the visit is reported.
+    const { deliveryId: atDoor } = await request(memberId);
+    await call(orders.dispatch, lib, { orgId: org, deliveryId: atDoor, method: 'OWN', riderUid: rider.uid, barcodes: [a] });
+    await call(orders.report, rider, { orgId: org, deliveryId: atDoor, outcome: 'DELIVERED', fee: { method: 'OFFLINE_CASH' } });
+    const door = await delivery(atDoor);
+    expect(door.feeCash).toMatchObject({ status: 'WITH_RIDER' });
+    const doorPay = await get(`payments/${door.fee.paymentId}`);
+    expect(doorPay.receipt).toMatchObject({ items: [{ label: 'Home delivery fee', amountMinor: 5000 }] });
+    expect(doorPay.receipt.number.startsWith(`CEN-R${FY}-`)).toBe(true);
+    expect(doorPay.invoice).toMatchObject({ number: `INV/${FY}/00001`, totalMinor: 5000 });
+    const doorInvoice = await get(`invoices/inv_${door.fee.paymentId}`);
+    // ₹50 with 18% inside it: ₹42.37 taxable, ₹7.63 of tax split ₹3.82 and ₹3.81; not added on top.
+    expect(doorInvoice).toMatchObject({ pricesIncludeTax: false, place: 'KA', placeFrom: 'member', totals: { taxableMinor: 4237, cgstMinor: 382, sgstMinor: 381, igstMinor: 0, totalMinor: 5000 } });
+    expect(doorInvoice.lines).toEqual([expect.objectContaining({ kind: 'DELIVERY_FEE', sac: '996812', rateBps: 1800, taxAdded: false })]);
+
+    // Delivered without the fee, recorded at the counter later (a replay issues nothing twice).
+    const { deliveryId: later } = await request(memberId);
+    await call(orders.dispatch, lib, { orgId: org, deliveryId: later, method: 'OWN', riderUid: rider.uid, barcodes: [b] });
+    await call(orders.report, rider, { orgId: org, deliveryId: later, outcome: 'DELIVERED' });
+    const requestId = randomUUID();
+    await call(fees.recordFee, lib, { orgId: org, deliveryId: later, method: 'OFFLINE_UPI', reference: 'UPI98765' }, requestId);
+    await call(fees.recordFee, lib, { orgId: org, deliveryId: later, method: 'OFFLINE_UPI', reference: 'UPI98765' }, requestId);
+    const counterPay = await get(`payments/${(await delivery(later)).fee.paymentId}`);
+    expect(counterPay.invoice).toMatchObject({ number: `INV/${FY}/00002`, totalMinor: 5000 });
+    expect(counterPay.receipt.number).not.toBe(doorPay.receipt.number);
+    expect((await db.collection(`orgs/${org}/invoices`).get()).size).toBe(2);
   });
 });

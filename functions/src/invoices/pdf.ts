@@ -11,6 +11,18 @@ import type { Invoice } from './model.js';
 
 const rate = (bps: number) => `${bps / 100}%`;
 
+/**
+ * Whether the GST was inside the prices or added on top, line by line: a delivery fee always includes it, a plan sold
+ * while prices left tax out had it added (documents from before lines said so follow the organization's setting).
+ */
+export function taxSentence(doc: Pick<Invoice, 'lines' | 'pricesIncludeTax'>): string {
+  const added = doc.lines.map((l) => l.taxAdded ?? !doc.pricesIncludeTax);
+  if (added.every((a) => !a)) return 'Prices include GST; the tax above is the part of what was paid that is GST.';
+  if (added.every(Boolean)) return 'GST was added to the price.';
+  const names = doc.lines.filter((_, i) => added[i]).map((l) => l.description);
+  return `GST was added to the price of: ${names.join('; ')}. The other prices include it.`;
+}
+
 /** The document's PDF and its file name (reads the organization, for its logo and colour). */
 export async function renderInvoice(orgId: string, doc: Invoice): Promise<{ bytes: Uint8Array; fileName: string }> {
   const org = await db.doc(`orgs/${orgId}`).get();
@@ -60,9 +72,11 @@ export async function invoicePdf(doc: Invoice, brand?: Parameters<typeof Sheet.c
       ? [pdfAmount(l.taxableMinor), rate(l.rateBps), pdfAmount(l.igstMinor), pdfAmount(l.totalMinor)]
       : [pdfAmount(l.taxableMinor), rate(l.rateBps), pdfAmount(l.cgstMinor), pdfAmount(l.sgstMinor), pdfAmount(l.totalMinor)];
     values.forEach((v, i) => sheet.text(v, cols[i][1], { right: true, size: 9 }));
-    if (l.discountMinor > 0) {
+    // What came off the price, each by name (a document issued before they were kept has only the discounts' sum).
+    const off = l.deductions ? l.deductions.map((d) => `${d.label} ${pdfAmount(d.amountMinor)}`) : l.discountMinor > 0 ? [`discounts ${pdfAmount(l.discountMinor)}`] : [];
+    if (off.length) {
       sheet.down(11);
-      sheet.text(`After ${pdfAmount(l.discountMinor)} of discounts`, LEFT, { size: 8, muted: true });
+      sheet.text(`Taken off the price: ${off.join('; ')}`, LEFT, { size: 8, muted: true, max: RIGHT - LEFT });
     }
     sheet.down(15);
   }
@@ -83,10 +97,7 @@ export async function invoicePdf(doc: Invoice, brand?: Parameters<typeof Sheet.c
   sheet.down(18);
   sheet.paragraph(rupeesInWords(t.totalMinor), { size: 9 });
   sheet.down(6);
-  const said = [
-    doc.pricesIncludeTax ? 'Prices include GST; the tax above is the part of what was paid that is GST.' : 'GST was added to the price.',
-    'Tax payable on reverse charge: No.',
-  ];
+  const said = [taxSentence(doc), 'Tax payable on reverse charge: No.'];
   if (credit && doc.reason) said.push(`Reason: ${doc.reason}`);
   for (const p of said) sheet.paragraph(p, { size: 8.5, muted: true });
   return sheet.finish(`${s.legalName} · ${title} ${doc.number} · Made by Stories; no signature needed.`);

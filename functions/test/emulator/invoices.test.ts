@@ -335,7 +335,9 @@ describe('member discounts', () => {
     const sale = await paid(asha, PRICE - 11_800 + DEPOSIT, { discountId: id });
     const p = await payment(sale.paymentId!);
     expect(p.receipt.notes).toEqual([{ label: 'Staff family (member discount)', amountMinor: 11_800 }]);
-    expect((await invoice(`inv_${sale.paymentId}`))!.lines[0]).toMatchObject({ discountMinor: 11_800, totalMinor: PRICE - 11_800 });
+    expect((await invoice(`inv_${sale.paymentId}`))!.lines[0]).toMatchObject({
+      discountMinor: 11_800, totalMinor: PRICE - 11_800, deductions: [{ label: 'Staff family (member discount)', amountMinor: 11_800, kind: 'DISCOUNT' }],
+    });
     const sub = (await db.doc(`orgs/${org}/subscriptions/${sale.subscriptionId}`).get()).data()!;
     expect(sub.memberDiscount).toMatchObject({ discountId: id, offMinor: 11_800, status: 'APPROVED', needsApproval: false, givenBy: { uid: lib.uid } });
     const report = await ask<{ rows: { discountId: string; count: number; offMinor: number; paidMinor: number }[] }>('discounts-report', { from: MONTH, to: MONTH }, owner);

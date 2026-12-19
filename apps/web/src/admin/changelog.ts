@@ -31,6 +31,7 @@ export const RELEASES: Release[] = [
       'Every payment a member makes, at the counter or online, now has a receipt with its own number for the branch and financial year (CEN-R2627-00001): what it paid for, how it was paid, any discount, and the deposit held.',
       'Press "Receipt" on a payment in Payments & refunds or on the member’s History tab to open it and print it.',
       'Members can download their receipts from their account. Where the payment receipt email is on, it now comes with the receipt attached as a PDF.',
+      'Money paid online that couldn’t be applied (a cancelled link, the wrong amount) gets a receipt too, saying it is waiting for staff to apply or refund it.',
     ],
   },
   {
@@ -40,7 +41,9 @@ export const RELEASES: Release[] = [
     lines: [
       'A new module, GST invoices, issues a tax invoice with each payment and a credit note with each refund, numbered without gaps for each financial year and never changed once issued. It is switched on in Master control → Modules.',
       'Owners and Finance with all branches enter the GST details under Master control → GST invoices: legal name, GSTIN, state, the invoice and credit note series, the SAC and rate of plans and delivery fees, and whether plan prices include GST. A branch with a GSTIN of its own can have it. Without a GSTIN, payments get receipts only.',
-      'Members in the branch’s state are charged CGST and SGST, members in another state IGST. Security deposits are never taxed.',
+      'Members in the same state as the GSTIN are charged CGST and SGST, members in another state IGST. Security deposits are never taxed.',
+      'The member’s state is read from their address (a full name or a code like KA). Where it isn’t recognised, the branch’s state is used and the invoice list says so, so the address can be corrected.',
+      'A plan sold with GST added on top can be paid only while its branch issues tax invoices; if they were switched off since, cancel the plan and sell it again.',
       'Cash and bills → Tax invoices lists the month’s invoices and credit notes to open or export; those who see all branches also get the monthly GST summary for the return.',
       'Members can download their invoices and credit notes from their account.',
     ],

@@ -157,13 +157,25 @@ export const rateOnTop = (terms: TaxTerms | null, kind: ChargeKind): number | nu
 
 export type InvoiceType = 'INVOICE' | 'CREDIT_NOTE';
 
+/** Something taken off a charge before it was paid, as the invoice names it. */
+export interface Deduction {
+  label: string;
+  amountMinor: number;
+  /** A discount (an offer, a member discount, a reward), or a credit (for the days left on a plan upgraded). */
+  kind: 'DISCOUNT' | 'CREDIT';
+}
+
 export interface InvoiceLine {
   kind: ChargeKind;
   description: string;
   sac: string;
   rateBps: number;
-  /** What the line came to before its discounts (shown; the taxable value is after them). */
+  /** The discounts taken off the line, added up (the taxable value is after them; credits are not counted here). */
   discountMinor: number;
+  /** What came off the line, each by name (documents issued before these were kept show `discountMinor` only). */
+  deductions?: Deduction[];
+  /** The GST was added on top of the line's price (true) or is inside it (false); older documents: `pricesIncludeTax`. */
+  taxAdded?: boolean;
   taxableMinor: number;
   cgstMinor: number;
   sgstMinor: number;
@@ -196,6 +208,11 @@ export interface Invoice {
   recipient: { memberId: string; memberCode: string; name: string; address: string | null };
   /** Where the supply is: the member's state by their address, else the branch's (the supplier's location). */
   place: StateCode;
+  /**
+   * Where `place` was taken from: the member's address, or (their address names no state this recognises) the branch's
+   * state or, failing that, the registration's. Staff see the latter two flagged in the list (older documents: absent).
+   */
+  placeFrom?: PlaceSource;
   interState: boolean;
   lines: InvoiceLine[];
   totals: Totals;
@@ -207,6 +224,8 @@ export interface Invoice {
   of?: { invoiceId: string; number: string; issuedOn: string };
   reason?: string;
 }
+
+export type PlaceSource = 'member' | 'branch' | 'registration';
 
 /** What a payment keeps of its invoice (and what its refunds have credited so far, so credit notes never exceed it). */
 export interface InvoiceRef {
@@ -246,6 +265,7 @@ export function invoiceView(d: DocumentSnapshot) {
     memberCode: i.recipient.memberCode,
     memberName: i.recipient.name,
     place: i.place,
+    placeFrom: i.placeFrom ?? null,
     interState: i.interState,
     totals: i.totals,
     paymentId: i.paymentId,

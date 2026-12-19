@@ -25,7 +25,7 @@ import { channelWanted, primeNotifySettings } from '../core/notifySettings.js';
 import { DEFAULT_PATTERNS, reserveCodes } from '../core/numbering.js';
 import { LEFT, pdfAmount, pdfDay, RIGHT, Sheet } from '../core/pdfSheet.js';
 import { id } from '../core/schemas.js';
-import { branchState, stateNamed, type StateCode } from '../core/states.js';
+import { branchState, stateOfAddress, type StateCode } from '../core/states.js';
 import { saveFile } from '../core/storage.js';
 import { sweep } from '../core/sweep.js';
 import { dateKeyIST } from '../core/time.js';
@@ -49,6 +49,8 @@ export interface Receipt {
   notes: ReceiptItem[];
   /** The member's security deposit after this payment (null: it doesn't touch the deposit). */
   depositHeldMinor: number | null;
+  /** Money received online that couldn't be applied (billing/online.ts): held for finance to apply or refund. */
+  unapplied?: boolean;
 }
 
 /** How a payment was made, in words (the receipt and its email). */
@@ -68,7 +70,7 @@ export interface PaperMember {
   id: string;
   code: string;
   name: string;
-  /** Their address on one line, and the state it names (the place of supply of the invoice). */
+  /** Their address on one line, and the state it names (the place of supply of the invoice; null: none recognised). */
   address: string | null;
   stateCode: StateCode | null;
 }
@@ -77,7 +79,7 @@ export interface PaperMember {
 export function paperMember(id: string, data: Record<string, unknown> | undefined): PaperMember {
   const a = (data?.address ?? null) as { line1?: string; line2?: string; city?: string; state?: string; postalCode?: string } | null;
   const address = a ? [a.line1, a.line2, a.city, [a.state, a.postalCode].filter(Boolean).join(' ')].filter(Boolean).join(', ') : null;
-  return { id, code: String(data?.code ?? ''), name: String(data?.fullName ?? ''), address: address || null, stateCode: stateNamed(a?.state) };
+  return { id, code: String(data?.code ?? ''), name: String(data?.fullName ?? ''), address: address || null, stateCode: stateOfAddress(a?.state) };
 }
 
 export interface PaymentPapers {
@@ -152,8 +154,18 @@ function receiptOf(p: DocumentSnapshot, memberName: string): Receipt {
 const lines = (a: { line1?: string; line2?: string; city?: string; state?: string; postalCode?: string } | undefined) =>
   a ? [[a.line1, a.line2].filter(Boolean).join(', '), [a.city, a.state].filter(Boolean).join(', ') + (a.postalCode ? ` ${a.postalCode}` : '')].filter((l) => l.trim()) : [];
 
-/** Whether a payment has a receipt: money received from a member and applied (not one waiting for finance, not a refund). */
-export const hasReceipt = (p: DocumentSnapshot) => p.get('direction') === 'IN' && p.get('status') === 'SUCCESS';
+/**
+ * Whether a payment has a receipt: money received from a member (not a refund). Money received online that couldn't be
+ * applied has one when it was numbered (older ones, from before receipts, have none).
+ */
+export const hasReceipt = (p: DocumentSnapshot) =>
+  p.get('direction') === 'IN' && (p.get('status') === 'SUCCESS' || (p.get('status') === 'NEEDS_ATTENTION' && !!p.get('receipt')));
+
+/** The receipt's stamp: refunded in full or in part since (refunds are counted on the payment). */
+export function refundStamp(amountMinor: number, refundedMinor: number): string | null {
+  if (refundedMinor <= 0) return null;
+  return refundedMinor >= amountMinor ? 'Refunded' : 'Part refunded';
+}
 
 /** The receipt of a payment as a PDF, on its organization's letterhead (reads the organization, the branch and, for an older payment, the member). */
 export async function renderReceipt(orgId: string, p: DocumentSnapshot): Promise<{ bytes: Uint8Array; fileName: string; number: string }> {
@@ -170,7 +182,7 @@ export async function renderReceipt(orgId: string, p: DocumentSnapshot): Promise
     lines: [(branch.get('name') as string | undefined) ?? '', ...lines(branch.get('address')), contact],
     title: 'Receipt',
     number: r.number,
-    stamp: (p.get('refundedMinor') as number | undefined) ? 'Part refunded' : null,
+    stamp: refundStamp(p.get('amountMinor') as number, (p.get('refundedMinor') as number | undefined) ?? 0),
   });
   const at = (p.get('at') as FirebaseFirestore.Timestamp | undefined)?.toDate() ?? new Date();
   const method = PAID_BY[p.get('method') as string] ?? String(p.get('method') ?? '');
@@ -204,11 +216,16 @@ export async function renderReceipt(orgId: string, p: DocumentSnapshot): Promise
   sheet.text('Total received', 430, { bold: true, right: true });
   sheet.text(pdfAmount(p.get('amountMinor') as number), RIGHT, { bold: true, right: true });
   sheet.down(14);
-  sheet.text('Balance due', 430, { right: true, muted: true });
-  sheet.text('Nil (paid in full)', RIGHT, { right: true, muted: true });
-  sheet.down(22);
+  if (!r.unapplied) {
+    // Applied payments are taken for exactly what is due (billing/subscriptions.ts, delivery/fees.ts).
+    sheet.text('Balance due', 430, { right: true, muted: true });
+    sheet.text('Nil (paid in full)', RIGHT, { right: true, muted: true });
+    sheet.down(14);
+  }
+  sheet.down(8);
 
   const said: string[] = [];
+  if (r.unapplied) said.push('This money has been received but not yet applied to a plan. Our staff will apply it or refund it, and let you know.');
   if (r.notes.length) said.push(`Taken off before payment: ${r.notes.map((n) => `${n.label} ${pdfAmount(n.amountMinor)}`).join('; ')}.`);
   if (r.depositHeldMinor !== null) said.push(`Security deposit held after this payment: ${pdfAmount(r.depositHeldMinor)} (refundable when the membership ends).`);
   const refunded = (p.get('refundedMinor') as number | undefined) ?? 0;
