@@ -46,16 +46,34 @@ export interface CallContext<I, P = unknown> {
 
 /** The caller's address and browser as the request carried them (null when it carried none, as in tests). */
 export interface ClientInfo {
+  /** The left-most X-Forwarded-For entry: the caller as their side of the request says (it can be made up). */
   ip: string | null;
+  /**
+   * The X-Forwarded-For chain as it arrived, its last entries kept. Google's front end (and Hosting) add the address
+   * they saw on the right of whatever the caller sent, so a record kept as evidence keeps the whole chain: the entries
+   * on the right can't be set by the caller, whichever hop turns out to be the trustworthy one.
+   */
+  forwardedFor: string | null;
   userAgent: string | null;
 }
 
-/** Behind Google's front end the left-most X-Forwarded-For entry is the caller; trimmed to what is worth keeping. */
+/** How many X-Forwarded-For entries are kept: the right-most ones, which the platform added. */
+const FORWARDED_KEPT = 6;
+
+/** The caller's address, the chain of addresses the request came through, and the browser; trimmed to what is worth keeping. */
 export function clientOf(raw: { headers?: Record<string, string | string[] | undefined>; ip?: string } | undefined): ClientInfo {
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-  const ip = (first(raw?.headers?.['x-forwarded-for']) ?? raw?.ip ?? '').split(',')[0].trim();
+  const chain = (first(raw?.headers?.['x-forwarded-for']) ?? '')
+    .split(',')
+    .map((s) => s.trim().slice(0, 64))
+    .filter(Boolean);
+  const ip = chain[0] ?? raw?.ip?.trim() ?? '';
   const userAgent = (first(raw?.headers?.['user-agent']) ?? '').trim();
-  return { ip: ip ? ip.slice(0, 64) : null, userAgent: userAgent ? userAgent.slice(0, 300) : null };
+  return {
+    ip: ip ? ip.slice(0, 64) : null,
+    forwardedFor: chain.length ? chain.slice(-FORWARDED_KEPT).join(', ') : null,
+    userAgent: userAgent ? userAgent.slice(0, 300) : null,
+  };
 }
 const clientOfCall = (req: CallableRequest) => clientOf(req.rawRequest as Parameters<typeof clientOf>[0]);
 

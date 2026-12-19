@@ -33,10 +33,11 @@ export const guide: Guide = {
       title: 'Get the offer accepted online',
       steps: [
         'A released offer shows "Waiting for an answer" under its status until the person answers.',
-        'If they can sign in to Stories, they open My profile → Your offer letter, read it and press "I accept" or "Decline" (with a reason).',
+        'If they can sign in to Stories, they open My profile → Your offer letter, read it and press "I accept" or "Decline" (with a reason). If you linked their account after releasing the offer, it is theirs to answer as soon as you link it.',
         'If they can\'t sign in yet, press "Joining link" on the offer, then "Make the link" and "Copy link", and send it to them. It opens the offer on the website, where they read it and answer.',
-        'The link is shown only once. Making a new one stops the old one. It stops working once they answer, the offer is replaced or withdrawn, or the date to accept by passes.',
-        'You are told when they answer. The offer then shows Accepted or Declined, by whom, how and when (and why, for a decline). Stories keeps the time, address and browser of the answer as the record of their acceptance.',
+        'The link is shown only once. Making a new one stops the old one. Once they answer, or the date to accept by passes, the link only says so: it no longer shows the terms or the letter. A replaced or withdrawn offer\'s link says only that it is not available.',
+        'You are told when they answer. The offer then shows Accepted or Declined, by whom, how and when (and why, for a decline). Stories keeps the time, the browser and the internet addresses the answer came through with it.',
+        'Offers released before offers could be answered online are not answered online: settle them with a signed copy as before.',
       ],
     },
     {

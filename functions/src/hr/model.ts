@@ -1,4 +1,4 @@
-import type { DocumentSnapshot, Transaction } from 'firebase-admin/firestore';
+import { FieldValue, type DocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
 
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
@@ -114,6 +114,19 @@ export function isOwnRecord(actor: Actor, employee: DocumentSnapshot): boolean {
   const own = !!employee.get('uid') && employee.get('uid') === actor.uid;
   if (own) actor.recordDecision();
   return own;
+}
+
+/**
+ * Letters keep the account their employee had when each was released (`employeeUid`): the rules, My profile's offer
+ * card and offers-open find a person's own letters by it. Linking an account to a record brings its letters up to
+ * date, so a letter released before the person had a sign-in becomes theirs to read and answer (docs/HRMS.md §12).
+ * Reads now, inside the caller's transaction before any write; the function it returns writes.
+ */
+export async function lettersToRelink(tx: Transaction, orgId: string, employeeId: string): Promise<(uid: string) => void> {
+  const letters = await tx.get(db.collection(`orgs/${orgId}/offerLetters`).where('employeeId', '==', employeeId));
+  return (uid) => {
+    for (const l of letters.docs) if (l.get('employeeUid') !== uid) tx.update(l.ref, { employeeUid: uid, updatedAt: FieldValue.serverTimestamp() });
+  };
 }
 
 /** Finds the org's employee record for an account: by uid, else an unlinked record with the same email. */

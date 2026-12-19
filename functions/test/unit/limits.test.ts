@@ -2,7 +2,7 @@ import type { Transaction } from 'firebase-admin/firestore';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { command, query } from '../../src/core/callable.js';
+import { clientOf, command, query } from '../../src/core/callable.js';
 import { counterRef, readLimits, routeLimits } from '../../src/core/limits.js';
 import { hasVerifiedEmail } from '../../src/members/limits.js';
 
@@ -74,5 +74,22 @@ describe('hourly limits (core/limits.ts)', () => {
     // Who counts toward an organization-wide limit means nothing without one.
     expect(() => command('test-orgCounts', z.strictObject({ orgId: z.string() }), async () => null, null, { limit: { perUser: 5, orgCounts: () => true } })).toThrow('perOrg');
     expect(() => command('test-org', z.strictObject({ orgId: z.string() }), async () => null, null, { limit: { perUser: 5, perOrg: 50 } })).not.toThrow();
+  });
+});
+
+// 2026-12-18: an offer's answer keeps where it came from as evidence (docs/HRMS.md §12). The first X-Forwarded-For
+// entry is the caller's own word; the right-hand ones are added by Google's servers, so the chain is kept too.
+describe('where a request came from (core/callable.ts clientOf)', () => {
+  it('keeps the first address, the chain as it arrived (its last six entries) and the browser', () => {
+    const headers = { 'x-forwarded-for': '1.2.3.4, 5.6.7.8, 9.9.9.9', 'user-agent': ' Test browser ' };
+    expect(clientOf({ headers })).toEqual({ ip: '1.2.3.4', forwardedFor: '1.2.3.4, 5.6.7.8, 9.9.9.9', userAgent: 'Test browser' });
+    // A caller who sends a long made-up chain can't push out the entries the platform added on the right.
+    const forged = [...Array.from({ length: 20 }, (_, i) => `10.0.0.${i}`), '203.0.113.7'].join(',');
+    expect(clientOf({ headers: { 'x-forwarded-for': forged } }).forwardedFor).toBe('10.0.0.15, 10.0.0.16, 10.0.0.17, 10.0.0.18, 10.0.0.19, 203.0.113.7');
+  });
+
+  it('falls back to the connection address, and to nothing at all', () => {
+    expect(clientOf({ headers: {}, ip: '198.51.100.2' })).toEqual({ ip: '198.51.100.2', forwardedFor: null, userAgent: null });
+    expect(clientOf(undefined)).toEqual({ ip: null, forwardedFor: null, userAgent: null });
   });
 });

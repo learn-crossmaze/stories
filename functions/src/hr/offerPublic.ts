@@ -57,7 +57,7 @@ async function counted(req: Request, res: Res) {
   return !full;
 }
 
-/** GET: the letter's details (or, with file=1, its PDF), and whether it can still be answered. */
+/** GET: the letter's details (or, with file=1, its PDF) while it can be answered; after that, only why not. */
 async function show(req: Request, res: Res) {
   res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer');
   const parsed = link.safeParse(req.query);
@@ -67,20 +67,23 @@ async function show(req: Request, res: Res) {
   const found = await letterOf(o, l, c);
   if (!found) return res.status(404).json({ ok: false, error: UNAVAILABLE });
   const { org, letter } = found;
-  // A withdrawn or replaced letter is not shown at all; an answered or lapsed one is, with why it can't be answered.
+  // A withdrawn or replaced letter is not shown at all. An answered or lapsed one shows only that, never its terms or
+  // its PDF: the link was for answering, and it is used up.
   if (letter.get('status') !== 'RELEASED' || ((letter.get('kind') as string | undefined) ?? 'OFFER') !== 'OFFER') return res.status(404).json({ ok: false, error: UNAVAILABLE });
+  const refusal = cannotAnswer(letter);
   if (req.query.file === '1') {
+    if (refusal) return res.status(404).json({ ok: false, error: UNAVAILABLE });
     const file = await db.doc(`orgs/${o}/employees/${letter.get('employeeId')}/documents/${letter.get('documentId')}`).get();
     if (!file.exists) return res.status(404).json({ ok: false, error: UNAVAILABLE });
     const stored = file.get('storageBucket') as string | undefined;
     const [bytes] = await (stored ? getStorage().bucket(stored) : bucket()).file(file.get('storagePath') as string).download();
     return res.status(200).set('Content-Type', 'application/pdf').set('Content-Disposition', 'inline; filename="offer-letter.pdf"').send(bytes);
   }
-  const refusal = cannotAnswer(letter);
   return res.status(200).json({
     ok: true,
     org: { name: String(org.get('name') ?? ''), ...publicBranding(brandingOf(org)) },
-    offer: offerSummary(letter),
+    offer: refusal ? null : offerSummary(letter),
+    acceptance: (letter.get('acceptance.status') as string | undefined) ?? null,
     canAnswer: !refusal,
     why: refusal?.message ?? null,
   });

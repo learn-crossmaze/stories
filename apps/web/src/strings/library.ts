@@ -574,6 +574,9 @@ export const lt = {
   waitingHint: (limit: string) => `Refunds above ${limit} wait here until someone else who may approve refunds approves or rejects them. Nothing is refunded before that.`,
   waitingHintNoLimit: 'Refunds asked for before the limit was removed wait here until someone else approves or rejects them.',
   refundNeedsApproval: (limit: string) => `Refunds above ${limit} need a second person: this one waits for someone else to approve it before any money moves.`,
+  refundNeedsApprovalTotal: (limit: string, before: string) =>
+    `${before} has already been refunded on this payment, and refunds above ${limit} on one payment in all need a second person: this one waits for someone else to approve it before any money moves.`,
+  refundTransferOnApproval: 'Send the transfer only once it is approved: whoever approves it enters its reference.',
   refundAskSubmit: (amount: string) => `Ask to refund ${amount}`,
   refundAsked: (amount: string, who: string) => `Refund of ${amount} to ${who} is waiting for approval. Those who may approve it have been told.`,
   askedByCol: 'Asked by',
@@ -586,6 +589,11 @@ export const lt = {
   withdrawRefundTitle: 'Withdraw refund request',
   approveRefundBody: (amount: string, who: string, online: boolean) =>
     `${amount} goes back to ${who}${online ? ' through Razorpay, from the branch\'s Razorpay balance' : '. Give the money back at the counter as recorded'}.`,
+  approveTransferBody: (amount: string, who: string) =>
+    `Send ${amount} to ${who} by the transfer asked for (UPI or bank), then enter its reference here and approve. It is recorded as refunded when you approve.`,
+  approveTransferReference: 'Reference of the transfer',
+  approveTransferHint: 'The UPI or bank reference number of the money you sent.',
+  refundRefundedBefore: (amount: string) => `${amount} already refunded on this payment`,
   rejectRefundNote: 'Why it is not approved',
   rejectRefundHint: 'Whoever asked sees this.',
   withdrawRefundBody: 'Nothing has been refunded. You can ask again later.',
@@ -594,7 +602,8 @@ export const lt = {
   refundWithdrawn: 'Refund request withdrawn.',
   // Library rules → Refund limit
   refundLimitTitle: 'Refunds that need a second person',
-  refundLimitIntro: 'A refund above this amount is asked for by one person and approved by someone else who may approve refunds; up to it, whoever may refund does it alone. Leave it empty for no limit.',
+  refundLimitIntro:
+    'A refund above this amount is asked for by one person and approved by someone else who may approve refunds; up to it, whoever may refund does it alone. It counts all the refunds on one payment together, so a large refund can\'t be split into small ones. Leave it empty for no limit.',
   refundLimitLabel: 'Needs approval above (₹)',
   refundLimitOrg: 'Whole organization',
   refundLimitAt: (branch: string) => `Refund limit at ${branch}`,

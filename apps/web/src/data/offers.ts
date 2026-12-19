@@ -57,8 +57,11 @@ export interface OfferAcceptance {
   at?: unknown;
   reason?: string | null;
 }
-/** An offer's answer: an offer released before answers were taken online waits like a new one. */
-export const acceptanceOf = (o: OfferLetter): AcceptanceStatus | null => (letterKind(o) === 'OFFER' ? (o.acceptance?.status ?? 'WAITING') : null);
+/**
+ * An offer's answer online. An offer released before answers were taken online has none (null, as other letters): HR
+ * settled it as before, and its employee, who may have joined long ago, is never asked to answer it.
+ */
+export const acceptanceOf = (o: OfferLetter): AcceptanceStatus | null => (letterKind(o) === 'OFFER' ? (o.acceptance?.status ?? null) : null);
 
 export const letterKind = (o: OfferLetter): LetterKind => o.kind ?? 'OFFER';
 export const letterName = (o: OfferLetter) => o.templateName ?? 'Offer letter';

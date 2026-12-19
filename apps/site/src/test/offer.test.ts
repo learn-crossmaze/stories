@@ -18,6 +18,7 @@ const data = (over: Partial<OfferPage> = {}): OfferPage => ({
     offerId: 'ol1', number: 'OL/EMP-0007/2026/1', employeeName: 'Nita <b>Rao</b>', designation: 'Library Assistant', department: 'Operations',
     joiningDate: '2027-01-05', annualCtc: 264000, workLocation: 'Central, Bengaluru', acceptBy: '2026-12-28', issuedOn: '2026-12-18', acceptance: 'WAITING',
   },
+  acceptance: 'WAITING',
   canAnswer: true,
   why: null,
   ...over,
@@ -82,10 +83,15 @@ describe('the offer page', () => {
     expect(box.textContent).toContain('The date to accept this offer has passed.');
   });
 
-  it('an answered letter shows why it takes no answer, and no form', () => {
-    renderOffer(box, link, data({ canAnswer: false, why: 'This offer has already been accepted.', offer: { ...data().offer, acceptance: 'ACCEPTED' } }), vi.fn());
+  it('an answered or lapsed letter shows only why it takes no answer: no form, no terms, no PDF', () => {
+    renderOffer(box, link, data({ canAnswer: false, why: 'This offer has already been accepted.', offer: null, acceptance: 'ACCEPTED' }), vi.fn());
     expect(box.querySelector('form')).toBeNull();
-    expect(box.textContent).toContain('This offer has already been accepted.');
+    expect(box.querySelector('a')).toBeNull();
+    expect(box.textContent).toBe('This offer has already been accepted.');
+    expect(box.querySelector('[data-tone]')!.getAttribute('data-tone')).toBe('ok');
+    renderOffer(box, link, data({ canAnswer: false, why: 'The date to accept this offer has passed. Ask HR for a new offer letter.', offer: null, acceptance: 'WAITING' }), vi.fn());
+    expect(box.textContent).not.toContain('Nita');
+    expect(box.querySelector('[data-tone]')!.getAttribute('data-tone')).toBe('error');
     expect(UNAVAILABLE).toContain('ask HR');
   });
 });

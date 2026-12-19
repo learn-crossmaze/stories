@@ -209,6 +209,8 @@ export const REASONS = {
   OFFER_LAPSED: { kind: 'failed-precondition', message: 'The date to accept this offer has passed. Ask HR for a new offer letter.' },
   /** Accepting or declining an offer already answered, withdrawn or replaced. */
   OFFER_ANSWERED: { kind: 'failed-precondition', message: 'This offer has already been answered.' },
+  /** Answering online an offer released before offers were answered online: HR settles it as before (D41). */
+  OFFER_NOT_ONLINE: { kind: 'failed-precondition', message: 'This offer letter was released before offers could be answered online. Speak to HR about it.' },
   TEMPLATE_ARCHIVED: { kind: 'failed-precondition', message: 'Archived templates cannot be changed.' },
   TEMPLATE_PUBLISHED: { kind: 'failed-precondition', message: 'The letter type and branch of a published template are fixed. Make a new template instead.' },
   ATTENDANCE_NOT_FINALIZED: { kind: 'failed-precondition', message: 'Finalize attendance for the month first.' },

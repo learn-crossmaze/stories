@@ -24,8 +24,13 @@ import { type ChecklistItem, canFor, isOwnRecord, loadEmployee } from './model.j
  *
  * The joining link carries a random code. Only its SHA-256 digest is kept (on the letter, `joiningLink.digest`), so
  * the link can't be read back from the database: whoever releases offers at the branch makes a new one when they need
- * it, which stops the one before. The website's function needs no secret for it (index.ts, SITE), and a letter that is
- * answered, replaced or withdrawn, or whose date has passed, takes its link with it.
+ * it, which stops the one before. The website's function needs no secret for it (index.ts, SITE). A replaced or
+ * withdrawn letter takes its link with it; once the letter is answered or its date has passed, the link shows only
+ * that, never the terms or the PDF (offerPublic.ts).
+ *
+ * Only an offer released with an answer waiting (`acceptance`, from the release) is answered online. One released
+ * before answers were taken online has none: it stays as it was, settled by HR (a signed copy), and is never offered to
+ * its employee to answer, who may long since have joined.
  */
 
 const offersCol = (orgId: string) => db.collection(`orgs/${orgId}/offerLetters`);
@@ -56,7 +61,7 @@ export function offerSummary(letter: DocumentSnapshot) {
     acceptBy: (letter.get('acceptBy') as string | null) ?? null,
     issuedOn: letter.get('issuedOn') as string,
     status: letter.get('status') as string,
-    acceptance: (letter.get('acceptance.status') as string | undefined) ?? 'WAITING',
+    acceptance: (letter.get('acceptance.status') as string | undefined) ?? null,
   };
 }
 
@@ -64,7 +69,8 @@ export function offerSummary(letter: DocumentSnapshot) {
 export function cannotAnswer(letter: DocumentSnapshot, today = dateKeyIST(new Date())) {
   if (((letter.get('kind') as string | undefined) ?? 'OFFER') !== 'OFFER') return errors.notFound('Offer letter');
   if (letter.get('status') !== 'RELEASED') return errors.conflict('NOT_RELEASED', 'This offer letter has been withdrawn or replaced by a newer one.');
-  const answered = (letter.get('acceptance.status') as string | undefined) ?? 'WAITING';
+  const answered = letter.get('acceptance.status') as string | undefined;
+  if (answered === undefined) return errors.conflict('OFFER_NOT_ONLINE');
   if (answered !== 'WAITING') return errors.conflict('OFFER_ANSWERED', answered === 'ACCEPTED' ? 'This offer has already been accepted.' : 'This offer has already been declined.');
   const acceptBy = letter.get('acceptBy') as string | null;
   if (acceptBy && today > acceptBy) return errors.conflict('OFFER_LAPSED');
@@ -81,11 +87,14 @@ export function recordAnswer(tx: Transaction, orgId: string, letter: DocumentSna
   if (refusal) throw refusal;
   const accepted = decision === 'ACCEPT';
   if (!accepted && reason.length < 3) throw errors.invalid('Say why you are declining the offer.', 'reason');
-  const current = (letter.get('acceptance.status') as string | undefined) ?? 'WAITING';
+  const current = letter.get('acceptance.status') as string;
   const status = offerAcceptanceMachine.assert(current, accepted ? 'ACCEPTED' : 'DECLINED');
   const name = (employee.get('fullName') as string | undefined) ?? (letter.get('employeeName') as string);
   tx.update(letter.ref, {
-    acceptance: { status, by: who.by, uid: who.uid, name, at: FieldValue.serverTimestamp(), ip: who.client.ip, userAgent: who.client.userAgent, reason: accepted ? null : reason },
+    acceptance: {
+      status, by: who.by, uid: who.uid, name, at: FieldValue.serverTimestamp(),
+      ip: who.client.ip, forwardedFor: who.client.forwardedFor, userAgent: who.client.userAgent, reason: accepted ? null : reason,
+    },
     updatedAt: FieldValue.serverTimestamp(),
   });
   // While joining, accepting online counts as the signed offer letter (HR can still untick it).
@@ -101,7 +110,7 @@ export function recordAnswer(tx: Transaction, orgId: string, letter: DocumentSna
     entityId: employee.id,
     branchId,
     before: { offerId: letter.id, acceptance: current },
-    after: { offerId: letter.id, number: letter.get('number'), acceptance: status, by: who.by, ip: who.client.ip, userAgent: who.client.userAgent },
+    after: { offerId: letter.id, number: letter.get('number'), acceptance: status, by: who.by, ip: who.client.ip, forwardedFor: who.client.forwardedFor, userAgent: who.client.userAgent },
     reason: accepted ? null : reason,
   });
   return {
@@ -146,7 +155,7 @@ export const respond = command(
     const employee = await loadEmployee(tx, input.orgId, letter.get('employeeId') as string);
     // Only the person it is for answers it: nobody answers for someone else, whatever their role.
     if (!isOwnRecord(actor, employee)) throw errors.notFound('Offer letter');
-    return recordAnswer(tx, input.orgId, letter, employee, input.decision, input.reason, { by: 'EMPLOYEE', uid: actor.uid, client: client ?? { ip: null, userAgent: null } }, auditCtx(actor, requestId));
+    return recordAnswer(tx, input.orgId, letter, employee, input.decision, input.reason, { by: 'EMPLOYEE', uid: actor.uid, client: client ?? { ip: null, forwardedFor: null, userAgent: null } }, auditCtx(actor, requestId));
   },
   async (result: Answered, { uid, orgId, requestId }) => tellHr(orgId, result, requestId, uid),
 );

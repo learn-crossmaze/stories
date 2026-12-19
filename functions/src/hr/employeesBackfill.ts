@@ -8,7 +8,7 @@ import { employeeNumbering, renderCode, reserveCodes, type TokenValues } from '.
 import { ALL_BRANCHES, type Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { auditCtx } from './common.js';
-import { employeeCodeRef, employeesCol, newEmployee, requireFor } from './model.js';
+import { employeeCodeRef, employeesCol, lettersToRelink, newEmployee, requireFor } from './model.js';
 
 const BACKFILL_BATCH = 100;
 
@@ -69,6 +69,15 @@ export const backfill = command(
       commits.push(next.commit);
     }
 
+    // Letters already released to a record linked here become the person's (model.ts lettersToRelink): read before
+    // the first write.
+    const relinks = await Promise.all(
+      batch.map((m) => {
+        const match = m.email ? unlinkedByEmail.get(m.email.toLowerCase()) : undefined;
+        return match ? lettersToRelink(tx, input.orgId, match.id) : null;
+      }),
+    );
+
     let created = 0;
     let linked = 0;
     for (const commit of commits) commit();
@@ -79,6 +88,7 @@ export const backfill = command(
       if (match) {
         const code = match.get('code') as string;
         tx.update(match.ref, { uid: m.uid, updatedAt: FieldValue.serverTimestamp() });
+        relinks[i]?.(m.uid);
         tx.set(employeeCodeRef(input.orgId, code), { uid: m.uid, employeeDocId: match.id });
         if (m.employeeId && m.employeeId !== code && indexes[i]?.exists && !indexes[i]!.get('employeeDocId')) tx.delete(indexes[i]!.ref);
         tx.update(mRef, { employeeId: code });

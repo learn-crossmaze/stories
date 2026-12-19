@@ -113,16 +113,20 @@ export function RefundDialog({ orgId, payment, memberName, onClose, onDone }: { 
 
   const amountMinor = toMinor(amount);
   const depositMinor = fromDeposit.trim() ? toMinor(fromDeposit) : 0;
+  const limitMinor = limit.data ?? null;
+  // The limit is for all the refunds on the payment together (as the server counts them).
+  const refundedBefore = payment.refundedMinor ?? 0;
+  const needsApproval = limitMinor !== null && Number.isFinite(amountMinor) && refundedBefore + amountMinor > limitMinor;
+  // A UPI or bank transfer asked for is sent only once approved: the approver gives its reference then.
+  const needsReference = method !== 'RAZORPAY' && method !== 'OFFLINE_CASH' && !needsApproval;
   const errors = {
     amount: !Number.isFinite(amountMinor) || amountMinor < 100 ? lt.refundMin : amountMinor > left ? lt.refundMax(money(left)) : undefined,
     deposit:
       !Number.isFinite(depositMinor) || depositMinor < 0 ? lt.refundMin : depositMinor > Math.min(maxDeposit, amountMinor || 0) ? lt.refundDepositMax(money(Math.min(maxDeposit, amountMinor || 0))) : undefined,
-    reference: method !== 'RAZORPAY' && method !== 'OFFLINE_CASH' && reference.trim().length < 4 ? lt.refundReferenceNeeded : undefined,
+    reference: needsReference && reference.trim().length < 4 ? lt.refundReferenceNeeded : undefined,
     reason: reason.trim().length < 3 ? t.required : undefined,
   };
   const e = (k: keyof typeof errors) => (touched ? errors[k] : undefined);
-  const limitMinor = limit.data ?? null;
-  const needsApproval = limitMinor !== null && Number.isFinite(amountMinor) && amountMinor > limitMinor;
 
   const submit = async (ev: React.FormEvent) => {
     ev.preventDefault();
@@ -131,7 +135,7 @@ export function RefundDialog({ orgId, payment, memberName, onClose, onDone }: { 
     setBusy(true);
     setError(null);
     try {
-      const input: RefundInput = { orgId, paymentId: payment.id, amountMinor, depositMinor, method, reference: reference.trim(), speed, reason: reason.trim() };
+      const input: RefundInput = { orgId, paymentId: payment.id, amountMinor, depositMinor, method, reference: needsReference ? reference.trim() : '', speed, reason: reason.trim() };
       const who = memberName ?? payment.memberCode ?? '';
       if (needsApproval) {
         await requestRefund(input, requestId);
@@ -197,12 +201,17 @@ export function RefundDialog({ orgId, payment, memberName, onClose, onDone }: { 
                 onChange={setMethod}
                 options={(['OFFLINE_CASH', 'OFFLINE_UPI', 'OFFLINE_BANK_TRANSFER'] as const).map((m) => ({ value: m, label: methodLabel(m) }))}
               />
-              {method !== 'OFFLINE_CASH' && <TextField label={lt.reference} value={reference} onChange={setReference} error={e('reference')} />}
+              {needsReference && <TextField label={lt.reference} value={reference} onChange={setReference} error={e('reference')} />}
             </>
           )}
         </div>
         <TextField label={lt.refundReason} value={reason} onChange={setReason} error={e('reason')} />
-        {needsApproval && <Notice tone="warn">{lt.refundNeedsApproval(money(limitMinor))}</Notice>}
+        {needsApproval && (
+          <Notice tone="warn">
+            {refundedBefore > 0 ? lt.refundNeedsApprovalTotal(money(limitMinor), money(refundedBefore)) : lt.refundNeedsApproval(money(limitMinor))}
+            {method === 'OFFLINE_UPI' || method === 'OFFLINE_BANK_TRANSFER' ? ` ${lt.refundTransferOnApproval}` : ''}
+          </Notice>
+        )}
         <FormError error={error ?? limit.error} />
         <DialogActions
           busy={busy}

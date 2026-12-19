@@ -70,8 +70,11 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   without a Stories sign-in reads and answers their offer letter through the joining link HR sent them
   (docs/HRMS.md §12): it shows the letter's terms, opens its PDF and takes "I accept" or "Decline" with a reason
   (`apps/site/src/offer.ts`; `GET`/`POST /api/offer`, served by `sitePublic`, never cached; 30 tries an hour per
-  visitor and 600 for everyone together). A link that doesn't fit, or one no longer in use, says only that it is not
-  available and to ask HR for a new one.
+  visitor and 600 for everyone together). A link that doesn't fit, or one for a letter replaced or withdrawn, says
+  only that it is not available and to ask HR for a new one. Once the letter is answered or its date has passed, the
+  link is used up: it says only that (already accepted or declined, or the date has passed), never the terms or the
+  PDF again. The answer is kept with the time, the browser and the chain of addresses the request came through
+  (`X-Forwarded-For`, whose right-hand entries Google's servers add).
 
   A visitor is their address as the first `X-Forwarded-For` entry, hashed with the day (nothing that identifies them
   is kept). Anyone can claim any address there, so only the whole-website caps bound a flood; they sit far above real

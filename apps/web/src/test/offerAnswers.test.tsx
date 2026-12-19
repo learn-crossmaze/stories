@@ -82,6 +82,15 @@ describe('Your offer letter (My profile)', () => {
     await waitFor(() => expect(calls[0]).toMatchObject({ action: 'offers-respond', decision: 'DECLINE', reason: 'Moving to another city' }));
   });
 
+  // 2026-12-18: letters released before answers were taken online have no `acceptance`; their employees, often long
+  // since joined, are never asked to answer them.
+  it('shows nothing for an offer released before answers were taken online', async () => {
+    world.mine = [offer({ acceptance: undefined, acceptBy: '2020-01-01' }), offer({ id: 'l0', acceptance: undefined, acceptBy: null })];
+    const { container } = render(<MyOfferCard orgId="o1" />);
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    expect(screen.queryByRole('button', { name: ht.myOfferAccept })).not.toBeInTheDocument();
+  });
+
   it('offers no answer once the date has passed', async () => {
     world.mine = [offer({ acceptBy: '2020-01-01' })];
     render(<MyOfferCard orgId="o1" />);
@@ -110,7 +119,8 @@ describe('the answer as HR sees it', () => {
 
   it('offers a joining link only while the offer can still be answered', () => {
     expect(linkable(offer())).toBe(true);
-    expect(linkable(offer({ acceptance: undefined }))).toBe(true);
+    // 2026-12-18: an offer released before answers were taken online gets no link (the server refuses one).
+    expect(linkable(offer({ acceptance: undefined }))).toBe(false);
     expect(linkable(offer({ acceptance: { status: 'ACCEPTED' } }))).toBe(false);
     expect(linkable(offer({ acceptBy: '2020-01-01' }))).toBe(false);
     expect(linkable(offer({ status: 'SUPERSEDED' }))).toBe(false);

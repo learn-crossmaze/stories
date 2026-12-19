@@ -24,6 +24,7 @@ import {
   employeesCol,
   type EmployeeStatus,
   findEmployeeFor,
+  lettersToRelink,
   loadEmployee,
   newEmployee,
   requireFor,
@@ -371,11 +372,13 @@ export const linkAccount = command(
     if (oldIndex?.exists && oldIndex.get('employeeDocId') && oldIndex.get('employeeDocId') !== input.employeeId) {
       throw errors.conflict('DUPLICATE_EMPLOYEE', `This account already uses employee ID ${oldCode}.`);
     }
+    const relink = await lettersToRelink(tx, input.orgId, input.employeeId);
 
     if (oldIndex?.exists && oldIndex.get('uid') === account.uid) tx.delete(oldIndex.ref);
     if (m.exists) tx.update(mRef, { employeeId: code });
     tx.set(employeeCodeRef(input.orgId, code), { uid: account.uid, employeeDocId: input.employeeId });
     tx.update(snap.ref, { uid: account.uid, email: input.email, emailLower: input.email, updatedAt: FieldValue.serverTimestamp() });
+    relink(account.uid);
     addHistory(tx, actor, input.orgId, input.employeeId, { type: 'ACCOUNT', effectiveDate: dateKeyIST(new Date()), changes: { account: { from: null, to: input.email } } });
     recordAudit(tx, auditCtx(ctx), input.orgId, { action: 'employee.linkAccount', entityType: 'employee', entityId: input.employeeId, branchId: snap.get('branchId'), after: { uid: account.uid, email: input.email, replacedEmployeeId: oldCode !== code ? oldCode : null } });
     return { employeeId: input.employeeId, uid: account.uid };

@@ -6,6 +6,7 @@ import { money } from '../catalogue/model.js';
 import { recordAudit } from '../core/audit.js';
 import { query, requestIdSchema } from '../core/callable.js';
 import { errors } from '../core/errors.js';
+import { LINKS, type Notice, notifyNew } from '../core/notify.js';
 import { RetryLater } from '../core/retry.js';
 import { db } from '../core/firebase.js';
 import { branchValues, inEffect } from '../core/overrides.js';
@@ -131,6 +132,22 @@ export async function refundLimitAt(tx: Transaction, orgId: string, branchId: st
 }
 
 /**
+ * Whether a refund of `amountMinor` on `pay` needs a second person (D40). The limit is for all the refunds on one
+ * payment together (made, in progress or approved: the payment's `refundedMinor`), so splitting a large refund into
+ * small ones doesn't go round it.
+ */
+export const needsApproval = (pay: DocumentSnapshot, amountMinor: number, limit: number | null): limit is number =>
+  limit !== null && ((pay.get('refundedMinor') as number | undefined) ?? 0) + amountMinor > limit;
+
+/** Why a refund needs a second person, in plain words. */
+export function approvalReason(pay: DocumentSnapshot, limit: number) {
+  const before = (pay.get('refundedMinor') as number | undefined) ?? 0;
+  return before > 0
+    ? `${rupeesText(before)} has already been refunded on this payment, and refunds above ${rupeesText(limit)} on one payment in all need a second person. Ask for approval instead.`
+    : `Refunds above ${rupeesText(limit)} need a second person. Ask for approval instead.`;
+}
+
+/**
  * Checks a refund of `pay` can be made as asked: a payment received, enough left on it (less what refund requests
  * still waiting hold), the way the money came, and the deposit part. Resolves to Razorpay's payment id, if any.
  */
@@ -242,10 +259,9 @@ export const refundPayment = query('payments-refund', refundSchema, async ({ act
       refundLimitAt(tx, input.orgId, branchId),
     ]);
     const gatewayPaymentId = checkRefundable(pay, account, input, waiting);
-    // Above the limit, a second person approves it first (billing/refundApprovals.ts, D40).
-    if (limit !== null && input.amountMinor > limit) {
-      throw errors.conflict('REFUND_NEEDS_APPROVAL', `Refunds above ${rupeesText(limit)} need a second person. Ask for approval instead.`);
-    }
+    // Above the limit (this refund with those already on the payment), a second person approves it first
+    // (billing/refundApprovals.ts, D40).
+    if (needsApproval(pay, input.amountMinor, limit)) throw errors.conflict('REFUND_NEEDS_APPROVAL', approvalReason(pay, limit));
     const offline = writeRefund(tx, input.orgId, refundRef, pay, member, account, input, { uid: actor.uid, email: actor.email }, audit);
     return { replay: null, branchId, memberId, gatewayPaymentId, offline };
   });
@@ -327,12 +343,17 @@ async function settle(orgId: string, refundId: string, refund: RazorpayRefund, a
   });
 }
 
-/** The refund did not happen: marks it FAILED and gives the amount back to the payment (and exactly the deposit it took, if any). */
+/**
+ * The refund did not happen: marks it FAILED and gives the amount back to the payment (and exactly the deposit it
+ * took, if any). A refund a second person approved tells them and whoever asked (tellFailed), also when it was
+ * already FAILED, so a step run again after the notice failed still sends it (once).
+ */
 async function release(orgId: string, refundId: string, why: string, audit: AuditActor) {
-  await db.runTransaction(async (tx) => {
+  const failed = await db.runTransaction(async (tx) => {
     const ref = db.doc(`orgs/${orgId}/payments/${refundId}`);
     const r = await tx.get(ref);
-    if (!r.exists || !OPEN_REFUND.includes(r.get('status'))) return;
+    if (!r.exists) return null;
+    if (!OPEN_REFUND.includes(r.get('status'))) return r.get('status') === 'FAILED' ? r : null;
     const memberId = r.get('memberId') as string;
     const taken = depositTakenOf(r);
     // What the payment counts as refunded from its deposit: the reserved part until settled, then what was taken.
@@ -353,7 +374,25 @@ async function release(orgId: string, refundId: string, why: string, audit: Audi
       action: 'payment.refundFailed', entityType: 'payment', entityId: r.get('refundOf'), branchId: r.get('branchId'), memberId,
       after: { refundId, amountMinor: r.get('amountMinor'), depositRestoredMinor: taken, failure: why },
     });
+    return r;
   });
+  if (failed) await tellFailed(orgId, failed, (failed.get('failure') as string | null | undefined) ?? why);
+}
+
+/**
+ * An approved refund (D40) that failed after the approval: the money did not reach the member, so whoever asked and
+ * whoever approved are told, once per refund. A refund made directly tells nobody: its maker saw the answer.
+ */
+async function tellFailed(orgId: string, r: DocumentSnapshot, why: string) {
+  const approval = r.get('approval') as { requestedBy?: string; approvedBy?: string } | undefined;
+  if (!approval) return;
+  const who = (r.get('memberName') as string | null | undefined) ?? (r.get('memberCode') as string | null | undefined) ?? null;
+  const notice: Notice = {
+    orgId, kind: 'refund.failed', branchId: (r.get('branchId') as string | null | undefined) ?? null, key: `refund-failed-${r.id}`, link: LINKS.payments,
+    title: `Refund of ${rupeesText(r.get('amountMinor') as number)}${who ? ` to ${who}` : ''} did not go through`,
+    body: `${why.endsWith('.') ? why : `${why}.`} Nothing was refunded: ask for the refund again if it is still due.`,
+  };
+  await notifyNew([approval.requestedBy, approval.approvedBy].map((uid) => ({ uid, notice })));
 }
 
 /** Razorpay confirmed a refund that is PENDING here: it is now SUCCESS. */
@@ -424,9 +463,12 @@ export async function recheckRefund(orgId: string, r: DocumentSnapshot, source: 
   // (askApproved): until UNASKED_RELEASE_MS, by when that step has had all its tries, it is left to it.
   const age = Date.now() - ((r.get('at') as Timestamp | undefined)?.toMillis() ?? 0);
   if (r.get('approval') && !r.get('gateway.askedAt') && r.get('status') === 'PROCESSING') {
-    if (age > UNASKED_RELEASE_MS) await release(orgId, r.id, 'Razorpay was never asked for this approved refund. Approve it again if it is still due.', by);
+    if (age > UNASKED_RELEASE_MS) await release(orgId, r.id, 'Razorpay was never asked for this approved refund.', by);
     return;
   }
+  // "Never made" counts from when Razorpay was asked: an approved refund may be asked long after it was approved.
+  const asked = (r.get('gateway.askedAt') as Timestamp | null | undefined)?.toMillis();
+  const sinceAsked = asked === undefined ? age : Date.now() - asked;
   const creds = await loadCredentials(null, orgId, r.get('branchId'), { requireEnabled: false });
   let refund: RazorpayRefund | null = null;
   const gatewayRefundId = r.get('gateway.refundId') as string | null;
@@ -437,7 +479,7 @@ export async function recheckRefund(orgId: string, r: DocumentSnapshot, source: 
     refund = list.items.find((i) => i.receipt === r.id) ?? null;
   }
   if (refund) await applyRefundStatus(orgId, r.id, refund, source);
-  else if (r.get('status') === 'PROCESSING' && age > RELEASE_AFTER_MS) await release(orgId, r.id, 'Razorpay has no record of this refund.', by);
+  else if (r.get('status') === 'PROCESSING' && sinceAsked > RELEASE_AFTER_MS) await release(orgId, r.id, 'Razorpay has no record of this refund.', by);
 }
 
 /** Asks Razorpay where a refund stands (pending refunds usually complete within 5–7 working days). */
@@ -466,13 +508,17 @@ export async function askApproved(orgId: string, refundId: string, audit: AuditA
   const ref = db.doc(`orgs/${orgId}/payments/${refundId}`);
   const claim = await db.runTransaction(async (tx) => {
     const r = await tx.get(ref);
-    if (!r.exists || r.get('status') !== 'PROCESSING' || r.get('method') !== 'RAZORPAY') return null;
-    if (r.get('gateway.askedAt')) return { asked: true, r };
+    if (!r.exists || r.get('method') !== 'RAZORPAY') return null;
+    // Released on an earlier run whose notice didn't go: send it now (once).
+    if (r.get('status') === 'FAILED') return { step: 'failed' as const, r };
+    if (r.get('status') !== 'PROCESSING') return null;
+    if (r.get('gateway.askedAt')) return { step: 'asked' as const, r };
     tx.update(ref, { 'gateway.askedAt': FieldValue.serverTimestamp() });
-    return { asked: false, r };
+    return { step: 'ask' as const, r };
   });
   if (!claim) return;
-  if (claim.asked) {
+  if (claim.step === 'failed') return tellFailed(orgId, claim.r, (claim.r.get('failure') as string | null | undefined) ?? 'The refund failed.');
+  if (claim.step === 'asked') {
     try {
       await recheckRefund(orgId, await ref.get(), 'check', audit);
     } catch (e) {

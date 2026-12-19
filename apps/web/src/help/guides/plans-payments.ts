@@ -51,11 +51,13 @@ export const guide: Guide = {
     {
       title: 'Refund above the limit: ask, then someone else approves',
       steps: [
-        'If Library rules set a refund limit, the Refund dialog says when the amount is above it, and its button reads "Ask to refund" with the amount.',
+        'If Library rules set a refund limit, the Refund dialog says when the refund is above it, and its button reads "Ask to refund" with the amount. The limit is for all the refunds on one payment together: what was refunded on it before counts too.',
         'Press it. Nothing is refunded yet: the request waits on the "Waiting for approval" tab of Payments & refunds, and those who may approve refunds at the branch are told.',
+        'For a UPI or bank transfer, don\'t send any money yet and don\'t enter a reference: the transfer is made once the refund is approved.',
         'Someone else who may approve refunds opens "Waiting for approval" and presses "Approve" (the refund is made then) or "Reject" with a reason. You can never approve a refund you asked for.',
+        'Approving a UPI or bank transfer: send the money to the member first, then enter the transfer\'s reference in the Approve window.',
         'Changed your mind before anyone decided? Press "Withdraw" on your own request.',
-        'Whoever asked is told whether it was approved.',
+        'Whoever asked is told whether it was approved. If an approved online refund then fails at the gateway, both of you are told: nothing reached the member, so ask for it again if it is still due.',
       ],
     },
     {

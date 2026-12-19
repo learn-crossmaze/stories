@@ -38,7 +38,8 @@ export const RELEASES: Release[] = [
     title: 'Who else is away, when you decide leave',
     for: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
     lines: [
-      'On Leave → Requests, “Also away then” shows everyone else at the branch on approved or waiting leave on any of the request’s days, marking those in the same department, with Approve and Reject in the same window.',
+      'On Leave → Requests (and an employee’s Leave tab), Approve first shows everyone else at the branch on approved or waiting leave on any of the request’s days, marking those in the same department, with Approve and Reject in the same window.',
+      'Approve selected first shows each chosen request’s busiest day, with the warning on any that would leave the branch short, before approving them together.',
       'It says how many would be away on the busiest day, and warns when that is more than a set share of the branch’s staff or of the department. The decision is still yours.',
       'The share is 25% unless you change it under Master control → Leave types → Warn when many are away; a branch may keep its own.',
     ],
@@ -48,7 +49,7 @@ export const RELEASES: Release[] = [
     title: 'Archiving a branch lists the work still open there',
     for: ['SUPER_ADMIN', 'BRANCH_OWNER'],
     lines: [
-      'Archive on Organization → Branches now first lists what is still open at the branch: plans, books on loan, deposits, copies, deliveries, transfers, staff and unpaid payment links, each with its count and a link to where it is dealt with.',
+      'Archive on Organization → Branches now first lists what is still open at the branch: plans, books on loan, deposits, copies, deliveries, transfers, staff, unpaid payment links, cancelled links the payment gateway hasn’t closed yet, refunds waiting for approval and refunds still on their way, each with its count and a link to where it is dealt with.',
       'A branch can be archived only once nothing is left. Press “Check again” after finishing or moving the work.',
     ],
   },
@@ -58,8 +59,10 @@ export const RELEASES: Release[] = [
     for: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'EMPLOYEE'],
     lines: [
       'A released offer letter now waits for an answer. The person reads it and presses “I accept”, or “Decline” with a reason, before the date to accept by: on My profile → Your offer letter if they can sign in, or on the website through a joining link HR sends them.',
-      'HR makes the link with “Joining link” on the offer. It is shown once; a new link stops the old one, and it stops working once the offer is answered, replaced or withdrawn, or its date passes.',
-      'Stories records who answered, when, and the address and browser the answer came from, and tells HR. The offer letters list shows the answer under each offer.',
+      'HR makes the link with “Joining link” on the offer. It is shown once and a new link stops the old one. Once the offer is answered or its date passes, the link only says so (no terms, no letter); a replaced or withdrawn offer’s link no longer works.',
+      'If you link someone’s account after releasing their offer, the offer becomes theirs to read and answer when signed in.',
+      'Stories records who answered, when, the browser and the internet addresses the answer came through, and tells HR. The offer letters list shows the answer under each offer.',
+      'Offers released before today are not answered online: settle them with a signed copy as before.',
       'While someone is joining, accepting is one of the items on Complete my profile, and it ticks “Offer letter signed” on their checklist.',
     ],
   },
@@ -69,8 +72,11 @@ export const RELEASES: Release[] = [
     for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
     lines: [
       'Master control → Library rules has a new setting, Refunds that need a second person: an amount in rupees above which a refund must be approved by someone else. It is off until you set it, and a branch may keep its own.',
+      'The limit is for all the refunds on one payment together: what was refunded on it before counts, so a large refund can’t be split into small ones.',
       'Above it, the Refund dialog’s button reads “Ask to refund”. Nothing is refunded yet: the request waits on the new “Waiting for approval” tab of Payments & refunds, and those who may approve refunds at the branch are told.',
       'A Branch Owner or Finance Admin other than the person who asked presses “Approve” (the refund is made then, online ones through the payment gateway) or “Reject” with a reason. Whoever asked can “Withdraw” it until then, and is told of the decision.',
+      'A UPI or bank transfer is asked for without a reference: whoever approves it sends the money and enters the transfer’s reference when approving.',
+      'If an approved online refund fails at the gateway afterwards, whoever asked and whoever approved are told, so it can be asked for again.',
     ],
   },
   {

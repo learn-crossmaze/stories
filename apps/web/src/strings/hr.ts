@@ -421,9 +421,10 @@ export const ht = {
   todoLeave: (n: number) => `${n} leave request${n === 1 ? '' : 's'} to decide`,
   onLeaveToday: 'On leave today',
   // "Also away then" on a request waiting for a decision (admin/people/AlsoAway.tsx; docs/DECISIONS.md D44).
-  alsoAway: 'Also away then',
-  alsoAwayFor: (name: string) => `Who else is away while ${name} is`,
   alsoAwayTitle: (name: string) => `Also away while ${name} is on leave`,
+  alsoAwayManyTitle: (n: number) => `Approve ${n} leave ${n === 1 ? 'request' : 'requests'}?`,
+  alsoAwayManyWarned: (warned: number, n: number) =>
+    `${warned} of these ${n} would leave the branch short-staffed on some day. Untick ${warned === 1 ? 'it' : 'them'} and decide ${warned === 1 ? 'it' : 'them'} one at a time if the branch can't manage.`,
   alsoAwayCaption: 'Others at the same branch on approved or waiting leave on these days',
   alsoAwayNobody: 'Nobody else at this branch is on leave on these days.',
   alsoAwayDays: 'Away on',
@@ -783,7 +784,7 @@ export const ht = {
   myOfferAccept: 'I accept',
   myOfferDecline: 'Decline',
   myOfferAcceptTitle: 'Accept the offer',
-  myOfferAcceptBody: 'Your acceptance is recorded with the time, and the address and browser it came from, as your signature on the letter. It cannot be undone here: speak to HR if anything changes.',
+  myOfferAcceptBody: 'Your acceptance is kept on the letter with the time, and the internet address and browser it came from. It cannot be undone here: speak to HR if anything changes.',
   myOfferDeclineTitle: 'Decline the offer',
   myOfferDeclineReason: 'Why are you declining?',
   myOfferAccepted: (at: string) => `You accepted this offer on ${at}.`,

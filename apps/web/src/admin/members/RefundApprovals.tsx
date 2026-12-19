@@ -23,17 +23,21 @@ const methodName = (m: string) => lt.paymentMethods[m] ?? label(m.replace(/^(OFF
 function DecideDialog({ orgId, deciding, onClose, onDone }: { orgId: string; deciding: Deciding; onClose: () => void; onDone: (msg: string) => void }) {
   const { kind, req } = deciding;
   const [note, setNote] = useState('');
+  const [reference, setReference] = useState('');
   const [touched, setTouched] = useState(false);
   const noteMissing = kind === 'REJECT' && note.trim().length < 3;
+  // A UPI or bank transfer is sent on approving: the approver records its reference (D40).
+  const transfer = kind === 'APPROVE' && (req.method === 'OFFLINE_UPI' || req.method === 'OFFLINE_BANK_TRANSFER');
+  const referenceMissing = transfer && reference.trim().length < 4;
   const who = req.memberName ?? req.memberCode ?? '';
   const { busy, error, submit } = useSubmit(async () => {
     setTouched(true);
-    if (noteMissing) return;
+    if (noteMissing || referenceMissing) return;
     if (kind === 'WITHDRAW') {
       await withdrawRefundRequest(orgId, req.id);
       onDone(lt.refundWithdrawn);
     } else {
-      await decideRefund(orgId, req.id, kind, note.trim());
+      await decideRefund(orgId, req.id, kind, note.trim(), transfer ? reference.trim() : '');
       onDone(kind === 'APPROVE' ? lt.refundApproved(money(req.amountMinor)) : lt.refundRejected);
     }
     onClose();
@@ -50,10 +54,21 @@ function DecideDialog({ orgId, deciding, onClose, onDone }: { orgId: string; dec
             {money(req.amountMinor)}
             {req.depositMinor > 0 && ` · ${lt.refundInclDeposit(money(req.depositMinor))}`}
           </dd>
+          <dt>{lt.method}</dt>
+          <dd>{methodName(req.method)}</dd>
           <dt>{lt.refundReason}</dt>
           <dd>{req.reason}</dd>
         </dl>
-        {kind === 'APPROVE' && <p>{lt.approveRefundBody(money(req.amountMinor), who, req.method === 'RAZORPAY')}</p>}
+        {kind === 'APPROVE' && <p>{transfer ? lt.approveTransferBody(money(req.amountMinor), who) : lt.approveRefundBody(money(req.amountMinor), who, req.method === 'RAZORPAY')}</p>}
+        {transfer && (
+          <TextField
+            label={lt.approveTransferReference}
+            hint={lt.approveTransferHint}
+            value={reference}
+            onChange={setReference}
+            error={touched && referenceMissing ? lt.refundReferenceNeeded : undefined}
+          />
+        )}
         {kind === 'WITHDRAW' && <p className="muted">{lt.withdrawRefundBody}</p>}
         {kind === 'REJECT' && (
           <TextField label={lt.rejectRefundNote} hint={lt.rejectRefundHint} value={note} onChange={setNote} error={touched && noteMissing ? t.required : undefined} />
@@ -127,6 +142,7 @@ export function WaitingRefunds({
                     <td className="nowrap">
                       {money(r.amountMinor)}
                       {r.depositMinor > 0 && <div className="muted small">{lt.refundInclDeposit(money(r.depositMinor))}</div>}
+                      {(r.refundedBeforeMinor ?? 0) > 0 && <div className="muted small">{lt.refundRefundedBefore(money(r.refundedBeforeMinor ?? 0))}</div>}
                     </td>
                     <td>
                       {methodName(r.method)}

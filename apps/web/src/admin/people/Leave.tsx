@@ -17,7 +17,7 @@ import { Dialog, DialogActions, FormError, TextField, useSubmit } from '../compo
 import { Notice, TabPanel, Tabs } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 import { DecideButtons, DecisionNotices, useHidden, useTicks } from './decisions';
-import { AlsoAwayDialog } from './AlsoAway';
+import { AlsoAwayDialog, ApproveManyDialog } from './AlsoAway';
 import { AdjustBalanceDialog, ApplyLeaveDialog, CancelLeaveDialog, RequestTable, useLeaveDecision } from './leaveKit';
 
 type Tab = 'requests' | 'away' | 'balances';
@@ -40,7 +40,9 @@ function RequestsView({ orgId, scope, list, rows, decision }: { orgId: string; s
   // A convenience only: the server decides who may approve what (never your own leave).
   const mayDecide = (r: LeaveRequest) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId);
   const ticks = useTicks(rows.filter(mayDecide));
+  // Approving goes through who else is away (D44): one request's list, or each chosen one's busiest day.
   const [checking, setChecking] = useState<LeaveRequest | null>(null);
+  const [approvingMany, setApprovingMany] = useState<LeaveRequest[] | null>(null);
   if (list.loading) return <SkeletonRows />;
   if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;
   const sending = ticks.chosen.length > 0 && ticks.chosen.every((r) => decision.busy(r.id));
@@ -54,7 +56,7 @@ function RequestsView({ orgId, scope, list, rows, decision }: { orgId: string; s
         <>
           {rows.some(mayDecide) && (
             <div className="toolbar">
-              <button type="button" className="btn btn-filled" disabled={!ticks.chosen.length || sending} onClick={() => void decision.approveMany(ticks.chosen)}>
+              <button type="button" className="btn btn-filled" disabled={!ticks.chosen.length || sending} onClick={() => setApprovingMany(ticks.chosen)}>
                 {sending ? t.saving : ht.approveSelected(ticks.chosen.length)}
               </button>
             </div>
@@ -68,18 +70,13 @@ function RequestsView({ orgId, scope, list, rows, decision }: { orgId: string; s
             problem={(r) => decision.failed[r.id]}
             actions={(r) =>
               mayDecide(r) && (
-                <>
-                  <button type="button" className="btn btn-text" onClick={() => setChecking(r)} aria-label={ht.alsoAwayFor(r.employeeName)}>
-                    {ht.alsoAway}
-                  </button>
-                  <DecideButtons
-                    busy={decision.busy(r.id)}
-                    onApprove={() => void decision.approve(r)}
-                    onReject={() => decision.reject(r)}
-                    approveLabel={ht.approveLeave(r.employeeName)}
-                    rejectLabel={ht.rejectLeave(r.employeeName)}
-                  />
-                </>
+                <DecideButtons
+                  busy={decision.busy(r.id)}
+                  onApprove={() => setChecking(r)}
+                  onReject={() => decision.reject(r)}
+                  approveLabel={ht.approveLeave(r.employeeName)}
+                  rejectLabel={ht.rejectLeave(r.employeeName)}
+                />
               )
             }
           />
@@ -99,6 +96,17 @@ function RequestsView({ orgId, scope, list, rows, decision }: { orgId: string; s
             decision.reject(checking);
           }}
           onClose={() => setChecking(null)}
+        />
+      )}
+      {approvingMany && (
+        <ApproveManyDialog
+          orgId={orgId}
+          requests={approvingMany}
+          onApprove={() => {
+            setApprovingMany(null);
+            void decision.approveMany(approvingMany);
+          }}
+          onClose={() => setApprovingMany(null)}
         />
       )}
       {decision.dialog}

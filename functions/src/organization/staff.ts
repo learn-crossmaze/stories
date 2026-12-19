@@ -20,7 +20,7 @@ import {
 import { id, reason } from '../core/schemas.js';
 import { ROLES, type Role } from '../generated/rbac.js';
 import { assignEmployeeCode } from '../hr/codes.js';
-import { employeeCodeRef, employeesCol, findEmployeeFor, newEmployee } from '../hr/model.js';
+import { employeeCodeRef, employeesCol, findEmployeeFor, lettersToRelink, newEmployee } from '../hr/model.js';
 import { type CustomRole, customFields, loadRoles, mayGive, within } from './roles.js';
 
 const orgRole = z.enum(Object.keys(ROLES) as [Role, ...Role[]]).refine((r) => !isPlatformRole(r), 'is not an organization role');
@@ -144,6 +144,8 @@ export const setRoles = command(
     if (linked?.get('status') === 'OFFBOARDED') {
       throw errors.conflict('EMPLOYEE_OFFBOARDED', 'This person has been offboarded. Rehire them in People before granting roles.');
     }
+    // A record linked here (found by email) may already have letters released to it.
+    const relink = linked && linked.get('uid') !== target.uid ? await lettersToRelink(tx, input.orgId, linked.id) : null;
     const employeeDoc = linked?.ref ?? employeesCol(input.orgId).doc();
     const current = (linked?.get('code') as string | undefined) ?? existing?.employeeId ?? null;
     const stale = existing?.employeeId && existing.employeeId !== current ? await tx.get(employeeCodeRef(input.orgId, existing.employeeId)) : null;
@@ -168,6 +170,7 @@ export const setRoles = command(
     }
     if (linked) {
       tx.update(employeeDoc, { uid: target.uid, email, emailLower: email.toLowerCase(), code: staffId.employeeId, updatedAt: FieldValue.serverTimestamp() });
+      relink?.(target.uid);
     } else {
       const firstBranch = input.branchIds.includes(ALL_BRANCHES) ? null : input.branchIds[0];
       tx.create(employeeDoc, {

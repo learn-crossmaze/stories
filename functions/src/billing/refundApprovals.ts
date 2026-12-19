@@ -12,13 +12,15 @@ import { id, reason } from '../core/schemas.js';
 import { refundRequestMachine } from '../machines/billing.js';
 import { rupeesText } from '../messaging/whatsapp.js';
 import { depositRef } from './ledger.js';
-import { type AuditActor, askApproved, checkRefundable, refundLimitAt, refundRequestsCol, waitingOn, writeRefund } from './refunds.js';
+import { type AuditActor, askApproved, checkRefundable, needsApproval, refundLimitAt, refundRequestsCol, waitingOn, writeRefund } from './refunds.js';
 
 // Refunds above a limit need a second person (docs/PAYMENTS.md §Refunds; docs/DECISIONS.md D40), like deposit
 // adjustments: Library rules set the limit (the organization's, or a branch's own); above it, someone who may refund
 // asks for it (orgs/{o}/refundRequests, REQUESTED), and someone else who may approve refunds at the branch approves or
-// rejects it. No money moves before the approval: a counter refund is recorded then, and Razorpay is asked for one
-// just after the approval commits (refunds.ts askApproved).
+// rejects it. No money moves before the approval: a counter refund is recorded then (a UPI or bank transfer with the
+// reference of the transfer the approver makes or has made on approving: nobody has one before), and Razorpay is asked
+// for one just after the approval commits (refunds.ts askApproved). The limit counts every refund on the payment
+// together (refunds.ts needsApproval), so a large refund can't be split into small ones made alone.
 
 const ask = {
   orgId: id,
@@ -26,10 +28,12 @@ const ask = {
   amountMinor: money.refine((n) => n >= 100, 'must be at least ₹1'),
   depositMinor: money.default(0),
   method: z.enum(['RAZORPAY', 'OFFLINE_CASH', 'OFFLINE_UPI', 'OFFLINE_BANK_TRANSFER']),
-  reference: z.string().trim().max(60).default(''),
   speed: z.enum(['normal', 'optimum']).default('normal'),
   reason,
 };
+
+/** A UPI or bank transfer is recorded with its reference, which exists only once the money has been sent. */
+const TRANSFER = ['OFFLINE_UPI', 'OFFLINE_BANK_TRANSFER'];
 
 const requestRef = (orgId: string, refundRequestId: string) => refundRequestsCol(orgId).doc(refundRequestId);
 
@@ -44,10 +48,8 @@ const decided = () => errors.conflict('ALREADY_DECIDED', 'This refund request ha
 /** Asks for a refund above the limit; it waits for someone else to approve it. Nothing is refunded yet. */
 export const requestRefund = command(
   'payments-requestRefund',
-  z
-    .strictObject(ask)
-    .refine((p) => p.depositMinor <= p.amountMinor, 'the deposit part cannot be more than the refund')
-    .refine((p) => p.method === 'RAZORPAY' || p.method === 'OFFLINE_CASH' || p.reference.length >= 4, 'needs the UPI/bank reference number'),
+  // No reference yet: a UPI or bank transfer is sent only once it is approved, and the approver gives its reference.
+  z.strictObject(ask).refine((p) => p.depositMinor <= p.amountMinor, 'the deposit part cannot be more than the refund'),
   async ({ actor, input, requestId }, tx) => {
     const pay = await tx.get(db.doc(`orgs/${input.orgId}/payments/${input.paymentId}`));
     if (!pay.exists) throw errors.notFound('Payment');
@@ -60,14 +62,16 @@ export const requestRefund = command(
       waitingOn(tx, input.orgId, pay.id),
       refundLimitAt(tx, input.orgId, branchId),
     ]);
-    checkRefundable(pay, account, input, waiting);
-    if (limit === null || input.amountMinor <= limit) {
-      throw errors.invalid(limit === null ? 'Refunds here need no approval. Refund it directly.' : `Refunds up to ${rupeesText(limit)} need no approval. Refund it directly.`);
+    checkRefundable(pay, account, { ...input, reference: '' }, waiting);
+    // The same rule as payments-refund: asked for exactly when it can't be made alone.
+    if (!needsApproval(pay, input.amountMinor, limit)) {
+      throw errors.invalid(limit === null ? 'Refunds here need no approval. Refund it directly.' : `Refunds up to ${rupeesText(limit)} on one payment need no approval. Refund it directly.`);
     }
     const ref = refundRequestsCol(input.orgId).doc();
     const { orgId, ...asked } = input;
     tx.create(ref, {
-      orgId, ...asked, branchId, memberId, memberCode: pay.get('memberCode') ?? null, memberName: member.get('fullName') ?? null,
+      orgId, ...asked, reference: null, branchId, memberId, memberCode: pay.get('memberCode') ?? null, memberName: member.get('fullName') ?? null,
+      refundedBeforeMinor: (pay.get('refundedMinor') as number | undefined) ?? 0,
       paymentAmountMinor: pay.get('amountMinor'), limitMinor: limit,
       status: refundRequestMachine.start('REQUESTED'),
       requestedBy: actor.uid, requestedByEmail: actor.email, requestedAt: FieldValue.serverTimestamp(),
@@ -75,7 +79,7 @@ export const requestRefund = command(
     });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
       action: 'payment.refundRequest', entityType: 'payment', entityId: pay.id, branchId, memberId, reason: input.reason,
-      after: { refundRequestId: ref.id, amountMinor: input.amountMinor, depositMinor: input.depositMinor, method: input.method, limitMinor: limit },
+      after: { refundRequestId: ref.id, amountMinor: input.amountMinor, depositMinor: input.depositMinor, method: input.method, limitMinor: limit, refundedBeforeMinor: (pay.get('refundedMinor') as number | undefined) ?? 0 },
     });
     return { refundRequestId: ref.id, branchId, amountMinor: input.amountMinor, memberName: (member.get('fullName') as string | undefined) ?? null };
   },
@@ -93,11 +97,19 @@ export const requestRefund = command(
 
 /**
  * Someone else who may approve refunds at the branch approves (the refund is made) or rejects (with a reason) a
- * refund request. The amount, the deposit part and the payment are checked again: things may have changed since.
+ * refund request. The amount, the deposit part and the payment are checked again: things may have changed since. A UPI
+ * or bank transfer is approved with the reference of the transfer, sent on approving.
  */
 export const decideRefund = command(
   'payments-decideRefund',
-  z.strictObject({ orgId: id, refundRequestId: id, decision: z.enum(['APPROVE', 'REJECT']), note: z.string().trim().max(300).default('') }),
+  z.strictObject({
+    orgId: id,
+    refundRequestId: id,
+    decision: z.enum(['APPROVE', 'REJECT']),
+    note: z.string().trim().max(300).default(''),
+    /** Approving a UPI or bank transfer: its reference. */
+    reference: z.string().trim().max(60).default(''),
+  }),
   async ({ actor, input, requestId }, tx) => {
     const req = await loadRequest(tx, input.orgId, input.refundRequestId);
     const branchId = req.get('branchId') as string;
@@ -107,6 +119,10 @@ export const decideRefund = command(
     if (req.get('requestedBy') === actor.uid) throw errors.forbidden('A different person must approve a refund you asked for.');
     const approve = input.decision === 'APPROVE';
     if (!approve && input.note.length < 3) throw errors.invalid('Say why the refund is not approved.', 'note');
+    const transfer = TRANSFER.includes(req.get('method') as string);
+    if (approve && transfer && input.reference.length < 4) {
+      throw errors.invalid('Enter the UPI or bank reference of the transfer to the member.', 'reference');
+    }
     const audit: AuditActor = { actorUid: actor.uid, actorEmail: actor.email, requestId };
     const refundRef = db.doc(`orgs/${input.orgId}/payments/rf_${req.id}`);
     let refundId: string | null = null;
@@ -123,7 +139,7 @@ export const decideRefund = command(
         amountMinor: req.get('amountMinor') as number,
         depositMinor: req.get('depositMinor') as number,
         method: req.get('method') as 'RAZORPAY' | 'OFFLINE_CASH' | 'OFFLINE_UPI' | 'OFFLINE_BANK_TRANSFER',
-        reference: (req.get('reference') as string | null) ?? '',
+        reference: transfer ? input.reference : '',
         speed: (req.get('speed') as 'normal' | 'optimum' | undefined) ?? 'normal',
         reason: req.get('reason') as string,
         requestId: req.id,
@@ -140,10 +156,11 @@ export const decideRefund = command(
     tx.update(req.ref, {
       status: refundRequestMachine.assert(req.get('status') as string, approve ? 'APPROVED' : 'REJECTED'),
       decidedBy: actor.uid, decidedByEmail: actor.email, decidedAt: FieldValue.serverTimestamp(), decisionNote: input.note || null, refundId,
+      ...(approve && transfer ? { reference: input.reference } : {}),
     });
     recordAudit(tx, audit, input.orgId, {
       action: approve ? 'payment.refundApprove' : 'payment.refundReject', entityType: 'payment', entityId: req.get('paymentId') as string, branchId, memberId,
-      before: { status: 'REQUESTED' }, after: { refundRequestId: req.id, status: approve ? 'APPROVED' : 'REJECTED', amountMinor: req.get('amountMinor'), refundId },
+      before: { status: 'REQUESTED' }, after: { refundRequestId: req.id, status: approve ? 'APPROVED' : 'REJECTED', amountMinor: req.get('amountMinor'), refundId, ...(approve && transfer ? { reference: input.reference } : {}) },
       reason: input.note || null,
     });
     return {
@@ -164,7 +181,7 @@ export const decideRefund = command(
           notice: {
             orgId, kind: approved ? 'refund.approved' : 'refund.rejected', branchId: result.branchId, key: requestId, link: LINKS.payments,
             title: `Refund of ${rupeesText(result.amountMinor)} ${approved ? 'approved' : 'not approved'}`,
-            body: approved ? (result.razorpay ? 'It has gone to Razorpay: see Payments & refunds for its progress.' : 'It is recorded as refunded.') : result.note ?? undefined,
+            body: approved ? (result.razorpay ? 'Razorpay is being asked to make it: see Payments & refunds for its progress.' : 'It is recorded as refunded.') : result.note ?? undefined,
           },
         },
       ],

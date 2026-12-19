@@ -11,7 +11,19 @@ import { Dialog, DialogActions, FormError, TextField, useSubmit } from '../compo
 import { Notice } from '../components/kit';
 
 /** What branches-openWork counts, in the order the server lists it. */
-export type OpenWorkKey = 'subscriptions' | 'loans' | 'deposits' | 'copies' | 'deliveries' | 'transfersOut' | 'transfersIn' | 'staff' | 'paymentLinks';
+export type OpenWorkKey =
+  | 'subscriptions'
+  | 'loans'
+  | 'deposits'
+  | 'copies'
+  | 'deliveries'
+  | 'transfersOut'
+  | 'transfersIn'
+  | 'staff'
+  | 'paymentLinks'
+  | 'cancelledLinks'
+  | 'refundRequests'
+  | 'refunds';
 
 /** Where each kind of open work is finished or moved. */
 const WHERE: Record<OpenWorkKey, string> = {
@@ -24,6 +36,9 @@ const WHERE: Record<OpenWorkKey, string> = {
   transfersIn: paths.adminTransfers,
   staff: paths.adminPeople,
   paymentLinks: paths.adminPayments,
+  cancelledLinks: paths.adminPayments,
+  refundRequests: paths.adminPayments,
+  refunds: paths.adminPayments,
 };
 
 const KEYS = Object.keys(WHERE) as OpenWorkKey[];

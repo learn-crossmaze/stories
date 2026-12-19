@@ -156,6 +156,7 @@ export const REASONS = {
   NOT_RELEASED: { kind: "failed-precondition", message: "Only a released letter can be withdrawn." },
   OFFER_LAPSED: { kind: "failed-precondition", message: "The date to accept this offer has passed. Ask HR for a new offer letter." },
   OFFER_ANSWERED: { kind: "failed-precondition", message: "This offer has already been answered." },
+  OFFER_NOT_ONLINE: { kind: "failed-precondition", message: "This offer letter was released before offers could be answered online. Speak to HR about it." },
   TEMPLATE_ARCHIVED: { kind: "failed-precondition", message: "Archived templates cannot be changed." },
   TEMPLATE_PUBLISHED: { kind: "failed-precondition", message: "The letter type and branch of a published template are fixed. Make a new template instead." },
   ATTENDANCE_NOT_FINALIZED: { kind: "failed-precondition", message: "Finalize attendance for the month first." },

@@ -878,7 +878,7 @@ stateDiagram-v2
 
 ## Offer acceptance (`offerAcceptance`)
 
-Whether the person an offer letter is for has accepted it. It waits from the release; the person answers once, signed in (the letter is theirs) or through the joining link, while the letter is released and on or before the date to accept by. Who answered, when, and from which address and browser are kept with the answer, and HR is told.
+Whether the person an offer letter is for has accepted it. It waits from the release; the person answers once, signed in (the letter is theirs) or through the joining link, while the letter is released and on or before the date to accept by. Who answered, when, and from which address and browser are kept with the answer, and HR is told. An offer released before answers were taken online has no answer here and is not answered online.
 
 - Kept in: `orgs/{orgId}/offerLetters`, field `acceptance.status`
 - A new offer acceptance starts as: `WAITING`

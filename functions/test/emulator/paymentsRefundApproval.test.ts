@@ -127,10 +127,27 @@ describe('the refund limit', () => {
 
   it('up to the limit a refund is made directly; above it, it must be asked for', async () => {
     const paymentId = await paidAtCounter();
+    // Asking for one within the limit is pointless, and said so.
+    await expect(ask(paymentId, { method: 'OFFLINE_CASH', amountMinor: 1000 })).rejects.toThrow('Refunds up to ₹500 on one payment need no approval. Refund it directly.');
     expect(await failure(refundNow(paymentId, { method: 'OFFLINE_CASH', amountMinor: LIMIT + 100 }))).toBe('REFUND_NEEDS_APPROVAL');
     expect((await refundNow(paymentId, { method: 'OFFLINE_CASH', amountMinor: LIMIT })).status).toBe('SUCCESS');
-    // Asking for one within the limit is pointless, and said so.
-    await expect(ask(paymentId, { method: 'OFFLINE_CASH', amountMinor: 1000 })).rejects.toThrow('Refunds up to ₹500 need no approval. Refund it directly.');
+  });
+
+  it('counts every refund on the payment: small refunds that add up to more than the limit need a second person', async () => {
+    const paymentId = await paidAtCounter();
+    expect((await refundNow(paymentId, { method: 'OFFLINE_CASH', amountMinor: 30_000 })).status).toBe('SUCCESS');
+    // ₹300 more would make ₹600 on this payment, above the ₹500 limit: refused alone, whoever tries it.
+    await expect(refundNow(paymentId, { method: 'OFFLINE_CASH', amountMinor: 30_000 })).rejects.toThrow(
+      '₹300 has already been refunded on this payment, and refunds above ₹500 on one payment in all need a second person. Ask for approval instead.',
+    );
+    expect(await failure(refundNow(paymentId, { method: 'OFFLINE_CASH', amountMinor: 30_000 }, owner))).toBe('REFUND_NEEDS_APPROVAL');
+    expect((await refundNow(paymentId, { method: 'OFFLINE_CASH', amountMinor: 20_000 })).status).toBe('SUCCESS');
+    expect(await failure(refundNow(paymentId, { method: 'OFFLINE_CASH', amountMinor: 100 }))).toBe('REFUND_NEEDS_APPROVAL');
+    // So it is asked for, with what was refunded before, and approved by someone else.
+    const { refundRequestId } = await ask(paymentId, { method: 'OFFLINE_CASH', amountMinor: 100 });
+    expect(await request(refundRequestId)).toMatchObject({ status: 'REQUESTED', amountMinor: 100, refundedBeforeMinor: 50_000 });
+    expect(await decide(refundRequestId, 'APPROVE', owner)).toMatchObject({ status: 'APPROVED' });
+    expect((await paymentOf(paymentId)).refundedMinor).toBe(50_100);
   });
 });
 
@@ -174,6 +191,22 @@ describe('a refund waiting for a second person', () => {
     const [ok] = await auditEntries(org, 'payment.refundApprove');
     expect(ok).toMatchObject({ actorUid: owner.uid, after: { refundRequestId, status: 'APPROVED' } });
     expect((await auditEntries(org, 'payment.refund')).map((e) => e.after.refundRequestId)).toEqual([refundRequestId]);
+  });
+
+  it('a UPI or bank transfer is asked for without a reference; whoever approves it sends it and gives its reference', async () => {
+    const paymentId = await paidAtCounter();
+    const { refundRequestId } = await ask(paymentId, { method: 'OFFLINE_UPI', amountMinor: 70_000 });
+    expect(await request(refundRequestId)).toMatchObject({ status: 'REQUESTED', method: 'OFFLINE_UPI', reference: null });
+    // No reference: refused at its field, nothing decided or moved.
+    await expect(decide(refundRequestId, 'APPROVE', owner)).rejects.toThrow('Enter the UPI or bank reference of the transfer to the member.');
+    expect((await request(refundRequestId)).status).toBe('REQUESTED');
+    expect((await paymentOf(paymentId)).refundedMinor ?? 0).toBe(0);
+    const approved = await call<{ status: string; refundId: string }>(approvals.decideRefund, owner, { orgId: org, refundRequestId, decision: 'APPROVE', reference: 'UPI-778899' });
+    expect(approved).toMatchObject({ status: 'APPROVED', refundId: `rf_${refundRequestId}` });
+    expect(await paymentOf(`rf_${refundRequestId}`)).toMatchObject({ status: 'SUCCESS', method: 'OFFLINE_UPI', reference: 'UPI-778899', recordedBy: owner.uid });
+    expect(await request(refundRequestId)).toMatchObject({ status: 'APPROVED', reference: 'UPI-778899' });
+    const [entry] = await auditEntries(org, 'payment.refundApprove');
+    expect(entry).toMatchObject({ actorUid: owner.uid, after: { refundRequestId, reference: 'UPI-778899' } });
   });
 
   it('whoever asked never approves it themselves; a rejection says why and moves nothing', async () => {
@@ -244,7 +277,7 @@ describe('a refund waiting for a second person', () => {
     expect(await paymentOf(refundId)).toMatchObject({ status: 'SUCCESS', gateway: { refundId: 'rfnd_7' } });
   });
 
-  it('a definite refusal from Razorpay gives the amount back', async () => {
+  it('a definite refusal from Razorpay gives the amount back, and whoever asked and approved are told', async () => {
     const { paymentId } = await paidOnline({
       'POST /payments/pay_9/refund': () => ({ status: 400, json: { error: { code: 'BAD_REQUEST_ERROR', description: 'Your account does not have enough balance.' } } }),
     });
@@ -252,5 +285,37 @@ describe('a refund waiting for a second person', () => {
     await decide(refundRequestId, 'APPROVE', owner);
     expect(await paymentOf(`rf_${refundRequestId}`)).toMatchObject({ status: 'FAILED' });
     expect((await paymentOf(paymentId)).refundedMinor).toBe(0);
+    expect(await kinds(lib)).toEqual(['refund.approved', 'refund.failed']);
+    expect(await kinds(owner)).toEqual(['refund.failed', 'refund.requested']);
+    expect(await kinds(fin)).toEqual(['refund.requested']);
+    const [told] = (await db.collection(`users/${lib.uid}/notifications`).where('kind', '==', 'refund.failed').get()).docs;
+    expect(told.get('title')).toBe('Refund of ₹600 to Asha Rao did not go through');
+    expect(told.get('body')).toContain('ask for the refund again if it is still due');
+    // A step run again tells nobody twice.
+    await refunds.askApproved(org, `rf_${refundRequestId}`, { actorUid: owner.uid, actorEmail: null });
+    expect(await kinds(lib)).toEqual(['refund.approved', 'refund.failed']);
+  });
+
+  it('a refund asked of Razorpay late is not given up as never made until 10 minutes after it was asked', async () => {
+    const { calls, paymentId } = await paidOnline({
+      'POST /payments/pay_9/refund': () => ({ status: 0, json: null }),
+      'GET /payments/pay_9/refunds': () => ({ json: { items: [] } }),
+    });
+    const { refundRequestId } = await ask(paymentId, { method: 'RAZORPAY', amountMinor: 60_000 });
+    const refundId = `rf_${refundRequestId}`;
+    await decide(refundRequestId, 'APPROVE', owner);
+    expect(calls.filter((c) => c.method === 'POST' && c.path === '/payments/pay_9/refund')).toHaveLength(1);
+    // Approved an hour ago, but Razorpay was asked only just now (the step after the approval ran late).
+    const ref = db.doc(`orgs/${org}/payments/${refundId}`);
+    await ref.update({ at: new Date(Date.now() - 60 * 60_000) });
+    await refunds.recheckRefund(org, await ref.get(), 'check', { actorUid: owner.uid, actorEmail: null });
+    expect(await paymentOf(refundId)).toMatchObject({ status: 'PROCESSING' });
+    expect((await paymentOf(paymentId)).refundedMinor).toBe(60_000);
+    // Ten minutes after the ask with no record at Razorpay, it was never made.
+    await ref.update({ 'gateway.askedAt': new Date(Date.now() - 11 * 60_000) });
+    await refunds.recheckRefund(org, await ref.get(), 'check', { actorUid: owner.uid, actorEmail: null });
+    expect(await paymentOf(refundId)).toMatchObject({ status: 'FAILED', failure: 'Razorpay has no record of this refund.' });
+    expect((await paymentOf(paymentId)).refundedMinor).toBe(0);
+    expect(await kinds(lib)).toEqual(['refund.approved', 'refund.failed']);
   });
 });

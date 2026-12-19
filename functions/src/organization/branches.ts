@@ -1,4 +1,4 @@
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
@@ -176,6 +176,24 @@ const OPEN_WORK: { key: string; words: string; find: (orgId: string, branchId: s
       db.collection(`orgs/${o}/employees`).where('branchId', '==', b).where('status', 'in', ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING']),
   },
   { key: 'paymentLinks', words: 'payment links not yet paid', find: (o, b) => db.collection(`orgs/${o}/paymentRequests`).where('branchId', '==', b).where('status', '==', 'OPEN') },
+  // Cancelled here but not closed at Razorpay (billing/requests.ts `cancelAtGateway`, tried again nightly): it can
+  // still be paid, and the payment would arrive for an archived branch.
+  {
+    key: 'cancelledLinks',
+    words: 'cancelled payment links Razorpay has not closed yet',
+    find: (o, b) => db.collection(`orgs/${o}/paymentRequests`).where('branchId', '==', b).where('gatewayCancelFailedAt', '>', Timestamp.fromMillis(0)),
+  },
+  // Money still on its way: refunds waiting for a second person (D40), and Razorpay refunds not yet settled.
+  {
+    key: 'refundRequests',
+    words: 'refunds waiting for approval',
+    find: (o, b) => db.collection(`orgs/${o}/refundRequests`).where('branchId', '==', b).where('status', '==', 'REQUESTED'),
+  },
+  {
+    key: 'refunds',
+    words: 'refunds still on their way through Razorpay',
+    find: (o, b) => db.collection(`orgs/${o}/payments`).where('branchId', '==', b).where('purpose', '==', 'REFUND').where('status', 'in', ['PROCESSING', 'PENDING']),
+  },
 ];
 
 /** Joins "a", "b" and "c" the way a person would say them. */

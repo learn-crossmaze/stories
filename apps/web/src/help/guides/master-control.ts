@@ -75,7 +75,7 @@ export const guide: Guide = {
       title: 'Archive a branch',
       steps: [
         'Organization → Branches: press "Archive" on the branch.',
-        'If the branch still has open work (plans, books on loan, deposits, copies, deliveries, transfers, staff or unpaid payment links), Stories lists each with its count. Each line opens the page where it is dealt with.',
+        'If the branch still has open work (plans, books on loan, deposits, copies, deliveries, transfers, staff, unpaid payment links, cancelled links the gateway hasn\'t closed yet, refunds waiting for approval or refunds still on their way), Stories lists each with its count. Each line opens the page where it is dealt with.',
         'Finish it or move it to another branch, then press "Check again". Only when nothing is left can you give a reason and archive the branch.',
         'An archived branch stays in history and reports but can no longer be edited or used.',
       ],
@@ -84,7 +84,7 @@ export const guide: Guide = {
       title: 'Refunds that need a second person',
       steps: [
         'Open Master control → Library rules and find "Refunds that need a second person".',
-        'Enter the amount in rupees above which a refund must be approved by someone else, or leave it empty for no limit.',
+        'Enter the amount in rupees above which a refund must be approved by someone else, or leave it empty for no limit. It counts all the refunds on one payment together, so a large refund can\'t be split into small ones.',
         'A branch may keep its own limit, or follow the organisation\'s.',
       ],
     },

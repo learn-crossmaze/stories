@@ -110,15 +110,19 @@ function AnswerDialog({ answering, onClose, onDone }: { answering: Answering; on
   );
 }
 
-/** My profile → Your offer letter: the latest released offer, to read and answer (or the answer given). */
+/**
+ * My profile → Your offer letter: the latest released offer, to read and answer (or the answer given). An offer
+ * released before answers were taken online has no answer to give (acceptanceOf is null): HR settled it as before,
+ * and its employee, who may have joined long ago, sees no card for it.
+ */
 export function MyOfferCard({ orgId }: { orgId: string }) {
   const { user } = useAuth();
   const offers = useAsync(() => (user ? myOffers(orgId, user.uid) : Promise.resolve([])), [orgId, user?.uid]);
   const [answering, setAnswering] = useState<Answering | null>(null);
   const { error, run } = useAction();
   const offer = offers.data?.find((o) => o.status === 'RELEASED');
-  if (!offer) return null;
-  const status = acceptanceOf(offer);
+  const status = offer ? acceptanceOf(offer) : null;
+  if (!offer || !status) return null;
   const lapsed = !!offer.acceptBy && offer.acceptBy < todayIST();
   return (
     <section className="card hub-card" aria-labelledby="hub-offer">

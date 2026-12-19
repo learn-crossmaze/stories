@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { FieldValue } from 'firebase-admin/firestore';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -89,7 +90,10 @@ describe('answering an offer signed in', () => {
     const requestId = randomUUID();
     expect(await respond(worker, { offerId, decision: 'ACCEPT' }, requestId)).toMatchObject({ acceptance: 'ACCEPTED' });
     expect(await respond(worker, { offerId, decision: 'ACCEPT' }, requestId)).toMatchObject({ acceptance: 'ACCEPTED' });
-    expect((await letter(offerId)).acceptance).toMatchObject({ status: 'ACCEPTED', by: 'EMPLOYEE', uid: worker.uid, ip: '203.0.113.7', userAgent: 'Mozilla/5.0 (Test)', reason: null, at: expect.anything() });
+    // The whole forwarded-for chain is kept with the answer: its right-hand entries are added by Google's servers.
+    expect((await letter(offerId)).acceptance).toMatchObject({
+      status: 'ACCEPTED', by: 'EMPLOYEE', uid: worker.uid, ip: '203.0.113.7', forwardedFor: '203.0.113.7, 10.0.0.1', userAgent: 'Mozilla/5.0 (Test)', reason: null, at: expect.anything(),
+    });
     expect(await kinds(bm)).toEqual(['offer.accepted']);
     expect(await kinds(hr)).toEqual(['offer.accepted']);
     expect(await kinds(northBm)).toEqual([]);
@@ -97,7 +101,44 @@ describe('answering an offer signed in', () => {
     // A second answer is refused in plain words.
     await expect(respond(worker, { offerId, decision: 'DECLINE', reason: 'Changed my mind' })).rejects.toThrow('This offer has already been accepted.');
     const [entry] = await expectDetailsApart(org, 'employee.offer.accept', 'offers.release');
-    expect(entry).toMatchObject({ actorUid: worker.uid, after: { offerId, acceptance: 'ACCEPTED', by: 'EMPLOYEE', ip: '203.0.113.7' } });
+    expect(entry).toMatchObject({ actorUid: worker.uid, after: { offerId, acceptance: 'ACCEPTED', by: 'EMPLOYEE', ip: '203.0.113.7', forwardedFor: '203.0.113.7, 10.0.0.1' } });
+  });
+
+  it('an offer released before answers were taken online is not answered online, nor given a joining link', async () => {
+    const offerId = await release(bm, await recordOf(worker));
+    // As an offer released before this change: no answer waits.
+    await db.doc(`orgs/${org}/offerLetters/${offerId}`).update({ acceptance: FieldValue.delete() });
+    await expect(respond(worker, { offerId, decision: 'DECLINE', reason: 'Already working here' })).rejects.toThrow(
+      'This offer letter was released before offers could be answered online. Speak to HR about it.',
+    );
+    expect(await failure(respond(worker, { offerId, decision: 'ACCEPT' }))).toBe('OFFER_NOT_ONLINE');
+    expect(await failure(makeLink(hr, offerId))).toBe('OFFER_NOT_ONLINE');
+    expect((await letter(offerId)).acceptance).toBeUndefined();
+    expect(await kinds(bm)).toEqual([]);
+  });
+
+  it('a letter released before the account was linked becomes the person\'s to read and answer once it is', async () => {
+    const nita = await createUser('nita@stories.test');
+    const nitaId = (await call<{ employeeId: string }>(emp.create, hr, { orgId: org, fullName: 'Nita Rao', branchId: central })).employeeId;
+    await call(emp.transition, hr, { orgId: org, employeeId: nitaId, transition: 'START_ONBOARDING' });
+    const offerId = await release(bm, nitaId);
+    expect((await letter(offerId)).employeeUid).toBeNull();
+    expect(await failure(call(offers.open, nita, { orgId: org, offerId }, null))).toBe('NOT_FOUND');
+
+    await call(emp.linkAccount, hr, { orgId: org, employeeId: nitaId, email: nita.email });
+    expect((await letter(offerId)).employeeUid).toBe(nita.uid);
+    expect((await call<{ contentType: string }>(offers.open, nita, { orgId: org, offerId }, null)).contentType).toBe('application/pdf');
+    expect(await respond(nita, { offerId, decision: 'ACCEPT' })).toMatchObject({ acceptance: 'ACCEPTED' });
+    const onboarding = (await db.doc(`orgs/${org}/employees/${nitaId}`).get()).get('onboarding') as { key: string; done: boolean }[];
+    expect(onboarding.find((i) => i.key === 'offer-letter')).toMatchObject({ done: true });
+
+    // Linked by granting roles (found by email) works the same.
+    const ravi = (await call<{ employeeId: string }>(emp.create, hr, { orgId: org, fullName: 'Ravi Kumar', email: 'ravi@stories.test', branchId: central })).employeeId;
+    const raviOffer = await release(bm, ravi);
+    expect((await letter(raviOffer)).employeeUid).toBeNull();
+    const raviUser = await createUser('ravi@stories.test');
+    await call(staff.setRoles, sa, { orgId: org, email: raviUser.email, roles: ['EMPLOYEE'], branchIds: [central] });
+    expect((await letter(raviOffer)).employeeUid).toBe(raviUser.uid);
   });
 
   it('a decline needs a reason; a withdrawn, replaced or lapsed offer cannot be answered', async () => {
@@ -154,17 +195,30 @@ describe('the joining link', () => {
     expect((await site('POST', { o: org, l: offerId, c: old.code, decision: 'ACCEPT' })).status).toBe(404);
     const answered = await site('POST', { o: org, l: offerId, c: code, decision: 'ACCEPT' });
     expect(answered).toMatchObject({ status: 200, body: { ok: true, acceptance: 'ACCEPTED' } });
-    expect((await letter(offerId)).acceptance).toMatchObject({ status: 'ACCEPTED', by: 'CANDIDATE', uid: null, ip: '198.51.100.9', userAgent: 'Candidate browser' });
+    expect((await letter(offerId)).acceptance).toMatchObject({ status: 'ACCEPTED', by: 'CANDIDATE', uid: null, ip: '198.51.100.9', forwardedFor: '198.51.100.9', userAgent: 'Candidate browser' });
     const nita = (await db.doc(`orgs/${org}/employees/${nitaId}`).get()).data()!;
     expect((nita.onboarding as { key: string; done: boolean }[]).find((i) => i.key === 'offer-letter')).toMatchObject({ done: true });
     expect(await kinds(bm)).toEqual(['offer.accepted']);
     expect((await auditEntries(org, 'employee.offer.accept'))[0]).toMatchObject({ actorUid: 'offer-link', after: { by: 'CANDIDATE' } });
 
-    // Answered: shown, but not answerable again; a new link is refused too.
+    // Answered: the link shows only that, never the terms or the PDF again; a new link is refused too.
     const again = await site('GET', { o: org, l: offerId, c: code });
-    expect(again.body).toMatchObject({ canAnswer: false, why: 'This offer has already been accepted.' });
+    expect(again.body).toMatchObject({ ok: true, canAnswer: false, why: 'This offer has already been accepted.', acceptance: 'ACCEPTED', offer: null });
+    expect(JSON.stringify(again.body)).not.toContain('264000');
+    expect((await site('GET', { o: org, l: offerId, c: code, file: '1' })).status).toBe(404);
     expect((await site('POST', { o: org, l: offerId, c: code, decision: 'DECLINE', reason: 'No' })).status).toBe(409);
     expect(await failure(makeLink(hr, offerId))).toBe('OFFER_ANSWERED');
+  });
+
+  it('once its date has passed, the link shows only that', async () => {
+    const nitaId = (await call<{ employeeId: string }>(emp.create, hr, { orgId: org, fullName: 'Nita Rao', branchId: central })).employeeId;
+    const offerId = await release(bm, nitaId);
+    const { code } = await makeLink(hr, offerId);
+    await db.doc(`orgs/${org}/offerLetters/${offerId}`).update({ acceptBy: inDays(-1) });
+    const shown = await site('GET', { o: org, l: offerId, c: code });
+    expect(shown).toMatchObject({ status: 200, body: { ok: true, canAnswer: false, offer: null, acceptance: 'WAITING', why: 'The date to accept this offer has passed. Ask HR for a new offer letter.' } });
+    expect((await site('GET', { o: org, l: offerId, c: code, file: '1' })).status).toBe(404);
+    expect((await site('POST', { o: org, l: offerId, c: code, decision: 'ACCEPT' })).status).toBe(409);
   });
 
   it('nobody makes a joining link for their own offer, whatever their role', async () => {

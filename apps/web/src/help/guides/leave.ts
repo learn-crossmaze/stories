@@ -15,15 +15,15 @@ export const guide: Guide = {
       title: 'Decide leave requests',
       steps: [
         'Open Leave, tab Requests. Each request shows the person, the type, the dates and the days it takes.',
-        'Approve or reject each one. A rejection needs a reason, and the days go back to the person\'s balance.',
-        'Tick several and press "Approve selected (N)" to approve them together.',
+        'Approve or reject each one. Approve first shows who else is away then (below); press Approve there. A rejection needs a reason, and the days go back to the person\'s balance.',
+        'Tick several and press "Approve selected (N)": Stories shows each one\'s busiest day and warns on any that would leave the branch short, then "Approve selected (N)" there approves them together.',
         'You can never approve your own leave.',
       ],
     },
     {
       title: 'See who else is away before deciding',
       steps: [
-        'On the Requests tab, press "Also away then" on a request.',
+        'On the Requests tab (or an employee\'s Leave tab), press "Approve" on a waiting request. Nothing is approved yet.',
         'The window lists everyone else at the branch on approved or waiting leave on any of those days, marking those in the same department, and says how many would be away on the busiest day.',
         'If that is more than the branch\'s warning share of its staff (or of the department), it warns you. The decision is still yours: Approve or Reject from the same window.',
       ],

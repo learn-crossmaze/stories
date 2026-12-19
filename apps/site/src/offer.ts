@@ -7,6 +7,7 @@
 export interface OfferPage {
   ok: true;
   org: { name: string; shortName: string | null; color: string | null; logoUrl: string | null };
+  /** The letter's terms, only while it can be answered: an answered or lapsed letter's link shows only `why`. */
   offer: {
     offerId: string;
     number: string;
@@ -19,7 +20,8 @@ export interface OfferPage {
     acceptBy: string | null;
     issuedOn: string;
     acceptance: 'WAITING' | 'ACCEPTED' | 'DECLINED';
-  };
+  } | null;
+  acceptance: 'WAITING' | 'ACCEPTED' | 'DECLINED' | null;
   canAnswer: boolean;
   why: string | null;
 }
@@ -67,8 +69,7 @@ function say(box: HTMLElement, text: string, tone: 'muted' | 'ok' | 'error' = 'm
 }
 
 /** The letter's main terms, as a list of facts. */
-function facts(page: OfferPage) {
-  const o = page.offer;
+function facts(o: NonNullable<OfferPage['offer']>) {
   const list = el('dl', { class: 'offer-facts' });
   const add = (term: string, value: string | null) => {
     if (!value) return;
@@ -105,14 +106,16 @@ export function renderOffer(box: HTMLElement, link: OfferLink, page: OfferPage, 
     brand.hidden = false;
   }
   const card = el('div', { class: 'card offer-card' });
-  card.append(facts(page));
-  const open = el('a', { class: 'btn btn-outlined', href: fileUrl(link), target: '_blank', rel: 'noopener noreferrer' }, 'Read the full letter (PDF)');
-  card.append(open);
-  if (!page.canAnswer) {
-    card.append(el('p', { class: 'form-status', 'data-tone': page.offer.acceptance === 'WAITING' ? 'error' : 'ok' }, page.why ?? UNAVAILABLE));
+  // Answered, or its date has passed: the link is used up and says only that (no terms, no PDF).
+  if (!page.canAnswer || !page.offer) {
+    const answered = page.acceptance === 'ACCEPTED' || page.acceptance === 'DECLINED';
+    card.append(el('p', { class: 'form-status', 'data-tone': answered ? 'ok' : 'error' }, page.why ?? UNAVAILABLE));
     box.replaceChildren(card);
     return;
   }
+  card.append(facts(page.offer));
+  const open = el('a', { class: 'btn btn-outlined', href: fileUrl(link), target: '_blank', rel: 'noopener noreferrer' }, 'Read the full letter (PDF)');
+  card.append(open);
   const form = el('form', { class: 'offer-answer', novalidate: '' });
   const set = el('fieldset');
   set.append(el('legend', {}, 'Your answer'));
@@ -140,7 +143,7 @@ export function renderOffer(box: HTMLElement, link: OfferLink, page: OfferPage, 
   };
   accept.addEventListener('change', sync);
   decline.addEventListener('change', sync);
-  form.append(set, reasonRow, el('p', { class: 'muted' }, 'Your answer is recorded with the time, and the address and browser it came from, as your signature on the letter.'), status, button);
+  form.append(set, reasonRow, el('p', { class: 'muted' }, 'Your answer is kept on the letter with the time, and the internet address and browser it came from.'), status, button);
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     reasonError.textContent = '';

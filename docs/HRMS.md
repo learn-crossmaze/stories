@@ -404,12 +404,14 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 - **Adjust** (`leave-adjust`, `leave.adjust`, reason required, never your own): adds or removes days, for opening
   balances and corrections. It cannot take a balance below zero.
 - **Finalize** (§8) is refused while leave touching the month is waiting for a decision.
-- **Also away then** (DECISIONS D44): the button on each waiting request (Requests tab) opens a window, with
+- **Also away then** (DECISIONS D44): approving goes through it, so nobody approves leave without seeing who else is
+  away. A waiting request's **Approve** (on the Requests tab, and on the employee's Leave tab) opens a window, with
   Approve and Reject, that lists the others at the same branch on approved or waiting leave on any of its days, with
   their dates, type and status, marking those in the same department (`leave-alsoAway`, a query; `leave.approve` at the
-  employee's branch). It also counts the busiest of the request's days: how many would be away then, the requester
-  included, out of the branch's working staff (onboarding, active, notice period), and of their department when they
-  have one. Above the **warning share** it warns ("N of M staff would be away on …"); the decision is still the
+  employee's branch); Approve there sends the decision. **Approve selected** first shows each chosen request's busiest
+  day, and the warning on those over the share, before approving them together. It also counts the busiest of the
+  request's days: how many would be away then, the requester included, out of the branch's working staff (onboarding,
+  active, notice period and being offboarded: everyone not yet gone), and of their department when they have one. Above the **warning share** it warns ("N of M staff would be away on …"); the decision is still the
   approver's. The share is a setting, 25% as standard, under Settings → Leave types → **Warn when many are away**: the
   organization's, and a branch's own or "Use organisation setting" (`leave-setAwayWarning`, `hr.config`; stored in
   `config/leave` `awayWarnPercent` and `branches.{branchId}.awayWarnPercent`, audited `leaveType.awayWarning`).
@@ -596,7 +598,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 
 | Path | Contents | Who reads it |
 |---|---|---|
-| `orgs/{o}/offerLetters/{id}` | `number` (`OL/{employee ID}/{year}/{n}`), the terms (`designation`, `department`, `employmentType`, `joiningDate`, `annualCtc` in whole rupees, `probationMonths`, `noticeDays`, `acceptBy`, `reportingTo`, `terms`), `workLocation`, `signatoryName/Title`, `status` (RELEASED, SUPERSEDED, WITHDRAWN), `documentId`, who released or withdrew it, and copies of the employee's name, code, uid and branch; offers also `acceptance` (`status` WAITING, ACCEPTED or DECLINED, and once answered `by` EMPLOYEE or CANDIDATE, `uid`, `name`, `at`, `ip`, `userAgent`, `reason` for a decline) and `joiningLink` (the SHA-256 `digest` of the latest link's code, `madeAt`, `madeBy`, `madeByEmail`; never the code) | `offers.release` at the employee's branch (head-office staff: all branches); the employee |
+| `orgs/{o}/offerLetters/{id}` | `number` (`OL/{employee ID}/{year}/{n}`), the terms (`designation`, `department`, `employmentType`, `joiningDate`, `annualCtc` in whole rupees, `probationMonths`, `noticeDays`, `acceptBy`, `reportingTo`, `terms`), `workLocation`, `signatoryName/Title`, `status` (RELEASED, SUPERSEDED, WITHDRAWN), `documentId`, who released or withdrew it, and copies of the employee's name, code, uid (`employeeUid`, brought up to date when an account is linked to the record later) and branch; offers released from 2026-12-18 also `acceptance` (`status` WAITING, ACCEPTED or DECLINED, and once answered `by` EMPLOYEE or CANDIDATE, `uid`, `name`, `at`, `ip`, `forwardedFor`, `userAgent`, `reason` for a decline; none on offers released before, which are not answered online) and `joiningLink` (the SHA-256 `digest` of the latest link's code, `madeAt`, `madeBy`, `madeByEmail`; never the code) | `offers.release` at the employee's branch (head-office staff: all branches); the employee |
 | the employee's `documents/{id}` | the released PDF, type **Offer letter** (`offer-letter-issued`), status VERIFIED, `offerId` | as any employee document (§7) |
 
 **Who:** `offers.release` is held by HR Admin, Branch Owner and Senior Librarian (at their own branches; a head-office
@@ -629,28 +631,39 @@ a branch manager's own letter comes from HR or another manager at the branch. Th
 - Offers go to employees in draft, onboarding or active. A signed paper copy may still be uploaded under **Signed
   offer letter**, which ticks the onboarding item "Offer letter signed" (as accepting online does, below).
 
-**Answering online** (DECISIONS D41): a released offer waits for an answer (`acceptance.status` WAITING, from release;
-an offer released before this waits the same way). The person **accepts** ("I accept") or **declines** with a reason,
+**Answering online** (DECISIONS D41): a released offer waits for an answer (`acceptance.status` WAITING, from release).
+An offer released before answers were taken online has no `acceptance`: it is not answered online (`offers-respond`
+and `offers-joiningLink` refuse with `OFFER_NOT_ONLINE`), its employee, who may have joined long ago, sees no "Your
+offer letter" card for it, and HR settles it as before (a signed copy). The person **accepts** ("I accept") or **declines** with a reason,
 on or before the date to accept by, in one of two ways:
 
 - **Signed in** (their employee record is linked to their account): **My profile → Your offer letter** (and Complete
   my profile while joining, §14) shows the latest released offer, *Read the letter*, **I accept** and **Decline**
   (`offers-respond`). Only the person it is for may answer, whatever their role; anyone else is told it isn't found.
+  A letter keeps the account its employee had when it was released (`employeeUid`, which the rules, the card and
+  `offers-open` go by), so linking an account to the record later (`employees-linkAccount`, granting roles to someone
+  found by email, or the staff backfill) brings that employee's letters up to date in the same transaction: a letter
+  released before the person signed up becomes theirs to read and answer.
 - **Without a sign-in yet**, through a **joining link**: on the offer letters list or the employee's Offer letter tab,
   *Joining link* (`offers-joiningLink`, `offers.release` at the employee's branch, never for your own) makes a link
   to the website's offer page (`storiesforall.in/offer?o=…&l=…&c=…`) for HR to copy and send. Its code is 32 random
   bytes; only its SHA-256 digest is kept on the letter, so the link is shown once, and making a new one stops the one
   before (audited `employee.offer.link`). It is a query, so the code is never kept with a stored result. The page
   (docs/SITE.md) shows the letter's terms and its PDF and takes the answer (`GET`/`POST /api/offer`, hourly limits
-  of 30 tries per visitor and 600 for everyone together, docs/API.md §Limits). A wrong, old or used-up link, a
-  closed organization, or HR documents switched off at the letter's branch all say only "This offer link is not
-  available". A link works until the letter is answered, replaced or withdrawn, or its date passes.
+  of 30 tries per visitor and 600 for everyone together, docs/API.md §Limits). A wrong or old link, a letter
+  replaced or withdrawn, a closed organization, or HR documents switched off at the letter's branch all say only
+  "This offer link is not available". Once the letter is answered or its date has passed the link is used up: it
+  says only that ("This offer has already been accepted", "The date to accept this offer has passed…"), never the
+  terms or the PDF again.
 
 Either way, in one transaction the server checks the letter is still a released offer, still waiting (else
 `OFFER_ANSWERED`: "already accepted/declined") and not past its date (`OFFER_LAPSED`), then records the answer on the
-letter with who (`EMPLOYEE` and their uid, or `CANDIDATE` through the link), the time, the IP address and the
-browser (user agent) the answer came from; that record and its audit entry (`employee.offer.accept` /
-`employee.offer.decline`, with the IP address and browser) are the acceptance stamp. An acceptance while joining
+letter with who (`EMPLOYEE` and their uid, or `CANDIDATE` through the link), the time, and where the answer came
+from: the browser (user agent), the address the request named first (`ip`) and the whole chain of addresses it came
+through (`forwardedFor`, its last six). The first address is the caller's own word and can be made up; the entries
+on the right of the chain are added by Google's servers and can't be, so the chain is what is kept as evidence. That
+record and its audit entry (`employee.offer.accept` / `employee.offer.decline`, with the same) are the acceptance
+stamp. An acceptance while joining
 (ONBOARDING) also ticks the checklist item "Offer letter signed". Two answers at once give one; the other is told it
 was already answered. After the commit, those who may release offers at the employee's branch are told
 (`offer.accepted` / `offer.declined`, once per answer). The answer shows under the letter's

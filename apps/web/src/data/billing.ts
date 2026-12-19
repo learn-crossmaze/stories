@@ -275,9 +275,12 @@ export interface RefundRequest {
   amountMinor: number;
   depositMinor: number;
   method: RefundInput['method'];
-  reference: string;
+  /** A UPI or bank transfer's reference, given by whoever approved it (none while it waits). */
+  reference: string | null;
   reason: string;
   paymentAmountMinor: number;
+  /** Refunded on the payment when this was asked for (the limit counts them together). */
+  refundedBeforeMinor?: number;
   limitMinor: number;
   status: 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
   requestedBy: string;
@@ -309,10 +312,16 @@ export const refundLimitAt = async (orgId: string, branchId: string) => {
 };
 export const setRefundLimit = (orgId: string, branchId: string | null, amountMinor: number | null) => command('payments-setRefundLimit', { orgId, branchId, amountMinor });
 /** Asks for a refund above the limit; a retry with the same requestId asks once. */
-export const requestRefund = ({ orgId, paymentId, ...rest }: RefundInput, requestId: string) =>
-  command<{ refundRequestId: string }>('payments-requestRefund', { orgId, paymentId, ...rest }, requestId);
-export const decideRefund = (orgId: string, refundRequestId: string, decision: 'APPROVE' | 'REJECT', note: string) =>
-  command<{ status: string; refundId: string | null }>('payments-decideRefund', { orgId, refundRequestId, decision, note });
+// No reference: a UPI or bank transfer is sent once approved, and the approver records its reference then.
+export const requestRefund = (r: RefundInput, requestId: string) =>
+  command<{ refundRequestId: string }>(
+    'payments-requestRefund',
+    { orgId: r.orgId, paymentId: r.paymentId, amountMinor: r.amountMinor, depositMinor: r.depositMinor, method: r.method, speed: r.speed, reason: r.reason },
+    requestId,
+  );
+/** Approves (a UPI or bank transfer with the reference of the transfer just made) or rejects (with a note) a request. */
+export const decideRefund = (orgId: string, refundRequestId: string, decision: 'APPROVE' | 'REJECT', note: string, reference = '') =>
+  command<{ status: string; refundId: string | null }>('payments-decideRefund', { orgId, refundRequestId, decision, note, reference });
 export const withdrawRefundRequest = (orgId: string, refundRequestId: string) => command('payments-withdrawRefundRequest', { orgId, refundRequestId });
 
 export async function memberPayments(orgId: string, memberId: string, scope: Scope): Promise<Payment[]> {

@@ -11,6 +11,7 @@ import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { ht } from '../../strings/hr';
 import { Notice } from '../components/kit';
+import { AlsoAwayDialog } from './AlsoAway';
 import { DecideButtons, DecisionNotices } from './decisions';
 import { AdjustBalanceDialog, ApplyLeaveDialog, BalanceCards, CancelLeaveDialog, LedgerList, RequestTable, useLeaveDecision } from './leaveKit';
 
@@ -32,6 +33,8 @@ export function EmployeeLeavePanel({ orgId, employee, canApprove, canAdjust }: {
   const [applying, setApplying] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
   const [cancelling, setCancelling] = useState<LeaveRequest | null>(null);
+  // Approving shows who else at the branch is away then first (D44).
+  const [checking, setChecking] = useState<LeaveRequest | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // The row stays and changes status, so the list is read again after each decision.
   const decision = useLeaveDecision(orgId, data.reload);
@@ -89,7 +92,7 @@ export function EmployeeLeavePanel({ orgId, employee, canApprove, canAdjust }: {
                 <DecideButtons
                   busy={decision.busy(r.id)}
                   hold={data.refreshing}
-                  onApprove={() => void decision.approve(r)}
+                  onApprove={() => setChecking(r)}
                   onReject={() => decision.reject(r)}
                   approveLabel={`${ht.approve} ${ht.leaveDates(r.from, r.to)}`}
                   rejectLabel={`${ht.reject} ${ht.leaveDates(r.from, r.to)}`}
@@ -109,6 +112,22 @@ export function EmployeeLeavePanel({ orgId, employee, canApprove, canAdjust }: {
         <LedgerList entries={d.ledger} types={d.types} />
       </section>
       {decision.dialog}
+      {checking && (
+        <AlsoAwayDialog
+          orgId={orgId}
+          request={checking}
+          busy={decision.busy(checking.id)}
+          onApprove={() => {
+            setChecking(null);
+            void decision.approve(checking);
+          }}
+          onReject={() => {
+            setChecking(null);
+            decision.reject(checking);
+          }}
+          onClose={() => setChecking(null)}
+        />
+      )}
       {applying && (
         <ApplyLeaveDialog
           orgId={orgId}

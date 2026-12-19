@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { FieldValue } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { db } from '../../src/core/firebase.js';
@@ -39,6 +40,14 @@ async function seedOpenWork(b: string) {
     put('employees/e1', { branchId: b, status: 'ACTIVE' }),
     put('employees/e2', { branchId: b, status: 'OFFBOARDED' }),
     put('paymentRequests/p1', { branchId: b, status: 'OPEN' }),
+    // 2026-12-18: money still in progress counts too (cancelled links Razorpay hasn't closed, refunds waiting or on their way).
+    put('paymentRequests/p2', { branchId: b, status: 'CANCELLED', gatewayCancelFailedAt: new Date() }),
+    put('paymentRequests/p3', { branchId: b, status: 'CANCELLED', gatewayCancelledAt: new Date() }),
+    put('refundRequests/r1', { branchId: b, status: 'REQUESTED' }),
+    put('refundRequests/r2', { branchId: b, status: 'REJECTED' }),
+    put('payments/rf1', { branchId: b, purpose: 'REFUND', status: 'PROCESSING' }),
+    put('payments/rf2', { branchId: b, purpose: 'REFUND', status: 'PENDING' }),
+    put('payments/rf3', { branchId: b, purpose: 'REFUND', status: 'SUCCESS' }),
   ]);
 }
 
@@ -56,6 +65,10 @@ async function finishOpenWork() {
     set('transfers/t2', { status: 'CANCELLED' }),
     set('employees/e1', { status: 'OFFBOARDED' }),
     set('paymentRequests/p1', { status: 'CANCELLED' }),
+    set('paymentRequests/p2', { gatewayCancelFailedAt: FieldValue.delete(), gatewayCancelledAt: new Date() }),
+    set('refundRequests/r1', { status: 'APPROVED' }),
+    set('payments/rf1', { status: 'SUCCESS' }),
+    set('payments/rf2', { status: 'FAILED' }),
   ]);
 }
 
@@ -76,7 +89,10 @@ describe('archiving a branch', () => {
   it('counts the open work at the branch, and only those who manage branches may ask', async () => {
     await seedOpenWork(nth);
     expect(await openWork(owner, nth)).toEqual({
-      open: { subscriptions: 2, loans: 1, deposits: 1, copies: 1, deliveries: 1, transfersOut: 1, transfersIn: 1, staff: 1, paymentLinks: 1 },
+      open: {
+        subscriptions: 2, loans: 1, deposits: 1, copies: 1, deliveries: 1, transfersOut: 1, transfersIn: 1, staff: 1, paymentLinks: 1,
+        cancelledLinks: 1, refundRequests: 1, refunds: 2,
+      },
       clear: false,
     });
     // Another branch has none of it but the staff who work there.
@@ -91,7 +107,7 @@ describe('archiving a branch', () => {
   it('is refused in plain words while open work remains, then archives once it is finished', async () => {
     await seedOpenWork(nth);
     await expect(archive(owner, nth)).rejects.toThrow(
-      'This branch still has active or unpaid subscriptions, books out on loan, deposits held, copies at the branch, open deliveries, transfers going out, transfers coming in, staff still working there and payment links not yet paid. Finish or move them first; the archive step lists them.',
+      'This branch still has active or unpaid subscriptions, books out on loan, deposits held, copies at the branch, open deliveries, transfers going out, transfers coming in, staff still working there, payment links not yet paid, cancelled payment links Razorpay has not closed yet, refunds waiting for approval and refunds still on their way through Razorpay. Finish or move them first; the archive step lists them.',
     );
     expect(await failure(archive(owner, nth))).toBe('BRANCH_HAS_OPEN_WORK');
     expect((await db.doc(`orgs/${org}/branches/${nth}`).get()).get('status')).toBe('ACTIVE');

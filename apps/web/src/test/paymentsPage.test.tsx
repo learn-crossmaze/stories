@@ -179,6 +179,49 @@ describe('Payments page', () => {
     expect(within(again).getByRole('button', { name: lt.refundSubmit(money(30000)) })).toBeTruthy();
   });
 
+  it('counts the refunds already made on the payment toward the limit; a transfer asked for takes no reference yet', async () => {
+    const user = userEvent.setup();
+    world.limit = 30000;
+    world.payments.RECEIVED = [payment({ refundedMinor: 20000 })];
+    world.respond = (d: Sent) => (d.action === 'payments-requestRefund' ? { refundRequestId: 'rr1' } : {});
+    open();
+    await user.click(await screen.findByRole('button', { name: lt.refundAction }));
+    const dialog = await screen.findByRole('dialog', { name: lt.refundTitle });
+    const amount = within(dialog).getByLabelText(lt.refundAmount, { exact: false });
+    await user.clear(amount);
+    await user.type(amount, '150');
+    // ₹150 alone is under the ₹300 limit, but with the ₹200 refunded before it is above it.
+    expect(await within(dialog).findByText(lt.refundNeedsApprovalTotal(money(30000), money(20000)), { exact: false })).toBeTruthy();
+    await user.selectOptions(within(dialog).getByLabelText(lt.method, { exact: false }), 'OFFLINE_UPI');
+    expect(within(dialog).queryByLabelText(lt.reference, { exact: false })).toBeNull();
+    expect(within(dialog).getByText(lt.refundTransferOnApproval, { exact: false })).toBeTruthy();
+    await user.type(within(dialog).getByLabelText(lt.refundReason, { exact: false }), 'Moved away');
+    await user.click(within(dialog).getByRole('button', { name: lt.refundAskSubmit(money(15000)) }));
+    expect(await screen.findByText(lt.refundAsked(money(15000), 'M-0001'))).toBeTruthy();
+    const sent = calls.find((c) => c.action === 'payments-requestRefund')!;
+    expect(sent).toMatchObject({ amountMinor: 15000, method: 'OFFLINE_UPI' });
+    expect('reference' in sent).toBe(false);
+  });
+
+  it('approving a UPI refund asks for the reference of the transfer made', async () => {
+    const user = userEvent.setup();
+    world.limit = 30000;
+    world.waiting = [waitingOne({ method: 'OFFLINE_UPI', reference: null })];
+    world.respond = (d: Sent) => (d.action === 'payments-decideRefund' ? { status: 'APPROVED', refundId: 'rf_rr1' } : {});
+    open();
+    await user.click(await screen.findByRole('tab', { name: new RegExp(lt.paymentsWaiting) }));
+    await user.click(await screen.findByRole('button', { name: lt.approveRefund }));
+    const dialog = await screen.findByRole('dialog', { name: lt.approveRefundTitle });
+    expect(within(dialog).getByText(lt.approveTransferBody(money(40000), 'Asha Rao'))).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: lt.approveRefund }));
+    expect(within(dialog).getByText(lt.refundReferenceNeeded)).toBeTruthy();
+    expect(calls.some((c) => c.action === 'payments-decideRefund')).toBe(false);
+    await user.type(within(dialog).getByLabelText(lt.approveTransferReference, { exact: false }), 'UPI-7788');
+    await user.click(within(dialog).getByRole('button', { name: lt.approveRefund }));
+    expect(await screen.findByText(lt.refundApproved(money(40000)))).toBeTruthy();
+    expect(calls.find((c) => c.action === 'payments-decideRefund')).toMatchObject({ refundRequestId: 'rr1', decision: 'APPROVE', reference: 'UPI-7788' });
+  });
+
   it('lists refunds waiting for approval: someone else approves or rejects with a reason; whoever asked may withdraw', async () => {
     const user = userEvent.setup();
     world.limit = 30000;
