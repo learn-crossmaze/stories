@@ -383,9 +383,12 @@ year), written with every change to the date of birth, so each list is one index
 week running into January is two), at most 500 a list; the Dashboard shows the counts for today and the next 7 days
 (`count()`). **Birthday wishes** (D46): a notification of its own in Master control → Notifications, **off on every
 channel until an organization chooses it**: members' (`birthday_member`) by WhatsApp (the branch's template, as every
-member message) or email, staff's (`birthday_staff`) in the app or by email. Each morning at 09:15 India time the job
-`birthdayWishes` wishes everyone whose birthday it is at a branch where the Birthdays module is on, once a year each
-(the wish's id is the person and the year, so a run repeated or resumed sends nothing twice).
+member message) or email, staff's (`birthday_staff`) in the app or by email (not by WhatsApp: staff messages there go
+as the one staff template, a utility one, which a greeting is not). Each morning at 09:15 India time the job
+`birthdayWishes` first fills in older records (below), then wishes everyone whose birthday it is at a branch where the
+Birthdays module is on (head office's staff: the organization's switch), once a year each (the wish's id is the
+person and the year, so a run repeated or resumed sends nothing twice). The greeting the page has ready for WhatsApp
+is signed with the organization's short name (Master control → Branding), else its name.
 
 **Records missing details** (Members → Missing details, module `missingDetails`, D45): the members of the branch, and
 its employees, whose record lacks a detail the organization needs, with the count for each detail on its chip
@@ -399,9 +402,14 @@ for a missing guardian, date of birth or Aadhaar number. Closed memberships are 
 of them whether needed or not, none for a closed membership), written with every change to them, so the list is one
 `array-contains-any` query at the branch (at most 200 at a time, and the page says when there are more) and each
 count one `count()`; the Dashboard shows how many members and employees at the branch lack anything needed, each a
-link to the list. Records made before these fields existed are filled in once per branch: the first visit to either
-page asks for it behind the list (`records-index`, for those who may see the branch's members or employees; which
-branches are done is kept in `orgs/{o}/config/detailsIndex`), and the page reads again only when something changed.
+link to the list (one `count()` each: the counts per detail are the page's). Records made before these fields existed
+are filled in once per place, by whichever comes first: the first visit to either page or the Dashboard asks for it
+before reading (`records-index`, for those who may see the branch's members or employees; asked once a session, the
+Dashboard and both pages sharing the ask), and the morning job `birthdayWishes` fills in every branch and head office
+where Birthdays or Records missing details is on, before its wishes (`fillInOlderRecords`; at most 4 minutes a
+morning, the rest the next). Which places are done is kept in `orgs/{o}/config/detailsIndex`; a place where a write
+failed (other than a record changed meanwhile, which already has fresh facts) is not marked, so it is filled in again
+next time. A page reads again only when something changed.
 
 ## Transfers
 

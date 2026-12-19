@@ -198,28 +198,59 @@ export const membersMissing = (orgId: string, branchId: string, needs: readonly 
 export const employeesMissing = (orgId: string, branchId: string, needs: readonly EmployeeDetail[], detail?: EmployeeDetail) =>
   recordsMissing(`orgs/${orgId}/employees`, where('branchId', '==', branchId), needs, detail);
 
-/** How many records lack each needed detail, and any of them (`any`). */
+const countWhere = async (path: string, at: QueryConstraint, c: QueryConstraint) => (await getCountFromServer(query(collection(db(), path), at, c))).data().count;
+
+/** How many records lack any needed detail: one count. */
+const anyMissingCount = (path: string, at: QueryConstraint, needs: readonly string[]): Promise<number> =>
+  needs.length ? countWhere(path, at, where('missingDetails', 'array-contains-any', [...needs])) : Promise.resolve(0);
+
+/** How many records lack each needed detail, and any of them (`any`): the Records missing details page's counts. */
 async function missingCounts(path: string, at: QueryConstraint, needs: readonly string[]): Promise<{ any: number; each: Record<string, number> }> {
   if (!needs.length) return { any: 0, each: {} };
-  const count = async (c: QueryConstraint) => (await getCountFromServer(query(collection(db(), path), at, c))).data().count;
-  const [any, ...each] = await Promise.all([count(where('missingDetails', 'array-contains-any', [...needs])), ...needs.map((n) => count(where('missingDetails', 'array-contains', n)))]);
+  const [any, ...each] = await Promise.all([anyMissingCount(path, at, needs), ...needs.map((n) => countWhere(path, at, where('missingDetails', 'array-contains', n)))]);
   return { any, each: Object.fromEntries(needs.map((n, i) => [n, each[i]])) };
 }
 
 export const memberMissingCounts = (orgId: string, branchId: string, needs: readonly MemberDetail[]) => missingCounts(`orgs/${orgId}/members`, where('homeBranchId', '==', branchId), needs);
 export const employeeMissingCounts = (orgId: string, branchId: string, needs: readonly EmployeeDetail[]) => missingCounts(`orgs/${orgId}/employees`, where('branchId', '==', branchId), needs);
 
+/** How many members of a branch lack any needed detail (the Dashboard's figure: one count, not one per detail). */
+export const membersMissingAny = (orgId: string, branchId: string, needs: readonly MemberDetail[]) => anyMissingCount(`orgs/${orgId}/members`, where('homeBranchId', '==', branchId), needs);
+/** How many employees of a branch lack any needed detail (the Dashboard's figure). */
+export const employeesMissingAny = (orgId: string, branchId: string, needs: readonly EmployeeDetail[]) => anyMissingCount(`orgs/${orgId}/employees`, where('branchId', '==', branchId), needs);
+
 /** Which version of the derived fields a branch's records were filled in with (functions/src/records/details.ts). */
 export const FACTS_VERSION = 1;
 
-/**
- * Fills in the birthday and missing-details fields of a branch's older records, once: what the server did already
- * (config/detailsIndex) is not asked again. Resolves to whether anything changed (the lists then read again).
- */
-export async function indexRecords(orgId: string, branchId: string, who: { members: boolean; staff: boolean }): Promise<boolean> {
+async function askIndex(orgId: string, branchId: string, who: { members: boolean; staff: boolean }): Promise<boolean> {
   const done = (await getDoc(doc(db(), `orgs/${orgId}/config/detailsIndex`))).data() ?? {};
   const due = (who.members && done.members?.[branchId] !== FACTS_VERSION) || (who.staff && done.employees?.[branchId] !== FACTS_VERSION);
   if (!due) return false;
   const r = await call<{ members: number; employees: number }>('records-index', { orgId, branchId });
   return r.members + r.employees > 0;
+}
+
+/** Branches whose older records were filled in (or are being) since the app was opened: asked once, not each visit. */
+const indexing = new Map<string, Promise<boolean>>();
+
+/**
+ * Fills in the birthday and missing-details fields of a branch's older records, once: what the server did already
+ * (config/detailsIndex) is not asked again, nor what this app asked since it was opened (the Dashboard and both pages
+ * share the one ask). Resolves to whether anything changed while the caller waited (its lists then read again; a
+ * later caller read after the change, so it hears "no"). The morning job fills in the rest
+ * (functions/src/records/details.ts `fillInOlderRecords`), so this only spares a visit the wait for it.
+ */
+export function indexRecords(orgId: string, branchId: string, who: { members: boolean; staff: boolean }): Promise<boolean> {
+  if (!who.members && !who.staff) return Promise.resolve(false);
+  const key = `${orgId}/${branchId}/${who.members ? 'm' : ''}${who.staff ? 's' : ''}`;
+  const asked = indexing.get(key);
+  if (asked) return asked;
+  const ask = askIndex(orgId, branchId, who);
+  indexing.set(key, ask);
+  ask.then(
+    () => indexing.set(key, Promise.resolve(false)),
+    // Asked again on the next visit.
+    () => indexing.delete(key),
+  );
+  return ask;
 }

@@ -175,7 +175,7 @@ and `email-send` triggers and 9 scheduled jobs (`expireSubscriptions` hourly, `e
 `expireDocuments`, `accrueLeave`, `paymentsNightly`, `dailySummaries`, `summaryEmails` and `birthdayWishes` daily,
 `dailySummaries` and `summaryEmails` at 09:45 India time to write each staff member's daily summary and at 11:00 to
 email those still unread, docs/INSIGHTS.md, and `birthdayWishes` at 09:15 for the birthday wishes an organization
-switched on, docs/LIBRARY.md §Members). `maintenance` finishes interrupted work: token updates
+switched on, after filling in older records, docs/LIBRARY.md §Members). `maintenance` finishes interrupted work: token updates
 after role changes (users marked `claimsStale`), commands' steps after the commit that failed (docs/API.md), WhatsApp
 messages and emails whose send never ran, was cut off or is due to be tried again (and tells a branch's WhatsApp
 managers when messages keep failing, docs/WHATSAPP.md, and an organization's settings managers when emails do,

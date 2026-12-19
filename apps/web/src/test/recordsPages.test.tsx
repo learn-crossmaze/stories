@@ -111,12 +111,12 @@ describe('Birthdays', () => {
     expect(within(asha).getByRole('link', { name: t.phoneCall('98765 43210', 'Asha Rao') })).toHaveAttribute('href', 'tel:+919876543210');
     const wa = within(asha).getByRole('link', { name: t.phoneWhatsApp('98765 43210', 'Asha Rao') });
     expect(wa.getAttribute('href')).toContain('https://wa.me/919876543210');
-    expect(decodeURIComponent(wa.getAttribute('href') ?? '')).toContain(rc.birthdayWish('Asha'));
+    expect(decodeURIComponent(wa.getAttribute('href') ?? '')).toContain(rc.birthdayWish('Asha', 'Corp'));
     // The child: their guardian's number, the greeting in the child's name.
     const kiran = within(members).getByRole('link', { name: 'Kiran Rao' }).closest('tr')!;
     expect(kiran).toHaveTextContent(rc.birthdayChild('Asha Rao'));
     const toGuardian = within(kiran).getByRole('link', { name: t.phoneWhatsApp('98765 43210', 'Asha Rao') });
-    expect(decodeURIComponent(toGuardian.getAttribute('href') ?? '')).toContain(rc.birthdayWish('Kiran'));
+    expect(decodeURIComponent(toGuardian.getAttribute('href') ?? '')).toContain(rc.birthdayWish('Kiran', 'Corp'));
     // Without a number it says so.
     expect(within(members).getByRole('link', { name: 'Zoya Khan' }).closest('tr')).toHaveTextContent(rc.birthdayNoPhone);
     // Staff, linked to their profile.

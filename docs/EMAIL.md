@@ -59,7 +59,7 @@ it, so nothing is listed twice.
 | Members, off until chosen | **birthday wishes** (`birthday_member`; a child's go to their guardian), from the morning job `birthdayWishes` (docs/LIBRARY.md §Members, D46) | WhatsApp off, email off |
 | Staff | leave decided, leave recorded or cancelled, attendance changed, payroll approved or sent back, **payslip ready**, letter issued or withdrawn, offer letter accepted or declined, document checked, refund waiting for approval, refund approved, not approved or failed after approval, blog post published, action point from a weekly review, website enquiry | in the app on, WhatsApp copy on; email off for leave decided and payslip ready |
 | Staff, email | **daily summary** still unread at 11 am (§6) | email off |
-| Staff, off until chosen | **birthday wishes (staff)** (`birthday_staff`, to the person whose birthday it is; D46) | in the app off, email off |
+| Staff, off until chosen | **birthday wishes (staff)** (`birthday_staff`, to the person whose birthday it is; D46) | in the app off, email off; no WhatsApp copy (a greeting is not an account update) |
 | Staff, not sent yet | staff invite | email off |
 | Alerts for managers | payments need a look, WhatsApp messages failing, emails failing | in the app, always (can't be switched off); WhatsApp copy on for payments |
 

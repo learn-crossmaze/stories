@@ -47,7 +47,8 @@ export const rc = {
   birthdayContact: 'Call or WhatsApp',
   birthdayChild: (guardian: string) => `Child · guardian ${guardian}`,
   birthdayNoPhone: 'No phone on file',
-  birthdayWish: (name: string) => `Happy birthday, ${name}! Warm wishes from all of us at Stories.`,
+  /** `from`: the organization's short name (Master control → Branding), else its name. */
+  birthdayWish: (name: string, from: string) => `Happy birthday, ${name}! Warm wishes from all of us at ${from}.`,
   birthdayCapped: (n: number) => `Showing the first ${n}.`,
   birthdaysWishesNote: 'Birthday wishes by WhatsApp, email or in the app are off until someone chooses them under Master control → Notifications.',
   dashBirthdays: 'Birthdays',

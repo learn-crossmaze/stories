@@ -170,9 +170,12 @@ Records without a branch (head office staff) need the permission across all bran
   (`missingDetails`, none for a draft or someone who has left), written in the same transaction as every change to
   them (`employees-create`, `-update`, `-transition`, `-linkAccount`, `employees-setPrivate`, `-setPhoto`,
   `-setBank`, `salary-save`'s first salary, `staff-setRoles` linking an email), so the lists are indexed queries and
-  `count()`s at the branch. Older records are filled in once per branch (`records-index`). Head office's staff (no
-  branch) are filled in but not listed: both pages are a branch's. Staff birthday wishes (`birthday_staff`, in the
-  app or by email) are off until chosen (D46).
+  `count()`s at the branch. Older records are filled in once per place: at a branch on the first visit to either
+  page or the Dashboard (`records-index`), and at every branch and head office each morning before the birthday
+  wishes, wherever Birthdays or Records missing details is on (docs/LIBRARY.md §Members). Head office's staff (no
+  branch) are filled in that way, by the morning job only, and wished, but not listed: both pages are a branch's.
+  Staff birthday wishes (`birthday_staff`, in the app or by email; never by WhatsApp, where staff messages go as the
+  one staff template, a utility one) are off until chosen (D46).
 
 ## 6. Known limits (Phase 1)
 

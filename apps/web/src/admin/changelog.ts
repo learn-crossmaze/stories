@@ -48,9 +48,9 @@ export const RELEASES: Release[] = [
     title: 'Birthdays',
     for: [...COUNTER, 'HR_ADMIN', 'FINANCE_ADMIN'],
     lines: [
-      'Members → Birthdays lists the members (children too) and staff of your branch with a birthday today, in the next 7 days or this month, with a link to call or send wishes on WhatsApp. For a child, the link goes to the guardian.',
+      'Members → Birthdays lists the members (children too) and staff of your branch with a birthday today, in the next 7 days or this month, with a link to call or send wishes on WhatsApp, the greeting signed with your organization’s name. For a child, the link goes to the guardian.',
       'The Dashboard shows how many birthdays there are today and in the next 7 days.',
-      'Birthday wishes can also go out by themselves each morning: they are off until your organization turns on “Birthday wishes” in Master control → Notifications.',
+      'Birthday wishes can also go out by themselves each morning, to everyone, those added before Birthdays was switched on too: they are off until your organization turns on “Birthday wishes” in Master control → Notifications. Staff wishes go in the app or by email.',
       'Birthdays is new and switched off until a Super Admin switches it on in Master control → Modules.',
     ],
   },
@@ -60,7 +60,7 @@ export const RELEASES: Release[] = [
     for: [...COUNTER, 'HR_ADMIN', 'FINANCE_ADMIN'],
     lines: [
       'Members → Missing details lists the members and employees of your branch whose record lacks something needed, such as a mobile number, date of birth, guardian, Aadhaar number or salary bank account. Each chip shows how many, and “Fill in” opens the record.',
-      'The Dashboard shows how many members and employees are missing details.',
+      'The Dashboard shows how many members and employees are missing details, older records included.',
       'Branch Owners with all branches choose which details every member needs with “Choose what members need”. Employees need what HR asks everyone for in Job titles & checklists.',
       'Records missing details is new and switched off until a Super Admin switches it on in Master control → Modules.',
     ],

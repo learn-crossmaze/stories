@@ -33,7 +33,7 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `feedback` | Feedback and QR posters *(new: Off until switched on)* | Feedback forms for chosen branches, their results and export, and the printable QR posters (`feedback-*`, `me-feedback`, `me-feedbackAnswer`, and the website's feedback page, `/api/feedback`; docs/FEEDBACK.md). | yes |
 | `reviews` | Weekly branch reviews *(new: Off until switched on)* | One review per branch per week: the week's figures, agenda, minutes and action points carried over until done (`reviews-*`; docs/REVIEWS.md). | — |
 | `birthdays` | Birthdays *(new: Off until switched on)* | Members' (children's too) and staff birthdays at a branch today, this week and this month, the Dashboard card, and the daily birthday wishes (`birthdayWishes`, each channel off until chosen under Notifications; docs/LIBRARY.md §Members, D45, D46). It has no actions of its own: the lists are reads. | — |
-| `missingDetails` | Records missing details *(new: Off until switched on)* | Members and employees at a branch missing a detail the organization needs, the Dashboard counts, and which member details are needed (`records-setNeeds`; docs/LIBRARY.md §Members, D45). Filling in a branch's older records (`records-index`) is core: both pages ask for it. | — |
+| `missingDetails` | Records missing details *(new: Off until switched on)* | Members and employees at a branch missing a detail the organization needs, the Dashboard counts, and which member details are needed (`records-setNeeds`; docs/LIBRARY.md §Members, D45). Filling in a branch's older records (`records-index`) is core: both pages and the Dashboard ask for it; the morning job `birthdayWishes` fills in every place where this module or Birthdays is on. | — |
 | `training` | Training hub | Slide decks built from the Help guides, each person's progress through them, and a branch's progress for those who see its staff (`training-*`; docs/HELP.md). On from the start (D38). Help itself is core. | — |
 
 Everything else is **core** and always on: the organization and its branches, staff access and roles, Master control,
@@ -152,7 +152,7 @@ the copy to the member it is held for, and when the hold runs out the copy goes 
 | Email sending (outbox) and the failure alert | email | a queued email is dropped where it is not On (its branch, else the organization), not sent later; no alert for the organization |
 | The morning's daily summaries (`dailySummaries`) | dailySummary | an organization where it is On nowhere is skipped; someone whose branches all have it off gets none (a summary already written is no longer shown) |
 | The daily summary's email at 11 am (`summaryEmails`) | dailySummary and email | not claimed or sent unless both are On, and the email chosen, at one of the person's branches (with every branch: the organization or any branch), which the email is then about; it stays unread in the console |
-| Birthday wishes at 09:15 (`birthdayWishes`) | birthdays | nobody at that branch (head office: the organization's switch) is wished; a day missed is not made up |
+| Birthday wishes at 09:15 (`birthdayWishes`) | birthdays | nobody at that branch (head office: the organization's switch) is wished; a day missed is not made up. Its first step, filling in older records, runs where Birthdays or Records missing details is on |
 
 **Not switched:** the nightly payments check (`paymentsNightly`) keeps checking payments already taken and refunds
 under way while Online payments is off, so no money is left unrecorded.

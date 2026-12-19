@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
+import { brandingOf } from '../../data/org';
 import { type BirthdayPerson, type BirthdayRange, BIRTHDAY_LIMIT, daysTo, indexRecords, memberBirthdays, staffBirthdays } from '../../data/records';
 import { firstName } from '../../shared/format';
 import { PhoneLink } from '../../shared/PhoneLink';
@@ -18,25 +19,17 @@ const dayMonth = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long
 /** "18 December" for '12-18' (any leap year will do: the year is never shown). */
 const shown = (md: string) => dayMonth.format(new Date(`2024-${md}T00:00:00Z`));
 
-/** Branches whose older records were filled in (or are being) since the app was opened: asked once, not each visit. */
-const indexed = new Set<string>();
-
 /**
  * Asks the server once per branch to fill in the birthday and missing-details fields of records made before they
- * existed (functions/src/records/details.ts); `onChanged` runs when it did, so the page reads again.
+ * existed (functions/src/records/details.ts; `indexRecords` asks once a session); `onChanged` runs when it did, so the
+ * page reads again.
  */
 export function useRecordsIndex(orgId: string, branchId: string, who: { members: boolean; staff: boolean }, onChanged: () => void) {
   useEffect(() => {
-    const key = `${orgId}/${branchId}/${who.members ? 'm' : ''}${who.staff ? 's' : ''}`;
-    if (indexed.has(key) || (!who.members && !who.staff)) return;
-    indexed.add(key);
+    if (!who.members && !who.staff) return;
     indexRecords(orgId, branchId, who).then(
       (changed) => changed && onChanged(),
-      (e: unknown) => {
-        // Tried again on the next visit.
-        indexed.delete(key);
-        console.warn('records index', e);
-      },
+      (e: unknown) => console.warn('records index', e),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId, branchId, who.members, who.staff]);
@@ -52,7 +45,7 @@ function When({ md }: { md: string }) {
   );
 }
 
-function People({ title, people, loading, error, retry }: { title: string; people: BirthdayPerson[] | null; loading: boolean; error: string | null; retry: () => void }) {
+function People({ title, people, from, loading, error, retry }: { title: string; people: BirthdayPerson[] | null; from: string; loading: boolean; error: string | null; retry: () => void }) {
   return (
     <section className="section" aria-label={title}>
       <h2>{title}</h2>
@@ -90,7 +83,7 @@ function People({ title, people, loading, error, retry }: { title: string; peopl
                         <When md={p.birthMD} />
                       </td>
                       <td className="nowrap">
-                        <PhoneLink number={phone} name={p.guardian ? p.guardian.name : p.fullName} message={rc.birthdayWish(firstName(p.fullName))} empty={<span className="muted">{rc.birthdayNoPhone}</span>} />
+                        <PhoneLink number={phone} name={p.guardian ? p.guardian.name : p.fullName} message={rc.birthdayWish(firstName(p.fullName), from)} empty={<span className="muted">{rc.birthdayNoPhone}</span>} />
                       </td>
                     </tr>
                   );
@@ -107,7 +100,9 @@ function People({ title, people, loading, error, retry }: { title: string; peopl
 
 function BranchBirthdays({ orgId, branchId }: { orgId: string; branchId: string }) {
   const { claims } = useAuth();
-  const { branchName } = useWorkspace();
+  const { org, branchName } = useWorkspace();
+  // The greeting is signed with the organization's own name, as its ID cards are.
+  const from = brandingOf(org).shortName || org?.name || '';
   const who = { members: can(claims, 'members.view', orgId, branchId), staff: can(claims, 'employees.view', orgId, branchId) };
   const [range, setRange] = useState<BirthdayRange>('today');
   const [attempt, setAttempt] = useState(0);
@@ -125,8 +120,8 @@ function BranchBirthdays({ orgId, branchId }: { orgId: string; branchId: string 
           </button>
         ))}
       </div>
-      {who.members && <People title={rc.birthdayMembers} people={members.data ?? null} loading={members.loading} error={members.error} retry={members.reload} />}
-      {who.staff && <People title={rc.birthdayStaff} people={staff.data ?? null} loading={staff.loading} error={staff.error} retry={staff.reload} />}
+      {who.members && <People title={rc.birthdayMembers} people={members.data ?? null} from={from} loading={members.loading} error={members.error} retry={members.reload} />}
+      {who.staff && <People title={rc.birthdayStaff} people={staff.data ?? null} from={from} loading={staff.loading} error={staff.error} retry={staff.reload} />}
       {!who.members && !who.staff && <EmptyState icon="person" title={rc.birthdayNone} message="" />}
       <p className="muted small">{rc.birthdaysWishesNote}</p>
     </>

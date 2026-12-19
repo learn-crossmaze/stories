@@ -2,7 +2,10 @@
 // and each working employee whose birthday it is (in India) gets the registry's birthday wishes, on the channels the
 // organization (and branch) switched on under Master control → Notifications. Every channel is off until chosen, so
 // nothing goes out until someone asks for it. A run that stops part way runs again: each wish has a fixed id for the
-// person and the year, so nobody hears twice.
+// person and the year, so nobody hears twice. Before any wish, the records of every place where the module is on are
+// filled in (records/details.ts `fillInOlderRecords`), so a member registered before the module existed is wished too.
+import { logger } from 'firebase-functions';
+
 import { db } from '../core/firebase.js';
 import { queueEventsNow } from '../core/channels.js';
 import { jobGate } from '../core/modules.js';
@@ -10,6 +13,7 @@ import { notifyNew } from '../core/notify.js';
 import { sweep } from '../core/sweep.js';
 import { dateKeyIST } from '../core/time.js';
 import { WORKING_STATUSES } from '../hr/model.js';
+import { fillInOlderRecords } from './details.js';
 
 const leap = (year: number) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 
@@ -19,8 +23,10 @@ export function birthdaysOn(day: string): string[] {
   return md === '02-28' && !leap(Number(day.slice(0, 4))) ? ['02-28', '02-29'] : [md];
 }
 
-/** Queues today's birthday wishes; resolves to how many people had something queued. */
+/** Fills in older records, then queues today's birthday wishes; resolves to how many people had something queued. */
 export async function sendBirthdayWishes(now = new Date()): Promise<number> {
+  // A failure here holds back nobody whose record already has its birthday; the next morning tries again.
+  await fillInOlderRecords().catch((e: unknown) => logger.error('birthday wishes: older records not filled in', { job: 'birthdayWishes', error: e instanceof Error ? e.message : String(e) }));
   const day = dateKeyIST(now);
   const year = day.slice(0, 4);
   const on = jobGate('birthdays');

@@ -480,10 +480,10 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     when: "On an employee's birthday, once a year. Off until switched on.",
     to: person,
     variables: STAFF,
-    // Off until an organization chooses it (docs/DECISIONS.md D46), in the app too.
+    // Off until an organization chooses it (docs/DECISIONS.md D46), in the app too. No WhatsApp: staff messages there
+    // go as the one staff template, an account-update (utility) template, which a greeting is not.
     channels: {
       inApp: { on: false },
-      whatsapp: { on: false },
       email: { on: false, subject: '{{title}}', body: 'Hello {{employee_name}},\n\n{{title}} {{details}}' },
     },
   },

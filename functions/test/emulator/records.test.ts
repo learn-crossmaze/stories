@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
-import { FieldValue } from 'firebase-admin/firestore';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { BulkWriter, FieldValue } from 'firebase-admin/firestore';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { db } from '../../src/core/firebase.js';
 import { forgetModules } from '../../src/core/modules.js';
@@ -50,6 +50,7 @@ const emails = async () => (await db.collection(`orgs/${org}/emailOutbox`).get()
 const notices = async (u: TestUser) => (await db.collection(`users/${u.uid}/notifications`).get()).docs.map((d) => d.data());
 /** 09:30 in India on the day. */
 const on = (day: string) => new Date(`${day}T04:00:00Z`);
+const filledIn = async () => (await db.doc(`orgs/${org}/config/detailsIndex`).get()).data() ?? {};
 
 beforeEach(async () => {
   await resetEmulators();
@@ -144,10 +145,30 @@ describe('filling in older records (records-index)', () => {
     expect(await index(hr, null)).toMatchObject({ members: 0 });
     expect((await db.doc(`orgs/${org}/config/detailsIndex`).get()).get('employees')).toEqual({ [central]: details.FACTS_VERSION, HO: details.FACTS_VERSION });
 
-    // Two people at once at the other branch: the facts come out the same.
+    // Two people at once at the other branch: the facts come out the same, and the one whose write found the record
+    // already changed still marks the branch done.
     const both = await Promise.all([index(owner, north), index(sa, north)]);
     expect(both.map((r) => r.members).reduce((a, b) => a + b)).toBeGreaterThanOrEqual(1);
     expect(await member(ravi)).toMatchObject({ birthMD: '07-02', missingDetails: ['address', 'aadhaar'] });
+    expect((await filledIn()).members).toEqual({ [central]: details.FACTS_VERSION, [north]: details.FACTS_VERSION });
+  });
+
+  it('a write that fails for any other reason leaves the branch to be filled in again (2026-12-19)', async () => {
+    const asha = await register({ fullName: 'Asha Rao', dob: '1990-12-18', phone: '9876500011' });
+    await older(`members/${asha}`);
+    // The database is busy for that one write, past the writer's own retries.
+    const busy = vi.spyOn(BulkWriter.prototype, 'update').mockImplementationOnce(() => Promise.reject(Object.assign(new Error('Unavailable'), { code: 14 })));
+    try {
+      expect(await index(lib, central)).toEqual({ members: 0, employees: 0 });
+    } finally {
+      busy.mockRestore();
+    }
+    expect(await member(asha)).not.toHaveProperty('birthMD');
+    expect((await filledIn()).members).toBeUndefined();
+    // The next visit asks again, and this time it goes through.
+    expect(await index(lib, central)).toEqual({ members: 1, employees: 0 });
+    expect(await member(asha)).toMatchObject({ birthMD: '12-18' });
+    expect((await filledIn()).members).toEqual({ [central]: details.FACTS_VERSION });
   });
 
   it('an employee once paid a salary needs bank details on file', async () => {
@@ -238,6 +259,41 @@ describe('birthday wishes (the daily job)', () => {
     expect(await sendBirthdayWishes(on('2028-02-28'))).toBe(0);
     expect(await sendBirthdayWishes(on('2028-02-29'))).toBe(1);
     expect(await emails()).toContain(`birthday_${leap}_2028`);
+  });
+
+  it('fills in older records first, at a branch nobody visited and at head office, so they are wished too (2026-12-19)', async () => {
+    // A member and a head-office employee from before birthdays were kept on records; nobody opened either page.
+    const ravi = await register({ fullName: 'Ravi Kumar', dob: '1985-12-18', phone: '9876500012', email: 'ravi@example.com' }, north);
+    await older(`members/${ravi}`);
+    const hrId = await employeeOf(hr);
+    await call(priv.setPrivate, sa, { orgId: org, employeeId: hrId, dob: '1980-12-18' });
+    await older(`employees/${hrId}`);
+    expect(await employee(hrId)).toMatchObject({ branchId: null });
+    expect(await filledIn()).toEqual({});
+    await choose({ birthday_member: { email: true }, birthday_staff: { inApp: true } });
+
+    expect(await sendBirthdayWishes(on('2026-12-18'))).toBe(2);
+    expect(await emails()).toEqual([`birthday_${ravi}_2026`]);
+    expect((await notices(hr)).filter((n) => n.kind === 'birthday.staff')).toHaveLength(1);
+    expect(await member(ravi)).toMatchObject({ birthMD: '12-18' });
+    expect(await employee(hrId)).toMatchObject({ birthMD: '12-18' });
+    // Every place is marked done: the next morning reads no record again.
+    const V = details.FACTS_VERSION;
+    expect(await filledIn()).toMatchObject({ members: { [central]: V, [north]: V }, employees: { HO: V, [central]: V, [north]: V } });
+  });
+
+  it('fills in nothing where neither Birthdays nor Records missing details is on', async () => {
+    const ravi = await register({ fullName: 'Ravi Kumar', dob: '1985-12-18', phone: '9876500012', email: 'ravi@example.com' }, north);
+    await older(`members/${ravi}`);
+    await call(modules.set, sa, { orgId: org, branchId: north, states: { birthdays: 'OFF', missingDetails: 'OFF' } });
+    expect(await details.fillInOlderRecords()).toBe(2);
+    expect(await member(ravi)).not.toHaveProperty('birthMD');
+    expect((await filledIn()).members).toEqual({ [central]: details.FACTS_VERSION });
+    // Off everywhere: the organization is read no further than its switches.
+    await call(modules.set, sa, { orgId: org, branchId: null, states: { birthdays: 'OFF', missingDetails: 'OFF' } });
+    await db.doc(`orgs/${org}/config/detailsIndex`).delete();
+    expect(await details.fillInOlderRecords()).toBe(0);
+    expect(await filledIn()).toEqual({});
   });
 
   it('staff at work hear in the app once it is switched on', async () => {

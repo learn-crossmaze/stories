@@ -1,9 +1,19 @@
-import { describe, expect, it } from 'vitest';
-
-import { birthdaySpans, daysTo } from '../data/records';
+import { describe, expect, it, vi } from 'vitest';
 
 // The birthday lists' spans of the year ('MM-DD', in India) and how far away a birthday is: across the turn of the
-// year, at the end of a month and for those born on 29 February.
+// year, at the end of a month and for those born on 29 February. And the one ask, per branch and session, to fill in
+// older records, with the server and the database faked at the data layer's boundary.
+
+const server = vi.hoisted(() => ({ done: {} as Record<string, unknown>, call: vi.fn() }));
+vi.mock('../data/services', () => ({ services: () => ({ db: {}, fns: {} }) }));
+vi.mock('../data/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/api')>()), call: server.call }));
+vi.mock('firebase/firestore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('firebase/firestore')>()),
+  doc: (_db: unknown, path: string) => ({ path }),
+  getDoc: async () => ({ data: () => server.done }),
+}));
+
+const { birthdaySpans, daysTo, FACTS_VERSION, indexRecords } = await import('../data/records');
 
 const at = (iso: string) => new Date(iso);
 
@@ -50,5 +60,37 @@ describe('days to a birthday', () => {
   it('puts 29 February on the 28th in a year without one', () => {
     expect(daysTo('02-29', at('2027-02-28T06:00:00Z'))).toBe(0);
     expect(daysTo('02-29', at('2028-02-28T06:00:00Z'))).toBe(1);
+  });
+});
+
+describe('filling in a branch’s older records (2026-12-19)', () => {
+  it('asks once a session for the Dashboard and both pages, and not at all once the server says it is done', async () => {
+    server.call.mockReset().mockResolvedValue({ members: 3, employees: 0 });
+    server.done = {};
+    const both = { members: true, staff: true };
+    // The Dashboard's two figures and the page, at once: one ask.
+    expect(await Promise.all([indexRecords('o1', 'b1', both), indexRecords('o1', 'b1', both), indexRecords('o1', 'b1', both)])).toEqual([true, true, true]);
+    expect(server.call).toHaveBeenCalledTimes(1);
+    expect(server.call).toHaveBeenCalledWith('records-index', { orgId: 'o1', branchId: 'b1' });
+    // A later visit reads after the change: nothing changed for it, so its lists are not read twice.
+    expect(await indexRecords('o1', 'b1', both)).toBe(false);
+    expect(server.call).toHaveBeenCalledTimes(1);
+
+    // Another branch the server already filled in (the morning job, or someone else's visit): nothing to ask.
+    server.done = { members: { b2: FACTS_VERSION }, employees: { b2: FACTS_VERSION } };
+    expect(await indexRecords('o1', 'b2', both)).toBe(false);
+    expect(server.call).toHaveBeenCalledTimes(1);
+    // Someone who sees neither members nor staff asks nothing.
+    expect(await indexRecords('o1', 'b3', { members: false, staff: false })).toBe(false);
+    expect(server.call).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again after a failure', async () => {
+    server.call.mockReset().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ members: 0, employees: 1 });
+    server.done = {};
+    const staff = { members: false, staff: true };
+    await expect(indexRecords('o2', 'b1', staff)).rejects.toThrow('offline');
+    expect(await indexRecords('o2', 'b1', staff)).toBe(true);
+    expect(server.call).toHaveBeenCalledTimes(2);
   });
 });

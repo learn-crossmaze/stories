@@ -28,7 +28,7 @@ import { SecondStepOffCard } from './SecondStepCard';
 import { moduleStateAt } from '../../data/modules';
 import { SummaryCard } from '../insights/DailySummary';
 import { BranchesSideBySide } from '../insights/SideBySide';
-import { birthdayCounts, employeeMissingCounts, employeeNeeds, memberMissingCounts, memberNeeds } from '../../data/records';
+import { birthdayCounts, employeeNeeds, employeesMissingAny, indexRecords, memberNeeds, membersMissingAny } from '../../data/records';
 import { rc } from '../../strings/records';
 
 const membersWith = (renewal: RenewalFilter) => `${paths.adminMembers}?renewal=${renewal}`;
@@ -164,12 +164,18 @@ export function DashboardPage() {
   }, [org?.id, branch?.id, branchesLoading, uid, correctionsApprover, finalizer, leaveApprover, payrollApprover], { cache: 'dash.att' });
 
   // Birthdays and records missing details at the branch: members' for those who see members, staff's for those who
-  // see employees (counts only; the pages list them).
+  // see employees (counts only; the pages list them). The branch's older records are filled in first (once a session,
+  // shared with both pages), so the figures count them too; if that fails, what is there is counted.
   const seesMembers = !!org && !!branch && can(claims, 'members.view', org.id, branch.id);
   const seesStaff = !!org && !!branch && can(claims, 'employees.view', org.id, branch.id);
+  const recordsReady = (orgId: string, branchId: string) => indexRecords(orgId, branchId, { members: seesMembers, staff: seesStaff }).catch(() => false);
   const birthdaysOn = (seesMembers || seesStaff) && usable(paths.adminBirthdays);
   const birthdays = useAsync(
-    () => (org && branch && birthdaysOn ? birthdayCounts(org.id, branch.id, { members: seesMembers, staff: seesStaff }) : Promise.resolve(null)),
+    async () => {
+      if (!org || !branch || !birthdaysOn) return null;
+      await recordsReady(org.id, branch.id);
+      return birthdayCounts(org.id, branch.id, { members: seesMembers, staff: seesStaff });
+    },
     [org?.id, branch?.id, birthdaysOn, seesMembers, seesStaff],
     { cache: 'dash.birthdays' },
   );
@@ -177,11 +183,13 @@ export function DashboardPage() {
   const missing = useAsync(
     async () => {
       if (!org || !branch || !missingOn) return null;
+      await recordsReady(org.id, branch.id);
+      // One count each: the page counts each detail.
       const [members, employees] = await Promise.all([
-        seesMembers ? memberNeeds(org.id).then((n) => memberMissingCounts(org.id, branch.id, n)) : null,
-        seesStaff ? employeeNeeds(org.id).then((n) => employeeMissingCounts(org.id, branch.id, n)) : null,
+        seesMembers ? memberNeeds(org.id).then((n) => membersMissingAny(org.id, branch.id, n)) : null,
+        seesStaff ? employeeNeeds(org.id).then((n) => employeesMissingAny(org.id, branch.id, n)) : null,
       ]);
-      return { members: members?.any ?? null, employees: employees?.any ?? null };
+      return { members, employees };
     },
     [org?.id, branch?.id, missingOn, seesMembers, seesStaff],
     { cache: 'dash.missing' },

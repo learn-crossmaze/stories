@@ -46,6 +46,8 @@ describe('notification registry', () => {
     // Meta's category: account updates are utility; the birthday greeting is marketing (2026-12-18, D46).
     expect(EVENTS.filter((e) => e.category === 'MARKETING').map((e) => e.key)).toEqual(['birthday_member']);
     expect(EVENTS.filter((e) => e.category !== 'MARKETING').every((e) => e.category === 'UTILITY')).toBe(true);
+    // Staff wishes have no WhatsApp: there they would go as the staff template, a utility one (2026-12-19, D46).
+    expect(NOTIFY_EVENTS.find((e) => e.key === 'birthday_staff')!.channels.whatsapp).toBeUndefined();
   });
 
   it('lists the emails asked for, and the daily summary off until someone turns it on', () => {

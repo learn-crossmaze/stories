@@ -22,7 +22,7 @@ export const guide: Guide = {
     {
       title: 'Send wishes',
       steps: [
-        'Press the WhatsApp link next to a name: WhatsApp opens with a birthday greeting ready to send. The phone link calls them.',
+        'Press the WhatsApp link next to a name: WhatsApp opens with a birthday greeting ready to send, signed with your organization\'s name (its short name under Master control → Branding). The phone link calls them.',
         'For a child, the link goes to their guardian\'s number, shown under the child\'s name.',
         'Someone with no phone on file says so: add one from their record.',
       ],
@@ -31,8 +31,8 @@ export const guide: Guide = {
       title: 'Send wishes by themselves (optional)',
       steps: [
         'Birthday wishes are off until your organization chooses them.',
-        'In Master control → Notifications, turn on "Birthday wishes" for members (WhatsApp or email) or "Birthday wishes (staff)" (in the app or email).',
-        'Each morning Stories then wishes everyone whose birthday it is, once a year each.',
+        'In Master control → Notifications, turn on "Birthday wishes" for members (WhatsApp or email) or "Birthday wishes (staff)" (in the app or email; staff wishes never go by WhatsApp).',
+        'Each morning Stories then wishes everyone whose birthday it is, once a year each: members and staff added before Birthdays was switched on too, and head office staff.',
         'On WhatsApp the wish needs the branch\'s WhatsApp set up and its template approved by Meta (Master control → WhatsApp).',
       ],
     },

@@ -15,7 +15,7 @@ import { rc } from '../strings/records';
 const OWNER: StoriesClaims = { v: 1, sa: false, o: { corp: { r: ['OWN'], b: ['*'] } } };
 const org = { id: 'corp', name: 'Corp' };
 const branch = { id: 'cen', name: 'Central', status: 'ACTIVE' };
-const world = vi.hoisted(() => ({ waitingNow: { counts: {}, total: 0, setup: {} } as unknown, birthdayAsks: [] as unknown[] }));
+const world = vi.hoisted(() => ({ waitingNow: { counts: {}, total: 0, setup: {} } as unknown, birthdayAsks: [] as unknown[], indexAsks: [] as unknown[] }));
 const read = vi.hoisted(() => ({ deliveries: vi.fn(), branch: vi.fn(), unshelved: vi.fn() }));
 
 vi.mock('../data/services', () => ({ services: () => ({ db: {}, fns: {} }) }));
@@ -53,8 +53,16 @@ vi.mock('../data/records', async (orig) => ({
   birthdayCounts: async (...args: unknown[]) => (world.birthdayAsks.push(args), { today: 2, week: 5 }),
   memberNeeds: async () => ['phone', 'dob'],
   employeeNeeds: async () => ['phone', 'email', 'bank'],
-  memberMissingCounts: async () => ({ any: 7, each: { phone: 4, dob: 3 } }),
-  employeeMissingCounts: async () => ({ any: 1, each: { phone: 0, email: 0, bank: 1 } }),
+  indexRecords: async (...args: unknown[]) => (world.indexAsks.push(args), false),
+  // The Dashboard asks for one count each (2026-12-19): the per-detail counts are the page's.
+  membersMissingAny: async () => 7,
+  employeesMissingAny: async () => 1,
+  memberMissingCounts: async () => {
+    throw new Error('the Dashboard counts each detail only on the page');
+  },
+  employeeMissingCounts: async () => {
+    throw new Error('the Dashboard counts each detail only on the page');
+  },
 }));
 
 const { attentionFrom } = await import('../admin/attention');
@@ -138,9 +146,12 @@ describe('Dashboard: birthdays and records missing details', () => {
   it('counts the branch’s birthdays today and this week, and the records missing details, each leading to its page', async () => {
     world.waitingNow = waitingWith({});
     world.birthdayAsks.length = 0;
+    world.indexAsks.length = 0;
     show();
     const birthdays = await screen.findByRole('region', { name: rc.dashBirthdays });
     expect(world.birthdayAsks[0]).toEqual(['corp', 'cen', { members: true, staff: true }]);
+    // The branch's older records are filled in before counting (2026-12-19), so they are counted too.
+    expect(world.indexAsks[0]).toEqual(['corp', 'cen', { members: true, staff: true }]);
     const line = (region: HTMLElement, label: string) => within(region).getByText(label).closest('a')!;
     expect(line(birthdays, rc.dashBirthdaysToday)).toHaveTextContent('2');
     expect(line(birthdays, rc.dashBirthdaysToday)).toHaveAttribute('href', paths.adminBirthdays);
