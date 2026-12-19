@@ -16,6 +16,7 @@ import { guide as feedback } from './feedback';
 import { guide as help } from './help';
 import { guide as hrDocuments } from './hr-documents';
 import { guide as inventory } from './inventory';
+import { guide as kiosks } from './kiosks';
 import { guide as leave } from './leave';
 import { guide as masterControl } from './master-control';
 import { guide as members } from './members';
@@ -52,6 +53,7 @@ export const GUIDES: readonly Guide[] = [
   whatsapp,
   employees,
   attendance,
+  kiosks,
   leave,
   payroll,
   hrDocuments,

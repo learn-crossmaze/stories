@@ -4,7 +4,7 @@ import { FieldValue, type DocumentReference, type DocumentSnapshot, Timestamp, t
 import { logger } from 'firebase-functions';
 import { z } from 'zod';
 
-import { recordAudit, recordAuditNow } from '../core/audit.js';
+import { type AuditContext, recordAudit, recordAuditNow } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { LINKS, notify } from '../core/notify.js';
@@ -16,6 +16,8 @@ import { id, reason } from '../core/schemas.js';
 import { inChunks } from '../core/sweep.js';
 import { attendanceMonthMachine, type AttendanceMonthStatus, correctionMachine } from '../machines/hr.js';
 import { atIST, businessDate, datesOfMonth, type DayLeave, DEFAULT_RULES, evaluateDay, monthOf, type ShiftRules, summarize, weekdayOf } from './attendanceRules.js';
+import { checkCorrectionLimits, checkEditLimits, countChange, recordException } from './attendanceLimits.js';
+import { fieldDayOn, type FieldDayNote, type PlaceNote, placeForPunch, position } from './attendancePlaces.js';
 import { auditCtx, date, holidayApplies, month, time, WORKING, weeklyOffsOf } from './common.js';
 import { canFor, employeesCol, isOwnRecord, loadEmployee, requireFor } from './model.js';
 
@@ -136,15 +138,131 @@ export function ensureWorking(employee: DocumentSnapshot) {
   if (!WORKING.includes(employee.get('status') as string)) throw errors.conflict('NOT_WORKING', `${employee.get('fullName')} is not currently employed here.`);
 }
 
+/** A second punch this soon after a check-in, at a kiosk, is taken as the same tap again (a double scan), not a check-out. */
+export const DOUBLE_TAP_MS = 2 * 60_000;
+
+/** The day a punch writes and what it does there. */
+export interface PunchTarget {
+  day: string;
+  current: DocumentSnapshot;
+  ctx: DayContext;
+  direction: 'IN' | 'OUT';
+}
+
 /**
- * Check in or out now (server time). Without `employeeId` it is the caller's
- * own punch; with one, a manager records it at the desk. A check-out closes
- * yesterday's open day for overnight shifts.
+ * Finds the day a punch is for (reads only). `IN` and `OUT` are what the person pressed; `AUTO` (a kiosk) decides:
+ * a check-out when today is checked in, else a check-in, except that someone whose overnight shift is still open
+ * from yesterday checks out of it. A check-out with nothing checked in today closes yesterday's open day.
+ */
+export async function punchTarget(tx: Transaction, orgId: string, employee: DocumentSnapshot, punch: 'IN' | 'OUT' | 'AUTO', now: number): Promise<PunchTarget> {
+  const today = businessDate(now);
+  const yesterday = businessDate(now - 86_400_000);
+  let day = today;
+  let [current, ctx] = await Promise.all([tx.get(recordRef(orgId, employee.id, today)), dayContext(tx, orgId, employee, today)]);
+  const inToday = ms(current.get('checkIn'));
+  const outToday = ms(current.get('checkOut'));
+  let direction: 'IN' | 'OUT' = punch === 'AUTO' ? (inToday ? 'OUT' : 'IN') : punch;
+  if (direction === 'OUT' || (punch === 'AUTO' && !inToday)) {
+    if (!inToday) {
+      const prev = await tx.get(recordRef(orgId, employee.id, yesterday));
+      if (ms(prev.get('checkIn')) && !ms(prev.get('checkOut'))) {
+        // The day written is yesterday: its own shift, holiday and month lock apply.
+        const prevCtx = await dayContext(tx, orgId, employee, yesterday);
+        // At a kiosk, only an overnight shift is closed this way; anyone else arriving checks in for today.
+        if (punch !== 'AUTO' || prevCtx.rules.end <= prevCtx.rules.start) {
+          day = yesterday;
+          current = prev;
+          ctx = prevCtx;
+          direction = 'OUT';
+        }
+      }
+    }
+  }
+  if (ctx.locked) throw errors.conflict('MONTH_FINALIZED', 'Attendance for this month is finalized. Ask HR to reopen it.');
+  const checkIn = ms(current.get('checkIn'));
+  const checkOut = ms(current.get('checkOut'));
+  if (punch === 'AUTO' && day === today && inToday && !outToday && now - inToday < DOUBLE_TAP_MS)
+    throw errors.conflict('ALREADY_IN', `You checked in a moment ago, at ${clockOf(inToday)}.`);
+  if (direction === 'IN' && checkIn) throw errors.conflict('ALREADY_IN', 'Already checked in today.');
+  if (direction === 'OUT' && !checkIn) throw errors.conflict('NOT_IN', 'Check in first.');
+  if (direction === 'OUT' && checkOut) throw errors.conflict('ALREADY_OUT', `Already checked out today${punch === 'AUTO' ? `, at ${clockOf(checkOut)}` : ''}.`);
+  return { day, current, ctx, direction };
+}
+
+const clockFmt = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+/** "9:42 am", India time. */
+export const clockOf = (at: number) => clockFmt.format(new Date(at));
+
+/** What a punch answers: plain numbers (the result is stored for replays), so a screen shows the day without reading it again. */
+export interface PunchResult {
+  date: string;
+  punch: 'IN' | 'OUT';
+  status: string;
+  late: boolean;
+  lateMinutes: number;
+  earlyExit: boolean;
+  missedCheckout: boolean;
+  workedMinutes: number;
+  checkIn: number | null;
+  checkOut: number | null;
+}
+
+/**
+ * Writes a punch on the day `punchTarget` found (after every read): the times, how it was allowed (`place`), the
+ * field day if there is one, and the audit line.
+ */
+export function writePunch(
+  tx: Transaction,
+  orgId: string,
+  employee: DocumentSnapshot,
+  target: PunchTarget,
+  now: number,
+  how: { source: 'SELF' | 'DESK' | 'KIOSK'; place: PlaceNote; fieldDay: FieldDayNote | null; audit: AuditContext; recordedBy?: string },
+): PunchResult {
+  const { day, current, ctx, direction } = target;
+  const checkIn = ms(current.get('checkIn'));
+  const record = recordFor(orgId, employee, day, ctx, direction === 'IN' ? now : checkIn, direction === 'OUT' ? now : null, how.source, leaveOf(current));
+  tx.set(
+    current.ref,
+    {
+      ...record,
+      [direction === 'IN' ? 'inPlace' : 'outPlace']: how.place,
+      ...(how.fieldDay ? { fieldDay: how.fieldDay } : {}),
+      ...(how.recordedBy ? { recordedBy: how.recordedBy } : {}),
+    },
+    { merge: true },
+  );
+  recordAudit(tx, how.audit, orgId, {
+    action: direction === 'IN' ? 'attendance.checkIn' : 'attendance.checkOut',
+    entityType: 'employee',
+    entityId: employee.id,
+    branchId: record.branchId,
+    after: { date: day, at: new Date(now).toISOString(), self: how.source === 'SELF', how: how.place.how, ...(how.place.kioskId ? { kioskId: how.place.kioskId } : {}) },
+  });
+  return {
+    date: day,
+    punch: direction,
+    status: record.status,
+    late: record.late,
+    lateMinutes: record.lateMinutes,
+    earlyExit: record.earlyExit,
+    missedCheckout: record.missedCheckout,
+    workedMinutes: record.workedMinutes,
+    checkIn: direction === 'IN' ? now : checkIn,
+    checkOut: direction === 'OUT' ? now : null,
+  };
+}
+
+/**
+ * Check in or out now (server time). Without `employeeId` it is the caller's own punch, on their phone: where the
+ * organization or branch asks for it, it sends where the phone is and is refused outside the branch's area
+ * (attendancePlaces.ts). With one, a manager records it at the desk. A check-out closes yesterday's open day for
+ * overnight shifts.
  */
 export const punch = command(
   'attendance-punch',
   // `punch`, not `action`: the router uses `action` for the action name.
-  z.strictObject({ orgId: id, employeeId: id.optional(), punch: z.enum(['IN', 'OUT']) }),
+  z.strictObject({ orgId: id, employeeId: id.optional(), punch: z.enum(['IN', 'OUT']), position: position.nullable().optional() }),
   async ({ actor, input, requestId }, tx) => {
     const employee = input.employeeId ? await loadEmployee(tx, input.orgId, input.employeeId) : await ownEmployee(tx, input.orgId, actor);
     const self = isOwnRecord(actor, employee);
@@ -154,48 +272,11 @@ export const punch = command(
     await requireModuleAt(input.orgId, 'attendance', (employee.get('branchId') as string | null) ?? null);
     ensureWorking(employee);
     const now = Date.now();
-    const today = businessDate(now);
-    const yesterday = businessDate(now - 86_400_000);
-
-    let day = today;
-    let [current, ctx] = await Promise.all([tx.get(recordRef(input.orgId, employee.id, today)), dayContext(tx, input.orgId, employee, today)]);
-    if (input.punch === 'OUT' && !ms(current.get('checkIn'))) {
-      const prev = await tx.get(recordRef(input.orgId, employee.id, yesterday));
-      if (ms(prev.get('checkIn')) && !ms(prev.get('checkOut'))) {
-        day = yesterday;
-        current = prev;
-        // The day written is yesterday: its own shift, holiday and month lock apply.
-        ctx = await dayContext(tx, input.orgId, employee, yesterday);
-      }
-    }
-    if (ctx.locked) throw errors.conflict('MONTH_FINALIZED', 'Attendance for this month is finalized. Ask HR to reopen it.');
-    const checkIn = ms(current.get('checkIn'));
-    const checkOut = ms(current.get('checkOut'));
-    if (input.punch === 'IN' && checkIn) throw errors.conflict('ALREADY_IN', 'Already checked in today.');
-    if (input.punch === 'OUT' && !checkIn) throw errors.conflict('NOT_IN', 'Check in first.');
-    if (input.punch === 'OUT' && checkOut) throw errors.conflict('ALREADY_OUT', 'Already checked out today.');
-
-    const record = recordFor(input.orgId, employee, day, ctx, input.punch === 'IN' ? now : checkIn, input.punch === 'OUT' ? now : null, self ? 'SELF' : 'DESK', leaveOf(current));
-    tx.set(current.ref, { ...record, ...(self ? {} : { recordedBy: actor.uid }) }, { merge: true });
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: input.punch === 'IN' ? 'attendance.checkIn' : 'attendance.checkOut',
-      entityType: 'employee',
-      entityId: employee.id,
-      branchId: record.branchId,
-      after: { date: day, at: new Date(now).toISOString(), self },
-    });
-    // Plain numbers (the result is stored for replays): the card and the day board show the day from this, without reading it again.
-    return {
-      date: day,
-      status: record.status,
-      late: record.late,
-      lateMinutes: record.lateMinutes,
-      earlyExit: record.earlyExit,
-      missedCheckout: record.missedCheckout,
-      workedMinutes: record.workedMinutes,
-      checkIn: input.punch === 'IN' ? now : checkIn,
-      checkOut: input.punch === 'OUT' ? now : null,
-    };
+    const target = await punchTarget(tx, input.orgId, employee, input.punch, now);
+    const { place, fieldDay } = self
+      ? await placeForPunch(tx, input.orgId, employee, target.day, input.position, target.direction)
+      : { place: { how: 'DESK' as const, branchId: (employee.get('branchId') as string | null) ?? null }, fieldDay: await fieldDayOn(tx, input.orgId, employee.id, target.day) };
+    return writePunch(tx, input.orgId, employee, target, now, { source: self ? 'SELF' : 'DESK', place, fieldDay, audit: auditCtx(actor, requestId), recordedBy: self ? undefined : actor.uid });
   },
 );
 
@@ -220,17 +301,33 @@ async function correctDay(tx: Transaction, orgId: string, employee: DocumentSnap
   return { record, before, write: (extra: Record<string, unknown>) => tx.set(ref, { ...record, ...extra }, { merge: true }) };
 }
 
-/** A manager sets a day's times directly (with a reason; never their own). */
+/**
+ * A manager sets a day's times directly (with a reason; never their own). Beyond the limits on hand-made changes
+ * (attendanceLimits.ts) it also needs `exception`, why it is needed, and lands on HR's Exceptions list.
+ */
 export const adjust = command(
   'attendance-adjust',
-  z.strictObject({ orgId: id, employeeId: id, date, checkIn: time.nullable(), checkOut: time.nullable(), reason }),
+  z.strictObject({
+    orgId: id,
+    employeeId: id,
+    date,
+    checkIn: time.nullable(),
+    checkOut: time.nullable(),
+    reason,
+    exception: z.string().trim().min(10, 'Say a little more about why this change is needed.').max(500).optional(),
+  }),
   async ({ actor, input, requestId }, tx) => {
     const employee = await loadEmployee(tx, input.orgId, input.employeeId);
     await requireFor(actor, 'attendance.manage', input.orgId, employee.get('branchId'), tx);
     if (employee.get('uid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't change your own attendance. Ask for a correction instead.");
     if (input.date > businessDate(Date.now())) throw errors.invalid('That day has not happened yet.');
     const { record, before, write } = await correctDay(tx, input.orgId, employee, input.date, input.checkIn, input.checkOut, 'ADJUSTED');
+    const check = await checkEditLimits(tx, input.orgId, employee, input.date, input.exception);
     write({ adjustedBy: actor.uid, adjustReason: input.reason });
+    countChange(tx, check.counts, employee, monthOf(input.date), 'edits');
+    const exceptionId = check.beyond.length
+      ? recordException(tx, input.orgId, employee, check, { date: input.date, checkIn: input.checkIn, checkOut: input.checkOut, status: record.status, reason: input.reason, exception: input.exception! }, actor)
+      : null;
     notify(tx, employee.get('uid'), { orgId: input.orgId, kind: 'attendance.adjusted', title: `Your attendance for ${input.date} was changed`, body: input.reason, link: LINKS.myAttendance, key: requestId, branchId: (employee.get('branchId') as string | null | undefined) ?? null }, actor.uid);
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
       action: 'attendance.adjust',
@@ -238,10 +335,10 @@ export const adjust = command(
       entityId: employee.id,
       branchId: record.branchId,
       before: { date: input.date, ...before },
-      after: { date: input.date, checkIn: input.checkIn, checkOut: input.checkOut, status: record.status },
+      after: { date: input.date, checkIn: input.checkIn, checkOut: input.checkOut, status: record.status, ...(exceptionId ? { exceptionId, beyond: check.beyond, exception: input.exception } : {}) },
       reason: input.reason,
     });
-    return { date: input.date, status: record.status };
+    return { date: input.date, status: record.status, exceptionId };
   },
 );
 
@@ -263,6 +360,8 @@ export const requestCorrection = command(
     const [existing, ctx] = await Promise.all([tx.get(ref), dayContext(tx, input.orgId, employee, input.date)]);
     if (ctx.locked) throw errors.conflict('MONTH_FINALIZED', 'Attendance for this month is finalized. Ask HR to reopen it.');
     if (existing.exists && existing.get('status') === 'PENDING') throw errors.conflict('ALREADY_REQUESTED', 'A correction for this day is already waiting for approval.');
+    // The limits the organization or branch set: how far back, and how many a month (each request counts, a day asked again too).
+    const counts = await checkCorrectionLimits(tx, input.orgId, employee, input.date);
     const data = {
       orgId: input.orgId,
       employeeId: employee.id,
@@ -282,6 +381,7 @@ export const requestCorrection = command(
       decisionNote: null,
     };
     tx.set(ref, data);
+    countChange(tx, counts, employee, data.month, 'asked');
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
       action: 'attendance.requestCorrection',
       entityType: 'employee',

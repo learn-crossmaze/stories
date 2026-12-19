@@ -22,7 +22,7 @@ Librarian → Librarian; the helper roles cover jobs a library also has.
 |---|---|---|
 | SUPER_ADMIN (SA) | platform | Everything in every organization: organizations, the shared catalogue, Master control; makes roles for every organization. Asked for the second sign-in step (§4.2). |
 | BRANCH_OWNER (OWN) | chosen branches, or all | Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings (delivery, WhatsApp, branch pages), and roles of their own. With **all branches** also the organization-wide settings, HR, payroll, plans and Library rules (a franchise's owner is a Branch Owner with all branches; in the corporate organization also the website and the shared catalogue). Asked for the second sign-in step (§4.2). |
-| SENIOR_LIBRARIAN (SLIB) | chosen branches | A Librarian who also approves: leave and attendance corrections, task skips, write-offs, deposit adjustments; gives Librarian, Delivery Person and Employee; branch delivery, WhatsApp and website pages; branch reports and audit. |
+| SENIOR_LIBRARIAN (SLIB) | chosen branches | A Librarian who also approves: leave and attendance corrections, task skips, write-offs, deposit adjustments; gives Librarian, Delivery Person and Employee; branch delivery, WhatsApp and website pages; the branch's check-in kiosks; branch reports and audit. |
 | LIBRARIAN (LIB) | chosen branches | Circulation, reservations, members and payments at the counter, shelving and transfers, blog posts. |
 | DELIVERY_PERSON (DEL) | chosen branches | Their assigned deliveries only. |
 | WEBSITE_EDITOR (WEB) | corporate organization | The website (docs/WEBSITE_ADMIN.md): blog, branch pages, offers, festive cards, settings; publish. |
@@ -247,7 +247,7 @@ opens that kind of record in the rules:
 | `employee.offer.*`, `employee.letter.*` | `offers.release`, `letters.issue` |
 | every other `employee.*` (the record, contact details, lifecycle, checklist, shift) | `employees.view` |
 | `staff.*` (roles given and taken) | `staff.view` |
-| `attendance.*`, `leave.*` | `attendance.view` |
+| `attendance.*`, `leave.*`, `kiosk.*` (kiosks set up, changed, switched off; PINs set, never the PIN; card codes) | `attendance.view` |
 | `member.*`, `subscription.*`, `circulation.*`, `loan.*`, `reservation.*` (details, reading history) | `members.view` |
 | `delivery.*` | `delivery.manage` |
 | `payment.*` (payments, online requests, refunds), `delivery.fee` | `payments.view` |

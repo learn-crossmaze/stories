@@ -276,6 +276,11 @@ export const PERMISSIONS = {
     "OWN",
     "HR"
   ],
+  "kiosks.manage": [
+    "OWN",
+    "SLIB",
+    "HR"
+  ],
   "leave.approve": [
     "OWN",
     "SLIB",
@@ -444,6 +449,7 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "attendance.manage": "0D",
   "corrections.approve": "0E",
   "attendance.finalize": "0F",
+  "kiosks.manage": "1a",
   "leave.approve": "0G",
   "leave.adjust": "0H",
   "hr.config": "0I",
@@ -562,7 +568,8 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "attendance.view": "See attendance",
       "attendance.manage": "Mark and correct attendance",
       "corrections.approve": "Approve attendance corrections",
-      "attendance.finalize": "Lock and reopen a month's attendance",
+      "attendance.finalize": "Lock and reopen a month's attendance; review changes made beyond the limits",
+      "kiosks.manage": "Set up and switch off the branch's check-in kiosks; staff card codes",
       "leave.approve": "Approve leave",
       "leave.adjust": "Adjust leave balances; cancel others' leave",
       "hr.config": "HR settings: job titles, schedules, leave and document types, letter templates"

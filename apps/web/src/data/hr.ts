@@ -61,6 +61,8 @@ export interface Employee {
   shiftId?: string | null;
   shiftName?: string | null;
   weeklyOffs?: ('MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN')[] | null;
+  /** The code on their staff card's QR for check-in kiosks (kiosk-cardCodes); none until a manager gives one. */
+  cardCode?: string | null;
 }
 
 export interface PrivateProfile {

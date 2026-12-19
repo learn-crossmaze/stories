@@ -5,6 +5,7 @@ import { paths } from '../paths';
 import { t } from '../strings';
 import { ct } from '../strings/control';
 import { ht } from '../strings/hr';
+import { atx } from '../strings/attendance';
 import { lt } from '../strings/library';
 import { et } from '../strings/email';
 import { wt } from '../strings/messaging';
@@ -149,6 +150,8 @@ export const MENU: NavEntry[] = [
         page: 'attendance.view',
         module: 'attendance',
       },
+      // A tablet at the branch door where staff check in and out (docs/HRMS.md §8).
+      { to: paths.adminKiosks, label: atx.navKiosks, icon: 'clock', requires: 'kiosks.manage', module: 'kiosk' },
       { to: paths.adminLeave, label: ht.navLeave, icon: 'calendar', requires: ['leave.approve', 'leave.adjust'], page: 'attendance.view', module: 'leave' },
       // Those who prepare or approve payroll see the menu item; salary viewers may open the page.
       { to: paths.adminPayroll, label: ht.navPayrollRuns, icon: 'payments', requires: ['payroll.run', 'payroll.approve'], page: 'salary.view', module: 'payroll' },

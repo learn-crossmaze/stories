@@ -23,7 +23,8 @@ export default defineConfig(({ command, mode }) => {
     // The build's commit and time go into index.html and /version.json, never into the JavaScript (buildStamp.ts):
     // building the same code again keeps every file's name, so open tabs and the service worker's caches carry on.
     plugins: [react(), staffBuildFiles(buildStamp())],
-    server: { port: 8081 },
+    // The kiosk page's /api/kiosk keeps its path, which the function goes by (functions/src/index.ts).
+    server: { port: 8081, proxy: { '/api/kiosk': { target: 'http://127.0.0.1:5001', rewrite: (path) => `/demo-stories/asia-south1/kiosk${path}` } } },
     build: {
       // Source maps for reading error reports' stack traces, without the browser loading them
       // (no sourceMappingURL comment; firebase.json doesn't upload them).

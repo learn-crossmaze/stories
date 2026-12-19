@@ -64,7 +64,8 @@ describe('navigation', () => {
     // 69: and Help and the Training hub (docs/HELP.md);
     // 72: and Feedback, QR posters (docs/FEEDBACK.md) and Weekly reviews (docs/REVIEWS.md);
     // 74: Birthdays and Missing details came on 2026-12-18 (docs/LIBRARY.md, docs/HRMS.md), for whoever sees members or staff.
-    expect(labels(claims({}, true))).toHaveLength(74);
+    // 75: Kiosks (the check-in kiosks, docs/HRMS.md §8) came on 2026-12-19, for those who manage a branch's kiosks.
+    expect(labels(claims({}, true))).toHaveLength(75);
     expect(menu(emp)).toEqual(['Dashboard', MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
@@ -89,7 +90,7 @@ describe('navigation', () => {
       'Dashboard',
       // Birthdays and Missing details cover staff too, so HR finds them under Members (2026-12-18).
       'Members: Birthdays, Missing details',
-      'Staff: Overview, Employees, Documents, Letters, Attendance, Leave, Payroll',
+      'Staff: Overview, Employees, Documents, Letters, Attendance, Kiosks, Leave, Payroll',
       'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Document types, Letter templates, Payroll settings',
       MY,
@@ -111,7 +112,7 @@ describe('navigation', () => {
       expect.arrayContaining([
         'Website: Website overview, Branch pages, Blog',
         'Enquiries: Submissions',
-        'Staff: Overview, Employees, Letters, Attendance, Leave',
+        'Staff: Overview, Employees, Letters, Attendance, Kiosks, Leave',
         'Master control: All settings, WhatsApp, Delivery',
       ]),
     );

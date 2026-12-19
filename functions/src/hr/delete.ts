@@ -9,6 +9,7 @@ import type { Actor } from '../core/rbac.js';
 import { deleteConfirm, type DeletePlan, type RecordDeleted, RecordDelete, removeRecordFiles } from '../core/recordDelete.js';
 import { id } from '../core/schemas.js';
 import { FINALIZING_TIMEOUT_MS, ms } from './attendance.js';
+import { pinRef } from './kiosk.js';
 import { employeeCodeRef, employeesCol, loadEmployee, requireFor } from './model.js';
 import { LOCKED, PREPARING_TIMEOUT_MS, runRef } from './payroll.js';
 
@@ -17,14 +18,29 @@ import { LOCKED, PREPARING_TIMEOUT_MS, runRef } from './payroll.js';
 // Stories sign-in with roles here (remove the roles first), and not while their branch's attendance is being finalized
 // or a payroll run that uses their attendance is being prepared. With them go their history, private details,
 // documents and letters, their employee ID's index entry, salary and payroll inputs, attendance and its corrections
-// and month summaries, and leave requests, balances and ledger; a draft payroll run worked out from that attendance
+// and month summaries, field days, counts of hand-made changes and exceptions, their kiosk PIN, and leave requests,
+// balances and ledger; a draft payroll run worked out from that attendance
 // must be prepared again. Their stored files (photo, documents, letters) go after the commit.
 
 /** Most of one kind of linked record a delete reads; reaching it refuses the delete as too large. */
 const MAX_LINKED = 400;
 
 /** The organization's records that name the employee in `employeeId`, removed with them, in the order the plan lists them. */
-const LINKED = ['offerLetters', 'salaries', 'payrollInputs', 'attendance', 'attendanceCorrections', 'attendanceSummaries', 'leaveRequests', 'leaveBalances', 'leaveLedger'] as const;
+const LINKED = [
+  'offerLetters',
+  'salaries',
+  'payrollInputs',
+  'attendance',
+  'attendanceCorrections',
+  'attendanceSummaries',
+  // 2026-12-19: field days, the month's count of hand-made changes and the changes beyond the limits (attendancePlaces.ts, attendanceLimits.ts).
+  'fieldDays',
+  'attendanceChanges',
+  'attendanceExceptions',
+  'leaveRequests',
+  'leaveBalances',
+  'leaveLedger',
+] as const;
 
 async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, employeeId: string): Promise<RecordDelete> {
   // Only those who may delete records anywhere in the organization learn whether this one exists.
@@ -36,7 +52,7 @@ async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, 
   const uid = (snap.get('uid') as string | null) ?? null;
   const byEmployee = (name: string, limit: number) => tx.get(db.collection(`orgs/${orgId}/${name}`).where('employeeId', '==', employeeId).limit(limit));
   const sub = (name: string) => tx.get(db.collection(`${snap.ref.path}/${name}`).limit(MAX_LINKED));
-  const [place, payslips, reports, membership, history, privates, documents, codeEntry, finalizing, ...linked] = await Promise.all([
+  const [place, payslips, reports, membership, history, privates, documents, codeEntry, finalizing, kioskPin, ...linked] = await Promise.all([
     branchId ? tx.get(db.doc(`orgs/${orgId}/branches/${branchId}`)) : tx.get(db.doc(`orgs/${orgId}`)),
     byEmployee('payslips', MAX_LINKED),
     tx.get(employeesCol(orgId).where('managerId', '==', employeeId).limit(1)),
@@ -48,6 +64,8 @@ async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, 
     // A month of their branch being finalized (attendance.ts `finalize`) has read the branch's employees and writes
     // each one's days and summary in batches, outside any transaction: it would write theirs again after the delete.
     tx.get(db.collection(`orgs/${orgId}/attendanceLocks`).where('branchId', '==', branchId).where('status', '==', 'FINALIZING').limit(MAX_LINKED)),
+    // Their kiosk PIN (a keyed digest; hr/kiosk.ts), kept under their employee id.
+    tx.get(pinRef(orgId, employeeId)),
     ...LINKED.map((name) => byEmployee(name, MAX_LINKED)),
   ]);
   // The payroll runs worked out from their attendance: one per month summary (payroll.ts `prepare` reads a branch's
@@ -83,6 +101,7 @@ async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, 
   d.remove('employee', [snap.ref]);
   d.removeFound('history', history, MAX_LINKED).removeFound('privateDetails', privates, MAX_LINKED).removeFound('documents', documents, MAX_LINKED);
   LINKED.forEach((name, i) => d.removeFound(name, linked[i], MAX_LINKED));
+  if (kioskPin.exists) d.remove('kioskPin', [kioskPin.ref]);
   // The ID's index entry, unless it names someone else (a code moved to another record keeps its entry).
   const owner = codeEntry.get('employeeDocId') as string | null | undefined;
   if (codeEntry.exists && (owner === employeeId || (!owner && uid !== null && codeEntry.get('uid') === uid))) d.remove('employeeId', [codeEntry.ref]);

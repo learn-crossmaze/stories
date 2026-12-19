@@ -3,14 +3,18 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
-import { type Correction, dayAfterPunch, myCorrections, myDay, myMonth, punch, type PunchedDay, timeOf } from '../../data/attendance';
+import { attendanceRules, type Correction, dayAfterPunch, myCorrectionCount, myCorrections, myDay, myMonth, punch, type PunchedDay, rulesAt, timeOf } from '../../data/attendance';
+import { myKioskPin, setKioskPin } from '../../data/kiosk';
+import { moduleStateAt } from '../../data/modules';
+import { t } from '../../strings';
+import { atx } from '../../strings/attendance';
 import { monthIST, todayIST } from '../../shared/dates';
 import { type Employee, myEmployee } from '../../data/hr';
 import { paths } from '../../paths';
 import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { ht } from '../../strings/hr';
-import { FormError, useAction } from '../components/Dialog';
+import { Dialog, DialogActions, Form, FormError, TextField, useAction, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 import { CorrectionRequestDialog, DayFlags, MonthRecords } from './attendanceKit';
@@ -78,9 +82,76 @@ export function CheckInCard({ compact, me, onPunched }: { compact?: boolean; me?
   );
 }
 
+/** The person's own kiosk PIN (4 to 6 digits, kept only as a keyed digest by the server), typed twice. */
+function PinDialog({ orgId, onClose, onSaved }: { orgId: string; onClose: () => void; onSaved: () => void }) {
+  const [pin, setPin] = useState('');
+  const [again, setAgain] = useState('');
+  const [touched, setTouched] = useState(false);
+  const errors = { pin: /^\d{4,6}$/.test(pin) ? undefined : atx.pinBad, again: again === pin ? undefined : atx.pinMismatch };
+  const { busy, error, issues, submit } = useSubmit(async () => {
+    setTouched(true);
+    if (errors.pin || errors.again) return;
+    await setKioskPin(orgId, pin);
+    onSaved();
+    onClose();
+  });
+  return (
+    <Dialog title={atx.pinDialogTitle} onClose={onClose} narrow busy={busy}>
+      <Form onSubmit={submit} issues={issues}>
+        <p className="muted small">{atx.pinDialogHint}</p>
+        <TextField label={atx.newPin} name="pin" type="password" autoComplete="new-password" value={pin} onChange={setPin} error={touched ? errors.pin : undefined} />
+        <TextField label={atx.repeatPin} type="password" autoComplete="new-password" value={again} onChange={setAgain} error={touched && !errors.pin ? errors.again : undefined} />
+        <FormError error={error} />
+        <DialogActions busy={busy} submitLabel={t.save} onCancel={onClose} />
+      </Form>
+    </Dialog>
+  );
+}
+
+/** Whether the person has a kiosk PIN, and setting one; shown where the branch has Check-in kiosks On. */
+function KioskPinCard({ orgId }: { orgId: string }) {
+  const pin = useAsync(() => myKioskPin(orgId), [orgId]);
+  const [setting, setSetting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  if (!pin.data) return null;
+  const locked = pin.data.lockedUntil;
+  return (
+    <section className="card section" aria-labelledby="kiosk-pin">
+      <h2 id="kiosk-pin">{atx.pinCardTitle}</h2>
+      {notice && <Notice tone="ok">{notice}</Notice>}
+      <p>{pin.data.hasPin ? atx.pinSet : atx.pinNotSet}</p>
+      {locked && <p className="warn-text">{atx.pinLocked(timeOf(new Date(locked)))}</p>}
+      <button type="button" className="btn btn-outlined" onClick={() => setSetting(true)}>
+        {pin.data.hasPin ? atx.changePin : atx.setPin}
+      </button>
+      {setting && (
+        <PinDialog
+          orgId={orgId}
+          onClose={() => setSetting(false)}
+          onSaved={() => {
+            setNotice(atx.pinSaved);
+            pin.reload();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+/** How many corrections the person has asked for this month, where their branch limits them. */
+function CorrectionsUsed({ orgId, uid, branchId }: { orgId: string; uid: string; branchId: string | null }) {
+  const month = monthIST();
+  const data = useAsync(async () => {
+    const [rules, used] = await Promise.all([attendanceRules(orgId), myCorrectionCount(orgId, uid, month)]);
+    return { limit: rulesAt(rules, branchId).correctionsPerMonth, used };
+  }, [orgId, uid, branchId, month]);
+  if (!data.data?.limit) return null;
+  return <p className="muted small">{atx.correctionsUsed(data.data.used, data.data.limit)}</p>;
+}
+
 export function MyAttendancePage() {
   const { user } = useAuth();
-  const { org } = useWorkspace();
+  const { org, modules } = useWorkspace();
   const [month, setMonth] = useState(monthIST());
   const [asking, setAsking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -108,6 +179,8 @@ export function MyAttendancePage() {
       ) : (
         <>
           <CheckInCard me={me.data} onPunched={records.reload} />
+          {user && <CorrectionsUsed orgId={org.id} uid={user.uid} branchId={me.data.branchId} />}
+          {moduleStateAt(modules, 'kiosk', me.data.branchId) === 'ON' && WORKING.includes(me.data.status) && <KioskPinCard orgId={org.id} />}
           <section className="section" aria-labelledby="my-month">
             <div className="page-header-row">
               <h2 id="my-month">{ht.tabMonth}</h2>

@@ -1,7 +1,8 @@
 // Attendance: shifts, holidays, daily records, corrections and monthly summaries (docs/HRMS.md §8).
 import { collection, doc, getDoc, getDocs, limit, query, type QueryConstraint, where } from 'firebase/firestore';
 
-import { call, command } from './api';
+import { atx } from '../strings/attendance';
+import { ApiError, call, command } from './api';
 import { db, scoped, toDate } from './common';
 
 export type Weekday = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
@@ -204,8 +205,49 @@ export interface PunchResult {
 /** The parts of a day the check-in card shows. */
 export type PunchedDay = Pick<AttendanceRecord, 'date' | 'status' | 'late' | 'lateMinutes' | 'earlyExit' | 'missedCheckout' | 'workedMinutes' | 'checkIn' | 'checkOut'>;
 
-export const punch = (orgId: string, direction: 'IN' | 'OUT', employeeId?: string) =>
-  command<PunchResult>('attendance-punch', { orgId, punch: direction, ...(employeeId ? { employeeId } : {}) });
+/** Where the phone is, as the browser says (latitude, longitude, and how many metres it may be off by). */
+export interface Position {
+  lat: number;
+  lng: number;
+  accuracy: number;
+}
+
+/** The phone's position now, or null when it can't or won't say (no permission, no signal, too slow). */
+export function currentPosition(timeoutMs = 15_000): Promise<Position | null> {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: Math.max(0, Math.min(100_000, p.coords.accuracy)) }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 30_000 },
+    );
+  });
+}
+
+/**
+ * Once a punch has asked for the phone's position (the branch checks where staff check in), every later punch this
+ * visit sends it at once instead of being asked again.
+ */
+let placeAsked = false;
+
+/**
+ * A punch. One's own (no `employeeId`) sends where the phone is when the organization or branch asks for it: the
+ * server says so (LOCATION_NEEDED), and the punch is made again with the position (docs/HRMS.md §8).
+ */
+export async function punch(orgId: string, direction: 'IN' | 'OUT', employeeId?: string): Promise<PunchResult> {
+  const send = (position?: Position | null) => command<PunchResult>('attendance-punch', { orgId, punch: direction, ...(employeeId ? { employeeId } : {}), ...(position !== undefined ? { position } : {}) });
+  if (employeeId) return send();
+  if (placeAsked) return send(await currentPosition());
+  try {
+    return await send();
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.reason !== 'LOCATION_NEEDED') throw e;
+    placeAsked = true;
+    const position = await currentPosition();
+    if (!position) throw new ApiError(atx.locationHelp, 'LOCATION_NEEDED');
+    return send(position);
+  }
+}
 
 /**
  * Today as the card should show it after a punch, without reading it again. A check-out that closed
@@ -229,3 +271,147 @@ export const timeOf = (d: Date | null) => (d ? clock.format(d) : '—');
 /** 'HH:MM' in India time, for pre-filling edit forms. */
 export const hhmm = (d: Date | null) => (d ? new Date(d.getTime() + 330 * 60_000).toISOString().slice(11, 16) : '');
 export const hours = (minutes: number) => `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+
+// ---------------------------------------------------------------- where staff check in, field days, limits, register
+
+/** A branch's check-in area (docs/HRMS.md §8): a point and how far from it a phone may be, in metres. */
+export interface CheckInArea {
+  lat: number;
+  lng: number;
+  radiusM: number;
+}
+
+export const AREA_RADIUS = { min: 25, max: 2000, standard: 150 } as const;
+
+export const setCheckInArea = (orgId: string, branchId: string, area: CheckInArea | null) => command('attendance-setCheckInArea', { orgId, branchId, area });
+
+/** A day someone works at another branch (BRANCH) or in the field (FIELD), set by their manager. */
+export interface FieldDay {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  branchId: string | null;
+  date: string;
+  kind: 'FIELD' | 'BRANCH';
+  atBranchId: string | null;
+  atBranchName: string | null;
+  note: string | null;
+  setByEmail: string | null;
+}
+
+/** Field days from `from` on, of the people at the viewer's branches (their home branch). */
+export async function listFieldDays(orgId: string, from: string, scope: string[] | 'ALL'): Promise<FieldDay[]> {
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/fieldDays`), where('date', '>=', from), ...branchFilter(scope), limit(500)));
+  return snap.docs.map((d) => ({ ...(d.data() as Omit<FieldDay, 'id'>), id: d.id })).sort((a, b) => a.date.localeCompare(b.date) || a.employeeName.localeCompare(b.employeeName));
+}
+
+export const setFieldDays = (orgId: string, v: { employeeId: string; from: string; to: string; kind: 'FIELD' | 'BRANCH'; atBranchId: string | null; note: string }) =>
+  command<{ days: number }>('attendance-setFieldDays', { orgId, ...v });
+export const removeFieldDay = (orgId: string, employeeId: string, date: string) => command('attendance-removeFieldDay', { orgId, employeeId, date });
+
+/** The attendance rules: the organization's and each branch's own (null: not set there). */
+export interface AttendanceRules {
+  checkInArea: boolean | null;
+  correctionsPerMonth: number | null;
+  correctionDaysBack: number | null;
+}
+
+export async function attendanceRules(orgId: string): Promise<{ org: AttendanceRules; branches: Record<string, AttendanceRules> }> {
+  const data = (await getDoc(doc(db(), `orgs/${orgId}/config/attendance`))).data() ?? {};
+  const of = (v: Record<string, unknown> | undefined): AttendanceRules => ({
+    checkInArea: typeof v?.checkInArea === 'boolean' ? v.checkInArea : null,
+    correctionsPerMonth: typeof v?.correctionsPerMonth === 'number' ? v.correctionsPerMonth : null,
+    correctionDaysBack: typeof v?.correctionDaysBack === 'number' ? v.correctionDaysBack : null,
+  });
+  const branches = (data.branches ?? {}) as Record<string, Record<string, unknown> | undefined>;
+  return { org: of(data), branches: Object.fromEntries(Object.entries(branches).map(([b, v]) => [b, of(v)])) };
+}
+
+/** The rule in effect at a branch: its own, else the organization's (null: no limit; the area check is off as standard). */
+export function rulesAt(all: { org: AttendanceRules; branches: Record<string, AttendanceRules> }, branchId: string | null): AttendanceRules {
+  const own = branchId ? all.branches[branchId] : undefined;
+  return {
+    checkInArea: own?.checkInArea ?? all.org.checkInArea ?? false,
+    correctionsPerMonth: own?.correctionsPerMonth ?? all.org.correctionsPerMonth,
+    correctionDaysBack: own?.correctionDaysBack ?? all.org.correctionDaysBack,
+  };
+}
+
+export const setAttendanceRules = (orgId: string, branchId: string | null, rules: AttendanceRules) => command('attendance-setRules', { orgId, branchId, ...rules });
+
+/** How many corrections the signed-in person asked for in a month (the limits count them). */
+export async function myCorrectionCount(orgId: string, uid: string, month: string): Promise<number> {
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/attendanceChanges`), where('employeeUid', '==', uid), where('month', '==', month), limit(1)));
+  return snap.empty ? 0 : ((snap.docs[0].get('asked') as number | undefined) ?? 0);
+}
+
+/** A manager's change made beyond the limits, for HR to look at. */
+export interface AttendanceException {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  employeeCode: string;
+  branchId: string | null;
+  date: string;
+  month: string;
+  why: ('MONTH_LIMIT' | 'DAYS_BACK')[];
+  editsBefore: number;
+  limit: number | null;
+  daysBack: number | null;
+  checkIn: string | null;
+  checkOut: string | null;
+  statusAfter: DayStatus;
+  reason: string;
+  exception: string;
+  by: string;
+  byEmail: string | null;
+  at: Date | null;
+  status: 'OPEN' | 'REVIEWED';
+  reviewNote: string | null;
+}
+
+export async function openExceptions(orgId: string, scope: string[] | 'ALL'): Promise<AttendanceException[]> {
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/attendanceExceptions`), where('status', '==', 'OPEN'), ...branchFilter(scope), limit(300)));
+  return snap.docs.map((d) => ({ ...(d.data() as Omit<AttendanceException, 'id' | 'at'>), id: d.id, at: toDate(d.get('at')) })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export const reviewException = (orgId: string, exceptionId: string, note: string) => command('attendance-reviewException', { orgId, exceptionId, note });
+
+/** A day's letter in the register: see functions/src/hr/registerRules.ts. */
+export type RegisterCode = 'P' | 'H' | 'A' | 'L' | 'WO' | 'HO' | 'IN' | 'NONE' | '' | '-';
+
+export interface RegisterCell {
+  c: RegisterCode;
+  late?: true;
+  missed?: true;
+  none?: true;
+  halfLeave?: true;
+  field?: 'F' | 'B';
+  edited?: true;
+}
+
+export interface RegisterPerson {
+  employeeId: string;
+  name: string;
+  code: string;
+  designation: string | null;
+  movedAway: boolean;
+  cells: RegisterCell[];
+  totals: { present: number; halfDays: number; absent: number; leaveDays: number; weeklyOffs: number; holidays: number; lateDays: number; missedCheckouts: number; payableDays: number };
+  look: { mondaysFridays: number; nextToBreaks: number; flagged: boolean };
+  fieldDays: number;
+  exceptions: number;
+  summary: { payableDays: number; stale: boolean } | null;
+}
+
+export interface Register {
+  month: string;
+  branchId: string | null;
+  today: string;
+  finalized: boolean;
+  days: { date: string; weekday: Weekday; holiday: string | null }[];
+  people: RegisterPerson[];
+}
+
+/** A branch's month (null: head office), people by days (docs/HRMS.md §8, Register). */
+export const attendanceRegister = (orgId: string, branchId: string | null, month: string) => call<Register>('attendance-register', { orgId, branchId, month });

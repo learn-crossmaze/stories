@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { type Employee, EMPLOYEE_STATUSES, EMPLOYMENT_TYPES, type EmploymentType, listDesignations, listEmployees } from '../../data/hr';
+import { staffCardQr } from '../../data/kiosk';
 import { brandingOf, listDepartments, listStaff, type Org } from '../../data/org';
 import { todayIST } from '../../shared/dates';
 import { useAsync } from '../../shared/useAsync';
@@ -333,6 +334,7 @@ export function PeoplePage() {
     branchPhone: branches.find((x) => x.id === p.branchId)?.contact.phone ?? null,
     fullName: p.fullName,
     code: p.code,
+    qr: staffCardQr(p),
     role: p.designationName,
     brand: brandingOf(org),
   });

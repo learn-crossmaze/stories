@@ -87,6 +87,9 @@ const IDS: Record<string, string> = {
   noteId: 'note_1',
   corrects: 'note_1',
   refundRequestId: 'rr_1',
+  // 2026-12-19: a check-in kiosk and a change made beyond the limits (docs/HRMS.md §8).
+  kioskId: 'kiosk_1',
+  exceptionId: 'exc_1',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -102,6 +105,9 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'training-seen': { deck: 'desk', slides: [{ id: 'task:issue-books-to-a-member:1', hash: 'abc123' }] },
   // An answer that fits the probe form's one question, so only the check of who is answering can refuse it.
   'me-feedbackAnswer': { answers: { q1: 4 } },
+  // 2026-12-19: the key a device makes for itself (43 characters), and field days that start today.
+  'kiosk-create': { secret: 'A'.repeat(43) },
+  'attendance-setFieldDays': { from: '2099-01-01', to: '2099-01-01' },
   // A week is named by its Monday.
   ...Object.fromEntries(
     ['reviews-get', 'reviews-start', 'reviews-refreshFigures', 'reviews-save', 'reviews-close', 'reviews-reopen', 'reviews-addAction'].map((a) => [a, { week: '2026-11-16' }]),
@@ -139,6 +145,8 @@ async function seed() {
     org(`leaveRequests/${IDS.leaveId}`, { status: 'PENDING', employeeUid: 'someone-else' }),
     org(`offerLetters/${IDS.offerId}`, { status: 'RELEASED', employeeUid: 'someone-else' }),
     org(`members/${IDS.memberId}/notes/${IDS.noteId}`, { text: 'Probe note', authorUid: 'someone-else' }),
+    org(`kiosks/${IDS.kioskId}`, { status: 'ACTIVE', sleep: 'HOURS' }),
+    org(`attendanceExceptions/${IDS.exceptionId}`, { status: 'OPEN', by: 'someone-else', employeeId: IDS.employeeId }),
     org(`refundRequests/${IDS.refundRequestId}`, { status: 'REQUESTED', paymentId: IDS.paymentId, requestedBy: 'someone-else', amountMinor: 100, depositMinor: 0 }),
     org(`letterTemplates/${IDS.templateId}`),
     org(`documentTypes/${IDS.typeId}`),

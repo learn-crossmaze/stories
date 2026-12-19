@@ -44,7 +44,8 @@ describe('the module list', () => {
   it('email came later: Off in production until a Super Admin switches it on, so nothing is emailed unasked', () => {
     // With the modules that came after it too (below), each Off on the live project until switched on.
     // 2026-12-18: Birthdays and Records missing details joined them (docs/DECISIONS.md D45).
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual(['email', 'insights', 'dailySummary', 'feedback', 'reviews', 'birthdays', 'missingDetails']);
+    // 2026-12-19: so did Check-in kiosks (docs/DECISIONS.md D61).
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual(['email', 'insights', 'dailySummary', 'feedback', 'reviews', 'birthdays', 'missingDetails', 'kiosk']);
     expect(standardState('email', true)).toBe('OFF');
     expect(standardState('email', false)).toBe('ON');
   });
@@ -61,6 +62,11 @@ describe('the module list', () => {
       expect(standardState(key, true), key).toBe('OFF');
       expect(standardState(key, false), key).toBe('ON');
     }
+  });
+
+  it('check-in kiosks came later: Off on the live project until switched on, On in the emulators', () => {
+    expect(standardState('kiosk', true)).toBe('OFF');
+    expect(standardState('kiosk', false)).toBe('ON');
   });
 
   it('birthdays and records missing details came later: Off on the live project until switched on, On in the emulators', () => {
@@ -195,6 +201,8 @@ describe('which module each action belongs to', () => {
       reviews: ['reviews'],
       // Which member details are needed (2026-12-18); Birthdays has no action of its own, only reads and its job.
       missingDetails: ['records'],
+      // The check-in kiosks (2026-12-19): the Kiosks page, a person's PIN and staff card codes.
+      kiosk: ['kiosk'],
       training: ['training'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);

@@ -118,6 +118,13 @@ export const sitePublic = onRequest(SITE, (req, res) => {
   return siteData(req, res);
 });
 
+/**
+ * The check-in kiosk page's calls (/api/kiosk on the console's site, app.storiesforall.in, through a Hosting rewrite):
+ * what a kiosk shows and the check-ins at it (hr/kioskPublic.ts; docs/HRMS.md §8). Bound to the sealing key: the
+ * kiosk's key is kept sealed and PINs as keyed digests. Capped like a webhook: it answers devices, not staff browsers.
+ */
+export const kiosk = onRequest(WEBHOOK, answering('kiosk:public', async (req, res) => (await import('./hr/kioskPublic.js')).handleKioskPublic(req, res)));
+
 /** The website's server-rendered pages (blog, branch pages, About, previews): /blog/**, /branches/*, /about, /preview/** through Hosting rewrites. */
 export const sitePages = onRequest(SITE, answering('site:pages', async (req, res) => (await import('./site/pages.js')).handleSitePages(req, res)));
 

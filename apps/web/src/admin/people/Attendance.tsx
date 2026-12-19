@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command, errorText } from '../../data/api';
-import { type AttendanceRecord, type Correction, dayRecords, finalizeMonth, type Holiday, hours, listHolidays, listShifts, monthLock, type MonthSummary, monthSummaries, pendingCorrections, previousMonth, punch, timeOf, timingsAt } from '../../data/attendance';
+import { type AttendanceRecord, type Correction, dayRecords, openExceptions, finalizeMonth, type Holiday, hours, listHolidays, listShifts, monthLock, type MonthSummary, monthSummaries, pendingCorrections, previousMonth, punch, timeOf, timingsAt } from '../../data/attendance';
 import { monthIST, todayIST } from '../../shared/dates';
 import { type Employee, listEmployees } from '../../data/hr';
 import { pendingLeave } from '../../data/leave';
@@ -25,8 +25,12 @@ import { ft } from '../../strings/files';
 import { ExportMenu } from '../components/ExportMenu';
 import { exportName } from '../exports';
 import { DecideButtons, DecisionNotices, useHidden, useTicks } from './decisions';
+import { ExceptionsView } from './AttendanceExceptions';
+import { RegisterView } from './AttendanceRegister';
+import { CheckInPlaces } from './CheckInPlaces';
+import { atx } from '../../strings/attendance';
 
-type Tab = 'day' | 'month' | 'corrections';
+type Tab = 'day' | 'month' | 'register' | 'places' | 'exceptions' | 'corrections';
 const WORKING = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING'];
 
 const WEEKDAY_OF = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
@@ -564,6 +568,8 @@ export function AttendancePage() {
   const tabsId = useId();
   // One read of the corrections that wait: for the tab's count, the Corrections tab and the Month tab's reminder.
   const list = useAsync(() => (org ? pendingCorrections(org.id, scope) : Promise.resolve([])), [org?.id, JSON.stringify(scope)]);
+  // Changes made beyond the limits, still to be looked at (a read that fails or is not allowed shows no count).
+  const exceptions = useAsync(() => (org ? openExceptions(org.id, scope) : Promise.resolve([])), [org?.id, JSON.stringify(scope)]);
   // A decided correction leaves the list at once; the list is read again once nothing is on its way.
   const { shown, hide } = useHidden(list.data);
   const decision = useCorrectionDecision(org?.id ?? '', (c) => hide(c.id), list.reload);
@@ -571,6 +577,7 @@ export function AttendancePage() {
   const pick = (next: Tab) => {
     // Coming back to the corrections: someone may have asked meanwhile.
     if (next === 'corrections' && tab !== 'corrections' && !decision.working) list.reload();
+    if (next === 'exceptions' && tab !== 'exceptions') exceptions.reload();
     setTab(next);
   };
   return (
@@ -586,12 +593,18 @@ export function AttendancePage() {
         tabs={[
           { value: 'day' as const, label: ht.tabToday },
           { value: 'month' as const, label: ht.tabMonth },
+          { value: 'register' as const, label: atx.tabRegister },
+          { value: 'places' as const, label: atx.tabPlaces },
+          { value: 'exceptions' as const, label: atx.tabExceptions, count: exceptions.loading || exceptions.error ? undefined : exceptions.data?.length },
           // Your own request is not yours to decide, so it is not counted (as in the menu).
           { value: 'corrections' as const, label: ht.tabCorrections, count: list.loading ? undefined : shown?.filter((c) => c.employeeUid !== user?.uid).length },
         ]}
       />
       <TabPanel idBase={tabsId} value={tab}>
         {tab === 'day' && <DayBoard orgId={org.id} scope={scope} />}
+        {tab === 'register' && <RegisterView orgId={org.id} scope={scope} />}
+        {tab === 'places' && <CheckInPlaces orgId={org.id} scope={scope} />}
+        {tab === 'exceptions' && <ExceptionsView orgId={org.id} scope={scope} list={exceptions} />}
         {tab === 'month' && <MonthView orgId={org.id} scope={scope} corrections={list.error ? undefined : shown} onLook={list.reload} goToCorrections={() => pick('corrections')} />}
         {tab === 'corrections' && <CorrectionsView orgId={org.id} scope={scope} list={list} rows={shown ?? []} decision={decision} />}
       </TabPanel>

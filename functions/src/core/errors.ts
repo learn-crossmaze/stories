@@ -194,6 +194,24 @@ export const REASONS = {
   NOT_IN: { kind: 'failed-precondition', message: 'Check in first.' },
   ALREADY_REQUESTED: { kind: 'failed-precondition', message: 'A correction for this day is already waiting for approval.' },
   CORRECTIONS_PENDING: { kind: 'failed-precondition', message: 'Decide the corrections waiting for approval first.' },
+  /** Checking in or out on a phone away from the branch, where the branch has a location and the setting is on (hr/attendancePlaces.ts). */
+  OUTSIDE_AREA: { kind: 'failed-precondition', message: "You're not at the branch. Checking in and out works only there." },
+  /** The same, without the phone's location to go by. */
+  LOCATION_NEEDED: { kind: 'failed-precondition', message: 'Let Stories use this phone’s location: checking in and out works only at the branch.' },
+  /** Asking for more corrections in a month than the organization or branch allows (hr/attendanceLimits.ts). */
+  CORRECTION_LIMIT: { kind: 'failed-precondition', message: "You've asked for as many corrections this month as allowed. Speak to your manager." },
+  /** Asking to correct a day further back than allowed. */
+  TOO_FAR_BACK: { kind: 'failed-precondition', message: 'This day is too far back to ask for a correction. Speak to your manager.' },
+  /** A manager's change beyond the limits on hand-made changes, sent without saying why (it goes on HR's Exceptions list). */
+  BEYOND_LIMIT: { kind: 'failed-precondition', message: "This change goes beyond the limits on hand-made changes. Say why it's needed: HR will review it." },
+  /** A kiosk PIN that doesn't match, or none set (hr/kiosk.ts). */
+  PIN_WRONG: { kind: 'failed-precondition', message: "That PIN isn't right. Try again." },
+  PIN_LOCKED: { kind: 'failed-precondition', message: 'Too many wrong PINs. Try again later, or check in on your phone.' },
+  NO_PIN: { kind: 'failed-precondition', message: 'You have no kiosk PIN yet. Set one in Stories on your phone (My attendance).' },
+  /** A staff card the kiosk doesn't know: an old card, a card replaced since, or someone else's code. */
+  CARD_UNKNOWN: { kind: 'failed-precondition', message: "This card isn't known here. Choose your name and enter your PIN instead." },
+  /** A kiosk that was switched off, or set up again since (its old key no longer works). */
+  KIOSK_OFF: { kind: 'failed-precondition', message: 'This kiosk was switched off. Ask a manager to set it up again.' },
   LEAVE_PENDING: { kind: 'failed-precondition', message: 'Decide the leave requests waiting for approval first.' },
   NOT_AT_BRANCH: { kind: 'failed-precondition', message: "This leave type isn't offered at this branch." },
   FINALIZE_INTERRUPTED: { kind: 'failed-precondition', message: 'Someone else finalized this month meanwhile. Check it before trying again.' },

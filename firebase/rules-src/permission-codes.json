@@ -70,5 +70,6 @@
   "feedback.manage": "16",
   "targets.manage": "17",
   "reviews.manage": "18",
-  "payments.approveRefund": "19"
+  "payments.approveRefund": "19",
+  "kiosks.manage": "1a"
 }

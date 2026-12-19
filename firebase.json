@@ -51,6 +51,13 @@
           }
         },
         {
+          "source": "/api/kiosk",
+          "function": {
+            "functionId": "kiosk",
+            "region": "asia-south1"
+          }
+        },
+        {
           "source": "/!(assets)",
           "destination": "/index.html"
         },

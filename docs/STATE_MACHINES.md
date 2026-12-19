@@ -37,6 +37,8 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Leave request (`leaveRequest`) | `orgs/{orgId}/leaveRequests` | 4 | 4 |
 | Attendance correction (`attendanceCorrection`) | `orgs/{orgId}/attendanceCorrections` | 3 | 4 |
 | Attendance month (`attendanceMonth`) | `orgs/{orgId}/attendanceLocks` | 3 | 5 |
+| Attendance exception (`attendanceException`) | `orgs/{orgId}/attendanceExceptions` | 2 | 1 |
+| Check-in kiosk (`kiosk`) | `orgs/{orgId}/kiosks` | 2 | 1 |
 | Payroll run (`payrollRun`) | `orgs/{orgId}/payrollRuns` | 4 | 6 |
 | Employee (`employee`) | `orgs/{orgId}/employees` | 6 | 8 |
 | Employee document (`employeeDocument`) | `orgs/{orgId}/employees/{employeeId}/documents` | 6 | 10 |
@@ -722,6 +724,54 @@ stateDiagram-v2
 | `FINALIZING` | `REOPENED` | `attendance.finalize` | — | Finalizing a reopened month failed: it is put back as it was. |
 | `FINALIZED` | `REOPENED` | `attendance.finalize` | `attendance.reopen` | Reopened with a reason, unless its payroll is submitted or approved: summaries and a draft payroll are marked out of date. |
 | `REOPENED` | `FINALIZING` | `attendance.finalize` | — | Finalized again (nothing may be waiting for a decision). |
+
+## Attendance exception (`attendanceException`)
+
+A manager changed a day of someone's attendance by hand beyond the limits the organization or branch set (more changes in a month than allowed, or a day further back than allowed), saying why. The change itself is made at once; the exception waits on the Exceptions list until HR has looked at it.
+
+- Kept in: `orgs/{orgId}/attendanceExceptions`, field `status`
+- A new attendance exception starts as: `OPEN`
+- Final (nothing leaves it): `REVIEWED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> OPEN
+  OPEN --> REVIEWED: attendance.exceptionReviewed
+  REVIEWED --> [*]
+```
+
+| Status | Means the attendance exception is |
+|---|---|
+| `OPEN` | waiting for HR to look at it |
+| `REVIEWED` | looked at by HR |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `OPEN` | `REVIEWED` | `attendance.finalize` | `attendance.exceptionReviewed` | HR (those who finalize months) marks it looked at, with a note if they want; never one they made themselves. |
+
+## Check-in kiosk (`kiosk`)
+
+A device a branch manager turned into a check-in kiosk for the branch. Its key works while it is active; switching it off stops the key at once, for good: a device set up again gets a new kiosk and a new key.
+
+- Kept in: `orgs/{orgId}/kiosks`, field `status`
+- A new check-in kiosk starts as: `ACTIVE`
+- Final (nothing leaves it): `REVOKED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> REVOKED: kiosk.revoke
+  REVOKED --> [*]
+```
+
+| Status | Means the check-in kiosk is |
+|---|---|
+| `ACTIVE` | in use |
+| `REVOKED` | switched off |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `REVOKED` | `kiosks.manage` | `kiosk.revoke` | Switched off, with the reason (lost, broken, replaced): its key stops working at once. |
 
 ## Payroll run (`payrollRun`)
 

@@ -6,6 +6,7 @@ import { NoOrgState } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { ht } from '../../strings/hr';
 import { useWorkspace } from '../Workspace';
+import { AttendanceRulesSection } from './AttendanceRulesSettings';
 import { DocumentTypesSection } from './DocumentTypesSettings';
 import { LeaveTypesSection } from './LeaveTypesSettings';
 import { LetterTemplatesSection } from './LetterTemplatesSettings';
@@ -31,6 +32,7 @@ export const ScheduleSettingsPage = () => (
       <>
         <ShiftsSection orgId={orgId} />
         <HolidaysSection orgId={orgId} />
+        <AttendanceRulesSection orgId={orgId} />
       </>
     )}
   </SettingsPage>

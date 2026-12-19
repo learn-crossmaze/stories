@@ -24,6 +24,8 @@ export interface IdCardInfo {
   branchPhone?: string | null;
   fullName: string;
   code: string;
+  /** What the QR code holds, when not the code: a staff card's kiosk card code (data/kiosk.ts `staffCardQr`). */
+  qr?: string;
   /** End of the paid term, if any ("Valid until"). */
   validUntil?: string | null;
   guardianName?: string | null;
@@ -72,7 +74,7 @@ export function IdCard({ info }: { info: IdCardInfo }) {
           {info.guardianName && <span className="id-card-meta">{t.idCardGuardian(info.guardianName)}</span>}
           {valid && <span className="id-card-meta">{t.idCardValid(valid)}</span>}
         </div>
-        <QrCode value={info.code} className="id-card-qr" />
+        <QrCode value={info.qr ?? info.code} className="id-card-qr" />
       </div>
       <div className="id-card-foot">{info.branchPhone ? t.idCardFootPhone(info.branchPhone) : t.idCardFoot}</div>
     </div>
@@ -199,7 +201,7 @@ export async function drawIdCard(info: IdCardInfo): Promise<HTMLCanvasElement> {
   const qrSize = 330;
   const qrX = W - qrSize - 40;
   const qrY = 160;
-  const qr = await loadImage(await QRCode.toDataURL(info.code, { margin: 1, width: qrSize, errorCorrectionLevel: 'M', color: { dark: '#1e2a2f', light: '#ffffff' } }));
+  const qr = await loadImage(await QRCode.toDataURL(info.qr ?? info.code, { margin: 1, width: qrSize, errorCorrectionLevel: 'M', color: { dark: '#1e2a2f', light: '#ffffff' } }));
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(qrX - 10, qrY - 10, qrSize + 20, qrSize + 20);
   ctx.drawImage(qr, qrX, qrY, qrSize, qrSize);

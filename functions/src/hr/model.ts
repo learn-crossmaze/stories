@@ -147,7 +147,7 @@ export async function loadEmployee(tx: Transaction, orgId: string, employeeId: s
  * Requires `perm` for an employee's branch. Employees without a branch (head
  * office staff) need the permission across all branches.
  */
-export async function requireFor(actor: Actor, perm: Permission, orgId: string, branchId: string | null, tx: Transaction) {
+export async function requireFor(actor: Actor, perm: Permission, orgId: string, branchId: string | null, tx?: Transaction) {
   if (branchId) return actor.require(perm, orgId, branchId, tx);
   if (actor.asSuperAdmin()) return;
   const m = await actor.membership(orgId, tx);
@@ -232,7 +232,7 @@ export function newEmployee(fields: {
 }
 
 /** Whether `actor` holds `perm` for an employee's branch (head-office records need all branches). */
-export async function canFor(actor: Actor, perm: Permission, orgId: string, branchId: string | null, tx: Transaction): Promise<boolean> {
+export async function canFor(actor: Actor, perm: Permission, orgId: string, branchId: string | null, tx?: Transaction): Promise<boolean> {
   try {
     await requireFor(actor, perm, orgId, branchId, tx);
     return true;

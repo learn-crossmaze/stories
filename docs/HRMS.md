@@ -262,10 +262,18 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 | `orgs/{o}/shifts/{id}` | `name`, `start`, `end` (HH:MM, India time; an end earlier than the start is overnight), `breakMinutes`, `graceMinutes`, `halfDayMinutes`, `fullDayMinutes`, `status`; `branches.{branchId}`: a branch's own timings (the same six fields) | anyone in the org |
 | `orgs/{o}/holidays/{date}` | `name`, `branchIds` (empty = every branch), `year` | anyone in the org |
 | employee record | `shiftId`, `shiftName`, `weeklyOffs` (null = the branch's days off) | as the record |
-| `orgs/{o}/attendance/{employeeId}_{date}` | `checkIn`, `checkOut` (server times), `status` (PRESENT, HALF_DAY, ABSENT, WEEKLY_OFF, HOLIDAY, ON_LEAVE; IN_PROGRESS until check-out), `workedMinutes`, `lateMinutes`, `late`, `earlyExit`, `missedCheckout`, `source` (SELF, DESK, ADJUSTED, CORRECTION, FINALIZE, LEAVE), `leave` (approved leave on the day, §9), `payable`, `finalized`, plus copies of the employee's name, code, uid and branch | attendance viewers at the branch; the employee |
+| `orgs/{o}/attendance/{employeeId}_{date}` | `checkIn`, `checkOut` (server times), `status` (PRESENT, HALF_DAY, ABSENT, WEEKLY_OFF, HOLIDAY, ON_LEAVE; IN_PROGRESS until check-out), `workedMinutes`, `lateMinutes`, `late`, `earlyExit`, `missedCheckout`, `source` (SELF, DESK, KIOSK, ADJUSTED, CORRECTION, FINALIZE, LEAVE), `leave` (approved leave on the day, §9), `inPlace` and `outPlace` (how each punch was allowed: `how` AREA, OTHER_BRANCH, FIELD, NOT_CHECKED, DESK or KIOSK, the branch, and for a phone its distance and accuracy in metres, never its position), `fieldDay`, `payable`, `finalized`, plus copies of the employee's name, code, uid and branch | attendance viewers at the branch; the employee |
 | `orgs/{o}/attendanceCorrections/{employeeId}_{date}` | requested times, reason, `status` (PENDING, APPROVED, REJECTED), decision | as above |
 | `orgs/{o}/attendanceSummaries/{employeeId}_{month}` | present, half days, absent, weekly offs, holidays, leave days and paid leave days, late days, missed check-outs, worked minutes, **payableDays**, `stale` | as above |
 | `orgs/{o}/attendanceLocks/{month}_{branchId or HO}` | `status` (FINALIZING while finalization runs, FINALIZED, REOPENED), `finalizeId`, who and when | anyone in the org |
+| branch record | `checkInArea`: `lat`, `lng`, `radiusM` (25–2000), who set it and when (Where staff check in, below) | as the branch |
+| `orgs/{o}/fieldDays/{employeeId}_{date}` | `kind` (FIELD: anywhere; BRANCH: at `atBranchId`, `atBranchName`), `note`, `branchId` (the person's home branch), `month`, who set it | attendance viewers at the home branch; the employee |
+| `orgs/{o}/config/attendance` | `checkInArea` (on/off), `correctionsPerMonth`, `correctionDaysBack` (null: no limit); `branches.{branchId}` a branch's own (D31) | anyone in the org |
+| `orgs/{o}/attendanceChanges/{employeeId}_{month}` | `asked` (corrections the person asked for), `edits` (days a manager changed by hand), for the month of the days changed | attendance viewers at the branch; the employee |
+| `orgs/{o}/attendanceExceptions/{id}` | a manager's change beyond the limits: the person, day, times and status set, `why` (MONTH_LIMIT, DAYS_BACK), the limits then, the manager's `reason` and `exception` (why beyond), who and when, `status` (OPEN, REVIEWED), `reviewedBy`, `reviewNote` | attendance viewers at the branch (not the employee) |
+| `orgs/{o}/kiosks/{kioskId}` | `branchId`, `name`, `status` (ACTIVE, REVOKED), `sleep` (HOURS, NEVER), `token` (the kiosk's secret, sealed, D23; deleted when switched off), who set it up, `lastSeenAt`, `lastPunchAt`, `revokeReason` | functions only (the Kiosks page reads `kiosk-list`) |
+| `orgs/{o}/kioskPins/{employeeId}` | `digest` (keyed digest of the PIN, D23), `failures`, `lockedUntil`, `setAt` | functions only |
+| employee record | `cardCode` (the code on their staff card's QR for the kiosk), `cardCodeAt` | as the record |
 
 **Rules** (`functions/src/hr/attendanceRules.ts`, unit tested):
 
@@ -339,6 +347,93 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 - **Reopen** (`attendance-reopen`): unlocks the month with a reason and marks the summaries out of date until the
   month is finalized again. Payroll refuses out-of-date summaries.
 
+**Where staff check in** (`functions/src/hr/attendancePlaces.ts`, `checkInArea.ts`; docs/DECISIONS.md D60)
+
+- A branch's **check-in area** is a point and a radius in metres (25 to 2000). A manager at the branch
+  (`attendance.manage`) sets it under Attendance → **Check-in places** (`attendance-setCheckInArea`): standing at the
+  branch and pressing **Use my location** (the dialog says how sure the phone was), or typing the latitude and
+  longitude; the branch's delivery map location is offered to start from. **Clear area** removes it. Audited
+  (`branch.checkInArea`).
+- **Check in only at the branch** is an attendance rule (Settings → Shifts & holidays → *Checking in and the limits
+  on changes*; `attendance-setRules`, `hr.config`): the organization's, and a branch's own (D31). Off as standard.
+- Where it is on at the person's branch and the branch they work at that day has an area, their own punch on a phone
+  (`attendance-punch` without `employeeId`) must send the phone's position and accuracy (`position`): none →
+  `LOCATION_NEEDED`; outside → `OUTSIDE_AREA`, saying how far they are and how close they must be. A phone counts as
+  inside within the radius plus its accuracy, but the accuracy counts for at most the radius itself: a phone that says
+  it may be kilometres off is never let in from kilometres away; it is told to turn on precise location. The console
+  asks the browser for the position only once the server has asked for it (then for every punch of that visit).
+- Punches at the desk and at a kiosk are not checked. The day keeps how each punch was allowed (`inPlace`,
+  `outPlace`): distance and accuracy only, never the position.
+- **Field days** (`attendance-setFieldDays`, `attendance-removeFieldDay`): a manager at the person's branch marks them
+  as working **at another branch** (they check in inside that branch's area, and its kiosk lists them that day) or
+  **in the field** (anywhere), from today up to 90 days ahead, at most 31 days at once; never their own. A day still to
+  come can be taken back; one that has passed stays. The day's record keeps the field day (`fieldDay`). Audited
+  (`attendance.fieldDays`, `attendance.fieldDayRemoved`).
+
+**Limits on hand-made changes** (`functions/src/hr/attendanceLimits.ts`; D62)
+
+- The organization (and a branch, its own) may set how many corrections a person may ask for in a month
+  (`correctionsPerMonth`, 1–31) and how far back (`correctionDaysBack`, 1–365 days). None as standard.
+- `attendance-requestCorrection` is refused beyond them, in plain words: `TOO_FAR_BACK` (at the date) and
+  `CORRECTION_LIMIT`. Each request counts in the month of its day (`attendanceChanges.asked`), a day asked again too.
+  My attendance says how many of the month's are used.
+- A manager's own change (`attendance-adjust`, one person or several) counts too (`attendanceChanges.edits`). Beyond
+  the same limits (that many changes to the person's month already, or a day further back) it is refused
+  (`BEYOND_LIMIT`, at the `exception` field) until the manager says why (`exception`, 10 characters at least); then it
+  is made, and lands on the **Exceptions** list (`attendanceExceptions`), with the audit line saying so. Two changes at
+  once are counted one after the other.
+- HR (those who finalize the branch's months) looks at each and marks it looked at, with a note if they want
+  (`attendance-reviewException`); never one they made. Audited (`attendance.exceptionReviewed`). Its moves are
+  declared in `functions/src/machines/hr.ts` ([STATE_MACHINES.md](STATE_MACHINES.md#attendance-exception-attendanceexception)).
+
+**Register** (`attendance-register`, `functions/src/hr/register.ts`, `registerRules.ts`; D63)
+
+- A branch's month (head office's with `branchId: null`), people by days, for those who see the branch's attendance.
+  Read from the month's day records, summaries, holidays, field days and exceptions of that branch (equality queries
+  only). People: those at the branch employed in the month, and anyone with days recorded there (moved away).
+- Each day is a letter with a colour and its words for screen readers: P present, H half day, A absent, L leave, WO
+  weekly off, HO holiday, IN checked in (today); marks for late (•), no check-out (!), half day on leave (½), field
+  (F, B) and changed by hand (*). A past day with nothing recorded shows as finalizing will make it (holiday, weekly
+  off, or absent), and a missing check-out as a half day.
+- Totals per person (present, half days, absent, leave, weekly offs, holidays, late, no check-out, payable days so far)
+  and, once finalized, the summary's payable days. **Absences worth a look**: two or more absences on Mondays or
+  Fridays, or next to a holiday or leave.
+- **Print** (landscape A4, the organization's logo and colour) and **Export** (Excel or CSV,
+  `attendance-register-<month>-<branch>-<date>`).
+
+**Check-in kiosk** (module `kiosk`, Off on the live project until switched on; `functions/src/hr/kiosk.ts`,
+`kioskPublic.ts`, `kioskRules.ts`; D61)
+
+- A branch manager (`kiosks.manage`: Branch Owner, Senior Librarian, HR) turns a tablet into the branch's kiosk:
+  signed in on it, **Kiosks → Make this device a kiosk** (`kiosk-create`). The tablet's browser makes a 32-byte random
+  secret; the server keeps it sealed on the kiosk (D23) and the tablet keeps `{orgId}.{kioskId}.{secret}` as its key;
+  the tablet then signs out and opens `/kiosk`. The key never comes back from the server (the command's stored
+  result holds only the kiosk's id). **Switch off** (`kiosk-revoke`, with a reason) deletes the sealed secret: the key
+  stops at once, for good. **Change** (`kiosk-update`) renames it or chooses when it sleeps. Listed with when it was
+  last seen (`kiosk-list`). Moves declared in `machines/hr.ts` (`kiosk`).
+- The kiosk page (`/kiosk` on the console's site, outside the sign-in; an installable full-screen app with its own
+  manifest) talks only to `/api/kiosk` (the `kiosk` function, bound to the sealing key) with its key in
+  `X-Kiosk-Key`: `GET` for what it shows (the branch, the organization's look, the time, whether it sleeps), `GET
+  ?part=roster` for the names it offers (people at work at its branch and those there on a field day: first names,
+  with a last initial for two of the same, and photos; nothing else), `POST` to check someone in or out.
+- Staff tap their name and enter their **PIN**, or scan their **staff card**. Stories decides in or out (a check-out
+  when they are in, else a check-in; an overnight shift still open from yesterday is closed); a second tap within two
+  minutes of checking in is the same tap (`ALREADY_IN`). The day records `source: KIOSK` and the kiosk; the audit line
+  is by `kiosk:{kioskId}`. Two taps at once (two kiosks) make one check-in.
+- **PINs**: 4 to 6 digits, set by the person in My attendance (`kiosk-setPin`, at most 10 tries an hour), never one
+  digit repeated or digits in a row. Kept as a keyed digest bound to the person. Five wrong PINs in a row stop it for 15
+  minutes (`PIN_LOCKED`); 30 wrong PINs at one kiosk in an hour stop PINs there for the hour. A right one clears the
+  count.
+- **Staff cards**: the Kiosks page gives a card code (12 letters and digits, made by the server) to everyone at work at
+  the branch without one, or a new one to one person (a lost card: the old one stops at once) (`kiosk-cardCodes`).
+  The staff ID card's QR then carries `STORIES-STAFF:<code>`; reprint the cards. A card the kiosk doesn't know is
+  `CARD_UNKNOWN`. A USB or Bluetooth scanner that types the code works too.
+- Every call counts against hourly limits: per visitor (2000) before the key is looked at, per kiosk (1200) after.
+  A key that is wrong in any way gets one answer (`KIOSK_OFF`, 401) and the page forgets it.
+- It **sleeps** outside the branch's opening hours (an hour either side), on its weekly days off and holidays, unless
+  set to stay on; a branch without opening hours never sleeps. A tap wakes it for 10 minutes. It keeps the screen on
+  while awake where the browser allows.
+
 **Screens**
 
 - **Attendance** (Operations → My team for branch managers; Admin → Time & leave for HR):
@@ -351,15 +446,26 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
     holidays, leave, paid leave, late days, missed check-outs, hours worked, payable days, days in the month and
     whether the summary is out of date. Named `attendance-<month>-<branch>-<date>`.
   - **Corrections**: approve or reject, one or several. The tab's count leaves out your own request.
+  - **Register**: a branch's month, people by days, printable and exportable (above).
+  - **Check-in places**: each branch's check-in area and the field days from today on.
+  - **Exceptions**: the changes made beyond the limits still to be looked at (the tab counts them).
+- **Kiosks** (Staff → Kiosks; module `kiosk`): the branch's kiosks, Make this device a kiosk, Change, Switch off, and
+  the staff card codes.
+- **My attendance**: how many corrections are used this month (where limited), and the **Kiosk PIN** card where the
+  branch has Check-in kiosks On.
 - **Today** card on the dashboard, and **Attendance** in My employment (`/me/attendance`): check in and out, see the month, request a
   correction.
 - The employee profile's **Attendance** tab: shift, weekly offs, and the month with adjust.
-- **Settings → Shifts & holidays**.
+- **Settings → Shifts & holidays**, with *Checking in and the limits on changes* (the organization's and each
+  branch's own).
 - **Dashboard reminders:** corrections to decide, and last month not yet finalized.
 
 **Known limits:**
 
-- Check-in has no location or device check.
+- A phone's position is what its browser says: someone determined can make it up. The area stops the casual check-in
+  from home; the kiosk (a device at the door) and the register's look at absences are there for the rest.
+- A kiosk needs the network for every tap (no offline queue yet), and a web page cannot switch a tablet off at night:
+  it sleeps instead.
 - Each employee has one shift; day-by-day rosters and shift swaps are not built yet.
 - Finalizing writes one record per employee per day and suits branches of up to a few hundred staff.
 - All times are India time (IST).

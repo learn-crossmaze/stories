@@ -136,7 +136,7 @@ const ROUTERS: Record<string, string> = {
   plans: 'billing', subscriptions: 'billing', payments: 'billing', deposits: 'billing',
   circulation: 'circulation', reservations: 'circulation', transfers: 'circulation', deliveries: 'circulation',
   employees: 'hr', designations: 'hr', hr: 'hr', documents: 'hr', documentTypes: 'hr', offers: 'hr', letters: 'hr', letterTemplates: 'hr', shifts: 'hr', holidays: 'hr', attendance: 'hr', leave: 'hr', leaveTypes: 'hr',
-  payroll: 'hr', payrollSettings: 'hr', salary: 'hr', payslips: 'hr',
+  payroll: 'hr', payrollSettings: 'hr', salary: 'hr', payslips: 'hr', kiosk: 'hr',
 };
 
 const legacyRouter = (action: string): string | undefined => {

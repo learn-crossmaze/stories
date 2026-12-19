@@ -25,6 +25,45 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'Attendance register',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN'],
+    lines: [
+      'Attendance has a Register tab: everyone at the branch by day for a month, each day as a coloured letter (present, half day, absent, leave, weekly off, holiday) with late marks, missed check-outs, field days and days changed by hand.',
+      'Each person’s totals follow their row, and “Absences worth a look” lists anyone with two or more absences on Mondays or Fridays or next to a holiday or leave.',
+      'Print it (landscape, with your organisation’s logo) or export it to Excel or CSV.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Check in only at the branch, and field days',
+    for: ['ALL_STAFF'],
+    lines: [
+      'A branch can have a check-in area: a manager stands at the branch and presses “Use my location” (Attendance → Check-in places), or types it in, with a radius.',
+      'Where HR switches on “Check in only at the branch” (Master control → Shifts & holidays, for everyone or one branch), your phone asks to share its location when you check in or out, and it works only at the branch. A phone unsure of where it is gets some slack, never more than the radius again.',
+      'Working at another branch or out in the field? Your manager sets field days: you then check in at that branch, or from anywhere in the field, and the day shows it.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Limits on attendance changes, and the Exceptions list',
+    for: ['ALL_STAFF'],
+    lines: [
+      'HR can limit how many corrections a person asks for in a month and how far back (for everyone, or one branch). My attendance says how many you have used.',
+      'A manager’s own change beyond those limits asks why; it is saved, and goes on Attendance → Exceptions for HR to look at and mark looked at.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Check-in kiosk at the branch door',
+    for: ['ALL_STAFF'],
+    lines: [
+      'A branch manager can turn a tablet at the door into a check-in kiosk (Staff → Kiosks → “Make this device a kiosk”). Staff tap their name and enter their PIN, or scan their staff card’s QR code; the kiosk shows the time and says hello or goodbye.',
+      'Set your own 4 to 6 digit PIN in My attendance. The kiosk shows only first names and photos, sleeps outside the branch’s hours, and can be switched off from the Kiosks page at any time.',
+      'Staff cards get a kiosk code from the Kiosks page; print the cards again afterwards. Kiosks come with the new “Check-in kiosks” module, off until a Super Admin switches it on.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'More and Bulk actions menus',
     for: [...COUNTER, 'HR_ADMIN', 'SUPER_ADMIN'],
     lines: [

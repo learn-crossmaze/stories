@@ -10,10 +10,12 @@ import { copyMachine } from './copies.js';
 import { courierMachine, deliveryMachine } from './delivery.js';
 import { feedbackFormMachine } from './feedback.js';
 import {
+  attendanceExceptionMachine,
   attendanceMonthMachine,
   correctionMachine,
   employeeMachine,
   hrDocumentMachine,
+  kioskMachine,
   leaveRequestMachine,
   letterMachine,
   offerAcceptanceMachine,
@@ -42,6 +44,8 @@ export const ALL_MACHINES = [
   leaveRequestMachine,
   correctionMachine,
   attendanceMonthMachine,
+  attendanceExceptionMachine,
+  kioskMachine,
   payrollRunMachine,
   employeeMachine,
   hrDocumentMachine,

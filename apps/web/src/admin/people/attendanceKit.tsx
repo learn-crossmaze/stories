@@ -7,7 +7,8 @@ import type { Employee } from '../../data/hr';
 import { todayIST } from '../../shared/dates';
 import { t } from '../../strings';
 import { ht } from '../../strings/hr';
-import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
+import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
+import { atx } from '../../strings/attendance';
 import { makeStatusBadge, TableWrap } from '../../shared/ui';
 import { AT_ONCE, runEach, useDecisions } from './decisions';
 
@@ -84,17 +85,26 @@ export function AdjustDialog({
     checkOut: !timeOk(checkOut) ? 'Use HH:MM.' : checkOut && !checkIn ? 'Enter the check-in time too.' : undefined,
     reason: reason.trim().length >= 3 ? undefined : t.required,
   };
-  const { busy, error, submit } = useSubmit(async () => {
+  // Beyond the limits on hand-made changes the server asks why (BEYOND_LIMIT): the reason is asked for from then on.
+  const [askWhy, setAskWhy] = useState(false);
+  const [why, setWhy] = useState('');
+  const whyError = askWhy && why.trim().length < 10 ? t.required : undefined;
+  const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
-    if (errors.checkIn || errors.checkOut || errors.reason) return;
-    await command('attendance-adjust', { orgId, employeeId: employee.id, date, checkIn: checkIn || null, checkOut: checkOut || null, reason: reason.trim() });
+    if (errors.checkIn || errors.checkOut || errors.reason || (askWhy && whyError)) return;
+    try {
+      await command('attendance-adjust', { orgId, employeeId: employee.id, date, checkIn: checkIn || null, checkOut: checkOut || null, reason: reason.trim(), ...(askWhy ? { exception: why.trim() } : {}) });
+    } catch (e) {
+      if (e instanceof ApiError && e.reason === 'BEYOND_LIMIT') setAskWhy(true);
+      throw e;
+    }
     lastReason = reason.trim();
     onDone();
     onClose();
   });
   return (
     <Dialog title={ht.adjustTitle(employee.fullName, date)} onClose={onClose} narrow busy={busy}>
-      <form onSubmit={submit} noValidate>
+      <Form onSubmit={submit} issues={issues}>
         <p className="muted small">{ht.adjustHint}</p>
         <div className="form-grid">
           <TextField label={ht.checkInTime} type="time" value={checkIn} onChange={setIn} error={touched ? errors.checkIn : undefined} />
@@ -114,9 +124,10 @@ export function AdjustDialog({
           </button>
         )}
         <TextField label={t.reasonLabel} value={reason} onChange={setReason} error={touched ? errors.reason : undefined} />
+        {askWhy && <TextArea label={atx.exceptionLabel} name="exception" value={why} onChange={setWhy} hint={atx.exceptionHint} error={touched && why ? whyError : undefined} />}
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={t.save} onCancel={onClose} />
-      </form>
+      </Form>
     </Dialog>
   );
 }

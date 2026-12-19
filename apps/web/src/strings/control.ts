@@ -67,10 +67,12 @@ export const ct = {
     },
     schedule: {
       title: 'Shifts and holidays',
-      summary: 'Working hours and holidays, used for attendance.',
+      summary: 'Working hours and holidays, used for attendance, where phones check in, and the limits on corrections.',
       settings: [
         ['Shifts', 'Start and end times, breaks, when someone counts as late, half and full days. A branch can keep its own timings.'],
         ['Holidays', 'Days off for the whole organization or some branches.'],
+        ['Check in only at the branch', 'Phones check in and out only inside the branch’s area (set under Attendance → Check-in places). Can differ by branch.'],
+        ['Limits on corrections', 'How many corrections a person may ask for in a month and how far back; a manager’s change beyond them goes on the Exceptions list. Can differ by branch.'],
       ],
     },
     leave: {
@@ -486,6 +488,10 @@ export const ct = {
     attendance: 'Attendance days',
     attendanceCorrections: 'Attendance corrections',
     attendanceSummaries: 'Monthly attendance summaries',
+    fieldDays: 'Field days (at another branch or in the field)',
+    attendanceChanges: 'Counts of attendance changes made by hand',
+    attendanceExceptions: 'Attendance changes made beyond the limits',
+    kioskPin: 'Their kiosk PIN',
     payrollRuns: 'Draft payroll runs worked out from their attendance (they must be prepared again)',
     leaveRequests: 'Leave requests',
     leaveBalances: 'Leave balances',

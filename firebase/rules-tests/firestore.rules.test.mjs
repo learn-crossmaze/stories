@@ -132,6 +132,13 @@ beforeEach(async () => {
     await put(`orgs/${CORP}/attendanceCorrections/e-nth_2026-09-01`, { branchId: 'nth', employeeUid: 'bob', status: 'PENDING' });
     await put(`orgs/${CORP}/attendanceSummaries/e-cen_2026-09`, { branchId: 'cen', employeeUid: 'alice', month: '2026-09', payableDays: 30 });
     await put(`orgs/${CORP}/shifts/morning`, { name: 'Morning', status: 'ACTIVE' });
+    // 2026-12-19: field days, counts of hand-made changes, changes beyond the limits, kiosks and their PINs.
+    await put(`orgs/${CORP}/fieldDays/e-cen_2026-09-02`, { branchId: 'cen', employeeUid: 'alice', date: '2026-09-02', kind: 'FIELD' });
+    await put(`orgs/${CORP}/fieldDays/e-nth_2026-09-02`, { branchId: 'nth', employeeUid: 'bob', date: '2026-09-02', kind: 'BRANCH', atBranchId: 'cen' });
+    await put(`orgs/${CORP}/attendanceChanges/e-cen_2026-09`, { branchId: 'cen', employeeUid: 'alice', month: '2026-09', asked: 1, edits: 0 });
+    await put(`orgs/${CORP}/attendanceExceptions/x1`, { branchId: 'cen', employeeUid: 'alice', status: 'OPEN', month: '2026-09' });
+    await put(`orgs/${CORP}/kiosks/k1`, { branchId: 'cen', status: 'ACTIVE', token: 'v1:sealed' });
+    await put(`orgs/${CORP}/kioskPins/e-cen`, { employeeUid: 'alice', digest: 'abc' });
     await put(`orgs/${CORP}/holidays/2026-10-02`, { name: 'Gandhi Jayanti', branchIds: [] });
     await put(`orgs/${CORP}/leaveRequests/lv1`, { branchId: 'cen', employeeUid: 'alice', status: 'PENDING', year: '2026', dates: ['2026-10-05'] });
     await put(`orgs/${CORP}/leaveRequests/lv2`, { branchId: 'nth', employeeUid: 'bob', status: 'APPROVED', year: '2026', dates: ['2026-10-06'] });
@@ -624,6 +631,23 @@ describe('HRMS attendance', () => {
     await assertSucceeds(getDoc(doc(alice(), `orgs/${CORP}/attendanceSummaries/e-cen_2026-09`)));
     await assertFails(getDoc(doc(bmCen(), `orgs/${CORP}/attendanceCorrections/e-nth_2026-09-01`)));
     await assertSucceeds(getDoc(doc(hrAdmin(), `orgs/${CORP}/attendanceCorrections/e-nth_2026-09-01`)));
+  });
+
+  it('field days and counts of changes follow the attendance; the changes beyond the limits are for viewers only; kiosks and PINs for nobody', async () => {
+    await assertSucceeds(getDoc(doc(bmCen(), `orgs/${CORP}/fieldDays/e-cen_2026-09-02`)));
+    await assertFails(getDoc(doc(bmCen(), `orgs/${CORP}/fieldDays/e-nth_2026-09-02`)));
+    await assertSucceeds(getDoc(doc(alice(), `orgs/${CORP}/fieldDays/e-cen_2026-09-02`)));
+    await assertSucceeds(getDocs(query(collection(hrAdmin(), `orgs/${CORP}/fieldDays`), where('date', '>=', '2026-09-01'))));
+    await assertSucceeds(getDocs(query(collection(alice(), `orgs/${CORP}/attendanceChanges`), where('employeeUid', '==', 'alice'), where('month', '==', '2026-09'))));
+    await assertSucceeds(getDoc(doc(bmCen(), `orgs/${CORP}/attendanceExceptions/x1`)));
+    // The person whose day it was doesn't see the manager's reasons for HR.
+    await assertFails(getDoc(doc(alice(), `orgs/${CORP}/attendanceExceptions/x1`)));
+    for (const who of [hrAdmin(), bmCen(), alice()]) {
+      await assertFails(getDoc(doc(who, `orgs/${CORP}/kiosks/k1`)));
+      await assertFails(getDoc(doc(who, `orgs/${CORP}/kioskPins/e-cen`)));
+    }
+    await assertFails(setDoc(doc(bmCen(), `orgs/${CORP}/fieldDays/e-cen_2026-09-03`), { branchId: 'cen', kind: 'FIELD' }));
+    await assertFails(setDoc(doc(hrAdmin(), `orgs/${CORP}/attendanceExceptions/x1`), { status: 'REVIEWED' }));
   });
 
   it('shifts and holidays are readable in the org; nobody writes attendance from a client', async () => {

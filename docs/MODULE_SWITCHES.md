@@ -24,7 +24,7 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `email` | Email messages | Emails to members and staff (receipts, renewals, leave, payslips), once a Super Admin has set email up (docs/EMAIL.md). New (`isNew`): Off on the live project until switched on. It has no actions of its own: Master control → Email and → Notifications are core, so email can be set up and chosen before it is switched on; while it is off nothing is sent. | — |
 | `website` | Website | The console's Website and Enquiries sections (`site-*`). Head office's alone (`headOffice`): one switch, on head office's list for the whole organization (§2). | — |
 | `people` | People (employees) | Employee records, private and bank details, designations, onboarding and offboarding (`employees-*`, `designations-*`, `hr-*`). | — |
-| `attendance` | Attendance | Check-in and out, shifts and holidays, corrections, finalizing months (`attendance-*`, `shifts-*`, `holidays-*`). | — |
+| `attendance` | Attendance | Check-in and out (only inside the branch's area where that is on), field days, shifts and holidays, corrections and the limits on them, the Exceptions list, the register, finalizing months (`attendance-*`, `shifts-*`, `holidays-*`). | — |
 | `leave` | Leave | Leave types, applying and approving, balances, the monthly credit (`leave-*`, `leaveTypes-*`). | — |
 | `payroll` | Payroll | Salaries, payroll settings, runs, payslips (`payroll-*`, `payrollSettings-save`, `salary-save`, `payslips-download`). | — |
 | `hrDocuments` | HR documents and letters | Employees' documents and their checks, offer letters and their answers, letters and templates (`documents-*`, `documentTypes-*`, `offers-*`, `letters-*`, `letterTemplates-*`; the website's offer page, `/api/offer`, at the letter's branch). | — |
@@ -34,6 +34,7 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `reviews` | Weekly branch reviews *(new: Off until switched on)* | One review per branch per week: the week's figures, agenda, minutes and action points carried over until done (`reviews-*`; docs/REVIEWS.md). | — |
 | `birthdays` | Birthdays *(new: Off until switched on)* | Members' (children's too) and staff birthdays at a branch today, this week and this month, the Dashboard card, and the daily birthday wishes (`birthdayWishes`, each channel off until chosen under Notifications; docs/LIBRARY.md §Members, D45, D46). It has no actions of its own: the lists are reads. | — |
 | `missingDetails` | Records missing details *(new: Off until switched on)* | Members and employees at a branch missing a detail the organization needs, the Dashboard counts, and which member details are needed (`records-setNeeds`; docs/LIBRARY.md §Members, D45). Filling in a branch's older records (`records-index`) is core: both pages and the Dashboard ask for it; the morning job `birthdayWishes` fills in every place where this module or Birthdays is on. | — |
+| `kiosk` | Check-in kiosks *(new: Off until switched on)* | A tablet at the branch door where staff check in and out with their PIN or staff card, the Kiosks page, staff PINs and card codes (`kiosk-*`, and the kiosk's own calls, `/api/kiosk`, at the kiosk's branch; docs/HRMS.md §8, D61). A check-in there also needs Attendance On at the person's own branch. | — |
 | `training` | Training hub | Slide decks built from the Help guides, each person's progress through them, and a branch's progress for those who see its staff (`training-*`; docs/HELP.md). On from the start (D38). Help itself is core. | — |
 
 Everything else is **core** and always on: the organization and its branches, staff access and roles, Master control,
@@ -58,8 +59,8 @@ Planned next: enquiries, cash book, expenses, purchasing, assets, tasks.
    deck are hidden where the module is not On; a guide with no module may not cover its pages (a test fails).
 
 **Defaults:** with nothing stored, every module that was there when the switches came in is **On**. A module marked
-`isNew` (today `email`, `insights`, `dailySummary`, `feedback`, `reviews`, `birthdays` and `missingDetails`,
-docs/DECISIONS.md D32, D37, D39, D45) is
+`isNew` (today `email`, `insights`, `dailySummary`, `feedback`, `reviews`, `birthdays`, `missingDetails` and `kiosk`,
+docs/DECISIONS.md D32, D37, D39, D45, D61) is
 **Off on the live project** until a Super Admin switches it on, and On in the emulators so it can be tried out. A
 later module that changes nothing anyone relies on may leave `isNew` out and be On from the start (`training`, D38).
 Removing `isNew` later does not change an organization that has a state stored for it.

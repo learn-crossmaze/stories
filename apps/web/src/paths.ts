@@ -78,6 +78,9 @@ export const paths = {
   adminDocuments: '/admin/documents',
   adminOffers: '/admin/offer-letters',
   adminAttendance: '/admin/attendance',
+  // A branch's check-in kiosks (docs/HRMS.md §8), and the kiosk page itself, which has no one signed in.
+  adminKiosks: '/admin/kiosks',
+  kiosk: '/kiosk',
   adminMyAttendance: '/me/attendance',
   adminLeave: '/admin/leave',
   adminMyLeave: '/me/leave',

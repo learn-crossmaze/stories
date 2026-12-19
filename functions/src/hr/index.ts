@@ -1,16 +1,20 @@
 // Staff HRMS: employee records, lifecycle and HR settings (hr router, docs/HRMS.md).
 import { inModule } from '../core/modules.js';
 import * as attendance from './attendance.js';
+import * as attendanceLimits from './attendanceLimits.js';
+import * as attendancePlaces from './attendancePlaces.js';
 import * as del from './delete.js';
 import * as documents from './documents.js';
 import * as employeePrivate from './employeePrivate.js';
 import * as employees from './employees.js';
 import * as employeesBackfill from './employeesBackfill.js';
+import * as kiosk from './kiosk.js';
 import * as leave from './leave.js';
 import * as letterTemplates from './letterTemplates.js';
 import * as offerAnswers from './offerAnswers.js';
 import * as offers from './offers.js';
 import * as payroll from './payroll.js';
+import * as register from './register.js';
 import * as schedule from './schedule.js';
 import * as settings from './settings.js';
 
@@ -71,6 +75,23 @@ export const routes = {
     'attendance-decideCorrection': attendance.decideCorrection,
     'attendance-finalize': attendance.finalize,
     'attendance-reopen': attendance.reopen,
+    // Where staff check in, field days, the limits on hand-made changes and the register (docs/HRMS.md §8).
+    'attendance-setCheckInArea': attendancePlaces.setCheckInArea,
+    'attendance-setFieldDays': attendancePlaces.setFieldDays,
+    'attendance-removeFieldDay': attendancePlaces.removeFieldDay,
+    'attendance-setRules': attendanceLimits.setRules,
+    'attendance-reviewException': attendanceLimits.reviewException,
+    'attendance-register': register.register,
+  }),
+  // Check-in kiosks at the branch door (docs/HRMS.md §8); the kiosk's own calls are /api/kiosk (kioskPublic.ts).
+  ...inModule('kiosk', {
+    'kiosk-create': kiosk.create,
+    'kiosk-update': kiosk.update,
+    'kiosk-revoke': kiosk.revoke,
+    'kiosk-list': kiosk.list,
+    'kiosk-setPin': kiosk.setPin,
+    'kiosk-myPin': kiosk.myPin,
+    'kiosk-cardCodes': kiosk.cardCodes,
   }),
   ...inModule('leave', {
     'leaveTypes-save': leave.saveType,

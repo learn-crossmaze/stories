@@ -1,0 +1,136 @@
+// The check-in kiosk's own calls (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D61): the kiosk page
+// (app.storiesforall.in/kiosk) has no one signed in, only the kiosk's key, which it sends in the X-Kiosk-Key header.
+// GET /api/kiosk says what the page shows (the branch, the time, whether it sleeps); GET /api/kiosk?part=roster lists
+// the names it offers (first names and photos only); POST /api/kiosk checks someone in or out. They reach the `kiosk`
+// function through a Hosting rewrite (functions/src/index.ts), which is bound to the sealing key: the kiosk's key is
+// kept sealed and PINs as keyed digests (core/secrets.ts).
+//
+// Anyone can call it, so every try counts against an hourly limit per visitor before the key is looked at, and per
+// kiosk once it is; a key that is wrong in any way gets one answer (KIOSK_OFF), and the page forgets it.
+import { logger } from 'firebase-functions';
+import type { Request } from 'firebase-functions/v2/https';
+import { z } from 'zod';
+
+import { brandingOf, publicBranding } from '../core/branding.js';
+import { AppError } from '../core/errors.js';
+import { db } from '../core/firebase.js';
+import { take, visitorKey } from '../core/limits.js';
+import { cachedModules, moduleOffError, stateAt } from '../core/modules.js';
+import { remember } from '../core/readCache.js';
+import { id } from '../core/schemas.js';
+import { businessDate, type Weekday } from './attendanceRules.js';
+import { holidayApplies } from './common.js';
+import { keyMatches, kioskOff, kioskPunch, kioskRoster, kiosksCol } from './kiosk.js';
+import { cardCodeOf, parseKioskKey, PIN, sleepNow, type SleepMode, WAKE_MINUTES } from './kioskRules.js';
+
+/** Tries per clock hour: from one place (a branch's tablets share its address), and by one kiosk. Far above real use. */
+export const KIOSK_LIMITS = { perVisitor: 2000, perKiosk: 1200 } as const;
+/** The kiosk's last-seen time is written at most this often. */
+export const SEEN_EVERY_MS = 5 * 60_000;
+/** Holidays are looked up this far ahead (for when the kiosk wakes next), and remembered this long per instance. */
+const HOLIDAY_DAYS = 15;
+const HOLIDAYS_MS = 10 * 60_000;
+
+type Res = { status: (n: number) => Res; set: (k: string, v: string) => Res; json: (b: unknown) => void; send: (b?: unknown) => void };
+
+const STATUS: Partial<Record<string, number>> = { KIOSK_OFF: 401, RATE_LIMITED: 429, NOT_FOUND: 404, INVALID_INPUT: 400 };
+const refuse = (res: Res, e: AppError) => res.status(STATUS[e.reason] ?? 409).json({ ok: false, reason: e.reason, error: e.message });
+
+const punchBody = z.union([z.strictObject({ employeeId: id, pin: z.string().regex(PIN) }), z.strictObject({ card: z.string().max(100) })]);
+
+const parseBody = (req: Request): unknown => {
+  const b = req.body as unknown;
+  if (typeof b === 'string') return JSON.parse(b) as unknown;
+  if (Buffer.isBuffer(b)) return JSON.parse(b.toString('utf8')) as unknown;
+  return b;
+};
+
+/** The kiosk the request's key opens (counted against the limits), or a refusal. */
+async function kioskOf(req: Request) {
+  const visitor = await take([{ key: `kiosk:visitor:${visitorKey(req, 'kiosk')}`, max: KIOSK_LIMITS.perVisitor }]);
+  if (visitor) throw new AppError('RATE_LIMITED');
+  const header = req.headers['x-kiosk-key'];
+  const key = parseKioskKey(Array.isArray(header) ? header[0] : header);
+  if (!key) throw kioskOff();
+  const [org, kiosk] = await db.getAll(db.doc(`orgs/${key.orgId}`), kiosksCol(key.orgId).doc(key.kioskId));
+  if (!org.exists || org.get('status') !== 'ACTIVE' || !keyMatches(kiosk, key.secret)) throw kioskOff();
+  if (await take([{ key: `kiosk:${key.kioskId}`, max: KIOSK_LIMITS.perKiosk }])) throw new AppError('RATE_LIMITED');
+  const branchId = kiosk.get('branchId') as string;
+  const state = stateAt(await cachedModules(key.orgId), 'kiosk', branchId);
+  if (state !== 'ON') throw moduleOffError('kiosk', state, true);
+  return { orgId: key.orgId, org, kiosk, branchId };
+}
+
+/** The branch's holidays from today for two weeks, remembered a while per instance (every kiosk asks every few minutes). */
+function holidaysAhead(orgId: string, branchId: string, today: string): Promise<Set<string>> {
+  const last = new Date(Date.parse(`${today}T12:00:00Z`) + HOLIDAY_DAYS * 86_400_000).toISOString().slice(0, 10);
+  return remember(
+    `kiosk-holidays:${orgId}:${today}`,
+    async () => {
+      const snap = await db.collection(`orgs/${orgId}/holidays`).where('date', '>=', today).where('date', '<=', last).get();
+      return snap.docs.map((h) => ({ date: h.id, branchIds: (h.get('branchIds') as string[] | undefined) ?? [] }));
+    },
+    HOLIDAYS_MS,
+  ).then((list) => new Set(list.filter((h) => holidayApplies(h.branchIds, branchId)).map((h) => h.date)));
+}
+
+/** GET: what the page shows, or (part=roster) the names it offers. */
+async function show(req: Request, res: Res) {
+  const { orgId, org, kiosk, branchId } = await kioskOf(req);
+  const now = Date.now();
+  const today = businessDate(now);
+  if (req.query.part === 'roster') return res.status(200).json({ ok: true, people: await kioskRoster(orgId, branchId, today) });
+  const [branch, holidays] = await Promise.all([db.doc(`orgs/${orgId}/branches/${branchId}`).get(), holidaysAhead(orgId, branchId, today)]);
+  const mode = (kiosk.get('sleep') as SleepMode | undefined) ?? 'HOURS';
+  const hours = {
+    operatingHours: (branch.get('operatingHours') as { day: Weekday; open: string; close: string }[] | undefined) ?? [],
+    weeklyOffs: (branch.get('weeklyOffs') as Weekday[] | undefined) ?? [],
+  };
+  const sleep = sleepNow(mode, hours, now, (d) => holidays.has(d));
+  const seen = kiosk.get('lastSeenAt') as FirebaseFirestore.Timestamp | null | undefined;
+  if (!seen || now - seen.toMillis() > SEEN_EVERY_MS) {
+    await kiosk.ref.update({ lastSeenAt: new Date(now) }).catch((e: unknown) => logger.warn('kiosk: could not note it was seen', { kioskId: kiosk.id, error: e instanceof Error ? e.message : String(e) }));
+  }
+  return res.status(200).json({
+    ok: true,
+    kiosk: { name: kiosk.get('name') as string, branchName: (branch.get('name') as string | undefined) ?? '' },
+    org: { name: String(org.get('name') ?? ''), ...publicBranding(brandingOf(org)) },
+    now,
+    sleep: { mode, asleep: sleep.asleep, until: sleep.until, wakeMinutes: WAKE_MINUTES },
+  });
+}
+
+/** POST: someone checks in or out, by name and PIN or by their staff card. */
+async function punch(req: Request, res: Res) {
+  let body: z.infer<typeof punchBody>;
+  try {
+    const parsed = punchBody.safeParse(parseBody(req));
+    if (!parsed.success) return refuse(res, new AppError('INVALID_INPUT', 'Choose your name and enter your PIN, or scan your staff card.'));
+    body = parsed.data;
+  } catch {
+    return refuse(res, new AppError('INVALID_INPUT', 'Choose your name and enter your PIN, or scan your staff card.'));
+  }
+  const { orgId, kiosk } = await kioskOf(req);
+  let proof: Parameters<typeof kioskPunch>[2];
+  if ('card' in body) {
+    const card = cardCodeOf(body.card);
+    if (!card) throw new AppError('CARD_UNKNOWN');
+    proof = { card };
+  } else proof = body;
+  const done = await kioskPunch(orgId, kiosk.id, proof);
+  return res.status(200).json({ ok: true, name: done.name, photoUrl: done.photoUrl, punch: done.punch, at: done.punch === 'IN' ? done.checkIn : done.checkOut, late: done.late, lateMinutes: done.lateMinutes, date: done.date });
+}
+
+/** GET and POST /api/kiosk. */
+export async function handleKioskPublic(req: Request, res: Res) {
+  res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer');
+  try {
+    if (req.method === 'POST') return await punch(req, res);
+    if (req.method === 'GET') return await show(req, res);
+    return res.status(405).set('Allow', 'GET, POST').send('method not allowed');
+  } catch (e) {
+    if (e instanceof AppError) return refuse(res, e);
+    logger.error('kiosk: call failed', { error: e instanceof Error ? (e.stack ?? e.message) : String(e) });
+    return res.status(503).json({ ok: false, reason: 'INTERNAL', error: 'Something went wrong. Please try again in a moment.' });
+  }
+}

@@ -27,10 +27,11 @@ export const AREAS = {
   billing: ['payment', 'plans', 'sellPlan', 'deposit', 'collectOnline', 'phase1'],
   circulation: ['desk', 'reserv', 'transfer', 'phase1'],
   delivery: ['deliver'],
-  // 2026-12-18: offer (offer letters answered online, offerAnswers).
+  // 2026-12-18: offer (offer letters answered online, offerAnswers). 2026-12-19: kiosk and register (check-in kiosks, the
+  // attendance register, docs/HRMS.md §8).
   hr: [
     'hr', 'attendance', 'leave', 'payroll', 'employee', 'people', 'document', 'letter', 'onboarding', 'aadhaar', 'ifsc', 'myEmployee', 'myProfile', 'checklist',
-    'accessPanel', 'recordDelete', 'deleteRecord', 'offer',
+    'accessPanel', 'recordDelete', 'deleteRecord', 'offer', 'kiosk', 'register',
   ],
   messaging: ['whatsapp', 'email', 'notification'],
   // 2026-12-18: birthdays, records missing details, page action menus, ID cards and payslips in bulk (docs/DECISIONS.md D45-D49).

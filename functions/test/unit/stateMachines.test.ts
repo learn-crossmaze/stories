@@ -13,12 +13,14 @@ import { renderMachines } from '../../src/machines/docs.js';
 import { courierMachine, courierReportMoves, deliveryMachine } from '../../src/machines/delivery.js';
 import { feedbackFormMachine } from '../../src/machines/feedback.js';
 import {
+  attendanceExceptionMachine,
   attendanceMonthMachine,
   correctionMachine,
   EMPLOYEE_MOVES,
   type EmployeeMove,
   employeeMachine,
   hrDocumentMachine,
+  kioskMachine,
   leaveRequestMachine,
   letterMachine,
   moveAction,
@@ -162,6 +164,9 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     initial: ['FINALIZING'],
     moves: ['FINALIZING>FINALIZED', 'FINALIZING>FINALIZING', 'FINALIZING>REOPENED', 'FINALIZED>REOPENED', 'REOPENED>FINALIZING'],
   },
+  // 2026-12-19: a change beyond the limits, looked at by HR; a check-in kiosk, switched off for good (docs/DECISIONS.md D61, D62).
+  { machine: attendanceExceptionMachine, initial: ['OPEN'], moves: ['OPEN>REVIEWED'] },
+  { machine: kioskMachine, initial: ['ACTIVE'], moves: ['ACTIVE>REVOKED'] },
   {
     machine: payrollRunMachine,
     initial: ['PREPARING'],

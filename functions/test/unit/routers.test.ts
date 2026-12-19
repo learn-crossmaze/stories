@@ -115,9 +115,11 @@ describe('routers', () => {
       'signin-sendCode': { perUser: 10 },
       'signin-verifyCode': { perUser: 20 },
       'signin-skip': { perUser: 20 },
+      // 2026-12-19: a staff member setting their own kiosk PIN (hr/kiosk.ts); the kiosk's own calls have limits of their own (hr/kioskPublic.ts).
+      'kiosk-setPin': { perUser: 10 },
     });
     const selfService = Object.keys(API_ROUTES).filter((action) => action.startsWith('me-'));
-    expect(Object.keys(limits).sort()).toEqual([...selfService, 'signin-sendCode', 'signin-skip', 'signin-verifyCode'].sort());
+    expect(Object.keys(limits).sort()).toEqual([...selfService, 'kiosk-setPin', 'signin-sendCode', 'signin-skip', 'signin-verifyCode'].sort());
   });
 
   it('`ping` is the router\'s own and no action of that name exists', () => {

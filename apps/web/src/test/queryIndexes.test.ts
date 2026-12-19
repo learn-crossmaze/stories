@@ -97,6 +97,9 @@ async function everyRead() {
     await attendance.employeeMonth(O, 'e1', MONTH, staff);
     await attendance.pendingCorrections(O, staff.scope);
     await attendance.monthSummaries(O, MONTH, staff.scope);
+    // 2026-12-19: field days from today on and the changes beyond the limits (docs/HRMS.md §8).
+    await attendance.listFieldDays(O, '2026-12-18', staff.scope);
+    await attendance.openExceptions(O, staff.scope);
     await leave.balancesFor(O, YEAR, staff.scope);
     await leave.employeeRequests(O, 'e1', YEAR, staff);
     await leave.pendingLeave(O, staff.scope);
@@ -130,6 +133,7 @@ async function everyRead() {
   await attendance.employeeMonth(O, '', MONTH, own);
   await attendance.myDay(O, 'u1', '2026-12-18');
   await attendance.myCorrections(O, 'u1');
+  await attendance.myCorrectionCount(O, 'u1', MONTH);
   await leave.myRequests(O, 'u1', YEAR);
   await leave.myLedger(O, 'u1', YEAR);
   await payroll.salaryHistory(O, '', own);

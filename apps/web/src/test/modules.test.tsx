@@ -96,7 +96,8 @@ describe('the menu follows the switches where the person works', () => {
       'Dashboard',
       // Birthdays and Missing details cover staff too (2026-12-18).
       'Members: Birthdays, Missing details',
-      'Staff: Overview, Employees, Attendance, Leave, Payroll (soon)',
+      // Kiosks came on 2026-12-19 (module `kiosk`, docs/HRMS.md §8), for those who manage a branch's kiosks.
+      'Staff: Overview, Employees, Attendance, Kiosks, Leave, Payroll (soon)',
       'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Payroll settings (soon)',
       'My employment: My profile, My attendance, My leave, My payslips (soon), Complete my profile',

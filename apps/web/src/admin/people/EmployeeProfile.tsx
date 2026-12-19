@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { getEmployee, getPrivateProfile, listHistory, NEXT_STEPS, type PrivateProfile, type Transition } from '../../data/hr';
+import { staffCardQr } from '../../data/kiosk';
 import { PhoneLink } from '../../shared/PhoneLink';
 import { useAsync } from '../../shared/useAsync';
 import { day, when } from '../../shared/format';
@@ -345,6 +346,7 @@ export function EmployeeProfilePage() {
                 branchPhone: branches.find((x) => x.id === e.branchId)?.contact.phone ?? null,
                 fullName: e.fullName,
                 code: e.code,
+                qr: staffCardQr(e),
                 role: e.designationName,
                 brand: brandingOf(org),
               }}

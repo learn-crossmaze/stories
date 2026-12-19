@@ -61,7 +61,10 @@ export const MODULES = {
   },
   website: { label: 'Website', about: "The console's Website and Enquiries sections: pages, posts, offers, enquiries and calls.", headOffice: true },
   people: { label: 'People (employees)', about: 'Employee records, their private and bank details, designations, and onboarding and offboarding checklists.' },
-  attendance: { label: 'Attendance', about: 'Checking in and out, shifts and holidays, corrections, and finalizing months.' },
+  attendance: {
+    label: 'Attendance',
+    about: "Checking in and out (only at the branch where it has a location), field days, shifts and holidays, corrections and the limits on them, the month's register, and finalizing months.",
+  },
   leave: { label: 'Leave', about: 'Leave types, applying for leave and approving it, balances and the monthly credit.' },
   payroll: { label: 'Payroll', about: 'Salaries, payroll settings, preparing and approving payroll, and payslips.' },
   hrDocuments: { label: 'HR documents and letters', about: "Employees' documents and their checks, offer letters, other letters and their templates." },
@@ -95,6 +98,12 @@ export const MODULES = {
   missingDetails: {
     label: 'Records missing details',
     about: 'Lists of members and employees at each branch missing details the organization needs (phone, email, date of birth, address, guardian, photo, Aadhaar, bank account), with counts on the dashboard.',
+    isNew: true,
+  },
+  kiosk: {
+    label: 'Check-in kiosks',
+    about:
+      "A tablet at the branch door where staff check in and out with their name and PIN or their staff ID card, the branch's Kiosks page, staff kiosk PINs and staff card codes.",
     isNew: true,
   },
   // Came after the switches but On from the start (docs/DECISIONS.md D38): it shows each person only the slide decks
@@ -280,6 +289,8 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['paymentRequestId', 'paymentRequests', ['branchId']],
   ['leaveId', 'leaveRequests', ['branchId']],
   ['correctionId', 'attendanceCorrections', ['branchId']],
+  ['exceptionId', 'attendanceExceptions', ['branchId']],
+  ['kioskId', 'kiosks', ['branchId']],
   ['offerId', 'offerLetters', ['branchId']],
   ['templateId', 'letterTemplates', ['branchId']],
   ['actionId', 'reviewActions', ['branchId']],

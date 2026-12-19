@@ -381,6 +381,21 @@ service cloud.firestore {
         allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid);
         allow write: if false;
       }
+      // Field days (at another branch, in the field), each person's count of hand-made changes in a month, and the
+      // changes made beyond the limits (the Exceptions list): as the attendance, by the employee's home branch.
+      // Kiosks (their sealed keys) and kiosk PINs (keyed digests) have no rule: functions only.
+      match /fieldDays/{f} {
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid);
+        allow write: if false;
+      }
+      match /attendanceChanges/{c} {
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid);
+        allow write: if false;
+      }
+      match /attendanceExceptions/{x} {
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view');
+        allow write: if false;
+      }
       // Leave (docs/HRMS.md §9): requests, balances and the ledger follow the
       // attendance rule; leave types are org settings.
       match /leaveRequests/{r} {

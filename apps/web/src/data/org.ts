@@ -85,6 +85,8 @@ export interface Branch {
   whatsapp?: WhatsAppSettings;
   /** Home delivery, once saved under Settings → Delivery (courier API keys are never stored here). */
   delivery?: DeliverySettings;
+  /** Where its staff check in on their phones (Attendance → Check-in places; docs/HRMS.md §8). */
+  checkInArea?: { lat: number; lng: number; radiusM: number } | null;
 }
 
 export interface Department {

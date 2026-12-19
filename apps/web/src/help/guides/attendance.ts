@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'attendance',
   title: 'Attendance',
   summary:
-    'Who is in today, each person\'s month, and corrections waiting for a decision. At the end of the month the attendance is finalized, and payroll is worked out from it.',
+    'Who is in today, each person\'s month, the register, where staff check in, changes made beyond the limits, and corrections waiting for a decision. At the end of the month the attendance is finalized, and payroll is worked out from it.',
   where: 'Staff → Attendance; Master control → Shifts & holidays',
   roles: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
   routes: [paths.adminAttendance, paths.adminSettingsSchedule],
@@ -18,6 +18,32 @@ export const guide: Guide = {
         'Someone without a phone? Press "Check in" or "Check out" on their row to record it for them.',
         'To fix a day, press "Adjust", set the times and give a reason. "Clear times" marks the day as not worked.',
         'For several people at once, tick them and press "Adjust selected (N)"; "Use each person\'s own shift times" fills in their hours.',
+      ],
+    },
+    {
+      title: 'Read the register',
+      steps: [
+        'Open Attendance, tab Register, and choose the month and the branch (or head office).',
+        'Each row is a person, each column a day: P present, H half day, A absent, L on leave, WO weekly off, HO holiday. A dot means late, ! no check-out, F in the field, B at another branch, * changed by hand.',
+        'Totals follow each row. "Absences worth a look" lists people with two or more absences on Mondays or Fridays, or next to a holiday or leave.',
+        'Press "Print" for a landscape copy with your organisation\'s logo, or "Export" for Excel or CSV.',
+      ],
+    },
+    {
+      title: 'Set where staff check in',
+      steps: [
+        'Open Attendance, tab Check-in places. Stand at the branch and press "Set area", then "Use my location"; or type the latitude and longitude.',
+        'Choose a radius: 100 to 200 metres suits most branches (phones indoors are often 20 to 50 metres off).',
+        'Switch on "Check in only at the branch" under Master control → Shifts & holidays (for the organisation, or for one branch). From then on phones check in and out only inside the area.',
+        'Someone working at another branch or out in the field? Press "Add field days", choose the person, where and the days. They check in at that branch\'s area, or from anywhere in the field.',
+      ],
+    },
+    {
+      title: 'Look at changes beyond the limits',
+      steps: [
+        'Master control → Shifts & holidays can limit how many corrections a person asks for in a month and how far back.',
+        'A manager\'s own change beyond those limits asks why; it is saved, and goes on the Exceptions tab.',
+        'HR opens Exceptions, reads why, and presses "Mark looked at" (with a note if needed). Nobody marks their own change.',
       ],
     },
     {
@@ -44,6 +70,7 @@ export const guide: Guide = {
         'Make a shift with its start, end, break, grace minutes and the minutes that count as a half and a full day.',
         'A branch with different hours keeps its own timings under "At branches".',
         'Add the year\'s holidays, for every branch or for some.',
+        'Under "Checking in and the limits on changes", choose whether phones check in only at the branch, and the limits on corrections; a branch can keep its own.',
       ],
     },
   ],
@@ -66,5 +93,7 @@ export const guide: Guide = {
     'Payable days are present days, half days counted as half, weekly offs, holidays and paid leave.',
     'Nobody can adjust their own attendance.',
     'Export the Month tab to Excel or CSV for the month and place you chose.',
+    'A phone that is unsure of where it is gets at most the branch\'s radius again as slack: it can never check in from far away.',
+    'A check-in at the desk or at a kiosk is not checked against the area.',
   ],
 };

@@ -106,6 +106,7 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   attendance: ['hr'],
   shifts: ['hr'],
   holidays: ['hr'],
+  kiosk: ['hr'],
   leave: ['hr'],
   leaveTypes: ['hr'],
   letterTemplates: ['hr'],

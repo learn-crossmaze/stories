@@ -15,7 +15,16 @@ export const guide: Guide = {
       steps: [
         'On the Dashboard\'s Today card, or in My attendance, press "Check in" when you start. Stories records the time itself.',
         'Press "Check out" when you leave. A shift that goes past midnight closes the next morning.',
-        'Forgot one? In My attendance, press "Request a correction", give the date, the times and the reason. Your manager decides.',
+        'Forgot one? In My attendance, press "Request a correction", give the date, the times and the reason. Your manager decides. Your organisation may limit how many you ask for in a month and how far back: My attendance says how many you have used.',
+        'Where your branch checks in only at the branch, your phone asks to share its location the first time: allow it, and check in at the branch. Working elsewhere on a day? Your manager sets a field day.',
+      ],
+    },
+    {
+      title: 'Check in at the kiosk',
+      steps: [
+        'Where your branch has a kiosk at the door, open My attendance and press "Set PIN": choose 4 to 6 digits you can remember (not 1234 or 1111).',
+        'At the kiosk, tap your name and enter your PIN, or hold your staff card\'s QR code to its camera. The kiosk says whether you checked in or out.',
+        'Five wrong PINs stop it for 15 minutes: check in on your phone meanwhile, or ask your manager.',
       ],
     },
     {

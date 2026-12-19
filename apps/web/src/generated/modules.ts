@@ -24,7 +24,7 @@ export const MODULES = {
   email: { label: "Email messages", about: "Emails to members and staff (receipts, renewals, leave, payslips), once a Super Admin has set email up. While it is off, nothing is sent; the notification settings stay.", isNew: true },
   website: { label: "Website", about: "The console's Website and Enquiries sections: pages, posts, offers, enquiries and calls.", headOffice: true },
   people: { label: "People (employees)", about: "Employee records, their private and bank details, designations, and onboarding and offboarding checklists." },
-  attendance: { label: "Attendance", about: "Checking in and out, shifts and holidays, corrections, and finalizing months." },
+  attendance: { label: "Attendance", about: "Checking in and out (only at the branch where it has a location), field days, shifts and holidays, corrections and the limits on them, the month's register, and finalizing months." },
   leave: { label: "Leave", about: "Leave types, applying for leave and approving it, balances and the monthly credit." },
   payroll: { label: "Payroll", about: "Salaries, payroll settings, preparing and approving payroll, and payslips." },
   hrDocuments: { label: "HR documents and letters", about: "Employees' documents and their checks, offer letters, other letters and their templates." },
@@ -34,6 +34,7 @@ export const MODULES = {
   reviews: { label: "Weekly branch reviews", about: "One review per branch per week: an agenda filled from the week's figures, the minutes, and action points carried over until they are done.", isNew: true },
   birthdays: { label: "Birthdays", about: "Members' (children's too) and staff birthdays today, this week and this month at each branch, the dashboard card, and the birthday wishes (each off until chosen under Notifications).", isNew: true },
   missingDetails: { label: "Records missing details", about: "Lists of members and employees at each branch missing details the organization needs (phone, email, date of birth, address, guardian, photo, Aadhaar, bank account), with counts on the dashboard.", isNew: true },
+  kiosk: { label: "Check-in kiosks", about: "A tablet at the branch door where staff check in and out with their name and PIN or their staff ID card, the branch's Kiosks page, staff kiosk PINs and staff card codes.", isNew: true },
   training: { label: "Training hub", about: "Slide decks built from the Help guides, each person's progress through them, and their branch's progress for managers." },
 } as const satisfies Record<string, ModuleDef>;
 

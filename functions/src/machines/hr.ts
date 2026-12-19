@@ -61,6 +61,47 @@ export const correctionMachine = new StateMachine<CorrectionStatus>({
   ],
 });
 
+export const ATTENDANCE_EXCEPTION_STATUSES = ['OPEN', 'REVIEWED'] as const;
+export type AttendanceExceptionStatus = (typeof ATTENDANCE_EXCEPTION_STATUSES)[number];
+
+/** A manager's change to someone's attendance made beyond the limits on hand-made changes (hr/attendanceLimits.ts). */
+export const attendanceExceptionMachine = new StateMachine<AttendanceExceptionStatus>({
+  name: 'attendanceException',
+  title: 'attendance exception',
+  collection: 'orgs/{orgId}/attendanceExceptions',
+  summary:
+    "A manager changed a day of someone's attendance by hand beyond the limits the organization or branch set (more changes in a month " +
+    'than allowed, or a day further back than allowed), saying why. The change itself is made at once; the exception waits on the ' +
+    'Exceptions list until HR has looked at it.',
+  states: { OPEN: 'waiting for HR to look at it', REVIEWED: 'looked at by HR' },
+  initial: ['OPEN'],
+  transitions: [
+    {
+      from: 'OPEN',
+      to: 'REVIEWED',
+      note: 'HR (those who finalize months) marks it looked at, with a note if they want; never one they made themselves.',
+      permission: 'attendance.finalize',
+      action: 'attendance.exceptionReviewed',
+    },
+  ],
+});
+
+export const KIOSK_STATUSES = ['ACTIVE', 'REVOKED'] as const;
+export type KioskStatus = (typeof KIOSK_STATUSES)[number];
+
+/** A tablet at a branch's door where staff check in and out (hr/kiosk.ts; docs/HRMS.md §8). */
+export const kioskMachine = new StateMachine<KioskStatus>({
+  name: 'kiosk',
+  title: 'check-in kiosk',
+  collection: 'orgs/{orgId}/kiosks',
+  summary:
+    'A device a branch manager turned into a check-in kiosk for the branch. Its key works while it is active; switching it off stops the key ' +
+    'at once, for good: a device set up again gets a new kiosk and a new key.',
+  states: { ACTIVE: 'in use', REVOKED: 'switched off' },
+  initial: ['ACTIVE'],
+  transitions: [{ from: 'ACTIVE', to: 'REVOKED', note: 'Switched off, with the reason (lost, broken, replaced): its key stops working at once.', permission: 'kiosks.manage', action: 'kiosk.revoke' }],
+});
+
 export const PAYROLL_RUN_STATUSES = ['PREPARING', 'DRAFT', 'SUBMITTED', 'APPROVED'] as const;
 export type PayrollRunStatus = (typeof PAYROLL_RUN_STATUSES)[number];
 

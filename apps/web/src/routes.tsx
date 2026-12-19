@@ -74,7 +74,19 @@ function Home() {
   return <ToMemberArea />;
 }
 
+// The check-in kiosk: no one is signed in on it (it has the kiosk's own key), so it stays outside the sign-in gate.
+const KioskPage = lazy(async () => ({ default: (await import('./kiosk/KioskPage')).KioskPage }));
+
 export const routes = [
+  {
+    path: paths.kiosk,
+    errorElement: <RouteError />,
+    element: (
+      <Suspense fallback={<p className="loading">{t.loading}</p>}>
+        <KioskPage />
+      </Suspense>
+    ),
+  },
   {
     element: <AuthGate />,
     // A page that fails to render or load (e.g. a chunk from before a deploy) shows this, not a blank screen.
