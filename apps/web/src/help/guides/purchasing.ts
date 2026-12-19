@@ -18,6 +18,7 @@ export const guide: Guide = {
         'Enter the name, the phone with its area code, the email orders go to, the GSTIN if it has one, and the payment terms (days from the bill to pay it). Add the address and bank details if you have them.',
         'Press "Save vendor". Two vendors can’t share a GSTIN or a phone number: you are told which vendor already has it.',
         'The bank account is kept sealed: every screen shows only its last 4 digits. To change other details, leave the account number empty and it stays.',
+        'Vendors belong to every branch, so their contact, GSTIN and bank details show to those who see purchasing for all branches. Others see the names and payment terms to pick from; each order shows its own vendor’s contact.',
       ],
     },
     {
@@ -25,7 +26,7 @@ export const guide: Guide = {
       steps: [
         'Open Purchasing → Purchase orders and press "New purchase order".',
         'Choose the vendor, the order date and, if you like, the date you want it by.',
-        'Add books: find a title in the catalogue, or press "Add a book", scan or type its ISBN and press "Look up". A title not in the catalogue yet is added when it comes. Add other items (covers, stationery) with "Add another item".',
+        'Add books: find a title in the catalogue, or press "Add a book", scan or type its ISBN and press "Look up". A title not in the catalogue yet is added when it comes. A catalogue title without an ISBN can’t be ordered (its copies could not be counted when they come): add its ISBN to the title first. Add other items (covers, stationery) with "Add another item".',
         'For each line give the quantity, the price each, any discount and the GST. The totals and who will approve it show at the foot.',
         'Press "Send for approval", or "Keep as a draft" to finish it later.',
       ],
@@ -42,7 +43,7 @@ export const guide: Guide = {
       title: 'Send it to the vendor',
       steps: [
         'Open the approved order and press "Send to the vendor".',
-        'Where email is on for the branch, choose "Email it with the PDF": the order goes to the vendor’s email (or one you type) with the order attached, on your organisation’s letterhead.',
+        'Where email is on for the branch, choose "Email it with the PDF": the order goes to the vendor’s email as it is under Vendors now (or one you type) with the order attached, on your organisation’s letterhead.',
         'Otherwise press "Download the PDF", send it on WhatsApp or by hand, and choose "I sent it myself" to mark it as sent.',
       ],
     },
@@ -59,7 +60,7 @@ export const guide: Guide = {
       title: 'Record and pay a vendor’s bill',
       steps: [
         'Open the order and press "Record a bill". Enter the bill’s number and date, how many of each line it bills (what came and isn’t billed yet is filled in), and its amount with GST.',
-        'The page says what that comes to at the order’s prices. A bill for more than came, or for a different amount, is flagged and needs a reason.',
+        'The page says what that comes to at the order’s prices. A bill for more than came, or for a different amount, is flagged and needs a reason. So is a bill number the vendor already used on another of its orders (one bill for both, or the same bill entered twice); the same number twice on one order is refused.',
         'It is due by the vendor’s payment terms unless you give a date. Pay it from Purchasing → Vendor bills: "Mark as paid" with the day and the bank reference. A bill recorded by mistake is cancelled with a reason.',
       ],
     },
@@ -67,7 +68,8 @@ export const guide: Guide = {
       title: 'Close an order, or cancel one',
       steps: [
         'When nothing more will come, press "Close the order" (with why, if some is still to come). What was short and what came beyond the order stay listed on it.',
-        'Before anything came or was billed, "Cancel the order" with a reason instead.',
+        'An order paid for in advance whose books never come is closed the same way, with why: once billed it can’t be cancelled.',
+        'Before anything came or was billed, "Cancel the order" with a reason instead. The order’s page offers whichever of the two applies.',
       ],
     },
     {

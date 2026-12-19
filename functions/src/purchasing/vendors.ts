@@ -1,5 +1,6 @@
 // Vendors (docs/PURCHASING.md §2): the organization's list of who it buys from, for every branch. Those who manage
-// purchasing for all branches add and change them; everyone who sees purchasing picks from them. No two vendors share a
+// purchasing for all branches add and change them; everyone who sees purchasing picks from them (by name and terms;
+// the contact and bank details are for those who see purchasing for all branches). No two vendors share a
 // GSTIN or a phone number (index documents made in the same transaction, `vendorKeys`). The bank account is sealed
 // (core/secrets.ts, D23): screens and the audit log see only its last 4 digits.
 import { FieldValue } from 'firebase-admin/firestore';
@@ -12,7 +13,7 @@ import { type Actor, ALL_BRANCHES } from '../core/rbac.js';
 import { address, id } from '../core/schemas.js';
 import { sealSecret } from '../core/secrets.js';
 import { VENDOR_STATUSES, vendorMachine, type VendorStatus } from '../machines/purchasing.js';
-import { gstinValid, PAYMENT_TERMS_MAX, personOf, phoneKey, type Vendor, type VendorBank, vendorKeyRef, vendorsCol, vendorView } from './model.js';
+import { gstinValid, PAYMENT_TERMS_MAX, personOf, phoneKey, type Vendor, type VendorBank, vendorKeyRef, vendorsCol, vendorSummary, vendorView } from './model.js';
 
 const emailOrNone = z
   .string()
@@ -160,25 +161,33 @@ export const setStatus = command(
   },
 );
 
-/** Who may see the vendors: anyone who sees purchasing at some branch (they pick from them). */
-async function requireViewer(actor: Actor, orgId: string) {
+/**
+ * Who may see the vendors, and how much: anyone who sees purchasing at some branch picks from them (their name, status
+ * and payment terms); a vendor belongs to no branch, so its contact, address, GSTIN and bank details are for those who
+ * see purchasing for all branches, or keep the list (D52).
+ */
+async function viewerOf(actor: Actor, orgId: string) {
   const { perms } = await actor.permissions(orgId);
   if (!perms.has('purchasing.view')) throw errors.forbidden();
-  return perms;
+  const [canManage, allBranches] = await Promise.all([
+    perms.has('purchasing.manage') ? actor.can('purchasing.manage', orgId, ALL_BRANCHES) : Promise.resolve(false),
+    actor.can('purchasing.view', orgId, ALL_BRANCHES),
+  ]);
+  return { canManage, details: canManage || allBranches };
 }
 
 /** The organization's vendors by name: those in use, or all. */
 export const list = query('vendors-list', z.strictObject({ orgId: id, all: z.boolean().default(false) }), async ({ actor, input }) => {
-  const perms = await requireViewer(actor, input.orgId);
+  const { canManage, details } = await viewerOf(actor, input.orgId);
   const q = input.all ? vendorsCol(input.orgId) : vendorsCol(input.orgId).where('status', '==', 'ACTIVE');
   const snap = await q.orderBy('nameLower').limit(500).get();
-  return { vendors: snap.docs.map(vendorView), canManage: perms.has('purchasing.manage') && (await actor.can('purchasing.manage', input.orgId, ALL_BRANCHES)) };
+  return { vendors: snap.docs.map(details ? vendorView : vendorSummary), details, canManage };
 });
 
 /** One vendor. */
 export const get = query('vendors-get', z.strictObject({ orgId: id, vendorId: id }), async ({ actor, input }) => {
-  await requireViewer(actor, input.orgId);
+  const { canManage, details } = await viewerOf(actor, input.orgId);
   const snap = await vendorsCol(input.orgId).doc(input.vendorId).get();
   if (!snap.exists) throw errors.notFound('Vendor');
-  return { vendor: vendorView(snap), canManage: await actor.can('purchasing.manage', input.orgId, ALL_BRANCHES) };
+  return { vendor: details ? vendorView(snap) : vendorSummary(snap), details, canManage };
 });

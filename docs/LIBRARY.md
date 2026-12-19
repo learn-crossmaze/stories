@@ -166,8 +166,8 @@ the catalogue) takes a delivery in one pass, for staff who look after copies at 
 - **Against a purchase order** (where the Purchasing module is On at the branch, for those who see its purchasing;
   docs/PURCHASING.md §5): under the delivery, pick one of the branch's orders still open for deliveries (an order's
   page links here with it picked). *Fill in what is still to come* fills the rows with the order's books, the
-  quantity still to come and the price after its discount. Each row whose ISBN is on a line of the order is received
-  against that line, in the same transaction as its copies: it must be the book on the line, and more than is still to
+  quantity still to come and the price after its discount. Each row whose title (or, for a title new to the
+  catalogue, its ISBN) is on a line of the order is received against that line, in the same transaction as its copies: it must be the book on the line, and more than is still to
   come needs a reason (refused whole otherwise, with how many are still to come). The order becomes partly or fully
   received, and the copies remember it (`purchaseOrder`); such a copy can't be deleted as a mistake, only retired.
 - `copies-receive` shares its code with `books-bulkCreate` (planning new titles) and `copies-acquire` (planning

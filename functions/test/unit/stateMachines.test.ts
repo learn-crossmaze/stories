@@ -225,6 +225,8 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
       'DRAFT>PENDING', 'DRAFT>APPROVED', 'PENDING>APPROVED', 'PENDING>DRAFT', 'APPROVED>SENT',
       'APPROVED>PARTLY_RECEIVED', 'APPROVED>RECEIVED', 'SENT>PARTLY_RECEIVED', 'SENT>RECEIVED', 'PARTLY_RECEIVED>RECEIVED',
       'PARTLY_RECEIVED>CLOSED', 'RECEIVED>CLOSED',
+      // 2026-12-19: an order billed in advance whose vendor never delivers is closed (it can't be cancelled once billed).
+      'APPROVED>CLOSED', 'SENT>CLOSED',
       'DRAFT>CANCELLED', 'PENDING>CANCELLED', 'APPROVED>CANCELLED', 'SENT>CANCELLED',
     ],
   },

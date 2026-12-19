@@ -17,6 +17,18 @@ export const vendorKeyRef = (orgId: string, key: string) => db.doc(`orgs/${orgId
 export const ordersCol = (orgId: string) => db.collection(`orgs/${orgId}/purchaseOrders`);
 export const receiptsCol = (orgId: string, orderId: string) => ordersCol(orgId).doc(orderId).collection('receipts');
 export const billsCol = (orgId: string) => db.collection(`orgs/${orgId}/vendorBills`);
+/**
+ * A vendor's bill number as it is compared (capitals, no spaces: "inv 101" and "INV101" are one bill), and the index
+ * document per vendor and number that lists the bills recorded with it (made in the same transaction as each bill).
+ */
+export const billNumberKey = (billNumber: string) => billNumber.toUpperCase().replace(/\s/g, '');
+export const billKeyRef = (orgId: string, vendorId: string, billNumber: string) => db.doc(`orgs/${orgId}/vendorBillKeys/${vendorId}_${encodeURIComponent(billNumberKey(billNumber))}`);
+/** What a bill number's index document holds: the bills with that number from the vendor, not cancelled. */
+export interface BillKey {
+  vendorId: string;
+  billNumber: string;
+  bills: Record<string, { orderId: string; orderNumber: string }>;
+}
 export const settingsRef = (orgId: string) => db.doc(`orgs/${orgId}/config/purchasing`);
 /** A branch's spend for a month, per vendor (by the bills' dates): a report reads a few of these, never the bills. */
 export const spendRef = (orgId: string, branchId: string, month: string) => db.doc(`orgs/${orgId}/purchaseStats/${branchId}_${month}`);
@@ -131,6 +143,15 @@ export function vendorView(d: DocumentSnapshot) {
     createdAt: iso(v.createdAt),
     updatedAt: iso(v.updatedAt),
   };
+}
+
+/**
+ * A vendor as someone who sees purchasing at some branches only learns of it: enough to pick it on an order. A vendor
+ * belongs to no branch, so its contact, address, GSTIN and bank details need purchasing for all branches (D52).
+ */
+export function vendorSummary(d: DocumentSnapshot) {
+  const v = d.data() as Vendor;
+  return { vendorId: d.id, name: v.name, paymentTermsDays: v.paymentTermsDays, status: v.status };
 }
 
 /** What an order keeps of its vendor, as it was when the order was raised (a later change to the vendor leaves it). */
@@ -358,7 +379,11 @@ export interface BillLine {
   expectedMinor: number;
 }
 
-export type BillFlag = { kind: 'MORE_THAN_RECEIVED'; lineId: string; title: string; billed: number; received: number } | { kind: 'AMOUNT_DIFFERS'; differenceMinor: number };
+export type BillFlag =
+  | { kind: 'MORE_THAN_RECEIVED'; lineId: string; title: string; billed: number; received: number }
+  | { kind: 'AMOUNT_DIFFERS'; differenceMinor: number }
+  /** The vendor's same bill number is already recorded against other orders (one bill for several, or billed twice). */
+  | { kind: 'SAME_NUMBER'; orderNumbers: string[] };
 
 export interface VendorBill {
   orderId: string;

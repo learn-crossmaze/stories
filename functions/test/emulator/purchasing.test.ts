@@ -30,7 +30,7 @@ import { address, auditEntries, call, contact, createUser, expectDetailsApart, f
  */
 
 let sa: TestUser, owner: TestUser, ownerC: TestUser, seniorC: TestUser, seniorN: TestUser, librarian: TestUser, librarian2: TestUser, finance: TestUser, stranger: TestUser;
-let org: string, cen: string, nth: string, bookA: string, bookB: string;
+let org: string, cen: string, nth: string, bookA: string, bookB: string, bond: string;
 const TODAY = dateKeyIST(new Date());
 const YEAR = TODAY.slice(0, 4);
 const isbn = (first12: string) => first12 + isbn13CheckDigit(first12);
@@ -99,7 +99,7 @@ beforeEach(async () => {
   await give(librarian, ['LIBRARIAN'], [cen]);
   await give(librarian2, ['LIBRARIAN'], [cen]);
   await give(finance, ['FINANCE_ADMIN'], ['*']);
-  const { id: bond } = await call<{ id: string }>(catalog.authors.create, sa, { name: 'Ruskin Bond' });
+  bond = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Ruskin Bond' })).id;
   const title = (t: string, i: string) => call<{ bookId: string }>(catalog.create, sa, { title: t, isbn: i, authorIds: [bond], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE' });
   bookA = (await title('The Blue Umbrella', A)).bookId;
   bookB = (await title('Rusty Runs Away', B)).bookId;
@@ -117,11 +117,21 @@ describe('vendors', () => {
     expect(stored.bank.account).toMatch(/^v1:/);
     expect(JSON.stringify(stored)).not.toContain('50100012345678');
 
-    // Anyone who sees purchasing picks from them; nobody sees more than the last digits.
-    const list = await ask<{ vendors: { bank: Record<string, string> }[]; canManage: boolean }>('vendors-list', {}, librarian);
-    expect(list.canManage).toBe(false);
-    expect(list.vendors[0].bank).toEqual({ accountName: 'Lotus Books', bankName: 'HDFC Bank', ifsc: 'HDFC0001234', last4: '5678' });
+    // Those who see purchasing for all branches read every detail, the account by its last digits only.
+    type Listed = { vendors: Record<string, unknown>[]; details: boolean; canManage: boolean };
+    const full = await ask<Listed>('vendors-list', {}, finance);
+    expect(full).toMatchObject({ details: true, canManage: true });
+    expect(full.vendors[0]).toMatchObject({ phone: '98765 43210', email: 'orders@lotus.test', gstin: GSTIN_1 });
+    expect(full.vendors[0].bank).toEqual({ accountName: 'Lotus Books', bankName: 'HDFC Bank', ifsc: 'HDFC0001234', last4: '5678' });
+    // A vendor belongs to no branch: those who see purchasing at some branches only pick from them (D52).
+    const picked = await ask<Listed>('vendors-list', {}, librarian);
+    expect(picked).toEqual({ details: false, canManage: false, vendors: [{ vendorId: first.vendorId, name: 'Lotus Book Distributors', paymentTermsDays: 30, status: 'ACTIVE' }] });
+    expect((await ask<Listed>('vendors-list', {}, seniorC)).details).toBe(false);
+    expect(await ask('vendors-get', { vendorId: first.vendorId }, ownerC)).toEqual({ details: false, canManage: false, vendor: { vendorId: first.vendorId, name: 'Lotus Book Distributors', paymentTermsDays: 30, status: 'ACTIVE' } });
+    expect(await ask('vendors-get', { vendorId: first.vendorId }, finance)).toMatchObject({ details: true, canManage: true, vendor: { contactName: 'Ravi', bank: { last4: '5678' } } });
+    expect(await failure(ask('vendors-get', { vendorId: 'nobody' }, finance))).toBe('NOT_FOUND');
     expect(await failure(ask('vendors-list', {}, stranger))).toBe('FORBIDDEN');
+    expect(await failure(ask('vendors-get', { vendorId: first.vendorId }, stranger))).toBe('FORBIDDEN');
 
     // A branch's own people don't change the organization's list.
     expect(await failure(vendor({ name: 'Branch vendor', phone: '91234 56789', gstin: '' }, seniorC))).toBe('FORBIDDEN');
@@ -143,14 +153,28 @@ describe('vendors', () => {
     const second = await vendor({ name: 'Paper Mart', phone: '98765 43210', gstin: GSTIN_2, email: '' });
     expect(second.vendorId).not.toBe(first.vendorId);
 
-    const [created] = await expectDetailsApart(org, 'vendor.create', 'purchasing.view');
+    // Two vendors were added: the entry for the first one (the log's order is not the order they were added in).
+    const created = (await expectDetailsApart(org, 'vendor.create', 'purchasing.view')).find((e) => e.entityId === first.vendorId)!;
     expect(created.branchId).toBeNull();
     expect(created.after).toMatchObject({ bank: 'HDFC0001234 ••••5678', bankChanged: true });
     expect(JSON.stringify(await auditEntries(org, 'vendor.update'))).not.toContain('50100012345678');
 
-    await api('vendors-setStatus', { vendorId: second.vendorId, status: 'INACTIVE' }, finance);
+    // Made inactive by those who keep the list (once for a replay), and active again.
+    expect(await failure(api('vendors-setStatus', { vendorId: second.vendorId, status: 'INACTIVE' }, ownerC))).toBe('FORBIDDEN');
+    expect(await failure(api('vendors-setStatus', { vendorId: second.vendorId, status: 'INACTIVE' }, seniorC))).toBe('FORBIDDEN');
+    const off = randomUUID();
+    expect(await api('vendors-setStatus', { vendorId: second.vendorId, status: 'INACTIVE' }, finance, off)).toEqual({ vendorId: second.vendorId, status: 'INACTIVE' });
+    expect(await api('vendors-setStatus', { vendorId: second.vendorId, status: 'INACTIVE' }, finance, off)).toEqual({ vendorId: second.vendorId, status: 'INACTIVE' });
+    // Already inactive: nothing changes, nothing is logged.
+    await api('vendors-setStatus', { vendorId: second.vendorId, status: 'INACTIVE' }, owner);
     expect((await refusal(raise(seniorC, second.vendorId, [{ kind: 'OTHER', title: 'Paper', quantity: 1, unitPriceMinor: 100 }]))).reason).toBe('VENDOR_INACTIVE');
+    const [deactivated] = await expectDetailsApart(org, 'vendor.deactivate', 'purchasing.view');
+    expect(deactivated).toMatchObject({ branchId: null, before: { status: 'ACTIVE' }, after: { status: 'INACTIVE' } });
     expect(await auditEntries(org, 'vendor.deactivate')).toHaveLength(1);
+    expect(await failure(api('vendors-setStatus', { vendorId: 'nobody', status: 'ACTIVE' }, owner))).toBe('NOT_FOUND');
+    await api('vendors-setStatus', { vendorId: second.vendorId, status: 'ACTIVE' }, owner);
+    expect((await raise(seniorC, second.vendorId, [{ kind: 'OTHER', title: 'Paper', quantity: 1, unitPriceMinor: 100 }])).status).toBe('APPROVED');
+    expect(await auditEntries(org, 'vendor.activate')).toHaveLength(1);
   });
 });
 
@@ -179,6 +203,11 @@ describe('purchase orders', () => {
     const twice = await refusal(raise(seniorC, vendorId, [bookLine(bookA, 1, 100), bookLine(bookA, 2, 100)]));
     expect(twice).toMatchObject({ reason: 'INVALID_INPUT', message: expect.stringContaining('This book is on the order twice') });
     expect((await refusal(raise(seniorC, vendorId, [{ kind: 'BOOK', isbn: '9780000000000', title: 'Bad', quantity: 1, unitPriceMinor: 100 }]))).message).toContain('Pick the book from the catalogue, or give its ISBN.');
+    // A catalogue title without an ISBN: Receive books finds what came by its ISBN, so it could never be counted.
+    const local = (await call<{ bookId: string }>(catalog.create, sa, { title: 'A Local Print', authorIds: [bond], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE' })).bookId;
+    const noIsbn = await refusal(raise(seniorC, vendorId, [bookLine(bookA, 1, 100), bookLine(local, 1, 100)]));
+    expect(noIsbn).toMatchObject({ reason: 'INVALID_INPUT', message: expect.stringContaining('A Local Print has no ISBN in the catalogue') });
+    expect(noIsbn.issues.map((i) => i.path)).toEqual(['lines.1.bookId']);
     // Numbers go on for the organization, whichever branch raises it.
     expect((await raise(seniorN, vendorId, [bookLine(bookB, 1, 100)], { branchId: nth, submit: false })).number).toBe(`PO-${YEAR}-00002`);
 
@@ -276,10 +305,18 @@ describe('purchase orders', () => {
     const [audit] = await expectDetailsApart(org, 'purchase.send', 'purchasing.view');
     expect(audit.after).toMatchObject({ method: 'EMAIL', to: 'orders@lotus.test' });
 
-    // A vendor without an email: by hand only.
+    // A vendor without an email: by hand, or by email once its address is added under Vendors (the order goes to the
+    // vendor's address as it is now, not the copy kept when the order was raised).
     const noEmail = await vendor({ name: 'Walk-in seller', phone: '91234 56789', gstin: '', email: '' });
     const other = await raise(seniorC, noEmail.vendorId, [bookLine(bookB, 1, 25000)]);
     expect(await refusal(api('purchasing-send', { orderId: other.orderId, method: 'EMAIL' }, seniorC))).toMatchObject({ reason: 'NO_VENDOR_EMAIL' });
+    expect((await ask<{ sendTo: string | null }>('purchasing-get', { orderId: other.orderId }, seniorC)).sendTo).toBe('');
+    await vendor({ vendorId: noEmail.vendorId, name: 'Walk-in seller', phone: '91234 56789', gstin: '', email: 'walkin@seller.test' });
+    expect((await ask<{ sendTo: string | null }>('purchasing-get', { orderId: other.orderId }, seniorC)).sendTo).toBe('walkin@seller.test');
+    // Only those who send it learn where it goes.
+    expect((await ask<{ sendTo: string | null }>('purchasing-get', { orderId: other.orderId }, librarian)).sendTo).toBeNull();
+    expect(await api('purchasing-send', { orderId: other.orderId, method: 'EMAIL' }, seniorC)).toMatchObject({ status: 'SENT', emailed: true, to: 'walkin@seller.test' });
+    expect((await db.collection(`orgs/${org}/emailOutbox`).where('to.email', '==', 'walkin@seller.test').get()).size).toBe(1);
     expect(await api('purchasing-send', { orderId: other.orderId, method: 'MANUAL' }, seniorC)).toMatchObject({ status: 'SENT', emailed: false });
     // A draft can't be sent.
     const draft = await raise(seniorC, vendorId, [bookLine(bookB, 1, 100)], { submit: false });
@@ -423,7 +460,8 @@ describe('vendor bills and the reports', () => {
     expect(differs.message).toContain('₹75 more');
     const flagged = await bill({ billNumber: 'INV-102', lines: [{ lineId: 'L1', quantity: 1 }], amountMinor: 30000, differenceNote: 'Billed ahead; vendor to send the third copy' });
     expect(flagged.flags.map((f) => f.kind)).toEqual(['MORE_THAN_RECEIVED', 'AMOUNT_DIFFERS']);
-    const [created] = await expectDetailsApart(org, 'purchase.bill', 'purchasing.view');
+    // Two bills were recorded: the entry for the first one (the log's order is not the order they were recorded in).
+    const created = (await expectDetailsApart(org, 'purchase.bill', 'purchasing.view')).find((e) => e.entityId === first.billId)!;
     expect(created.after).toMatchObject({ order: po.number, billNumber: 'INV-101', amountMinor: 45000 });
 
     // Paid with a date and reference, once; two at once pay it once.
@@ -458,5 +496,277 @@ describe('vendor bills and the reports', () => {
     expect(await failure(ask('purchasing-report', { branchId: cen, from: month, to: month }, seniorN))).toBe('FORBIDDEN');
     expect(await auditEntries(org, 'purchase.billPaid')).toHaveLength(1);
     expect(await auditEntries(org, 'purchase.billCancel')).toHaveLength(1);
+  });
+});
+
+describe('taking back, deciding and reading orders', () => {
+  it('is taken back only by the person who raised it, while it waits for approval (once for a replay)', async () => {
+    const { vendorId } = await vendor();
+    const lines = [bookLine(bookA, 100, 20000)];
+    const po = await raise(seniorC, vendorId, lines);
+    expect(po.status).toBe('PENDING');
+    // Another manager at the branch, someone who can't manage, and another branch.
+    expect(await refusal(api('purchasing-withdraw', { orderId: po.orderId }, ownerC))).toMatchObject({ reason: 'FORBIDDEN', message: 'Only the person who raised this order can take it back.' });
+    expect(await failure(api('purchasing-withdraw', { orderId: po.orderId }, librarian))).toBe('FORBIDDEN');
+    expect(await failure(api('purchasing-withdraw', { orderId: po.orderId }, seniorN))).toBe('FORBIDDEN');
+    expect(await failure(api('purchasing-withdraw', { orderId: 'nobody' }, seniorC))).toBe('NOT_FOUND');
+    const requestId = randomUUID();
+    expect(await api('purchasing-withdraw', { orderId: po.orderId }, seniorC, requestId)).toEqual({ orderId: po.orderId, status: 'DRAFT' });
+    expect(await api('purchasing-withdraw', { orderId: po.orderId }, seniorC, requestId)).toEqual({ orderId: po.orderId, status: 'DRAFT' });
+    expect(await order(po.orderId)).toMatchObject({ status: 'DRAFT', approval: null, submittedAt: null });
+    const [audit] = await expectDetailsApart(org, 'purchase.withdraw', 'purchasing.view');
+    expect(audit).toMatchObject({ branchId: cen, before: { status: 'PENDING' }, after: { status: 'DRAFT' } });
+    expect(await auditEntries(org, 'purchase.withdraw')).toHaveLength(1);
+    // A draft isn't waiting for anyone: refused in plain words.
+    expect(await refusal(api('purchasing-withdraw', { orderId: po.orderId }, seniorC))).toMatchObject({ reason: 'ALREADY_DECIDED', message: 'This order is no longer waiting for approval.' });
+    expect((await ask<{ orders: unknown[] }>('purchasing-toApprove', {}, ownerC)).orders).toEqual([]);
+
+    // Sent again, then taken back while an approver decides it: one of them stands.
+    await raise(seniorC, vendorId, lines, { orderId: po.orderId });
+    const both = await Promise.allSettled([api('purchasing-withdraw', { orderId: po.orderId }, seniorC), api('purchasing-approve', { orderId: po.orderId }, ownerC)]);
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(reasonOf(both.find((r) => r.status === 'rejected')!)).toBe('ALREADY_DECIDED');
+    expect(['DRAFT', 'APPROVED']).toContain((await order(po.orderId)).status);
+  });
+
+  it('is sent back by an approver at its branch only, once for a replay, and not once decided', async () => {
+    const { vendorId } = await vendor();
+    const po = await raise(seniorC, vendorId, [bookLine(bookA, 100, 20000)]);
+    // An approver at another branch, and someone who can't approve.
+    await give(librarian2, ['BRANCH_OWNER'], [nth]);
+    expect(await failure(api('purchasing-sendBack', { orderId: po.orderId, reason: 'Too many' }, librarian2))).toBe('FORBIDDEN');
+    expect(await failure(api('purchasing-sendBack', { orderId: po.orderId, reason: 'Too many' }, seniorC))).toBe('FORBIDDEN');
+    const requestId = randomUUID();
+    await api('purchasing-sendBack', { orderId: po.orderId, reason: 'Too many copies' }, ownerC, requestId);
+    await api('purchasing-sendBack', { orderId: po.orderId, reason: 'Too many copies' }, ownerC, requestId);
+    expect(await order(po.orderId)).toMatchObject({ status: 'DRAFT', decisionNote: 'Too many copies', decidedBy: { uid: ownerC.uid } });
+    expect(await notices(seniorC, 'purchase.sentBack')).toHaveLength(1);
+    const [audit] = await expectDetailsApart(org, 'purchase.sendBack', 'purchasing.view');
+    expect(audit).toMatchObject({ reason: 'Too many copies', before: { status: 'PENDING' }, after: { status: 'DRAFT' } });
+    expect(await auditEntries(org, 'purchase.sendBack')).toHaveLength(1);
+    // A draft, or an approved order, isn't sent back.
+    expect((await refusal(api('purchasing-sendBack', { orderId: po.orderId, reason: 'Again' }, ownerC))).reason).toBe('ALREADY_DECIDED');
+    await raise(seniorC, vendorId, [bookLine(bookA, 50, 20000)], { orderId: po.orderId });
+    await api('purchasing-approve', { orderId: po.orderId }, ownerC);
+    expect((await refusal(api('purchasing-sendBack', { orderId: po.orderId, reason: 'Again' }, finance))).reason).toBe('ALREADY_DECIDED');
+  });
+
+  it('lists a branch’s orders and shows one to those who see its purchasing; the settings to them and to whoever changes them', async () => {
+    const { vendorId } = await vendor();
+    const draft = await raise(seniorC, vendorId, [bookLine(bookA, 1, 100)], { submit: false });
+    const pending = await raise(seniorC, vendorId, [bookLine(bookA, 100, 20000)]);
+    const gone = await raise(seniorC, vendorId, [bookLine(bookB, 1, 100)]);
+    await api('purchasing-cancel', { orderId: gone.orderId, reason: 'Not needed' }, seniorC);
+    const north = await raise(seniorN, vendorId, [bookLine(bookB, 1, 100)], { branchId: nth });
+    const ids = async (view: string, by: TestUser = librarian, branchId = cen) => (await ask<{ orders: { orderId: string }[] }>('purchasing-list', { branchId, view }, by)).orders.map((o) => o.orderId).sort();
+    expect(await ids('OPEN')).toEqual([draft.orderId, pending.orderId].sort());
+    expect(await ids('CANCELLED')).toEqual([gone.orderId]);
+    expect(await ids('ALL')).toEqual([draft.orderId, pending.orderId, gone.orderId].sort());
+    expect(await ids('OPEN', finance, nth)).toEqual([north.orderId]);
+    expect(await failure(ask('purchasing-list', { branchId: cen }, seniorN))).toBe('FORBIDDEN');
+    expect(await failure(ask('purchasing-list', { branchId: cen }, stranger))).toBe('FORBIDDEN');
+
+    // One order: what the reader may do with it now.
+    type Got = { order: { number: string }; can: Record<string, boolean> };
+    expect(await ask<Got>('purchasing-get', { orderId: pending.orderId }, librarian)).toMatchObject({ order: { number: pending.number }, can: { edit: false, withdraw: false, decide: false, cancel: false, close: false } });
+    expect((await ask<Got>('purchasing-get', { orderId: pending.orderId }, seniorC)).can).toMatchObject({ withdraw: true, decide: false, cancel: true, close: false });
+    expect((await ask<Got>('purchasing-get', { orderId: pending.orderId }, ownerC)).can).toMatchObject({ withdraw: false, decide: true });
+    expect((await ask<Got>('purchasing-get', { orderId: draft.orderId }, seniorC)).can).toMatchObject({ edit: true });
+    expect(await failure(ask('purchasing-get', { orderId: pending.orderId }, seniorN))).toBe('FORBIDDEN');
+    expect(await failure(ask('purchasing-get', { orderId: pending.orderId }, stranger))).toBe('FORBIDDEN');
+    expect(await failure(ask('purchasing-get', { orderId: 'nobody' }, librarian))).toBe('NOT_FOUND');
+
+    // The settings: read by those who see purchasing (the order form says who approves), changed by config.manage.
+    expect(await ask('purchasing-settings', {}, librarian)).toMatchObject({ settings: { selfApproveMinor: 500000, branchLimitMinor: 5000000 }, canEdit: false });
+    expect(await ask('purchasing-settings', {}, owner)).toMatchObject({ canEdit: true });
+    expect(await failure(ask('purchasing-settings', {}, stranger))).toBe('FORBIDDEN');
+    const requestId = randomUUID();
+    const change = { selfApproveMinor: 100000, branchLimitMinor: 2000000, billToleranceMinor: 500, terms: 'Deliver before noon.' };
+    await api('purchasing-saveSettings', change, owner, requestId);
+    await api('purchasing-saveSettings', change, owner, requestId);
+    expect(await auditEntries(org, 'config.purchasing')).toHaveLength(1);
+    expect((await ask<{ settings: Record<string, unknown> }>('purchasing-settings', {}, librarian)).settings).toMatchObject(change);
+    expect((await refusal(api('purchasing-saveSettings', { ...change, gstin: GSTIN_1.slice(0, 14) + (GSTIN_1[14] === 'A' ? 'B' : 'A') }, owner))).issues.map((i) => i.path)).toEqual(['gstin']);
+  });
+
+  it('lists for Receive books the branch’s orders open for deliveries with books still to come, for those who receive copies there', async () => {
+    const { vendorId } = await vendor();
+    const open = await raise(seniorC, vendorId, [bookLine(bookA, 2, 100), { kind: 'OTHER', title: 'Covers', quantity: 1, unitPriceMinor: 100 }]);
+    await raise(seniorC, vendorId, [{ kind: 'OTHER', title: 'Tape', quantity: 1, unitPriceMinor: 100 }]);
+    await raise(seniorC, vendorId, [bookLine(bookB, 1, 100)], { submit: false });
+    const north = await raise(seniorN, vendorId, [bookLine(bookA, 1, 100)], { branchId: nth });
+    type Open = { orders: { orderId: string; lines: { lineId: string; isbn: string | null; toCome: number }[] }[] };
+    const got = await ask<Open>('purchasing-receivable', { branchId: cen }, librarian);
+    expect(got.orders.map((o) => o.orderId)).toEqual([open.orderId]);
+    expect(got.orders[0].lines).toEqual([expect.objectContaining({ lineId: 'L1', isbn: A, toCome: 2 })]);
+    // Finance sees purchasing at every branch but doesn't receive copies; another branch; a stranger.
+    expect(await failure(ask('purchasing-receivable', { branchId: cen }, finance))).toBe('FORBIDDEN');
+    expect(await failure(ask('purchasing-receivable', { branchId: cen }, seniorN))).toBe('FORBIDDEN');
+    expect(await failure(ask('purchasing-receivable', { branchId: cen }, stranger))).toBe('FORBIDDEN');
+    expect((await ask<Open>('purchasing-receivable', { branchId: nth }, seniorN)).orders.map((o) => o.orderId)).toEqual([north.orderId]);
+    // Received in full: no longer offered.
+    await receive(librarian, open.orderId, [{ bookId: bookA, quantity: 2, acquisitionCostMinor: 100, poLineId: 'L1' }]);
+    expect((await ask<Open>('purchasing-receivable', { branchId: cen }, librarian)).orders).toEqual([]);
+  });
+});
+
+describe('cancelling, closing and other items', () => {
+  it('closes an order billed in advance whose vendor never delivers; one nothing came or was billed against is cancelled instead', async () => {
+    const { vendorId } = await vendor();
+    type Got = { can: { cancel: boolean; close: boolean } };
+    // Nothing came or was billed: closing is refused in plain words; cancelling is offered.
+    const untouched = await raise(seniorC, vendorId, [bookLine(bookB, 1, 25000)]);
+    expect((await ask<Got>('purchasing-get', { orderId: untouched.orderId }, seniorC)).can).toEqual(expect.objectContaining({ cancel: true, close: false }));
+    expect(await refusal(api('purchasing-close', { orderId: untouched.orderId, reason: 'Not wanted' }, seniorC))).toMatchObject({
+      reason: 'NOTHING_TO_CLOSE',
+      message: 'Nothing came or was billed against this order yet, so cancel it instead of closing it.',
+    });
+
+    // Paid for in advance, sent, and the vendor never delivers.
+    const po = await raise(seniorC, vendorId, [bookLine(bookA, 2, 25000)]);
+    await api('purchasing-send', { orderId: po.orderId, method: 'MANUAL' }, seniorC);
+    const advance = await api<{ billId: string; flags: { kind: string }[] }>(
+      'purchasing-saveBill',
+      { orderId: po.orderId, billNumber: 'PRO-1', billDate: TODAY, lines: [{ lineId: 'L1', quantity: 2 }], amountMinor: 50000, differenceNote: 'Paid in advance, as the vendor asks' },
+      seniorC,
+    );
+    expect(advance.flags.map((f) => f.kind)).toEqual(['MORE_THAN_RECEIVED']);
+    await api('purchasing-payBill', { billId: advance.billId, paidOn: TODAY, reference: 'UTR0009' }, seniorC);
+    expect((await ask<Got>('purchasing-get', { orderId: po.orderId }, seniorC)).can).toEqual(expect.objectContaining({ cancel: false, close: true }));
+    expect(await refusal(api('purchasing-cancel', { orderId: po.orderId, reason: 'Never came' }, seniorC))).toMatchObject({ reason: 'ORDER_HAS_DELIVERIES', message: expect.stringContaining('Close it instead') });
+    expect((await refusal(api('purchasing-close', { orderId: po.orderId }, seniorC))).message).toContain('Say why the rest won’t come.');
+    expect(await failure(api('purchasing-close', { orderId: po.orderId, reason: 'Never came' }, librarian))).toBe('FORBIDDEN');
+    expect(await failure(api('purchasing-close', { orderId: po.orderId, reason: 'Never came' }, seniorN))).toBe('FORBIDDEN');
+    const requestId = randomUUID();
+    expect(await api('purchasing-close', { orderId: po.orderId, reason: 'Vendor never delivered; refund asked for' }, seniorC, requestId)).toEqual({ orderId: po.orderId, status: 'CLOSED' });
+    expect(await api('purchasing-close', { orderId: po.orderId, reason: 'Vendor never delivered; refund asked for' }, seniorC, requestId)).toEqual({ orderId: po.orderId, status: 'CLOSED' });
+    expect(await order(po.orderId)).toMatchObject({ status: 'CLOSED', closeReason: 'Vendor never delivered; refund asked for' });
+    const [closed] = await expectDetailsApart(org, 'purchase.close', 'purchasing.view');
+    expect(closed).toMatchObject({ reason: 'Vendor never delivered; refund asked for', before: { status: 'SENT' }, after: { status: 'CLOSED', short: ['L1 The Blue Umbrella: 2 not received'] } });
+    expect(await auditEntries(org, 'purchase.close')).toHaveLength(1);
+    expect((await refusal(api('purchasing-close', { orderId: po.orderId, reason: 'Again' }, seniorC))).reason).toBe('NOT_OPEN');
+    // No longer open: out of the reports, Receive books and its deliveries.
+    const month = TODAY.slice(0, 7);
+    const report = await ask<{ openOrders: { orderId: string }[]; pendingDeliveries: { orderId: string }[] }>('purchasing-report', { branchId: cen, from: month, to: month }, seniorC);
+    expect(report.openOrders.map((o) => o.orderId)).toEqual([untouched.orderId]);
+    expect(report.pendingDeliveries.map((d) => d.orderId)).toEqual([untouched.orderId]);
+    expect((await refusal(receive(librarian, po.orderId, [{ bookId: bookA, quantity: 1, acquisitionCostMinor: 100, poLineId: 'L1' }]))).reason).toBe('ORDER_NOT_OPEN');
+  });
+
+  it('cancels once for a replay, at the order’s branch only; a delivery and a cancel at once: one stands', async () => {
+    const { vendorId } = await vendor();
+    const po = await raise(seniorC, vendorId, [bookLine(bookA, 2, 100)]);
+    expect(await failure(api('purchasing-cancel', { orderId: po.orderId, reason: 'Not needed' }, seniorN))).toBe('FORBIDDEN');
+    const requestId = randomUUID();
+    expect(await api('purchasing-cancel', { orderId: po.orderId, reason: 'Not needed' }, seniorC, requestId)).toEqual({ orderId: po.orderId, status: 'CANCELLED' });
+    expect(await api('purchasing-cancel', { orderId: po.orderId, reason: 'Not needed' }, seniorC, requestId)).toEqual({ orderId: po.orderId, status: 'CANCELLED' });
+    const [cancelled] = await expectDetailsApart(org, 'purchase.cancel', 'purchasing.view');
+    expect(cancelled).toMatchObject({ reason: 'Not needed', before: { status: 'APPROVED' }, after: { status: 'CANCELLED' } });
+    expect(await auditEntries(org, 'purchase.cancel')).toHaveLength(1);
+    expect((await refusal(api('purchasing-cancel', { orderId: po.orderId, reason: 'Again' }, seniorC))).reason).toBe('ALREADY_DECIDED');
+    expect((await refusal(api('purchasing-close', { orderId: po.orderId, reason: 'Gone' }, seniorC))).reason).toBe('INVALID_TRANSITION');
+
+    const raced = await raise(seniorC, vendorId, [bookLine(bookA, 2, 100)]);
+    const both = await Promise.allSettled([
+      api('purchasing-cancel', { orderId: raced.orderId, reason: 'Not needed' }, seniorC),
+      receive(librarian, raced.orderId, [{ bookId: bookA, quantity: 1, acquisitionCostMinor: 100, poLineId: 'L1' }]),
+    ]);
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(['ORDER_NOT_OPEN', 'ORDER_HAS_DELIVERIES']).toContain(reasonOf(both.find((r) => r.status === 'rejected')!));
+    // Either it was cancelled with nothing received and no copy made, or the copy came and the order stands.
+    const after = await order(raced.orderId);
+    const outcome = { status: after.status, received: after.lines[0].receivedQty, copies: (await copiesOf(bookA)).length };
+    expect([
+      { status: 'CANCELLED', received: 0, copies: 0 },
+      { status: 'PARTLY_RECEIVED', received: 1, copies: 1 },
+    ]).toContainEqual(outcome);
+  });
+
+  it('records other items received once for a replay, at the order’s branch only, while the order is open', async () => {
+    const { vendorId } = await vendor();
+    const po = await raise(seniorC, vendorId, [{ kind: 'OTHER', title: 'Covers', quantity: 5, unitPriceMinor: 100 }]);
+    expect(await failure(api('purchasing-receiveItems', { orderId: po.orderId, lines: [{ lineId: 'L1', quantity: 2 }] }, seniorN))).toBe('FORBIDDEN');
+    expect(await failure(api('purchasing-receiveItems', { orderId: po.orderId, lines: [{ lineId: 'L1', quantity: 2 }] }, stranger))).toBe('FORBIDDEN');
+    const requestId = randomUUID();
+    const first = await api<{ status: string; received: { quantity: number }[] }>('purchasing-receiveItems', { orderId: po.orderId, lines: [{ lineId: 'L1', quantity: 2 }] }, seniorC, requestId);
+    expect(await api('purchasing-receiveItems', { orderId: po.orderId, lines: [{ lineId: 'L1', quantity: 2 }] }, seniorC, requestId)).toEqual(first);
+    expect(first.status).toBe('PARTLY_RECEIVED');
+    expect((await order(po.orderId)).lines[0].receivedQty).toBe(2);
+    const [audit] = await expectDetailsApart(org, 'purchase.receive', 'purchasing.view');
+    expect(audit.after).toMatchObject({ source: 'ITEMS', status: 'PARTLY_RECEIVED', received: ['L1 Covers ×2'] });
+    // More than is still to come needs a reason.
+    expect(await refusal(api('purchasing-receiveItems', { orderId: po.orderId, lines: [{ lineId: 'L1', quantity: 4 }] }, seniorC))).toMatchObject({
+      reason: 'MORE_THAN_ORDERED',
+      message: 'Covers: 4 came, but only 3 are still to come on the order. Say why more came, or receive 3.',
+    });
+    await api('purchasing-receiveItems', { orderId: po.orderId, lines: [{ lineId: 'L1', quantity: 4 }], excessReason: 'One roll extra, free' }, seniorC);
+    expect(await order(po.orderId)).toMatchObject({ status: 'RECEIVED', lines: [expect.objectContaining({ receivedQty: 6 })] });
+    expect((await refusal(api('purchasing-receiveItems', { orderId: po.orderId, lines: [{ lineId: 'L1', quantity: 1 }] }, seniorC))).reason).toBe('ORDER_NOT_OPEN');
+    // A draft isn't open for deliveries either.
+    const draft = await raise(seniorC, vendorId, [{ kind: 'OTHER', title: 'Tape', quantity: 1, unitPriceMinor: 100 }], { submit: false });
+    expect((await refusal(api('purchasing-receiveItems', { orderId: draft.orderId, lines: [{ lineId: 'L1', quantity: 1 }] }, seniorC))).reason).toBe('ORDER_NOT_OPEN');
+  });
+});
+
+describe('vendor bill numbers', () => {
+  it('flags the vendor’s same bill number on another order, refuses it twice on one, and frees it when a bill is cancelled', async () => {
+    const { vendorId } = await vendor();
+    const placed = async (bookId: string) => {
+      const po = await raise(seniorC, vendorId, [bookLine(bookId, 2, 10000)]);
+      await receive(librarian, po.orderId, [{ bookId, quantity: 2, acquisitionCostMinor: 10000, poLineId: 'L1' }]);
+      return po;
+    };
+    const [one, two] = [await placed(bookA), await placed(bookB)];
+    const bill = (orderId: string, billNumber: string, over: Record<string, unknown> = {}, by: TestUser = seniorC) =>
+      api<{ billId: string; flags: { kind: string; orderNumbers?: string[] }[] }>('purchasing-saveBill', { orderId, billNumber, billDate: TODAY, lines: [{ lineId: 'L1', quantity: 1 }], amountMinor: 10000, ...over }, by);
+    const first = await bill(one.orderId, 'INV-7');
+    expect(first.flags).toEqual([]);
+    // Written another way, it is the same number: refused on the same order, flagged on another of the vendor's.
+    expect(await refusal(bill(one.orderId, 'inv - 7'))).toMatchObject({ reason: 'DUPLICATE', message: 'This bill is already recorded against the order.' });
+    const same = await refusal(bill(two.orderId, 'inv-7'));
+    expect(same).toMatchObject({ reason: 'BILL_DIFFERENCE', message: expect.stringContaining(`already recorded against ${one.number}`) });
+    const covering = await bill(two.orderId, 'inv-7', { differenceNote: 'One bill for both orders' });
+    expect(covering.flags).toEqual([{ kind: 'SAME_NUMBER', orderNumbers: [one.number] }]);
+    const key = db.doc(`orgs/${org}/vendorBillKeys/${vendorId}_INV-7`);
+    expect(Object.keys((await key.get()).get('bills') as object).sort()).toEqual([first.billId, covering.billId].sort());
+
+    // Cancelled: the number is free again on its order, and the index keeps the other bill.
+    await api('purchasing-cancelBill', { billId: first.billId, reason: 'Entered against the wrong order' }, seniorC);
+    expect(Object.keys((await key.get()).get('bills') as object)).toEqual([covering.billId]);
+    expect((await bill(one.orderId, 'INV-7', { differenceNote: 'The same bill covers this order too' })).flags).toEqual([{ kind: 'SAME_NUMBER', orderNumbers: [two.number] }]);
+    // The last one cancelled: the index document goes.
+    const lone = await bill(one.orderId, 'INV-8');
+    await api('purchasing-cancelBill', { billId: lone.billId, reason: 'Typed by mistake' }, seniorC);
+    expect((await db.doc(`orgs/${org}/vendorBillKeys/${vendorId}_INV-8`).get()).exists).toBe(false);
+
+    // Two desks recording the same number on two orders at once: one is recorded, the other asked why.
+    const both = await Promise.allSettled([bill(one.orderId, 'INV-9'), bill(two.orderId, 'INV-9')]);
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(reasonOf(both.find((r) => r.status === 'rejected')!)).toBe('BILL_DIFFERENCE');
+  });
+
+  it('cancels a bill once for a replay, at its branch only; pays one at its branch only', async () => {
+    const { vendorId } = await vendor();
+    const po = await raise(seniorC, vendorId, [bookLine(bookA, 2, 10000)]);
+    await receive(librarian, po.orderId, [{ bookId: bookA, quantity: 2, acquisitionCostMinor: 10000, poLineId: 'L1' }]);
+    const save = (billNumber: string) => api<{ billId: string }>('purchasing-saveBill', { orderId: po.orderId, billNumber, billDate: TODAY, lines: [{ lineId: 'L1', quantity: 1 }], amountMinor: 10000 }, seniorC);
+    const { billId } = await save('INV-1');
+    expect(await failure(api('purchasing-payBill', { billId, paidOn: TODAY, reference: 'UTR0001' }, seniorN))).toBe('FORBIDDEN');
+    expect(await failure(api('purchasing-payBill', { billId, paidOn: TODAY, reference: 'UTR0001' }, librarian))).toBe('FORBIDDEN');
+    expect(await failure(api('purchasing-cancelBill', { billId, reason: 'Wrong' }, seniorN))).toBe('FORBIDDEN');
+    expect(await failure(api('purchasing-cancelBill', { billId, reason: 'Wrong' }, librarian))).toBe('FORBIDDEN');
+    expect(await failure(api('purchasing-cancelBill', { billId: 'nobody', reason: 'Wrong' }, seniorC))).toBe('NOT_FOUND');
+    const requestId = randomUUID();
+    expect(await api('purchasing-cancelBill', { billId, reason: 'Entered twice' }, seniorC, requestId)).toEqual({ billId, status: 'CANCELLED' });
+    expect(await api('purchasing-cancelBill', { billId, reason: 'Entered twice' }, seniorC, requestId)).toEqual({ billId, status: 'CANCELLED' });
+    expect(await order(po.orderId)).toMatchObject({ billedMinor: 0, lines: [expect.objectContaining({ billedQty: 0 })] });
+    const [audit] = await expectDetailsApart(org, 'purchase.billCancel', 'purchasing.view');
+    expect(audit).toMatchObject({ reason: 'Entered twice', before: { status: 'UNPAID', amountMinor: 10000 }, after: { status: 'CANCELLED' } });
+    expect(await auditEntries(org, 'purchase.billCancel')).toHaveLength(1);
+    expect((await refusal(api('purchasing-cancelBill', { billId, reason: 'Again' }, seniorC))).reason).toBe('ALREADY_DECIDED');
+    expect((await refusal(api('purchasing-payBill', { billId, paidOn: TODAY, reference: 'UTR0001' }, seniorC))).reason).toBe('NOT_PENDING');
+    // The spend comes off the month again.
+    const month = TODAY.slice(0, 7);
+    expect((await db.doc(`orgs/${org}/purchaseStats/${cen}_${month}`).get()).data()).toMatchObject({ billedMinor: 0, count: 0 });
   });
 });

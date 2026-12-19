@@ -203,10 +203,11 @@ export function BulkAddBooksPage() {
     setNotice(null);
     const sent = ready;
     const here = branch.id;
-    // A row is for the order's line with its ISBN (a title not on the order is received without it).
-    const lineOf = (isbn: string | null) => order?.lines.find((l) => l.isbn && l.isbn === isbn)?.lineId;
+    // A row is for the order's line with its title, or its ISBN for a title new to the catalogue (a title not on the
+    // order is received without a line). The title counts first: its ISBN may have been corrected since the order.
+    const lineOf = (v: (typeof sent)[number]) => order?.lines.find((l) => (l.bookId && v.r.state === 'exists' && l.bookId === v.r.bookId) || (!!l.isbn && l.isbn === v.isbn))?.lineId;
     const items: ReceiveItem[] = sent.map((v) => {
-      const poLineId = lineOf(v.isbn);
+      const poLineId = lineOf(v);
       return {
         ...(v.r.state === 'exists' ? { bookId: v.r.bookId! } : { book: bookOf(v) }),
         quantity: Number(v.r.quantity),

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { prorate } from '../core/money.js';
 import { ALL_BRANCHES, coversBranch } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import type { PurchaseOrderStatus } from '../machines/purchasing.js';
@@ -78,7 +79,7 @@ export const report = query(
       .sort((a, b) => (a.o.orderDate === b.o.orderDate ? a.o.number.localeCompare(b.o.number) : a.o.orderDate.localeCompare(b.o.orderDate)))
       .slice(0, MAX_ORDERS);
     const openOrders = orders.map(({ id: orderId, o }) => {
-      const toComeMinor = o.lines.reduce((n, l) => n + Math.round((l.totalMinor * stillToCome(l)) / l.quantity), 0);
+      const toComeMinor = o.lines.reduce((n, l) => n + prorate(l.totalMinor, stillToCome(l), l.quantity), 0);
       return {
         orderId,
         number: o.number,

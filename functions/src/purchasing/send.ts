@@ -18,14 +18,12 @@ import { cachedModules, stateAt } from '../core/modules.js';
 import { channelWanted } from '../core/notifySettings.js';
 import { id } from '../core/schemas.js';
 import { saveFile } from '../core/storage.js';
-import { purchaseOrderMachine, type PurchaseOrderStatus } from '../machines/purchasing.js';
+import { purchaseOrderMachine, type PurchaseOrderStatus, SENDABLE } from '../machines/purchasing.js';
 import { emailSettingsRef, emailSetUp } from '../messaging/email.js';
-import { ordersCol, type PurchaseOrder, personOf, rupees, settingsOf, settingsRef, todayIST } from './model.js';
+import { ordersCol, type PurchaseOrder, personOf, rupees, settingsOf, settingsRef, todayIST, vendorsCol } from './model.js';
 import { readOrder } from './orders.js';
 import { type OrderLetterhead, purchaseOrderPdf } from './pdf.js';
 
-/** The statuses an order can be sent (or sent again) in: approved, and still waiting for (some of) its delivery. */
-const SENDABLE: readonly PurchaseOrderStatus[] = ['APPROVED', 'SENT', 'PARTLY_RECEIVED'];
 const EVENT = 'purchase_order_vendor';
 
 /** The branch's address as an order prints it. */
@@ -114,9 +112,9 @@ const emailOrNone = z
   .refine((v) => v === '' || z.email().safeParse(v).success, 'must be an email address');
 
 /**
- * Sends an approved order to its vendor: by email (to the vendor's address, or one typed) where email is on, refused
- * otherwise (`EMAIL_OFF`, `NO_VENDOR_EMAIL`); or marked as sent by hand (after downloading the PDF). Sending again by
- * email (a lost email) leaves the order as it is.
+ * Sends an approved order to its vendor: by email (to the vendor's address as it is now under Vendors, or one typed)
+ * where email is on, refused otherwise (`EMAIL_OFF`, `NO_VENDOR_EMAIL`); or marked as sent by hand (after downloading
+ * the PDF). Sending again by email (a lost email) leaves the order as it is.
  */
 export const send = command(
   'purchasing-send',
@@ -127,7 +125,10 @@ export const send = command(
     if (!SENDABLE.includes(o.status)) throw errors.conflict('NOT_PENDING', 'Only an approved order still waiting for its delivery can be sent to the vendor.');
     let to: string | null = null;
     if (input.method === 'EMAIL') {
-      to = input.email || o.vendor.email || null;
+      // The vendor's address as it is now (one added or corrected under Vendors after the order was raised counts);
+      // the order's copy only for a vendor no longer on the list.
+      const vendor = await tx.get(vendorsCol(input.orgId).doc(o.vendor.id));
+      to = input.email || (vendor.exists ? ((vendor.get('email') as string | undefined) ?? '') : o.vendor.email) || null;
       if (!to) throw errors.conflict('NO_VENDOR_EMAIL', undefined, 'email');
       const [platform, modules] = await Promise.all([tx.get(emailSettingsRef()), cachedModules(input.orgId)]);
       const on = emailSetUp(platform) && stateAt(modules, 'email', o.branchId) === 'ON' && channelWanted(input.orgId, o.branchId, EVENT, 'email');

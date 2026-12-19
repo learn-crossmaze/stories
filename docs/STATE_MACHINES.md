@@ -50,7 +50,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Cash handover (`cashHandover`) | `orgs/{orgId}/cashHandovers` | 4 | 3 |
 | Expense (`expense`) | `orgs/{orgId}/expenses` | 5 | 6 |
 | Vendor (`vendor`) | `orgs/{orgId}/vendors` | 2 | 2 |
-| Purchase order (`purchaseOrder`) | `orgs/{orgId}/purchaseOrders` | 8 | 16 |
+| Purchase order (`purchaseOrder`) | `orgs/{orgId}/purchaseOrders` | 8 | 18 |
 | Vendor bill (`vendorBill`) | `orgs/{orgId}/vendorBills` | 3 | 2 |
 
 ## Copy (`copy`)
@@ -1157,7 +1157,7 @@ stateDiagram-v2
 
 ## Purchase order (`purchaseOrder`)
 
-A branch’s order to a vendor for books and other items, numbered for the organization. Sent for approval, it is decided by its total: up to the self-approval amount it is approved as it is sent, up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. Approved, it is sent to the vendor (by email with the order as a PDF where email is on, or by hand), and its deliveries are received against its lines: books through Receive books, which adds the copies, other items on the order’s page. It is partly received until everything ordered has come, and closed when nothing more will come (what was short is listed). Before anything comes it can be cancelled instead.
+A branch’s order to a vendor for books and other items, numbered for the organization. Sent for approval, it is decided by its total: up to the self-approval amount it is approved as it is sent, up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. Approved, it is sent to the vendor (by email with the order as a PDF where email is on, or by hand), and its deliveries are received against its lines: books through Receive books, which adds the copies, other items on the order’s page. It is partly received until everything ordered has come, and closed when nothing more will come (what was short is listed). Before anything comes or is billed it can be cancelled instead; one billed in advance whose delivery won’t come is closed with a reason.
 
 - Kept in: `orgs/{orgId}/purchaseOrders`, field `status`
 - A new purchase order starts as: `DRAFT` or `PENDING` or `APPROVED`
@@ -1180,6 +1180,8 @@ stateDiagram-v2
   PARTLY_RECEIVED --> RECEIVED
   PARTLY_RECEIVED --> CLOSED: purchase.close
   RECEIVED --> CLOSED: purchase.close
+  APPROVED --> CLOSED: purchase.close
+  SENT --> CLOSED: purchase.close
   DRAFT --> CANCELLED: purchase.cancel
   PENDING --> CANCELLED: purchase.cancel
   APPROVED --> CANCELLED: purchase.cancel
@@ -1197,7 +1199,7 @@ stateDiagram-v2
 | `PARTLY_RECEIVED` | partly received |
 | `RECEIVED` | received in full |
 | `CLOSED` | closed: nothing more will come |
-| `CANCELLED` | cancelled before anything came |
+| `CANCELLED` | cancelled before anything came or was billed |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
@@ -1213,6 +1215,8 @@ stateDiagram-v2
 | `PARTLY_RECEIVED` | `RECEIVED` | `copies.manage`, `purchasing.manage` | `copies.receive`, `purchase.receive` | The rest received. |
 | `PARTLY_RECEIVED` | `CLOSED` | `purchasing.manage` | `purchase.close` | Closed with a reason: the rest will not come (what was short is listed). |
 | `RECEIVED` | `CLOSED` | `purchasing.manage` | `purchase.close` | Closed once everything came. |
+| `APPROVED` | `CLOSED` | `purchasing.manage` | `purchase.close` | Billed in advance, then closed with a reason: nothing will come (what was short is listed). |
+| `SENT` | `CLOSED` | `purchasing.manage` | `purchase.close` | Billed in advance, then closed with a reason: nothing will come (what was short is listed). |
 | `DRAFT` | `CANCELLED` | `purchasing.manage` | `purchase.cancel` | Cancelled with a reason. |
 | `PENDING` | `CANCELLED` | `purchasing.manage` | `purchase.cancel` | Cancelled with a reason. |
 | `APPROVED` | `CANCELLED` | `purchasing.manage` | `purchase.cancel` | Cancelled with a reason, before anything came. |

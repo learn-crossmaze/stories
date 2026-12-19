@@ -253,9 +253,10 @@ export const REASONS = {
   ORDER_NOT_OPEN: { kind: 'failed-precondition', message: "This purchase order isn't open for deliveries: it isn't approved yet, or it was closed or cancelled." },
   ORDER_LINE_MISMATCH: { kind: 'failed-precondition', message: "This book isn't the one on that line of the purchase order. Pick the right line, or receive it without the order." },
   MORE_THAN_ORDERED: { kind: 'failed-precondition', message: 'That is more than was ordered. Say why more came, or receive only what was ordered.' },
-  ORDER_HAS_DELIVERIES: { kind: 'failed-precondition', message: 'Something was already received or billed against this order, so it can’t be cancelled. Close it instead.' },
+  ORDER_HAS_DELIVERIES: { kind: 'failed-precondition', message: 'Something was already received or billed against this order, so it can’t be cancelled. Close it instead, saying why the rest won’t come.' },
+  NOTHING_TO_CLOSE: { kind: 'failed-precondition', message: 'Nothing came or was billed against this order yet, so cancel it instead of closing it.' },
   BILL_DIFFERENCE: { kind: 'failed-precondition', message: 'The bill differs from what was received at the order’s prices. Say why, or correct the amounts.' },
-  NO_VENDOR_EMAIL: { kind: 'failed-precondition', message: 'This vendor has no email address. Add one under Vendors, or download the order and send it yourself.' },
+  NO_VENDOR_EMAIL: { kind: 'failed-precondition', message: 'This vendor has no email address. Type one in, add one under Vendors, or download the order and send it yourself.' },
   EMAIL_OFF: { kind: 'failed-precondition', message: 'Email isn’t on for this branch, or the email to vendors is switched off. Download the order and send it yourself, then mark it as sent.' },
 
   // ---- The website, WhatsApp and email.

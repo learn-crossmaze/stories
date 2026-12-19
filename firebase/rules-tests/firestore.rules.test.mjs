@@ -781,7 +781,7 @@ describe('default deny', () => {
     const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
     const senior = as('senior', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
     const root = as('root', claims({}, true));
-    for (const path of ['vendors', 'vendorKeys', 'purchaseOrders', 'vendorBills', 'purchaseStats']) {
+    for (const path of ['vendors', 'vendorKeys', 'purchaseOrders', 'vendorBills', 'vendorBillKeys', 'purchaseStats']) {
       for (const who of [owner, senior, root]) {
         await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
         await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));

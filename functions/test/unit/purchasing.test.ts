@@ -1,8 +1,8 @@
-import { PDFDocument } from 'pdf-lib';
+import { decodePDFRawStream, PDFArray, PDFDocument, PDFRawStream } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 
 import { checkBill } from '../../src/purchasing/bills.js';
-import { figuresFor, gstinCheck, gstinValid, isbn13Valid, levelFor, type LineInput, orderLines, phoneKey, statusAfterDelivery, totalsOf } from '../../src/purchasing/model.js';
+import { billNumberKey, figuresFor, gstinCheck, gstinValid, isbn13Valid, levelFor, type LineInput, orderLines, phoneKey, statusAfterDelivery, totalsOf } from '../../src/purchasing/model.js';
 import { purchaseOrderPdf } from '../../src/purchasing/pdf.js';
 import { applyDelivery, DeliveryProblem } from '../../src/purchasing/receiving.js';
 import { monthsBetween } from '../../src/purchasing/reports.js';
@@ -101,6 +101,15 @@ describe('a vendor’s bill', () => {
     // What was billed before counts: 2 billed already, so 1 more is beyond what came.
     expect(checkBill({ lines: lines.map((l) => ({ ...l, billedQty: 2 })) }, [{ lineId: 'L1', quantity: 1 }], 22500, 100).flags.map((f) => f.kind)).toEqual(['MORE_THAN_RECEIVED']);
   });
+
+  it('is flagged when the vendor’s bill number is already on other orders, compared without spaces or capitals', () => {
+    const lines = orderLines([book({ quantity: 4, discountBp: 1000 })]).map((l) => ({ ...l, receivedQty: 2 }));
+    expect(checkBill({ lines }, [{ lineId: 'L1', quantity: 2 }], 45000, 100, ['PO-2026-00007', 'PO-2026-00003', 'PO-2026-00007']).flags).toEqual([
+      { kind: 'SAME_NUMBER', orderNumbers: ['PO-2026-00003', 'PO-2026-00007'] },
+    ]);
+    expect(billNumberKey(' inv 101 ')).toBe(billNumberKey('INV101'));
+    expect(billNumberKey('INV/101')).not.toBe(billNumberKey('INV101'));
+  });
 });
 
 describe('the reports', () => {
@@ -110,6 +119,20 @@ describe('the reports', () => {
     expect(monthsBetween('2027-01', '2026-12')).toEqual([]);
   });
 });
+
+/** Where each piece of text sits on each page (its height from the foot), and the text itself, read back from the PDF. */
+async function printed(bytes: Uint8Array): Promise<{ heights: number[]; words: string[] }[]> {
+  const doc = await PDFDocument.load(bytes);
+  return doc.getPages().map((page) => {
+    const contents = page.node.Contents();
+    const streams = contents instanceof PDFArray ? contents.asArray().map((r) => doc.context.lookup(r)) : [contents];
+    const ops = streams.map((s) => (s instanceof PDFRawStream ? Buffer.from(decodePDFRawStream(s).decode()).toString('latin1') : '')).join('\n');
+    return {
+      heights: [...ops.matchAll(/1 0 0 1 [\d.-]+ ([\d.-]+) Tm/g)].map((m) => Number(m[1])),
+      words: [...ops.matchAll(/<([0-9A-F]+)> Tj/g)].map((m) => Buffer.from(m[1], 'hex').toString('latin1')),
+    };
+  });
+}
 
 describe('the order as a PDF', () => {
   it('is an A4 document, over several pages for a long order, whatever script its words are in', async () => {
@@ -126,5 +149,29 @@ describe('the order as a PDF', () => {
     const pdf = await PDFDocument.load(bytes);
     expect(pdf.getPageCount()).toBeGreaterThan(1);
     expect(pdf.getPage(0).getSize()).toEqual({ width: 595.28, height: 841.89 });
+  });
+
+  it('runs long notes and terms on to the next page, never over the foot of the page', async () => {
+    const lines = orderLines(Array.from({ length: 45 }, (_, i) => book({ title: `Title number ${i + 1}`, quantity: 1 })));
+    // The most an order's notes and the terms hold (1,000 characters each), in many short lines.
+    const many = (what: string) => Array.from({ length: 40 }, (_, i) => `${what} line ${i + 1}: keep it dry.`).join('\n').slice(0, 1000);
+    const notes = many('Note');
+    const terms = many('Term');
+    const bytes = await purchaseOrderPdf(
+      {
+        number: 'PO-2026-00002', status: 'APPROVED', orderDate: '2026-12-18', expectedOn: null, notes,
+        lines, totals: totalsOf(lines), vendor: { name: 'Lotus Book Distributors', gstin: null, phone: '', email: '', address: null, paymentTermsDays: 0 },
+        approvedBy: null, raisedBy: 'Meera',
+      },
+      { orgName: 'Stories Corporate', gstin: '', branch: { name: 'Central', lines: [], phone: '', email: '' }, terms },
+    );
+    const pages = await printed(bytes);
+    // The foot (who raised it, the page number) is at 36 points; everything else stays above the bottom margin.
+    for (const p of pages) expect(p.heights.filter((y) => y !== 36).every((y) => y >= 60)).toBe(true);
+    const words = pages.flatMap((p) => p.words);
+    expect(words).toContain(notes.split('\n').at(-1));
+    expect(words).toContain(terms.split('\n').at(-1));
+    expect(words).toContain(`Page ${pages.length} of ${pages.length}`);
+    expect(pages.at(-1)!.words).toContain('PO-2026-00002 (continued)');
   });
 });

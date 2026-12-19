@@ -28,7 +28,7 @@ or for one branch to try first; it is On in the emulators. Where it is off at a 
 
 | Permission | Who holds it | What it gives |
 |---|---|---|
-| `purchasing.view` | Branch Owner, Senior Librarian, Librarian, Finance Admin (and every Super Admin) | the vendors (bank account by its last 4 digits), the branch's orders, deliveries and bills, the PDF, the reports; receiving books against an order (with `copies.manage`) |
+| `purchasing.view` | Branch Owner, Senior Librarian, Librarian, Finance Admin (and every Super Admin) | the vendors to pick from (name, status and terms; **with all branches**, their contact, GSTIN, address and bank account by its last 4 digits), the branch's orders, deliveries and bills, the PDF, the reports; receiving books against an order (with `copies.manage`) |
 | `purchasing.manage` | Branch Owner, Senior Librarian, Finance Admin | raising, sending, cancelling and closing the branch's orders, recording other items received, recording, paying and cancelling bills; **with all branches**, adding and changing vendors |
 | `purchasing.approve` | Branch Owner, Finance Admin | approving or sending back the branch's orders **up to its limit**; **with all branches**, any amount |
 | `config.manage` (with all branches) | | *Purchasing settings*: the approval amounts, the tolerance on bills, the GSTIN and terms printed on orders |
@@ -52,6 +52,11 @@ terms** (days from the bill's date to pay it, 0 to 180; 0 is on delivery), the b
   see only its **last 4 digits** (`HDFC0001234 ••••5678`). Left empty on a change, the one saved stays.
 - *No longer used* (`vendors-setStatus`, `vendorMachine`) makes a vendor inactive: new orders can't name it
   (`VENDOR_INACTIVE`), and the orders and bills it has keep it. *Use again* brings it back.
+- **Who reads what** (D52). A vendor belongs to no branch, so its contact, address, GSTIN and bank details are read
+  (`vendors-list`, `vendors-get`, `details: true`) only by those who see purchasing for all branches or keep the list.
+  Everyone else who sees purchasing gets what picking a vendor on an order needs: its name, status and payment terms
+  (`details: false`); the Vendors page says so. Each order keeps and shows its own vendor's contact (§3), and those who
+  send it learn the address it goes to (§6).
 
 ## 3. Raising a purchase order
 
@@ -60,7 +65,9 @@ terms** (days from the bill's date to pay it, 0 to 180; 0 is on delivery), the b
 
 - a **book**: a title found in the catalogue (its own title, author and ISBN are kept, whatever the form sent), or an
   ISBN looked up (`books-lookup`) for a title not in the catalogue yet, with its title and author; it is added to the
-  catalogue when it comes (§5). The same book on two lines is refused;
+  catalogue when it comes (§5). The same book on two lines is refused, and so is a catalogue title with no ISBN
+  (at its line, `lines.{i}.bookId`: Receive books finds what came by its ISBN, so its copies could never be counted on
+  the order; add the ISBN to the title first);
 - an **other item** (covers, stationery…) with what it is;
 - each with its **quantity** (whole, 1 to 10,000), **price each** (paise, D25), **discount** (a percentage to two
   decimals) and **GST** (0, 5, 12, 18 or 28%; printed books are exempt).
@@ -112,12 +119,14 @@ the first delivery and **received** when every line has come in full.
 the copies as it always has (codes, labels, members waiting served first):
 
 1. Under the delivery, **pick the order** (only orders of this branch still open for deliveries, with books still to
-   come: `purchasing-receivable`, for those with `copies.manage` and `purchasing.view` at the branch). A link from an
+   come: `purchasing-receivable`, for those with `copies.manage` and `purchasing.view` at the branch; an order whose
+   books are all in, its other items still to come, isn't offered). A link from an
    order's page opens Receive books with it picked (`?order=`).
 2. *Fill in what is still to come* fills the rows with each book line's ISBN, the quantity still to come (at most 50 a
    row) and its price after the discount. Staff change the quantities to what came and scan anything else.
-3. Each row whose ISBN is on a line of the order is sent with that line (`poLineId`), the order with the delivery
-   (`purchaseOrderId`); a title not on the order comes in the same delivery, without a line.
+3. Each row whose title is on a line of the order (or, for a title new to the catalogue, its ISBN) is sent with that
+   line (`poLineId`), the order with the delivery (`purchaseOrderId`); a title whose ISBN was corrected in the catalogue
+   since the order still finds its line. A title not on the order comes in the same delivery, without a line.
 
 In the same transaction as the copies, the server (`purchasing/receiving.ts planOrderReceipt`) checks that the Purchasing
 module is On at the branch, that the caller may see the branch's purchasing, that the order is this branch's and open
@@ -139,7 +148,9 @@ is refused with how many are still to come, and makes no copies).
 them once it is partly received, received or closed. *Close the order* (`purchasing-close`) says nothing more will come:
 with something still to come it needs a reason, and the audit entry lists what was short. *Cancel the order*
 (`purchasing-cancel`, with a reason) is for an order nothing came or was billed against (`ORDER_HAS_DELIVERIES`
-otherwise: close it instead).
+otherwise: close it instead). **An order billed in advance** (a vendor paid before it delivers, §7) whose delivery never
+comes is closed from approved or sent, with the reason; one nothing came or was billed against is cancelled, not
+closed (`NOTHING_TO_CLOSE`). The order's page offers whichever of the two applies.
 
 A copy received against an order **can't be deleted as added by mistake** (core/recordDelete.ts): the order counts it
 and its bill may have paid for it, so it is retired instead.
@@ -157,7 +168,9 @@ raised and approved it. A draft, or one waiting for approval, says so in red.
 - **By email**, where email is on: a Super Admin has set email up (docs/EMAIL.md §1), the Email module is On at the
   branch, and the organization (or branch) has switched on the email *Purchase order to the vendor*
   (`purchase_order_vendor`, Master control → Notifications; off as standard). Otherwise it is refused in plain words
-  (`EMAIL_OFF`); a vendor without an email and none typed: `NO_VENDOR_EMAIL`. After the commit (D24), the PDF is saved
+  (`EMAIL_OFF`); a vendor without an email and none typed: `NO_VENDOR_EMAIL`. It goes to the **vendor's address as it
+  is now** under Vendors (one added or corrected after the order was raised counts; the dialog fills it in from
+  `purchasing-get`'s `sendTo`, for those who send it), or to the address typed in the dialog. After the commit (D24), the PDF is saved
   under the order (`purchasing/{orgId}/{orderId}/{number}.pdf`, the file register's `purchaseOrderPdf`, owned by the
   order's `pdf.path`) and the email queued once for the request, to the vendor's address with the PDF attached; it is
   sent like every other email (retries, the dead letter, docs/EMAIL.md §3). Sending again (a lost email) leaves the
@@ -169,15 +182,22 @@ Either way an approved order becomes **sent**, with how, to whom and the day kep
 ## 7. Vendor bills
 
 *Record a bill* (`purchasing-saveBill`, `purchasing.manage`, against an order approved and not cancelled) takes the
-vendor's **bill number** (the same number twice on one order is refused), its **date** (not later than today), the
+vendor's **bill number**, its **date** (not later than today), the
 **due date** (empty: the bill's date plus the vendor's payment terms), how many of each line it bills (the console fills
 in what came and isn't billed yet), the **amount with GST** and the GST in it.
 
 **The check** (`bills.ts checkBill`): each billed quantity at the order's price, discount and GST gives what the bill
 should come to. A bill is **flagged** when a line is billed beyond what came and wasn't billed before
 (`MORE_THAN_RECEIVED`), or its amount is further from the expected one than the organization's **tolerance**
-(`AMOUNT_DIFFERS`); a flagged bill needs a reason (`BILL_DIFFERENCE`, saying what differs) and is kept with its flags
-and the reason, which every list shows. The billed quantities and amount are counted on the order.
+(`AMOUNT_DIFFERS`), or the vendor's same bill number is already recorded against another of its orders
+(`SAME_NUMBER`: one bill for several orders, or the same bill entered twice); a flagged bill needs a reason
+(`BILL_DIFFERENCE`, saying what differs) and is kept with its flags and the reason, which every list shows. The same
+bill number twice on one order is refused (`DUPLICATE`). Bill numbers are compared in capitals without spaces
+("inv 101" is "INV101"), per vendor, through an index document made in the bill's own transaction
+(`vendorBillKeys/{vendorId}_{number}`, listing the bills with that number; a cancelled bill comes off it, so its number
+is free again on its order): two desks recording the same number at once can't both miss it. The billed quantities and
+amount are counted on the order. A bill may come before the delivery (paid in advance): it is flagged, with its
+reason, and once billed the order is closed rather than cancelled if nothing comes (§5).
 
 A bill is **to pay** until *Mark as paid* (`purchasing-payBill`) with the day and the bank's reference (UTR or cheque
 number, at least 4 characters); paid once (two payers at once: `ALREADY_DECIDED` for the second). One recorded by
@@ -214,7 +234,7 @@ until then a bill paid from petty cash is entered in the cash book by hand.
 
 | Action | Kind | Permission | Input |
 |---|---|---|---|
-| `vendors-list` / `vendors-get` | query | `purchasing.view` (any branch) | `orgId, all` / `orgId, vendorId` |
+| `vendors-list` / `vendors-get` | query | `purchasing.view` (any branch; the details with all branches, §2) | `orgId, all` / `orgId, vendorId` |
 | `vendors-save` | command, audited `vendor.create` / `vendor.update` | `purchasing.manage` for all branches | `orgId, vendorId?, name, contactName, phone, email, gstin, address, paymentTermsDays, bank {accountName, bankName, ifsc, accountNumber}, notes` |
 | `vendors-setStatus` | command, audited `vendor.deactivate` / `vendor.activate` | `purchasing.manage` for all branches | `orgId, vendorId, status` |
 | `purchasing-list` / `-toApprove` / `-get` / `-receivable` | query | `purchasing.view` at the branch (`-toApprove`: `purchasing.approve`; `-receivable`: also `copies.manage`) | `orgId, branchId, view` / `orgId` / `orgId, orderId` / `orgId, branchId` |
@@ -234,7 +254,8 @@ until then a bill paid from petty cash is entered in the cash book by hand.
 Every `vendors-*` and `purchasing-*` action is in the `purchasing` module and every command takes a `requestId`
 (replayed, never repeated). Refusals in plain words: `DUPLICATE_VENDOR`, `VENDOR_INACTIVE`, `NOT_DRAFT`, `OWN_ORDER`,
 `ABOVE_LIMIT`, `ALREADY_DECIDED`, `NOT_PENDING`, `ORDER_NOT_OPEN`, `ORDER_LINE_MISMATCH`, `MORE_THAN_ORDERED`,
-`ORDER_HAS_DELIVERIES`, `BILL_DIFFERENCE`, `NO_VENDOR_EMAIL`, `EMAIL_OFF`, `DUPLICATE`, `BRANCH_ARCHIVED`.
+`ORDER_HAS_DELIVERIES`, `NOTHING_TO_CLOSE`, `NOT_OPEN`, `BILL_DIFFERENCE`, `NO_VENDOR_EMAIL`, `EMAIL_OFF`, `DUPLICATE`,
+`BRANCH_ARCHIVED`.
 
 | Where | Holds |
 |---|---|
@@ -242,7 +263,8 @@ Every `vendors-*` and `purchasing-*` action is in the `purchasing` module and ev
 | `orgs/{o}/vendorKeys/{gstin:…, phone:…}` | vendorId, name: the duplicate index |
 | `orgs/{o}/purchaseOrders/{id}` | number, branchId, vendor {id, name, gstin, phone, email, address, paymentTermsDays}, orderDate, expectedOn, notes, lines[{lineId, kind, bookId, isbn, title, author, quantity, unitPriceMinor, discountBp, gstBp, grossMinor, discountMinor, taxableMinor, gstMinor, totalMinor, receivedQty, billedQty}], totals, status, approval {level, selfApproveMinor, branchLimitMinor}, createdBy, submittedAt, decidedBy, decidedAt, decisionNote, sent {method, to, by, on}, pdf {path, bucket}, billedMinor, closeReason, cancelReason |
 | `orgs/{o}/purchaseOrders/{id}/receipts/{id}` | source (COPIES, ITEMS), lines[{lineId, title, quantity, excess}], excessReason, note, by, requestId, at, copies |
-| `orgs/{o}/vendorBills/{id}` | orderId, orderNumber, branchId, vendor {id, name}, billNumber, billDate, month, dueOn, lines[{lineId, title, quantity, expectedMinor}], amountMinor, gstMinor, expectedMinor, differenceMinor, flags, differenceNote, status, createdBy, paid {paidOn, reference, by}, cancelReason |
+| `orgs/{o}/vendorBills/{id}` | orderId, orderNumber, branchId, vendor {id, name}, billNumber, billDate, month, dueOn, lines[{lineId, title, quantity, expectedMinor}], amountMinor, gstMinor, expectedMinor, differenceMinor, flags (MORE_THAN_RECEIVED, AMOUNT_DIFFERS, SAME_NUMBER), differenceNote, status, createdBy, paid {paidOn, reference, by}, cancelReason |
+| `orgs/{o}/vendorBillKeys/{vendorId}_{number}` | vendorId, billNumber (in capitals, without spaces), bills.{billId} {orderId, orderNumber}: the vendor's bills with that number not cancelled |
 | `orgs/{o}/purchaseStats/{branchId}_{month}` | billedMinor, gstMinor, count, paidMinor, vendors.{vendorId} {name, billedMinor, gstMinor, count, paidMinor} |
 | `orgs/{o}/config/purchasing` | selfApproveMinor, branchLimitMinor, billToleranceMinor, gstin, terms |
 | `orgs/{o}/counters/purchaseOrder:PO-{YYYY}-#` | the running number |
@@ -261,16 +283,26 @@ entries are read with `purchasing.view` at the branch (a vendor's, with no branc
 `AUDIT_DETAIL_NEEDS`, D22). A vendor's entries never hold the account number.
 
 **Tests.** `functions/test/emulator/purchasing.test.ts`: vendors kept by those for all branches, duplicates by GSTIN and
-phone refused at their field, the account sealed and shown by its last digits, a replay making one vendor, an inactive
-vendor refused; orders raised at the branch (refused for a role without the right, at another branch and for a
-stranger), numbered for the organization, their figures, a replay; **approval by amount** (as sent, the branch, all
-branches, `ABOVE_LIMIT`, `OWN_ORDER`, sent back and sent again, two deciding at once, who is told, the settings);
-sending (`EMAIL_OFF` until email is set up and switched on, the PDF stored and attached, `NO_VENDOR_EMAIL`, by hand);
-**receiving** (counted on the lines, a new ISBN's line learning its title, the other items, `ORDER_LINE_MISMATCH`,
-`MORE_THAN_ORDERED` with nothing received, with a reason, another branch, the module off, **two desks receiving the same
-line at once**, the copy delete refused); cancelling and closing with what was short; **bills** (matched, flagged with a
-reason, `BILL_DIFFERENCE`, a replay, two payers at once, cancelled) and the reports. `functions/test/unit/purchasing.test.ts`
-(GSTIN, phone keys, the figures, approval levels, a delivery, a bill's check, the months, the PDF),
-`functions/test/emulator/routesClosed.test.ts`, `firebase/rules-tests/firestore.rules.test.mjs`,
-`apps/web/src/test/purchasing.test.tsx` (the figures, vendors, raising an order, approving and sending, a bill) and
-`apps/web/src/test/bulkReceive.test.tsx` (Receive books against an order).
+phone refused at their field, the account sealed and shown by its last digits, **the details only for all branches**
+(a branch's people get the name, status and terms), a replay making one vendor, made inactive and active again (a
+replay, those who may not), an inactive vendor refused; orders raised at the branch (refused for a role without the
+right, at another branch and for a stranger), numbered for the organization, their figures, a catalogue title without
+an ISBN refused at its line, a replay; **taking back** (only by the person who raised it, while it waits, a replay, the
+audit entry, at once with an approval); **approval by amount** (as sent, the branch, all branches, `ABOVE_LIMIT`,
+`OWN_ORDER`, sent back by an approver at the branch only and sent again, a replay, two deciding at once, who is told,
+the settings, read and changed, a replay); the lists, one order and what each reader may do with it; sending
+(`EMAIL_OFF` until email is set up and switched on, the PDF stored and attached, `NO_VENDOR_EMAIL`, **the vendor's
+email added after the order counts**, by hand); **receiving** (Receive books' list of orders for those who receive
+copies at the branch, counted on the lines, a new ISBN's line learning its title, the other items with a replay, at the
+order's branch only, more than ordered and a closed or draft order refused, `ORDER_LINE_MISMATCH`, `MORE_THAN_ORDERED`
+with nothing received, with a reason, another branch, the module off, **two desks receiving the same line at once**, the
+copy delete refused); cancelling (a replay, another branch, at once with a delivery) and closing with what was short,
+**an order billed in advance whose vendor never delivers closed, not cancelled**, `NOTHING_TO_CLOSE`; **bills**
+(matched, flagged with a reason, `BILL_DIFFERENCE`, a replay, two payers at once, cancelled with a replay, at the
+branch only, **the vendor's same bill number on another order flagged, refused twice on one order, freed when
+cancelled, two desks at once**) and the reports. `functions/test/unit/purchasing.test.ts` (GSTIN, phone keys, the
+figures, approval levels, a delivery, a bill's check and its number, the months, the PDF, long notes and terms running
+on to the next page), `functions/test/emulator/routesClosed.test.ts`, `firebase/rules-tests/firestore.rules.test.mjs`,
+`apps/web/src/test/purchasing.test.tsx` (the figures, vendors with and without their details, raising an order, a
+catalogue title without an ISBN, approving and sending to the vendor's current email, a bill) and
+`apps/web/src/test/bulkReceive.test.tsx` (Receive books against an order, a line found by its title).

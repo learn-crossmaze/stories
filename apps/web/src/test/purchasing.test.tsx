@@ -62,8 +62,8 @@ const order = (over: Partial<Order> = {}): Order => ({
   approval: { level: 'BRANCH', selfApproveMinor: 500000, branchLimitMinor: 5000000 }, createdBy: { uid: 'slc', name: 'Meera' }, submittedAt: null, decidedBy: null, decidedAt: null,
   decisionNote: '', sent: null, billedMinor: 0, closeReason: '', cancelReason: '', createdAt: null, ...over,
 });
-const detail = (over: Partial<Order> = {}, can: Partial<OrderDetail['can']> = {}): OrderDetail => ({
-  order: order(over), receipts: [], bills: [], can: { edit: false, withdraw: false, decide: false, send: false, receiveItems: false, bill: false, cancel: false, close: false, ...can },
+const detail = (over: Partial<Order> = {}, can: Partial<OrderDetail['can']> = {}, sendTo: string | null = null): OrderDetail => ({
+  order: order(over), receipts: [], bills: [], sendTo, can: { edit: false, withdraw: false, decide: false, send: false, receiveItems: false, bill: false, cancel: false, close: false, ...can },
 });
 
 const route = (path: string) =>
@@ -94,7 +94,7 @@ describe('the figures', () => {
 describe('vendors', () => {
   it('shows the bank account by its last digits, and those who keep the list add a vendor', async () => {
     const user = userEvent.setup();
-    world.respond = ((d: Sent) => (d.action === 'vendors-list' ? { vendors: [lotus], canManage: true } : d.action === 'vendors-save' ? { vendorId: 'v2' } : {})) as never;
+    world.respond = ((d: Sent) => (d.action === 'vendors-list' ? { vendors: [lotus], details: true, canManage: true } : d.action === 'vendors-save' ? { vendorId: 'v2' } : {})) as never;
     route(paths.adminVendors);
     expect(await screen.findByText(pu.bankMasked('HDFC Bank', '5678'))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: pu.newVendor }));
@@ -119,11 +119,21 @@ describe('vendors', () => {
   });
 
   it('is read only for those who only see purchasing', async () => {
-    world.respond = ((d: Sent) => (d.action === 'vendors-list' ? { vendors: [lotus], canManage: false } : {})) as never;
+    world.respond = ((d: Sent) => (d.action === 'vendors-list' ? { vendors: [lotus], details: true, canManage: false } : {})) as never;
     route(paths.adminVendors);
     expect(await screen.findByText('Lotus Books')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: pu.newVendor })).toBeNull();
     expect(screen.queryByRole('button', { name: new RegExp(pu.deactivate) })).toBeNull();
+  });
+
+  it('shows those who see purchasing at some branches only the names, terms and status', async () => {
+    world.respond = ((d: Sent) => (d.action === 'vendors-list' ? { vendors: [{ vendorId: 'v1', name: 'Lotus Books', paymentTermsDays: 30, status: 'ACTIVE' }], details: false, canManage: false } : {})) as never;
+    route(paths.adminVendors);
+    expect(await screen.findByText('Lotus Books')).toBeInTheDocument();
+    expect(screen.getByText(pu.vendorsSummaryOnly)).toBeInTheDocument();
+    expect(screen.getByText(pu.termsDays(30))).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: pu.colBank })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: pu.colContact })).toBeNull();
   });
 });
 
@@ -134,7 +144,7 @@ describe('raising a purchase order', () => {
       d.action === 'purchasing-list'
         ? { orders: [] }
         : d.action === 'vendors-list'
-          ? { vendors: [lotus], canManage: false }
+          ? { vendors: [lotus], details: true, canManage: false }
           : d.action === 'purchasing-settings'
             ? { settings, standard: settings, canEdit: false }
             : d.action === 'purchasing-save'
@@ -175,23 +185,42 @@ describe('an order', () => {
   it('is approved by someone who may, and sent to the vendor by email', async () => {
     const user = userEvent.setup();
     let current = detail({}, { decide: true });
-    world.respond = ((d: Sent) => (d.action === 'purchasing-get' ? current : d.action === 'purchasing-send' ? { status: 'SENT', emailed: true, to: 'orders@lotus.test' } : {})) as never;
+    world.respond = ((d: Sent) => (d.action === 'purchasing-get' ? current : d.action === 'purchasing-send' ? { status: 'SENT', emailed: true, to: 'buying@lotus.test' } : {})) as never;
     route(paths.adminPurchaseOrder('po1'));
     await user.click(await screen.findByRole('button', { name: pu.approve }));
     const approve = await screen.findByRole('dialog');
     await user.type(within(approve).getByLabelText(pu.approveNote), 'Fine');
-    current = detail({ status: 'APPROVED' }, { send: true });
+    // The vendor's email was corrected under Vendors after the order was raised: the order goes to the new one.
+    current = detail({ status: 'APPROVED' }, { send: true }, 'buying@lotus.test');
     await user.click(within(approve).getByRole('button', { name: pu.approve }));
     await waitFor(() => expect(sent('purchasing-approve')).toHaveLength(1));
     expect(sent('purchasing-approve')[0]).toMatchObject({ orgId: 'corp', orderId: 'po1', note: 'Fine' });
 
     await user.click(await screen.findByRole('button', { name: pu.sendToVendor }));
     const send = await screen.findByRole('dialog', { name: pu.sendTitle('PO-2026-00001') });
-    expect(within(send).getByLabelText(pu.sendEmailTo)).toHaveValue('orders@lotus.test');
+    expect(within(send).getByLabelText(pu.sendEmailTo)).toHaveValue('buying@lotus.test');
     await user.click(within(send).getByRole('button', { name: pu.sendButton }));
     await waitFor(() => expect(sent('purchasing-send')).toHaveLength(1));
-    expect(sent('purchasing-send')[0]).toMatchObject({ orderId: 'po1', method: 'EMAIL', email: 'orders@lotus.test' });
-    expect(await screen.findByText(pu.sentByEmail('orders@lotus.test'))).toBeInTheDocument();
+    expect(sent('purchasing-send')[0]).toMatchObject({ orderId: 'po1', method: 'EMAIL', email: 'buying@lotus.test' });
+    expect(await screen.findByText(pu.sentByEmail('buying@lotus.test'))).toBeInTheDocument();
+  });
+
+  it('won’t take a catalogue title without an ISBN: its copies could never be received against the order', async () => {
+    const user = userEvent.setup();
+    world.respond = ((d: Sent) =>
+      d.action === 'purchasing-get'
+        ? detail({ status: 'DRAFT', lines: [line({ isbn: null, receivedQty: 0, short: 4 })] }, { edit: true })
+        : d.action === 'vendors-list'
+          ? { vendors: [lotus], details: true, canManage: false }
+          : d.action === 'purchasing-settings'
+            ? { settings, standard: settings, canEdit: false }
+            : {}) as never;
+    route(paths.adminPurchaseOrder('po1'));
+    await user.click(await screen.findByRole('button', { name: pu.edit }));
+    const dialog = await screen.findByRole('dialog', { name: pu.editTitle('PO-2026-00001') });
+    await user.click(await within(dialog).findByRole('button', { name: pu.saveDraft }));
+    expect(await within(dialog).findByText(pu.noIsbnInCatalogue)).toBeInTheDocument();
+    expect(sent('purchasing-save')).toHaveLength(0);
   });
 
   it('records a bill against what came, says how it differs from the order’s prices, and sends the reason', async () => {

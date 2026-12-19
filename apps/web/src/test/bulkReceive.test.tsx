@@ -436,6 +436,28 @@ describe('Receive books against a purchase order', () => {
     expect(await screen.findByText(pu.orderCounted('PO-2026-00001', pu.status.PARTLY_RECEIVED), { exact: false })).toBeInTheDocument();
   });
 
+  it('finds a title’s line by the title as well, so an ISBN corrected in the catalogue since the order still counts', async () => {
+    const [a, old] = isbns(2);
+    purchasing.state = 'ON';
+    const order = {
+      orderId: 'po1', number: 'PO-2026-00001', vendor: 'Lotus Books', orderDate: '2026-12-10', expectedOn: null, status: 'SENT',
+      lines: [{ lineId: 'L1', bookId: `bk${a}`, isbn: old, title: 'One', author: '', quantity: 2, receivedQty: 0, toCome: 2, unitPriceMinor: 25000, discountBp: 0 }],
+    };
+    respond = (data) => {
+      if (data.action === 'purchasing-receivable') return { orders: [order] };
+      if (data.action === 'copies-receive') return { ...received(data.items), order: { orderId: 'po1', number: 'PO-2026-00001', status: 'RECEIVED', received: [] } };
+      return undefined;
+    };
+    lookup.of = (isbn) => inCatalogue(isbn);
+    const { user } = open();
+    await user.selectOptions(await screen.findByLabelText(pu.receiveAgainst), 'po1');
+    await user.click(isbnField(1));
+    await user.paste(a);
+    await user.click(await screen.findByRole('button', { name: lt.receiveSubmit(1) }));
+    await waitFor(() => expect(receiveCalls()).toHaveLength(1));
+    expect(receiveCalls()[0].items.map((i) => [i.bookId, i.poLineId])).toEqual([[`bk${a}`, 'L1']]);
+  });
+
   it('offers no order where Purchasing is off', async () => {
     open();
     expect(await screen.findByLabelText(lt.bulkIsbnLabel(1))).toBeInTheDocument();

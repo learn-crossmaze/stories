@@ -3,7 +3,9 @@
 // from the expected one than the organization's tolerance, is flagged and needs a reason. A bill is due by the vendor's
 // payment terms (or the date on it), marked paid with the date and the bank's reference, or cancelled if it was
 // recorded by mistake. Each month's spend per vendor is counted in the same transaction (`purchaseStats`), so the
-// reports read a few documents whatever the number of bills.
+// reports read a few documents whatever the number of bills. Each vendor's bill numbers are indexed (`vendorBillKeys`,
+// in the same transaction): the same number twice on one order is refused, and on another order of the vendor it is
+// flagged (one bill for several orders needs a reason; a bill entered twice is caught before it is paid twice).
 //
 // Kept apart from Bills and expenses (expenses/) for now: docs/PURCHASING.md §9 says how the two meet.
 import { FieldValue } from 'firebase-admin/firestore';
@@ -14,7 +16,7 @@ import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { id, reason } from '../core/schemas.js';
 import { vendorBillMachine } from '../machines/purchasing.js';
-import { addDays, type BillFlag, type BillLine, billsCol, billView, day, figuresFor, MAX_AMOUNT, MAX_QUANTITY, paise, type PurchaseOrder, personOf, rupees, settingsOf, settingsRef, spendRef, todayIST, type VendorBill } from './model.js';
+import { addDays, type BillFlag, type BillKey, billKeyRef, type BillLine, billNumberKey, billsCol, billView, day, figuresFor, MAX_AMOUNT, MAX_QUANTITY, paise, type PurchaseOrder, personOf, rupees, settingsOf, settingsRef, spendRef, todayIST, type VendorBill } from './model.js';
 import { readOrder } from './orders.js';
 
 /** Orders a bill can be recorded against: approved, and not cancelled. */
@@ -22,10 +24,10 @@ const BILLABLE = ['APPROVED', 'SENT', 'PARTLY_RECEIVED', 'RECEIVED', 'CLOSED'];
 
 /**
  * What a bill comes to against an order (pure): each line's quantity at the order's price, discount and GST, and the
- * flags: a line billed beyond what was received and not yet billed, and a total further than `toleranceMinor` from
- * the expected one.
+ * flags: a line billed beyond what was received and not yet billed, a total further than `toleranceMinor` from the
+ * expected one, and the vendor's bill number already recorded against other orders (`sameNumberOn`, their numbers).
  */
-export function checkBill(order: Pick<PurchaseOrder, 'lines'>, billed: { lineId: string; quantity: number }[], amountMinor: number, toleranceMinor: number) {
+export function checkBill(order: Pick<PurchaseOrder, 'lines'>, billed: { lineId: string; quantity: number }[], amountMinor: number, toleranceMinor: number, sameNumberOn: string[] = []) {
   const lines: BillLine[] = [];
   const flags: BillFlag[] = [];
   for (const b of billed) {
@@ -38,7 +40,15 @@ export function checkBill(order: Pick<PurchaseOrder, 'lines'>, billed: { lineId:
   const expectedMinor = lines.reduce((n, l) => n + l.expectedMinor, 0);
   const differenceMinor = amountMinor - expectedMinor;
   if (Math.abs(differenceMinor) > toleranceMinor) flags.push({ kind: 'AMOUNT_DIFFERS', differenceMinor });
+  if (sameNumberOn.length) flags.push({ kind: 'SAME_NUMBER', orderNumbers: [...new Set(sameNumberOn)].sort() });
   return { lines, expectedMinor, differenceMinor, flags };
+}
+
+/** A flag in plain words, for the refusal that asks why. */
+function flagWords(f: BillFlag, billNumber: string): string {
+  if (f.kind === 'AMOUNT_DIFFERS') return `the amount is ${rupees(Math.abs(f.differenceMinor))} ${f.differenceMinor > 0 ? 'more' : 'less'} than what came at the order’s prices`;
+  if (f.kind === 'SAME_NUMBER') return `the vendor’s bill ${billNumber} is already recorded against ${f.orderNumbers.join(', ')}`;
+  return `${f.title} is billed for ${f.billed} but ${f.received} came`;
 }
 
 const saveSchema = z
@@ -65,24 +75,27 @@ const saveSchema = z
 
 /**
  * Records a vendor's bill against an order (those who manage the branch's purchasing). The lines it bills are counted
- * on the order, and the month's spend per vendor; a bill that differs from what was received is kept with its flags
- * and the reason given (`BILL_DIFFERENCE` without one). The same vendor bill number twice on one order is refused.
+ * on the order, and the month's spend per vendor; a bill that differs from what was received, or whose number the
+ * vendor's bills on another order already have, is kept with its flags and the reason given (`BILL_DIFFERENCE` without
+ * one). The same vendor bill number twice on one order is refused (`DUPLICATE`).
  */
 export const save = command('purchasing-saveBill', saveSchema, async ({ actor, input, requestId }, tx) => {
   const { snap, o } = await readOrder(tx, input.orgId, input.orderId);
   await actor.require('purchasing.manage', input.orgId, o.branchId, tx);
   if (!BILLABLE.includes(o.status)) throw errors.conflict('ORDER_NOT_OPEN', 'A bill is recorded against an approved order that wasn’t cancelled.');
-  const [settingsDoc, same] = await Promise.all([tx.get(settingsRef(input.orgId)), tx.get(billsCol(input.orgId).where('orderId', '==', snap.id).where('billNumber', '==', input.billNumber).limit(1))]);
-  if (same.docs.some((d) => d.get('status') !== 'CANCELLED')) throw errors.conflict('DUPLICATE', 'This bill is already recorded against the order.', 'billNumber');
+  // The vendor's bills with this number, from the index made with each bill (removed as one is cancelled).
+  const keyRef = billKeyRef(input.orgId, o.vendor.id, input.billNumber);
+  const [settingsDoc, keyDoc] = await Promise.all([tx.get(settingsRef(input.orgId)), tx.get(keyRef)]);
+  const same = Object.values(keyDoc.exists ? ((keyDoc.data() as BillKey).bills ?? {}) : {});
+  if (same.some((b) => b.orderId === snap.id)) throw errors.conflict('DUPLICATE', 'This bill is already recorded against the order.', 'billNumber');
   if (input.billDate > todayIST()) throw errors.invalid("The bill's date can't be in the future.", 'billDate');
   input.lines.forEach((b, i) => {
     if (!o.lines.some((l) => l.lineId === b.lineId)) throw errors.invalid('This isn’t a line of the order.', `lines.${i}.lineId`);
   });
   const settings = settingsOf(settingsDoc);
-  const check = checkBill(o, input.lines, input.amountMinor, settings.billToleranceMinor);
+  const check = checkBill(o, input.lines, input.amountMinor, settings.billToleranceMinor, same.map((b) => b.orderNumber));
   if (check.flags.length && input.differenceNote.length < 3) {
-    const what = check.flags.map((f) => (f.kind === 'AMOUNT_DIFFERS' ? `the amount is ${rupees(Math.abs(f.differenceMinor))} ${f.differenceMinor > 0 ? 'more' : 'less'} than what came at the order’s prices` : `${f.title} is billed for ${f.billed} but ${f.received} came`));
-    throw errors.conflict('BILL_DIFFERENCE', `The bill differs: ${what.join('; ')}. Say why, or correct it.`, 'differenceNote');
+    throw errors.conflict('BILL_DIFFERENCE', `The bill differs: ${check.flags.map((f) => flagWords(f, input.billNumber)).join('; ')}. Say why, or correct it.`, 'differenceNote');
   }
   const dueOn = input.dueOn ?? addDays(input.billDate, o.vendor.paymentTermsDays);
   const ref = billsCol(input.orgId).doc();
@@ -110,6 +123,10 @@ export const save = command('purchasing-saveBill', saveSchema, async ({ actor, i
     cancelReason: '',
   };
   tx.create(ref, { ...bill, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  // Made (or added to) in the same transaction: two desks recording the same number at once can't both miss it.
+  const entry = { orderId: snap.id, orderNumber: o.number };
+  if (keyDoc.exists) tx.update(keyRef, { [`bills.${ref.id}`]: entry });
+  else tx.create(keyRef, { vendorId: o.vendor.id, billNumber: billNumberKey(input.billNumber), bills: { [ref.id]: entry } } satisfies BillKey);
   const lines = o.lines.map((l) => {
     const b = input.lines.find((x) => x.lineId === l.lineId);
     return b ? { ...l, billedQty: l.billedQty + b.quantity } : l;
@@ -172,9 +189,16 @@ export const cancel = command('purchasing-cancelBill', z.strictObject({ orgId: i
   await actor.require('purchasing.manage', input.orgId, b.branchId, tx);
   if (b.status === 'PAID') throw errors.conflict('ALREADY_DECIDED', 'This bill is already paid, so it is kept.');
   if (b.status !== 'UNPAID') throw errors.conflict('ALREADY_DECIDED', 'This bill is already cancelled.');
-  const { snap: order, o } = await readOrder(tx, input.orgId, b.orderId);
+  const keyRef = billKeyRef(input.orgId, b.vendor.id, b.billNumber);
+  const [{ snap: order, o }, keyDoc] = await Promise.all([readOrder(tx, input.orgId, b.orderId), tx.get(keyRef)]);
   const status = vendorBillMachine.assert(b.status, 'CANCELLED');
   tx.update(snap.ref, { status, cancelReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
+  // Its number is free again on the order (the index keeps the vendor's other bills with it).
+  if (keyDoc.exists) {
+    const others = Object.keys((keyDoc.data() as BillKey).bills ?? {}).filter((billId) => billId !== snap.id);
+    if (others.length) tx.update(keyRef, { [`bills.${snap.id}`]: FieldValue.delete() });
+    else tx.delete(keyRef);
+  }
   const lines = o.lines.map((l) => {
     const billed = b.lines.find((x) => x.lineId === l.lineId);
     return billed ? { ...l, billedQty: Math.max(0, l.billedQty - billed.quantity) } : l;

@@ -43,9 +43,9 @@ function ApproveDialog({ orgId, order, onClose, onDone }: { orgId: string; order
 }
 
 /** By email with the PDF (where email is on), or marked as sent by hand after downloading it. */
-function SendDialog({ orgId, order, onClose, onDone }: { orgId: string; order: Order; onClose: () => void; onDone: (note: string) => void }) {
-  const [how, setHow] = useState<'EMAIL' | 'MANUAL'>(order.vendor.email ? 'EMAIL' : 'MANUAL');
-  const [email, setEmail] = useState(order.vendor.email);
+function SendDialog({ orgId, order, sendTo, onClose, onDone }: { orgId: string; order: Order; sendTo: string; onClose: () => void; onDone: (note: string) => void }) {
+  const [how, setHow] = useState<'EMAIL' | 'MANUAL'>(sendTo ? 'EMAIL' : 'MANUAL');
+  const [email, setEmail] = useState(sendTo);
   const download = useAction();
   const { busy, error, issues, submit } = useSubmit(async () => {
     const r = await sendOrder(orgId, order.orderId, how, how === 'EMAIL' ? email.trim() : '');
@@ -394,7 +394,7 @@ export function PurchaseOrderPage() {
           }}
         />
       )}
-      {open === 'send' && <SendDialog orgId={org.id} order={o} onClose={() => setOpen(null)} onDone={after} />}
+      {open === 'send' && <SendDialog orgId={org.id} order={o} sendTo={data.sendTo ?? ''} onClose={() => setOpen(null)} onDone={after} />}
       {open === 'items' && <ReceiveItemsDialog orgId={org.id} order={o} onClose={() => setOpen(null)} onDone={() => after(pu.itemsRecorded)} />}
       {open === 'bill' && <BillDialog orgId={org.id} order={o} onClose={() => setOpen(null)} onDone={(dueOn) => after(pu.billSaved(dayWords(dueOn)))} />}
       {open === 'close' && <CloseDialog orgId={org.id} order={o} onClose={() => setOpen(null)} onDone={() => after(pu.closed)} />}

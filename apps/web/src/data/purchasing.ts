@@ -42,6 +42,12 @@ export interface Vendor {
   status: 'ACTIVE' | 'INACTIVE';
 }
 
+/** What someone who sees purchasing at some branches only learns of a vendor: enough to pick it on an order (D52). */
+export type VendorSummary = Pick<Vendor, 'vendorId' | 'name' | 'paymentTermsDays' | 'status'>;
+
+/** The vendors with every detail (for those who see purchasing for all branches), or only to pick from. */
+export type VendorList = { details: true; vendors: Vendor[]; canManage: boolean } | { details: false; vendors: VendorSummary[]; canManage: boolean };
+
 export interface VendorInput {
   name: string;
   contactName: string;
@@ -119,7 +125,11 @@ export interface Receipt {
   at: string | null;
 }
 
-export type BillFlag = { kind: 'MORE_THAN_RECEIVED'; lineId: string; title: string; billed: number; received: number } | { kind: 'AMOUNT_DIFFERS'; differenceMinor: number };
+export type BillFlag =
+  | { kind: 'MORE_THAN_RECEIVED'; lineId: string; title: string; billed: number; received: number }
+  | { kind: 'AMOUNT_DIFFERS'; differenceMinor: number }
+  /** The vendor's same bill number is already recorded against these other orders. */
+  | { kind: 'SAME_NUMBER'; orderNumbers: string[] };
 
 export interface Bill {
   billId: string;
@@ -148,6 +158,8 @@ export interface OrderDetail {
   order: Order;
   receipts: Receipt[];
   bills: Bill[];
+  /** Where it goes by email: the vendor's address as it is now under Vendors (null for those who don't send it). */
+  sendTo: string | null;
   /** What the caller may do with it now (the server checks again). */
   can: { edit: boolean; withdraw: boolean; decide: boolean; send: boolean; receiveItems: boolean; bill: boolean; cancel: boolean; close: boolean };
 }
@@ -189,7 +201,7 @@ export interface Report {
 
 // ------------------------------------------------------------------ vendors
 
-export const listVendors = (orgId: string, all = false) => call<{ vendors: Vendor[]; canManage: boolean }>('vendors-list', { orgId, all });
+export const listVendors = (orgId: string, all = false) => call<VendorList>('vendors-list', { orgId, all });
 export const saveVendor = (orgId: string, vendorId: string | null, input: VendorInput) => command<{ vendorId: string }>('vendors-save', { orgId, vendorId, ...input });
 export const setVendorStatus = (orgId: string, vendorId: string, status: Vendor['status']) => command('vendors-setStatus', { orgId, vendorId, status });
 

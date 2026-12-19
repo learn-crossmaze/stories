@@ -173,30 +173,35 @@ export async function purchaseOrderPdf(o: OrderPrint, head: OrderLetterhead): Pr
     y -= 14;
   }
 
-  // The notes and the terms, wrapped to the page's width.
+  // The notes and the terms, wrapped to the page's width. A long one runs on to the next page (with the order's number
+  // at its head) instead of over the foot of this one.
+  const textPage = () => {
+    page = pdf.addPage(A4);
+    y = 800;
+    text(`${o.number} (continued)`, LEFT, y, { f: bold, color: muted });
+    y -= 24;
+  };
   const paragraph = (title: string, body: string) => {
     if (!body.trim()) return;
     y -= 8;
-    if (y < BOTTOM + 40) {
-      page = pdf.addPage(A4);
-      y = 800;
-    }
+    if (y < BOTTOM + 40) textPage();
     text(title, LEFT, y, { f: bold, size: 8.5 });
     y -= 12;
+    const say = (s: string) => {
+      if (y < BOTTOM) textPage();
+      text(s, LEFT, y, { size: 8.5, color: muted });
+      y -= 11;
+    };
     for (const para of pdfText(body).split('\n')) {
       let current = '';
       for (const word of para.split(/\s+/)) {
         const tryLine = current ? `${current} ${word}` : word;
         if (font.widthOfTextAtSize(tryLine, 8.5) > RIGHT - LEFT && current) {
-          text(current, LEFT, y, { size: 8.5, color: muted });
-          y -= 11;
+          say(current);
           current = word;
         } else current = tryLine;
       }
-      if (current) {
-        text(current, LEFT, y, { size: 8.5, color: muted });
-        y -= 11;
-      }
+      if (current) say(current);
     }
   };
   paragraph('Notes', o.notes);

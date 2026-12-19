@@ -1,9 +1,10 @@
 // Purchasing → Vendors (docs/PURCHASING.md §2): the organisation's vendors, for every branch, with their phone,
 // GSTIN, payment terms and bank account by its last digits only. Those who manage purchasing for all branches add and
-// change them; everyone who sees purchasing reads them here. Server: functions/src/purchasing/vendors.ts.
+// change them; those who see purchasing for all branches read every detail here, everyone else their names, terms and
+// status (D52). Server: functions/src/purchasing/vendors.ts.
 import { useState } from 'react';
 
-import { type Address, listVendors, saveVendor, setVendorStatus, type Vendor } from '../../data/purchasing';
+import { type Address, listVendors, saveVendor, setVendorStatus, type Vendor, type VendorSummary } from '../../data/purchasing';
 import { PhoneLink } from '../../shared/PhoneLink';
 import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
@@ -123,9 +124,11 @@ export function VendorsPage() {
   const list = useAsync(() => (org ? listVendors(org.id, all) : Promise.resolve(null)), [org?.id, all]);
   const status = useAction();
   if (!org) return <NoOrgState />;
-  const vendors = list.data?.vendors ?? [];
+  const vendors: (Vendor | VendorSummary)[] = list.data?.vendors ?? [];
   const canManage = !!list.data?.canManage;
-  const toggle = (v: Vendor) =>
+  // Contact, GSTIN and bank details only for those who see purchasing for all branches.
+  const details = !!list.data?.details;
+  const toggle = (v: VendorSummary) =>
     status.run(async () => {
       await setVendorStatus(org.id, v.vendorId, v.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE');
       list.reload();
@@ -147,6 +150,7 @@ export function VendorsPage() {
         )}
       </div>
       {notice && <Notice tone="ok">{notice}</Notice>}
+      {list.data && !details && <p className="muted small">{pu.vendorsSummaryOnly}</p>}
       <FormError error={status.error} />
       {list.loading && !list.data ? (
         <SkeletonRows />
@@ -160,10 +164,10 @@ export function VendorsPage() {
             <thead>
               <tr>
                 <th scope="col">{pu.colVendor}</th>
-                <th scope="col">{pu.colContact}</th>
-                <th scope="col">{pu.colGstin}</th>
+                {details && <th scope="col">{pu.colContact}</th>}
+                {details && <th scope="col">{pu.colGstin}</th>}
                 <th scope="col">{pu.colTerms}</th>
-                <th scope="col">{pu.colBank}</th>
+                {details && <th scope="col">{pu.colBank}</th>}
                 <th scope="col">{pu.colStatus}</th>
                 {canManage && (
                   <th scope="col">
@@ -173,36 +177,41 @@ export function VendorsPage() {
               </tr>
             </thead>
             <tbody>
-              {vendors.map((v) => (
-                <tr key={v.vendorId}>
-                  <td>
-                    {v.name}
-                    {v.contactName && <div className="small muted">{v.contactName}</div>}
-                  </td>
-                  <td>
-                    <PhoneLink number={v.phone} name={v.contactName || v.name} />
-                    {v.email && <div className="small">{v.email}</div>}
-                  </td>
-                  <td className="nowrap">{v.gstin ?? '—'}</td>
-                  <td>{pu.termsDays(v.paymentTermsDays)}</td>
-                  <td className="nowrap">{v.bank ? pu.bankMasked(v.bank.bankName, v.bank.last4) : '—'}</td>
-                  <td>
-                    <VendorBadge status={v.status} />
-                  </td>
-                  {canManage && (
-                    <td className="row">
-                      <button type="button" className="btn btn-text" onClick={() => setEditing(v)}>
-                        {pu.edit}
-                        <span className="sr-only"> {v.name}</span>
-                      </button>
-                      <button type="button" className="btn btn-text" disabled={status.busy} onClick={() => toggle(v)}>
-                        {v.status === 'ACTIVE' ? pu.deactivate : pu.activate}
-                        <span className="sr-only"> {v.name}</span>
-                      </button>
+              {vendors.map((v) => {
+                const full = 'phone' in v ? v : null;
+                return (
+                  <tr key={v.vendorId}>
+                    <td>
+                      {v.name}
+                      {full?.contactName && <div className="small muted">{full.contactName}</div>}
                     </td>
-                  )}
-                </tr>
-              ))}
+                    {full && (
+                      <td>
+                        <PhoneLink number={full.phone} name={full.contactName || full.name} />
+                        {full.email && <div className="small">{full.email}</div>}
+                      </td>
+                    )}
+                    {full && <td className="nowrap">{full.gstin ?? '—'}</td>}
+                    <td>{pu.termsDays(v.paymentTermsDays)}</td>
+                    {full && <td className="nowrap">{full.bank ? pu.bankMasked(full.bank.bankName, full.bank.last4) : '—'}</td>}
+                    <td>
+                      <VendorBadge status={v.status} />
+                    </td>
+                    {canManage && full && (
+                      <td className="row">
+                        <button type="button" className="btn btn-text" onClick={() => setEditing(full)}>
+                          {pu.edit}
+                          <span className="sr-only"> {v.name}</span>
+                        </button>
+                        <button type="button" className="btn btn-text" disabled={status.busy} onClick={() => toggle(v)}>
+                          {v.status === 'ACTIVE' ? pu.deactivate : pu.activate}
+                          <span className="sr-only"> {v.name}</span>
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </TableWrap>

@@ -15,7 +15,7 @@ import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { pu } from '../../strings/purchasing';
 import { BookPicker } from '../catalogue/BookPicker';
-import { Dialog, Form, FormError, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
+import { Dialog, Form, FormError, IssueAt, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
 import { paiseOrZero, rupeeText } from '../cash/parts';
 
 /** A line as typed: numbers as text until they are sent. */
@@ -111,6 +111,8 @@ export function OrderDialog({
       discount: disc === null ? pu.discountError : undefined,
       title: d.title.trim() ? undefined : pu.titleError,
       isbn: d.kind === 'BOOK' && !d.bookId && !isbn ? pu.isbnError : undefined,
+      // Receive books finds what came by its ISBN: a catalogue title without one could never be received on the order.
+      bookId: d.kind === 'BOOK' && d.bookId && !d.isbn ? pu.noIsbnInCatalogue : undefined,
     };
     const figures = quantity !== null && price !== null && disc !== null ? lineFigures({ unitPriceMinor: price, discountBp: disc, gstBp: d.gstBp }, quantity) : null;
     return { d, quantity, price, disc, isbn, problems, figures };
@@ -194,10 +196,13 @@ export function OrderDialog({
                   )}
                   {p.d.looked && <p className="small muted">{p.d.looked === 'catalogue' ? pu.inCatalogue : p.d.looked === 'new' ? pu.newTitle_ : pu.notFoundIsbn}</p>}
                   {p.d.kind === 'BOOK' && p.d.bookId ? (
-                    <p className="span-2">
-                      <strong>{p.d.title}</strong>
-                      {p.d.author && <span className="muted"> · {p.d.author}</span>}
-                    </p>
+                    <div className="span-2">
+                      <p>
+                        <strong>{p.d.title}</strong>
+                        {p.d.author && <span className="muted"> · {p.d.author}</span>}
+                      </p>
+                      <IssueAt name={`lines.${i}.bookId`} value={p.d.bookId} error={show(p.problems.bookId)} />
+                    </div>
                   ) : (
                     <>
                       <TextField name={`lines.${i}.title`} label={p.d.kind === 'BOOK' ? pu.titleLabel : pu.itemLabel} value={p.d.title} onChange={(v) => patch(p.d.key, { title: v })} error={show(p.problems.title)} />

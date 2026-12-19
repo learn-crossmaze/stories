@@ -27,6 +27,8 @@ export type PurchaseOrderStatus = (typeof PURCHASE_ORDER_STATUSES)[number];
 
 /** The statuses in which deliveries are received against an order. */
 export const RECEIVING: readonly PurchaseOrderStatus[] = ['APPROVED', 'SENT', 'PARTLY_RECEIVED'];
+/** The statuses an order can be sent (or sent again) to its vendor in: approved, and still waiting for (some of) its delivery. */
+export const SENDABLE: readonly PurchaseOrderStatus[] = ['APPROVED', 'SENT', 'PARTLY_RECEIVED'];
 
 /** A purchase order of a branch (purchasing/orders.ts, inventory/receive.ts; docs/PURCHASING.md). */
 export const purchaseOrderMachine = new StateMachine<PurchaseOrderStatus>({
@@ -38,7 +40,7 @@ export const purchaseOrderMachine = new StateMachine<PurchaseOrderStatus>({
     'up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. ' +
     'Approved, it is sent to the vendor (by email with the order as a PDF where email is on, or by hand), and its deliveries are received against its lines: books through Receive books, ' +
     'which adds the copies, other items on the order’s page. It is partly received until everything ordered has come, and closed when nothing more will come (what was short is listed). ' +
-    'Before anything comes it can be cancelled instead.',
+    'Before anything comes or is billed it can be cancelled instead; one billed in advance whose delivery won’t come is closed with a reason.',
   states: {
     DRAFT: 'being written, not sent for approval yet',
     PENDING: 'waiting for approval',
@@ -47,7 +49,7 @@ export const purchaseOrderMachine = new StateMachine<PurchaseOrderStatus>({
     PARTLY_RECEIVED: 'partly received',
     RECEIVED: 'received in full',
     CLOSED: 'closed: nothing more will come',
-    CANCELLED: 'cancelled before anything came',
+    CANCELLED: 'cancelled before anything came or was billed',
   },
   initial: ['DRAFT', 'PENDING', 'APPROVED'],
   transitions: [
@@ -63,6 +65,8 @@ export const purchaseOrderMachine = new StateMachine<PurchaseOrderStatus>({
     { from: 'PARTLY_RECEIVED', to: 'RECEIVED', note: 'The rest received.', permission: ['copies.manage', 'purchasing.manage'], action: ['copies.receive', 'purchase.receive'] },
     { from: 'PARTLY_RECEIVED', to: 'CLOSED', note: 'Closed with a reason: the rest will not come (what was short is listed).', permission: 'purchasing.manage', action: 'purchase.close' },
     { from: 'RECEIVED', to: 'CLOSED', note: 'Closed once everything came.', permission: 'purchasing.manage', action: 'purchase.close' },
+    { from: 'APPROVED', to: 'CLOSED', note: 'Billed in advance, then closed with a reason: nothing will come (what was short is listed).', permission: 'purchasing.manage', action: 'purchase.close' },
+    { from: 'SENT', to: 'CLOSED', note: 'Billed in advance, then closed with a reason: nothing will come (what was short is listed).', permission: 'purchasing.manage', action: 'purchase.close' },
     { from: 'DRAFT', to: 'CANCELLED', note: 'Cancelled with a reason.', permission: 'purchasing.manage', action: 'purchase.cancel' },
     { from: 'PENDING', to: 'CANCELLED', note: 'Cancelled with a reason.', permission: 'purchasing.manage', action: 'purchase.cancel' },
     { from: 'APPROVED', to: 'CANCELLED', note: 'Cancelled with a reason, before anything came.', permission: 'purchasing.manage', action: 'purchase.cancel' },

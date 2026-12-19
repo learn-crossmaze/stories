@@ -79,8 +79,10 @@ with all branches, and never by the person who raised them (docs/EXPENSES.md §3
 received only by someone with `cash.manage` for all branches, never by the person handing it over (docs/CASHBOOK.md §5).
 Purchase orders (`purchasing.approve`) are approved by their total: up to the organization's self-approval amount as
 they are sent, up to the branch's limit at the branch, above it only with all branches, and never by the person who
-raised them; vendors, which belong to no branch, are changed only with `purchasing.manage` for all branches
-(docs/PURCHASING.md §2, §4).
+raised them; vendors, which belong to no branch, are changed only with `purchasing.manage` for all branches, and their
+contact, address, GSTIN and bank details are read only with `purchasing.view` for all branches (those who see
+purchasing at some branches pick a vendor by its name and terms; each order shows its own vendor's contact; D52,
+docs/PURCHASING.md §2, §4).
 
 **Master control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
 branches), read-only; only a **Super Admin** changes the switches (`modules-set`). A module switched off is refused

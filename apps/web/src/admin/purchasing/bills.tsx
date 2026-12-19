@@ -17,7 +17,11 @@ export const BillBadge = makeStatusBadge<Bill['status']>({ UNPAID: 'warn', PAID:
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 /** A flag in plain words. */
-export const flagText = (f: BillFlag) => (f.kind === 'AMOUNT_DIFFERS' ? pu.differs(money(Math.abs(f.differenceMinor)), f.differenceMinor > 0) : pu.moreThanReceived(f.title, f.billed, f.received));
+export function flagText(f: BillFlag): string {
+  if (f.kind === 'AMOUNT_DIFFERS') return pu.differs(money(Math.abs(f.differenceMinor)), f.differenceMinor > 0);
+  if (f.kind === 'SAME_NUMBER') return pu.sameNumber(f.orderNumbers);
+  return pu.moreThanReceived(f.title, f.billed, f.received);
+}
 
 /** A bill against an order: what it bills line by line (what came and isn't billed yet, to start with), its amount, and why it differs. */
 export function BillDialog({ orgId, order, onClose, onDone }: { orgId: string; order: Order; onClose: () => void; onDone: (dueOn: string) => void }) {
