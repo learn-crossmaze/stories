@@ -25,6 +25,7 @@ import {
   offerAcceptanceMachine,
   payrollRunMachine,
 } from './hr.js';
+import { importBatchMachine, inviteMachine } from './imports.js';
 import { memberMachine } from './members.js';
 import { emailMachine, whatsAppMachine } from './messaging.js';
 import { purchaseOrderMachine, vendorBillMachine, vendorMachine } from './purchasing.js';
@@ -70,6 +71,8 @@ export const ALL_MACHINES = [
   vendorMachine,
   purchaseOrderMachine,
   vendorBillMachine,
+  importBatchMachine,
+  inviteMachine,
 ] as const;
 
 /** A status field no machine declares yet: its writes are checked by their commands alone. */

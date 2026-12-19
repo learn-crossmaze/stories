@@ -532,5 +532,6 @@ export const authErrorMessage: Record<AuthFailureCode, string> = {
   unauthorizedDomain: "Sign-in isn't allowed from this web address yet. Please contact Stories support.",
   linkRequired:
     'This email already has a Stories account. Sign in once with your password or Google below; your Zoho Mail account is then linked, and next time Continue with Zoho Mail works on its own.',
+  signInLinkSpent: 'This sign-in link has expired or was already used. Ask for a new one below.',
   unknown: 'Please try again. If it keeps happening, contact your branch.',
 };

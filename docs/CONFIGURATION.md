@@ -35,7 +35,7 @@ again; a page only says that one is set (docs/DECISIONS.md D23).
 
 | Setting | Console page | Stored at | Level | Who can change it |
 |---|---|---|---|---|
-| Organizations: name, active or suspended | Organization → Organizations | `orgs/{o}` | Organization | Super Admin |
+| Organizations: name, active or suspended; a franchise owner invited by email (Invite a franchise owner) gets a new franchise organization of the name given when they accept, with Stories' standard settings and them as its owner at every branch, to add its branches, plans and settings (docs/RBAC.md §4.3) | Organization → Organizations | `orgs/{o}`, the invitation in `invites/{id}` | Organization | Super Admin |
 | Branding: logo (PNG or JPEG, at most 500 KB), brand colour, short name (see Branding below) | Master control → Branding | `orgs/{o}` (`branding`), the logo file in Storage at `branding/{o}/` | Organization | `config.manage` with all branches (Branch Owner with all branches) |
 | Branches: name, code (fixed once made), state (it decides the professional tax its staff pay), address, contact, opening hours, weekly offs | Organization → Branches | `orgs/{o}/branches/{b}` | Branch | `branches.manage` with all branches (Branch Owner with all branches) |
 | Numbering of copies, members and shelves | Organization → Branches → numbering | `orgs/{o}/branches/{b}` (`numbering`) | Branch | `branches.manage` with all branches |

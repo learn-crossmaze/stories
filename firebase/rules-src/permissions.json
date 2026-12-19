@@ -109,7 +109,8 @@
       "config.manage",
       "targets.manage",
       "invoices.configure",
-      "discounts.manage"
+      "discounts.manage",
+      "records.import"
     ]
   },
   "corporateOnly": {
@@ -281,7 +282,8 @@
         "reviews.manage": "Weekly branch reviews: the week's figures, minutes and action points",
         "config.manage": "Master control: branding, library rules, and seeing the module switches",
         "org.manage": "Organizations",
-        "records.delete": "Delete a member, employee or copy added by mistake, before anything was done with it"
+        "records.delete": "Delete a member, employee or copy added by mistake, before anything was done with it",
+        "records.import": "Import members, subscriptions, deposits and books on loan from an old system, and roll an import back"
       }
     }
   ],
@@ -692,6 +694,9 @@
       "SLIB"
     ],
     "org.manage": [],
-    "records.delete": []
+    "records.delete": [],
+    "records.import": [
+      "OWN"
+    ]
   }
 }

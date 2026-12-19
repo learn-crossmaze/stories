@@ -32,8 +32,10 @@ describe('notification registry', () => {
   it('keeps today’s behaviour: emails are off until chosen, WhatsApp and in-app notices on as before', () => {
     // Added 2026-12-18: the birthday wishes, off on every channel until an organization chooses them (D46).
     const offUntilChosen = ['birthday_member', 'birthday_staff'];
+    // 2026-12-19: except the invitation, which goes only when someone invites a person by email (organization/invites.ts).
+    const emailOn = ['staff_invite'];
     for (const e of NOTIFY_EVENTS) {
-      if (e.channels.email) expect(e.channels.email.on, e.key).toBe(false);
+      if (e.channels.email) expect(e.channels.email.on, e.key).toBe(emailOn.includes(e.key));
       if (offUntilChosen.includes(e.key)) {
         for (const c of CHANNELS) if (e.channels[c]) expect(e.channels[c]!.on, `${e.key} ${c}`).toBe(false);
         continue;
@@ -59,8 +61,9 @@ describe('notification registry', () => {
     expect(daily.channels).toEqual({ email: expect.objectContaining({ on: false }) });
     expect(daily.to).toEqual({ kind: 'person' });
     expect(daily.variables.map((v) => v.key)).toEqual(['employee_name', 'branch_name', 'date', 'summary', 'link']);
-    // The invitation is the one email still waiting for something to send it.
-    expect(NOTIFY_EVENTS.filter((e) => e.planned).map((e) => e.key)).toEqual(['staff_invite']);
+    // 2026-12-19: the invitation is sent too now (organization/invites.ts), on unless switched off: no email waits any more.
+    expect(NOTIFY_EVENTS.filter((e) => e.planned).map((e) => e.key)).toEqual([]);
+    expect(NOTIFY_EVENTS.find((e) => e.key === 'staff_invite')!.channels.email?.on).toBe(true);
   });
 
   it('lets the alerts that something is failing be switched off nowhere in the app', () => {

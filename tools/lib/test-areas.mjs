@@ -19,8 +19,9 @@ export const SUITES = {
 export const AREAS = {
   core: ['core', 'router', 'routesClosed', 'limits', 'audit', 'secrets', 'sealing', 'reads', 'money', 'rbac', 'apiBackend', 'commandRetry', 'useAsync', 'usePagedQuery', 'sharedLoad', 'perf', 'readCache', 'dispatch', 'lazyEntry', 'queryIndexes'],
   platform: ['m03', 'sealing', 'core', 'secondStep', 'files$', 'leftover'],
-  // 2026-12-18: branchArchive (open work before a branch is archived).
-  organization: ['m03', 'roles', 'accessPanel', 'staffData', 'numbering', 'auditPage', 'setupCounts', 'workspace', 'rbac', 'branchArchive'],
+  // 2026-12-18: branchArchive (open work before a branch is archived), invite (staff and franchise owners invited by
+  // email, docs/RBAC.md §4.3).
+  organization: ['m03', 'roles', 'accessPanel', 'staffData', 'numbering', 'auditPage', 'setupCounts', 'workspace', 'rbac', 'branchArchive', 'invite'],
   catalogue: ['catalogue', 'book', 'isbn', 'covers', 'lookup', 'library', 'searchWords', 'orderSheet', 'phase1'],
   inventory: ['inventory', 'copy', 'shelve', 'receive', 'labels', 'barcode', 'scanInput', 'camera', 'library', 'phase1', 'recordDelete', 'deleteRecord'],
   members: ['member', 'idcard', 'exportLists', 'library', 'phase1', 'recordDelete', 'deleteRecord'],
@@ -51,6 +52,8 @@ export const AREAS = {
   // Vendors, purchase orders, receiving books against them and vendor bills (docs/PURCHASING.md); Receive books takes
   // the order's lines, so its tests come too.
   purchasing: ['purchasing', 'receive'],
+  // 2026-12-18: bringing members, plans, deposits and books on loan in from an old system (docs/IMPORT.md).
+  imports: ['import'],
   site: { match: ['site', 'website', 'blog'], site: true },
   console: [
     'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',

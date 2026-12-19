@@ -704,16 +704,15 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     group: 'STAFF',
     label: 'Invitation to Stories',
     audience: 'STAFF',
-    when: 'Someone is given a role in Stories for the first time (not sent yet).',
+    when: 'Someone is invited by email to work in Stories (Staff → Invite by email), or to run a new franchise organization (organization/invites.ts). Sent again with a new link when the invitation is resent.',
     to: person,
-    variables: [v('name', 'Their name', 'Lata Iyer'), v('organization_name', 'Organization', 'Stories for All'), v('link', 'Where to sign in', 'https://app.storiesforall.in')],
-    planned: true,
+    variables: [v('name', 'Their name', 'Lata Iyer'), v('organization_name', 'Organization', 'Stories for All'), v('link', 'The invitation link (works once, for 7 days)', 'https://app.storiesforall.in/invite')],
     channels: {
       email: {
-        on: false,
+        on: true,
         subject: "You're invited to {{organization_name}} on Stories",
         body:
-          'Hello {{name}},\n\n{{organization_name}} has given you access to Stories, its library staff console. Sign in with this email address at {{link}}.\n\nIf you weren\'t expecting this, you can ignore this email.',
+          'Hello {{name}},\n\nYou are invited to {{organization_name}} on Stories, its library staff console. Open the link below and sign in with this email address (with Google, or with a sign-in link we email you) to accept: {{link}}\n\nThe link works once, for 7 days. If you weren\'t expecting this, you can ignore this email.',
       },
     },
   },

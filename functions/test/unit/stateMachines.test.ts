@@ -29,6 +29,7 @@ import {
   payrollRunMachine,
 } from '../../src/machines/hr.js';
 import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
+import { importBatchMachine, inviteMachine } from '../../src/machines/imports.js';
 import { memberMachine } from '../../src/machines/members.js';
 import { emailMachine, whatsAppMachine } from '../../src/machines/messaging.js';
 import { discountMachine, memberDiscountMachine } from '../../src/machines/discounts.js';
@@ -93,6 +94,8 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     moves: [
       'AVAILABLE>RESERVED', 'AVAILABLE>ISSUED', 'AVAILABLE>IN_TRANSIT', 'AVAILABLE>UNDER_INSPECTION', 'AVAILABLE>DAMAGED', 'AVAILABLE>LOST', 'AVAILABLE>RETIRED',
       'RESERVED>AVAILABLE', 'RESERVED>ISSUED', 'ISSUED>UNDER_INSPECTION', 'ISSUED>LOST',
+      // 2026-12-19: a loan brought in by an import, rolled back before anything else happened to it (imports/rollback.ts).
+      'ISSUED>AVAILABLE',
       'IN_TRANSIT>AVAILABLE', 'IN_TRANSIT>DAMAGED', 'IN_TRANSIT>UNDER_INSPECTION', 'UNDER_INSPECTION>AVAILABLE', 'UNDER_INSPECTION>DAMAGED',
       'DAMAGED>AVAILABLE', 'DAMAGED>RETIRED', 'DAMAGED>LOST', 'LOST>UNDER_INSPECTION', 'LOST>RETIRED',
     ],
@@ -245,6 +248,16 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     ],
   },
   { machine: vendorBillMachine, initial: ['UNPAID'], moves: ['UNPAID>PAID', 'UNPAID>CANCELLED'] },
+  // 2026-12-19: importing from an old system (imports/) and invitations by email (organization/invites.ts).
+  {
+    machine: importBatchMachine,
+    initial: ['STAGING'],
+    moves: [
+      'STAGING>CHECKING', 'CHECKED>CHECKING', 'CHECKING>CHECKED', 'CHECKED>IMPORTING', 'IMPORTING>DONE', 'DONE>ROLLING_BACK', 'ROLLING_BACK>ROLLED_BACK',
+      'ROLLING_BACK>DONE', 'STAGING>CANCELLED', 'CHECKED>CANCELLED',
+    ],
+  },
+  { machine: inviteMachine, initial: ['PENDING'], moves: ['PENDING>ACCEPTED', 'PENDING>CANCELLED'] },
 ];
 
 describe('the state machine helper', () => {

@@ -21,6 +21,7 @@ import { cb } from '../strings/cash';
 import { ex } from '../strings/expenses';
 import { pu } from '../strings/purchasing';
 import { iv } from '../strings/invoices';
+import { im } from '../strings/imports';
 import type { IconName } from '../shared/ui';
 import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
 
@@ -208,6 +209,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminBranches, label: t.navBranches, icon: 'store', requires: ['branches.manage', 'staff.view'], page: 'branches.view' },
       { to: paths.adminDepartments, label: t.navDepartments, icon: 'tree', requires: ['departments.manage', 'staff.view'], page: 'branches.view' },
       { to: paths.adminStaff, label: t.navStaff, icon: 'key', requires: 'staff.view' },
+      // Bringing records in from an old system: owners with every branch (docs/IMPORT.md).
+      { to: paths.adminImport, label: im.nav, icon: 'upload', requires: 'records.import', module: 'imports' },
       { to: paths.adminWebsiteAdmins, label: st.navWebsiteAdmins, icon: 'people', requires: 'website.manage', module: 'website' },
       // One branch's month beside the month before, printable (docs/INSIGHTS.md).
       { to: paths.adminBranchReport, label: rt.navReport, icon: 'print', requires: 'reports.view', module: 'insights' },

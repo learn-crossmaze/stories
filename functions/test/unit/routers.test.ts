@@ -122,9 +122,24 @@ describe('routers', () => {
       'signin-skip': { perUser: 20 },
       // 2026-12-19: a staff member setting their own kiosk PIN (hr/kiosk.ts); the kiosk's own calls have limits of their own (hr/kioskPublic.ts).
       'kiosk-setPin': { perUser: 10 },
+      // 2026-12-19: importing from an old system (imports/batches.ts), and invitations by email (organization/invites.ts).
+      'imports-create': { perUser: 30 },
+      'imports-addRows': { perUser: 1000 },
+      'imports-check': { perUser: 60 },
+      'imports-run': { perUser: 60 },
+      'imports-rollback': { perUser: 30 },
+      'imports-cancel': { perUser: 60 },
+      'invites-create': { perUser: 60 },
+      'invites-createOwner': { perUser: 30 },
+      'invites-resend': { perUser: 60 },
+      'invites-accept': { perUser: 20 },
     });
     const selfService = Object.keys(API_ROUTES).filter((action) => action.startsWith('me-'));
-    expect(Object.keys(limits).sort()).toEqual([...selfService, 'kiosk-setPin', 'signin-sendCode', 'signin-skip', 'signin-verifyCode'].sort());
+    expect(Object.keys(limits).sort()).toEqual([
+      ...selfService, 'kiosk-setPin', 'signin-sendCode', 'signin-skip', 'signin-verifyCode',
+      ...['create', 'addRows', 'check', 'run', 'rollback', 'cancel'].map((a) => `imports-${a}`),
+      ...['create', 'createOwner', 'resend', 'accept'].map((a) => `invites-${a}`),
+    ].sort());
   });
 
   it('`ping` is the router\'s own and no action of that name exists', () => {

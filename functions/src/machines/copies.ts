@@ -38,9 +38,9 @@ export const copyMachine = new StateMachine<CopyStatus>({
     {
       from: 'AVAILABLE',
       to: 'ISSUED',
-      note: 'Issued at the desk, in an exchange, or sent out on a home delivery.',
-      permission: ['loans.issue', 'exchanges.process', 'delivery.assign'],
-      action: ['circulation.issue', 'circulation.exchange', 'delivery.dispatch'],
+      note: 'Issued at the desk, in an exchange, or sent out on a home delivery; or a book on loan in an old system brought in by an import.',
+      permission: ['loans.issue', 'exchanges.process', 'delivery.assign', 'records.import'],
+      action: ['circulation.issue', 'circulation.exchange', 'delivery.dispatch', 'loan.import'],
     },
     { from: 'AVAILABLE', to: 'IN_TRANSIT', note: 'Sent to another branch on a transfer.', permission: 'books.transfer', action: 'transfer.dispatch' },
     { from: 'AVAILABLE', to: 'UNDER_INSPECTION', note: 'Allowed for a copy on the shelf that needs checking; no screen offers it yet.' },
@@ -70,6 +70,13 @@ export const copyMachine = new StateMachine<CopyStatus>({
       action: ['circulation.return', 'circulation.exchange', 'delivery.receive'],
     },
     { from: 'ISSUED', to: 'LOST', note: 'The borrower lost it: its loan is declared lost.', permission: 'copies.writeOff', action: 'loan.declareLost' },
+    {
+      from: 'ISSUED',
+      to: 'AVAILABLE',
+      note: 'Its loan was brought in by an import that is rolled back before anything else happened to it: the copy is as it was before the import.',
+      permission: 'records.import',
+      action: 'loan.importUndone',
+    },
     {
       from: 'IN_TRANSIT',
       to: 'AVAILABLE',

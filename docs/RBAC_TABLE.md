@@ -175,3 +175,4 @@ Stories answers them ([RBAC.md](RBAC.md) §4.2).
 | `config.manage` ¹ | Master control: branding, library rules, and seeing the module switches | ✓ | ✓ |  |  |  |  |  |  |  |
 | `org.manage` ³ | Organizations | ✓ |  |  |  |  |  |  |  |  |
 | `records.delete` ³ | Delete a member, employee or copy added by mistake, before anything was done with it | ✓ |  |  |  |  |  |  |  |  |
+| `records.import` ¹ | Import members, subscriptions, deposits and books on loan from an old system, and roll an import back | ✓ | ✓ |  |  |  |  |  |  |  |

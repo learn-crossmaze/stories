@@ -19,7 +19,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 
 | Machine | Kept in | Statuses | Transitions |
 |---|---|--:|--:|
-| Copy (`copy`) | `orgs/{orgId}/copies` | 8 | 21 |
+| Copy (`copy`) | `orgs/{orgId}/copies` | 8 | 22 |
 | Loan (`loan`) | `orgs/{orgId}/loans` | 3 | 2 |
 | Reservation (`reservation`) | `orgs/{orgId}/reservations` | 5 | 5 |
 | Transfer (`transfer`) | `orgs/{orgId}/transfers` | 4 | 3 |
@@ -58,6 +58,8 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Vendor (`vendor`) | `orgs/{orgId}/vendors` | 2 | 2 |
 | Purchase order (`purchaseOrder`) | `orgs/{orgId}/purchaseOrders` | 8 | 18 |
 | Vendor bill (`vendorBill`) | `orgs/{orgId}/vendorBills` | 3 | 2 |
+| Import (`importBatch`) | `orgs/{orgId}/imports` | 8 | 10 |
+| Invitation (`invite`) | `invites` | 3 | 2 |
 
 ## Copy (`copy`)
 
@@ -81,6 +83,7 @@ stateDiagram-v2
   RESERVED --> ISSUED
   ISSUED --> UNDER_INSPECTION
   ISSUED --> LOST: loan.declareLost
+  ISSUED --> AVAILABLE: loan.importUndone
   IN_TRANSIT --> AVAILABLE: transfer.receive
   IN_TRANSIT --> DAMAGED: transfer.receive
   IN_TRANSIT --> UNDER_INSPECTION
@@ -108,7 +111,7 @@ stateDiagram-v2
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
 | `AVAILABLE` | `RESERVED` | — | — | Set aside for a member's reservation: placed while a copy is on the shelf, or the copy came back to the shelf (inspection passed, repaired, received from a transfer, another hold released) or was added while a member waited for its title at the branch. |
-| `AVAILABLE` | `ISSUED` | `loans.issue`, `exchanges.process`, `delivery.assign` | `circulation.issue`, `circulation.exchange`, `delivery.dispatch` | Issued at the desk, in an exchange, or sent out on a home delivery. |
+| `AVAILABLE` | `ISSUED` | `loans.issue`, `exchanges.process`, `delivery.assign`, `records.import` | `circulation.issue`, `circulation.exchange`, `delivery.dispatch`, `loan.import` | Issued at the desk, in an exchange, or sent out on a home delivery; or a book on loan in an old system brought in by an import. |
 | `AVAILABLE` | `IN_TRANSIT` | `books.transfer` | `transfer.dispatch` | Sent to another branch on a transfer. |
 | `AVAILABLE` | `UNDER_INSPECTION` | — | — | Allowed for a copy on the shelf that needs checking; no screen offers it yet. |
 | `AVAILABLE` | `DAMAGED` | — | — | Allowed for a copy found damaged on the shelf; no screen offers it yet (damage is recorded at inspection). |
@@ -118,6 +121,7 @@ stateDiagram-v2
 | `RESERVED` | `ISSUED` | `loans.issue`, `exchanges.process`, `delivery.assign` | `circulation.issue`, `circulation.exchange`, `delivery.dispatch` | Collected by the member it was held for: at the desk, in an exchange, or on a home delivery. |
 | `ISSUED` | `UNDER_INSPECTION` | `loans.return`, `exchanges.process`, `delivery.manage` | `circulation.return`, `circulation.exchange`, `delivery.receive` | Returned, at any branch (which then holds it): at the desk, in an exchange, or in a delivery bag received. |
 | `ISSUED` | `LOST` | `copies.writeOff` | `loan.declareLost` | The borrower lost it: its loan is declared lost. |
+| `ISSUED` | `AVAILABLE` | `records.import` | `loan.importUndone` | Its loan was brought in by an import that is rolled back before anything else happened to it: the copy is as it was before the import. |
 | `IN_TRANSIT` | `AVAILABLE` | `books.transfer` | `transfer.receive` | Received at the destination in good order: on its shelf there, or straight to a member waiting there. |
 | `IN_TRANSIT` | `DAMAGED` | `books.transfer` | `transfer.receive` | Received at the destination damaged. |
 | `IN_TRANSIT` | `UNDER_INSPECTION` | — | — | Allowed for a copy received to be checked first; the receive screen shelves it or sets it aside instead. |
@@ -1417,6 +1421,83 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `UNPAID` | `PAID` | `purchasing.manage` | `purchase.billPaid` | Marked paid, with the date and the bank’s reference. |
 | `UNPAID` | `CANCELLED` | `purchasing.manage` | `purchase.billCancel` | Cancelled with a reason: what it billed can be billed again. |
+
+## Import (`importBatch`)
+
+One file of members, subscriptions, deposits or books on loan brought in from an old system. Its rows arrive first; the check reads every row and changes nothing; the import brings in the rows that passed, each once; while nothing has happened to what it brought in, it can be rolled back. The checking, importing and rolling back run as a job, a part at a time, so a big file never times out.
+
+- Kept in: `orgs/{orgId}/imports`, field `status`
+- A new import starts as: `STAGING`
+- Final (nothing leaves it): `ROLLED_BACK`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> STAGING
+  STAGING --> CHECKING: import.check
+  CHECKED --> CHECKING: import.check
+  CHECKING --> CHECKED
+  CHECKED --> IMPORTING: import.run
+  IMPORTING --> DONE
+  DONE --> ROLLING_BACK: import.rollback
+  ROLLING_BACK --> ROLLED_BACK
+  ROLLING_BACK --> DONE
+  STAGING --> CANCELLED: import.cancel
+  CHECKED --> CANCELLED: import.cancel
+  ROLLED_BACK --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the import is |
+|---|---|
+| `STAGING` | receiving its rows |
+| `CHECKING` | being checked |
+| `CHECKED` | checked, ready to import |
+| `IMPORTING` | being imported |
+| `DONE` | imported |
+| `ROLLING_BACK` | being rolled back |
+| `ROLLED_BACK` | rolled back |
+| `CANCELLED` | left without importing |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `STAGING` | `CHECKING` | `records.import` | `import.check` | Every row has arrived: the check starts. |
+| `CHECKED` | `CHECKING` | `records.import` | `import.check` | Checked again (the records it is checked against may have changed). |
+| `CHECKING` | `CHECKED` | Stories (automatic) | — | Every row checked: the report says which rows can be imported and what to fix in the others. |
+| `CHECKED` | `IMPORTING` | `records.import` | `import.run` | The import starts, with the rows that passed the check. |
+| `IMPORTING` | `DONE` | Stories (automatic) | — | Every row imported, left out or failed, with its reason. |
+| `DONE` | `ROLLING_BACK` | `records.import` | `import.rollback` | Rolling back starts, with a reason. |
+| `ROLLING_BACK` | `ROLLED_BACK` | Stories (automatic) | — | What it brought in is removed (a record changed meanwhile is kept and listed). |
+| `ROLLING_BACK` | `DONE` | Stories (automatic) | — | (Refused: something it brought in had been used or changed, so nothing was removed.) |
+| `STAGING` | `CANCELLED` | `records.import` | `import.cancel` | Left without importing. |
+| `CHECKED` | `CANCELLED` | `records.import` | `import.cancel` | Left without importing. |
+
+## Invitation (`invite`)
+
+An invitation by email to join an organization as staff with the roles and branches given, or (from a Super Admin) to run a new franchise organization. Its link works once and for 7 days from when it was last sent; sending it again makes a new link and the old one stops working.
+
+- Kept in: `invites`, field `status`
+- A new invitation starts as: `PENDING`
+- Final (nothing leaves it): `ACCEPTED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDING
+  PENDING --> ACCEPTED: invite.accept
+  PENDING --> CANCELLED: invite.cancel
+  ACCEPTED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the invitation is |
+|---|---|
+| `PENDING` | waiting to be accepted |
+| `ACCEPTED` | accepted |
+| `CANCELLED` | cancelled |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `PENDING` | `ACCEPTED` | — | `invite.accept` | The person it was sent to signs in with that email address and accepts it: their roles are given (or their organization made). |
+| `PENDING` | `CANCELLED` | `staff.manageRoles` | `invite.cancel` | Cancelled by someone who gives roles there (a Super Admin for a franchise owner): the link stops working. |
 
 ## Statuses without a machine
 

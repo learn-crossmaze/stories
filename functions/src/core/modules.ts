@@ -143,6 +143,12 @@ export const MODULES = {
       'The fixed list of member discounts the owners keep (a percentage or an amount, for some plans, between two dates), giving one when a plan is sold at the counter, a second person approving one above the limit before the payment is taken, and the reports per discount.',
     isNew: true,
   },
+  imports: {
+    label: 'Import from an old system',
+    about:
+      'Bringing members (with their family members), active subscriptions, deposits held and books on loan in from Excel or CSV files of an old system: a template for each, a check of every row that changes nothing, the import in batches, and rolling an import back while nothing has happened to what it brought in.',
+    isNew: true,
+  },
   // Came after the switches but On from the start (docs/DECISIONS.md D38): it shows each person only the slide decks
   // of the Help guides, which are there for everyone anyway, and their own progress.
   training: {

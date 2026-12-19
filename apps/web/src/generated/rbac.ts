@@ -471,7 +471,10 @@ export const PERMISSIONS = {
     "SLIB"
   ],
   "org.manage": [],
-  "records.delete": []
+  "records.delete": [],
+  "records.import": [
+    "OWN"
+  ]
 } as const satisfies Record<string, readonly string[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -564,11 +567,12 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "targets.manage": "17",
   "reviews.manage": "18",
   "org.manage": "14",
-  "records.delete": "15"
+  "records.delete": "15",
+  "records.import": "1p"
 };
 
 /** Count only for someone whose access covers all branches. */
-export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage","invoices.configure","discounts.manage"];
+export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage","invoices.configure","discounts.manage","records.import"];
 
 /** Count only in the corporate organization (head office: the shared catalogue, the website). */
 export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete","website.manage"];
@@ -734,7 +738,8 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "reviews.manage": "Weekly branch reviews: the week's figures, minutes and action points",
       "config.manage": "Master control: branding, library rules, and seeing the module switches",
       "org.manage": "Organizations",
-      "records.delete": "Delete a member, employee or copy added by mistake, before anything was done with it"
+      "records.delete": "Delete a member, employee or copy added by mistake, before anything was done with it",
+      "records.import": "Import members, subscriptions, deposits and books on loan from an old system, and roll an import back"
     }
   }
 ];

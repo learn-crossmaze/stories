@@ -179,6 +179,11 @@ values in `functions/src/members/limits.ts`, `ME_LIMITS`), and sign-up also one 
 The second sign-in step's actions have limits of their own (`SIGNIN_LIMITS`, `functions/src/platform/secondStep.ts`):
 `signin-sendCode` 10, `signin-verifyCode` 20, `signin-skip` 20 per person per hour (docs/RBAC.md §4.2).
 
+Importing from an old system and inviting by email have them too (docs/IMPORT.md, docs/RBAC.md §4.3), per person per
+hour: `imports-create` 30, `imports-addRows` 1,000 (a file of 20,000 rows is 100 calls), `imports-check` 60,
+`imports-run` 60, `imports-rollback` 30, `imports-cancel` 60; `invites-create` 60, `invites-createOwner` 30,
+`invites-resend` 60, `invites-accept` 20.
+
 - **How it counts** (`functions/src/core/limits.ts`): one counter per action, key (`uid` or `orgId`) and clock hour
   (UTC), `rateLimits/{action}:uid:{uid}@{YYYY-MM-DDTHH}` (or `:org:{orgId}`), deleted by a TTL policy on `expireAt`
   an hour after its hour ends. Clients can neither read nor write them.
@@ -251,6 +256,12 @@ domain on an instance, when it takes over 250 ms, has a line of its own (`loadMs
 | `branches-setNumbering` | `branches.manage` (at branch) | `orgId, branchId, copy, member, location, employee` (patterns, `''` = default; see NUMBERING.md) |
 | `staff-setRoles` | `staff.manageRoles` (checked before the email is looked up, so no one else learns whether it has an account) + grant rules (RBAC.md §4.1) | `orgId, email, roles[], branchIds[], employeeId?` (blank = keep or auto-number; the web no longer sends it: IDs are set on the employee record) |
 | `staff-revoke` | same | `orgId, uid, reason` |
+| `invites-create` | as `staff-setRoles` (the grant rules apply to the roles and branches invited to); email must be on (`INVITE_EMAIL_OFF`) | `orgId, name, email, roles[], customRoles[], branchIds[]` → `inviteId`. `ALREADY_STAFF` (they have roles here), `INVITE_PENDING` (one is waiting). The email with the link goes after the commit (docs/RBAC.md §4.3) |
+| `invites-createOwner` | Super Admin; email set up | `orgName, name, email` → `inviteId`: a new franchise owner, whose organization is made when they accept |
+| `invites-resend` / `invites-cancel` | as for making it | `inviteId`: a new link for 7 more days (the old one stops working) / the link stops working |
+| `invites-accept` | the person invited: a valid link, signed in with the address it was sent to (verified) | `inviteId, token` → `orgId, orgName`. `INVITE_NOT_FOUND` (a wrong or replaced link), `INVITE_EXPIRED`, `INVITE_USED`, `INVITE_CANCELLED`, `INVITE_OTHER_EMAIL`, `NO_PROFILE` |
+| `invites-list` (query) / `invites-owners` (query) | `staff.manageRoles` / Super Admin | `orgId` / — → the invitations, newest first |
+| `imports-*` | `records.import` with all branches; see docs/IMPORT.md §7 | Importing from an old system: `imports-create` (`orgId, kind, fileName, rowCount, keepNumbers`), `-addRows` (`rows`: up to 200 `{ n, cells }`), `-check`, `-run`, `-rollback` (`reason`), `-cancel`, audited `import.*` (and each record `member.import`, `subscription.import`, `deposit.import`, `loan.import`, their `…importUndone`); `-list`, `-get`, `-rows` (queries) |
 | `insights-*`, `summary-*` | see docs/INSIGHTS.md §9 | Branches side by side, branch targets (`insights-setTargets`, audited `config.targets`), the overviews, the monthly report; the daily summary (`summary-today`, `-read` (audited `summary.read`), `-snooze`, `-reads`) |
 | `training-mine` (query) / `training-seen` | a member of the organization's staff, for their own progress only | `orgId` / `orgId, requestId, deck, slides: [{ id, hash }]` (1–100; only what changed is written; not audited, D38). Returns the marks per deck, slide id → the hash it had when seen (docs/HELP.md §5) |
 | `training-team` (query) | `staff.view` at the branch (`branchId: null`: at every branch, listing those with every branch) | `orgId, branchId` → each person's name, roles, permissions and marks, the caller left out |

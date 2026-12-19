@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import type { Timestamp } from 'firebase-admin/firestore';
 
 import type { AgeGroup } from '../catalogue/model.js';
@@ -118,3 +120,19 @@ export interface MemberReferral {
  * deleting a member removes it (members/delete.ts).
  */
 export const referralCodeRef = (code: string) => db.doc(`referralCodes/${code}`);
+
+/**
+ * Where an import from an old system (imports/) notes each row it brought in, by the row's key, so the same row is
+ * never brought in twice, whichever file or batch it comes in again in: `orgs/{o}/importKeys/{key}`. A member's entry
+ * (keyed by their number in the old system, `memberImportKey`) also finds them for the other files (their
+ * subscriptions, deposits and loans). Kept with the members, whose index it mostly is: a member deleted as added by
+ * mistake takes their entry with them (members/delete.ts), so their row can be imported again.
+ */
+export const importKeyRef = (orgId: string, key: string) => db.doc(`orgs/${orgId}/importKeys/${key}`);
+
+/** A key for the import index from the values that make a row the same row (case and spaces don't count). */
+export const importKey = (prefix: 'm' | 's' | 'd' | 'l', ...parts: string[]) =>
+  `${prefix}_${createHash('sha256').update(parts.map((p) => p.trim().toUpperCase()).join('\u0001')).digest('hex').slice(0, 40)}`;
+
+/** A member's entry in the import index: by their number in the old system. */
+export const memberImportKey = (oldNumber: string) => importKey('m', oldNumber);

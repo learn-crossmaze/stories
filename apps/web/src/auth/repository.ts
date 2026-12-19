@@ -6,14 +6,17 @@ import {
   createUserWithEmailAndPassword,
   indexedDBLocalPersistence,
   GoogleAuthProvider,
+  isSignInWithEmailLink,
   linkWithCredential,
   type OAuthCredential,
   OAuthProvider,
   onIdTokenChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
+  sendSignInLinkToEmail,
   setPersistence,
   signInWithEmailAndPassword,
+  signInWithEmailLink,
   signInWithPopup,
   signOut,
   updateProfile,
@@ -43,6 +46,15 @@ export interface AuthRepository {
    */
   signInWithZoho(): Promise<void>;
   sendPasswordReset(email: string): Promise<void>;
+  /**
+   * Emails a one-time sign-in link that brings the person back to `returnTo` (an invitation's page): signing in with
+   * it also confirms the address. Firebase Authentication's Email link sign-in must be switched on.
+   */
+  sendSignInLink(email: string, returnTo: string): Promise<void>;
+  /** Whether this address is a sign-in link from that email. */
+  isSignInLink(url: string): boolean;
+  /** Signs in with a sign-in link opened on this device, for the address it was sent to. */
+  finishSignInLink(email: string, url: string): Promise<void>;
   /**
    * Whether the next sign-in is kept on this device (true, the default) or forgotten when the browser closes (false,
    * for a shared computer). Call it just before signing in: Firebase applies it before the sign-in it precedes.
@@ -161,6 +173,9 @@ export function firebaseAuthRepository(auth: Auth, db: Firestore, fns: Functions
         }
       }),
     sendPasswordReset: (email) => guard(() => sendPasswordResetEmail(auth, email.trim())),
+    sendSignInLink: (email, returnTo) => guard(() => sendSignInLinkToEmail(auth, email.trim(), { url: returnTo, handleCodeInApp: true })),
+    isSignInLink: (url) => isSignInWithEmailLink(auth, url),
+    finishSignInLink: (email, url) => guard(() => signInWithEmailLink(auth, email.trim(), url)),
     keepSignedIn: (keep) => setPersistence(auth, keep ? keptPersistence() : browserSessionPersistence),
     signedInAt: async () => {
       if (!auth.currentUser) return null;

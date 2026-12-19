@@ -76,6 +76,8 @@ function Home() {
 
 // The check-in kiosk: no one is signed in on it (it has the kiosk's own key), so it stays outside the sign-in gate.
 const KioskPage = lazy(async () => ({ default: (await import('./kiosk/KioskPage')).KioskPage }));
+// An invitation's link: opened before the person has any role (often before they have signed in), so outside the gate too.
+const InvitePage = lazy(async () => ({ default: (await import('./public/Invite')).InvitePage }));
 
 export const routes = [
   {
@@ -84,6 +86,15 @@ export const routes = [
     element: (
       <Suspense fallback={<p className="loading">{t.loading}</p>}>
         <KioskPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: paths.invite,
+    errorElement: <RouteError />,
+    element: (
+      <Suspense fallback={<p className="loading">{t.loading}</p>}>
+        <InvitePage />
       </Suspense>
     ),
   },

@@ -3,7 +3,7 @@
 //
 // Code is organized by domain, one folder each: platform, organization,
 // catalogue, inventory, members, billing, circulation, delivery, hr, insights,
-// training, feedback, reviews, records, enquiries, cashbook, expenses, purchasing, invoices (and messaging, site).
+// training, feedback, reviews, records, enquiries, cashbook, expenses, purchasing, invoices, imports (and messaging, site).
 // Each domain's index.ts lists its actions, and routes.ts says where each action is, for the
 // one deployed function `api` (core/router.ts): one Cloud Run service that any
 // call from any screen keeps warm, instead of several that each go cold on their own.
@@ -152,6 +152,17 @@ export const enquiries = {
   fromWebsite: onDocumentCreated(
     { document: 'siteSubmissions/{id}', region: REGION, retry: false },
     lazily('trigger:enquiriesFromWebsite', async (e) => (await import('./enquiries/index.js')).takeInSubmission(e.params.id)),
+  ),
+};
+
+/**
+ * Imports from an old system (docs/IMPORT.md §6): each task document runs one slice of a batch's check, import or
+ * rollback, and queues the next; the maintenance job queues a batch again whose slice stopped half way.
+ */
+export const imports = {
+  work: onDocumentCreated(
+    { document: 'orgs/{orgId}/importTasks/{id}', region: REGION, retry: false, timeoutSeconds: 120, memory: '512MiB' },
+    lazily('trigger:imports', async (e) => (await import('./imports/index.js')).runImportTask(e.params.orgId, e.params.id), 'now'),
   ),
 };
 

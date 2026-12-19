@@ -60,7 +60,7 @@ it, so nothing is listed twice.
 | Staff | leave decided, leave recorded or cancelled, attendance changed, payroll approved or sent back, **payslip ready**, letter issued or withdrawn, offer letter accepted or declined, document checked, refund waiting for approval, refund approved, not approved or failed after approval, blog post published, action point from a weekly review, website enquiry, cash handed over and received or sent back, a cash count that differs (docs/CASHBOOK.md), an expense to approve and one approved, rejected or paid, bills due (docs/EXPENSES.md) | in the app on, WhatsApp copy on; email off for leave decided and payslip ready |
 | Staff, email | **daily summary** still unread at 11 am (§6) | email off |
 | Staff, off until chosen | **birthday wishes (staff)** (`birthday_staff`, to the person whose birthday it is; D46) | in the app off, email off; no WhatsApp copy (a greeting is not an account update) |
-| Staff, not sent yet | staff invite | email off |
+| Staff, invitations | **invitation to Stories** (`staff_invite`): a member of staff invited under Staff → Invite by email, or a franchise owner invited by a Super Admin, with the one-time link (docs/RBAC.md §4.3). Sent straight away by the action itself (after it is saved), not through the email queue | email on; while email isn't set up, the module is off or the organization turned this email off, an invitation is refused (`INVITE_EMAIL_OFF`) |
 | Vendors | **purchase order to the vendor** (to the vendor's address, with the order attached as a PDF; docs/PURCHASING.md §6) | email off |
 | Alerts for managers | payments need a look, WhatsApp messages failing, emails failing | in the app, always (can't be switched off); WhatsApp copy on for payments |
 

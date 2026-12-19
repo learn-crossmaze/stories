@@ -103,7 +103,8 @@ service cloud.firestore {
         'targets.manage': '17',
         'reviews.manage': '18',
         'org.manage': '14',
-        'records.delete': '15'
+        'records.delete': '15',
+        'records.import': '1p'
       };
     }
 

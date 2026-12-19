@@ -18,6 +18,7 @@ import { guide as exportsFiles } from './exports-files';
 import { guide as feedback } from './feedback';
 import { guide as help } from './help';
 import { guide as hrDocuments } from './hr-documents';
+import { guide as importFromOld } from './import';
 import { guide as inventory } from './inventory';
 import { guide as kiosks } from './kiosks';
 import { guide as leave } from './leave';
@@ -72,6 +73,7 @@ export const GUIDES: readonly Guide[] = [
   reviews,
   myEmployment,
   masterControl,
+  importFromOld,
   emailNotifications,
   speedFiles,
   activityLog,

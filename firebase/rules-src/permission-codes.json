@@ -85,5 +85,6 @@
   "invoices.view": "1l",
   "invoices.configure": "1m",
   "discounts.manage": "1n",
-  "discounts.approve": "1o"
+  "discounts.approve": "1o",
+  "records.import": "1p"
 }

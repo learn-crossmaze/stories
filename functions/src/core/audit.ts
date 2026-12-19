@@ -127,6 +127,11 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // The Facebook lead connection (Super Admins): the Page and which form goes to which branch, never the token.
   'config.metaLeads': null,
   'org.': null,
+  // Invitations by email (organization/invites.ts): who was invited with which roles, for those who see staff roles.
+  'invite.': 'staff.view',
+  // Imports from an old system (imports/): the file's name, its counts and the reason for a rollback, for those who
+  // import. Each record an import brings in or removes has its own entry ('member.import', 'loan.importUndone', …).
+  'import.': 'records.import',
   'roles.': null,
   'site.': null,
 };

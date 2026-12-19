@@ -195,6 +195,52 @@ export async function reserveCodes(
 }
 
 /**
+ * The running number of `code` when it reads as a code of this pattern today ({BRANCH} and the other tokens filled with
+ * `values` and today's date): what comes before and after {SEQ} matches, and in between are digits, at least as many
+ * as {SEQ:n} pads to (more only without a leading zero, as the counter would write them). Null: it isn't one.
+ */
+export function seriesNumberOf(pattern: string, values: TokenValues, code: string, now = new Date()): number | null {
+  const marker = '\u0000';
+  const filled = fill(pattern, values, now, () => marker);
+  const at = filled.indexOf(marker);
+  if (at < 0) return null;
+  const head = filled.slice(0, at);
+  const tail = filled.slice(at + 1);
+  const width = Number(/\{SEQ(?::(\d))?\}/.exec(pattern)?.[1] ?? 1);
+  if (code.length <= head.length + tail.length || !code.startsWith(head) || !code.endsWith(tail)) return null;
+  const digits = code.slice(head.length, code.length - tail.length);
+  if (![...digits].every((c) => c >= '0' && c <= '9') || digits.length < width) return null;
+  if (digits.length > width && digits.startsWith('0')) return null;
+  const n = Number(digits);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+/**
+ * Keeps a number a record already had elsewhere (a member's number in an old system, imports/), where it reads as a
+ * number of the series the record would be numbered from (`seriesNumberOf`) and no record has it: the counter then
+ * moves past it, so the series never hands it out again. Reads only; `commit()` in the write phase. `kept` false:
+ * the series doesn't allow it, and the record is numbered as any new one (`reserveCodes`).
+ */
+export async function keepCode(
+  tx: Transaction,
+  opts: { kind: CodeKind; pattern: string; values: TokenValues; base: string; code: string; taken: (codes: string[]) => Promise<string[]> },
+) {
+  const now = new Date();
+  const seq = seriesNumberOf(opts.pattern, opts.values, opts.code, now);
+  if (seq === null) return { kept: false as const, why: 'SERIES' as const };
+  const [counter, clash] = await Promise.all([reserveCounter(tx, counterPath(opts.kind, opts.pattern, opts.values, opts.base, now)), opts.taken([opts.code])]);
+  if (clash.length) return { kept: false as const, why: 'TAKEN' as const };
+  return {
+    kept: true as const,
+    code: opts.code,
+    commit() {
+      // Only forward: a number below the counter's next one was never handed out (or was given back), so it stays as it is.
+      if (seq >= counter.value) counter.commit(seq - counter.value + 1);
+    },
+  };
+}
+
+/**
  * Giving back the number of a record deleted because it was added by mistake (core/recordDelete.ts): only when it is
  * the last number its counter issued, so the next record takes it and no gap is left. That is when the counter's next
  * number is one past it and that number, under the pattern in effect and on the day the record was made, renders as

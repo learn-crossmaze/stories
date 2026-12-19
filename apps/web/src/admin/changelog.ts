@@ -25,6 +25,36 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'Import from your old system',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER'],
+    lines: [
+      'Moving to Stories from another system? Organization → Import from old system brings in your members (with their family members), their current plans, the deposits you hold and the books they have out, from Excel or CSV files.',
+      'Download the template for each, fill it in (or use your old system’s export: common headings are understood), and Stories checks every row first without changing anything. The report lists each row to fix by its row number in your file, with how to fix it.',
+      'Import when it is right. Large files are worked through in the background, with progress shown; importing the same file again never brings anyone in twice. Each member keeps their old number for searching, and can keep it as their member number.',
+      'Brought in the wrong file? Roll the import back, as long as nothing has happened to what it brought in since.',
+      'For an owner with every branch; a Super Admin switches it on (Master control → Modules).',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Invite staff by email',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN'],
+    lines: [
+      'Staff → Invite by email: enter the person’s name, email address, roles and branches. They get an email with a link that works once, for 7 days, and sign in with Google or a sign-in link sent to that address to start.',
+      'Staff lists invitations waiting to be accepted: send one again (with a new link) or cancel it. Email must be set up for Stories for invitations to go out; if it isn’t, the page says so.',
+      'Giving roles to someone who already has a Stories account works as before.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Invite a franchise owner',
+    for: ['SUPER_ADMIN'],
+    lines: [
+      'Organization → Organizations → Invite a franchise owner: when they accept, their franchise organization is made with Stories’ standard settings and them as its owner, ready for their branches and plans.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Attendance register',
     for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN'],
     lines: [

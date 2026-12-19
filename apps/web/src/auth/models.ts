@@ -21,6 +21,7 @@ export type AuthFailureCode =
   | 'popupBlocked'
   | 'unauthorizedDomain'
   | 'linkRequired'
+  | 'signInLinkSpent'
   | 'unknown';
 
 /** A user-presentable auth error. Raw Firebase messages are never shown. */
@@ -63,6 +64,9 @@ export class AuthFailure extends Error {
         return failure('unauthorizedDomain');
       case 'account-exists-with-different-credential':
         return failure('linkRequired');
+      case 'invalid-action-code':
+      case 'expired-action-code':
+        return failure('signInLinkSpent');
       default:
         return failure('unknown');
     }

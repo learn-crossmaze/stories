@@ -2,6 +2,7 @@ import { logger } from 'firebase-functions';
 
 import { retryAfterSteps } from '../core/afterSteps.js';
 import { syncStaleClaims } from '../core/claims.js';
+import { resumeStalledImports } from '../imports/index.js';
 import { alertEmailFailures, reapEmailOutbox } from '../messaging/email.js';
 import { alertFailures, reapOutbox } from '../messaging/outbox.js';
 import { everyAction } from '../routes.js';
@@ -21,6 +22,7 @@ import { markForSecondStep } from './secondStep.js';
  *   retries are done, an alert to a branch's WhatsApp managers when its failed messages pile up.
  * - The same for emails (messaging/email.ts): sends missed, retries due, sends left SENDING, and an alert to those who
  *   manage an organization's settings when its failed emails pile up.
+ * - Imports from an old system whose job stopped half way (a slice that crashed, a deploy): queued again.
  * - The website's book shelves (trending, new arrivals…), rebuilt every 6 hours.
  * - A value sealed with the functions' key, written once, for the one-off migration to check its key against
  *   (platform/sealingCheck.ts).
@@ -43,7 +45,7 @@ export async function runMaintenance() {
     await syncStaleClaims();
     if (failed) throw failed;
   };
-  const steps = await Promise.allSettled([claims(), retryAfterSteps(), whatsapp(), email(), refreshShowcaseIfStale(), writeSealingCheck()]);
+  const steps = await Promise.allSettled([claims(), retryAfterSteps(), whatsapp(), email(), refreshShowcaseIfStale(), writeSealingCheck(), resumeStalledImports()]);
   const failed = steps.filter((s) => s.status === 'rejected');
   for (const f of failed) logger.error('maintenance: a step failed', { error: String((f as PromiseRejectedResult).reason) });
   if (failed.length) throw new Error('maintenance: a step failed (see the log above)');

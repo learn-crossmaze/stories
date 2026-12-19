@@ -47,8 +47,10 @@ describe('the module list', () => {
     // 2026-12-18: so did Birthdays and Records missing details (docs/DECISIONS.md D45), and the cash book and bills and
     // expenses.
     // 2026-12-19: and Check-in kiosks (docs/DECISIONS.md D57), purchasing, GST invoices and member discounts.
+    // 2026-12-19: and Import from an old system (docs/DECISIONS.md D70).
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual([
       'email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews', 'birthdays', 'missingDetails', 'kiosk', 'cashbook', 'expenses', 'purchasing', 'invoices', 'discounts',
+      'imports',
     ]);
     expect(standardState('email', true)).toBe('OFF');
     expect(standardState('email', false)).toBe('ON');
@@ -200,7 +202,8 @@ describe('which module each action belongs to', () => {
     for (const [action, fn] of Object.entries(API_ROUTES)) (prefixes[moduleOfRoute(fn)!] ??= new Set()).add(action.split('-')[0]);
     expect(Object.fromEntries(Object.entries(prefixes).map(([m, p]) => [m, [...p].sort()]))).toEqual({
       // records: filling in a branch's older records serves both Birthdays and Missing details (2026-12-18).
-      core: ['authors', 'books', 'branches', 'categories', 'config', 'copies', 'departments', 'deposits', 'email', 'locations', 'me', 'members', 'modules', 'notifications', 'orgs', 'payments', 'plans', 'platform', 'publishers', 'records', 'roles', 'signin', 'staff', 'subscriptions', 'users'],
+      // 2026-12-19: invitations by email (staff and franchise owners) are part of giving roles: the core.
+      core: ['authors', 'books', 'branches', 'categories', 'config', 'copies', 'departments', 'deposits', 'email', 'invites', 'locations', 'me', 'members', 'modules', 'notifications', 'orgs', 'payments', 'plans', 'platform', 'publishers', 'records', 'roles', 'signin', 'staff', 'subscriptions', 'users'],
       desk: ['circulation'],
       reservations: ['me', 'reservations'],
       transfers: ['transfers'],
@@ -231,6 +234,8 @@ describe('which module each action belongs to', () => {
       // 2026-12-19: GST invoices (settings, documents, the monthly summary) and the member discounts list.
       invoices: ['invoices'],
       discounts: ['discounts'],
+      // 2026-12-19: importing from an old system (batches, their check, import and rollback).
+      imports: ['imports'],
       training: ['training'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);

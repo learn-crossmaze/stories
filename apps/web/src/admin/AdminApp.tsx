@@ -45,6 +45,7 @@ const NotificationsPage = lazyPage(() => import('./control/Notifications'), 'Not
 const EmailPage = lazyPage(() => import('./control/Email'), 'EmailPage');
 const HelpPage = lazyPage(() => import('./help/HelpPage'), 'HelpPage');
 const TrainingPage = lazyPage(() => import('./help/TrainingPage'), 'TrainingPage');
+const ImportPage = lazyPage(() => import('./organization/Import'), 'ImportPage');
 const BranchesPage = lazyPage(() => import('./organization/Branches'), 'BranchesPage');
 const DashboardPage = lazyPage(() => import('./dashboard/Dashboard'), 'DashboardPage');
 const DepartmentsPage = lazyPage(() => import('./organization/Departments'), 'DepartmentsPage');
@@ -210,6 +211,7 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminBranches, guard(paths.adminBranches, <BranchesPage />)],
         [paths.adminDepartments, guard(paths.adminDepartments, <DepartmentsPage />)],
         [paths.adminStaff, guard(paths.adminStaff, <StaffPage />)],
+        [paths.adminImport, guard(paths.adminImport, <ImportPage />)],
         [paths.adminPeopleOverview, guard(paths.adminPeopleOverview, <PeopleOverviewPage />)],
         [paths.adminPeople, guard(paths.adminPeople, <PeoplePage />)],
         [paths.adminEmployee(':employeeId'), guard(paths.adminPeople, <EmployeeProfilePage />)],

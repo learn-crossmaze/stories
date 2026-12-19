@@ -52,6 +52,7 @@ Docs:
 - [docs/EXPENSES.md](docs/EXPENSES.md): bills and expenses — raised with the bill, approved by amount, paid from petty cash or by bank, bills due, reports
 - [docs/PURCHASING.md](docs/PURCHASING.md): purchasing — vendors, purchase orders approved by amount and sent to the vendor, receiving books against them, vendor bills checked against what came, reports
 - [docs/INVOICES.md](docs/INVOICES.md): receipts for every payment, GST tax invoices and credit notes numbered without gaps, the GST settings and monthly summary, and member discounts with their approval
+- [docs/IMPORT.md](docs/IMPORT.md): bringing members, plans, deposits and books on loan in from an old system's Excel or CSV files — templates, the check, the import in batches, rolling one back
 - [docs/HELP.md](docs/HELP.md): the Help guides, Help for this page, What's new, and the Training hub (`npm run gen:help` writes the help index)
 - [docs/RBAC_TABLE.md](docs/RBAC_TABLE.md): which role holds which permission (generated)
 - [docs/UI.md](docs/UI.md): the staff console's UI standard

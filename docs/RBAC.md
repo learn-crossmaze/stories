@@ -215,6 +215,30 @@ everyone it may concern for a claims sync once (`markForSecondStep`: Super Admin
 old list asked it of; `platform/secondStep` records the list it marked for). Until their claims carry `s2` the actions
 already ask for the step, from the token's roles; the rules ask from the sync on, within 15 minutes of the deploy.
 
+### 4.3 Invitations by email
+
+Someone who has never signed in can be given access by email (D71; `functions/src/organization/invites.ts`):
+
+- **Staff:** under Organization → Staff access, anyone with `staff.manageRoles` presses "Invite by email" and gives a
+  name, an email address, roles and branches. What they may offer is exactly what they may give (§4.1): their
+  grantable roles, roles of the organization's own they may give, their own branches. Nobody already working there is
+  invited (`ALREADY_STAFF`), and one invitation per organization and address waits at a time (`INVITE_PENDING`).
+- **Franchise owners:** a Super Admin invites a new owner (Organizations → "Invite a franchise owner") with the
+  franchise's name. Accepting makes a FRANCHISE organization (as `orgs-create` would) with them as Branch Owner at
+  every branch.
+- **The link** (`/invite?i=…&t=…` on the staff app) works once, for 7 days from when it was last sent. The token is a
+  keyed digest of the invitation and the link's number, worked out again when needed and never stored; the
+  invitation keeps only a keyed digest of it. "Send again" makes a new link (the old stops working); "Cancel" stops
+  it. A wrong, old or made-up link is `INVITE_NOT_FOUND`, a used one `INVITE_USED`, an expired one `INVITE_EXPIRED`,
+  a cancelled one `INVITE_CANCELLED`.
+- **Accepting** (`invites-accept`) needs the address it was sent to, signed in and confirmed (`INVITE_OTHER_EMAIL`
+  otherwise): with Google, or with a sign-in link Firebase emails (Authentication's Email link sign-in). The roles
+  are given as `staff-setRoles` gives them (`planGrant` in `organization/staff.ts`) and the claims synced before the
+  answer; the audit has `invite.accept` with who invited them.
+- **Email must be on:** set up by a Super Admin, the Email module On where they will work, and the organization's
+  "Invitation to Stories" email on (Master control → Notifications). Otherwise invitations are refused in plain words
+  (`INVITE_EMAIL_OFF`). Giving roles to someone who has signed in once (`staff-setRoles`) works as before.
+
 ## 5. Isolation model
 
 ```text

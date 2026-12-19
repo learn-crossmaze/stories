@@ -532,6 +532,7 @@ export const ct = {
     messages: 'Messages queued for them',
     notes: 'Notes on their record',
     referralCode: 'Their refer-a-friend code, which stops working',
+    importKey: 'The note that they were imported from the old system, so their row can be imported again',
     employee: 'The employee record',
     history: 'Their job history',
     privateDetails: 'Private details (address, bank, Aadhaar)',

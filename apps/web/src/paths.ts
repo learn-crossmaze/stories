@@ -17,6 +17,10 @@ export const paths = {
   adminBranches: '/admin/branches',
   adminDepartments: '/admin/departments',
   adminStaff: '/admin/staff',
+  // Bringing members, plans, deposits and loans in from an old system (docs/IMPORT.md).
+  adminImport: '/admin/import',
+  // Accepting an invitation by email (docs/RBAC.md §4.3): opened before the person has any role, so outside the console.
+  invite: '/invite',
   adminAudit: '/admin/audit',
   adminDesk: '/ops/desk',
   /** The desk with a member already chosen (their home branch must be the one the desk is working at). */

@@ -4,6 +4,7 @@ import { inModule } from '../core/modules.js';
 import * as branches from './branches.js';
 import * as branding from './branding.js';
 import * as departments from './departments.js';
+import * as invites from './invites.js';
 import * as libraryRules from './libraryRules.js';
 import * as modules from './modules.js';
 import * as numbering from './numbering.js';
@@ -29,6 +30,14 @@ export const routes = {
     'departments-archive': departments.archive,
     'staff-setRoles': staff.setRoles,
     'staff-revoke': staff.revoke,
+    // Inviting staff (and, for Super Admins, new franchise owners) by email; accepting an invitation.
+    'invites-create': invites.create,
+    'invites-createOwner': invites.createOwner,
+    'invites-resend': invites.resend,
+    'invites-cancel': invites.cancel,
+    'invites-accept': invites.accept,
+    'invites-list': invites.list,
+    'invites-owners': invites.owners,
     'roles-list': roles.list,
     'roles-save': roles.save,
     'roles-delete': roles.remove,

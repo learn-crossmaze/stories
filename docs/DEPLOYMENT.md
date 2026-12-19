@@ -164,16 +164,17 @@ Later deploys need only `npm run publish:all`, which does all of the above (§2)
 (`firebase.json`) installs any new function dependencies before building.
 
 The first deploy enables the Cloud Functions, Cloud Build, Artifact Registry and Cloud Run APIs (a few minutes).
-Scheduled functions also enable Cloud Scheduler. The backend deploys as **29 services** (`maxInstances: 5` each,
+Scheduled functions also enable Cloud Scheduler. The backend deploys as **30 services** (`maxInstances: 5` each,
 except `api` with 10 and the four webhooks and the kiosk with 3, so traffic on the public website or a burst of webhook
 calls cannot take the CPU quota the staff app needs), well inside the project's Cloud Run CPU quota: `api`, which serves
 every action of the app (512 MiB); the 7 older routers (`admin`, `catalogue`, `inventory`, `members`, `billing`,
 `circulation`, `hr`), kept for one release so that open browser tabs and a web build that goes out before or after the backend keep working (remove them from
-`functions/src/index.ts` in a later release; the deploy then asks to delete them, and 22 services remain);
+`functions/src/index.ts` in a later release; the deploy then asks to delete them, and 23 services remain);
 4 webhooks (`razorpayWebhook`, `whatsappWebhook`, `deliveryWebhook`, `metaLeadsWebhook`), the check-in kiosk's calls
 `kiosk` (`/api/kiosk` on the console's site, bound to the sealing key; docs/HRMS.md §8), the public website's
 data endpoint `sitePublic` (which also takes both apps' browser error reports, `/api/client-error` on both sites, the feedback page's `/api/feedback`, the offer page's `/api/offer` and the referral page's `/api/refer`) and its server-rendered pages `sitePages` (blog, branch pages, About, sitemap), the `whatsapp-send`,
-`email-send` and `enquiries-fromWebsite` triggers and 11 scheduled jobs (`expireSubscriptions` and `enquiries` hourly, `expireHolds` and `maintenance` every 15 minutes,
+`email-send`, `enquiries-fromWebsite` and `imports-work` triggers (the last runs an import's check, import or rollback a
+slice at a time, docs/IMPORT.md §6) and 11 scheduled jobs (`expireSubscriptions` and `enquiries` hourly, `expireHolds` and `maintenance` every 15 minutes,
 `expireDocuments`, `accrueLeave`, `paymentsNightly`, `billsDue`, `dailySummaries`, `summaryEmails` and `birthdayWishes`
 daily: `dailySummaries` and `summaryEmails` at 09:45 India time to write each staff member's daily summary and at
 11:00 to email those still unread, docs/INSIGHTS.md; `birthdayWishes` at 09:15 for the birthday wishes an
@@ -190,7 +191,7 @@ docs/EMAIL.md), and the website's book shelves (rebuilt every 6 hours). `payment
 
 Reading `functions/src/index.ts` loads `firebase-functions` and three small files of ours (`core/options.ts`,
 `core/router.ts`, `routes.ts`); each domain loads on its first call (docs/ARCHITECTURE.md §Loading on first use).
-`firebase-functions` still loads the Firestore SDK for the three Firestore triggers (`whatsapp-send`, `email-send`, `enquiries-fromWebsite`):
+`firebase-functions` still loads the Firestore SDK for the four Firestore triggers (`whatsapp-send`, `email-send`, `enquiries-fromWebsite`, `imports-work`):
 about 430 of the 760 files the entry reads (1,210 before). On Linux the entry loads in about 0.5 to 0.7 seconds
 (1.1 to 1.5 before). The deploy's discovery step reads it with a 10-second limit by default; on Windows, where reading
 many small files is slow, it has not been measured, so `npm run publish:all` keeps `FUNCTIONS_DISCOVERY_TIMEOUT=60`.

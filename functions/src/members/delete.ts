@@ -10,14 +10,15 @@ import { branchPatterns, planCounterRollback } from '../core/numbering.js';
 import { deleteConfirm, type DeletePlan, type RecordDeleted, RecordDelete } from '../core/recordDelete.js';
 import { id } from '../core/schemas.js';
 import { loadMember } from './members.js';
-import { referralCodeRef } from './model.js';
+import { importKeyRef, memberImportKey, referralCodeRef } from './model.js';
 import { notesCol } from './notes.js';
 
 // Delete a member added by mistake (Super Admins; core/recordDelete.ts, docs/LIBRARY.md). Only a member nothing has
 // happened to yet: no payment, deposit or plan that started, no loan, reservation, delivery or exchange, and no child
 // member whose guardian they are, no friend they referred, no enquiry they are linked to (unlinked there first); and
 // not while a payment link is being made for them. With them go their refer-a-friend code, their private
-// Aadhaar number and its index entry, their phone number's index entry (so the number can be registered again), plans
+// Aadhaar number and its index entry, their phone number's index entry (so the number can be registered again), their entry in the import index (imported
+// from an old system, so the row can be imported again), plans
 // never paid for and their cancelled payment links (once Razorpay has closed them), an empty deposit account, the
 // notes staff wrote on their record (members/notes.ts), and the messages queued for them. Members keep no stored files, so nothing is left to do after the commit.
 
@@ -57,6 +58,7 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
   const byMember = (q: FirebaseFirestore.CollectionReference, limit = 1) => tx.get(q.where('memberId', '==', memberId).limit(limit));
   const phone = snap.get('phone') as string | null;
   const code = snap.get('referralCode') as string | null | undefined;
+  const legacy = snap.get('legacyNumber') as string | undefined;
   const [branch, payments, requests, subscriptions, adjustments, loans, reservations, deliveries, exchanges, wards, whatsapp, email, deposit, depositLines, aadhaar, phoneEntry, notes, referred, rewards, codeEntry] =
     await Promise.all([
       tx.get(db.doc(`orgs/${orgId}/branches/${branchId}`)),
@@ -81,6 +83,8 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
       tx.get(o.referralRewards.where('referrerMemberId', '==', memberId).limit(1)),
       code ? tx.get(referralCodeRef(code)) : Promise.resolve(null),
     ]);
+  // Brought in from an old system (imports/): their entry in the import index goes too, so the row can be imported again.
+  const importEntry = legacy ? await tx.get(importKeyRef(orgId, memberImportKey(legacy))) : null;
   const number = (snap.get('code') as string | undefined) ?? memberId;
   const d = new RecordDelete(number, (snap.get('fullName') as string | undefined) ?? number, branchId);
 
@@ -139,6 +143,7 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
   }
   if (phoneEntry?.exists && phoneEntry.get('memberId') === memberId) d.remove('phoneIndex', [phoneEntry.ref]);
   if (codeEntry?.exists && codeEntry.get('memberId') === memberId && codeEntry.get('orgId') === orgId) d.remove('referralCode', [codeEntry.ref]);
+  if (importEntry?.exists && importEntry.get('memberId') === memberId) d.remove('importKey', [importEntry.ref]);
   if (subscriptions.size >= MAX_LINKED || requests.size >= MAX_LINKED) d.tooMany();
   d.remove('subscriptions', unpaid.map((s) => s.ref));
   d.remove('paymentLocks', locks.filter((l) => !live(l)).map((l) => l.ref));

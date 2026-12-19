@@ -59,6 +59,22 @@ export const REASONS = {
   ROLE_NAME_TAKEN: { kind: 'failed-precondition', message: 'A role with this name already exists. Choose another name.' },
   TOO_MANY_ROLES: { kind: 'failed-precondition', message: 'This person has roles in too many organizations or branches to add more.' },
   EMPLOYEE_OFFBOARDED: { kind: 'failed-precondition', message: 'This person has been offboarded. Rehire them in People before granting roles.' },
+  // Invitations by email (organization/invites.ts): the link, and inviting someone.
+  INVITE_NOT_FOUND: { kind: 'failed-precondition', message: 'This invitation link is not valid. Ask whoever invited you to send it again.' },
+  INVITE_EXPIRED: { kind: 'failed-precondition', message: 'This invitation has expired: a link lasts 7 days. Ask whoever invited you to send it again.' },
+  INVITE_USED: { kind: 'failed-precondition', message: 'This invitation has already been accepted. Sign in to Stories with the email address it was sent to.' },
+  INVITE_CANCELLED: { kind: 'failed-precondition', message: 'This invitation was cancelled. Ask whoever invited you if you still need access.' },
+  INVITE_OTHER_EMAIL: { kind: 'failed-precondition', message: 'This invitation was sent to another email address. Sign in with that address, then open the link again.' },
+  INVITE_PENDING: { kind: 'failed-precondition', message: 'This person already has an invitation waiting. Send it again, or cancel it first.' },
+  ALREADY_STAFF: { kind: 'failed-precondition', message: 'This person already has roles here. Change them under Staff.' },
+  INVITE_EMAIL_OFF: {
+    kind: 'failed-precondition',
+    message:
+      'Invitations go by email, and email is off here (not set up, the Email module is off, or the invitation email is switched off under Notifications). Ask the person to sign in to Stories once, then give their roles under Staff.',
+  },
+  // Importing from an old system (imports/).
+  IMPORT_ROWS_MISSING: { kind: 'failed-precondition', message: 'Not every row of the file has arrived yet. Upload the file again.' },
+  IMPORT_NOTHING_TO_DO: { kind: 'failed-precondition', message: 'No row of this file can be imported. Fix the problems the check found, then upload the file again.' },
 
   // ---- Signing in: the second step, a code emailed after each sign-in (core/secondStep.ts, platform/secondStep.ts).
   /** Someone whose roles ask for the second sign-in step called an action before passing it for this sign-in. */

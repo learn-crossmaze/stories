@@ -64,6 +64,16 @@ export const guide: Guide = {
       ],
     },
     {
+      title: 'Invite someone by email',
+      steps: [
+        'Organization → Staff access: press "Invite by email", enter their name and email address, and choose their roles and branches.',
+        'They get an email with a link that works once, for 7 days. They open it, sign in with that address (Google, or a sign-in link Stories emails them) and accept: their roles are given at once.',
+        'Invitations are listed under the staff: "Send again" sends a new link (the old one stops working) and "Cancel" stops it.',
+        'Invitations need email to be set up (a Super Admin, Master control → Email) and the Email module on. Without them Stories says so; you can still give roles to someone who has signed in once.',
+        'A Super Admin invites a new franchise owner from Organizations → "Invite a franchise owner": their organization is made when they accept, with them as its owner.',
+      ],
+    },
+    {
       title: 'Branches and departments',
       steps: [
         'Organization → Branches: name, code (fixed once made), state, address, contact, opening hours and weekly offs. The state decides the professional tax its staff pay.',

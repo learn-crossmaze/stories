@@ -6,17 +6,20 @@ import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { listEmployees } from '../../data/hr';
 import { listStaff, type Org, type StaffMembership } from '../../data/org';
+import { type Invite, inviteStaff, listInvites, resendInvite } from '../../data/invites';
 import { listRoles } from '../../data/roles';
 import { paths } from '../../paths';
 import { useAsync } from '../../shared/useAsync';
 import { ROLES, type Role } from '../../generated/rbac';
 import { t } from '../../strings';
-import { EmptyState, ErrorState, NoOrgState, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
-import { ConfirmWithReason, Dialog, DialogActions, FormError, TextField, useSubmit } from '../components/Dialog';
+import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
+import { ConfirmWithReason, Dialog, DialogActions, FormError, TextField, useAction, useSubmit } from '../components/Dialog';
 import { canManageMember, grantableRoles, isOrgWide } from '../grants';
 import { ct } from '../../strings/control';
+import { inx } from '../../strings/invites';
 import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
+import { CancelInvite, InviteTable } from './Invites';
 
 /**
  * Roles and branches for one person. Employee IDs belong to the employee
@@ -30,6 +33,7 @@ export function RolesDialog({
   title,
   intro,
   cancelLabel,
+  invite = false,
   onClose,
   onSaved,
 }: {
@@ -41,6 +45,8 @@ export function RolesDialog({
   title?: string;
   intro?: string;
   cancelLabel?: string;
+  /** Invites them by email with these roles (invites-create) rather than giving them now. */
+  invite?: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -51,6 +57,7 @@ export function RolesDialog({
   const branchChoices = branches.filter((b) => b.status === 'ACTIVE' && (scope === 'ALL' || scope.includes(b.id)));
 
   const [email, setEmail] = useState(member?.email ?? presetEmail ?? '');
+  const [name, setName] = useState('');
   const [roles, setRoles] = useState<Role[]>(member?.status === 'ACTIVE' ? member.roles : []);
   const [custom, setCustom] = useState<string[]>(member?.status === 'ACTIVE' ? (member.customRoles ?? []) : []);
   // Roles of the organization's own this person may give (and any the member already holds, shown ticked).
@@ -63,25 +70,38 @@ export function RolesDialog({
   const orgWide = roles.some(isOrgWide) || (own.data ?? []).some((r) => r.wholeOrg && custom.includes(r.id));
   const all = orgWide || allBranches;
   const errors = {
+    name: !invite || name.trim().length >= 2 ? undefined : t.required,
     email: /^[^@\s]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(email.trim()) ? undefined : 'Enter a valid email address.',
     roles: roles.length || custom.length ? undefined : 'Choose at least one role.',
     branches: all || picked.length ? undefined : 'Choose at least one branch.',
   };
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
+  const shownIntro = intro ?? (invite ? inx.inviteIntro : undefined);
   const { busy, error, submit } = useSubmit(async () => {
     setTouched(true);
-    if (errors.email || errors.roles || errors.branches) return;
-    await command('staff-setRoles', { orgId: org.id, email: email.trim(), roles, customRoles: custom, branchIds: all ? ['*'] : picked });
+    if (errors.name || errors.email || errors.roles || errors.branches) return;
+    const access = { orgId: org.id, email: email.trim(), roles, customRoles: custom, branchIds: all ? ['*'] : picked };
+    if (invite) await inviteStaff({ ...access, name: name.trim() });
+    else await command('staff-setRoles', access);
     onSaved();
     onClose();
   });
 
   return (
-    <Dialog title={title ?? (member ? t.staffEditRoles : t.staffAdd)} onClose={onClose} busy={busy}>
+    <Dialog title={title ?? (invite ? inx.inviteTitle : member ? t.staffEditRoles : t.staffAdd)} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
-        {intro && <p className="muted">{intro}</p>}
-        <TextField label={t.staffEmail} type="email" value={email} onChange={setEmail} hint={member ? undefined : t.staffEmailHint} error={touched ? errors.email : undefined} disabled={!!member || !!presetEmail} />
+        {shownIntro && <p className="muted">{shownIntro}</p>}
+        {invite && <TextField label={inx.name} value={name} onChange={setName} error={touched ? errors.name : undefined} />}
+        <TextField
+          label={invite ? inx.email : t.staffEmail}
+          type="email"
+          value={email}
+          onChange={setEmail}
+          hint={member || invite ? undefined : t.staffEmailHint}
+          error={touched ? errors.email : undefined}
+          disabled={!!member || !!presetEmail}
+        />
         <fieldset className="choices">
           <legend>{t.staffRoles}</legend>
           {offered.map((r) => (
@@ -134,7 +154,7 @@ export function RolesDialog({
             </button>
           </div>
         ) : (
-          <DialogActions busy={busy} submitLabel={t.save} onCancel={onClose} />
+          <DialogActions busy={busy} submitLabel={invite ? inx.send : t.save} onCancel={onClose} />
         )}
       </form>
     </Dialog>
@@ -154,20 +174,27 @@ export function StaffPage() {
   );
   const [editing, setEditing] = useState<StaffMembership | null>(null);
   const [revoking, setRevoking] = useState<StaffMembership | null>(null);
+  const [inviting, setInviting] = useState(false);
+  const [inviteKey, setInviteKey] = useState(0);
   if (!org) return <NoOrgState />;
   const manage = can(claims, 'staff.manageRoles', org.id);
 
   return (
     <>
-      <header className="page-header">
+      <header className="page-header page-header-row">
         <h1>{t.staffTitle}</h1>
-        <p className="muted">
-          {t.staffIntro}{' '}
-          {can(claims, 'employees.add', org.id) && (
-            <Link to={paths.adminPeople}>{t.staffAddVia}</Link>
-          )}
-        </p>
+        {manage && (
+          <button type="button" className="btn btn-filled" onClick={() => setInviting(true)}>
+            <Icon name="mail" /> {inx.invite}
+          </button>
+        )}
       </header>
+      <p className="muted">
+        {t.staffIntro}{' '}
+        {can(claims, 'employees.add', org.id) && (
+          <Link to={paths.adminPeople}>{t.staffAddVia}</Link>
+        )}
+      </p>
       {records.error && (
         <p className="notice notice-warn" role="status">
           {t.staffRecordsFailed}{' '}
@@ -244,7 +271,9 @@ export function StaffPage() {
           </table>
         </TableWrap>
       )}
+      {manage && <Invitations key={inviteKey} org={org} />}
       {editing && <RolesDialog org={org} member={editing} onClose={() => setEditing(null)} onSaved={staff.reload} />}
+      {inviting && <RolesDialog org={org} invite onClose={() => setInviting(false)} onSaved={() => setInviteKey((k) => k + 1)} />}
       {revoking && (
         <ConfirmWithReason
           title={t.staffRevokeTitle(revoking.displayName ?? revoking.email ?? '')}
@@ -259,5 +288,50 @@ export function StaffPage() {
         />
       )}
     </>
+  );
+}
+
+/** The organization's invitations by email: who was invited, to what, and whether they have accepted; sent again or cancelled. */
+function Invitations({ org }: { org: Org }) {
+  const { branchName } = useWorkspace();
+  const list = useAsync(() => listInvites(org.id), [org.id]);
+  const act = useAction();
+  const [note, setNote] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<Invite | null>(null);
+  if (list.loading) return <SkeletonRows rows={2} />;
+  if (list.error) return <ErrorState message={list.error} onRetry={list.reload} />;
+  const invites = list.data ?? [];
+  if (!invites.length) return null;
+  return (
+    <section aria-labelledby="invitations">
+      <h2 id="invitations">{inx.pendingTitle}</h2>
+      <p className="form-notice" role="status">
+        {note}
+      </p>
+      <FormError error={act.error} />
+      <InviteTable
+        invites={invites}
+        access={(i) => `${[...i.roles.map((r) => ROLES[r]?.label ?? r)].join(', ')} · ${i.branchIds.includes('*') ? t.allBranches : i.branchIds.map(branchName).join(', ')}`}
+        busy={act.busy}
+        onResend={(i) =>
+          void act.run(async () => {
+            await resendInvite(i.inviteId);
+            setNote(inx.resent(i.email));
+            list.reload();
+          })
+        }
+        onCancel={setCancelling}
+      />
+      {cancelling && (
+        <CancelInvite
+          invite={cancelling}
+          onClose={() => setCancelling(null)}
+          onDone={() => {
+            setCancelling(null);
+            list.reload();
+          }}
+        />
+      )}
+    </section>
   );
 }

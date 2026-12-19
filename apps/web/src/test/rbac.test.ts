@@ -70,8 +70,8 @@ describe('navigation', () => {
     // (docs/EXPENSES.md), 2026-12-18;
     // 90: and Purchase orders, Vendors, Vendor bills, Purchasing reports and Purchasing settings (docs/PURCHASING.md),
     // 2026-12-19; 94: and Tax invoices, GST invoices, Member discounts and Discount approvals (docs/INVOICES.md), 2026-12-19
-    // (both lanes met on 2026-12-19).
-    expect(labels(claims({}, true))).toHaveLength(94);
+    // (both lanes met on 2026-12-19); 95: and Import from old system (docs/IMPORT.md), 2026-12-18.
+    expect(labels(claims({}, true))).toHaveLength(95);
     expect(menu(emp)).toEqual(['Dashboard', MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
