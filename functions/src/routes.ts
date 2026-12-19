@@ -27,7 +27,8 @@ export type TableName =
   | 'insights'
   | 'training'
   | 'feedback'
-  | 'reviews';
+  | 'reviews'
+  | 'records';
 
 /**
  * Every table of actions, by name, in the order `api` has always joined them: each loads its domain when first asked
@@ -52,6 +53,7 @@ const TABLES: Record<TableName, () => Promise<Routes>> = {
   training: async () => (await import('./training/index.js')).routes,
   feedback: async () => (await import('./feedback/index.js')).routes,
   reviews: async () => (await import('./reviews/index.js')).routes,
+  records: async () => (await import('./records/index.js')).routes,
 };
 
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
@@ -114,6 +116,7 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   training: ['training'],
   feedback: ['feedback'],
   reviews: ['reviews'],
+  records: ['records'],
 };
 
 /**
@@ -124,7 +127,7 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
  * backend that has `api` ever had them.
  */
 export const ROUTERS = {
-  admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews'],
+  admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews', 'records'],
   catalogue: ['catalogue'],
   inventory: ['inventory'],
   members: ['members', 'memberDelivery', 'memberFeedback'],

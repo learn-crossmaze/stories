@@ -24,7 +24,9 @@ import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
 import { CopyStatusBadge } from '../components/statusBadges';
 import { DeleteRecordButton } from '../components/DeleteRecord';
-import { type LabelData, LABELS_IN_LINK } from '../components/labelsLink';
+import { type LabelData, LABELS_IN_LINK, labelsLink } from '../components/labelsLink';
+import { BulkMenu, ChooseAll, useRowChoice } from '../components/ActionMenu';
+import { rc } from '../../strings/records';
 import type { Sheet } from '../../shared/xlsx';
 import { ft } from '../../strings/files';
 import { ExportMenu } from '../components/ExportMenu';
@@ -104,6 +106,19 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
 
   const locName = (id: string | null) => (id ? (locations.data?.find((l) => l.id === id)?.code ?? '—') : '—');
   const shelves = (locations.data ?? []).filter((l) => l.status === 'ACTIVE');
+  // Bulk actions on the copies chosen with the tick boxes: their labels, on the label sheet.
+  const choice = useRowChoice(copies);
+  const bulkActions = [
+    {
+      key: 'labels',
+      label: lt.printLabels,
+      icon: 'print' as const,
+      onSelect: () => {
+        const link = labelsLink(choice.rows.map((c) => ({ id: c.id, barcode: c.barcode, title: c.bookTitle, locationId: c.locationId })));
+        void navigate(link.to, { state: link.state });
+      },
+    },
+  ];
 
   return (
     <>
@@ -139,6 +154,7 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
         </select>
         {copies.length > 0 && (
           <div className="list-actions">
+            <BulkMenu count={choice.rows.length} noneChosen={rc.noneCopies} actions={bulkActions} />
             <ExportMenu what={lt.inventoryTitle} build={exportCopies} />
           </div>
         )}
@@ -162,6 +178,9 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
             <table className="table">
               <thead>
                 <tr>
+                  <th scope="col" className="choose-col">
+                    <ChooseAll choice={choice} label={rc.chooseAllShown} />
+                  </th>
                   <th scope="col">{lt.copy}</th>
                   <th scope="col">{lt.title}</th>
                   <th scope="col">{lt.status}</th>
@@ -172,6 +191,9 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
               <tbody>
                 {copies.map((c) => (
                   <tr key={c.id}>
+                    <td className="choose-col">
+                      <input type="checkbox" checked={choice.has(c.id)} onChange={() => choice.toggle(c.id)} aria-label={rc.choose(c.code)} />
+                    </td>
                     <td className="nowrap">
                       <Link to={paths.adminCopy(c.id)} state={{ copy: c }} className="mono">
                         {c.code}

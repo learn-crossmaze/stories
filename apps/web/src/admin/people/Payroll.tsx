@@ -7,7 +7,7 @@ import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { monthLock, previousMonth } from '../../data/attendance';
 import { monthIST } from '../../shared/dates';
-import { monthName, type Payslip, prepareRun, getRun, runPayslips, submitRun } from '../../data/payroll';
+import { downloadAllPayslips, monthName, type Payslip, prepareRun, getRun, runPayslips, submitRun } from '../../data/payroll';
 import type { Permission } from '../../generated/rbac';
 import { paths } from '../../paths';
 import { Badge, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
@@ -21,6 +21,7 @@ import { useWorkspace } from '../Workspace';
 import { InputsDialog, PayslipButton, RunBadge } from './payrollKit';
 import type { Cell, Sheet } from '../../shared/xlsx';
 import { ft } from '../../strings/files';
+import { rc } from '../../strings/records';
 import { ExportMenu } from '../components/ExportMenu';
 import { exportName } from '../exports';
 
@@ -85,6 +86,9 @@ export function PayrollPage() {
   const [inputsSavedOver, setInputsSavedOver] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const { busy, error, run: runAction } = useAction();
+  const bulk = useAction();
+  // Said only for the month and place it was saved for.
+  const [bulkSaved, setBulkSaved] = useState<{ at: string; text: string } | null>(null);
   const [approving, setApproving] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [inputsFor, setInputsFor] = useState<Payslip | null>(null);
@@ -239,8 +243,34 @@ export function PayrollPage() {
                         return { baseName: exportName('salary-register', month, whereLabel), sheet: salaryRegister(month, whereLabel, list), count: list.length };
                       }}
                     />
+                    <button
+                      type="button"
+                      className="btn btn-outlined"
+                      disabled={bulk.busy || status !== 'APPROVED'}
+                      aria-describedby={status === 'APPROVED' ? undefined : 'payslips-all-why'}
+                      onClick={() =>
+                        void bulk.run(async () => {
+                          setBulkSaved(null);
+                          const saved = await downloadAllPayslips(org.id, month, branchId);
+                          setBulkSaved({ at: `${month}:${where}`, text: rc.payslipsAllDone(saved.count, saved.fileName) });
+                        })
+                      }
+                    >
+                      {bulk.busy ? rc.payslipsAllBusy : rc.payslipsAll}
+                    </button>
+                    {status !== 'APPROVED' && (
+                      <span className="muted" id="payslips-all-why">
+                        {rc.payslipsAllNotYet}
+                      </span>
+                    )}
                   </div>
                 </div>
+                {bulkSaved?.at === `${month}:${where}` && (
+                  <p className="muted" role="status">
+                    {bulkSaved.text}
+                  </p>
+                )}
+                <FormError error={bulk.error} />
                 <TableWrap>
                   <table className="table compact">
                     <thead>

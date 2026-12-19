@@ -30,11 +30,20 @@ export const guide: Guide = {
     {
       title: 'Look after a membership',
       steps: [
-        'On the member\'s page, "Suspend" pauses a membership and "Reactivate" makes it active again.',
-        '"Close membership" needs every book returned and the deposit refunded first.',
+        'On the member\'s page, open "More": "Suspend" pauses a membership and "Reactivate" makes it active again.',
+        '"Close membership" (also under More) needs every book returned and the deposit refunded first.',
         'Under Current books, "Declare lost" closes the loan of a lost book and proposes a deduction from the deposit for someone else to approve.',
         '"Propose adjustment" proposes a deduction or credit on the deposit; "Start settlement" and "Refund deposit" settle it when the member leaves.',
-        '"Library ID card" shows the member\'s card with its QR code, to print or download.',
+        '"More" → "Library ID card" shows the member\'s card with its QR code, to print or download.',
+        'Something in More that can\'t be used yet stays listed, greyed out, with the reason under it.',
+      ],
+    },
+    {
+      title: 'Print ID cards for many members',
+      steps: [
+        'On Members, tick the members you want (the box at the top ticks every row shown), then open "Bulk actions" and press "ID cards (PDF)".',
+        'Or, with nothing ticked, narrow the list with the search and chips and press "ID cards for everyone listed".',
+        'Stories saves one PDF of A4 pages, ten cards to a page with lines to cut along. Only active members get a card; up to 100 cards in one file.',
       ],
     },
     {
@@ -50,7 +59,7 @@ export const guide: Guide = {
       title: 'Delete a member added by mistake (Super Admins)',
       steps: [
         'Only for a member nothing has happened to yet: no payment, deposit, plan, loan, reservation, delivery or exchange. Anyone else is kept; close their membership instead.',
-        'On the member\'s page press "Delete". Stories first lists what would be deleted, or why the record is kept.',
+        'On the member\'s page open "More" and press "Delete". Stories first lists what would be deleted, or why the record is kept.',
         'Type the member number shown to confirm, then "Delete for good". It cannot be undone; the audit log keeps a note of it.',
       ],
     },
@@ -71,7 +80,7 @@ export const guide: Guide = {
     'A member borrows, exchanges and reserves at their home branch only.',
     'Mobile numbers are unique within the organization: two members can\'t share one. Children without a number get messages through their guardian.',
     'A deposit adjustment always needs a second person to approve it (Deposit approvals), unless Library rules let small ones through.',
-    '"Issue / return" on a member\'s page opens the desk with that member chosen.',
+    '"More" → "Issue / return" on a member\'s page opens the desk with that member chosen, at their home branch.',
     'Export the list you see (Excel or CSV) with "Export members".',
     'Notes show newest first. Everyone who can see the member reads them, and the audit log keeps every note, change and removal.',
   ],

@@ -163,17 +163,19 @@ Later deploys need only `npm run publish:all`, which does all of the above (§2)
 (`firebase.json`) installs any new function dependencies before building.
 
 The first deploy enables the Cloud Functions, Cloud Build, Artifact Registry and Cloud Run APIs (a few minutes).
-Scheduled functions also enable Cloud Scheduler. The backend deploys as **23 services** (`maxInstances: 5` each,
+Scheduled functions also enable Cloud Scheduler. The backend deploys as **24 services** (`maxInstances: 5` each,
 except `api` with 10 and the three webhooks with 3, so traffic on the public website or a burst of webhook calls
 cannot take the CPU quota the staff app needs), well inside the project's Cloud Run CPU quota: `api`, which serves
 every action of the app (512 MiB); the 7 older routers (`admin`, `catalogue`, `inventory`, `members`, `billing`,
 `circulation`, `hr`), kept for one release so that open browser tabs and a web build that goes out before or after the backend keep working (remove them from
-`functions/src/index.ts` in a later release; the deploy then asks to delete them, and 16 services remain);
+`functions/src/index.ts` in a later release; the deploy then asks to delete them, and 17 services remain);
 3 webhooks (`razorpayWebhook`, `whatsappWebhook`, `deliveryWebhook`), the public website's
 data endpoint `sitePublic` (which also takes both apps' browser error reports, `/api/client-error` on both sites, the feedback page's `/api/feedback` and the offer page's `/api/offer`) and its server-rendered pages `sitePages` (blog, branch pages, About, sitemap), the `whatsapp-send`
-and `email-send` triggers and 8 scheduled jobs (`expireSubscriptions` hourly, `expireHolds` and `maintenance` every 15 minutes,
-`expireDocuments`, `accrueLeave`, `paymentsNightly`, `dailySummaries` and `summaryEmails` daily, the last two at 09:45
-India time to write each staff member's daily summary and at 11:00 to email those still unread, docs/INSIGHTS.md). `maintenance` finishes interrupted work: token updates
+and `email-send` triggers and 9 scheduled jobs (`expireSubscriptions` hourly, `expireHolds` and `maintenance` every 15 minutes,
+`expireDocuments`, `accrueLeave`, `paymentsNightly`, `dailySummaries`, `summaryEmails` and `birthdayWishes` daily,
+`dailySummaries` and `summaryEmails` at 09:45 India time to write each staff member's daily summary and at 11:00 to
+email those still unread, docs/INSIGHTS.md, and `birthdayWishes` at 09:15 for the birthday wishes an organization
+switched on, docs/LIBRARY.md §Members). `maintenance` finishes interrupted work: token updates
 after role changes (users marked `claimsStale`), commands' steps after the commit that failed (docs/API.md), WhatsApp
 messages and emails whose send never ran, was cut off or is due to be tried again (and tells a branch's WhatsApp
 managers when messages keep failing, docs/WHATSAPP.md, and an organization's settings managers when emails do,

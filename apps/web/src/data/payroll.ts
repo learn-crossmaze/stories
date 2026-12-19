@@ -2,7 +2,7 @@
 import { collection, doc, getDoc, getDocs, limit, query, type QueryConstraint, where } from 'firebase/firestore';
 
 import { call, command } from './api';
-import { downloadFile, fetchFile } from './files';
+import { downloadFile, fetchFile, fileFromBase64, saveFile } from './files';
 import { db, scoped, toDate } from './common';
 
 export interface Component {
@@ -170,6 +170,15 @@ export const submitRun = (orgId: string, month: string, branchId: string | null)
 
 /** Downloads a payslip PDF (opening someone else's is audited). */
 export const downloadPayslip = (orgId: string, employeeId: string, month: string) => downloadFile('payslips-download', { orgId, employeeId, month });
+
+/** Every published payslip of an approved month at one branch (head office: `branchId` null), as one PDF or a zip. */
+export async function downloadAllPayslips(orgId: string, month: string, branchId: string | null) {
+  const res = await call<{ fileName: string; contentType: string; count: number; content: string }>('payslips-downloadAll', { orgId, month, branchId });
+  const file = fileFromBase64(res.content, res.contentType, res.fileName);
+  saveFile(file);
+  setTimeout(() => URL.revokeObjectURL(file.url), 60_000);
+  return { count: res.count, fileName: res.fileName };
+}
 /** A payslip PDF to show in the page (one fetch is one opening, audited as a download is). */
 export const fetchPayslip = (orgId: string, employeeId: string, month: string) => fetchFile('payslips-download', { orgId, employeeId, month });
 

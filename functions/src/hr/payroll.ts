@@ -18,9 +18,10 @@ import { lockId, lockRef, ms } from './attendance.js';
 import { datesOfMonth } from './attendanceRules.js';
 import { auditCtx, last4, month } from './common.js';
 import { letterheadBrand } from './letterhead.js';
-import { canFor, loadEmployee, requireFor } from './model.js';
+import { canFor, employeeFacts, loadEmployee, profileRef, requireFor } from './model.js';
 import { computePay, DEFAULT_SETTINGS, inForce, type MonthInputs, monthlyGross, NO_INPUTS, type ProfessionalTax, ptFor, type SalaryStructure, type StatutorySettings } from './payrollRules.js';
-import { payslipPdf } from './payslipPdf.js';
+import { payslipPdf, payslipsPdf } from './payslipPdf.js';
+import { zipFiles } from '../core/zip.js';
 
 /**
  * Payroll (docs/HRMS.md §10). Salary structures and statutory settings are
@@ -186,8 +187,11 @@ export const saveSalary = command(
     const [before, versions] = await Promise.all([tx.get(ref), tx.get(db.collection(`orgs/${input.orgId}/salaries`).where('employeeId', '==', employee.id))]);
     const until = nextVersion(versions.docs.map((d) => d.get('effectiveFrom') as string), input.effectiveFrom);
     const staleRuns = await affectedRuns(tx, input.orgId, input.effectiveFrom, until, (employee.get('branchId') as string | null) ?? null);
+    // The first salary puts the person on payroll: from then on a missing bank account is listed (model.ts employeeFacts).
+    const joining = employee.get('onPayroll') !== true ? await tx.get(profileRef(input.orgId, employee.id)) : null;
     const gross = monthlyGross(input);
     staleRuns();
+    if (joining) tx.update(employee.ref, { onPayroll: true, ...employeeFacts({ ...employee.data(), onPayroll: true }, joining.data()) });
     tx.set(ref, {
       orgId: input.orgId,
       employeeId: employee.id,
@@ -605,3 +609,69 @@ export const downloadPayslip = query('payslips-download', z.strictObject({ orgId
   }
   return { fileName: `payslip-${slip.get('employeeCode')}-${input.month}.pdf`, contentType: 'application/pdf', content: Buffer.from(pdf).toString('base64') };
 });
+
+/**
+ * How large a download of every payslip may be (docs/HRMS.md §10, docs/DECISIONS.md D49): one PDF up to
+ * `pdfBytes`; past that, a zip of PDFs of `perPart` payslips each, up to `zipBytes` in all (the answer travels as
+ * text, a third larger, and must stay under the 32 MB a function may answer).
+ */
+export const BULK_PAYSLIPS = { pdfBytes: 8_000_000, perPart: 100, zipBytes: 20_000_000 };
+
+/**
+ * Every published payslip of a branch's approved payroll month (head office's: `branchId` null) as one PDF, a page
+ * each in name order, or a zip of parts when one PDF would be too large. For people who may see everyone's pay at
+ * that branch; PAN and UAN in full only for those who may also see private details. Audited, as each payslip opened
+ * by someone else is.
+ */
+export const downloadAll = query(
+  'payslips-downloadAll',
+  z.strictObject({ orgId: id, month, branchId: id.nullable() }),
+  async ({ actor, input }) => {
+    const { orgId, branchId } = input;
+    const privateData = await db.runTransaction(async (tx) => {
+      await requireFor(actor, 'payslips.viewAll', orgId, branchId, tx);
+      return canFor(actor, 'employees.privateData', orgId, branchId, tx);
+    });
+    actor.assertDecided();
+    const run = await runRef(orgId, input.month, branchId).get();
+    if (!run.exists) throw errors.notFound('Payroll run');
+    if (run.get('status') !== 'APPROVED') throw errors.conflict('RUN_NOT_APPROVED');
+    const [found, branch, org] = await Promise.all([
+      db.collection(`orgs/${orgId}/payslips`).where('runId', '==', run.id).get(),
+      branchId ? db.doc(`orgs/${orgId}/branches/${branchId}`).get() : null,
+      db.doc(`orgs/${orgId}`).get(),
+    ]);
+    const slips = found.docs.filter((d) => d.get('published')).sort((a, b) => String(a.get('employeeName')).localeCompare(String(b.get('employeeName'))));
+    if (!slips.length) throw errors.notFound('Payslip');
+    const profiles = privateData ? await db.getAll(...slips.map((d) => profileRef(orgId, d.get('employeeId') as string)), { fieldMask: ['pan', 'uan'] }) : [];
+    const ctx = { orgName: (run.get('orgName') as string | null) ?? '', branchName: (branch?.get('name') as string | undefined) ?? 'Head office', draft: false };
+    const pages = slips.map((d, n) => {
+      const data = d.data();
+      const pan = (profiles[n]?.get('pan') as string | undefined) || masked(data.panLast4 ?? last4(data.pan), 10);
+      const uan = (profiles[n]?.get('uan') as string | undefined) || masked(data.uanLast4 ?? last4(data.uan), 12);
+      return { slip: { ...data, pan, uan }, ctx };
+    });
+    const brand = await letterheadBrand(brandingOf(org));
+    const name = `payslips-${branchId ?? 'head-office'}-${input.month}`;
+    let file: { fileName: string; contentType: string; bytes: Uint8Array };
+    const whole = await payslipsPdf(`Payslips ${input.month}`, pages, brand);
+    if (whole.length <= BULK_PAYSLIPS.pdfBytes) file = { fileName: `${name}.pdf`, contentType: 'application/pdf', bytes: whole };
+    else {
+      const parts = [];
+      for (let i = 0; i < pages.length; i += BULK_PAYSLIPS.perPart) {
+        const part = pages.slice(i, i + BULK_PAYSLIPS.perPart);
+        parts.push({ name: `${name}-${i + 1}-${i + part.length}.pdf`, data: await payslipsPdf(`Payslips ${input.month} (${i + 1}-${i + part.length})`, part, brand) });
+      }
+      file = { fileName: `${name}.zip`, contentType: 'application/zip', bytes: zipFiles(parts) };
+      if (file.bytes.length > BULK_PAYSLIPS.zipBytes) throw errors.conflict('DOWNLOAD_TOO_LARGE');
+    }
+    await recordAuditNow(auditCtx(actor), orgId, {
+      action: 'payslip.downloadAll',
+      entityType: 'payrollRun',
+      entityId: run.id,
+      branchId,
+      after: { month: input.month, payslips: slips.length, file: file.contentType === 'application/zip' ? 'zip' : 'pdf', fullIds: privateData },
+    });
+    return { fileName: file.fileName, contentType: file.contentType, count: slips.length, content: Buffer.from(file.bytes).toString('base64') };
+  },
+);

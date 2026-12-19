@@ -24,7 +24,8 @@ All run in CI (`.github/workflows/ci.yml`) on every pull request and push to `ma
   module check, the type checks of the packages involved and only the test files of that area (functions unit and
   emulator tests, web, site and rules tests, whichever it has). Areas are the backend modules (`core`, `platform`,
   `organization`, `catalogue`, `inventory`, `members`, `billing`, `circulation`, `delivery`, `hr`, `messaging`,
-  `site`) plus `console` (the staff app's shell) and `rules`, or any word of a test file's name (`leavePage`); give
+  `site`, `records`: birthdays, missing details, the page menus, ID cards and payslips in bulk) plus `console` (the
+  staff app's shell) and `rules`, or any word of a test file's name (`leavePage`); give
   several to run them together. `--list` shows
   which test files each area runs (a test file in no area is reported, so new files get an area);
   `--no-emulator` skips the emulator suites; `--config <file>` passes another `firebase.json` to the emulators (for

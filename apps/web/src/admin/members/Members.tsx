@@ -24,6 +24,13 @@ import type { Sheet } from '../../shared/xlsx';
 import { ft } from '../../strings/files';
 import { ExportMenu } from '../components/ExportMenu';
 import { collectPages, dateOf, exportName } from '../exports';
+import { BulkMenu, ChooseAll, useRowChoice } from '../components/ActionMenu';
+import { BulkIdCardsNote, useBulkIdCards } from '../components/BulkIdCards';
+import { brandingOf } from '../../data/org';
+import { toDate } from '../../data/common';
+import type { IdCardInfo } from '../../shared/IdCard';
+import { MAX_CARDS } from '../../shared/cardSheet';
+import { rc } from '../../strings/records';
 
 const age = (dob: string) => {
   const d = new Date(dob);
@@ -191,7 +198,7 @@ function RenewalCell({ m }: { m: Member }) {
 function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string }) {
   const { claims } = useAuth();
   const navigate = useNavigate();
-  const { branch, branchName } = useWorkspace();
+  const { org, branch, branches, branchName } = useWorkspace();
   // The search and the filters are kept in the address (?q=&status=&audience=&renewal=), so Back from a member
   // finds the list as it was left; the dashboard links here with ?renewal=DUE (etc.).
   const [params, setParams] = useSearchParams();
@@ -263,11 +270,47 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
     [orgId, branchId, debounced, filters, attempt],
   );
   const rows = list.items;
-  // The file holds every member the search and filters match, not only the pages loaded so far.
+  // Every member the search and filters match, not only the pages loaded so far (up to `cap`).
+  const allMatches = async (cap?: number) =>
+    searching ? { items: await searchMatches(), capped: false } : await collectPages<Member>((after, size) => listMembers(orgId, branchId, filters, after, size), cap);
   const exportMembers = async () => {
-    const { items, capped } = searching ? { items: await searchMatches(), capped: false } : await collectPages<Member>((after, size) => listMembers(orgId, branchId, filters, after, size));
+    const { items, capped } = await allMatches();
     return { baseName: exportName('members', branchName(branchId)), sheet: memberSheet(items), capped };
   };
+
+  // Bulk actions on the members chosen with the tick boxes, and ID cards for everyone the list matches.
+  const choice = useRowChoice(rows);
+  const cards = useBulkIdCards();
+  const cardOf = (m: Member): IdCardInfo => ({
+    orgName: org?.name ?? '',
+    branchName: branchName(m.homeBranchId),
+    branchPhone: branches.find((x) => x.id === m.homeBranchId)?.contact.phone ?? null,
+    fullName: m.fullName,
+    code: m.code,
+    validUntil: renewalState(m) === 'ACTIVE' || renewalState(m) === 'DUE' ? (toDate(m.renewalDueAt)?.toISOString() ?? null) : null,
+    guardianName: m.guardian?.name ?? null,
+    brand: brandingOf(org),
+  });
+  // Only an active membership has a card to hand out.
+  const cardsFor = (list: Member[]) => ({ cards: list.filter((m) => m.status === 'ACTIVE').map(cardOf), skipped: list.filter((m) => m.status !== 'ACTIVE').length });
+  const cardsName = exportName('id-cards', branchName(branchId));
+  const bulkActions = [
+    {
+      key: 'cards',
+      label: rc.idCards,
+      icon: 'badge' as const,
+      disabledReason: choice.rows.length && !choice.rows.some((m) => m.status === 'ACTIVE') ? rc.onlyActive : null,
+      onSelect: () => {
+        const { cards: list, skipped } = cardsFor(choice.rows);
+        cards.make(list, skipped, cardsName);
+      },
+    },
+  ];
+  const cardsListed = () =>
+    cards.makeFrom(async () => {
+      const { items, capped } = await allMatches(MAX_CARDS);
+      return { ...cardsFor(items), over: capped };
+    }, cardsName);
 
   // Enter (a scanned member card ends with one) opens the member straight away: the one whose code was typed
   // in full, or the only match. The filters are not applied, so a scanned card always opens its member.
@@ -370,6 +413,15 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
         )}
         {rows.length > 0 && (
           <div className="list-actions">
+            <div className="action-group">
+              <BulkMenu
+                count={choice.rows.length}
+                noneChosen={rc.noneMembers}
+                actions={bulkActions}
+                listActions={[{ key: 'cardsListed', label: rc.idCardsListed, icon: 'badge', onSelect: cardsListed }]}
+              />
+              <BulkIdCardsNote state={cards} />
+            </div>
             <ExportMenu what={lt.membersTitle} build={exportMembers} />
           </div>
         )}
@@ -386,6 +438,9 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
             <table className="table">
               <thead>
                 <tr>
+                  <th scope="col" className="choose-col">
+                    <ChooseAll choice={choice} label={rc.chooseAllShown} />
+                  </th>
                   <th scope="col">{lt.fullName}</th>
                   <th scope="col">{lt.memberSince}</th>
                   <th scope="col">{lt.mobile}</th>
@@ -398,6 +453,9 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
               <tbody>
                 {rows.map((m) => (
                   <tr key={m.id}>
+                    <td className="choose-col">
+                      <input type="checkbox" checked={choice.has(m.id)} onChange={() => choice.toggle(m.id)} aria-label={rc.choose(m.fullName)} />
+                    </td>
                     <td>
                       <Link to={paths.adminMember(m.id)}>{m.fullName}</Link>
                       <div className="muted small">

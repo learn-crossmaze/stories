@@ -25,6 +25,57 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'More and Bulk actions menus',
+    for: [...COUNTER, 'HR_ADMIN', 'SUPER_ADMIN'],
+    lines: [
+      'A member’s page keeps Edit as its button; Issue / return, Library ID card, Suspend or Reactivate, Close membership and Delete are now under “More”. An employee’s profile has “More” too, with their staff ID card.',
+      'Members, Employees and Inventory have a tick box on each row (the one at the top ticks every row shown) and a “Bulk actions” menu for the rows ticked. On Inventory it prints labels for the copies ticked.',
+      'Something in these menus that can’t be used yet stays listed, greyed out, with the reason under it, such as “Choose at least one member” or “You can’t do this at this branch”. The menus work with the keyboard: the arrow keys move, Escape closes.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'ID cards for many members or staff at once',
+    for: [...COUNTER, 'HR_ADMIN'],
+    lines: [
+      'On Members or Employees, tick the people and choose Bulk actions → “ID cards (PDF)”, or “ID cards for everyone listed” for the whole list as filtered.',
+      'You get one PDF of A4 pages, ten cards a page at their real size with lines to cut along, in your organization’s colour and logo. Up to 100 cards in one file.',
+      'Only active members and people working here get a card; the others are left out and counted. Staff ID cards show the employee ID, job and branch, and one person’s card is under “More” on their profile.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Birthdays',
+    for: [...COUNTER, 'HR_ADMIN', 'FINANCE_ADMIN'],
+    lines: [
+      'Members → Birthdays lists the members (children too) and staff of your branch with a birthday today, in the next 7 days or this month, with a link to call or send wishes on WhatsApp. For a child, the link goes to the guardian.',
+      'The Dashboard shows how many birthdays there are today and in the next 7 days.',
+      'Birthday wishes can also go out by themselves each morning: they are off until your organization turns on “Birthday wishes” in Master control → Notifications.',
+      'Birthdays is new and switched off until a Super Admin switches it on in Master control → Modules.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Records missing details',
+    for: [...COUNTER, 'HR_ADMIN', 'FINANCE_ADMIN'],
+    lines: [
+      'Members → Missing details lists the members and employees of your branch whose record lacks something needed, such as a mobile number, date of birth, guardian, Aadhaar number or salary bank account. Each chip shows how many, and “Fill in” opens the record.',
+      'The Dashboard shows how many members and employees are missing details.',
+      'Branch Owners with all branches choose which details every member needs with “Choose what members need”. Employees need what HR asks everyone for in Job titles & checklists.',
+      'Records missing details is new and switched off until a Super Admin switches it on in Master control → Modules.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Download every payslip of a month',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'HR_ADMIN', 'FINANCE_ADMIN'],
+    lines: [
+      'On Payroll, once a month is approved, “Download all payslips” saves every payslip of that branch in one PDF, a page each in name order. A very large team gets a zip of PDFs of 100 payslips each.',
+      'Each download is kept in the audit log.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Notes on a member’s record',
     for: COUNTER,
     lines: [

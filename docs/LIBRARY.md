@@ -256,6 +256,9 @@ Physical copies live under the owning organization: `orgs/{o}/copies/{copyId}` w
   copies at the branch. Columns: copy code, barcode, title, status, condition, shelf (by its code; *Not on a shelf*
   for an available copy without one) and loans. Files are named `copies-<branch>[-<status>]-<date>` and
   `copies-<branch>-<title>-<date>`.
+- **Bulk actions** on Inventory (docs/UI.md §Page actions, D47): a tick box on each copy (and one in the heading for
+  every copy shown) and **Bulk actions ▾** beside Export: **Print labels** opens the label sheet with the copies
+  chosen, from what the list already holds (with none chosen it says "Choose at least one copy").
 - **Labels:** the console prints A4 sheets (3 × 8). Stories prints **QR codes only** (no 1-D barcodes): each label
   has the QR code of the copy code with the copy code and the book title (small type) beside it; the copy page shows
   the same QR tag, and member ID cards carry a QR code of the member code. Older labels with Code 128 bars and books'
@@ -302,7 +305,7 @@ changing a closed membership, is refused.
 - **Mobile numbers are unique** per organization (`orgs/{o}/phoneIndex/{e164}`); adults must have one.
 - **Closing** a membership requires every book returned and the deposit refunded.
 - **Delete a member added by mistake** (Super Admins only; `members-deletePlan`, `members-delete`, `members/delete.ts`;
-  docs/ARCHITECTURE.md §5): *Delete* on the member's page, for a duplicate or a member registered at the wrong branch.
+  docs/ARCHITECTURE.md §5): *More → Delete* on the member's page, for a duplicate or a member registered at the wrong branch.
   Only a member nothing has happened to yet may go. It is refused with `MONEY_MOVED` once a payment was received, a
   payment link was paid or a deposit was taken or adjusted. It is refused with `RECORD_IN_USE` once a plan started,
   a payment link is still open (or cancelled but not yet closed at Razorpay, so it could still be paid) or being made
@@ -332,6 +335,11 @@ changing a closed membership, is refused.
   Right after *Register member* the new member's page opens with the plan chooser already open (once: not on reload
   or Back, and only where the *Subscribe* button would show). *Current books* reads only the loans still out, and the
   deposit card reads the account and the pending adjustments together, then the latest 8 ledger entries.
+  The page keeps **Edit** as its button (for those who manage members) and puts the rest in **More ▾**
+  (docs/UI.md §Page actions, D47): *Issue / return* (opens the desk with the member chosen; listed but greyed out
+  with "You can't do this at this branch" away from their home branch), *Library ID card*, *Suspend* or *Reactivate*,
+  *Close membership* and, for Super Admins, *Delete*. For a closed membership each is listed with "Not for a closed
+  membership" instead.
 
 
 **Member list** (Members page): every member at the branch, 50 at a time, with plan, renewal date ("in 6 days",
@@ -351,6 +359,49 @@ screen: the list is read again 500 at a time, up to 5,000 members; past that the
 says there are more and to narrow the filters. A search exports its matches. Columns: member code, name, age group,
 guardian, mobile, plan, renewal date, subscription, books out and status. The file is named
 `members-<branch>-<date>` (India date). The button is on the list itself, so only people who see the list have it.
+
+**Bulk actions** (Members page, docs/UI.md §Page actions, D47): a tick box on each row, and one in the heading for
+every row shown; **Bulk actions ▾** beside Export works on the members chosen (with none chosen, each action says
+"Choose at least one member"), then on everyone the list matches:
+
+- **ID cards (PDF)** for the members chosen, or **ID cards for everyone listed** (the search, or the chips and
+  filters, as the export reads them): one PDF of A4 pages, ten cards a page at their real size with a thin line to
+  cut along (D48). Only active memberships get a card: the others are left out and counted ("2 left out: not
+  active"), and a choice with no active member shows the action greyed out with "Only for active members". At most
+  100 cards a file: past that nothing is drawn and the page says to choose fewer or narrow the filters. The cards
+  are drawn in the browser exactly as the single card is (`shared/IdCard.tsx` `drawIdCard`, the organization's
+  logo and colour), each put into the PDF as a JPEG (`shared/cardSheet.ts`, no PDF library and no server call), so
+  the file is a few megabytes at most. The file is named `id-cards-<branch>-<date>`.
+
+**Birthdays** (Members → Birthdays, module `birthdays`, D45): the active members of the branch (children on family
+accounts too) and its staff at work with a birthday today, in the next 7 days or this month, the nearest first,
+each with a link to their record and a `PhoneLink` to call or send wishes on WhatsApp (a greeting ready to send). A
+child's link goes to their guardian's mobile, named under the child. Members are listed for those who may see
+members at the branch, staff for those who may see employees there. Someone born on 29 February is listed on the
+28th in other years. The member and employee records keep the day and month of birth (`birthMD`, `MM-DD`, never the
+year), written with every change to the date of birth, so each list is one indexed range query at the branch (a
+week running into January is two), at most 500 a list; the Dashboard shows the counts for today and the next 7 days
+(`count()`). **Birthday wishes** (D46): a notification of its own in Master control → Notifications, **off on every
+channel until an organization chooses it**: members' (`birthday_member`) by WhatsApp (the branch's template, as every
+member message) or email, staff's (`birthday_staff`) in the app or by email. Each morning at 09:15 India time the job
+`birthdayWishes` wishes everyone whose birthday it is at a branch where the Birthdays module is on, once a year each
+(the wish's id is the person and the year, so a run repeated or resumed sends nothing twice).
+
+**Records missing details** (Members → Missing details, module `missingDetails`, D45): the members of the branch, and
+its employees, whose record lacks a detail the organization needs, with the count for each detail on its chip
+("Missing anything" for all), what each record lacks, and **Fill in**, which opens the record. Members: the
+organization chooses which of mobile number, email, date of birth, address, guardian and Aadhaar number every member
+needs (**Choose what members need** on the page, for those with `config.manage`; `records-setNeeds`, audited as
+`config.details`, kept in `orgs/{o}/config/details`; until chosen: mobile number, date of birth and guardian, what
+registering already asks for). A child's mobile, email and address are their guardian's, so a child is listed only
+for a missing guardian, date of birth or Aadhaar number. Closed memberships are never listed. Employees: see
+[HRMS.md](HRMS.md) §5 (Birthdays and records missing details). Every member record keeps the details it lacks (`missingDetails`, all
+of them whether needed or not, none for a closed membership), written with every change to them, so the list is one
+`array-contains-any` query at the branch (at most 200 at a time, and the page says when there are more) and each
+count one `count()`; the Dashboard shows how many members and employees at the branch lack anything needed, each a
+link to the list. Records made before these fields existed are filled in once per branch: the first visit to either
+page asks for it behind the list (`records-index`, for those who may see the branch's members or employees; which
+branches are done is kept in `orgs/{o}/config/detailsIndex`), and the page reads again only when something changed.
 
 ## Transfers
 
@@ -425,5 +476,8 @@ to it after each member, so a visit is: scan the card, scan the books, press Ent
 The band at the top is in the organization's look when it has one (Master control → Branding: its colour, logo and
 short name, with text dark or white, whichever reads on the colour; docs/CONFIGURATION.md §Branding), otherwise
 Stories' own. The card saved on a member's phone for offline use keeps the same look.
-- Staff: member page → **Library ID card** → Print (only the card prints, at real size) or Download (PNG, 300 dpi).
+- Staff: member page → **More → Library ID card** → Print (only the card prints, at real size) or Download (PNG, 300 dpi).
+- Many at once: Members → tick the members (or none, for everyone listed) → **Bulk actions → ID cards (PDF)**: one A4
+  PDF, ten cards a page with lines to cut along, at most 100 a file (§Members, Bulk actions; D48). Staff have a card
+  too, with their employee ID and job (HRMS.md §5).
 - Members: Profile → **Library ID card** (also linked from Home) → Download to their phone, or Print.

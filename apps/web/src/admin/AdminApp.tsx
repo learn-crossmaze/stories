@@ -60,6 +60,8 @@ const MyOnboardingPage = lazyPage(() => import('./people/MyOnboarding'), 'MyOnbo
 const PayrollPage = lazyPage(() => import('./people/Payroll'), 'PayrollPage');
 const PeopleOverviewPage = lazyPage(() => import('./people/PeopleOverview'), 'PeopleOverviewPage');
 const MembersOverviewPage = lazyPage(() => import('./insights/Overviews'), 'MembersOverviewPage');
+const BirthdaysPage = lazyPage(() => import('./records/Birthdays'), 'BirthdaysPage');
+const MissingDetailsPage = lazyPage(() => import('./records/MissingDetails'), 'MissingDetailsPage');
 const LendingOverviewPage = lazyPage(() => import('./insights/Overviews'), 'LendingOverviewPage');
 const CatalogueOverviewPage = lazyPage(() => import('./insights/Overviews'), 'CatalogueOverviewPage');
 const BranchReportPage = lazyPage(() => import('./insights/BranchReport'), 'BranchReportPage');
@@ -136,6 +138,8 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminPayments, guard(paths.adminPayments, <PaymentsPage />)],
         [paths.adminDeposits, guard(paths.adminDeposits, <DepositApprovalsPage />)],
         [paths.adminMembersOverview, guard(paths.adminMembersOverview, <MembersOverviewPage />)],
+        [paths.adminBirthdays, guard(paths.adminBirthdays, <BirthdaysPage />)],
+        [paths.adminMissingDetails, guard(paths.adminMissingDetails, <MissingDetailsPage />)],
         [paths.adminLendingOverview, guard(paths.adminLendingOverview, <LendingOverviewPage />)],
         [paths.adminCatalogueOverview, guard(paths.adminCatalogueOverview, <CatalogueOverviewPage />)],
         [paths.adminFeedback, guard(paths.adminFeedback, <FeedbackPage />)],

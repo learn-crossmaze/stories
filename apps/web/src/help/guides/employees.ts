@@ -46,10 +46,18 @@ export const guide: Guide = {
       ],
     },
     {
+      title: 'Print staff ID cards',
+      steps: [
+        'For one person: on their profile open "More" and press "Staff ID card", then print or download it.',
+        'For many: on Employees tick the people (the box at the top ticks every row shown), open "Bulk actions" and press "ID cards (PDF)". With nothing ticked, "ID cards for everyone listed" takes the list as filtered.',
+        'Stories saves one PDF of A4 pages, ten cards to a page with lines to cut along. Only people working here get a card; up to 100 cards in one file.',
+      ],
+    },
+    {
       title: 'Delete an employee added by mistake (Super Admins)',
       steps: [
         'Only for someone added by mistake: no payslip published, nobody reports to them and they have no roles here. Anyone else is kept; offboard them instead.',
-        'On the person\'s profile press "Delete". Stories first lists what would be deleted, or why the record is kept.',
+        'On the person\'s profile open "More" and press "Delete". Stories first lists what would be deleted, or why the record is kept.',
         'Type the employee number shown to confirm, then "Delete for good". It cannot be undone; the audit log keeps a note of it.',
       ],
     },

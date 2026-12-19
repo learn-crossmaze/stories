@@ -13,7 +13,7 @@ import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id, name } from '../core/schemas.js';
 import { auditCtx, date, optionalEmail, phone } from './common.js';
-import { type ChecklistItem, isOwnRecord, loadEmployee, requireFor } from './model.js';
+import { type ChecklistItem, employeeFacts, isOwnRecord, loadEmployee, profileRef, requireFor } from './model.js';
 import { deleteFile, stagedCommand, storeNew } from './staged.js';
 
 /**
@@ -81,12 +81,12 @@ export const setPrivate = command(
     const snap = await loadEmployee(tx, input.orgId, input.employeeId);
     const self = await requireSelfOr(actor, 'employees.privateData', input.orgId, snap, tx);
     const { orgId, employeeId, aadhaar, ...profile } = input;
+    const before = await tx.get(profileRef(orgId, employeeId));
+    const changes = { ...profile, ...(aadhaar ? { aadhaarLast4: aadhaar.slice(-4) } : {}) };
     if (aadhaar) tx.set(aadhaarRef(orgId, employeeId), { number: aadhaar, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
-    tx.set(
-      db.doc(`orgs/${orgId}/employees/${employeeId}/private/profile`),
-      { ...profile, ...(aadhaar ? { aadhaarLast4: aadhaar.slice(-4) } : {}), updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid },
-      { merge: true },
-    );
+    tx.set(profileRef(orgId, employeeId), { ...changes, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, { merge: true });
+    // The birthday and missing-details lists' fields on the record (the day and month of birth, never the year).
+    tx.update(snap.ref, employeeFacts(snap.data() ?? {}, { ...before.data(), ...changes }));
     tickFromDetails(tx, snap, [...(profile.pan ? ['pan'] : []), ...(profile.emergencyName && profile.emergencyPhone ? ['emergency-contact'] : [])], actor.email ?? actor.uid);
     // The audit trail records that personal data changed, not the data itself.
     recordAudit(tx, auditCtx(actor, requestId), orgId, {
@@ -136,9 +136,11 @@ export const setPhoto = stagedCommand(
     const self = await requireSelfOr(actor, 'employees.edit', input.orgId, snap, tx);
     const previousPath = (snap.get('photoPath') as string | undefined) ?? null;
     if (!photo && !previousPath) return { employeeId: input.employeeId, photoUrl: null, previousPath: null };
+    const profile = await tx.get(profileRef(input.orgId, input.employeeId));
+    const picture = { photoUrl: photo?.photoUrl ?? null, photoPath: photo?.photoPath ?? null };
     tx.update(snap.ref, {
-      photoUrl: photo?.photoUrl ?? null,
-      photoPath: photo?.photoPath ?? null,
+      ...picture,
+      ...employeeFacts({ ...snap.data(), ...picture }, profile.data()),
       ...(photo ? checklistTicks(snap, ['photo'], actor.email ?? actor.uid) : null),
       updatedAt: FieldValue.serverTimestamp(),
     });
@@ -194,9 +196,11 @@ export const setBank = command(
       throw errors.conflict('BANK_ON_FILE', 'Your salary account is already recorded. Ask HR to change it.');
     }
     const { orgId, employeeId, ...bank } = input;
+    const profile = await tx.get(profileRef(orgId, employeeId));
     const masked = { accountHolder: bank.accountHolder, bankName: bank.bankName, ifsc: bank.ifsc, last4: bank.accountNumber.slice(-4) };
     tx.set(bankRef(orgId, employeeId), { ...bank, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
-    tx.set(db.doc(`orgs/${orgId}/employees/${employeeId}/private/profile`), { bank: masked, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    tx.set(profileRef(orgId, employeeId), { bank: masked, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    tx.update(snap.ref, employeeFacts(snap.data() ?? {}, { ...profile.data(), bank: masked }));
     tickFromDetails(tx, snap, ['bank'], actor.email ?? actor.uid);
     recordAudit(tx, auditCtx(actor, requestId), orgId, { action: 'employee.setBank', entityType: 'employee', entityId: employeeId, branchId: snap.get('branchId'), after: { ...masked, self } });
     return { employeeId };

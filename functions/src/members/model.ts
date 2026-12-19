@@ -55,3 +55,36 @@ export interface Member {
   /** Where the last home delivery was booked to (landmark and map pin included): prefills the next booking. */
   deliveryAddress?: DeliveryAddress | null;
 }
+
+/**
+ * The details of a member an organization may need on file (Records missing details, docs/LIBRARY.md §Members). A
+ * child's phone, email and address are their guardian's, so children are listed only for a missing guardian (and their
+ * date of birth or Aadhaar number).
+ */
+export const MEMBER_DETAILS = ['phone', 'email', 'dob', 'address', 'guardian', 'aadhaar'] as const;
+export type MemberDetail = (typeof MEMBER_DETAILS)[number];
+/** What an organization needs until it chooses: what registering a member already asks for. */
+export const DEFAULT_MEMBER_NEEDS: MemberDetail[] = ['phone', 'dob', 'guardian'];
+
+/** 'MM-DD' of a YYYY-MM-DD date (null: none), kept on records so birthdays are found by an indexed range. */
+export const monthDay = (date: unknown): string | null => (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.slice(5) : null);
+
+const filled = (v: unknown) => (typeof v === 'string' ? v.trim() !== '' : v !== null && v !== undefined);
+
+/**
+ * What a member record keeps for the birthday and missing-details lists: the day and month of birth, and every detail
+ * it lacks (whether or not the organization needs it; the lists choose), none for a closed membership, so the list
+ * needs no other filter. Written with every change to those details and to the status.
+ */
+export function memberFacts(m: { status?: unknown; dob?: unknown; phone?: unknown; email?: unknown; address?: unknown; isMinor?: unknown; guardian?: unknown; aadhaarLast4?: unknown }) {
+  const adult = m.isMinor !== true;
+  const missing: MemberDetail[] = [];
+  if (m.status === 'CLOSED') return { birthMD: monthDay(m.dob), missingDetails: missing };
+  if (adult && !filled(m.phone)) missing.push('phone');
+  if (adult && !filled(m.email)) missing.push('email');
+  if (!monthDay(m.dob)) missing.push('dob');
+  if (adult && !filled(m.address)) missing.push('address');
+  if (!adult && !filled(m.guardian)) missing.push('guardian');
+  if (!filled(m.aadhaarLast4)) missing.push('aadhaar');
+  return { birthMD: monthDay(m.dob), missingDetails: missing };
+}

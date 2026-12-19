@@ -129,7 +129,7 @@ const API = 'api';
  */
 const ROUTERS: Record<string, string> = {
   users: 'admin', platform: 'admin', signin: 'admin', orgs: 'admin', branches: 'admin', departments: 'admin', staff: 'admin', roles: 'admin', config: 'admin', modules: 'admin', whatsapp: 'admin', email: 'admin', notifications: 'admin', site: 'admin',
-  insights: 'admin', summary: 'admin', training: 'admin', feedback: 'admin', reviews: 'admin',
+  insights: 'admin', summary: 'admin', training: 'admin', feedback: 'admin', reviews: 'admin', records: 'admin',
   books: 'catalogue', authors: 'catalogue', publishers: 'catalogue', categories: 'catalogue',
   copies: 'inventory', locations: 'inventory',
   members: 'members', me: 'members',

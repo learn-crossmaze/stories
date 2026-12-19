@@ -1,0 +1,46 @@
+import { paths } from '../../paths';
+import { end, flow, type Guide, start, step, WHO } from '../kit';
+
+export const guide: Guide = {
+  key: 'missing-details',
+  title: 'Records missing details',
+  summary:
+    'Members and employees of the branch whose record lacks something the organization needs, such as a phone number, date of birth, guardian, Aadhaar number or salary bank account, with a link to fill in each one.',
+  where: 'Members → Missing details',
+  roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN'],
+  routes: [paths.adminMissingDetails],
+  module: 'missingDetails',
+  tasks: [
+    {
+      title: 'Find records to complete',
+      steps: [
+        'Open Members → Missing details. It shows the branch you are working at; choose Members or Employees if you see both.',
+        'Each chip says how many records lack that detail. Press one to list only those; "Missing anything" lists them all.',
+        'The Missing column says what each record lacks. Press "Fill in" to open the record and complete it.',
+        'Once saved, the record leaves the list by itself.',
+      ],
+    },
+    {
+      title: 'Choose what members need (Master control)',
+      steps: [
+        'Press "Choose what members need" (for those who manage the organization\'s settings).',
+        'Tick the details every member should have: mobile number, email, date of birth, address, guardian, Aadhaar number. Then Save.',
+        'A child\'s phone, email and address are their guardian\'s, so for children only the guardian, date of birth and Aadhaar number count.',
+      ],
+    },
+  ],
+  flows: [
+    flow(
+      'Completing records',
+      start('The Dashboard shows records missing details', WHO.counter),
+      step('Open Missing details and press a chip', WHO.counter),
+      step('Fill in each record and save', WHO.counter),
+      end('The list is empty'),
+    ),
+  ],
+  tips: [
+    'Employees need a phone and an email, a salary bank account once they are paid a salary, and the details HR asks everyone for in Master control → Job titles & checklists.',
+    'Closed memberships and people who have left are not listed.',
+    'The first time a branch\'s list opens, Stories gets older records ready; this takes a moment once.',
+  ],
+};

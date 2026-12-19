@@ -3,6 +3,7 @@
 import type { Guide } from '../kit';
 import { guide as activityLog } from './activity-log';
 import { guide as attendance } from './attendance';
+import { guide as birthdays } from './birthdays';
 import { guide as catalogue } from './catalogue';
 import { guide as dailySummary } from './daily-summary';
 import { guide as dashboard } from './dashboard';
@@ -18,6 +19,7 @@ import { guide as inventory } from './inventory';
 import { guide as leave } from './leave';
 import { guide as masterControl } from './master-control';
 import { guide as members } from './members';
+import { guide as missingDetails } from './missing-details';
 import { guide as myEmployment } from './my-employment';
 import { guide as payroll } from './payroll';
 import { guide as plansPayments } from './plans-payments';
@@ -43,6 +45,8 @@ export const GUIDES: readonly Guide[] = [
   inventory,
   members,
   plansPayments,
+  birthdays,
+  missingDetails,
   feedback,
   website,
   whatsapp,

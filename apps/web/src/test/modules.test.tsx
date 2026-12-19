@@ -73,7 +73,8 @@ describe('the menu follows the switches where the person works', () => {
       'Dashboard',
       'Circulation: Circulation desk, Reservations (soon), Transfers, Lending overview',
       'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview',
-      'Members: Members, Payments & refunds, Members overview',
+      // Birthdays and Missing details joined Members on 2026-12-18.
+      'Members: Members, Payments & refunds, Members overview, Birthdays, Missing details',
       'Website: Website overview, Blog',
       'My employment: My profile, My attendance, My leave, My payslips, Complete my profile',
       'Help and training: Help, Training hub',
@@ -87,10 +88,14 @@ describe('the menu follows the switches where the person works', () => {
     expect(menu(web, { website: 'OFF' })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory, Catalogue overview', expect.stringMatching(/^My employment: /), expect.stringMatching(/^Help and training: /)]);
     // The overviews are a module of their own: off, each leaves its group, and a group keeps its other pages.
     expect(menu(web, { website: 'OFF', insights: 'OFF' })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory', expect.stringMatching(/^My employment: /), expect.stringMatching(/^Help and training: /)]);
+    // Birthdays and Missing details are modules of their own: off, the group goes for someone who sees only them.
+    expect(menu(hr, { birthdays: 'OFF', missingDetails: 'OFF' })[1]).toMatch(/^Staff: /);
     // Help stays for everyone; the Training hub is a module of its own.
     expect(menu(web, { training: 'OFF' }).at(-1)).toBe('Help and training: Help');
     expect(menu(hr, { payroll: 'COMING_SOON', hrDocuments: 'OFF' })).toEqual([
       'Dashboard',
+      // Birthdays and Missing details cover staff too (2026-12-18).
+      'Members: Birthdays, Missing details',
       'Staff: Overview, Employees, Attendance, Leave, Payroll (soon)',
       'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Payroll settings (soon)',

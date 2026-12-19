@@ -198,6 +198,16 @@ export const ct = {
       summary: 'Where copies are kept at a branch.',
       settings: [['Shelf locations', 'Shelves, displays, desks and back rooms, with labels to print.']],
     },
+    missingDetails: {
+      title: 'Member details needed',
+      summary: 'Which details every member should have on file, listed and counted under Missing details.',
+      settings: [
+        [
+          'Member details needed',
+          "Mobile number, email, date of birth, address, guardian (for children) and Aadhaar number: those ticked are listed when a member's record lacks them. Employees' are set in Job titles & checklists.",
+        ],
+      ],
+    },
     website: {
       title: 'Website settings',
       summary: 'Contact details, home page banner, about page, team and social links.',

@@ -39,6 +39,15 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   others outlined. Then tabs (`Tabs` and `TabPanel` in `admin/components/kit.tsx`), one `.toolbar` of filters and
   search, and the list. A row's own actions sit at its end (`.cell-actions`). Export (`ExportMenu`) only where the
   page already shows the rows.
+- **Page actions** (`admin/components/ActionMenu.tsx`, docs/DECISIONS.md D47): a record's page keeps its main action
+  (such as Edit) as a button and puts the rest in **More ▾** (`MoreMenu`); a list whose rows can be chosen has a tick
+  box per row and one in the heading for every row shown (`useRowChoice`, `ChooseAll`), and **Bulk actions ▾**
+  (`BulkMenu`) for the rows chosen, then for everyone the filters match ("ID cards for everyone listed"). An action
+  the person may never use is left out; one that can't be used yet stays listed, greyed out, with why in plain words
+  under it ("Choose at least one member", "Only for active members", "You can't do this at this branch"). The menu
+  follows the WAI-ARIA menu button pattern: the arrow keys, Home and End move between items, Escape closes it and
+  returns to the button, Tab closes it and moves on; a disabled item is still reached (`aria-disabled`) and reads its
+  reason (`aria-describedby`). What a bulk action did, or why not, is said beside the menu (`role="status"`).
 - **Buttons:** `btn btn-filled` (the main action; one per page or dialog), `btn btn-outlined` (other actions,
   Cancel), `btn btn-text` (a quiet link-like action), `btn btn-danger` (deletes and other things that can't be
   undone). Name a button by what it does ("Issue 3 books", "Delete"), never "OK" or "Submit".

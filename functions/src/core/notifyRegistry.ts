@@ -32,6 +32,11 @@ export interface WhatsAppChannel extends ChannelDef {
    * limit). Staff notices have none: their WhatsApp copy goes out as the one staff template (`staff_alert`).
    */
   body?: string;
+  /**
+   * Meta's category for its template: an update about the member's own account is `UTILITY` (the standard); a
+   * greeting is `MARKETING`, which Meta would otherwise move it to or refuse (`INCORRECT_CATEGORY`).
+   */
+  category?: 'UTILITY' | 'MARKETING';
 }
 
 export interface EmailChannel extends ChannelDef {
@@ -261,6 +266,28 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     channels: { whatsapp: wa('Hello {{member_name}}, your membership at {{branch_name}} is now {{status}}. Please contact the branch if you have any questions.') },
   },
   {
+    key: 'birthday_member',
+    group: 'MEMBERSHIP',
+    label: 'Birthday wishes',
+    audience: 'MEMBER',
+    when: "On a member's birthday (a child's too: to their guardian), once a year. Off until switched on.",
+    to: member,
+    variables: MEMBER,
+    // Off until an organization chooses it (docs/DECISIONS.md D46): not every library wants to send them.
+    channels: {
+      whatsapp: {
+        on: false,
+        category: 'MARKETING',
+        body: 'Happy birthday, {{member_name}}! Everyone at {{branch_name}} wishes you a wonderful year full of good books. Come in and choose your next one soon.',
+      },
+      email: {
+        on: false,
+        subject: 'Happy birthday, {{member_name}}!',
+        body: 'Hello {{member_name}},\n\nEveryone at {{branch_name}} wishes you a very happy birthday and a wonderful year full of good books.\n\nThank you for reading with us.',
+      },
+    },
+  },
+  {
     key: 'book_lost',
     group: 'BORROWING',
     label: 'Book declared lost',
@@ -443,6 +470,21 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     channels: {
       ...staffNotice,
       email: { on: false, subject: '{{title}}', body: 'Hello {{employee_name}},\n\n{{title}}. {{details}}\n\nOpen Stories to see and download it.' },
+    },
+  },
+  {
+    key: 'birthday_staff',
+    group: 'STAFF',
+    label: 'Birthday wishes (staff)',
+    audience: 'STAFF',
+    when: "On an employee's birthday, once a year. Off until switched on.",
+    to: person,
+    variables: STAFF,
+    // Off until an organization chooses it (docs/DECISIONS.md D46), in the app too.
+    channels: {
+      inApp: { on: false },
+      whatsapp: { on: false },
+      email: { on: false, subject: '{{title}}', body: 'Hello {{employee_name}},\n\n{{title}} {{details}}' },
     },
   },
   {
@@ -642,6 +684,7 @@ export const NOTICE_KINDS = {
   'payments.stuck': 'payments_stuck',
   'whatsapp.failing': 'whatsapp_failing',
   'email.failing': 'email_failing',
+  'birthday.staff': 'birthday_staff',
 } as const;
 
 export type NoticeKind = keyof typeof NOTICE_KINDS;

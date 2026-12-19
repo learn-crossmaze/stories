@@ -39,6 +39,9 @@ export const paths = {
   adminBranchReport: '/admin/branch-report',
   adminTargets: '/admin/settings/targets',
   adminMember: (id: string) => `/ops/members/${id}`,
+  // Birthdays and records missing details, members' and staff's (docs/LIBRARY.md §Members).
+  adminBirthdays: '/ops/birthdays',
+  adminMissingDetails: '/ops/missing-details',
   adminPlans: '/ops/plans',
   adminDeposits: '/ops/deposits',
   adminPayments: '/ops/payments',

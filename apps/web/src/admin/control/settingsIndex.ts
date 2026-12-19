@@ -45,6 +45,8 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   area('plans', paths.adminPlans, 'plans.manage'),
   area('catalogue', paths.adminBooks, 'books.edit', true),
   area('inventory', paths.adminInventory, 'copies.manage', true),
+  // Kept on the Missing details page beside the list it changes (its "Choose what members need" button).
+  area('missingDetails', paths.adminMissingDetails, 'config.manage', true),
   area('website', paths.adminWebsiteSettings, 'website.manage'),
   area('email', paths.adminEmail, 'superAdmin'),
   area('versions', paths.adminVersions, 'superAdmin'),

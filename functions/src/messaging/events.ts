@@ -18,10 +18,14 @@ export interface MessageEvent {
   variables: EventVariable[];
   /** Default wording; {{variable}} placeholders, at most 1024 characters (Meta's limit). */
   body: string;
+  /** Meta's category for the template (core/notifyRegistry.ts `WhatsAppChannel`). */
+  category: 'UTILITY' | 'MARKETING';
 }
 
 export const EVENTS: MessageEvent[] = NOTIFY_EVENTS.flatMap((e) =>
-  e.channels.whatsapp?.body ? [{ key: e.key, label: e.label, audience: e.audience, group: e.group, when: e.when, variables: e.variables, body: e.channels.whatsapp.body }] : [],
+  e.channels.whatsapp?.body
+    ? [{ key: e.key, label: e.label, audience: e.audience, group: e.group, when: e.when, variables: e.variables, body: e.channels.whatsapp.body, category: e.channels.whatsapp.category ?? 'UTILITY' }]
+    : [],
 );
 
 export const EVENT_KEYS = EVENTS.map((e) => e.key) as [string, ...string[]];

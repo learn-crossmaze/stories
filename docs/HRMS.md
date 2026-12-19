@@ -112,6 +112,13 @@ Records without a branch (head office staff) need the permission across all bran
 
 - **Employees** (Admin → People, `/admin/people`): status chips with counts, search by name, ID or email, a branch filter, "Add
   employee", and the backfill notice.
+  A tick box on each row (and one in the heading for every row shown) and **Bulk actions ▾** (docs/UI.md §Page
+  actions, docs/DECISIONS.md D47): **ID cards (PDF)** for the people chosen, or **ID cards for everyone listed** (the
+  list as filtered): one A4 PDF, ten staff ID cards a page with lines to cut along, at most 100 a file (D48). Only
+  people at work (onboarding, active, on notice, offboarding) get a card; the others are left out and counted, and a
+  choice of none at work shows the action greyed out with "Only for people working here". A staff card is the
+  member card's layout with "Staff", the employee ID (in the QR code too), the job title and the branch (head
+  office for none), in the organization's colour and logo.
 - **One way in:** people are added only through **Add employee** (HR, head office, franchise owner; branch managers at
   their own branches). When the email belongs to an existing Stories account, an optional last step, **Give Stories
   access**, picks roles and branches (starting from the employee's branch); *Skip for now* leaves it for the
@@ -125,7 +132,9 @@ Records without a branch (head office staff) need the permission across all bran
     person's manager, the access step is not offered (the line that confirms the add says so when the person has
     an account), and the list is read again once, when the form closes. Enter and **Add employee** behave as before.
     While a save is on its way the form does not close on Escape or a click outside, so that line is always seen.
-- **Employee profile** (`/admin/people/:id`) has six tabs:
+- **Employee profile** (`/admin/people/:id`) keeps **Edit details** as its button and puts the rest in **More ▾**:
+  *Staff ID card* (print or download, as a member's; greyed out with "Only for people working here" for a draft or
+  someone who has left) and, for Super Admins, *Delete* (someone added by mistake). It has six tabs:
   - Overview: job and contact details.
   - Personal: personal and statutory details, visible to HR and finance.
   - Bank: masked account, change, and an audited "Show full number".
@@ -150,6 +159,20 @@ Records without a branch (head office staff) need the permission across all bran
   button and no employee ID field: *Manage* opens the person's profile on the Access tab (`?tab=access`); *Revoke*
   stays. Memberships without an employee record (older data) still open the roles dialog.
 - **Settings → Job titles & checklists** (`/admin/settings/jobs`): designations, and the onboarding and offboarding checklist templates.
+- **Birthdays and records missing details** (Members → Birthdays and Missing details, docs/LIBRARY.md §Members,
+  docs/DECISIONS.md D45): for those who may see employees at the branch, its staff at work (onboarding, active, on
+  notice, offboarding) with a birthday today, in the next 7 days or this month, with a `PhoneLink`; and those
+  missing a detail HR needs, each with **Fill in** (the profile). The details checked: a phone and an email (the work
+  one or the personal one), a salary bank account once the person is on payroll (a salary was ever saved for them:
+  `onPayroll`), and those HR asks everyone for under Job titles & checklists (`selfOnboardingFields`: date of birth,
+  current address, profile picture, Aadhaar number, PAN, emergency contact). The employee record keeps the day and
+  month of birth (`birthMD`, read from the private profile; the year stays there) and every detail it lacks
+  (`missingDetails`, none for a draft or someone who has left), written in the same transaction as every change to
+  them (`employees-create`, `-update`, `-transition`, `-linkAccount`, `employees-setPrivate`, `-setPhoto`,
+  `-setBank`, `salary-save`'s first salary, `staff-setRoles` linking an email), so the lists are indexed queries and
+  `count()`s at the branch. Older records are filled in once per branch (`records-index`). Head office's staff (no
+  branch) are filled in but not listed: both pages are a branch's. Staff birthday wishes (`birthday_staff`, in the
+  app or by email) are off until chosen (D46).
 
 ## 6. Known limits (Phase 1)
 
@@ -511,6 +534,16 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   characters of PAN and UAN; the PDF shows them in full only to the employee and to holders of
   `employees.privateData` (read from the private profile when it is rendered), and masked (`XXXXXX234F`) to others
   such as franchise owners.
+- **Every payslip of a month together** (`payslips-downloadAll`, docs/DECISIONS.md D49): for holders of
+  `payslips.viewAll` at the run's branch (head office's run: with every branch), once the run is **approved**
+  (`RUN_NOT_APPROVED` before that, `NOT_FOUND` for a month with no run). Every published payslip of the run, a page
+  each in name order, drawn by the same code as one payslip (`hr/payslipPdf.ts`, the fonts and logo embedded once),
+  PAN and UAN in full only for holders of `employees.privateData`, as above. One PDF up to 8 MB; past that a zip of
+  PDFs of 100 payslips each (`core/zip.ts`, named by the payslips each holds, e.g. `payslips-<branch>-<month>-1-100.pdf`),
+  up to 20 MB in all (the answer travels as base64 and must stay under what a function may return); past that it
+  is refused in plain words (`DOWNLOAD_TOO_LARGE`: download them one at a time). A query (it changes nothing), but
+  audited each time as `payslip.downloadAll` on the run (the month, how many payslips, PDF or zip, whether personal
+  numbers were in full), the details read with `payslips.viewAll` (D22).
 
 **Screens**
 
@@ -525,6 +558,9 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
     salary register, a row per payslip (payable days, each earning component in its own column, other earnings,
     gross, PF, ESI, PT, TDS, other deductions, total deductions, net pay, cost to employer, problems) and a bold
     total row. Named `salary-register-<month>-<branch>-<date>`.
+  - **Download all payslips** beside Export (same people): the PDF (or zip) above, saved under its name, with how
+    many payslips it holds. Before the month is approved the button is disabled with "Only once the month is
+    approved" beside it.
   - **No bank transfer file:** the console only ever holds the last four digits of an account number (the full one
     comes from the audited one-person *Show*), so it has nothing to build one from.
 - The employee profile's **Salary** tab: salary versions, **New salary**, and payslips (View and Download).

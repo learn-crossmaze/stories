@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Employee } from '../data/hr';
 import { t } from '../strings';
 import { ht } from '../strings/hr';
+import { rc } from '../strings/records';
 
 // People → Employees with the reads faked in the data layer and the server at the Cloud Functions boundary.
 type Sent = { action: string; fullName: string; email: string; branchId: string | null; employmentType: string; joiningDate: string | null; managerId: string | null; requestId: string };
@@ -24,8 +25,8 @@ vi.mock('firebase/functions', () => ({
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: true, o: {} }, user: { uid: 'me' } }) }));
 const branches = [
-  { id: 'b1', code: 'CEN', name: 'Central', status: 'ACTIVE' },
-  { id: 'b2', code: 'NOR', name: 'North', status: 'ACTIVE' },
+  { id: 'b1', code: 'CEN', name: 'Central', status: 'ACTIVE', contact: { phone: '020 2345 6789', email: '' } },
+  { id: 'b2', code: 'NOR', name: 'North', status: 'ACTIVE', contact: { phone: '', email: '' } },
 ];
 vi.mock('../admin/Workspace', () => ({
   useWorkspace: () => ({ org: { id: 'o1', type: 'CORPORATE' }, branches, branchName: (id: string) => branches.find((b) => b.id === id)?.name ?? id }),
@@ -52,6 +53,14 @@ vi.mock('../data/org', async (importOriginal) => ({
   listDepartments: () => listDepartments(),
 }));
 
+const cardRuns: { infos: { fullName: string; kind?: string; role?: string | null }[]; fileName: string }[] = [];
+vi.mock('../shared/cardSheet', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../shared/cardSheet')>()),
+  saveIdCards: async (infos: { fullName: string }[], fileName: string) => {
+    cardRuns.push({ infos, fileName });
+  },
+}));
+
 const { resetBackendState } = await import('../data/api');
 const { EmployeeDialog, PeoplePage } = await import('../admin/people/People');
 
@@ -62,6 +71,7 @@ beforeEach(() => {
   lists = { designations: () => undefined, departments: () => undefined };
   for (const f of [listEmployees, listStaff, listDesignations, listDepartments]) f.mockClear();
   listStaff.mockResolvedValue([]);
+  cardRuns.length = 0;
   resetBackendState();
 });
 
@@ -187,5 +197,36 @@ describe('People → Employees', () => {
     await waitFor(() => expect(screen.getByLabelText(ht.manager)).toBeEnabled());
     expect(screen.getByLabelText(ht.manager)).toHaveDisplayValue('Asha Rao (E1)');
     expect(screen.getByLabelText(ht.department)).toHaveDisplayValue('Circulation');
+  });
+});
+
+describe('staff ID cards in bulk', () => {
+  const idCards = new RegExp(`^${rc.idCards.replace(/[()]/g, '\\$&')}`);
+
+  it('makes the cards of the people chosen who work here, with their job, and of everyone listed', async () => {
+    const user = userEvent.setup();
+    directory = [person('e1', 'Asha Rao', { designationName: 'Librarian' }), person('e2', 'Ravi Menon', { status: 'DRAFT' }), person('e3', 'Zoya Khan', { status: 'ONBOARDING' })];
+    page();
+    await screen.findByRole('link', { name: 'Asha Rao' });
+    await user.click(screen.getByRole('button', { name: rc.bulk }));
+    expect(screen.getByRole('menuitem', { name: idCards })).toHaveAccessibleDescription(rc.noneEmployees);
+    await user.keyboard('{Escape}');
+    // Someone not yet working here (a draft record) has no card.
+    await user.click(screen.getByRole('checkbox', { name: rc.choose('Ravi Menon') }));
+    await user.click(screen.getByRole('button', { name: rc.bulkCount(1) }));
+    expect(screen.getByRole('menuitem', { name: idCards })).toHaveAccessibleDescription(rc.onlyWorking);
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('checkbox', { name: rc.choose('Asha Rao') }));
+    await user.click(screen.getByRole('button', { name: rc.bulkCount(2) }));
+    await user.click(screen.getByRole('menuitem', { name: idCards }));
+    await waitFor(() => expect(cardRuns).toHaveLength(1));
+    expect(cardRuns[0].infos).toEqual([expect.objectContaining({ fullName: 'Asha Rao', kind: 'staff', role: 'Librarian' })]);
+    expect(await screen.findByText(new RegExp(rc.idCardsSkipped(1).replace('.', '\\.')))).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: rc.bulkCount(2) }));
+    await user.click(screen.getByRole('menuitem', { name: rc.idCardsListed }));
+    await waitFor(() => expect(cardRuns).toHaveLength(2));
+    expect(cardRuns[1].infos.map((c) => c.fullName)).toEqual(expect.arrayContaining(['Asha Rao', 'Zoya Khan']));
+    expect(cardRuns[1].infos).toHaveLength(2);
   });
 });

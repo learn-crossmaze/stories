@@ -221,6 +221,8 @@ export const REASONS = {
   RUN_PREPARING: { kind: 'failed-precondition', message: 'Payroll is being prepared. Try again in a few minutes.' },
   RUN_PROBLEMS: { kind: 'failed-precondition', message: 'Fix the problems listed and prepare the run again.' },
   RUN_STALE: { kind: 'failed-precondition', message: 'Something changed since this run was prepared. Prepare it again first.' },
+  RUN_NOT_APPROVED: { kind: 'failed-precondition', message: 'Payslips can be downloaded together once payroll for the month is approved.' },
+  DOWNLOAD_TOO_LARGE: { kind: 'failed-precondition', message: 'Too many payslips to download together. Download them one at a time from each person.' },
   NOT_SUBMITTED: { kind: 'failed-precondition', message: 'This run is not waiting for approval.' },
 
   // ---- Deleting a record added by mistake (core/recordDelete.ts; Super Admins).

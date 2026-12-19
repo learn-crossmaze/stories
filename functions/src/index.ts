@@ -3,7 +3,7 @@
 //
 // Code is organized by domain, one folder each: platform, organization,
 // catalogue, inventory, members, billing, circulation, delivery, hr, insights,
-// training, feedback, reviews (and messaging, site). Each domain's
+// training, feedback, reviews, records (and messaging, site). Each domain's
 // index.ts lists its actions, and routes.ts says where each action is, for the
 // one deployed function `api` (core/router.ts): one Cloud Run service that any
 // call from any screen keeps warm, instead of several that each go cold on their own.
@@ -173,5 +173,10 @@ export const scheduled = {
   summaryEmails: onSchedule(
     { schedule: 'every day 11:00', ...JOB },
     lazily('job:summaryEmails', async () => (await import('./insights/index.js')).emailDailySummaries(), 'now'),
+  ),
+  /** 09:15 India time: the day's birthday wishes, where an organization switched them on (records/birthdays.ts). */
+  birthdayWishes: onSchedule(
+    { schedule: 'every day 09:15', ...JOB },
+    lazily('job:birthdayWishes', async () => (await import('./records/index.js')).sendBirthdayWishes(), 'now'),
   ),
 };

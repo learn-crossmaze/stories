@@ -14,6 +14,7 @@ import { st } from '../strings/site';
 import { hp } from '../strings/help';
 import { fb } from '../strings/feedback';
 import { rv } from '../strings/reviews';
+import { rc } from '../strings/records';
 import type { IconName } from '../shared/ui';
 import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
 
@@ -95,6 +96,9 @@ export const MENU: NavEntry[] = [
       { to: paths.adminPayments, label: lt.navPayments, icon: 'payments', requires: 'payments.view' },
       { to: paths.adminDeposits, label: t.navDepositApprovals, icon: 'wallet', requires: 'deposits.approve' },
       { to: paths.adminMembersOverview, label: rt.navMembers, icon: 'insights', requires: 'members.view', module: 'insights' },
+      // Members' and staff's: for those who may see either at the branch.
+      { to: paths.adminBirthdays, label: rc.birthdaysNav, icon: 'calendar', requires: ['members.view', 'employees.view'], module: 'birthdays' },
+      { to: paths.adminMissingDetails, label: rc.missingNav, icon: 'alert', requires: ['members.view', 'employees.view'], module: 'missingDetails' },
       { to: paths.adminFeedback, label: fb.nav, icon: 'chat', requires: 'feedback.manage', module: 'feedback' },
       { to: paths.adminPosters, label: fb.navPosters, icon: 'print', requires: 'feedback.manage', module: 'feedback' },
     ],

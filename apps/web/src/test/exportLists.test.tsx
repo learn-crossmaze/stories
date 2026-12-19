@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EXPORT_CAP } from '../admin/exports';
@@ -11,6 +11,8 @@ import { todayIST } from '../shared/dates';
 import { parseCsv, readSpreadsheet } from '../shared/spreadsheet';
 import { ft } from '../strings/files';
 import { lt } from '../strings/library';
+import { rc } from '../strings/records';
+import { paths } from '../paths';
 
 // "Export" on the Members list, Payments and the copies in Inventory: Excel or CSV, what the filters show (every page
 // of a paged list, up to a cap, saying so), named by the branch and the date. Lists are faked in the data layer; the
@@ -161,7 +163,8 @@ describe('Members → Export', () => {
       [ft.memberCode, ft.name, ft.ageGroup, ft.guardian, ft.mobile, ft.plan, ft.renewsOn, ft.subscription, ft.booksOut, ft.status],
       ['KOR-M00500', 'Asha Rao', 'Adults', 'Ravi Rao', '+919876500000', 'Gold', '', lt.subNone, '0', 'Suspended'],
     ]);
-    expect(screen.getByRole('status')).toHaveTextContent(ft.exportDone(1, `members-koramangala-${today}.xlsx`));
+    // The members list has a second status line, for ID cards made from it (2026-12-18): the export's says it.
+    expect(screen.getAllByRole('status').map((n) => n.textContent)).toContain(ft.exportDone(1, `members-koramangala-${today}.xlsx`));
 
     // No filter: all 121, read 500 at a time from the start (not the 50 on screen), as CSV.
     await user.selectOptions(screen.getByRole('combobox', { name: lt.status }), '');
@@ -186,7 +189,7 @@ describe('Members → Export', () => {
     await exportAs(user, lt.membersTitle, ft.exportCsv);
     await waitFor(() => expect(saved).toHaveLength(1), { timeout: 10_000 });
     expect(parseCsv(await saved[0].blob.text())).toHaveLength(EXPORT_CAP + 1);
-    expect(screen.getByRole('status')).toHaveTextContent(ft.exportCapped(EXPORT_CAP, `members-koramangala-${today}.csv`));
+    expect(screen.getAllByRole('status').map((n) => n.textContent)).toContain(ft.exportCapped(EXPORT_CAP, `members-koramangala-${today}.csv`));
     expect(world.memberReads.slice(1).map((r) => r.size)).toEqual([...Array<number>(10).fill(500), 1]);
   });
 
@@ -306,6 +309,39 @@ describe('Inventory → Export', () => {
     expect(csv).toHaveLength(61);
     expect(new Set(csv.slice(1).map((r) => r[3]))).toEqual(new Set(['Damaged']));
     expect(within(screen.getByRole('status')).getByText(ft.exportDone(60, `copies-koramangala-damaged-${today}.csv`))).toBeInTheDocument();
+  });
+});
+
+describe('Inventory → Bulk actions', () => {
+  function Labels() {
+    const at = useLocation();
+    return <p>{`Labels ${at.search} ${JSON.stringify(at.state)}`}</p>;
+  }
+
+  it('prints the labels of the copies chosen, on the label sheet', async () => {
+    const user = userEvent.setup();
+    world.locations = [{ id: 'l1', code: 'A-03-2', label: 'Children', kind: 'SHELF', status: 'ACTIVE' }] satisfies Location[];
+    world.copies = [copy(1), copy(2, { locationId: null }), copy(3)];
+    render(
+      <MemoryRouter initialEntries={['/inventory']}>
+        <Routes>
+          <Route path="/inventory" element={<InventoryPage />} />
+          <Route path={paths.adminLabels} element={<Labels />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByText('KOR-C0001');
+    await user.click(screen.getByRole('button', { name: rc.bulk }));
+    expect(screen.getByRole('menuitem', { name: new RegExp(lt.printLabels) })).toHaveAccessibleDescription(rc.noneCopies);
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('checkbox', { name: rc.choose('KOR-C0001') }));
+    await user.click(screen.getByRole('checkbox', { name: rc.choose('KOR-C0002') }));
+    await user.click(screen.getByRole('button', { name: rc.bulkCount(2) }));
+    await user.click(screen.getByRole('menuitem', { name: lt.printLabels }));
+    const shown = await screen.findByText(/^Labels /);
+    expect(shown.textContent).toContain('?copies=c1,c2');
+    expect(shown.textContent).toContain('"barcode":"STR1"');
+    expect(shown.textContent).toContain('"barcode":"STR2","title":"The Gruffalo","locationId":null');
   });
 });
 

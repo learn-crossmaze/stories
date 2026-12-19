@@ -1518,3 +1518,20 @@ main h1[tabindex='-1']:focus { outline: none; }
 .answer-scale { display: flex; justify-content: space-between; max-width: 300px; margin: 4px 0 0; }
 .feedback-card .todo-list .btn { justify-content: flex-start; text-align: left; min-height: 44px; }
 .todo-done { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 8px; color: var(--on-surface-muted); }
+
+/* ---------- Page actions: More and Bulk actions menus (admin/components/ActionMenu.tsx), tick boxes of a list ---------- */
+.action-menu { position: relative; display: inline-flex; }
+.action-menu > .btn .icon { width: 18px; height: 18px; }
+.action-menu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; min-width: 240px; max-width: min(360px, 90vw); display: flex; flex-direction: column; padding: 6px; background: var(--surface-raised); border: 1px solid var(--l-line, var(--outline)); border-radius: var(--l-radius-md, var(--radius-md)); box-shadow: 0 12px 32px rgb(20 16 8 / 14%); }
+.action-menu-list[hidden] { display: none; }
+.action-menu-item { display: flex; align-items: flex-start; gap: 10px; min-height: 40px; padding: 9px 12px; border: 0; border-radius: var(--l-radius-sm, 6px); background: none; color: var(--on-surface); font: 500 14.5px var(--font-text); text-align: left; text-decoration: none; cursor: pointer; }
+.action-menu-item:hover, .action-menu-item:focus-visible { background: var(--l-hover, var(--primary-container)); outline: none; }
+.action-menu-item:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); }
+.action-menu-item .icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--on-surface-muted); }
+.action-menu-item.danger { color: var(--danger); }
+.action-menu-item[aria-disabled='true'] { color: var(--on-surface-muted); cursor: not-allowed; }
+.action-menu-text { display: flex; flex-direction: column; gap: 2px; }
+.action-menu-reason { font-weight: 400; font-size: 13px; color: var(--on-surface-muted); }
+.action-group { display: inline-flex; flex-direction: column; align-items: flex-end; }
+.choose-col { width: 36px; }
+.choose-col input { width: 18px; height: 18px; }

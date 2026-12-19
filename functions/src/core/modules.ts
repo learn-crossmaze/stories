@@ -87,6 +87,16 @@ export const MODULES = {
     about: "One review per branch per week: an agenda filled from the week's figures, the minutes, and action points carried over until they are done.",
     isNew: true,
   },
+  birthdays: {
+    label: 'Birthdays',
+    about: "Members' (children's too) and staff birthdays today, this week and this month at each branch, the dashboard card, and the birthday wishes (each off until chosen under Notifications).",
+    isNew: true,
+  },
+  missingDetails: {
+    label: 'Records missing details',
+    about: 'Lists of members and employees at each branch missing details the organization needs (phone, email, date of birth, address, guardian, photo, Aadhaar, bank account), with counts on the dashboard.',
+    isNew: true,
+  },
   // Came after the switches but On from the start (docs/DECISIONS.md D38): it shows each person only the slide decks
   // of the Help guides, which are there for everyone anyway, and their own progress.
   training: {

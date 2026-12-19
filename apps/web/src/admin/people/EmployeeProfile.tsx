@@ -21,7 +21,14 @@ import { EmployeeSalaryPanel } from './EmployeeSalary';
 import { EmployeeDocumentsPanel } from './EmployeeDocuments';
 import { EmployeeOffersPanel } from './OfferLetters';
 import { EmployeeDialog } from './People';
-import { DeleteRecordButton } from '../components/DeleteRecord';
+import { DeleteRecordDialog } from '../components/DeleteRecord';
+import { type MenuAction, MoreMenu } from '../components/ActionMenu';
+import { Dialog } from '../components/Dialog';
+import { IdCardPanel } from '../../shared/IdCard';
+import { brandingOf } from '../../data/org';
+import { WORKING } from '../../data/records';
+import { rc } from '../../strings/records';
+import { ct } from '../../strings/control';
 import { EmployeeStatusBadge } from '../components/statusBadges';
 import { PersonalDialog, TransitionDialog } from './employeeDialogs';
 import { AccessPanel, BankPanel, Checklist, Fact } from './employeePanels';
@@ -36,7 +43,7 @@ const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' 
 export function EmployeeProfilePage() {
   const { employeeId = '' } = useParams();
   const { claims, user } = useAuth();
-  const { org, branchName } = useWorkspace();
+  const { org, branches, branchName } = useWorkspace();
   const orgId = org?.id ?? '';
   const employee = useAsync(() => (orgId ? getEmployee(orgId, employeeId) : Promise.resolve(null)), [orgId, employeeId]);
   const e = employee.data;
@@ -54,7 +61,7 @@ export function EmployeeProfilePage() {
   const [search] = useSearchParams();
   const [tab, setTab] = useState<Tab>((search.get('tab') as Tab | null) ?? 'overview');
   const tabsId = useId();
-  const [dialog, setDialog] = useState<'edit' | 'personal' | Transition | null>(null);
+  const [dialog, setDialog] = useState<'edit' | 'personal' | 'idCard' | 'delete' | Transition | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // Checklist ticks still on their way: a status change pressed now would not see them yet.
   const [ticking, setTicking] = useState(false);
@@ -79,6 +86,12 @@ export function EmployeeProfilePage() {
   };
   const p = profile.data ?? {};
   const openList = e.status === 'ONBOARDING' ? 'onboarding' : e.status === 'OFFBOARDING' ? 'offboarding' : null;
+  // The page's other actions, in the More menu (Edit details stays on the page).
+  const more: MenuAction[] = [
+    { key: 'idCard', label: rc.staffIdCard, icon: 'badge', onSelect: () => setDialog('idCard'), disabledReason: WORKING.includes(e.status) ? null : rc.onlyWorking },
+    // Super Admins: someone added by mistake, never paid and not signing in with roles here.
+    ...(perm('records.delete') ? [{ key: 'delete', label: ct.recordDeleteRecord, onSelect: () => setDialog('delete'), danger: true }] : []),
+  ];
 
   return (
     <>
@@ -104,8 +117,7 @@ export function EmployeeProfilePage() {
               {ht.editDetails}
             </button>
           )}
-          {/* Super Admins: someone added by mistake, never paid and not signing in with roles here. */}
-          <DeleteRecordButton kind="employee" orgId={orgId} recordId={e.id} branchId={e.branchId} onDeleted={() => void navigate(paths.adminPeople, { replace: true })} />
+          <MoreMenu what={e.fullName} actions={more} />
         </div>
       </header>
       {notice && <Notice tone="ok">{notice}</Notice>}
@@ -323,7 +335,26 @@ export function EmployeeProfilePage() {
           />
         )}
         {dialog === 'personal' && <PersonalDialog orgId={orgId} employee={e} profile={p} onClose={() => setDialog(null)} onSaved={profile.reload} />}
-        {dialog && dialog !== 'edit' && dialog !== 'personal' && (
+        {dialog === 'idCard' && (
+          <Dialog title={rc.staffIdCard} onClose={() => setDialog(null)} narrow>
+            <IdCardPanel
+              info={{
+                kind: 'staff',
+                orgName: org.name,
+                branchName: e.branchId ? branchName(e.branchId) : ht.headOffice,
+                branchPhone: branches.find((x) => x.id === e.branchId)?.contact.phone ?? null,
+                fullName: e.fullName,
+                code: e.code,
+                role: e.designationName,
+                brand: brandingOf(org),
+              }}
+            />
+          </Dialog>
+        )}
+        {dialog === 'delete' && (
+          <DeleteRecordDialog kind="employee" orgId={orgId} recordId={e.id} onClose={() => setDialog(null)} onDeleted={() => void navigate(paths.adminPeople, { replace: true })} />
+        )}
+        {dialog && dialog !== 'edit' && dialog !== 'personal' && dialog !== 'idCard' && dialog !== 'delete' && (
           <TransitionDialog
             orgId={orgId}
             employee={e}

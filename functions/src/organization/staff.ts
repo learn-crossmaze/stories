@@ -169,7 +169,8 @@ export const setRoles = command(
       tx.delete(stale.ref);
     }
     if (linked) {
-      tx.update(employeeDoc, { uid: target.uid, email, emailLower: email.toLowerCase(), code: staffId.employeeId, updatedAt: FieldValue.serverTimestamp() });
+      // With an email on the record, it is no longer missing one (hr/model.ts employeeFacts).
+      tx.update(employeeDoc, { uid: target.uid, email, emailLower: email.toLowerCase(), code: staffId.employeeId, missingDetails: FieldValue.arrayRemove('email'), updatedAt: FieldValue.serverTimestamp() });
       relink?.(target.uid);
     } else {
       const firstBranch = input.branchIds.includes(ALL_BRANCHES) ? null : input.branchIds[0];

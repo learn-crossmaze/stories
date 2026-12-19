@@ -33,6 +33,8 @@ export const AREAS = {
     'accessPanel', 'recordDelete', 'deleteRecord', 'offer',
   ],
   messaging: ['whatsapp', 'email', 'notification'],
+  // 2026-12-18: birthdays, records missing details, page action menus, ID cards and payslips in bulk (docs/DECISIONS.md D45-D49).
+  records: ['records', 'actionMenu', 'cardSheet', 'payslipsAll', 'idcard'],
   // Overviews, the monthly report, branches side by side and the daily summary (docs/INSIGHTS.md).
   insights: ['insights'],
   // The Help guides, Help for this page and the Training hub (docs/HELP.md).

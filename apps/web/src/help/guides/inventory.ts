@@ -42,6 +42,7 @@ export const guide: Guide = {
         'On a copy\'s page: "Record condition" (new, good, fair, poor), "Move" to another shelf, "Mark lost" or "Found it".',
         '"Retire" takes a worn-out copy out for good; it is never deleted, so its history stays.',
         'Print a label again from the copy\'s or the book\'s page, or "Labels for new stock" for everything that came in between two dates.',
+        'On Inventory, tick copies in the list, open "Bulk actions" and press "Print labels" to print labels for those.',
       ],
     },
     {

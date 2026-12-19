@@ -62,14 +62,15 @@ describe('navigation', () => {
     // files (Super Admins) the same day;
     // 67: so did the members, lending and catalogue overviews, the monthly report and branch targets (docs/INSIGHTS.md);
     // 69: and Help and the Training hub (docs/HELP.md);
-    // 72: and Feedback, QR posters (docs/FEEDBACK.md) and Weekly reviews (docs/REVIEWS.md).
-    expect(labels(claims({}, true))).toHaveLength(72);
+    // 72: and Feedback, QR posters (docs/FEEDBACK.md) and Weekly reviews (docs/REVIEWS.md);
+    // 74: Birthdays and Missing details came on 2026-12-18 (docs/LIBRARY.md, docs/HRMS.md), for whoever sees members or staff.
+    expect(labels(claims({}, true))).toHaveLength(74);
     expect(menu(emp)).toEqual(['Dashboard', MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
       'Circulation: Circulation desk, Reservations, Transfers, Deliveries, Lending overview',
       'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview',
-      'Members: Members, Payments & refunds, Members overview',
+      'Members: Members, Payments & refunds, Members overview, Birthdays, Missing details',
       'Website: Website overview, Blog',
       'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile',
       HELP,
@@ -86,6 +87,8 @@ describe('navigation', () => {
     ]);
     expect(menu(hr)).toEqual([
       'Dashboard',
+      // Birthdays and Missing details cover staff too, so HR finds them under Members (2026-12-18).
+      'Members: Birthdays, Missing details',
       'Staff: Overview, Employees, Documents, Letters, Attendance, Leave, Payroll',
       'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Document types, Letter templates, Payroll settings',
@@ -97,7 +100,7 @@ describe('navigation', () => {
       'Dashboard',
       'Circulation: Lending overview',
       'Collection: Catalogue, Inventory, Catalogue overview',
-      'Members: Members, Payments & refunds, Deposit approvals, Members overview',
+      'Members: Members, Payments & refunds, Deposit approvals, Members overview, Birthdays, Missing details',
       'Staff: Payroll',
       'Organization: Monthly report, Audit log',
       MY,

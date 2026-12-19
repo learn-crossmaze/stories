@@ -5,7 +5,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { type Employee, EMPLOYEE_STATUSES, EMPLOYMENT_TYPES, type EmploymentType, listDesignations, listEmployees } from '../../data/hr';
-import { listDepartments, listStaff, type Org } from '../../data/org';
+import { brandingOf, listDepartments, listStaff, type Org } from '../../data/org';
 import { todayIST } from '../../shared/dates';
 import { useAsync } from '../../shared/useAsync';
 import { paths } from '../../paths';
@@ -18,6 +18,13 @@ import { lt } from '../../strings/library';
 import { grantableRoles } from '../grants';
 import { RolesDialog } from '../organization/Staff';
 import { useWorkspace } from '../Workspace';
+import { BulkMenu, ChooseAll, useRowChoice } from '../components/ActionMenu';
+import { BulkIdCardsNote, useBulkIdCards } from '../components/BulkIdCards';
+import { WORKING } from '../../data/records';
+import type { IdCardInfo } from '../../shared/IdCard';
+import { MAX_CARDS } from '../../shared/cardSheet';
+import { rc } from '../../strings/records';
+import { exportName } from '../exports';
 import { EmployeeAvatar } from './EmployeePhoto';
 import { EmployeeStatusBadge } from '../components/statusBadges';
 
@@ -313,8 +320,45 @@ export function PeoplePage() {
     return !s || p.fullName.toLowerCase().includes(s) || p.code.toLowerCase().includes(s) || (p.email ?? '').includes(s);
   });
 
+  // Bulk actions on the people chosen with the tick boxes, and ID cards for everyone the filters show.
+  const choice = useRowChoice(shown);
+  const cards = useBulkIdCards();
+
   if (!org) return <NoOrgState />;
   const branchOptions = branches.filter((b) => scope === 'ALL' || scope.includes(b.id));
+  const cardOf = (p: Employee): IdCardInfo => ({
+    kind: 'staff',
+    orgName: org.name,
+    branchName: p.branchId ? branchName(p.branchId) : ht.headOffice,
+    branchPhone: branches.find((x) => x.id === p.branchId)?.contact.phone ?? null,
+    fullName: p.fullName,
+    code: p.code,
+    role: p.designationName,
+    brand: brandingOf(org),
+  });
+  // Only someone working here has a card to hand out.
+  const cardsFor = (list: Employee[]) => ({ cards: list.filter((p) => WORKING.includes(p.status)).map(cardOf), skipped: list.filter((p) => !WORKING.includes(p.status)).length });
+  const cardsName = exportName('staff-id-cards', org.name);
+  const bulkActions = [
+    {
+      key: 'cards',
+      label: rc.idCards,
+      icon: 'badge' as const,
+      disabledReason: choice.rows.length && !choice.rows.some((p) => WORKING.includes(p.status)) ? rc.onlyWorking : null,
+      onSelect: () => {
+        const { cards: list, skipped } = cardsFor(choice.rows);
+        cards.make(list, skipped, cardsName);
+      },
+    },
+  ];
+  const listActions = [
+    {
+      key: 'cardsListed',
+      label: rc.idCardsListed,
+      icon: 'badge' as const,
+      onSelect: () => cards.makeFrom(async () => ({ ...cardsFor(shown), over: cardsFor(shown).cards.length > MAX_CARDS }), cardsName),
+    },
+  ];
 
   return (
     <>
@@ -371,6 +415,14 @@ export function PeoplePage() {
             ))}
           </select>
         ) : null}
+        {shown.length > 0 && (
+          <div className="list-actions">
+            <div className="action-group">
+              <BulkMenu count={choice.rows.length} noneChosen={rc.noneEmployees} actions={bulkActions} listActions={listActions} />
+              <BulkIdCardsNote state={cards} />
+            </div>
+          </div>
+        )}
       </div>
 
       {people.loading ? (
@@ -384,6 +436,9 @@ export function PeoplePage() {
           <table className="table">
             <thead>
               <tr>
+                <th scope="col" className="choose-col">
+                  <ChooseAll choice={choice} label={rc.chooseAllShown} />
+                </th>
                 <th scope="col">{ht.colName}</th>
                 <th scope="col">{lt.employeeId}</th>
                 <th scope="col">{ht.colDesignation}</th>
@@ -395,6 +450,9 @@ export function PeoplePage() {
             <tbody>
               {shown.map((p) => (
                 <tr key={p.id}>
+                  <td className="choose-col">
+                    <input type="checkbox" checked={choice.has(p.id)} onChange={() => choice.toggle(p.id)} aria-label={rc.choose(p.fullName)} />
+                  </td>
                   <td>
                     <span className="person-cell">
                       <EmployeeAvatar employee={p} />

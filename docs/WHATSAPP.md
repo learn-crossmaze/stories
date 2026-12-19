@@ -71,7 +71,8 @@ delivery updates really come from Meta; without it the connection is not saved a
 
 ### Step 7. Add a payment method
 **WhatsApp Manager → Overview → Add payment method.** Meta charges per message for business-initiated *utility*
-messages, which is what these are. Check current Indian pricing on Meta's "Pricing" page. Without a payment method,
+messages, which is what these are (the birthday wishes, if a branch turns them on, are *marketing* messages, priced
+higher). Check current Indian pricing on Meta's "Pricing" page. Without a payment method,
 only a small free tier is sent.
 
 ### Step 8. Make the app live
@@ -146,6 +147,7 @@ template per message, and each branch has its own copy:
 | Pickup on the way | someone is coming to collect books | member_name, branch_name, delivery_by |
 | Delivery completed | the rider or courier completes the visit | member_name, branch_name, delivery_summary |
 | Delivery not completed | the visit could not be done | member_name, branch_name, reason |
+| Birthday wishes | a member's birthday (a child's to their guardian), each morning; off until chosen under Master control → Notifications (LIBRARY.md §Members, DECISIONS D46). Submitted to Meta as a **marketing** template (a greeting, not an account update), which Meta prices and limits as marketing | member_name, branch_name |
 | Staff notification | any in-app staff notification (leave decided, payslip ready, documents verified…) | employee_name, title, details |
 
 The **Notifications** list shows only the messages this branch has added, one line each: name, Meta's review
@@ -183,7 +185,8 @@ or Rejected, because that was Meta's answer to the old wording.
      `stories_member_welcome_central`).
    - A name Meta rejected or deleted can't be reused for 30 days, so change it.
 3. **Save and submit to Meta** (shown once the branch is connected) saves the wording and sends it in one go.
-   Stories sends it (as `{{1}}`, `{{2}}`, … with sample values) for approval in the **Utility** category. Approval
+   Stories sends it (as `{{1}}`, `{{2}}`, … with sample values) for approval in the **Utility** category (the
+   birthday wishes, a greeting, in the **Marketing** category). Approval
    usually takes minutes, at most 24 hours. If Meta refuses it, the message stays open with Meta's reason: your
    wording is saved, so change what Meta asks for and press the button again. (**Save** alone keeps it for later;
    **Submit to Meta** inside the message, or **Submit all to Meta** on the list, sends it then.)

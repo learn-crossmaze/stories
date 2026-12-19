@@ -1,4 +1,4 @@
-import { FieldValue, type DocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
+import { type DocumentData, FieldValue, type DocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
 
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
@@ -72,6 +72,55 @@ export const PROFILE_FIELDS = [
 ] as const;
 export type ProfileField = (typeof PROFILE_FIELDS)[number];
 export const DEFAULT_REQUIRED_FIELDS: ProfileField[] = ['dob', 'gender', 'personalPhone', 'currentAddress', 'permanentAddress', 'emergency', 'pan', 'aadhaar', 'bank', 'photo'];
+
+/**
+ * The details of an employee the missing-details list checks (docs/HRMS.md §5): what HR needs (`selfOnboardingFields`,
+ * through `DETAIL_OF_FIELD`), with the bank account needed only of someone on payroll (a salary was ever saved).
+ */
+export const EMPLOYEE_DETAILS = ['phone', 'email', 'dob', 'address', 'photo', 'aadhaar', 'pan', 'emergency', 'bank'] as const;
+export type EmployeeDetail = (typeof EMPLOYEE_DETAILS)[number];
+/** The profile fields HR chooses as needed, as the details the list checks (the others are not checked). */
+export const DETAIL_OF_FIELD: Partial<Record<ProfileField, EmployeeDetail>> = {
+  dob: 'dob',
+  personalPhone: 'phone',
+  personalEmail: 'email',
+  currentAddress: 'address',
+  photo: 'photo',
+  aadhaar: 'aadhaar',
+  pan: 'pan',
+  emergency: 'emergency',
+  bank: 'bank',
+};
+
+const filled = (v: unknown) => (typeof v === 'string' ? v.trim() !== '' : v !== null && v !== undefined);
+
+/** Employees at work (or starting or leaving): those the birthday and missing-details lists are about. */
+export const WORKING_STATUSES: readonly EmployeeStatus[] = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING'];
+
+/**
+ * What an employee record keeps for the birthday and missing-details lists, from the record and its private profile
+ * (null: none yet): the day and month of birth only (the year stays in the private profile) and every detail it lacks,
+ * none for someone not at work (a draft, or offboarded), so the list needs no other filter. A phone or email counts
+ * whether it is the work one or the personal one. Written with every change to those details and to the status.
+ */
+export function employeeFacts(e: DocumentData, profile: DocumentData | null | undefined) {
+  const p = profile ?? {};
+  const dob = typeof p.dob === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.dob) ? p.dob : null;
+  const missing: EmployeeDetail[] = [];
+  if (!WORKING_STATUSES.includes(e.status as EmployeeStatus)) return { birthMD: dob ? dob.slice(5) : null, missingDetails: missing };
+  if (!filled(e.phone) && !filled(p.personalPhone)) missing.push('phone');
+  if (!filled(e.email) && !filled(p.personalEmail)) missing.push('email');
+  if (!dob) missing.push('dob');
+  if (!filled(p.currentAddress)) missing.push('address');
+  if (!filled(e.photoPath)) missing.push('photo');
+  if (!filled(p.aadhaarLast4)) missing.push('aadhaar');
+  if (!filled(p.pan)) missing.push('pan');
+  if (!filled(p.emergencyName) || !filled(p.emergencyPhone)) missing.push('emergency');
+  if (e.onPayroll === true && !filled(p.bank)) missing.push('bank');
+  return { birthMD: dob ? dob.slice(5) : null, missingDetails: missing };
+}
+
+export const profileRef = (orgId: string, employeeId: string) => db.doc(`orgs/${orgId}/employees/${employeeId}/private/profile`);
 
 export const hrConfigRef = (orgId: string) => db.doc(`orgs/${orgId}/config/hr`);
 export const employeeRef = (orgId: string, employeeId: string) => db.doc(`orgs/${orgId}/employees/${employeeId}`);
@@ -177,6 +226,8 @@ export function newEmployee(fields: {
     onboarding: null as ChecklistItem[] | null,
     offboarding: null as ChecklistItem[] | null,
     source: fields.source,
+    // A new record has no private profile yet.
+    ...employeeFacts({ status: fields.status, phone: fields.phone ?? '', email }, null),
   };
 }
 

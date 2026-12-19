@@ -20,6 +20,7 @@ import {
   type EmployeeMove,
   EMPLOYMENT_TYPES,
   employeeCodeRef,
+  employeeFacts,
   employeeRef,
   employeesCol,
   type EmployeeStatus,
@@ -27,6 +28,7 @@ import {
   lettersToRelink,
   loadEmployee,
   newEmployee,
+  profileRef,
   requireFor,
   startChecklist,
 } from './model.js';
@@ -199,8 +201,10 @@ export const update = command(
       if (job[k]) job[k] = { from: snap.get(label) ?? job[k].from, to: next[label] ?? job[k].to };
     }
 
+    // The birthday and missing-details lists' fields: a phone or email may be the personal one.
+    const profile = await tx.get(profileRef(input.orgId, input.employeeId));
     const today = dateKeyIST(new Date());
-    tx.update(snap.ref, { ...next, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(snap.ref, { ...next, ...employeeFacts({ ...snap.data(), ...next }, profile.data()), updatedAt: FieldValue.serverTimestamp() });
     if (Object.keys(job).length) addHistory(tx, actor, input.orgId, input.employeeId, { type: 'JOB_CHANGE', effectiveDate: input.effectiveDate ?? today, changes: job, note: input.note });
     if (Object.keys(details).length) addHistory(tx, actor, input.orgId, input.employeeId, { type: 'DETAILS', effectiveDate: today, changes: details, note: input.note });
     recordAudit(tx, auditCtx(ctx), input.orgId, {
@@ -285,7 +289,9 @@ export const transition = command(
       }
     }
 
-    tx.update(snap.ref, { ...changes, updatedAt: FieldValue.serverTimestamp() });
+    // The missing-details list is about people at work: joining and leaving change what it lists (model.ts employeeFacts).
+    const profile = await tx.get(profileRef(input.orgId, input.employeeId));
+    tx.update(snap.ref, { ...changes, ...employeeFacts({ ...snap.data(), status: to }, profile.data()), updatedAt: FieldValue.serverTimestamp() });
     if (membershipRef && membership) {
       tx.update(membershipRef, { status: 'REVOKED', roles: [], customRoles: [], customPerms: [], customRoleNames: [], revokedBy: actor.uid, updatedAt: FieldValue.serverTimestamp() });
       markClaimsStale(tx, snap.get('uid'));
@@ -373,11 +379,13 @@ export const linkAccount = command(
       throw errors.conflict('DUPLICATE_EMPLOYEE', `This account already uses employee ID ${oldCode}.`);
     }
     const relink = await lettersToRelink(tx, input.orgId, input.employeeId);
+    const profile = await tx.get(profileRef(input.orgId, input.employeeId));
 
     if (oldIndex?.exists && oldIndex.get('uid') === account.uid) tx.delete(oldIndex.ref);
     if (m.exists) tx.update(mRef, { employeeId: code });
     tx.set(employeeCodeRef(input.orgId, code), { uid: account.uid, employeeDocId: input.employeeId });
-    tx.update(snap.ref, { uid: account.uid, email: input.email, emailLower: input.email, updatedAt: FieldValue.serverTimestamp() });
+    const linked = { uid: account.uid, email: input.email, emailLower: input.email };
+    tx.update(snap.ref, { ...linked, ...employeeFacts({ ...snap.data(), ...linked }, profile.data()), updatedAt: FieldValue.serverTimestamp() });
     relink(account.uid);
     addHistory(tx, actor, input.orgId, input.employeeId, { type: 'ACCOUNT', effectiveDate: dateKeyIST(new Date()), changes: { account: { from: null, to: input.email } } });
     recordAudit(tx, auditCtx(ctx), input.orgId, { action: 'employee.linkAccount', entityType: 'employee', entityId: input.employeeId, branchId: snap.get('branchId'), after: { uid: account.uid, email: input.email, replacedEmployeeId: oldCode !== code ? oldCode : null } });

@@ -334,7 +334,7 @@ export const submitTemplate = query('whatsapp-submitTemplate', z.strictObject({ 
   const keys = placeholders(t.body);
   const samples = keys.map((k) => event.variables.find((v) => v.key === k)!.sample);
   const component = { type: 'BODY', text: metaBody(t.body), ...(keys.length ? { example: { body_text: [samples] } } : {}) };
-  const create = () => graph<{ id?: string; status?: string }>(conn.accessToken, 'POST', `/${conn.settings.wabaId}/message_templates`, { name: t.name, language: t.language, category: 'UTILITY', components: [component] });
+  const create = () => graph<{ id?: string; status?: string }>(conn.accessToken, 'POST', `/${conn.settings.wabaId}/message_templates`, { name: t.name, language: t.language, category: event.category, components: [component] });
   let res: { id?: string; status?: string; success?: boolean };
   try {
     try {

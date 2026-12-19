@@ -32,6 +32,8 @@ export const MODULES = {
   dailySummary: { label: "Daily summary", about: "A summary for each staff member at 10 am of what is waiting for them and what happened yesterday, and who has read it.", isNew: true },
   feedback: { label: "Feedback and QR posters", about: "Feedback forms published for chosen branches, answered by members in the member app or by anyone through a link or QR code, their results, and printable QR posters and flyers.", member: true, isNew: true },
   reviews: { label: "Weekly branch reviews", about: "One review per branch per week: an agenda filled from the week's figures, the minutes, and action points carried over until they are done.", isNew: true },
+  birthdays: { label: "Birthdays", about: "Members' (children's too) and staff birthdays today, this week and this month at each branch, the dashboard card, and the birthday wishes (each off until chosen under Notifications).", isNew: true },
+  missingDetails: { label: "Records missing details", about: "Lists of members and employees at each branch missing details the organization needs (phone, email, date of birth, address, guardian, photo, Aadhaar, bank account), with counts on the dashboard.", isNew: true },
   training: { label: "Training hub", about: "Slide decks built from the Help guides, each person's progress through them, and their branch's progress for managers." },
 } as const satisfies Record<string, ModuleDef>;
 

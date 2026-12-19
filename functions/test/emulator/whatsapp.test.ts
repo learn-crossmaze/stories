@@ -128,6 +128,24 @@ describe('WhatsApp settings', () => {
     expect((await db.doc(`orgs/${org}/branches/${central}/whatsappTemplates/member_welcome`).get()).get('metaId')).toBe('tpl_new');
   });
 
+  it('submits the birthday greeting as a marketing template, and account updates as utility ones (2026-12-18, D46)', async () => {
+    const calls = fakeMeta({ [`POST /${CONN.wabaId}/message_templates`]: () => ({ json: { id: 'tpl_b', status: 'PENDING' } }) });
+    await connect();
+    const wording: Record<string, Record<string, unknown>> = {
+      birthday_member: { body: 'Happy birthday, {{member_name}}! Everyone at {{branch_name}} wishes you a wonderful year full of good books.' },
+      member_welcome: {},
+    };
+    for (const event of ['birthday_member', 'member_welcome']) {
+      await template(event, wording[event]);
+      expect(await call(settings.submitTemplate, bm, { orgId: org, branchId: central, event }, null)).toEqual({ status: 'PENDING' });
+    }
+    const sent = calls.filter((c) => c.path === `/${CONN.wabaId}/message_templates` && c.method === 'POST').map((c) => c.body as { name: string; category: string });
+    expect(sent.map((b) => [b.name, b.category])).toEqual([
+      ['stories_birthday_member', 'MARKETING'],
+      ['stories_member_welcome', 'UTILITY'],
+    ]);
+  });
+
   it('checks templates, submits them to Meta as {{1}}… with examples, and syncs the approval', async () => {
     const calls = fakeMeta({
       [`POST /${CONN.wabaId}/message_templates`]: () => ({ json: { id: 'tpl_1', status: 'PENDING', category: 'UTILITY' } }),
@@ -151,7 +169,8 @@ describe('WhatsApp settings', () => {
     await call(settings.syncTemplates, bm, { orgId: org, branchId: central }, null);
     const overview = await call<{ events: { key: string; template: { status: string; metaId: string } }[] }>(settings.overview, bm, { orgId: org, branchId: central }, null);
     expect(overview.events.find((e) => e.key === 'member_welcome')!.template).toMatchObject({ status: 'APPROVED', metaId: 'tpl_1' });
-    expect(overview.events).toHaveLength(22);
+    // 23 since 2026-12-18: the birthday wishes (docs/DECISIONS.md D46).
+    expect(overview.events).toHaveLength(23);
     expect(overview.events.filter((e) => (e as { added?: boolean }).added).map((e) => e.key)).toEqual(['member_welcome']);
 
     // Removing takes it off the branch's list and stops it being sent.

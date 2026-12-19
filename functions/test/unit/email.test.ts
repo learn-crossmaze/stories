@@ -30,13 +30,22 @@ describe('notification registry', () => {
   });
 
   it('keeps today’s behaviour: emails are off until chosen, WhatsApp and in-app notices on as before', () => {
+    // Added 2026-12-18: the birthday wishes, off on every channel until an organization chooses them (D46).
+    const offUntilChosen = ['birthday_member', 'birthday_staff'];
     for (const e of NOTIFY_EVENTS) {
       if (e.channels.email) expect(e.channels.email.on, e.key).toBe(false);
+      if (offUntilChosen.includes(e.key)) {
+        for (const c of CHANNELS) if (e.channels[c]) expect(e.channels[c]!.on, `${e.key} ${c}`).toBe(false);
+        continue;
+      }
       if (e.channels.inApp) expect(e.channels.inApp.on, e.key).toBe(true);
     }
     // The WhatsApp list is the registry's events with a WhatsApp wording, in the same order and words.
     expect(EVENTS.map((e) => e.key)).toEqual(NOTIFY_EVENTS.filter((e) => e.channels.whatsapp?.body).map((e) => e.key));
     expect(EVENTS.find((e) => e.key === 'renewal_reminder')?.label).toBe('Plan ending soon (renewal reminder)');
+    // Meta's category: account updates are utility; the birthday greeting is marketing (2026-12-18, D46).
+    expect(EVENTS.filter((e) => e.category === 'MARKETING').map((e) => e.key)).toEqual(['birthday_member']);
+    expect(EVENTS.filter((e) => e.category !== 'MARKETING').every((e) => e.category === 'UTILITY')).toBe(true);
   });
 
   it('lists the emails asked for, and the daily summary off until someone turns it on', () => {

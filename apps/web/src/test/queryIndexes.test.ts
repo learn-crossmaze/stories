@@ -72,6 +72,7 @@ const data = {
   offers: await import('../data/offers'),
   org: await import('../data/org'),
   payroll: await import('../data/payroll'),
+  records: await import('../data/records'),
   setupCounts: await import('../data/setupCounts'),
 };
 
@@ -87,7 +88,7 @@ const MONTH = '2026-12';
 
 /** Every read the screens make, with each choice of filter and order they offer. */
 async function everyRead() {
-  const { attendance, billing, bulkBooks, catalogue, circulation, hr, hrDocuments, inventory, leave, members, notifications, offers, org, payroll, setupCounts } = data;
+  const { attendance, billing, bulkBooks, catalogue, circulation, hr, hrDocuments, inventory, leave, members, notifications, offers, org, payroll, records, setupCounts } = data;
   const own = { ownUid: 'u1' };
   for (const scope of SCOPES) {
     const staff = { scope: [...scope] as string[] | 'ALL' };
@@ -173,6 +174,18 @@ async function everyRead() {
   await members.renewalsDueCount(O, B);
   await members.wardsOf(O, B, 'm1');
   await members.memberNotes(O, 'm1');
+  // Birthdays and records missing details at a branch (each range, any detail and one).
+  for (const range of ['today', 'week', 'month'] as const) {
+    await records.memberBirthdays(O, B, range);
+    await records.staffBirthdays(O, B, range);
+  }
+  await records.birthdayCounts(O, B, { members: true, staff: true });
+  await records.membersMissing(O, B, ['phone', 'dob']);
+  await records.membersMissing(O, B, ['phone', 'dob'], 'dob');
+  await records.employeesMissing(O, B, ['phone', 'bank']);
+  await records.employeesMissing(O, B, ['phone', 'bank'], 'bank');
+  await records.memberMissingCounts(O, B, ['phone', 'dob']);
+  await records.employeeMissingCounts(O, B, ['phone', 'bank']);
   // Money at a branch.
   await billing.listPlans(O);
   for (const view of ['RECEIVED', 'ATTENTION', 'REFUNDS'] as const) await billing.branchPaymentsPage(O, B, view);

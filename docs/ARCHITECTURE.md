@@ -161,8 +161,8 @@ stories/
 │     ├─ member/                    # member app: MemberShell, memberData, one file per page, common.tsx
 │     ├─ admin/                     # staff console (lazy-loaded chunk; each page its own chunk)
 │     │  ├─ AdminApp.tsx AdminShell.tsx Workspace.tsx nav.ts guards.tsx grants.ts
-│     │  ├─ components/             # Dialog, kit, CameraScanner, scan.ts, barcode (+ worker)
-│     │  ├─ dashboard/  catalogue/  inventory/  circulation/  members/  organization/  people/  feedback/  reviews/
+│     │  ├─ components/             # Dialog, kit, ActionMenu (More and Bulk actions), CameraScanner, scan.ts, barcode (+ worker)
+│     │  ├─ dashboard/  catalogue/  inventory/  circulation/  members/  organization/  people/  feedback/  reviews/  records/
 │     ├─ generated/rbac.ts          # generated from permissions.json (never edit)
 │     ├─ generated/errors.ts        # the server's error reasons, from functions/src/core/errors.ts (npm run gen:errors)
 │     ├─ help/                      # the Help guides as data (guides/<guide>.ts), their slide decks, the help index (docs/HELP.md)
@@ -186,6 +186,7 @@ stories/
 │  │  ├─ feedback/                  # feedback forms, answers (member area, the website's /api/feedback), results (docs/FEEDBACK.md)
 │  │  ├─ reviews/                   # weekly branch reviews and their action points (docs/REVIEWS.md)
 │  │  ├─ training/                  # Training hub progress (training-mine, -seen, -team; docs/HELP.md)
+│  │  ├─ records/                   # birthdays and records missing details across members and staff, birthday wishes (docs/LIBRARY.md §Members)
 │  │  └─ tools/                     # seed.ts (emulator demo data), stateMachineDocs.ts, errorReasons.ts, helpIndex.ts, one-off migrations
 │  └─ test/  unit/  emulator/
 ├─ firebase/                        # rules (generated from rules-src), indexes, storage rules, rules tests
@@ -391,7 +392,7 @@ stories/
 - **Runtime:** 2nd-gen functions, Node 22, TypeScript strict, region `asia-south1` (Mumbai), `maxInstances: 5`.
   Every action is served by one function, `api` (docs/API.md), so any call keeps the whole backend awake; the app
   also pings it when it opens, and browsers may cache its CORS preflight for 2 hours. With the seven older routers
-  kept for one release there are 23 services in all, 16 once they are removed (docs/DEPLOYMENT.md).
+  kept for one release there are 24 services in all, 17 once they are removed (docs/DEPLOYMENT.md).
 - **Loading on first use:** `functions/src/index.ts` imports only `firebase-functions` and three small files of
   ours: `core/options.ts` (region, secrets, settings), `core/router.ts` (the callable wrapper) and `routes.ts`, which
   maps each action prefix (`books`, `hr`, `me`, …) to the domain `index.ts` files that may hold it and imports them

@@ -28,6 +28,8 @@ import { SecondStepOffCard } from './SecondStepCard';
 import { moduleStateAt } from '../../data/modules';
 import { SummaryCard } from '../insights/DailySummary';
 import { BranchesSideBySide } from '../insights/SideBySide';
+import { birthdayCounts, employeeMissingCounts, employeeNeeds, memberMissingCounts, memberNeeds } from '../../data/records';
+import { rc } from '../../strings/records';
 
 const membersWith = (renewal: RenewalFilter) => `${paths.adminMembers}?renewal=${renewal}`;
 
@@ -161,6 +163,30 @@ export function DashboardPage() {
     };
   }, [org?.id, branch?.id, branchesLoading, uid, correctionsApprover, finalizer, leaveApprover, payrollApprover], { cache: 'dash.att' });
 
+  // Birthdays and records missing details at the branch: members' for those who see members, staff's for those who
+  // see employees (counts only; the pages list them).
+  const seesMembers = !!org && !!branch && can(claims, 'members.view', org.id, branch.id);
+  const seesStaff = !!org && !!branch && can(claims, 'employees.view', org.id, branch.id);
+  const birthdaysOn = (seesMembers || seesStaff) && usable(paths.adminBirthdays);
+  const birthdays = useAsync(
+    () => (org && branch && birthdaysOn ? birthdayCounts(org.id, branch.id, { members: seesMembers, staff: seesStaff }) : Promise.resolve(null)),
+    [org?.id, branch?.id, birthdaysOn, seesMembers, seesStaff],
+    { cache: 'dash.birthdays' },
+  );
+  const missingOn = (seesMembers || seesStaff) && usable(paths.adminMissingDetails);
+  const missing = useAsync(
+    async () => {
+      if (!org || !branch || !missingOn) return null;
+      const [members, employees] = await Promise.all([
+        seesMembers ? memberNeeds(org.id).then((n) => memberMissingCounts(org.id, branch.id, n)) : null,
+        seesStaff ? employeeNeeds(org.id).then((n) => employeeMissingCounts(org.id, branch.id, n)) : null,
+      ]);
+      return { members: members?.any ?? null, employees: employees?.any ?? null };
+    },
+    [org?.id, branch?.id, missingOn, seesMembers, seesStaff],
+    { cache: 'dash.missing' },
+  );
+
   const onboarding = useMyOnboarding();
   // What waits under Master control, as the menu loaded it (the same answer, so the two always agree).
   const { setup, total } = useWaiting();
@@ -168,7 +194,7 @@ export function DashboardPage() {
   if (orgsLoading || branchesLoading || modulesLoading) return <SkeletonRows rows={3} />;
 
   // "All clear" only once everything has loaded; a part that fails says so instead of hiding its items.
-  const parts = [staff, counts, members, unshelved, deliveries, catalogue, docs, att];
+  const parts = [staff, counts, members, unshelved, deliveries, catalogue, docs, att, birthdays, missing];
   const loading = parts.some((p) => p.loading) || (!!org && !setup);
   const failed = parts.some((p) => p.error);
   const retry = () => parts.filter((p) => p.error).forEach((p) => p.reload());
@@ -329,6 +355,26 @@ export function DashboardPage() {
                 { label: lt.subDue(RENEWAL_DUE_DAYS), value: mc.DUE, to: membersWith('DUE') },
                 { label: lt.subExpired, value: mc.EXPIRED, to: membersWith('EXPIRED') },
                 { label: lt.allMembers, value: mc.ALL, to: paths.adminMembers },
+              ]}
+            />
+          )}
+          {birthdays.data && (
+            <Figures
+              id="dash-birthdays"
+              title={rc.dashBirthdays}
+              rows={[
+                { label: rc.dashBirthdaysToday, value: birthdays.data.today, to: paths.adminBirthdays },
+                { label: rc.dashBirthdaysWeek, value: birthdays.data.week, to: paths.adminBirthdays },
+              ]}
+            />
+          )}
+          {missing.data && (
+            <Figures
+              id="dash-missing"
+              title={rc.dashMissing}
+              rows={[
+                ...(missing.data.members !== null ? [{ label: rc.dashMissingMembers, value: missing.data.members, to: paths.adminMissingDetails }] : []),
+                ...(missing.data.employees !== null ? [{ label: rc.dashMissingEmployees, value: missing.data.employees, to: paths.adminMissingDetails }] : []),
               ]}
             />
           )}

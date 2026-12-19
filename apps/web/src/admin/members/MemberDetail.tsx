@@ -15,7 +15,10 @@ import { useAsync } from '../../shared/useAsync';
 import { paths } from '../../paths';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, SkeletonRows, StatusBadge } from '../../shared/ui';
-import { DeleteRecordButton } from '../components/DeleteRecord';
+import { DeleteRecordDialog } from '../components/DeleteRecord';
+import { type MenuAction, MoreMenu } from '../components/ActionMenu';
+import { rc } from '../../strings/records';
+import { ct } from '../../strings/control';
 import { ConfirmWithReason, Dialog } from '../components/Dialog';
 import { Notice, TabPanel, Tabs } from '../components/kit';
 import { lt } from '../../strings/library';
@@ -27,7 +30,7 @@ import { MemberNotes } from './MemberNotes';
 import { CurrentLoans, DepositCard, MemberReservations, PastLoans, subscriptionState, SubscriptionCard } from './memberCards';
 import { AadhaarValue } from '../../shared/aadhaar';
 
-type DialogKind = 'idCard' | 'edit' | 'suspend' | 'reactivate' | 'close';
+type DialogKind = 'idCard' | 'edit' | 'suspend' | 'reactivate' | 'close' | 'delete';
 
 export function MemberDetailPage() {
   const { memberId = '' } = useParams();
@@ -72,6 +75,26 @@ export function MemberDetailPage() {
   const perm = (p: Permission) => can(claims, p, orgId, b);
   const allSubs = subs.data ?? [];
   const { current } = subscriptionState(allSubs, m);
+  const closed = m.status === 'CLOSED';
+  // The page's other actions, in the More menu: those the person may never use are left out; those that can't be
+  // used now are listed with why.
+  const more: MenuAction[] = [
+    // Straight to the desk with this member chosen. Only at their home branch: that is where members borrow.
+    ...(perm('loans.issue')
+      ? [{ key: 'desk', label: lt.deskIssueReturn, icon: 'scan' as const, to: paths.adminDeskFor(m.id), disabledReason: closed ? rc.onlyOpen : branch?.id !== m.homeBranchId ? rc.notAtBranch : null }]
+      : []),
+    { key: 'idCard', label: t.idCardTitle, icon: 'badge', onSelect: () => setDialog('idCard'), disabledReason: closed ? rc.onlyOpen : null },
+    ...(perm('members.manage')
+      ? [
+          m.status === 'SUSPENDED'
+            ? { key: 'reactivate', label: lt.reactivate, onSelect: () => setDialog('reactivate') }
+            : { key: 'suspend', label: lt.suspend, onSelect: () => setDialog('suspend'), disabledReason: closed ? rc.onlyOpen : null },
+          { key: 'close', label: lt.closeMembership, onSelect: () => setDialog('close'), disabledReason: closed ? rc.onlyOpen : null, danger: true },
+        ]
+      : []),
+    // Super Admins: a member added by mistake, before anything happened (the dialog says what goes, or why not).
+    ...(perm('records.delete') ? [{ key: 'delete', label: ct.recordDeleteRecord, onSelect: () => setDialog('delete'), danger: true }] : []),
+  ];
 
   return (
     <>
@@ -113,38 +136,12 @@ export function MemberDetailPage() {
         </div>
         <div className="row">
           <StatusBadge status={m.status} />
-          {/* Straight to the desk with this member chosen. Only at their home branch: that is where members borrow. */}
-          {perm('loans.issue') && m.status !== 'CLOSED' && branch?.id === m.homeBranchId && (
-            <Link className="btn btn-outlined" to={paths.adminDeskFor(m.id)}>
-              {lt.deskIssueReturn}
-            </Link>
-          )}
-          {m.status !== 'CLOSED' && (
-            <button type="button" className="btn btn-outlined" onClick={() => setDialog('idCard')}>
-              {t.idCardTitle}
+          {perm('members.manage') && m.status !== 'CLOSED' && (
+            <button type="button" className="btn btn-outlined" onClick={() => setDialog('edit')}>
+              {t.edit}
             </button>
           )}
-          {perm('members.manage') && m.status !== 'CLOSED' && (
-            <>
-              <button type="button" className="btn btn-outlined" onClick={() => setDialog('edit')}>
-                {t.edit}
-              </button>
-              {m.status === 'ACTIVE' ? (
-                <button type="button" className="btn btn-text" onClick={() => setDialog('suspend')}>
-                  {lt.suspend}
-                </button>
-              ) : (
-                <button type="button" className="btn btn-text" onClick={() => setDialog('reactivate')}>
-                  {lt.reactivate}
-                </button>
-              )}
-              <button type="button" className="btn btn-text" onClick={() => setDialog('close')}>
-                {lt.closeMembership}
-              </button>
-            </>
-          )}
-          {/* Super Admins: a member added by mistake, before anything happened (the dialog says what goes, or why not). */}
-          <DeleteRecordButton kind="member" orgId={orgId} recordId={m.id} branchId={m.homeBranchId} onDeleted={() => void navigate(paths.adminMembers, { replace: true })} />
+          <MoreMenu what={m.fullName} actions={more} />
         </div>
       </header>
       {notice && <Notice tone="ok">{notice}</Notice>}
@@ -242,6 +239,9 @@ export function MemberDetailPage() {
               }}
             />
           </Dialog>
+        )}
+        {dialog === 'delete' && (
+          <DeleteRecordDialog kind="member" orgId={orgId} recordId={m.id} onClose={() => setDialog(null)} onDeleted={() => void navigate(paths.adminMembers, { replace: true })} />
         )}
         {dialog === 'edit' && <MemberDialog orgId={orgId} branchId={b} member={m} onClose={() => setDialog(null)} onSaved={() => member.reload()} />}
         {(dialog === 'suspend' || dialog === 'reactivate' || dialog === 'close') && (

@@ -26,6 +26,7 @@ work on one module. Who depends on whom today is generated: [MODULES_MAP.md](MOD
 | `feedback` | feedback forms, their answers (kept without who gave them) and results, the member area's and the website's ways to answer (docs/FEEDBACK.md); builds on `members` for who may answer for a membership |
 | `reviews` | weekly branch reviews and their action points (docs/REVIEWS.md); reads the week's figures through `insights` |
 | `training` | each person's progress through the Training hub's slide decks, and a branch's for managers; knows nothing of the guides themselves, which are the web app's (docs/HELP.md) |
+| `records` | across members and staff: filling in a branch's older records for the birthday and missing-details lists, which member details the organization needs, and the daily birthday wishes (docs/LIBRARY.md §Members, D45, D46); builds on `members` and `hr`, whose records work out their own fields (`memberFacts`, `employeeFacts`) |
 | `tools` | scripts run by hand (seed, one-off migrations) and the help index generator (`npm run gen:help`); nothing imports them |
 
 `functions/src/index.ts` (the deployed functions, schedules and webhooks) and `functions/src/routes.ts` (every action

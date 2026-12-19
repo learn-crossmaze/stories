@@ -92,6 +92,7 @@ export const routes = {
     'payroll-submit': payroll.submit,
     'payroll-decide': payroll.decide,
     'payslips-download': payroll.downloadPayslip,
+    'payslips-downloadAll': payroll.downloadAll,
   }),
 };
 

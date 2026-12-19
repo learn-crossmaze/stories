@@ -12,7 +12,7 @@ import { branchPatterns, existingCodes, reserveCodes } from '../core/numbering.j
 import { address, id, reason } from '../core/schemas.js';
 import { subscriptionMachine } from '../machines/billing.js';
 import { memberMachine } from '../machines/members.js';
-import { ageOn, audienceFor, ADULT_AGE, type Member, normalizePhone } from './model.js';
+import { ageOn, audienceFor, ADULT_AGE, type Member, memberFacts, normalizePhone } from './model.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
 
 const dob = z
@@ -183,6 +183,7 @@ export async function createMember(
     source: opts.source,
     aadhaarLast4: input.aadhaar ? input.aadhaar.slice(-4) : null,
   };
+  Object.assign(member, memberFacts(member));
   counter.commit();
   aadhaar?.(opts.actorUid);
   if (person.phoneRef) tx.create(person.phoneRef, { memberId: ref.id });
@@ -250,7 +251,9 @@ export const update = command(
     // or the next booking would be prefilled with the old address and map pin.
     const lines = (a: typeof input.address) => (a ? [a.line1, a.line2 ?? '', a.city, a.state, a.postalCode].join('\n') : null);
     const moved = lines(snap.get('address') ?? null) !== lines(input.address);
-    tx.update(snap.ref, { ...changes, ...(moved ? { deliveryAddress: FieldValue.delete() } : {}), updatedAt: FieldValue.serverTimestamp() });
+    // The birthday and missing-details lists' fields, from the record as it will be.
+    const facts = memberFacts({ ...snap.data(), ...changes });
+    tx.update(snap.ref, { ...changes, ...facts, ...(moved ? { deliveryAddress: FieldValue.delete() } : {}), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'member.update', entityType: 'member', entityId: input.memberId, branchId: member.homeBranchId, memberId: input.memberId,
       before: {
@@ -312,7 +315,9 @@ export const setStatus = command(
       : (await tx.get(db.collection(`orgs/${input.orgId}/subscriptions`).where('memberId', '==', input.memberId).where('status', '==', 'PENDING_PAYMENT'))).docs;
     const requests = await readOpenRequests(tx, input.orgId, pending.map((p) => p.id));
 
-    tx.update(snap.ref, { status: memberMachine.assert(member.status, input.status), updatedAt: FieldValue.serverTimestamp() });
+    const status = memberMachine.assert(member.status, input.status);
+    // A closed membership is no longer listed as missing details (model.ts memberFacts).
+    tx.update(snap.ref, { status, ...memberFacts({ ...snap.data(), status }), updatedAt: FieldValue.serverTimestamp() });
     if (input.status === 'CLOSED' && member.phone) tx.delete(db.doc(`orgs/${input.orgId}/phoneIndex/${member.phone}`));
     const why = `Membership ${input.status === 'CLOSED' ? 'closed' : 'suspended'}`;
     for (const p of pending) {

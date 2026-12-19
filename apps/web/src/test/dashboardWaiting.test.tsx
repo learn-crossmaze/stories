@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,12 +9,13 @@ import { paths } from '../paths';
 import { t } from '../strings';
 import { ct } from '../strings/control';
 import { dt } from '../strings/delivery';
+import { rc } from '../strings/records';
 
 // The Dashboard's "Needs your attention" list beside the menu's counts: both are fed by the same reads.
 const OWNER: StoriesClaims = { v: 1, sa: false, o: { corp: { r: ['OWN'], b: ['*'] } } };
 const org = { id: 'corp', name: 'Corp' };
 const branch = { id: 'cen', name: 'Central', status: 'ACTIVE' };
-const world = vi.hoisted(() => ({ waitingNow: { counts: {}, total: 0, setup: {} } as unknown }));
+const world = vi.hoisted(() => ({ waitingNow: { counts: {}, total: 0, setup: {} } as unknown, birthdayAsks: [] as unknown[] }));
 const read = vi.hoisted(() => ({ deliveries: vi.fn(), branch: vi.fn(), unshelved: vi.fn() }));
 
 vi.mock('../data/services', () => ({ services: () => ({ db: {}, fns: {} }) }));
@@ -45,6 +46,15 @@ vi.mock('../data/hrDocuments', async (orig) => ({
 vi.mock('../data/org', async (orig) => ({
   ...(await orig<typeof import('../data/org')>()),
   listStaff: async () => [{ status: 'ACTIVE' }, { status: 'ACTIVE' }],
+}));
+
+vi.mock('../data/records', async (orig) => ({
+  ...(await orig<typeof import('../data/records')>()),
+  birthdayCounts: async (...args: unknown[]) => (world.birthdayAsks.push(args), { today: 2, week: 5 }),
+  memberNeeds: async () => ['phone', 'dob'],
+  employeeNeeds: async () => ['phone', 'email', 'bank'],
+  memberMissingCounts: async () => ({ any: 7, each: { phone: 4, dob: 3 } }),
+  employeeMissingCounts: async () => ({ any: 1, each: { phone: 0, email: 0, bank: 1 } }),
 }));
 
 const { attentionFrom } = await import('../admin/attention');
@@ -121,5 +131,23 @@ describe('Dashboard: what needs your attention', () => {
     expect(screen.getByText(dt.todoDispatch(2)).closest('a')).toHaveAttribute('href', paths.opsDeliveries);
     expect(screen.getByText(dt.todoReceive(1)).closest('a')).toHaveAttribute('href', `${paths.opsDeliveries}?tab=RETURNING`);
     expect(read.branch).toHaveBeenCalledWith('u1', 'corp', 'cen', true, 'ALL');
+  });
+});
+
+describe('Dashboard: birthdays and records missing details', () => {
+  it('counts the branch’s birthdays today and this week, and the records missing details, each leading to its page', async () => {
+    world.waitingNow = waitingWith({});
+    world.birthdayAsks.length = 0;
+    show();
+    const birthdays = await screen.findByRole('region', { name: rc.dashBirthdays });
+    expect(world.birthdayAsks[0]).toEqual(['corp', 'cen', { members: true, staff: true }]);
+    const line = (region: HTMLElement, label: string) => within(region).getByText(label).closest('a')!;
+    expect(line(birthdays, rc.dashBirthdaysToday)).toHaveTextContent('2');
+    expect(line(birthdays, rc.dashBirthdaysToday)).toHaveAttribute('href', paths.adminBirthdays);
+    expect(line(birthdays, rc.dashBirthdaysWeek)).toHaveTextContent('5');
+    const missing = screen.getByRole('region', { name: rc.dashMissing });
+    expect(line(missing, rc.dashMissingMembers)).toHaveTextContent('7');
+    expect(line(missing, rc.dashMissingEmployees)).toHaveTextContent('1');
+    expect(line(missing, rc.dashMissingEmployees)).toHaveAttribute('href', paths.adminMissingDetails);
   });
 });

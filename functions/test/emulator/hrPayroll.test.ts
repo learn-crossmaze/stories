@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
 
 import { FieldValue } from 'firebase-admin/firestore';
+import { PDFDocument } from 'pdf-lib';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { retryAfterSteps } from '../../src/core/afterSteps.js';
@@ -393,5 +394,99 @@ describe('professional tax by state and the letterhead (docs/DECISIONS.md D30, D
     await call(branding.setLogo, sa, { orgId: org, image: png });
     await call(branding.setBranding, sa, { orgId: org, shortName: 'Stories', color: '#1f6f8b' });
     expect(await images()).toBeGreaterThan(0);
+  });
+});
+
+describe('every payslip of a month together (docs/DECISIONS.md D49)', () => {
+  /** An approved month at Central: three payslips, the worker's with a PAN on file. */
+  async function approvedMonth() {
+    await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);
+    for (const [e, basic] of [[workerId, 20000], [libId, 12000], [bmId, 25000]] as const) await salary(hr, e, basic);
+    await call(priv.setPrivate, hr, { orgId: org, employeeId: workerId, pan: 'ABCDE1234F' });
+    await call(payroll.prepare, hr, run(), null);
+  }
+  const all = (by: TestUser, input: Record<string, unknown> = run()) => call<{ fileName: string; contentType: string; count: number; content: string }>(payroll.downloadAll, by, input, null);
+  const pages = async (content: string) => (await PDFDocument.load(Buffer.from(content, 'base64'))).getPageCount();
+
+  it('only once the month is approved, only for those who see every payslip and only at their branches; audited', async () => {
+    expect(await failure(all(hr))).toBe('NOT_FOUND');
+    await approvedMonth();
+    // A draft, and a month waiting for approval, are not finished.
+    expect(await failure(all(hr))).toBe('RUN_NOT_APPROVED');
+    await call(payroll.submit, hr, run());
+    expect(await failure(all(fin))).toBe('RUN_NOT_APPROVED');
+    await call(payroll.decide, fin, { ...run(), decision: 'APPROVE' });
+
+    // Not for those who may not see everyone's pay.
+    expect(await failure(all(lib))).toBe('FORBIDDEN');
+    expect(await failure(all(bm))).toBe('FORBIDDEN');
+    expect(await failure(all(worker))).toBe('FORBIDDEN');
+    // An owner of another branch only: the permission is organization-wide, and their branch isn't this one anyway.
+    const north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NOR', name: 'North', address, contact })).branchId;
+    const owner = await createUser('owner@stories.test');
+    await call(staff.setRoles, sa, { orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: [north] });
+    expect(await failure(all(owner))).toBe('FORBIDDEN');
+    // Head office's payroll is for those who see every branch.
+    expect(await failure(all(owner, { orgId: org, month: lastMonth, branchId: null }))).toBe('FORBIDDEN');
+
+    // Finance: one PDF, a page each, in name order, with the full PAN (Finance may see private details).
+    const file = await all(fin);
+    expect(file).toMatchObject({ fileName: `payslips-${central}-${lastMonth}.pdf`, contentType: 'application/pdf', count: 3 });
+    expect(await pages(file.content)).toBe(3);
+    const text = pdfText(file.content);
+    expect(text).toContain('ABCDE1234F');
+    const names = await Promise.all([workerId, libId, bmId].map(async (e) => (await slip(e)).employeeName as string));
+    const at = [...names].sort((x, y) => x.localeCompare(y)).map((n) => text.indexOf(n));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((x, y) => x - y)).toEqual(at);
+
+    // An owner of every branch sees every payslip, but personal numbers only by their last four.
+    const allOwner = await createUser('allowner@stories.test');
+    await call(staff.setRoles, sa, { orgId: org, email: allOwner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+    const masked = pdfText((await all(allOwner)).content);
+    expect(masked).toContain('XXXXXX234F');
+    expect(masked).not.toContain('ABCDE1234F');
+
+    // Each download is in the audit log, its details only for those who see every payslip.
+    const entries = await expectDetailsApart(org, 'payslip.downloadAll', 'payslips.viewAll');
+    expect(entries).toHaveLength(2);
+    expect(entries.map((e) => e.after)).toEqual(
+      expect.arrayContaining([
+        { month: lastMonth, payslips: 3, file: 'pdf', fullIds: true },
+        { month: lastMonth, payslips: 3, file: 'pdf', fullIds: false },
+      ]),
+    );
+    expect(entries.every((e) => e.entityId === `${lastMonth}_${central}` && e.branchId === central && e.entityType === 'payrollRun')).toBe(true);
+  });
+
+  it('two people at once each get the file, and each download is recorded', async () => {
+    await approvedMonth();
+    await call(payroll.submit, hr, run());
+    await call(payroll.decide, fin, { ...run(), decision: 'APPROVE' });
+    const [a, b] = await Promise.all([all(hr), all(fin)]);
+    expect([a.count, b.count]).toEqual([3, 3]);
+    expect((await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'payslip.downloadAll').get()).size).toBe(2);
+  });
+
+  it('sends a zip of smaller PDFs past the size of one, and says so plainly past the size of a download', async () => {
+    await approvedMonth();
+    await call(payroll.submit, hr, run());
+    await call(payroll.decide, fin, { ...run(), decision: 'APPROVE' });
+    const limits = { ...payroll.BULK_PAYSLIPS };
+    try {
+      Object.assign(payroll.BULK_PAYSLIPS, { pdfBytes: 1000, perPart: 2 });
+      const zip = await all(hr);
+      expect(zip).toMatchObject({ fileName: `payslips-${central}-${lastMonth}.zip`, contentType: 'application/zip', count: 3 });
+      const bytes = Buffer.from(zip.content, 'base64');
+      // Two files, named by the payslips each holds.
+      const names = [...bytes.toString('latin1').matchAll(/payslips-[\w-]+?-(\d+)-(\d+)\.pdf/g)].map((m) => `${m[1]}-${m[2]}`);
+      expect([...new Set(names)]).toEqual(['1-2', '3-3']);
+      expect((await expectDetailsApart(org, 'payslip.downloadAll', 'payslips.viewAll'))[0].after).toMatchObject({ file: 'zip', payslips: 3 });
+
+      Object.assign(payroll.BULK_PAYSLIPS, { zipBytes: 1000 });
+      expect(await failure(all(hr))).toBe('DOWNLOAD_TOO_LARGE');
+    } finally {
+      Object.assign(payroll.BULK_PAYSLIPS, limits);
+    }
   });
 });

@@ -43,7 +43,8 @@ describe('the module list', () => {
 
   it('email came later: Off in production until a Super Admin switches it on, so nothing is emailed unasked', () => {
     // With the modules that came after it too (below), each Off on the live project until switched on.
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual(['email', 'insights', 'dailySummary', 'feedback', 'reviews']);
+    // 2026-12-18: Birthdays and Records missing details joined them (docs/DECISIONS.md D45).
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual(['email', 'insights', 'dailySummary', 'feedback', 'reviews', 'birthdays', 'missingDetails']);
     expect(standardState('email', true)).toBe('OFF');
     expect(standardState('email', false)).toBe('ON');
   });
@@ -57,6 +58,13 @@ describe('the module list', () => {
 
   it('feedback and the weekly reviews came later: Off on the live project until switched on, On in the emulators', () => {
     for (const key of ['feedback', 'reviews'] as const) {
+      expect(standardState(key, true), key).toBe('OFF');
+      expect(standardState(key, false), key).toBe('ON');
+    }
+  });
+
+  it('birthdays and records missing details came later: Off on the live project until switched on, On in the emulators', () => {
+    for (const key of ['birthdays', 'missingDetails'] as const) {
       expect(standardState(key, true), key).toBe('OFF');
       expect(standardState(key, false), key).toBe('ON');
     }
@@ -167,7 +175,8 @@ describe('which module each action belongs to', () => {
     const prefixes: Record<string, Set<string>> = {};
     for (const [action, fn] of Object.entries(API_ROUTES)) (prefixes[moduleOfRoute(fn)!] ??= new Set()).add(action.split('-')[0]);
     expect(Object.fromEntries(Object.entries(prefixes).map(([m, p]) => [m, [...p].sort()]))).toEqual({
-      core: ['authors', 'books', 'branches', 'categories', 'config', 'copies', 'departments', 'deposits', 'email', 'locations', 'me', 'members', 'modules', 'notifications', 'orgs', 'payments', 'plans', 'platform', 'publishers', 'roles', 'signin', 'staff', 'subscriptions', 'users'],
+      // records: filling in a branch's older records serves both Birthdays and Missing details (2026-12-18).
+      core: ['authors', 'books', 'branches', 'categories', 'config', 'copies', 'departments', 'deposits', 'email', 'locations', 'me', 'members', 'modules', 'notifications', 'orgs', 'payments', 'plans', 'platform', 'publishers', 'records', 'roles', 'signin', 'staff', 'subscriptions', 'users'],
       desk: ['circulation'],
       reservations: ['me', 'reservations'],
       transfers: ['transfers'],
@@ -184,6 +193,8 @@ describe('which module each action belongs to', () => {
       dailySummary: ['summary'],
       feedback: ['feedback', 'me'],
       reviews: ['reviews'],
+      // Which member details are needed (2026-12-18); Birthdays has no action of its own, only reads and its job.
+      missingDetails: ['records'],
       training: ['training'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);

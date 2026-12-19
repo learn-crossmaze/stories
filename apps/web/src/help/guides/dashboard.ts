@@ -25,6 +25,7 @@ export const guide: Guide = {
         'The buttons beside the greeting open the pages you use most, such as "Open the desk" or "Find a member".',
         'The figures (books issued today, holds ready for pickup, active members, titles) are for the branch chosen at the top of the console. Each one opens its list.',
         'Choose another branch at the top of the console to see its own figures.',
+        'Where Birthdays and Missing details are switched on, their cards show how many birthdays there are today and in the next 7 days, and how many members and employees lack a detail; each opens its list.',
         'If you check in at work, the Today card has "Check in" and "Check out".',
       ],
     },

@@ -15,14 +15,15 @@ composition root) and are left out too.
 | `circulation` | `billing`, `inventory`, `machines`, `members`, `messaging` | `delivery`, `inventory`, `members`, `organization`, `tools` |
 | `delivery` | `billing`, `circulation`, `inventory`, `machines`, `members`, `messaging` | `insights`, `members`, `tools` |
 | `feedback` | `machines`, `members` | - |
-| `hr` | `catalogue`, `machines` | `organization`, `tools` |
+| `hr` | `catalogue`, `machines` | `organization`, `records`, `tools` |
 | `insights` | `delivery`, `messaging` | `reviews` |
 | `inventory` | `catalogue`, `circulation`, `machines` | `circulation`, `delivery`, `tools` |
 | `machines` | - | `billing`, `circulation`, `delivery`, `feedback`, `hr`, `inventory`, `members`, `messaging`, `reviews`, `tools` |
-| `members` | `billing`, `catalogue`, `circulation`, `delivery`, `machines`, `messaging` | `billing`, `circulation`, `delivery`, `feedback`, `tools` |
+| `members` | `billing`, `catalogue`, `circulation`, `delivery`, `machines`, `messaging` | `billing`, `circulation`, `delivery`, `feedback`, `records`, `tools` |
 | `messaging` | `machines` | `billing`, `circulation`, `delivery`, `insights`, `members`, `platform` |
 | `organization` | `billing`, `circulation`, `hr` | `catalogue` |
 | `platform` | `messaging`, `site` | `tools` |
+| `records` | `hr`, `members` | - |
 | `reviews` | `insights`, `machines` | - |
 | `site` | `billing`, `catalogue` | `platform` |
 | `tools` | `billing`, `catalogue`, `circulation`, `delivery`, `hr`, `inventory`, `machines`, `members`, `platform` | - |
@@ -82,6 +83,8 @@ flowchart LR
   organization -.-> hr
   platform --> messaging
   platform --> site
+  records --> hr
+  records --> members
   reviews --> insights
   reviews --> machines
   site --> billing
