@@ -250,7 +250,7 @@ export function KioskPage() {
       setBusy(true);
       setProblem(null);
       try {
-        setScreen({ kind: 'done', result: await kioskPunch(key, proof) });
+        setScreen({ kind: 'done', result: await kioskPunch(key, proof, !!state?.needsPosition) });
         setFind('');
       } catch (e) {
         failed(e);
@@ -258,7 +258,7 @@ export function KioskPage() {
         setBusy(false);
       }
     },
-    [key, failed],
+    [key, failed, state?.needsPosition],
   );
 
   // A USB or Bluetooth scanner types the card's code and Enter, wherever the focus is (not in the name search).

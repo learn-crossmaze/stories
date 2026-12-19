@@ -89,9 +89,12 @@ export function AdjustDialog({
   const [askWhy, setAskWhy] = useState(false);
   const [why, setWhy] = useState('');
   const whyError = askWhy && why.trim().length < 10 ? t.required : undefined;
+  // Shown once the dialog was sent again with the question there (not the moment it appears).
+  const [whyTouched, setWhyTouched] = useState(false);
   const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
-    if (errors.checkIn || errors.checkOut || errors.reason || (askWhy && whyError)) return;
+    setWhyTouched(askWhy);
+    if (errors.checkIn || errors.checkOut || errors.reason || whyError) return;
     try {
       await command('attendance-adjust', { orgId, employeeId: employee.id, date, checkIn: checkIn || null, checkOut: checkOut || null, reason: reason.trim(), ...(askWhy ? { exception: why.trim() } : {}) });
     } catch (e) {
@@ -124,7 +127,7 @@ export function AdjustDialog({
           </button>
         )}
         <TextField label={t.reasonLabel} value={reason} onChange={setReason} error={touched ? errors.reason : undefined} />
-        {askWhy && <TextArea label={atx.exceptionLabel} name="exception" value={why} onChange={setWhy} hint={atx.exceptionHint} error={touched && why ? whyError : undefined} />}
+        {askWhy && <TextArea label={atx.exceptionLabel} name="exception" value={why} onChange={setWhy} hint={atx.exceptionHint} error={whyTouched ? whyError : undefined} />}
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={t.save} onCancel={onClose} />
       </Form>
@@ -169,6 +172,13 @@ export function AdjustManyDialog({
     checkOut: ownShift || timeOk(checkOut) ? undefined : 'Use HH:MM.',
     reason: reason.trim().length >= 3 ? undefined : t.required,
   };
+  // Someone beyond the limits on hand-made changes was refused (BEYOND_LIMIT): from then on the dialog asks why, and
+  // the reason goes with everyone pressed again (the server keeps it only for those beyond the limits).
+  const [askWhy, setAskWhy] = useState(false);
+  const [why, setWhy] = useState('');
+  const whyError = askWhy && why.trim().length < 10 ? t.required : undefined;
+  // Shown once the dialog was sent again with the question there (not the moment it appears).
+  const [whyTouched, setWhyTouched] = useState(false);
   /** The times a person would get, or null when there are none to use (no shift, or its last night is not over). */
   const timesFor = (shift: ShiftHours | null) => {
     if (!ownShift) return { checkIn, checkOut };
@@ -177,7 +187,8 @@ export function AdjustManyDialog({
   };
   const { busy, error, submit } = useSubmit(async () => {
     setTouched(true);
-    if (errors.checkIn || errors.checkOut || errors.reason) return;
+    setWhyTouched(askWhy);
+    if (errors.checkIn || errors.checkOut || errors.reason || whyError) return;
     const done: string[] = [];
     const failed: Record<string, string> = {};
     const ready = people.filter((p) => {
@@ -194,9 +205,10 @@ export function AdjustManyDialog({
         if (closed.has(p.employee.branchId)) throw NOT_TRIED;
         const times = timesFor(p.shift)!;
         try {
-          await command('attendance-adjust', { orgId, employeeId: p.employee.id, date, checkIn: times.checkIn, checkOut: times.checkOut || null, reason: reason.trim() });
+          await command('attendance-adjust', { orgId, employeeId: p.employee.id, date, checkIn: times.checkIn, checkOut: times.checkOut || null, reason: reason.trim(), ...(askWhy ? { exception: why.trim() } : {}) });
         } catch (e) {
           if (monthClosed(e)) closed.add(p.employee.branchId);
+          if (e instanceof ApiError && e.reason === 'BEYOND_LIMIT') setAskWhy(true);
           throw e;
         }
       },
@@ -240,6 +252,7 @@ export function AdjustManyDialog({
           </div>
         )}
         <TextField label={t.reasonLabel} value={reason} onChange={setReason} error={touched ? errors.reason : undefined} />
+        {askWhy && <TextArea label={atx.exceptionLabel} name="exception" value={why} onChange={setWhy} hint={atx.exceptionManyHint} error={whyTouched ? whyError : undefined} />}
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={ht.adjustSelected(people.length)} onCancel={onClose} disabled={!people.length} />
       </form>

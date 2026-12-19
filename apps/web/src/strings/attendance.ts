@@ -139,6 +139,7 @@ export const atx = {
   // ---- The adjust dialog, beyond the limits
   exceptionLabel: 'Why this change is needed beyond the limit',
   exceptionHint: 'It is saved with the change and goes on HR’s Exceptions list.',
+  exceptionManyHint: 'Some of those ticked are beyond the limits on hand-made changes. Say why, then press again: it is saved with their changes and goes on HR’s Exceptions list.',
 
   // ---- Settings: check-in and the limits on changes
   rulesTitle: 'Checking in and the limits on changes',
@@ -187,6 +188,8 @@ export const atx = {
   makeTitle: 'Make this device a kiosk',
   makeBody:
     'This device signs out of Stories and becomes the branch’s kiosk: full screen, for staff to check in and out. Use the tablet that stays at the door. To stop it, switch it off here.',
+  makeNoPosition:
+    'This branch checks where staff check in, so the kiosk is set up at the branch: allow location for this site in the browser’s settings, turn on the tablet’s location, and try again.',
   kioskName: 'Name',
   kioskNameHint: 'Where it is, like “Front door”.',
   sleep: 'At night',

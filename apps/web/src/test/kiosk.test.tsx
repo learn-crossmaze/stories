@@ -96,6 +96,33 @@ describe('the check-in kiosk page', () => {
     expect(localStorage.getItem(KIOSK_KEY_STORE)).toBeNull();
   });
 
+  it('where the branch checks where staff check in, each punch sends where the tablet is', async () => {
+    localStorage.setItem(KIOSK_KEY_STORE, KEY);
+    const getCurrentPosition = vi.fn((ok: PositionCallback, _fail?: PositionErrorCallback | null, _options?: PositionOptions) => ok({ coords: { latitude: 12.97, longitude: 77.59, accuracy: 30 } } as GeolocationPosition));
+    vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
+    answer = (c) => (c.method === 'POST' ? { status: 409, body: { ok: false, reason: 'KIOSK_AWAY', error: "This device is about 8 km from Central." } } : c.url.includes('roster') ? { status: 200, body: roster } : { status: 200, body: { ...state(), needsPosition: true } });
+    const user = userEvent.setup();
+    show();
+    await user.click(await screen.findByRole('button', { name: 'Asha' }));
+    for (const d of ['2', '5', '8', '0']) await user.click(screen.getByRole('button', { name: atx.digit(d) }));
+    await user.click(screen.getByRole('button', { name: atx.okPin }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This device is about 8 km from Central.');
+    expect(calls.at(-1)).toMatchObject({ method: 'POST', body: { employeeId: 'e1', pin: '2580', position: { lat: 12.97, lng: 77.59, accuracy: 30 } } });
+    // A tablet stays put: a position found in the last few minutes will do.
+    expect(getCurrentPosition.mock.calls[0][2]).toMatchObject({ maximumAge: 10 * 60_000 });
+    // Being away is no reason to forget the key.
+    expect(localStorage.getItem(KIOSK_KEY_STORE)).toBe(KEY);
+  });
+
+  it('an organization paused for now keeps its key and says so', async () => {
+    localStorage.setItem(KIOSK_KEY_STORE, KEY);
+    answer = () => ({ status: 409, body: { ok: false, reason: 'ORG_INACTIVE', error: 'Check-in here is paused for now. Ask a manager.' } });
+    show();
+    expect(await screen.findByText('Check-in here is paused for now. Ask a manager.')).toBeInTheDocument();
+    expect(localStorage.getItem(KIOSK_KEY_STORE)).toBe(KEY);
+    expect(screen.queryByText(atx.kioskWasOff)).not.toBeInTheDocument();
+  });
+
   it('sleeps outside the branch’s hours, and a tap wakes it', async () => {
     localStorage.setItem(KIOSK_KEY_STORE, KEY);
     answer = (c) => (c.url.includes('roster') ? { status: 200, body: roster } : { status: 200, body: state(true) });

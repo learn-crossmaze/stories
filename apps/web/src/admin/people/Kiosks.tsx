@@ -32,7 +32,7 @@ function MakeKioskDialog({ orgId, branchId, onClose }: { orgId: string; branchId
   const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
     if (nameError) return;
-    await makeThisDeviceAKiosk(orgId, branchId, name.trim(), sleep);
+    await makeThisDeviceAKiosk(orgId, branchId, name.trim(), sleep, atx.makeNoPosition);
     // The kiosk is for everyone at the door: nobody stays signed in on it.
     await repo.signOut();
     window.location.assign(paths.kiosk);

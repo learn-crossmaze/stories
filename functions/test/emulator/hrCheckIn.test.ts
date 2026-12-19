@@ -141,6 +141,19 @@ describe('checking in only at the branch', () => {
     const entries = await expectDetailsApart(org, 'config.attendance', null);
     expect(entries.map((e) => e.branchId).sort()).toEqual([central, central, null].sort());
   });
+
+  it('the setting: a replay changes nothing and writes no second entry; an archived branch keeps its own as it was', async () => {
+    const requestId = randomUUID();
+    const first = await call(limits.setRules, hr, { orgId: org, branchId: central, checkInArea: true, correctionsPerMonth: 4, correctionDaysBack: null }, requestId);
+    expect(first).toEqual({ branchId: central, checkInArea: true, correctionsPerMonth: 4, correctionDaysBack: null });
+    // The same request again is answered as it was the first time; other values under it are refused.
+    expect(await call(limits.setRules, hr, { orgId: org, branchId: central, checkInArea: true, correctionsPerMonth: 4, correctionDaysBack: null }, requestId)).toEqual(first);
+    expect(await failure(call(limits.setRules, hr, { orgId: org, branchId: central, checkInArea: false, correctionsPerMonth: 9, correctionDaysBack: null }, requestId))).toBe('REQUEST_ID_REUSED');
+    expect((await auditEntries(org, 'config.attendance')).length).toBe(1);
+    await db.doc(`orgs/${org}/branches/${north}`).update({ status: 'ARCHIVED' });
+    expect(await failure(setRules(hr, north, { checkInArea: true }))).toBe('BRANCH_ARCHIVED');
+    expect((await auditEntries(org, 'config.attendance')).length).toBe(1);
+  });
 });
 
 describe('field days', () => {
@@ -183,6 +196,9 @@ describe('field days', () => {
     expect(entry).toMatchObject({ entityId: workerId, branchId: central, after: { kind: 'FIELD', from: today, to: daysAgo(-2) } });
     // A day still to come can be taken back; one that has passed stays.
     await call(places.removeFieldDay, bm, { orgId: org, employeeId: workerId, date: daysAgo(-1) });
+    expect((await db.doc(`orgs/${org}/fieldDays/${workerId}_${daysAgo(-1)}`).get()).exists).toBe(false);
+    const [removed] = await expectDetailsApart(org, 'attendance.fieldDayRemoved', 'attendance.view');
+    expect(removed).toMatchObject({ actorUid: bm.uid, entityId: workerId, branchId: central, before: { date: daysAgo(-1), kind: 'FIELD', atBranchId: null } });
     expect(await failure(call(places.removeFieldDay, northBm, { orgId: org, employeeId: workerId, date: today }))).toBe('FORBIDDEN');
     await db.doc(`orgs/${org}/fieldDays/${workerId}_${daysAgo(3)}`).set({ employeeId: workerId, branchId: central, date: daysAgo(3), kind: 'FIELD' });
     expect(await failure(call(places.removeFieldDay, bm, { orgId: org, employeeId: workerId, date: daysAgo(3) }))).toBe('NOT_OPEN');

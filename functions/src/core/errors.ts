@@ -212,6 +212,8 @@ export const REASONS = {
   CARD_UNKNOWN: { kind: 'failed-precondition', message: "This card isn't known here. Choose your name and enter your PIN instead." },
   /** A kiosk that was switched off, or set up again since (its old key no longer works). */
   KIOSK_OFF: { kind: 'failed-precondition', message: 'This kiosk was switched off. Ask a manager to set it up again.' },
+  /** A kiosk whose device is outside its branch's check-in area, where the branch checks where staff check in. */
+  KIOSK_AWAY: { kind: 'failed-precondition', message: "This kiosk isn't at its branch. Ask a manager to check where it is." },
   LEAVE_PENDING: { kind: 'failed-precondition', message: 'Decide the leave requests waiting for approval first.' },
   NOT_AT_BRANCH: { kind: 'failed-precondition', message: "This leave type isn't offered at this branch." },
   FINALIZE_INTERRUPTED: { kind: 'failed-precondition', message: 'Someone else finalized this month meanwhile. Check it before trying again.' },

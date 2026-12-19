@@ -212,14 +212,17 @@ export interface Position {
   accuracy: number;
 }
 
-/** The phone's position now, or null when it can't or won't say (no permission, no signal, too slow). */
-export function currentPosition(timeoutMs = 15_000): Promise<Position | null> {
+/**
+ * The phone's position now (or one found in the last `maxAgeMs`), or null when it can't or won't say (no permission,
+ * no signal, too slow).
+ */
+export function currentPosition(timeoutMs = 15_000, maxAgeMs = 30_000): Promise<Position | null> {
   if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(null);
   return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: Math.max(0, Math.min(100_000, p.coords.accuracy)) }),
       () => resolve(null),
-      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 30_000 },
+      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: maxAgeMs },
     );
   });
 }

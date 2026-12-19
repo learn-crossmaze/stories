@@ -8,7 +8,7 @@ import { db } from '../core/firebase.js';
 import { id } from '../core/schemas.js';
 import { rulesAt } from './attendanceLimits.js';
 import { businessDate, monthOf } from './attendanceRules.js';
-import { areaOf, type CheckInArea, judgeArea, MAX_RADIUS_M, MIN_RADIUS_M, outsideMessage, type Position } from './checkInArea.js';
+import { areaOf, type CheckInArea, distanceText, judgeArea, MAX_RADIUS_M, MIN_RADIUS_M, outsideMessage, type Position } from './checkInArea.js';
 import { auditCtx, date, WORKING } from './common.js';
 import { loadEmployee, requireFor } from './model.js';
 
@@ -64,7 +64,7 @@ export async function placeForPunch(tx: Transaction, orgId: string, employee: Do
   const at = fieldDay?.kind === 'BRANCH' ? fieldDay.branchId : home;
   if (!rules.checkInArea || !at) return { place: { how: 'NOT_CHECKED', branchId: at }, fieldDay };
   const branch = await tx.get(db.doc(`orgs/${orgId}/branches/${at}`));
-  const area = areaOf(branch.get('checkInArea'));
+  const area = branchArea(rules, branch);
   if (!area) return { place: { how: 'NOT_CHECKED', branchId: at }, fieldDay };
   if (!where) {
     throw errors.conflict('LOCATION_NEEDED', `Let Stories use this phone's location: checking ${punch === 'IN' ? 'in' : 'out'} works only at ${branch.get('name') as string}.`);
@@ -72,6 +72,36 @@ export async function placeForPunch(tx: Transaction, orgId: string, employee: Do
   const verdict = judgeArea(area, where);
   if (!verdict.inside) throw errors.conflict('OUTSIDE_AREA', outsideMessage(branch.get('name') as string, verdict, area.radiusM, where.accuracy, punch));
   return { place: { how: at === home ? 'AREA' : 'OTHER_BRANCH', branchId: at, distanceM: verdict.distanceM, accuracyM: Math.round(where.accuracy) }, fieldDay };
+}
+
+/** Whether a branch checks where staff check in: its rule (organization's, or the branch's own) is on and it has an area. */
+export function branchArea(rules: { checkInArea: boolean }, branch: DocumentSnapshot): CheckInArea | null {
+  return rules.checkInArea ? areaOf(branch.get('checkInArea')) : null;
+}
+
+/**
+ * Checks that a kiosk is at its branch (reads only), as a phone's own punch is checked: where the branch checks
+ * where staff check in, the kiosk's device sends its position when it is set up (`SETUP`) and with every punch
+ * (`PUNCH`), and is refused outside the area (OUTSIDE_AREA when set up, KIOSK_AWAY at a punch). Null when nothing is
+ * checked; else how far it was, kept on the day.
+ */
+export async function kioskAtBranch(tx: Transaction, orgId: string, branch: DocumentSnapshot, where: Position | null | undefined, when: 'SETUP' | 'PUNCH'): Promise<{ distanceM: number; accuracyM: number } | null> {
+  const area = branchArea(await rulesAt(tx, orgId, branch.id), branch);
+  if (!area) return null;
+  const name = (branch.get('name') as string | undefined) ?? 'the branch';
+  if (!where) {
+    throw errors.conflict(
+      'LOCATION_NEEDED',
+      when === 'SETUP' ? `Let Stories use this device's location: a kiosk for ${name} is set up at the branch.` : `This kiosk can't tell where it is. Let this page use the device's location, or ask a manager.`,
+    );
+  }
+  const verdict = judgeArea(area, where);
+  if (!verdict.inside) {
+    const away = `This device is about ${distanceText(verdict.distanceM)} from ${name}; a kiosk works within ${distanceText(area.radiusM)} of the branch.`;
+    if (when === 'SETUP') throw errors.conflict('OUTSIDE_AREA', `${away} Set it up at the branch.`);
+    throw errors.conflict('KIOSK_AWAY', `${away} Check in on your phone, and ask a manager to check where the kiosk is.`);
+  }
+  return { distanceM: verdict.distanceM, accuracyM: Math.round(where.accuracy) };
 }
 
 /** The field day on a day, for a punch made where nothing is checked (at the desk, at a kiosk): kept on the day all the same. */

@@ -140,6 +140,12 @@ export function ensureWorking(employee: DocumentSnapshot) {
 
 /** A second punch this soon after a check-in, at a kiosk, is taken as the same tap again (a double scan), not a check-out. */
 export const DOUBLE_TAP_MS = 2 * 60_000;
+/**
+ * At a kiosk, an overnight shift still open from yesterday is closed by a tap up to this long after the shift's end.
+ * Later than that, the tap is someone arriving for tonight's shift who forgot to check out this morning: they check
+ * in, and yesterday stays a missed check-out (rather than a day of some 24 hours worked).
+ */
+export const OVERNIGHT_OUT_GRACE_MS = 4 * 3_600_000;
 
 /** The day a punch writes and what it does there. */
 export interface PunchTarget {
@@ -152,7 +158,8 @@ export interface PunchTarget {
 /**
  * Finds the day a punch is for (reads only). `IN` and `OUT` are what the person pressed; `AUTO` (a kiosk) decides:
  * a check-out when today is checked in, else a check-in, except that someone whose overnight shift is still open
- * from yesterday checks out of it. A check-out with nothing checked in today closes yesterday's open day.
+ * from yesterday checks out of it (until `OVERNIGHT_OUT_GRACE_MS` after that shift's end). A check-out with nothing
+ * checked in today closes yesterday's open day.
  */
 export async function punchTarget(tx: Transaction, orgId: string, employee: DocumentSnapshot, punch: 'IN' | 'OUT' | 'AUTO', now: number): Promise<PunchTarget> {
   const today = businessDate(now);
@@ -168,8 +175,10 @@ export async function punchTarget(tx: Transaction, orgId: string, employee: Docu
       if (ms(prev.get('checkIn')) && !ms(prev.get('checkOut'))) {
         // The day written is yesterday: its own shift, holiday and month lock apply.
         const prevCtx = await dayContext(tx, orgId, employee, yesterday);
-        // At a kiosk, only an overnight shift is closed this way; anyone else arriving checks in for today.
-        if (punch !== 'AUTO' || prevCtx.rules.end <= prevCtx.rules.start) {
+        // At a kiosk, only an overnight shift is closed this way, and only soon after it ends (it ends today); anyone
+        // else arriving checks in for today.
+        const overnight = prevCtx.rules.end <= prevCtx.rules.start;
+        if (punch !== 'AUTO' || (overnight && now <= atIST(today, prevCtx.rules.end) + OVERNIGHT_OUT_GRACE_MS)) {
           day = yesterday;
           current = prev;
           ctx = prevCtx;

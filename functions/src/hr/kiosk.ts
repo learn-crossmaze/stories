@@ -14,8 +14,9 @@ import { id, name, reason } from '../core/schemas.js';
 import { keyedDigest, readSecret, sealSecret, SealedValueError } from '../core/secrets.js';
 import { kioskMachine, type KioskStatus } from '../machines/hr.js';
 import { ensureWorking, ms, ownEmployee, punchTarget, type PunchResult, writePunch } from './attendance.js';
-import { fieldDayOf, fieldDayRef } from './attendancePlaces.js';
+import { type FieldDayNote, fieldDayOf, fieldDayRef, kioskAtBranch, position } from './attendancePlaces.js';
 import { businessDate } from './attendanceRules.js';
+import type { Position } from './checkInArea.js';
 import { auditCtx, WORKING } from './common.js';
 import { cardCodeFrom, CARD_CODE, KIOSK_SECRET, kioskNames, PIN, PIN_LOCK_MS, PIN_TRIES, SLEEP_MODES, type SleepMode, weakPin } from './kioskRules.js';
 import { employeesCol } from './model.js';
@@ -57,15 +58,26 @@ export function kioskView(k: DocumentSnapshot) {
   };
 }
 
-/** Turns this device into a kiosk for a branch. The browser made `secret` and keeps it; the server keeps it sealed. */
+/**
+ * Turns this device into a kiosk for a branch. The browser made `secret` and keeps it; the server keeps it sealed.
+ * Where the branch checks where staff check in, the device must be at the branch (its `position`), as a phone must.
+ */
 export const create = command(
   'kiosk-create',
-  z.strictObject({ orgId: id, branchId: id, name, secret: z.string().regex(KIOSK_SECRET, 'must be the key this device made'), sleep: z.enum(SLEEP_MODES).default('HOURS') }),
+  z.strictObject({
+    orgId: id,
+    branchId: id,
+    name,
+    secret: z.string().regex(KIOSK_SECRET, 'must be the key this device made'),
+    sleep: z.enum(SLEEP_MODES).default('HOURS'),
+    position: position.nullable().optional(),
+  }),
   async ({ actor, input, requestId }, tx) => {
     await actor.require('kiosks.manage', input.orgId, input.branchId, tx);
     const branch = await tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`));
     if (!branch.exists) throw errors.notFound('Branch');
     if (branch.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot have kiosks.');
+    const at = await kioskAtBranch(tx, input.orgId, branch, input.position, 'SETUP');
     const ref = kiosksCol(input.orgId).doc();
     tx.create(ref, {
       orgId: input.orgId,
@@ -85,7 +97,7 @@ export const create = command(
       entityType: 'kiosk',
       entityId: ref.id,
       branchId: input.branchId,
-      after: { name: input.name, sleep: input.sleep },
+      after: { name: input.name, sleep: input.sleep, ...(at ? { distanceM: at.distanceM } : {}) },
     });
     return { kioskId: ref.id };
   },
@@ -212,6 +224,8 @@ export const myPin = query('kiosk-myPin', z.strictObject({ orgId: id }), async (
 
 /** Card codes given in one go. */
 export const CODES_AT_ONCE = 400;
+/** The most people at work at one branch the kiosk lists, or card codes are looked for among: far above any branch. */
+export const BRANCH_STAFF_MAX = 1000;
 
 /**
  * Staff card codes for the kiosk's scanner: every person at work at the branch without one gets one, or (with
@@ -230,9 +244,11 @@ export const cardCodes = command(
       ensureWorking(e);
       people = [e];
     } else {
-      const all = await tx.get(employeesCol(input.orgId).where('branchId', '==', input.branchId).limit(1000));
+      // Only those at work are read (a branch's past staff would otherwise fill the read); those who have a code
+      // are left out here, as a record without the field can't be asked for in the query.
+      const all = await tx.get(employeesCol(input.orgId).where('branchId', '==', input.branchId).where('status', 'in', [...WORKING]).limit(BRANCH_STAFF_MAX));
       // A transaction writes at most 500 documents: a very large branch gives the rest theirs on the next press.
-      people = all.docs.filter((e) => WORKING.includes(e.get('status') as string) && !e.get('cardCode')).slice(0, CODES_AT_ONCE);
+      people = all.docs.filter((e) => !e.get('cardCode')).slice(0, CODES_AT_ONCE);
     }
     for (const e of people) tx.update(e.ref, { cardCode: cardCodeFrom(randomBytes(12)), cardCodeAt: FieldValue.serverTimestamp() });
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
@@ -270,7 +286,8 @@ export function keyMatches(kiosk: DocumentSnapshot, secret: string): boolean {
 /** Someone the kiosk lists: those at work at its branch, and those working there today on a field day. */
 export async function kioskRoster(orgId: string, branchId: string, today: string) {
   const [own, visiting] = await Promise.all([
-    employeesCol(orgId).where('branchId', '==', branchId).limit(500).get(),
+    // Only those at work, in the query: past staff must not fill the read and push current staff off the list.
+    employeesCol(orgId).where('branchId', '==', branchId).where('status', 'in', [...WORKING]).limit(BRANCH_STAFF_MAX).get(),
     db.collection(`orgs/${orgId}/fieldDays`).where('date', '==', today).where('atBranchId', '==', branchId).limit(200).get(),
   ]);
   const visitors = visiting.docs.length ? await db.getAll(...visiting.docs.map((f) => employeesCol(orgId).doc(f.get('employeeId') as string))) : [];
@@ -291,11 +308,12 @@ export interface KioskPunched extends PunchResult {
 
 /**
  * A punch at a kiosk: in a transaction that checks the kiosk is still on (a key switched off meanwhile no longer
- * counts), the person is at work and listed here, and their PIN (a wrong one counts against the person and the kiosk,
- * and is kept even though the punch is refused). The kiosk does not choose in or out: Stories does (`punchTarget`
- * AUTO, which also takes a second tap within two minutes as the same one).
+ * counts) and at its branch where the branch checks that (`where`, the kiosk's position), the person is at work and
+ * listed here, and their PIN (a wrong one counts against the person and the kiosk, and is kept even though the punch
+ * is refused). The kiosk does not choose in or out: Stories does (`punchTarget` AUTO, which also takes a second tap
+ * within two minutes as the same one, and may close yesterday's overnight shift, so yesterday's field day is read too).
  */
-export async function kioskPunch(orgId: string, kioskId: string, proof: KioskProof, now = Date.now()): Promise<KioskPunched> {
+export async function kioskPunch(orgId: string, kioskId: string, proof: KioskProof, now = Date.now(), where?: Position | null): Promise<KioskPunched> {
   const kioskRef = kiosksCol(orgId).doc(kioskId);
   let employeeId: string;
   if ('card' in proof) {
@@ -307,17 +325,24 @@ export async function kioskPunch(orgId: string, kioskId: string, proof: KioskPro
     employeeId = proof.employeeId;
   }
   const today = businessDate(now);
+  const yesterday = businessDate(now - 86_400_000);
   const wrongPins: Limit = { key: `kiosk-pin-wrong:${kioskId}`, max: KIOSK_WRONG_PINS_PER_HOUR };
   const outcome = await db.runTransaction(async (tx) => {
-    const [kiosk, employee, field, pin] = await tx.getAll(kioskRef, employeesCol(orgId).doc(employeeId), fieldDayRef(orgId, employeeId, today), pinRef(orgId, employeeId));
+    const [kiosk, employee, fieldToday, fieldYesterday, pin] = await tx.getAll(
+      kioskRef,
+      employeesCol(orgId).doc(employeeId),
+      fieldDayRef(orgId, employeeId, today),
+      fieldDayRef(orgId, employeeId, yesterday),
+      pinRef(orgId, employeeId),
+    );
     if (!kiosk.exists || kiosk.get('status') !== 'ACTIVE') throw kioskOff();
     const branchId = kiosk.get('branchId') as string;
-    const fieldDay = fieldDayOf(field);
-    const here = employee.exists && (employee.get('branchId') === branchId || (fieldDay?.kind === 'BRANCH' && fieldDay.branchId === branchId));
-    if (!here || !WORKING.includes(employee.get('status') as string)) {
-      if ('card' in proof) throw new AppError('CARD_UNKNOWN');
-      throw errors.notFound('Person');
-    }
+    const fieldDays: Record<string, FieldDayNote | null> = { [today]: fieldDayOf(fieldToday), [yesterday]: fieldDayOf(fieldYesterday) };
+    // Listed here on the day the punch is for: their own branch, or a field day at this branch.
+    const hereOn = (day: string) => employee.exists && (employee.get('branchId') === branchId || (fieldDays[day]?.kind === 'BRANCH' && fieldDays[day]?.branchId === branchId));
+    const notHere = () => ('card' in proof ? new AppError('CARD_UNKNOWN') : errors.notFound('Person'));
+    if (!(hereOn(today) || hereOn(yesterday)) || !WORKING.includes(employee.get('status') as string)) throw notHere();
+    const at = await kioskAtBranch(tx, orgId, await tx.get(db.doc(`orgs/${orgId}/branches/${branchId}`)), where, 'PUNCH');
     if ('pin' in proof) {
       const tally = await readLimits(tx, [wrongPins], now);
       if (!pin.exists) throw new AppError('NO_PIN');
@@ -337,11 +362,12 @@ export async function kioskPunch(orgId: string, kioskId: string, proof: KioskPro
     await requireModuleAt(orgId, 'attendance', (employee.get('branchId') as string | null) ?? null);
     ensureWorking(employee);
     const target = await punchTarget(tx, orgId, employee, 'AUTO', now);
+    if (!hereOn(target.day)) throw notHere();
     if ('pin' in proof && ((pin.get('failures') as number | undefined) ?? 0) > 0) tx.update(pin.ref, { failures: 0 });
     const result = writePunch(tx, orgId, employee, target, now, {
       source: 'KIOSK',
-      place: { how: 'KIOSK', branchId, kioskId },
-      fieldDay,
+      place: { how: 'KIOSK', branchId, kioskId, ...(at ?? {}) },
+      fieldDay: fieldDays[target.day] ?? null,
       audit: { actorUid: `kiosk:${kioskId}`, actorEmail: null },
     });
     tx.update(kioskRef, { lastSeenAt: Timestamp.fromMillis(now), lastPunchAt: Timestamp.fromMillis(now) });

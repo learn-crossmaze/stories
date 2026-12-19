@@ -362,8 +362,9 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   inside within the radius plus its accuracy, but the accuracy counts for at most the radius itself: a phone that says
   it may be kilometres off is never let in from kilometres away; it is told to turn on precise location. The console
   asks the browser for the position only once the server has asked for it (then for every punch of that visit).
-- Punches at the desk and at a kiosk are not checked. The day keeps how each punch was allowed (`inPlace`,
-  `outPlace`): distance and accuracy only, never the position.
+- Punches at the desk are not checked. A kiosk is checked as a device (below): where the rule is on at the kiosk's
+  branch and the branch has an area, it is set up only inside it and sends its position with every punch. The day
+  keeps how each punch was allowed (`inPlace`, `outPlace`): distance and accuracy only, never the position.
 - **Field days** (`attendance-setFieldDays`, `attendance-removeFieldDay`): a manager at the person's branch marks them
   as working **at another branch** (they check in inside that branch's area, and its kiosk lists them that day) or
   **in the field** (anywhere), from today up to 90 days ahead, at most 31 days at once; never their own. A day still to
@@ -381,7 +382,9 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   the same limits (that many changes to the person's month already, or a day further back) it is refused
   (`BEYOND_LIMIT`, at the `exception` field) until the manager says why (`exception`, 10 characters at least); then it
   is made, and lands on the **Exceptions** list (`attendanceExceptions`), with the audit line saying so. Two changes at
-  once are counted one after the other.
+  once are counted one after the other. Adjusting several people at once: those beyond the limits stay in the dialog
+  with the reason, which then asks why; pressed again, the answer goes with each of them (the server keeps it only
+  for those beyond the limits).
 - HR (those who finalize the branch's months) looks at each and marks it looked at, with a note if they want
   (`attendance-reviewException`); never one they made. Audited (`attendance.exceptionReviewed`). Its moves are
   declared in `functions/src/machines/hr.ts` ([STATE_MACHINES.md](STATE_MACHINES.md#attendance-exception-attendanceexception)).
@@ -405,7 +408,9 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 `kioskPublic.ts`, `kioskRules.ts`; D61)
 
 - A branch manager (`kiosks.manage`: Branch Owner, Senior Librarian, HR) turns a tablet into the branch's kiosk:
-  signed in on it, **Kiosks → Make this device a kiosk** (`kiosk-create`). The tablet's browser makes a 32-byte random
+  signed in on it, **Kiosks → Make this device a kiosk** (`kiosk-create`). Where *Check in only at the branch* is on
+  at the branch and it has an area, the tablet must be inside it (its `position`; `LOCATION_NEEDED`, `OUTSIDE_AREA`),
+  so nobody makes their phone a kiosk from home. The tablet's browser makes a 32-byte random
   secret; the server keeps it sealed on the kiosk (D23) and the tablet keeps `{orgId}.{kioskId}.{secret}` as its key;
   the tablet then signs out and opens `/kiosk`. The key never comes back from the server (the command's stored
   result holds only the kiosk's id). **Switch off** (`kiosk-revoke`, with a reason) deletes the sealed secret: the key
@@ -413,13 +418,21 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   last seen (`kiosk-list`). Moves declared in `machines/hr.ts` (`kiosk`).
 - The kiosk page (`/kiosk` on the console's site, outside the sign-in; an installable full-screen app with its own
   manifest) talks only to `/api/kiosk` (the `kiosk` function, bound to the sealing key) with its key in
-  `X-Kiosk-Key`: `GET` for what it shows (the branch, the organization's look, the time, whether it sleeps), `GET
+  `X-Kiosk-Key`: `GET` for what it shows (the branch, the organization's look, the time, whether it sleeps, whether
+  punches send its position: `needsPosition`), `GET
   ?part=roster` for the names it offers (people at work at its branch and those there on a field day: first names,
   with a last initial for two of the same, and photos; nothing else), `POST` to check someone in or out.
 - Staff tap their name and enter their **PIN**, or scan their **staff card**. Stories decides in or out (a check-out
-  when they are in, else a check-in; an overnight shift still open from yesterday is closed); a second tap within two
-  minutes of checking in is the same tap (`ALREADY_IN`). The day records `source: KIOSK` and the kiosk; the audit line
-  is by `kiosk:{kioskId}`. Two taps at once (two kiosks) make one check-in.
+  when they are in, else a check-in; an overnight shift still open from yesterday is closed, up to four hours after
+  the shift's end: later, the tap checks in for tonight and yesterday stays a missed check-out); a second tap within
+  two minutes of checking in is the same tap (`ALREADY_IN`). The person must be listed at the kiosk on the day the
+  punch is for (their branch, or a field day there), and that day's field day is kept. The day records
+  `source: KIOSK` and the kiosk; the audit line is by `kiosk:{kioskId}`. Two taps at once (two kiosks) make one
+  check-in.
+- **Where it is**: where the rule is on at the kiosk's branch and the branch has an area, every punch sends the
+  tablet's position (a reading up to 10 minutes old will do), judged as a phone's is: none → `LOCATION_NEEDED`;
+  outside → `KIOSK_AWAY` (staff check in on their phones, a manager looks at the kiosk). The day keeps the distance and
+  accuracy.
 - **PINs**: 4 to 6 digits, set by the person in My attendance (`kiosk-setPin`, at most 10 tries an hour), never one
   digit repeated or digits in a row. Kept as a keyed digest bound to the person. Five wrong PINs in a row stop it for 15
   minutes (`PIN_LOCKED`); 30 wrong PINs at one kiosk in an hour stop PINs there for the hour. A right one clears the
@@ -428,8 +441,13 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   the branch without one, or a new one to one person (a lost card: the old one stops at once) (`kiosk-cardCodes`).
   The staff ID card's QR then carries `STORIES-STAFF:<code>`; reprint the cards. A card the kiosk doesn't know is
   `CARD_UNKNOWN`. A USB or Bluetooth scanner that types the code works too.
-- Every call counts against hourly limits: per visitor (2000) before the key is looked at, per kiosk (1200) after.
-  A key that is wrong in any way gets one answer (`KIOSK_OFF`, 401) and the page forgets it.
+- A key that isn't even well formed is refused before anything is read. Every other call counts against hourly
+  limits before the key itself is looked at: per visitor (2000) and everyone together within the organization the key
+  names (20,000; only for an organization that exists, so made-up ones write nothing), then per kiosk (1200). A
+  visitor's address can be made up, so the organization's cap is what bounds a flood of made-up keys; it can hold up
+  only that organization's kiosks for the rest of the hour, never another's. A key that is wrong in any way gets one
+  answer (`KIOSK_OFF`, 401) and the page forgets it. An organization that isn't active gets `ORG_INACTIVE` (409): the
+  page says check-in is paused and keeps its key for when the organization is active again.
 - It **sleeps** outside the branch's opening hours (an hour either side), on its weekly days off and holidays, unless
   set to stay on; a branch without opening hours never sleeps. A tap wakes it for 10 minutes. It keeps the screen on
   while awake where the browser allows.
@@ -464,6 +482,11 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 
 - A phone's position is what its browser says: someone determined can make it up. The area stops the casual check-in
   from home; the kiosk (a device at the door) and the register's look at absences are there for the rest.
+- A kiosk's position is a browser's too, and its key is a secret kept in the tablet's browser that works from any
+  device that has it. Where the branch has an area, a kiosk is set up and used only there, which stops a manager
+  making their own phone a kiosk at home; someone who copies a kiosk's key, or makes up a position, can still get
+  past it. The Kiosks page lists each kiosk with who set it up and when it was last seen: switch off any not at the
+  door. Branches without an area (or with the rule off) don't check where a kiosk is at all.
 - A kiosk needs the network for every tap (no offline queue yet), and a web page cannot switch a tablet off at night:
   it sleeps instead.
 - Each employee has one shift; day-by-day rosters and shift swaps are not built yet.

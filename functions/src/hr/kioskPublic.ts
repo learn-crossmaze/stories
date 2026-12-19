@@ -5,8 +5,14 @@
 // function through a Hosting rewrite (functions/src/index.ts), which is bound to the sealing key: the kiosk's key is
 // kept sealed and PINs as keyed digests (core/secrets.ts).
 //
-// Anyone can call it, so every try counts against an hourly limit per visitor before the key is looked at, and per
-// kiosk once it is; a key that is wrong in any way gets one answer (KIOSK_OFF), and the page forgets it.
+// Anyone can call it. A key that isn't even well formed is refused before anything is read. Every other try counts
+// against an hourly limit per visitor and one on everyone together within the organization the key names (once that
+// organization is known to exist, so made-up ones write nothing), before the key itself is looked at; and per kiosk
+// once it is. A visitor's address can be forged, so the organization's cap is what bounds a flood of made-up keys:
+// it can hold up only that organization's kiosks for the rest of the hour, never another's (a cap on every caller of
+// every organization together would let one flood stop them all). A key that is wrong in any way gets one answer
+// (KIOSK_OFF), and the page forgets it; an organization that isn't active gets another (ORG_INACTIVE), which the page
+// shows but keeps its key for when it is active again.
 import { logger } from 'firebase-functions';
 import type { Request } from 'firebase-functions/v2/https';
 import { z } from 'zod';
@@ -16,15 +22,23 @@ import { AppError } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { take, visitorKey } from '../core/limits.js';
 import { cachedModules, moduleOffError, stateAt } from '../core/modules.js';
-import { remember } from '../core/readCache.js';
+import { cachedDoc, remember } from '../core/readCache.js';
 import { id } from '../core/schemas.js';
 import { businessDate, type Weekday } from './attendanceRules.js';
+import { attendanceConfigRef, rulesFrom } from './attendanceLimits.js';
+import { branchArea, position } from './attendancePlaces.js';
 import { holidayApplies } from './common.js';
 import { keyMatches, kioskOff, kioskPunch, kioskRoster, kiosksCol } from './kiosk.js';
 import { cardCodeOf, parseKioskKey, PIN, sleepNow, type SleepMode, WAKE_MINUTES } from './kioskRules.js';
 
-/** Tries per clock hour: from one place (a branch's tablets share its address), and by one kiosk. Far above real use. */
-export const KIOSK_LIMITS = { perVisitor: 2000, perKiosk: 1200 } as const;
+/**
+ * Tries per clock hour: from one place (a branch's tablets share its address), by everyone together within one
+ * organization (a kiosk asks some 15 times an hour, plus its punches: room for a hundred busy kiosks), and by one
+ * kiosk. Far above real use.
+ */
+export const KIOSK_LIMITS = { perVisitor: 2000, perOrg: 20_000, perKiosk: 1200 } as const;
+/** The counter of the cap on everyone together within an organization. */
+export const kioskOrgKey = (orgId: string) => `kiosk:org:${orgId}`;
 /** The kiosk's last-seen time is written at most this often. */
 export const SEEN_EVERY_MS = 5 * 60_000;
 /** Holidays are looked up this far ahead (for when the kiosk wakes next), and remembered this long per instance. */
@@ -34,9 +48,12 @@ const HOLIDAYS_MS = 10 * 60_000;
 type Res = { status: (n: number) => Res; set: (k: string, v: string) => Res; json: (b: unknown) => void; send: (b?: unknown) => void };
 
 const STATUS: Partial<Record<string, number>> = { KIOSK_OFF: 401, RATE_LIMITED: 429, NOT_FOUND: 404, INVALID_INPUT: 400 };
+const orgInactive = () => new AppError('ORG_INACTIVE', 'Check-in here is paused for now. Ask a manager.');
 const refuse = (res: Res, e: AppError) => res.status(STATUS[e.reason] ?? 409).json({ ok: false, reason: e.reason, error: e.message });
 
-const punchBody = z.union([z.strictObject({ employeeId: id, pin: z.string().regex(PIN) }), z.strictObject({ card: z.string().max(100) })]);
+// The kiosk's position comes with every punch where the branch checks where staff check in (`needsPosition`).
+const where = { position: position.nullable().optional() };
+const punchBody = z.union([z.strictObject({ employeeId: id, pin: z.string().regex(PIN), ...where }), z.strictObject({ card: z.string().max(100), ...where })]);
 
 const parseBody = (req: Request): unknown => {
   const b = req.body as unknown;
@@ -47,13 +64,15 @@ const parseBody = (req: Request): unknown => {
 
 /** The kiosk the request's key opens (counted against the limits), or a refusal. */
 async function kioskOf(req: Request) {
-  const visitor = await take([{ key: `kiosk:visitor:${visitorKey(req, 'kiosk')}`, max: KIOSK_LIMITS.perVisitor }]);
-  if (visitor) throw new AppError('RATE_LIMITED');
   const header = req.headers['x-kiosk-key'];
   const key = parseKioskKey(Array.isArray(header) ? header[0] : header);
   if (!key) throw kioskOff();
   const [org, kiosk] = await db.getAll(db.doc(`orgs/${key.orgId}`), kiosksCol(key.orgId).doc(key.kioskId));
-  if (!org.exists || org.get('status') !== 'ACTIVE' || !keyMatches(kiosk, key.secret)) throw kioskOff();
+  if (!org.exists) throw kioskOff();
+  if (await take([{ key: `kiosk:visitor:${visitorKey(req, 'kiosk')}`, max: KIOSK_LIMITS.perVisitor }, { key: kioskOrgKey(key.orgId), max: KIOSK_LIMITS.perOrg }])) throw new AppError('RATE_LIMITED');
+  if (!keyMatches(kiosk, key.secret)) throw kioskOff();
+  // Only once the key is right: a suspended organization's tablets keep their keys for when it is active again.
+  if (org.get('status') !== 'ACTIVE') throw orgInactive();
   if (await take([{ key: `kiosk:${key.kioskId}`, max: KIOSK_LIMITS.perKiosk }])) throw new AppError('RATE_LIMITED');
   const branchId = kiosk.get('branchId') as string;
   const state = stateAt(await cachedModules(key.orgId), 'kiosk', branchId);
@@ -87,6 +106,8 @@ async function show(req: Request, res: Res) {
     weeklyOffs: (branch.get('weeklyOffs') as Weekday[] | undefined) ?? [],
   };
   const sleep = sleepNow(mode, hours, now, (d) => holidays.has(d));
+  // Whether the page sends its position with each punch (the branch checks where staff check in).
+  const needsPosition = !!branchArea(rulesFrom(await cachedDoc(attendanceConfigRef(orgId)), branchId), branch);
   const seen = kiosk.get('lastSeenAt') as FirebaseFirestore.Timestamp | null | undefined;
   if (!seen || now - seen.toMillis() > SEEN_EVERY_MS) {
     await kiosk.ref.update({ lastSeenAt: new Date(now) }).catch((e: unknown) => logger.warn('kiosk: could not note it was seen', { kioskId: kiosk.id, error: e instanceof Error ? e.message : String(e) }));
@@ -96,6 +117,7 @@ async function show(req: Request, res: Res) {
     kiosk: { name: kiosk.get('name') as string, branchName: (branch.get('name') as string | undefined) ?? '' },
     org: { name: String(org.get('name') ?? ''), ...publicBranding(brandingOf(org)) },
     now,
+    needsPosition,
     sleep: { mode, asleep: sleep.asleep, until: sleep.until, wakeMinutes: WAKE_MINUTES },
   });
 }
@@ -116,8 +138,8 @@ async function punch(req: Request, res: Res) {
     const card = cardCodeOf(body.card);
     if (!card) throw new AppError('CARD_UNKNOWN');
     proof = { card };
-  } else proof = body;
-  const done = await kioskPunch(orgId, kiosk.id, proof);
+  } else proof = { employeeId: body.employeeId, pin: body.pin };
+  const done = await kioskPunch(orgId, kiosk.id, proof, Date.now(), body.position);
   return res.status(200).json({ ok: true, name: done.name, photoUrl: done.photoUrl, punch: done.punch, at: done.punch === 'IN' ? done.checkIn : done.checkOut, late: done.late, lateMinutes: done.lateMinutes, date: done.date });
 }
 

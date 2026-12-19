@@ -42,7 +42,7 @@ export const guide: Guide = {
       title: 'Look at changes beyond the limits',
       steps: [
         'Master control → Shifts & holidays can limit how many corrections a person asks for in a month and how far back.',
-        'A manager\'s own change beyond those limits asks why; it is saved, and goes on the Exceptions tab.',
+        'A manager\'s own change beyond those limits asks why; it is saved, and goes on the Exceptions tab. Adjusting several people at once, those beyond the limits stay in the dialog: say why and press again.',
         'HR opens Exceptions, reads why, and presses "Mark looked at" (with a note if needed). Nobody marks their own change.',
       ],
     },

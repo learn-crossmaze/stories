@@ -9,6 +9,7 @@ import type { Employee } from '../data/hr';
 import type { LeaveRequest } from '../data/leave';
 import { monthIST, todayIST } from '../shared/dates';
 import { t } from '../strings';
+import { atx } from '../strings/attendance';
 import { ht } from '../strings/hr';
 
 // The attendance screens with the server faked at the Cloud Functions boundary and the lists faked in the data layer.
@@ -220,6 +221,33 @@ describe('the day board', () => {
     expect(screen.getByRole('checkbox', { name: ht.selectForAdjust('Bela Shah') })).toBeChecked();
     expect(screen.queryByRole('checkbox', { name: ht.selectForAdjust('Asha Rao') })).toBeNull();
     expect(screen.getByRole('button', { name: ht.adjustSelected(2) })).toBeEnabled();
+  });
+
+  it('beyond the limits on hand-made changes, asks why and sends it with those pressed again', async () => {
+    world.people = [person(0, 'Me Manager', { uid: 'me' }), asha, person(2, 'Bela Shah')];
+    const user = await openBoard();
+    await goTo(past);
+    await user.click(screen.getByRole('checkbox', { name: ht.selectForAdjust('Asha Rao') }));
+    await user.click(screen.getByRole('checkbox', { name: ht.selectForAdjust('Bela Shah') }));
+    await user.click(screen.getByRole('button', { name: ht.adjustSelected(2) }));
+    const dialog = screen.getByRole('dialog', { name: ht.adjustManyTitle(2, past) });
+    world.respond = ((data: Sent) => (data.employeeId === 'e2' && !data.exception ? refused('BEYOND_LIMIT', "Bela Shah's days were already changed by hand 3 times. Say why this change is needed: HR will review it.") : {})) as never;
+    await user.clear(within(dialog).getByLabelText(t.reasonLabel));
+    await user.type(within(dialog).getByLabelText(t.reasonLabel), 'Biometric was down');
+    expect(within(dialog).queryByLabelText(atx.exceptionLabel)).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: ht.adjustSelected(2) }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    const still = await screen.findByRole('dialog', { name: ht.adjustManyTitle(1, past) });
+    expect(within(still).getByText(/already changed by hand 3 times/)).toBeInTheDocument();
+    // Sent again without saying why: refused here, nothing sent.
+    await user.click(within(still).getByRole('button', { name: ht.adjustSelected(1) }));
+    expect(within(still).getByText(t.required)).toBeInTheDocument();
+    expect(calls).toHaveLength(2);
+    await user.type(within(still).getByLabelText(atx.exceptionLabel), 'The reader at the door was broken all week');
+    await user.click(within(still).getByRole('button', { name: ht.adjustSelected(1) }));
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(calls[2]).toMatchObject({ action: 'attendance-adjust', employeeId: 'e2', reason: 'Biometric was down', exception: 'The reader at the door was broken all week' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it("gives each person the hours of their own branch where it keeps its own for the shift (the server judges the day by those)", async () => {

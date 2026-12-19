@@ -1,6 +1,7 @@
 // Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"): the console's side (the Kiosks page, a person's own PIN, staff
 // card codes) through the API, and the kiosk page's own calls (/api/kiosk, with the kiosk's key; no one signed in).
-import { call, command } from './api';
+import { ApiError, call, command } from './api';
+import { currentPosition, type Position } from './attendance';
 
 export type SleepMode = 'HOURS' | 'NEVER';
 
@@ -29,10 +30,23 @@ export function newKioskSecret(): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-/** Turns this device into a kiosk for a branch: the key is kept on this device only. */
-export async function makeThisDeviceAKiosk(orgId: string, branchId: string, name: string, sleep: SleepMode): Promise<string> {
+/**
+ * Turns this device into a kiosk for a branch: the key is kept on this device only. Where the branch checks where
+ * staff check in, the server asks for the device's position (LOCATION_NEEDED) and it is sent again with it.
+ */
+export async function makeThisDeviceAKiosk(orgId: string, branchId: string, name: string, sleep: SleepMode, noPosition: string): Promise<string> {
   const secret = newKioskSecret();
-  const { kioskId } = await command<{ kioskId: string }>('kiosk-create', { orgId, branchId, name, secret, sleep });
+  const create = (position?: Position) => command<{ kioskId: string }>('kiosk-create', { orgId, branchId, name, secret, sleep, ...(position ? { position } : {}) });
+  let made: { kioskId: string };
+  try {
+    made = await create();
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.reason !== 'LOCATION_NEEDED') throw e;
+    const position = await currentPosition();
+    if (!position) throw new ApiError(noPosition, 'LOCATION_NEEDED');
+    made = await create(position);
+  }
+  const { kioskId } = made;
   const key = `${orgId}.${kioskId}.${secret}`;
   localStorage.setItem(KIOSK_KEY_STORE, key);
   return key;
@@ -54,6 +68,8 @@ export interface KioskState {
   kiosk: { name: string; branchName: string };
   org: { name: string; shortName: string | null; color: string | null; logoUrl: string | null };
   now: number;
+  /** The branch checks where staff check in: each punch sends this device's position. */
+  needsPosition?: boolean;
   sleep: { mode: SleepMode; asleep: boolean; until: number | null; wakeMinutes: number };
 }
 
@@ -99,4 +115,8 @@ async function kioskFetch<T>(key: string, init: RequestInit & { query?: string }
 
 export const kioskState = (key: string) => kioskFetch<KioskState>(key);
 export const kioskRoster = async (key: string) => (await kioskFetch<{ people: KioskPerson[] }>(key, { query: '?part=roster' })).people;
-export const kioskPunch = (key: string, proof: { employeeId: string; pin: string } | { card: string }) => kioskFetch<KioskPunched>(key, { method: 'POST', body: JSON.stringify(proof) });
+/** A punch; with `withPosition`, the device's position goes with it (a tablet stays put, so a recent one will do). */
+export async function kioskPunch(key: string, proof: { employeeId: string; pin: string } | { card: string }, withPosition = false) {
+  const position = withPosition ? await currentPosition(10_000, 10 * 60_000) : undefined;
+  return kioskFetch<KioskPunched>(key, { method: 'POST', body: JSON.stringify({ ...proof, ...(position !== undefined ? { position } : {}) }) });
+}

@@ -49,7 +49,7 @@ export const RELEASES: Release[] = [
     for: ['ALL_STAFF'],
     lines: [
       'HR can limit how many corrections a person asks for in a month and how far back (for everyone, or one branch). My attendance says how many you have used.',
-      'A manager’s own change beyond those limits asks why; it is saved, and goes on Attendance → Exceptions for HR to look at and mark looked at.',
+      'A manager’s own change beyond those limits asks why; it is saved, and goes on Attendance → Exceptions for HR to look at and mark looked at. Adjusting several people at once, those beyond the limits stay in the dialog to say why.',
     ],
   },
   {
@@ -60,6 +60,8 @@ export const RELEASES: Release[] = [
       'A branch manager can turn a tablet at the door into a check-in kiosk (Staff → Kiosks → “Make this device a kiosk”). Staff tap their name and enter their PIN, or scan their staff card’s QR code; the kiosk shows the time and says hello or goodbye.',
       'Set your own 4 to 6 digit PIN in My attendance. The kiosk shows only first names and photos, sleeps outside the branch’s hours, and can be switched off from the Kiosks page at any time.',
       'Staff cards get a kiosk code from the Kiosks page; print the cards again afterwards. Kiosks come with the new “Check-in kiosks” module, off until a Super Admin switches it on.',
+      'Where your branch checks where staff check in, a kiosk is set up at the branch and checks in only while it is there: let the tablet use its location.',
+      'Forgot to check out of a night shift? Tapping in that evening starts the new night; the morning stays a missed check-out for your manager to fix.',
     ],
   },
   {
