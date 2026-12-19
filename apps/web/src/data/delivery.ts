@@ -78,7 +78,7 @@ export interface Delivery {
 
 export type HandoverStatus = 'WAITING' | 'VERIFIED' | 'LOCKED' | 'CONFIRMED';
 /** How a visit's fee was worked out: by road distance, or the flat fee (and why, where the branch charges by distance). */
-export type FeeBasis = { kind: 'DISTANCE'; km: number; upToKm: number } | { kind: 'FLAT'; why: 'NO_BANDS' | 'MAPS_OFF' | 'MAPS_FAILED' | 'NO_LOCATION' };
+export type FeeBasis = { kind: 'DISTANCE'; km: number; upToKm: number } | { kind: 'FLAT'; why: 'NO_BANDS' | 'MAPS_OFF' | 'MAPS_FAILED' | 'NO_LOCATION' | 'UNCHECKED' };
 export interface FeeBand {
   upToKm: number;
   feeMinor: number;

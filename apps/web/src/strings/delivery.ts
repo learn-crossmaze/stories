@@ -200,9 +200,11 @@ export const dt = {
           ? 'Flat fee'
           : basis.why === 'NO_LOCATION'
             ? 'Flat fee: the address or the branch has no map location'
-            : basis.why === 'MAPS_FAILED'
-              ? 'Flat fee: Google Maps could not measure the distance'
-              : 'Flat fee: Google Maps is off',
+            : basis.why === 'UNCHECKED'
+              ? 'Flat fee: Google Maps could not confirm the map pin for this address'
+              : basis.why === 'MAPS_FAILED'
+                ? 'Flat fee: Google Maps could not measure the distance'
+                : 'Flat fee: Google Maps is off',
   bands: 'Fee by road distance',
   bandsHint: 'Charge by the road distance from the branch, measured with Google Maps. Without bands, or when Maps is off or can’t measure, the flat fee above applies.',
   bandUpTo: 'Up to (km)',

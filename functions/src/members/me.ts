@@ -346,7 +346,7 @@ export const subscribe = command(
 export const upgradeQuoteForMember = query(
   'me-upgradeQuote',
   quoteSchema,
-  (ctx) => upgradeQuote(ctx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId)),
+  (ctx) => upgradeQuote(ctx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId), 'MEMBER'),
   { limit: ME_LIMITS.upgradeQuote },
 );
 
@@ -354,7 +354,7 @@ export const upgradeQuoteForMember = query(
 export const upgrade = command(
   'me-upgrade',
   upgradeSchema,
-  (ctx, tx) => startUpgrade(ctx, tx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId, tx)),
+  (ctx, tx) => startUpgrade(ctx, tx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId, tx), 'MEMBER'),
   null,
   { limit: ME_LIMITS.upgrade },
 );

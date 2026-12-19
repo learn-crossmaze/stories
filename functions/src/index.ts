@@ -221,9 +221,9 @@ export const scheduled = {
     { schedule: 'every day 11:00', ...JOB },
     lazily('job:summaryEmails', async () => (await import('./insights/index.js')).emailDailySummaries(), 'now'),
   ),
-  /** 09:15 India time: the day's birthday wishes, where an organization switched them on (records/birthdays.ts). */
   /** 09:25 India time: partner tie-ups due for renewal, and those whose date passed unrenewed (docs/PARTNERS.md §4). */
   partners: onSchedule({ schedule: 'every day 09:25', ...JOB }, lazily('job:partners', async () => (await import('./partners/index.js')).runPartnersJob(), 'now')),
+  /** 09:15 India time: the day's birthday wishes, where an organization switched them on (records/birthdays.ts). */
   birthdayWishes: onSchedule(
     { schedule: 'every day 09:15', ...JOB },
     lazily('job:birthdayWishes', async () => (await import('./records/index.js')).sendBirthdayWishes(), 'now'),

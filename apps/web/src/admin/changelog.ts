@@ -61,7 +61,7 @@ export const RELEASES: Release[] = [
     lines: [
       'Google Maps can now help with home delivery. It stays off until a Super Admin saves a Google Maps key (Master control → Maps, with a button to try it) and Delivery maps is switched on under Modules. Without it, deliveries work exactly as before.',
       'When booking a delivery, start typing the address and pick it from the suggestions: the address is saved with its place on the map, so riders find it and it is not looked up again.',
-      'Delivery fees can go by road distance: in Delivery settings, add bands such as “up to 3 km ₹40, up to 8 km ₹70”. When Maps is off or can’t measure the distance, the flat fee applies. The booking shows how the fee was worked out.',
+      'Delivery fees can go by road distance: in Delivery settings, add bands such as “up to 3 km ₹40, up to 8 km ₹70”. The distance is measured only to a place Google Maps has confirmed for the address: when Maps is off, can’t measure the distance, or can’t confirm a map pin for the address typed, the flat fee applies. The booking shows how the fee was worked out.',
       'On the Deliveries board, “Put in route order” arranges a rider’s visits for the day in the order to drive them (with Google’s road route, or nearest stop first when Google can’t help).',
     ],
   },
@@ -80,7 +80,7 @@ export const RELEASES: Release[] = [
     for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN', 'MEMBERS'],
     lines: [
       'Members → Partners: record tie-ups with schools, companies and housing societies, with their contact, branch, terms (a discount or special plan prices, paid by the member or by the partner) and start and renewal dates.',
-      'Each partner has a code. People can type it when they join online, or staff link a member from their page. The partner’s terms apply from the member’s next plan.',
+      'Each partner has a code. People can type it when they join online, or staff link a member from their page. The partner’s terms apply from the member’s next plan, and to an upgrade in the middle of a plan. Where the partner pays, members renew or upgrade at the branch.',
       'Each partner’s page lists its members with figures for the last 12 months. You get a reminder before a tie-up’s renewal date; one not renewed in time lapses, and its members pay normal prices from their next renewal, never in the middle of a plan.',
       'A Super Admin switches it on (Master control → Modules → Partner tie-ups).',
     ],

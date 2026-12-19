@@ -206,6 +206,64 @@ describe('prices and renewals', () => {
     expect((await get(`subscriptions/${subscriptionId}`)).partner).toMatchObject({ billTo: 'PARTNER' });
   });
 
+  describe('an upgrade mid-term is a sale too', () => {
+    type Option = { planId: string; priceMinor: number; partnerMinor: number; partner: { name: string; billTo: string } | null; creditMinor: number; subscriptionMinor: number };
+    async function onPlan(terms: Record<string, unknown>, email?: string) {
+      const bigger = (await call<{ planId: string }>(plans.create, sa, {
+        orgId: org, name: 'Reader Four', options: [{ duration: 'MONTHLY', priceMinor: 50000 }], depositMinor: 0, maxSimultaneousBooks: 4,
+        audiences: ['CHILDREN', 'TEENS', 'ADULTS'], deliveryEligible: false,
+      })).planId;
+      const linkedTo = await linked(terms, email);
+      const { subscriptionId, amountDue } = await call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, lib, { orgId: org, memberId: linkedTo.memberId, planId: plan });
+      await call(subs.recordOfflinePayment, lib, { orgId: org, subscriptionId, method: 'OFFLINE_CASH', amountMinor: amountDue.totalMinor });
+      return { ...linkedTo, bigger };
+    }
+    const upgradeQuote = async (memberId: string) =>
+      call<{ blocked: string | null; options: Option[] }>(subs.upgradeQuoteForStaff, lib, { orgId: org, memberId }, null);
+
+    it("the partner's terms come off the new plan, which keeps the partner; after a lapse, normal prices", async () => {
+      const { partnerId, memberId, bigger } = await onPlan({ discountBps: 1000 });
+      const [o] = (await upgradeQuote(memberId)).options;
+      expect(o).toMatchObject({ planId: bigger, priceMinor: 50000, partnerMinor: 5000, partner: { name: 'Greenwood High School', billTo: 'MEMBER' } });
+      expect(o.subscriptionMinor).toBe(50000 - 5000 - o.creditMinor);
+      // The credit is for what the current plan cost the member (its price less the partner's terms).
+      expect(o.creditMinor).toBeLessThanOrEqual(27000);
+
+      const requestId = randomUUID();
+      const up = await call<{ subscriptionId: string; amountDue: { subscriptionMinor: number } }>(subs.upgrade, lib, { orgId: org, memberId, planId: bigger, duration: 'MONTHLY' }, requestId);
+      expect(await call(subs.upgrade, lib, { orgId: org, memberId, planId: bigger, duration: 'MONTHLY' }, requestId)).toEqual(up);
+      expect(up.amountDue.subscriptionMinor).toBe(o.subscriptionMinor);
+      expect(await get(`subscriptions/${up.subscriptionId}`)).toMatchObject({
+        kind: 'UPGRADE', partner: { partnerId, offMinor: 5000, billTo: 'MEMBER' }, planSnapshot: { priceMinor: 45000, partnerMinor: 5000 }, upgrade: { newPriceMinor: 50000, partnerMinor: 5000 },
+      });
+      const [entry] = (await expectDetailsApart(org, 'subscription.upgrade', 'members.view')) as { after: Record<string, unknown> }[];
+      expect(entry.after).toMatchObject({ partner: { partnerId, offMinor: 5000, billTo: 'MEMBER' } });
+      // The partner's page counts it with the plans sold to its members.
+      const page = await call<{ plans: { subscriptionId: string }[] }>(partners.get, bm, { orgId: org, partnerId }, null);
+      expect(page.plans.map((p) => p.subscriptionId)).toContain(up.subscriptionId);
+
+      // Lapsed: the next quote is at normal prices.
+      await call(subs.cancelPending, lib, { orgId: org, subscriptionId: up.subscriptionId, reason: 'Chose to wait for renewal' });
+      await sweep(new Date(Date.now() + 22 * 86_400_000));
+      const [after] = (await upgradeQuote(memberId)).options;
+      expect(after).toMatchObject({ partnerMinor: 0, partner: null, subscriptionMinor: 50000 - after.creditMinor });
+    });
+
+    it('where the partner pays, the member is sent to the branch; staff upgrade on the partner’s statement', async () => {
+      const asha = await createUser('asha@stories.test');
+      const { memberId, bigger } = await onPlan({ discountBps: 0, billTo: 'PARTNER' }, 'asha@stories.test');
+      await call(me.overview, asha, {}, null);
+      const mine = await call<{ blocked: string | null; options: unknown[] }>(me.upgradeQuoteForMember, asha, { orgId: org, memberId }, null);
+      expect(mine.blocked).toMatch(/ask at your branch/);
+      expect(mine.options).toEqual([]);
+      expect(await failure(call(me.upgrade, asha, { orgId: org, memberId, planId: bigger, duration: 'MONTHLY' }))).toBe('PARTNER_PAYS');
+      const [o] = (await upgradeQuote(memberId)).options;
+      expect(o.partner).toEqual({ name: 'Greenwood High School', billTo: 'PARTNER' });
+      const up = await call<{ subscriptionId: string }>(subs.upgrade, lib, { orgId: org, memberId, planId: bigger, duration: 'MONTHLY' });
+      expect((await get(`subscriptions/${up.subscriptionId}`)).partner).toMatchObject({ billTo: 'PARTNER' });
+    });
+  });
+
   it('special prices take the place of the discount for the plan named', async () => {
     const { memberId } = await linked({ discountBps: 1000, specialPrices: [{ planId: plan, duration: 'MONTHLY', priceMinor: 20000 }] });
     expect((await quote(memberId)).partner).toMatchObject({ offMinor: 10000 });

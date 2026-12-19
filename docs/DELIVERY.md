@@ -223,7 +223,7 @@ child), `kind`, `status`, `address` (lines, landmark, city, state, PIN, `geo`, `
 checked the location with Google, §8), `date`, `slot`, `note`, `holdIds` +
 `holdTitles`, `collectLoanIds` + `collectTitles`, `sent[]` and `collected[]` (`loanId`, `copyId`, `copyCode`,
 `bookTitle`), `fee` (`amountMinor`, `status` FREE/DUE/PAID, `paymentId`, `method`, `basis`: `DISTANCE` with `km` and `upToKm`, or
-`FLAT` with `why` NO_BANDS/MAPS_OFF/NO_LOCATION/MAPS_FAILED), `handover` (§9: `status`, `nonce`, `hash`, `tries`,
+`FLAT` with `why` NO_BANDS/MAPS_OFF/NO_LOCATION/UNCHECKED/MAPS_FAILED), `handover` (§9: `status`, `nonce`, `hash`, `tries`,
 `verifiedAt`/`verifiedBy` or `confirmedBy`), `feeCash` (a fee paid in cash
 at the door where the branch keeps a cash book: `status` WITH_RIDER/HANDED_IN, `amountMinor`, `paymentId`, `with`
 {uid, name}, then `entryId`, `receivedBy`, `receivedAt`), `method` (OWN, MANUAL, PORTER),
@@ -265,14 +265,16 @@ What it does, and what happens without it (Maps off, or Google failing or refusi
 | Where | With Maps | Without |
 |---|---|---|
 | Booking forms (staff and member app) | **Find the address**: suggestions as you type (Places Autocomplete, in India, near the branch); choosing one fills the address and its location (Place Details). One search session per address, so Google bills one session. | Type the address; paste a map link or use the device's location for the pin. |
-| The booking's location (`prepare`, before the transaction) | A chosen place takes its location from Google, never from the browser. An address typed without a pin is looked up (Geocoding); a location found only for the area or city, or a partial match, is not used. The member's saved address, already checked and sent back unchanged, is not looked up again. The visit records `address.checked`. | The address as typed; a pin dropped by hand is used as it is, unchecked. |
-| Fee by road distance (§1) | The road distance from the branch to the address (Routes API, two-wheeler, without traffic: the same answer at any hour) picks the band. | The branch's flat fee, with the reason on the visit (`MAPS_OFF`, `NO_LOCATION`, `MAPS_FAILED`). A booking never fails because of Maps. |
+| The booking's location (`prepare`, before the transaction) | A chosen place, sent with its lines as Google gave them, takes its location from Google, never from the browser. Any other address is looked up as typed (Geocoding), even with a pin: a pin within 300 m of Google's location for the lines is kept (it is often the exact gate), one further away is replaced by Google's. A place sent with other lines is looked up by its lines, not trusted. A location found only for the area or city, or a partial match, is not used. The member's saved address, already checked and sent back unchanged, is not looked up again. The visit records `address.checked`. | The address as typed; a pin dropped by hand is kept for the rider, unchecked. |
+| Fee by road distance (§1) | The road distance from the branch to the address's **checked** location (Routes API, two-wheeler, without traffic: the same answer at any hour) picks the band. A pin Google could not confirm never sets the fee: the browser would choose its own. | The branch's flat fee, with the reason on the visit (`MAPS_OFF`, `NO_LOCATION`, `UNCHECKED` for a pin Google could not confirm, `MAPS_FAILED`). A booking never fails because of Maps. |
 | The rider's run (**Put in route order** on My deliveries) | Google orders the visits with locations from the branch and back (Routes API waypoint optimisation, up to 25), with the run's length and time. | Nearest-next from the branch (straight-line distance). Visits without a location come last. |
 
 The fee is set when the visit is booked and kept on it (`fee.basis`): changing the bands later doesn't change visits
 already booked.
 
 ### Google Cloud steps (once, by the owner)
+
+These are also in the owner's list of manual steps, docs/DEPLOYMENT.md (*Optional: Google Maps for home delivery*).
 
 1. In the Google Cloud console, open the project the key will belong to (Stories' own Firebase project is fine) and
    make sure billing is on.

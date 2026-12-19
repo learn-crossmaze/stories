@@ -39,8 +39,8 @@ export const deliveryAddress = address.extend({
 });
 /**
  * A delivery address as stored: what was typed or chosen, and whether its location was checked with Google Maps by
- * the server (`checked`; never taken from a browser). A pin dropped by hand or "use my location" is used as it is,
- * unchecked.
+ * the server (`checked`; never taken from a browser). A pin dropped by hand or "use my location" is kept where it is
+ * near Google's location for the typed lines; otherwise it stays unchecked and never sets a distance fee.
  */
 export type DeliveryAddress = z.infer<typeof deliveryAddress> & { checked?: boolean };
 
@@ -50,9 +50,10 @@ export type FeeBand = z.infer<typeof feeBand>;
 
 /**
  * How a visit's fee was set: by road distance from the branch (`DISTANCE`, the band's fee), or the branch's flat fee
- * (`FLAT`), saying why when bands are set but couldn't be used (Maps off, no location, Google failed).
+ * (`FLAT`), saying why when bands are set but couldn't be used (Maps off, no location, a location Google could not
+ * confirm, Google failed). Only a checked location sets a distance fee: a pin from the browser alone never does.
  */
-export type FeeBasis = { kind: 'DISTANCE'; km: number; upToKm: number | null } | { kind: 'FLAT'; why: 'NO_BANDS' | 'MAPS_OFF' | 'NO_LOCATION' | 'MAPS_FAILED' };
+export type FeeBasis = { kind: 'DISTANCE'; km: number; upToKm: number | null } | { kind: 'FLAT'; why: 'NO_BANDS' | 'MAPS_OFF' | 'NO_LOCATION' | 'UNCHECKED' | 'MAPS_FAILED' };
 
 /**
  * The fee for a visit `km` by road from the branch: the first band that reaches it, else the last band (further

@@ -221,6 +221,26 @@ Book search works with Open Library alone. To add Google Books (better coverage 
 
 Without a key Google Books' shared anonymous quota is usually exhausted, and the search quietly uses Open Library only.
 
+## Optional: Google Maps for home delivery (Delivery maps)
+
+Home delivery works without Maps: typed addresses, the branch's flat fee, the rider's run in nearest-next order.
+To add address search, checked locations, the fee by road distance and Google's route order (docs/DELIVERY.md §8):
+
+1. Google Cloud console (the project the key will belong to; Stories' own is fine) → make sure **billing** is on.
+2. **APIs & Services → Library** → enable **Places API (New)**, **Geocoding API** and **Routes API**.
+3. **Credentials → Create credentials → API key**. Edit it: *API restrictions* → *Restrict key* → tick only those
+   three APIs. Leave *Application restrictions* at *None* (the calls come from Cloud Functions, which have no fixed
+   address or referrer; the key never reaches a browser).
+4. **Quotas**: a daily cap on each of the three APIs, and a **budget alert** on the billing account.
+5. In Stories, signed in as a Super Admin: **Master control → Maps** → paste the key, tick *Use Google Maps*, save,
+   then **Try the key**. The key is sealed on the server (D23); it is not an environment variable and needs no deploy.
+6. **Master control → Modules** → switch **Delivery maps** on for the organization or the branches that should use
+   it (it is Off on the live project until then).
+7. For the fee by distance: each branch sets its map location and fee bands in **Settings → Delivery**.
+
+To stop, untick *Use Google Maps* (the key is kept) or switch the module off. To change the key, paste the new one,
+save, and delete the old one in Google Cloud.
+
 ## One-time console steps after the first backend deploy
 
 1. **TTL policies** are deployed with the indexes (`fieldOverrides` with `"ttl": true` in

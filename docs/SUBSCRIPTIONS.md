@@ -55,7 +55,7 @@ upgrade replaces it).
   | Line | How it is worked out |
   |---|---|
   | Credit | current term's plan price × **unused days** ÷ **days in the term**, rounded **down to whole rupees**. Unused days are whole days from now to the term's end (today counts as used). |
-  | Plan fee now | the new plan's price today (with any running discount) − credit |
+  | Plan fee now | the new plan's price today (with any running discount) − the member's partner's terms, while the tie-up is active (docs/PARTNERS.md) − credit |
   | Deposit top-up | new plan's deposit − deposit already held (never negative), as for any plan |
   | Total | plan fee + deposit top-up |
 
@@ -66,12 +66,13 @@ upgrade replaces it).
   - **What counts as an upgrade:** more books at a time (any billing period), or as many books for a longer period
     (monthly → yearly); the price must be more than the credit. Fewer books, or a cheaper change, waits for renewal.
   - **Not possible** while another plan is waiting for payment, when the next term is already pre-paid, on the last
-    day of a term (renew instead), while the deposit is being settled, or for an inactive membership.
+    day of a term (renew instead), while the deposit is being settled, or for an inactive membership. A member whose
+    partner pays for their plans upgrades at the counter, not in the member app (`PARTNER_PAYS`).
   - **Quote first:** `subscriptions-upgradeQuote` / `me-upgradeQuote` list every eligible plan and billing option
     with the credit, fee, deposit, total and the new term's dates; the page shows the working
     (*₹1,399 × 50 days left ÷ 90 days = ₹777*). `subscriptions-upgrade` / `me-upgrade` then create the upgrade as a
     subscription waiting for payment (`kind: UPGRADE`, `upgrade`: plan replaced, term days, unused days, credit, new
-    price, `validUntil`), paid at the counter or online like any plan; the breakdown is shown with the payment.
+    price, what the partner's terms took off (`partnerMinor`), `validUntil`; `partner` as on any partner sale), paid at the counter or online like any plan; the breakdown is shown with the payment.
   - **The price holds until the end of the next day (IST).** After that it can't be paid (`UPGRADE_STALE`) and
     payment links for it close; upgrading again cancels the lapsed one and quotes afresh, so the credit always matches
     the days actually left. Payment is also refused if the plan being upgraded is no longer the current one.

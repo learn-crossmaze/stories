@@ -113,11 +113,42 @@ export interface PartnerRate {
   billTo: PartnerTerms['billTo'];
 }
 
+/** A member's partner whose terms apply to plans sold now (`activePartner`). */
+export interface ActivePartner {
+  partnerId: string;
+  name: string;
+  terms: PartnerTerms;
+}
+
 /**
- * The partner's rate for a member's plan sold now: only while the tie-up is active, with the member's home branch, and
- * the partners module on there. A lapsed tie-up gives normal prices from the member's next plan: the plan they already
- * have keeps the rate it was sold at (D73). Reads only.
+ * The member's partner whose terms apply to a plan sold now: only while the tie-up is active, with the member's home
+ * branch, and the partners module on there. A lapsed tie-up gives normal prices from the member's next plan: the plan
+ * they already have keeps the rate it was sold at (D73). Reads only.
  */
+export async function activePartner(
+  tx: Pick<Transaction, 'get'>,
+  orgId: string,
+  member: { partner?: Pick<MemberPartner, 'partnerId'> | null; homeBranchId: string },
+): Promise<ActivePartner | null> {
+  const partnerId = member.partner?.partnerId;
+  if (!partnerId) return null;
+  const snap = await tx.get(partnersCol(orgId).doc(partnerId));
+  if (!snap.exists) return null;
+  const p = snap.data() as Partner;
+  if (p.status !== 'ACTIVE' || !partnerAt(p, member.homeBranchId)) return null;
+  if ((await moduleStateAt(orgId, 'partners', member.homeBranchId)) !== 'ON') return null;
+  return { partnerId, name: p.name, terms: p.terms };
+}
+
+/** An active partner's rate for one plan option (null: nothing off, and the member pays as usual). */
+export function rateFor(partner: ActivePartner | null, planId: string, duration: string, priceMinor: number): PartnerRate | null {
+  if (!partner) return null;
+  const offMinor = partnerOff(partner.terms, planId, duration, priceMinor);
+  if (!offMinor && partner.terms.billTo === 'MEMBER') return null;
+  return { partnerId: partner.partnerId, name: partner.name, offMinor, billTo: partner.terms.billTo };
+}
+
+/** The partner's rate for a member's plan sold now (`activePartner`, then `rateFor`). Reads only. */
 export async function partnerRate(
   tx: Pick<Transaction, 'get'>,
   orgId: string,
@@ -126,14 +157,5 @@ export async function partnerRate(
   duration: string,
   priceMinor: number,
 ): Promise<PartnerRate | null> {
-  const partnerId = member.partner?.partnerId;
-  if (!partnerId) return null;
-  const snap = await tx.get(partnersCol(orgId).doc(partnerId));
-  if (!snap.exists) return null;
-  const p = snap.data() as Partner;
-  if (p.status !== 'ACTIVE' || !partnerAt(p, member.homeBranchId)) return null;
-  if ((await moduleStateAt(orgId, 'partners', member.homeBranchId)) !== 'ON') return null;
-  const offMinor = partnerOff(p.terms, planId, duration, priceMinor);
-  if (!offMinor && p.terms.billTo === 'MEMBER') return null;
-  return { partnerId, name: p.name, offMinor, billTo: p.terms.billTo };
+  return rateFor(await activePartner(tx, orgId, member), planId, duration, priceMinor);
 }

@@ -321,12 +321,12 @@ export const saleQuote = query(
 
 /** What upgrading the member's current plan would cost today, for every eligible plan (D7). */
 export const upgradeQuoteForStaff = query('subscriptions-upgradeQuote', quoteSchema, (ctx) =>
-  upgradeQuote(ctx, (member) => ctx.actor.require('subscriptions.manage', ctx.input.orgId, member.homeBranchId)),
+  upgradeQuote(ctx, (member) => ctx.actor.require('subscriptions.manage', ctx.input.orgId, member.homeBranchId), 'STAFF'),
 );
 
 /** Starts a pro-rated upgrade, waiting for payment like any new plan. */
 export const upgrade = command('subscriptions-upgrade', upgradeSchema, (ctx, tx) =>
-  startUpgrade(ctx, tx, (member) => ctx.actor.require('subscriptions.manage', ctx.input.orgId, member.homeBranchId, tx)),
+  startUpgrade(ctx, tx, (member) => ctx.actor.require('subscriptions.manage', ctx.input.orgId, member.homeBranchId, tx), 'STAFF'),
 );
 
 export const cancelSchema = z.strictObject({ orgId: id, subscriptionId: id, reason });

@@ -20,8 +20,10 @@ theirs in the member app, and get them by email (with the PDF) and WhatsApp wher
 
 Everything here is the **`memberLetters` module** (*Member letters*, docs/MODULE_SWITCHES.md), **Off on the live
 project until a Super Admin switches it on** (`isNew`, D37); On in the emulators. Where it is off at a branch, its
-actions are refused (`MODULE_OFF`) and the member app shows no documents. The website's check keeps answering for
-documents already issued.
+actions are refused (`MODULE_OFF`) and the member app shows no documents. A call that names members rather than a
+branch (issuing, the preview, a member's documents, `me-letters`) is checked at each member's **home branch** by the
+action itself (`requireModuleAt`): issuing in bulk to members of a branch where it is off refuses the lot. The website's
+check keeps answering for documents already issued.
 
 | Permission | Who holds it | What it gives |
 |---|---|---|

@@ -42,7 +42,7 @@ export function PaymentDialog({ orgId, sub, onClose, onDone }: { orgId: string; 
     <Dialog title={lt.recordPayment} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         {sub.kind === 'UPGRADE' && sub.upgrade ? (
-          <PendingUpgrade upgrade={sub.upgrade} planName={planWithOption(sub.planSnapshot)} amountDue={sub.amountDue} />
+          <PendingUpgrade upgrade={sub.upgrade} planName={planWithOption(sub.planSnapshot)} amountDue={sub.amountDue} partnerName={sub.partner?.name} />
         ) : (
           <dl className="facts">
             <dt>{lt.planFee}</dt>

@@ -46,10 +46,13 @@ date**, a **renewal date** (after the start), **remind days** (1 to 90, default 
 - **Special prices**: a set price for a plan and billing option, in place of the discount (never below nothing off).
 - **Who pays**: the **member**, as usual, or the **partner**. A plan the partner pays is sold at the counter (staff record
   the payment as they do any other: the partner's cheque or transfer); the member app refuses it in plain words
-  (`PARTNER_PAYS`) and asks the member to renew at the branch. The partner's page lists those plans and their total.
+  (`PARTNER_PAYS`) and asks the member to renew or upgrade at the branch. The partner's page lists those plans and their
+  total.
 
 On a sale (`subscriptions-create`, `me-subscribe`, and the quote the form shows) the partner's terms are taken first,
-then any member discount and referral rewards from what is left (`billing/sale.ts`). The subscription keeps which
+then any member discount and referral rewards from what is left (`billing/sale.ts`). An **upgrade** mid-term
+(`subscriptions-upgrade`, `me-upgrade` and their quotes, `billing/upgrade.ts`) is a sale too: the terms come off the
+new plan's price, then the credit for the days left, and the new plan keeps the partner like any other. The subscription keeps which
 partner and how much (`partner`: `partnerId`, `name`, `offMinor`, `billTo`; `planSnapshot.partnerMinor`), for the
 plan's whole term. Changing the terms later changes only plans sold after.
 

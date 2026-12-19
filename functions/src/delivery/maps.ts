@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import { type GoogleMaps, type LatLng, MapsError, mapsFor, MAX_ROUTE_STOPS, nearestNextOrder, type PlaceAddress } from '../core/maps.js';
+import { type GoogleMaps, type LatLng, MapsError, mapsFor, MAX_ROUTE_STOPS, nearestNextOrder, type PlaceAddress, straightMeters } from '../core/maps.js';
 import { type Actor, coversBranch } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { ME_LIMITS } from '../members/limits.js';
@@ -115,15 +115,28 @@ export interface PreparedPlace {
 const sameLines = (a: DeliveryAddress, b: Partial<DeliveryAddress> | null | undefined) =>
   !!b && a.line1 === b.line1 && a.line2 === (b.line2 ?? '') && a.city === b.city && a.postalCode === b.postalCode;
 
+const plainText = (s: string | undefined) => (s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+/** The lines the browser sent are Google's place as chosen (the form drops the place once a line is edited). */
+const linesOfPlace = (a: DeliveryAddress, p: PlaceAddress) =>
+  (['line1', 'line2', 'city', 'state', 'postalCode'] as const).every((k) => plainText(a[k]) === plainText(p[k]));
+
+/**
+ * How far a pin from the browser may be from Google's location for the typed lines and still be kept (it is often
+ * the exact gate, which couriers like). Further than this, Google's location replaces it.
+ */
+export const PIN_KEPT_WITHIN_M = 300;
+
 /**
  * Checks a booking's location and measures it from the branch, before the transaction (it calls Google). The caller
  * has decided who is asking. Where Maps is on at the branch:
- * - a place chosen in address search: its location from Google (checked);
+ * - a place chosen in address search, its lines unchanged: its location from Google (checked); a place sent with
+ *   other lines is not trusted for them, and the lines are looked up as typed;
  * - the member's saved address again, already checked: kept, with no call;
- * - an address typed without a pin: Google's location for it, when it finds the building or street (checked);
- * - a pin dropped by hand or "use my location": used as it is (not checked).
- * Then, where the branch charges by distance, the road distance from the branch. Nothing here ever refuses a booking:
- * where Google fails, the address stays as typed and the branch's flat fee applies.
+ * - an address typed, with or without a pin: Google's location for the lines, when it finds the building or street
+ *   (checked). A pin near that location is kept (it is often more exact); one further away is replaced.
+ * Then, where the branch charges by distance, the road distance from the branch, only ever to a checked location:
+ * a pin Google could not confirm is kept for the rider but never sets the fee (the browser would set its own).
+ * Nothing here ever refuses a booking: where Google fails, the address stays as typed and the branch's flat fee applies.
  */
 export async function prepareBooking(orgId: string, branchId: string, input: DeliveryAddress, saved: Partial<DeliveryAddress> | null | undefined): Promise<PreparedPlace> {
   const [branch, maps] = await Promise.all([branchRef(orgId, branchId).get(), mapsFor(orgId, branchId)]);
@@ -132,23 +145,28 @@ export async function prepareBooking(orgId: string, branchId: string, input: Del
   const bands = !!s?.feeBands.length;
   if (!maps) return { address: plain, km: null, why: bands ? 'MAPS_OFF' : null };
   let address = plain;
+  let failed = false;
   try {
-    if (input.placeId) {
-      const found = await maps.place(input.placeId, null);
-      address = { ...input, geo: found.geo, checked: true };
-    } else if (input.geo && sameLines(input, saved) && saved?.checked && saved.geo?.lat === input.geo.lat && saved.geo.lng === input.geo.lng) {
+    const chosen = input.placeId ? await maps.place(input.placeId, null) : null;
+    if (chosen && linesOfPlace(input, chosen)) {
+      address = { ...input, geo: chosen.geo, checked: true };
+    } else if (!chosen && input.geo && sameLines(input, saved) && saved?.checked && saved.geo?.lat === input.geo.lat && saved.geo.lng === input.geo.lng) {
       address = { ...input, checked: true };
-    } else if (!input.geo) {
+    } else {
       const found = await maps.geocode([input.line1, input.line2, input.city, input.state, input.postalCode].filter(Boolean).join(', '));
-      if (found) address = { ...input, geo: found.geo, checked: true };
+      const pin = chosen ? null : input.geo;
+      if (found) address = { ...input, placeId: null, geo: pin && straightMeters(pin, found.geo) <= PIN_KEPT_WITHIN_M ? pin : found.geo, checked: true };
+      else address = { ...plain, placeId: null };
     }
   } catch (e) {
     if (!(e instanceof MapsError)) throw e;
     logger.warn('maps: the booking address could not be checked; kept as typed', { orgId, branchId, error: e.message });
-    address = plain;
+    address = { ...plain, placeId: null };
+    failed = true;
   }
   if (!bands) return { address, km: null, why: null };
   if (!s?.location || !address.geo) return { address, km: null, why: 'NO_LOCATION' };
+  if (!address.checked) return { address, km: null, why: failed ? 'MAPS_FAILED' : 'UNCHECKED' };
   try {
     return { address, km: (await maps.roadMeters(s.location, address.geo)) / 1000, why: null };
   } catch (e) {

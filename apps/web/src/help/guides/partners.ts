@@ -25,14 +25,14 @@ export const guide: Guide = {
       steps: [
         'Members type the partner’s code when they join in the member app; a link with ?partner=CODE fills it in.',
         'Staff link an existing member on the member’s page: "Link to a partner", choose it and save.',
-        'The member gets the partner’s terms from their next plan. Plans they already have do not change.',
+        'The member gets the partner’s terms from their next plan, and on an upgrade in the middle of a plan. Plans they already have do not change.',
       ],
     },
     {
       title: 'Sell a plan on partner terms',
       steps: [
         'In the Subscribe or Renew dialog, the partner’s discount or special price is taken off first and shows as its own line.',
-        'Where the partner pays, the plan is sold at the counter and recorded on the partner’s statement; members can’t buy it online.',
+        'Where the partner pays, the plan (or an upgrade) is sold at the counter and recorded on the partner’s statement; members can’t buy or upgrade it online.',
       ],
     },
     {

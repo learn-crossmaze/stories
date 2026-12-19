@@ -10,6 +10,7 @@ import { handleVerifyPublic } from '../../src/memberLetters/verify.js';
 import * as me from '../../src/members/me.js';
 import * as members from '../../src/members/members.js';
 import * as branches from '../../src/organization/branches.js';
+import * as modules from '../../src/organization/modules.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
 import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
@@ -146,6 +147,32 @@ describe('issuing', () => {
     const [a, b] = await Promise.all([register('Asha Rao'), register('Ravi Kumar')]);
     const [x, y] = await Promise.all([issue([a]), issue([b], {}, bm)]);
     expect(new Set([x.issued[0].number, y.issued[0].number]).size).toBe(2);
+  });
+
+  // The calls name members, not a branch, so the router can't check the switch: each action checks it at the home branch.
+  it('Member letters switched off at one branch: nothing is issued, previewed or listed for its members there', async () => {
+    const atCentral = await register('Asha Rao', { email: 'asha@stories.test' });
+    const { issued: [before] } = await issue([atCentral]);
+    const atNorth = (await call<{ memberId: string }>(members.register, northLib, { orgId: org, homeBranchId: north, fullName: 'Ravi Kumar', dob: '1990-05-01', phone: phone(), address })).memberId;
+    await call(modules.set, sa, { orgId: org, branchId: central, states: { memberLetters: 'OFF' } });
+
+    expect(await failure(issue([atCentral]))).toBe('MODULE_OFF');
+    expect(await failure(issue([atCentral], {}, owner))).toBe('MODULE_OFF');
+    // In bulk, one member at a branch where it is off refuses the lot.
+    expect(await failure(issue([atNorth, atCentral], {}, owner))).toBe('MODULE_OFF');
+    expect(await failure(call(letters.preview, lib, { orgId: org, docTemplateId: 'membership', memberId: atCentral }, null))).toBe('MODULE_OFF');
+    expect(await failure(call(letters.list, lib, { orgId: org, memberId: atCentral }, null))).toBe('MODULE_OFF');
+    const asha = await createUser('asha@stories.test');
+    await call(me.overview, asha, {}, null);
+    expect(await failure(call(letters.mine, asha, { orgId: org, memberId: atCentral }, null))).toBe('MODULE_OFF');
+    // Someone without the permission is still told FORBIDDEN, not about the switch.
+    expect(await failure(issue([atCentral], {}, northLib))).toBe('FORBIDDEN');
+    expect(await db.collection(`orgs/${org}/memberLetters`).get().then((q) => q.docs.map((d) => d.id))).toEqual([before.letterId]);
+
+    // Where it is on, all as before.
+    const north1 = await issue([atNorth], {}, northLib);
+    expect(north1.issued).toHaveLength(1);
+    expect((await call<{ letters: unknown[] }>(letters.list, northLib, { orgId: org, memberId: atNorth }, null)).letters).toHaveLength(1);
   });
 
   it('sending queues the document to the member once', async () => {

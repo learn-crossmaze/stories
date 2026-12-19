@@ -19,7 +19,7 @@ export const guide: Guide = {
         'Tick the ready reservations to bring and the borrowed books to collect. Add a note such as "any two adventure books".',
         'Check the address (it starts from the member\'s last one) and save. Nothing moves until the visit is dispatched.',
         'Where Google Maps is on, type the address in "Find the address" and choose it from the list: the lines and the map pin are filled in and the location counts as checked. Check the house or flat number.',
-        'Where the branch charges by distance, the fee is worked out from the road distance when you save; the visit shows how it was set.',
+        'Where the branch charges by distance, the fee is worked out from the road distance when you save; the visit shows how it was set. Only a place Google Maps confirms for the address counts: a map pin it can\'t match to the address typed is kept for the rider, but the flat fee applies.',
       ],
     },
     {

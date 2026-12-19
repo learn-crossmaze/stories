@@ -24,6 +24,8 @@ export interface MySubscription {
   kind: 'NEW' | 'RENEWAL' | 'UPGRADE';
   status: 'PENDING_PAYMENT' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED' | 'UPGRADED';
   upgrade?: SubscriptionUpgrade;
+  /** The partner whose terms the plan was sold on (docs/PARTNERS.md). */
+  partner?: { name: string; offMinor: number; billTo: 'MEMBER' | 'PARTNER' } | null;
   endedAt?: string | null;
   planSnapshot: { name: string; duration: Duration; maxSimultaneousBooks: number; priceMinor: number; depositMinor: number; deliveryEligible?: boolean };
   amountDue: { subscriptionMinor: number; depositMinor: number; totalMinor: number };

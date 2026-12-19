@@ -69,7 +69,7 @@ const book = (memberId: string, addr: Record<string, unknown> = home, by = lib) 
  * A fake Google: Places (autocomplete and details), Geocoding and Routes, answering from `road` (metres by road to
  * any address) and recording each call. `fail` makes every call fail as a timeout would.
  */
-function fakeGoogle(opts: { road?: number; fail?: boolean; order?: number[] } = {}) {
+function fakeGoogle(opts: { road?: number; fail?: boolean; order?: number[]; geocodeFinds?: boolean } = {}) {
   const calls: { url: string; key: string | undefined; body: Record<string, unknown> }[] = [];
   const t: MapsTransport = async (url, init) => {
     const body = init.body ? (JSON.parse(init.body) as Record<string, unknown>) : {};
@@ -90,6 +90,7 @@ function fakeGoogle(opts: { road?: number; fail?: boolean; order?: number[] } = 
       });
     }
     if (url.includes('geocode')) {
+      if (opts.geocodeFinds === false) return json({ status: 'ZERO_RESULTS', results: [] });
       return json({ status: 'OK', results: [{ place_id: PLACE, formatted_address: '12, MG Road, Bengaluru', geometry: { location: { lat: 12.9752, lng: 77.6069 }, location_type: 'ROOFTOP' }, address_components: [] }] });
     }
     if (url.includes('computeRoutes')) {
@@ -238,14 +239,68 @@ describe('fee by distance and the checked location', () => {
     expect(calls.slice(before).map((c) => new URL(c.url).hostname)).toEqual(['routes.googleapis.com']);
   });
 
+  // The place as the search form fills it in (Google's lines for PLACE, core/maps.ts `addressFrom`).
+  const chosenPlace = { line1: '12, MG Road', line2: 'Shanthala Nagar', landmark: '', city: 'Bengaluru', state: 'Karnataka', postalCode: '560001', placeId: PLACE };
+  const GOOGLE_AT = { lat: 12.9752, lng: 77.6069 };
+  const routeTo = (calls: { url: string; body: Record<string, unknown> }[]) =>
+    calls.filter((c) => c.url.includes('computeRoutes')).map((c) => (c.body.destination as { location: { latLng: { latitude: number; longitude: number } } }).location.latLng);
+
   it('a place chosen in search takes its location from Google, never from the browser', async () => {
     await settings({ feeBands: bands });
     await saveMaps({ enabled: true, apiKey: 'AIzaTestKey_0123456789' });
-    fakeGoogle({ road: 1500 });
+    const calls = fakeGoogle({ road: 1500 });
     const memberId = await member('Asha Rao');
-    const r = await book(memberId, { ...home, placeId: PLACE, geo: { lat: 1, lng: 1 } });
+    const r = await book(memberId, { ...chosenPlace, geo: { lat: 1, lng: 1 } });
     expect(r).toMatchObject({ feeMinor: 3000, locationChecked: true });
-    expect((await get(`deliveries/${r.deliveryId}`)).address.geo).toEqual({ lat: 12.9752, lng: 77.6069 });
+    expect((await get(`deliveries/${r.deliveryId}`)).address).toMatchObject({ geo: GOOGLE_AT, placeId: PLACE, line1: '12, MG Road' });
+    expect(calls.some((c) => c.url.includes('geocode'))).toBe(false);
+    expect(routeTo(calls)).toEqual([{ latitude: GOOGLE_AT.lat, longitude: GOOGLE_AT.lng }]);
+  });
+
+  it('a place sent with other lines is not trusted for them: the typed lines are looked up', async () => {
+    await settings({ feeBands: bands });
+    await saveMaps({ enabled: true, apiKey: 'AIzaTestKey_0123456789' });
+    // A place next to the branch, with a far address typed in its lines: Google can't place the lines, so the flat fee.
+    const calls = fakeGoogle({ road: 1500, geocodeFinds: false });
+    const memberId = await member('Asha Rao');
+    const far = { ...chosenPlace, line1: '88 Far Away Layout', line2: '', geo: BRANCH_AT };
+    const r = await book(memberId, far);
+    expect(r).toMatchObject({ feeMinor: 5000, feeBasis: { kind: 'FLAT', why: 'UNCHECKED' }, locationChecked: false });
+    expect((await get(`deliveries/${r.deliveryId}`)).address).toMatchObject({ checked: false, placeId: null, line1: '88 Far Away Layout' });
+    expect(calls.some((c) => c.url.includes('geocode'))).toBe(true);
+    expect(routeTo(calls)).toEqual([]);
+  });
+
+  it("a pin from the browser never sets the fee: a pin at the branch with a far address pays the flat fee", async () => {
+    await settings({ feeBands: bands });
+    await saveMaps({ enabled: true, apiKey: 'AIzaTestKey_0123456789' });
+    const calls = fakeGoogle({ road: 1500, geocodeFinds: false });
+    const memberId = await member('Asha Rao');
+    const r = await book(memberId, { ...home, line1: '88 Far Away Layout', geo: BRANCH_AT });
+    expect(r).toMatchObject({ feeMinor: 5000, feeBasis: { kind: 'FLAT', why: 'UNCHECKED' }, locationChecked: false });
+    // Kept for the rider, unchecked; and nothing was measured from it.
+    expect((await get(`deliveries/${r.deliveryId}`)).address).toMatchObject({ checked: false, geo: BRANCH_AT });
+    expect(routeTo(calls)).toEqual([]);
+    const [entry] = await auditEntries(org, 'delivery.request');
+    expect(entry.after).toMatchObject({ locationChecked: false, fee: 5000, feeBasis: { kind: 'FLAT', why: 'UNCHECKED' } });
+  });
+
+  it("a pin is checked against Google's location for the typed lines: kept when near, replaced when far", async () => {
+    await settings({ feeBands: bands });
+    await saveMaps({ enabled: true, apiKey: 'AIzaTestKey_0123456789' });
+    const calls = fakeGoogle({ road: 4200 });
+    // At the branch, about 750 m from where Google places the lines: replaced, and the distance is from Google's.
+    const m1 = await member('Asha Rao');
+    const far = await book(m1, { ...home, geo: BRANCH_AT });
+    expect(far).toMatchObject({ feeMinor: 6000, feeBasis: { kind: 'DISTANCE' }, locationChecked: true });
+    expect((await get(`deliveries/${far.deliveryId}`)).address.geo).toEqual(GOOGLE_AT);
+    // At the gate, a few metres away: kept as the member set it.
+    const gate = { lat: 12.9753, lng: 77.607 };
+    const m2 = await member('Ravi Kumar');
+    const near = await book(m2, { ...home, geo: gate });
+    expect(near).toMatchObject({ locationChecked: true });
+    expect((await get(`deliveries/${near.deliveryId}`)).address.geo).toEqual(gate);
+    expect(routeTo(calls)).toEqual([{ latitude: GOOGLE_AT.lat, longitude: GOOGLE_AT.lng }, { latitude: gate.lat, longitude: gate.lng }]);
   });
 
   it('Google failing: the booking still goes through, with the flat fee and the address unchecked', async () => {
@@ -255,7 +310,7 @@ describe('fee by distance and the checked location', () => {
     const memberId = await member('Asha Rao');
     const r = await book(memberId);
     expect(r).toMatchObject({ feeMinor: 5000, feeBasis: { kind: 'FLAT', why: 'NO_LOCATION' }, locationChecked: false });
-    // A pin dropped by hand is used as it is; only the distance fails.
+    // A pin dropped by hand is kept for the rider but can't be checked, so it sets no distance.
     const m2 = await member('Ravi Kumar');
     const pinned = await book(m2, { ...home, geo: { lat: 12.98, lng: 77.61 } });
     expect(pinned).toMatchObject({ feeMinor: 5000, feeBasis: { kind: 'FLAT', why: 'MAPS_FAILED' }, locationChecked: false });
@@ -272,6 +327,21 @@ describe('fee by distance and the checked location', () => {
       orgId: org, branchId: central, memberId, kind: 'DELIVER', date: istDate(1), slot: '10:00–13:00', address: home, note: 'Two thrillers please',
     });
     expect(r.feeMinor).toBe(3000);
+  });
+
+  it("a member's booking at another branch is refused before any call to Google", async () => {
+    await settings({ feeBands: bands });
+    await saveMaps({ enabled: true, apiKey: 'AIzaTestKey_0123456789' });
+    const calls = fakeGoogle({ road: 2000 });
+    const memberId = await member('Asha Rao', 'asha@stories.test');
+    const asha = await createUser('asha@stories.test');
+    await call(me.overview, asha, {}, null);
+    const before = calls.length;
+    const refused = call(dmember.requestDelivery, asha, {
+      orgId: org, branchId: north, memberId, kind: 'DELIVER', date: istDate(1), slot: '10:00–13:00', address: home, note: '',
+    });
+    expect(await failure(refused)).toBe('INVALID_INPUT');
+    expect(calls.length).toBe(before);
   });
 
   it('bands need the branch location', async () => {

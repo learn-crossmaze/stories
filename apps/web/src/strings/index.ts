@@ -123,6 +123,7 @@ export const t = {
   upBooks: (n: number) => `${n} ${n === 1 ? 'book' : 'books'} at a time`,
   upPayNow: (amount: string) => `Pay ${amount} now`,
   upNewPlan: (plan: string) => `New plan: ${plan}`,
+  upPartner: (name: string) => `Less: ${name}’s terms`,
   upCredit: (days: number, plan: string) => `Less: ${days} unused ${days === 1 ? 'day' : 'days'} of ${plan}`,
   upPlanFee: 'Plan fee now',
   upDeposit: 'Deposit top-up',

@@ -12,7 +12,7 @@ import { errors } from '../core/errors.js';
 import { filePath } from '../core/files.js';
 import { db } from '../core/firebase.js';
 import { letterheadBrand } from '../core/letterhead.js';
-import { cachedModules, stateAt } from '../core/modules.js';
+import { cachedModules, requireModuleAt, stateAt } from '../core/modules.js';
 import { channelWanted, primeNotifySettings } from '../core/notifySettings.js';
 import { DEFAULT_PATTERNS, reserveCodes } from '../core/numbering.js';
 import { ALL_BRANCHES, type Actor } from '../core/rbac.js';
@@ -22,7 +22,7 @@ import { saveFile } from '../core/storage.js';
 import { sweep } from '../core/sweep.js';
 import { dateKeyIST } from '../core/time.js';
 import { ME_LIMITS } from '../members/limits.js';
-import { requireOwnerOf } from '../members/me.js';
+import { requireOwner, requireOwnerOf } from '../members/me.js';
 import type { Member } from '../members/model.js';
 import { emailSettingsRef, emailSetUp } from '../messaging/email.js';
 import {
@@ -178,7 +178,10 @@ export const issue = command(
     const memberSnaps = await Promise.all(memberIds.map((m) => tx.get(db.doc(`orgs/${input.orgId}/members/${m}`))));
     if (memberSnaps.some((s) => !s.exists)) throw errors.notFound('Member');
     const members = memberSnaps.map((s) => ({ id: s.id, m: s.data() as Member & { createdAt?: unknown } }));
-    for (const branchId of new Set(members.map((x) => x.m.homeBranchId))) await actor.require('memberLetters.issue', input.orgId, branchId, tx);
+    const homes = [...new Set(members.map((x) => x.m.homeBranchId))];
+    for (const branchId of homes) await actor.require('memberLetters.issue', input.orgId, branchId, tx);
+    // The call names members, not a branch: the router can't see where they are, so the switch is checked at each home.
+    for (const branchId of homes) await requireModuleAt(input.orgId, 'memberLetters', branchId);
     const t = await readTemplate((r) => tx.get(r), input.orgId, input.docTemplateId);
     if (t.status !== 'ACTIVE') throw errors.conflict('TEMPLATE_NOT_ACTIVE');
     const open = members.filter((x) => x.m.status !== 'CLOSED');
@@ -295,6 +298,7 @@ export const preview = query(
     if (!m.exists) throw errors.notFound('Member');
     const member = m.data() as Member & { createdAt?: unknown };
     await actor.require('memberLetters.issue', input.orgId, member.homeBranchId);
+    await requireModuleAt(input.orgId, 'memberLetters', member.homeBranchId);
     const [t, org, branch] = await Promise.all([
       readTemplate((r) => r.get(), input.orgId, input.docTemplateId),
       db.doc(`orgs/${input.orgId}`).get(),
@@ -332,6 +336,7 @@ export const list = query(
       const m = await db.doc(`orgs/${input.orgId}/members/${input.memberId}`).get();
       if (!m.exists) throw errors.notFound('Member');
       await actor.require('memberLetters.issue', input.orgId, m.get('homeBranchId') as string);
+      await requireModuleAt(input.orgId, 'memberLetters', m.get('homeBranchId') as string);
       const snap = await lettersCol(input.orgId).where('memberId', '==', input.memberId).limit(100).get();
       return { letters: snap.docs.map(letterRow).sort((a, b) => b.number.localeCompare(a.number)) };
     }
@@ -377,7 +382,12 @@ export const mine = query(
   'me-letters',
   z.strictObject({ orgId: id, memberId: id }),
   async ({ actor, input }) => {
-    await requireOwnerOf(actor, input.orgId, input.memberId);
+    const m = await db.doc(`orgs/${input.orgId}/members/${input.memberId}`).get();
+    if (!m.exists) throw errors.notFound('Member');
+    const member = m.data() as Member;
+    await requireOwner(actor, member, input.orgId);
+    // Names a member, not a branch: the switch is checked at their home branch here.
+    await requireModuleAt(input.orgId, 'memberLetters', member.homeBranchId);
     const snap = await lettersCol(input.orgId).where('memberId', '==', input.memberId).limit(100).get();
     return {
       letters: snap.docs

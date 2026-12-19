@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { SubscriptionUpgrade, UpgradeOption, UpgradeQuote } from '../data/billing';
 import { planWithOption } from '../data/common';
 import { t } from '../strings';
+import { pt } from '../strings/partners';
 import { asDate, day, money } from './format';
 
 // Upgrading mid-term (functions/src/billing/upgrade.ts), shared by the staff
@@ -26,10 +27,11 @@ function CurrentCredit({ current }: { current: NonNullable<UpgradeQuote['current
   );
 }
 
-/** Line by line: new price, less the credit, deposit, total, and when the new plan runs. */
+/** Line by line: new price, less the partner's terms, less the credit, deposit, total, and when the new plan runs. */
 export function UpgradeBreakdown({
   newPlan,
   priceMinor,
+  partner,
   creditMinor,
   unusedDays,
   fromPlan,
@@ -40,6 +42,8 @@ export function UpgradeBreakdown({
 }: {
   newPlan: string;
   priceMinor: number;
+  /** The member's partner's terms on the new plan, where they take something off. */
+  partner?: { name: string; offMinor: number } | null;
   creditMinor: number;
   unusedDays: number;
   fromPlan: string;
@@ -52,6 +56,12 @@ export function UpgradeBreakdown({
     <dl className="facts upgrade-breakdown">
       <dt>{t.upNewPlan(newPlan)}</dt>
       <dd>{money(priceMinor)}</dd>
+      {partner && partner.offMinor > 0 && (
+        <>
+          <dt>{t.upPartner(partner.name)}</dt>
+          <dd>−{money(partner.offMinor)}</dd>
+        </>
+      )}
       <dt>{t.upCredit(unusedDays, fromPlan)}</dt>
       <dd>−{money(creditMinor)}</dd>
       <dt>{t.upPlanFee}</dt>
@@ -77,13 +87,25 @@ export function UpgradeBreakdown({
 }
 
 /** The breakdown of an upgrade waiting for payment (from what was stored when it was created). */
-export function PendingUpgrade({ upgrade, planName, amountDue }: { upgrade: SubscriptionUpgrade; planName: string; amountDue: { subscriptionMinor: number; depositMinor: number; totalMinor: number } }) {
+export function PendingUpgrade({
+  upgrade,
+  planName,
+  amountDue,
+  partnerName,
+}: {
+  upgrade: SubscriptionUpgrade;
+  planName: string;
+  amountDue: { subscriptionMinor: number; depositMinor: number; totalMinor: number };
+  /** The partner whose terms the upgrade was priced on (the subscription's `partner.name`). */
+  partnerName?: string | null;
+}) {
   const lapsed = (asDate(upgrade.validUntil)?.getTime() ?? Infinity) < Date.now();
   return (
     <>
       <UpgradeBreakdown
         newPlan={planName}
         priceMinor={upgrade.newPriceMinor}
+        partner={upgrade.partnerMinor ? { name: partnerName ?? '', offMinor: upgrade.partnerMinor } : null}
         creditMinor={upgrade.creditMinor}
         unusedDays={upgrade.unusedDays}
         fromPlan={upgrade.fromPlanName}
@@ -130,7 +152,7 @@ export function UpgradeChooser({
                   <strong>{planWithOption({ name: o.planName, duration: o.duration })}</strong> · {t.upBooks(o.maxSimultaneousBooks)}
                   <span className="muted small">
                     {' '}
-                    {money(o.priceMinor)} − {money(o.creditMinor)} {o.discountLabel ? `· ${o.discountLabel}` : ''}
+                    {money(o.priceMinor)} {o.partnerMinor > 0 ? `− ${money(o.partnerMinor)} ` : ''}− {money(o.creditMinor)} {o.discountLabel ? `· ${o.discountLabel}` : ''}
                   </span>
                   <span className="upgrade-pay">{t.upPayNow(money(o.totalMinor))}</span>
                 </span>
@@ -140,6 +162,7 @@ export function UpgradeChooser({
           <UpgradeBreakdown
             newPlan={planWithOption({ name: chosen.planName, duration: chosen.duration })}
             priceMinor={chosen.priceMinor}
+            partner={chosen.partner ? { name: chosen.partner.name, offMinor: chosen.partnerMinor } : null}
             creditMinor={chosen.creditMinor}
             unusedDays={current.unusedDays}
             fromPlan={current.planName}
@@ -148,6 +171,7 @@ export function UpgradeChooser({
             totalMinor={chosen.totalMinor}
             runs={{ from: day(chosen.startAt), to: day(chosen.endAt) }}
           />
+          {chosen.partner?.billTo === 'PARTNER' && <p className="muted small">{pt.salePartnerPays(chosen.partner.name)}</p>}
           <p className="muted small">{t.upValidUntil(day(quote.validUntil))}</p>
           {error && (
             <p className="form-error" role="alert">

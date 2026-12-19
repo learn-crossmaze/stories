@@ -88,6 +88,8 @@ export interface Subscription {
   memberDiscount?: { discountId: string; name: string; offMinor: number; status: 'APPROVED' | 'AWAITING_APPROVAL' | 'REJECTED'; givenBy: { uid: string; name: string } } | null;
   /** An upgrade: the pro-rata credit for the plan it replaces (functions/src/billing/upgrade.ts). */
   upgrade?: SubscriptionUpgrade;
+  /** The partner whose terms the plan was sold on (docs/PARTNERS.md). */
+  partner?: { partnerId: string; name: string; offMinor: number; billTo: 'MEMBER' | 'PARTNER' } | null;
   startAt: unknown;
   endAt: unknown;
   /** An upgraded term: when it ended (earlier than endAt). */
@@ -103,6 +105,8 @@ export interface SubscriptionUpgrade {
   unusedDays: number;
   creditMinor: number;
   newPriceMinor: number;
+  /** What the member's partner's terms took off the new plan (absent on upgrades from before partners). */
+  partnerMinor?: number;
   validUntil: unknown;
 }
 
@@ -118,6 +122,9 @@ export interface UpgradeOption {
   discountMinor: number;
   discountLabel: string | null;
   priceMinor: number;
+  /** What the member's partner's terms take off `priceMinor` (0: none). */
+  partnerMinor: number;
+  partner: { name: string; billTo: 'MEMBER' | 'PARTNER' } | null;
   creditMinor: number;
   subscriptionMinor: number;
   depositMinor: number;
