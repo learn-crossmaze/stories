@@ -15,6 +15,7 @@ import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { inChunks } from '../core/sweep.js';
 import { attendanceMonthMachine, type AttendanceMonthStatus, correctionMachine } from '../machines/hr.js';
+import { requireTurn, startLine, tellManager } from './approvalLine.js';
 import { atIST, businessDate, datesOfMonth, type DayLeave, type DayResult, type DayShortLeave, DEFAULT_RULES, evaluateDay, monthOf, type ShiftRules, summarize } from './attendanceRules.js';
 import { checkCorrectionLimits, checkEditLimits, countChange, recordException } from './attendanceLimits.js';
 import { fieldDayOn, type FieldDayNote, type PlaceNote, placeForPunch, position } from './attendancePlaces.js';
@@ -400,6 +401,8 @@ export const requestCorrection = command(
     if (existing.exists && existing.get('status') === 'PENDING') throw errors.conflict('ALREADY_REQUESTED', 'A correction for this day is already waiting for approval.');
     // The limits the organization or branch set: how far back, and how many a month (each request counts, a day asked again too).
     const counts = await checkCorrectionLimits(tx, input.orgId, employee, input.date);
+    // To the person's manager first, where the organization has reporting lines on (D64).
+    const line = await startLine(tx, input.orgId, employee, 'corrections.approve');
     const data = {
       orgId: input.orgId,
       employeeId: employee.id,
@@ -417,8 +420,10 @@ export const requestCorrection = command(
       requestedAt: FieldValue.serverTimestamp(),
       decidedBy: null,
       decisionNote: null,
+      line,
     };
     tx.set(ref, data);
+    tellManager(tx, input.orgId, line, 'attendanceCorrections', data, requestId, actor.uid);
     countChange(tx, counts, employee, data.month, 'asked');
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
       action: 'attendance.requestCorrection',
@@ -444,6 +449,7 @@ export const decideCorrection = command(
     if (corr.get('employeeUid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't approve your own correction.");
     const employee = await loadEmployee(tx, input.orgId, corr.get('employeeId'));
     if (!(await canFor(actor, 'corrections.approve', input.orgId, employee.get('branchId'), tx))) throw errors.forbidden();
+    await requireTurn(tx, actor, input.orgId, corr, 'corrections.approve', (employee.get('branchId') as string | null) ?? null);
     if (input.decision === 'REJECT' && input.note.length < 3) throw errors.invalid('Say why the correction is rejected.');
     const applied = input.decision === 'APPROVE' ? await correctDay(tx, input.orgId, employee, corr.get('date'), corr.get('checkIn'), corr.get('checkOut'), 'CORRECTION') : null;
     applied?.write({ correctionId: ref.id });

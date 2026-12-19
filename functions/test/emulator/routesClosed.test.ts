@@ -107,6 +107,11 @@ const IDS: Record<string, string> = {
   changeId: 'chg_1',
   compOffId: 'co_1',
   shortLeaveId: 'sl_1',
+  // 2026-12-18: a resignation, and hiring (an opening, an application, an interview), each someone else's.
+  resignationId: 'resig_1',
+  openingId: 'open_1',
+  applicationId: 'app_1',
+  interviewId: 'int_1',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -137,6 +142,8 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'discounts-save': { kind: 'PERCENT', percent: 10 },
   'invoices-saveSettings': { registration: null },
   'invoices-saveBranch': { registration: null },
+  // 2026-12-18: an interview is booked for a time with an offset, from now to a year ahead.
+  'hiring-bookInterview': { at: '2099-01-01T10:00:00+05:30' },
   // A week is named by its Monday.
   ...Object.fromEntries(
     ['reviews-get', 'reviews-start', 'reviews-refreshFigures', 'reviews-save', 'reviews-close', 'reviews-reopen', 'reviews-addAction'].map((a) => [a, { week: '2026-11-16' }]),
@@ -175,6 +182,10 @@ async function seed() {
     org(`calendarRequests/${IDS.changeId}`, { date: '2026-11-20', month: '2026-11', year: '2026', kind: 'HOLIDAY', reason: 'Probe reason', status: 'PENDING', requestedBy: 'someone-else' }),
     org(`compOffs/${IDS.compOffId}`, { status: 'PENDING', employeeUid: 'someone-else', date: '2026-11-15', year: '2026', days: 1, expiresOn: '2099-01-01', requestedBy: 'someone-else' }),
     org(`shortLeaves/${IDS.shortLeaveId}`, { status: 'PENDING', employeeUid: 'someone-else', date: '2026-11-20', month: '2026-11', from: '10:00', minutes: 60, appliedBy: 'someone-else' }),
+    org(`resignations/${IDS.resignationId}`, { status: 'SUBMITTED', employeeUid: 'someone-else', proposedLastDay: '2099-01-01', noticeDays: 30 }),
+    org(`jobOpenings/${IDS.openingId}`, { title: 'Probe opening', status: 'OPEN', positions: 1, filled: 0 }),
+    org(`jobApplications/${IDS.applicationId}`, { openingId: IDS.openingId, openingTitle: 'Probe opening', stage: 'SHORTLISTED', interviewerUids: [], cv: null, employeeId: null }),
+    org(`interviews/${IDS.interviewId}`, { applicationId: IDS.applicationId, status: 'BOOKED', interviewerUids: ['someone-else'], interviewers: [], at: new Date(Date.now() - 60_000), feedback: {} }),
     org(`offerLetters/${IDS.offerId}`, { status: 'RELEASED', employeeUid: 'someone-else' }),
     org(`members/${IDS.memberId}/notes/${IDS.noteId}`, { text: 'Probe note', authorUid: 'someone-else' }),
     org(`kiosks/${IDS.kioskId}`, { status: 'ACTIVE', sleep: 'HOURS' }),

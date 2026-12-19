@@ -39,7 +39,7 @@ Docs:
 - [docs/DATABASE.md](docs/DATABASE.md): Firestore data model, ERD, indexes, concurrency
 - [docs/RBAC.md](docs/RBAC.md): security architecture, roles & permissions, rules
 - [docs/BUSINESS_RULES.md](docs/BUSINESS_RULES.md): final rules, state machines, open decisions
-- [docs/DECISIONS.md](docs/DECISIONS.md): every decision (D1–D51), why, and where it lives
+- [docs/DECISIONS.md](docs/DECISIONS.md): every decision (D1–D66), why, and where it lives
 - [docs/CONFIGURATION.md](docs/CONFIGURATION.md): every setting, where it lives, organization or branch, who changes it
 - [docs/HARDCODING_REVIEW.md](docs/HARDCODING_REVIEW.md): what is a setting, what is fixed on purpose, what is still open
 - [docs/MODULES.md](docs/MODULES.md), [docs/MODULES_MAP.md](docs/MODULES_MAP.md): backend modules, their rules and who depends on whom
@@ -51,6 +51,7 @@ Docs:
 - [docs/CASHBOOK.md](docs/CASHBOOK.md): each branch's cash book — cash payments entered by themselves, petty cash, handovers to the accountant, closing the day, reports
 - [docs/EXPENSES.md](docs/EXPENSES.md): bills and expenses — raised with the bill, approved by amount, paid from petty cash or by bank, bills due, reports
 - [docs/PURCHASING.md](docs/PURCHASING.md): purchasing — vendors, purchase orders approved by amount and sent to the vendor, receiving books against them, vendor bills checked against what came, reports
+- [docs/HIRING.md](docs/HIRING.md): hiring — job openings per branch, applications from the website or staff with private CVs, interviews with each interviewer's notes and rating, the offer letter and joining
 - [docs/INVOICES.md](docs/INVOICES.md): receipts for every payment, GST tax invoices and credit notes numbered without gaps, the GST settings and monthly summary, and member discounts with their approval
 - [docs/HELP.md](docs/HELP.md): the Help guides, Help for this page, What's new, and the Training hub (`npm run gen:help` writes the help index)
 - [docs/RBAC_TABLE.md](docs/RBAC_TABLE.md): which role holds which permission (generated)

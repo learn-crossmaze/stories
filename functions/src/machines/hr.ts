@@ -248,7 +248,13 @@ export const employeeMachine = new StateMachine<EmployeeStatus>({
   },
   initial: ['DRAFT', 'ACTIVE'],
   transitions: [
-    { from: 'DRAFT', to: 'ONBOARDING', note: "Onboarding starts, with a copy of the organization's checklist.", permission: 'employees.lifecycle', action: moveAction('START_ONBOARDING') },
+    {
+      from: 'DRAFT',
+      to: 'ONBOARDING',
+      note: "Onboarding starts, with a copy of the organization's checklist (also when Hiring marks the candidate as joined).",
+      permission: 'employees.lifecycle',
+      action: [moveAction('START_ONBOARDING'), 'hiring.joined'],
+    },
     {
       from: 'ONBOARDING',
       to: 'ACTIVE',
@@ -256,7 +262,13 @@ export const employeeMachine = new StateMachine<EmployeeStatus>({
       permission: 'employees.lifecycle',
       action: moveAction('ACTIVATE'),
     },
-    { from: 'ACTIVE', to: 'NOTICE_PERIOD', note: 'Resigned: the last working day and a reason.', permission: 'employees.lifecycle', action: moveAction('RESIGN') },
+    {
+      from: 'ACTIVE',
+      to: 'NOTICE_PERIOD',
+      note: 'Resigned: the last working day and a reason, entered by HR or agreed when HR accepts the resignation the person handed in (D65).',
+      permission: 'employees.lifecycle',
+      action: [moveAction('RESIGN'), 'resignation.accept'],
+    },
     { from: 'NOTICE_PERIOD', to: 'ACTIVE', note: 'The resignation is withdrawn.', permission: 'employees.lifecycle', action: moveAction('WITHDRAW_RESIGNATION') },
     {
       from: 'ACTIVE',
@@ -268,9 +280,10 @@ export const employeeMachine = new StateMachine<EmployeeStatus>({
     {
       from: 'NOTICE_PERIOD',
       to: 'OFFBOARDING',
-      note: 'Offboarding starts (the exit date defaults to the end of the notice period); the offboarding checklist starts.',
+      note: 'Offboarding starts (the exit date defaults to the end of the notice period); the offboarding checklist starts. Stories starts it the day after the last working day of an accepted resignation.',
       permission: 'employees.lifecycle',
-      action: moveAction('START_OFFBOARDING'),
+      by: ['system'],
+      action: [moveAction('START_OFFBOARDING'), 'resignation.complete'],
     },
     {
       from: 'OFFBOARDING',
@@ -447,5 +460,40 @@ export const offerAcceptanceMachine = new StateMachine<OfferAcceptanceStatus>({
   transitions: [
     { from: 'WAITING', to: 'ACCEPTED', note: 'The person presses I accept: while joining, the checklist item "Offer letter signed" is ticked.', by: ['employee'], action: 'employee.offer.accept' },
     { from: 'WAITING', to: 'DECLINED', note: 'The person declines, with a reason.', by: ['employee'], action: 'employee.offer.decline' },
+  ],
+});
+
+export const RESIGNATION_STATUSES = ['SUBMITTED', 'ACCEPTED', 'WITHDRAWN', 'COMPLETED'] as const;
+export type ResignationStatus = (typeof RESIGNATION_STATUSES)[number];
+
+/** A resignation handed in from the person's own login (hr/resignations.ts; docs/HRMS.md §16; docs/DECISIONS.md D65). */
+export const resignationMachine = new StateMachine<ResignationStatus>({
+  name: 'resignation',
+  title: 'resignation',
+  collection: 'orgs/{orgId}/resignations',
+  summary:
+    "An employee's resignation, handed in by them with the last working day they propose (the notice period of their job title decides the " +
+    'earliest one they are held to). HR agrees the last working day, or a shorter one with the reason, and the person serves their notice; the ' +
+    'day after the last working day Stories starts their offboarding, and HR completes it as before. One open resignation per person.',
+  states: { SUBMITTED: 'handed in, waiting for HR', ACCEPTED: 'accepted: serving notice', WITHDRAWN: 'withdrawn', COMPLETED: 'completed: the last working day has passed' },
+  initial: ['SUBMITTED'],
+  transitions: [
+    {
+      from: 'SUBMITTED',
+      to: 'ACCEPTED',
+      note: "Accepted by HR at the person's branch (never their own), with the last working day agreed; a different day than proposed needs the reason. The person starts serving notice.",
+      permission: 'employees.lifecycle',
+      action: 'resignation.accept',
+    },
+    { from: 'SUBMITTED', to: 'WITHDRAWN', note: 'Withdrawn by the person before HR accepts it.', by: ['employee'], action: 'resignation.withdraw' },
+    { from: 'ACCEPTED', to: 'WITHDRAWN', note: 'HR lets the person stay: the notice period ends and they are active again (Withdraw resignation on the employee).', permission: 'employees.lifecycle', action: moveAction('WITHDRAW_RESIGNATION') },
+    {
+      from: 'ACCEPTED',
+      to: 'COMPLETED',
+      note: 'The last working day passed (hourly job), or HR started the offboarding: the person is offboarding.',
+      permission: 'employees.lifecycle',
+      by: ['system'],
+      action: ['resignation.complete', moveAction('START_OFFBOARDING')],
+    },
   ],
 });

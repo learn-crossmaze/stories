@@ -28,10 +28,10 @@ export const AREAS = {
   circulation: ['desk', 'reserv', 'transfer', 'phase1'],
   delivery: ['deliver'],
   // 2026-12-18: offer (offer letters answered online, offerAnswers). 2026-12-19: kiosk and register (check-in kiosks, the
-  // attendance register, docs/HRMS.md §8).
+  // attendance register, docs/HRMS.md §8); reportingLine, resignation and orgChart (docs/HRMS.md §15–16).
   hr: [
     'hr', 'attendance', 'leave', 'payroll', 'employee', 'people', 'document', 'letter', 'onboarding', 'aadhaar', 'ifsc', 'myEmployee', 'myProfile', 'checklist',
-    'accessPanel', 'recordDelete', 'deleteRecord', 'offer', 'kiosk', 'register',
+    'accessPanel', 'recordDelete', 'deleteRecord', 'offer', 'kiosk', 'register', 'reportingLine', 'resignation', 'orgChart',
   ],
   messaging: ['whatsapp', 'email', 'notification'],
   // 2026-12-18: birthdays, records missing details, page action menus, ID cards and payslips in bulk (docs/DECISIONS.md D45-D49).
@@ -51,6 +51,9 @@ export const AREAS = {
   // Vendors, purchase orders, receiving books against them and vendor bills (docs/PURCHASING.md); Receive books takes
   // the order's lines, so its tests come too.
   purchasing: ['purchasing', 'receive'],
+  // Job openings, applications, interviews, offers and joining (docs/HIRING.md); Make offer and Joined add and move
+  // employee records, so the offer letter tests come too.
+  hiring: ['hiring', 'interview', 'offer'],
   site: { match: ['site', 'website', 'blog'], site: true },
   console: [
     'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',

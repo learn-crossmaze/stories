@@ -13,6 +13,7 @@ import { inChunks, sweep } from '../core/sweep.js';
 import { compOffMachine } from '../machines/hr.js';
 import { dayContext, ensureWorking, ms, ownEmployee, recordRef } from './attendance.js';
 import { businessDate, monthOf } from './attendanceRules.js';
+import { requireTurn, startLine, tellManager } from './approvalLine.js';
 import { auditCtx, date } from './common.js';
 import { available, balanceRef, bump, compOffCover, compOffsCol, ledger, requestsCol } from './leave.js';
 import { days2 } from './leaveRules.js';
@@ -59,7 +60,9 @@ export const request = command(
     const worked = ms(day.get('checkIn')) && ms(day.get('checkOut')) ? (day.get('status') as string) : null;
     if (worked !== 'PRESENT' && worked !== 'HALF_DAY') throw errors.conflict('NOT_WORKED', `The attendance for ${input.date} shows no full or half day's work.`, 'date');
     const days = worked === 'PRESENT' ? 1 : 0.5;
-    tx.set(ref, {
+    // To the person's manager first, where the organization has reporting lines on (D64).
+    const line = await startLine(tx, input.orgId, employee, 'leave.approve');
+    const record = {
       orgId: input.orgId,
       employeeId: employee.id,
       employeeName: employee.get('fullName'),
@@ -79,7 +82,10 @@ export const request = command(
       decidedBy: null,
       decisionNote: null,
       lapsedDays: null,
-    });
+      line,
+    };
+    tx.set(ref, record);
+    tellManager(tx, input.orgId, line, 'compOffs', record, requestId, actor.uid);
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
       action: 'leave.compOffRequest',
       entityType: 'employee',
@@ -109,6 +115,7 @@ export const decide = command(
     if (!(await canFor(actor, 'leave.approve', input.orgId, branchId, tx))) throw errors.forbidden();
     if (req.get('status') !== 'PENDING') throw errors.conflict('NOT_PENDING', 'This comp-off has already been decided.');
     if (req.get('employeeUid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't approve your own comp-off.");
+    await requireTurn(tx, actor, input.orgId, req, 'leave.approve', branchId);
     if (input.decision === 'REJECT' && input.note.length < 3) throw errors.invalid('Say why the comp-off is rejected.', 'note');
     const approve = input.decision === 'APPROVE';
     const days = req.get('days') as number;

@@ -63,6 +63,7 @@ const data = {
   bulkBooks: await import('../data/bulkBooks'),
   catalogue: await import('../data/catalogue'),
   circulation: await import('../data/circulation'),
+  hiring: await import('../data/hiring'),
   hr: await import('../data/hr'),
   hrDocuments: await import('../data/hrDocuments'),
   inventory: await import('../data/inventory'),
@@ -73,6 +74,7 @@ const data = {
   org: await import('../data/org'),
   payroll: await import('../data/payroll'),
   records: await import('../data/records'),
+  resignations: await import('../data/resignations'),
   setupCounts: await import('../data/setupCounts'),
 };
 
@@ -88,7 +90,7 @@ const MONTH = '2026-12';
 
 /** Every read the screens make, with each choice of filter and order they offer. */
 async function everyRead() {
-  const { attendance, billing, bulkBooks, catalogue, circulation, hr, hrDocuments, inventory, leave, members, notifications, offers, org, payroll, records, setupCounts } = data;
+  const { attendance, billing, bulkBooks, catalogue, circulation, hiring, hr, hrDocuments, inventory, leave, members, notifications, offers, org, payroll, records, resignations, setupCounts } = data;
   const own = { ownUid: 'u1' };
   for (const scope of SCOPES) {
     const staff = { scope: [...scope] as string[] | 'ALL' };
@@ -119,6 +121,9 @@ async function everyRead() {
     await offers.listOffers(O, staff.scope);
     hr.forgetEmployees();
     await hr.listEmployees(O, staff.scope);
+    // 2026-12-18: resignations at the branches, job openings (docs/HRMS.md §16, docs/HIRING.md).
+    await resignations.resignationsIn(O, staff.scope);
+    await hiring.listOpenings(O, staff.scope);
     // Members, money, lending, the audit trail.
     await billing.memberSubscriptions(O, 'm1', staff.scope);
     await billing.memberPayments(O, 'm1', staff.scope);
@@ -142,6 +147,13 @@ async function everyRead() {
   await leave.myLedger(O, 'u1', YEAR);
   await leave.myShortLeaves(O, 'u1');
   await leave.myCompOffs(O, 'u1');
+  // 2026-12-18: one's own resignations, those of the people who report to one, and the interviews one is chosen for.
+  await resignations.myResignations(O, 'u1');
+  await resignations.teamResignations(O, 'u1');
+  await hiring.myInterviews(O, 'u1');
+  // An opening's applications and an application's interviews, asked at its branch.
+  await hiring.applicationsFor(O, { id: 'jo1', branchId: B });
+  await hiring.interviewsFor(O, { id: 'ja1', branchId: B });
   await payroll.salaryHistory(O, '', own);
   await payroll.employeePayslips(O, '', own);
   await hrDocuments.employeeDocuments(O, 'e1');

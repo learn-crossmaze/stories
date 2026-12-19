@@ -1,0 +1,94 @@
+import { paths } from '../../paths';
+import { ask, end, EVERYONE, flow, type Guide, start, step, WHO } from '../kit';
+
+export const guide: Guide = {
+  key: 'resignations',
+  title: 'Reporting lines and resignations',
+  summary:
+    'Who reports to whom, shown as an org chart; requests that go to the person’s manager first; and resignations handed in from the person’s own login, agreed by HR, with the exit checklist.',
+  where: 'Staff → Org chart, Resignations; Master control → Reporting lines and notice; My employment → Resignation',
+  // Everyone on staff: anyone may resign, and anyone may be chosen to interview.
+  roles: EVERYONE,
+  routes: [paths.adminOrgChart, paths.adminResignations, paths.adminSettingsLines, paths.adminMyResignation],
+  module: 'people',
+  tasks: [
+    {
+      title: 'Set who someone reports to',
+      steps: [
+        'Open their record under Staff → Employees and change "Reports to" on its details.',
+        'Nobody can report to themselves, and the line can’t go round in a circle (A to B to A): Stories refuses it and says why.',
+        'Staff → Org chart shows the tree for a branch or a department. Press "Print" for a paper copy.',
+      ],
+    },
+    {
+      title: 'Send requests to the manager first (HR)',
+      steps: [
+        'Open Master control → Reporting lines and notice.',
+        'Under Reporting lines, choose "Yes, manager first", the hours the manager has, and how many hours before that they are reminded. Press "Save".',
+        'From then on, leave, short leave, comp-off and attendance corrections of someone with a manager go to that manager first. Requests already waiting stay as they were.',
+        'Where the manager hasn’t decided in time, the request goes to everyone who approves it at the branch, and they are told.',
+        'The manager still needs the right to approve it at the person’s branch. A manager without it isn’t sent requests: they go to everyone who approves, as before.',
+      ],
+    },
+    {
+      title: 'Decide a request that is with a manager',
+      steps: [
+        'Staff → Leave and Staff → Attendance (Corrections) show "With … until …" beside a request with its manager. Only the manager can decide it until then.',
+        'The manager sees "Waiting for you until …" and decides it as usual.',
+      ],
+    },
+    {
+      title: 'Set the notice periods (HR)',
+      steps: [
+        'Open Master control → Reporting lines and notice. Under Notice periods enter the organization’s days.',
+        'For a job title with a different notice period, enter its days in the table. Leave it empty to use the organization’s. Press "Save".',
+      ],
+    },
+    {
+      title: 'Hand in your resignation',
+      steps: [
+        'Open My employment → Resignation. It shows your notice period and the day it ends.',
+        'Propose your last working day, write a few words of reason and press "Hand in resignation".',
+        'HR and your manager are told. Until HR accepts it, you can press "Withdraw resignation".',
+      ],
+    },
+    {
+      title: 'Accept a resignation (HR)',
+      steps: [
+        'Open Staff → Resignations. "Waiting" lists those handed in.',
+        'Press "Accept". The last working day starts as the one proposed. Another day needs a reason, which is kept; a day before the notice period ends shortens the notice and is marked so.',
+        'The person serves notice from then on and is told their last working day. A manager sees their own people’s resignations here too, but only HR accepts them.',
+      ],
+    },
+    {
+      title: 'Work through the exit checklist (HR)',
+      steps: [
+        'In Staff → Resignations, open "Serving notice" and press "Exit checklist" beside the person.',
+        'Tick each step as it is done: work handed over, documents returned and given, and the final settlement, with a note of what it pays or recovers.',
+        'The day after the last working day the person moves to offboarding by themselves. Complete the offboarding on their record once these steps and the offboarding checklist are done: that ends their access, as before.',
+      ],
+    },
+  ],
+  flows: [
+    flow(
+      'A resignation from handing it in to leaving',
+      start('Resignation handed in with a proposed last day', WHO.employee),
+      ask('Withdrawn before HR accepts it?', { label: 'No', text: 'HR accepts it, with the last working day' }, { yes: 'Yes: nothing changes', who: WHO.employee }),
+      step('Serving notice; the exit checklist is worked through', WHO.hr),
+      step('The day after the last day: offboarding starts', WHO.stories),
+      step('Offboarding completed once the checklists are done', WHO.hr),
+      end('Access ends'),
+    ),
+    flow(
+      'A leave request with a reporting line',
+      start('Leave asked for by someone with a manager', WHO.employee),
+      ask('Did the manager decide in time?', { label: 'No', text: 'It goes to everyone who approves leave at the branch' }, { yes: 'Yes: decided by the manager', who: WHO.managers }),
+      end('Decided as usual'),
+    ),
+  ],
+  tips: [
+    'Reporting lines start switched off: nothing changes until HR switches them on.',
+    'The org chart shows only people working here; someone whose manager works elsewhere is shown at the top with a note.',
+    'A resignation can’t be handed in twice: withdraw the first, or ask HR.',
+  ],
+};

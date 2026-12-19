@@ -143,6 +143,12 @@ export const MODULES = {
       'The fixed list of member discounts the owners keep (a percentage or an amount, for some plans, between two dates), giving one when a plan is sold at the counter, a second person approving one above the limit before the payment is taken, and the reports per discount.',
     isNew: true,
   },
+  hiring: {
+    label: 'Hiring',
+    about:
+      "Job openings at each branch, applications from the website's job form or added by staff with their CVs, the stages from new to joined (interviews with each interviewer's notes and rating), making the offer letter and, once the person joins, their employee record and joining email.",
+    isNew: true,
+  },
   // Came after the switches but On from the start (docs/DECISIONS.md D38): it shows each person only the slide decks
   // of the Help guides, which are there for everyone anyway, and their own progress.
   training: {
@@ -339,6 +345,10 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['orderId', 'purchaseOrders', ['branchId']],
   ['billId', 'vendorBills', ['branchId']],
   ['invoiceId', 'invoices', ['branchId']],
+  ['openingId', 'jobOpenings', ['branchId']],
+  ['applicationId', 'jobApplications', ['branchId']],
+  ['interviewId', 'interviews', ['branchId']],
+  ['resignationId', 'resignations', ['branchId']],
 ];
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);

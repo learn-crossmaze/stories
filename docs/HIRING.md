@@ -1,0 +1,90 @@
+# Stories — Hiring
+
+How a branch finds new staff: **job openings** at a branch, **applications** from the website's job form or added
+by staff (with the candidate's CV kept private), the **stages** from new to joined, **interviews** with each
+interviewer's notes and rating, **Make offer** into the existing offer letter, and **Joined** into the employee record
+and its joining email. D66.
+
+- Server: `functions/src/hiring/`: `model.ts` (collections, the phone and email keys, checks at the branch),
+  `openings.ts`, `applications.ts` (adding, the website's applications, moving, offer, joined, the CV),
+  `interviews.ts`; the routes in `index.ts`. The states: `functions/src/machines/hiring.ts`
+  ([STATE_MACHINES.md](STATE_MACHINES.md)). The draft employee and the joining are HR's (`addDraftEmployee` in
+  `functions/src/hr/employees.ts`).
+- Web: `apps/web/src/admin/hiring/`: `Openings.tsx` (the openings, one opening and its applications),
+  `Application.tsx` (one candidate), `WebsiteApplications.tsx`, `MyInterviews.tsx`; `apps/web/src/data/hiring.ts`;
+  the words in `apps/web/src/strings/hiring.ts`.
+- Help: the *Hiring* guide (`apps/web/src/help/guides/hiring.ts`).
+
+## 1. The module, who uses it, and openings
+
+Everything here is the **`hiring` module** (*Hiring*, docs/MODULE_SWITCHES.md). It came after the switches, so it
+is **Off on the live project until a Super Admin switches it on** (`isNew`, D37), for the organization or one branch;
+it is On in the emulators. Where it is off at a branch its actions are refused there (`MODULE_OFF`) and its menu
+items are hidden.
+
+- **Permissions** (at the record's branch; head office records need every branch): `hiring.view` sees the branch's
+  openings, applications and their CVs, interviews and their feedback; `hiring.manage` changes them. Both are given
+  to Branch Owners, Senior Librarians and HR Admins (docs/RBAC_TABLE.md). Making an offer also needs `employees.add`
+  at the branch, marking someone joined `employees.lifecycle`.
+- **Interviewers** need no hiring permission: being chosen for an interview lets them see it and the candidate's
+  application and CV, and give their feedback (**Me → My interviews**, `/me/interviews`).
+- **Openings** (**Hiring → Job openings**, `/admin/hiring`; `hiring-saveOpening`, `hiring-setOpeningStatus`): a title
+  at one branch, with its department and job title (both optional), the number of places (1 to 50), notes, and the
+  website job (Website → Jobs) whose applications are for it. Statuses: OPEN (taking applications), ON_HOLD, CLOSED.
+  It closes by itself once as many candidates have joined as there are places (`filled`); the places can't be made
+  fewer than those filled. Applications are added only while it is open (`OPENING_CLOSED`).
+
+## 2. Applications
+
+- **Added by staff** (*Add application* on an opening, `hiring-addApplication`): name, phone and/or email (one of
+  them is needed), a note and the CV (PDF, JPEG or PNG).
+- **From the website** (**Hiring → Website applications**, `/admin/hiring/website`; `hiring-websiteInbox`,
+  `hiring-fromWebsite`): the website's job form submissions not followed up yet, for the organization that takes
+  them in (a branch's own, or the head office for those without a branch), each with the open openings the caller
+  manages (those linked to its website job first). *Add to opening* copies the name, phone, email, experience,
+  message and CV into an application and marks the submission handled (`ALREADY_TAKEN_IN` a second time). The
+  website keeps its own copy of the CV.
+- **Duplicates.** The same phone number (compared by its last ten digits) or email can apply only once for one
+  opening: a key document per opening and phone (`{openingId}_p_{digits}`) and per opening and email
+  (`{openingId}_e_{hash}`) is created with the application, so two at once can't both succeed
+  (`DUPLICATE_APPLICATION`). Earlier applications by the same phone or email for other openings are listed on the new
+  one (*Applied before*), with their stage.
+- **CVs are private.** Stored at `hiring/{orgId}/{applicationId}/{file}` (Storage rules refuse every client); read
+  only through `hiring-cv` by those with `hiring.view` at the branch and the application's interviewers.
+- **Stages** (`jobApplicationMachine`, field `stage`): NEW → SHORTLISTED → INTERVIEW_BOOKED → INTERVIEWED → OFFERED →
+  JOINED, one step at a time (another interview may be booked after one is held or cancelled); REJECTED, with the
+  reason, from any open stage (`hiring-move`; an interview booked for it is cancelled and its interviewers told).
+  Each move is kept in the application's history.
+
+## 3. Interviews
+
+- **Booking** (*Book interview* on a shortlisted or interviewed application, `hiring-bookInterview`): the time
+  (from now to a year ahead), how long (10 to 480 minutes), where, and one to five interviewers from the staff who
+  work at the branch (`hiring-interviewers` lists them). The interviewers are told (`interview.booked`), and told
+  again if it is cancelled (`hiring-cancelInterview`, with the reason; the application goes back to shortlisted).
+- **Feedback** (`hiring-interviewFeedback`): each interviewer gives their own notes and rating (1 to 5) once the
+  interview has started (`INTERVIEW_AHEAD` before), and may change it until the last interviewer has given theirs.
+  Then the interview is done and the application moves to INTERVIEWED with the average rating. Only the chosen
+  interviewers give feedback (`NOT_INTERVIEWER`).
+- States (`interviewMachine`): BOOKED → DONE or CANCELLED.
+
+## 4. Offer and joining
+
+- **Make offer** (`hiring-makeOffer`; `hiring.manage` and `employees.add` at the branch): adds the candidate to
+  People as a DRAFT employee (source HIRING) at the opening's branch, department and job title, with their phone and
+  email, and moves the application to OFFERED. The console then opens the employee's **Offer letters** tab with a
+  new offer letter ready to prepare (docs/HRMS.md §12): the offer letter flow is the existing one, filled in from that
+  record.
+- **Joined** (`hiring-joined`; `hiring.manage` and `employees.lifecycle` at the branch): the employee record moves
+  DRAFT → ONBOARDING with the joining date and the organization's onboarding checklist; the opening counts the place
+  filled (and closes at the last one); and the candidate is emailed, once, how to sign up and fill in their details
+  (`joining_welcome`, off until the organization switches that email on under Notifications). From there it is
+  self-onboarding (docs/HRMS.md §14).
+- A candidate rejected after the offer keeps their DRAFT employee record; HR deletes it as a mistaken record if it
+  is not wanted (docs/HRMS.md §2).
+
+## 5. Data
+
+`orgs/{orgId}/jobOpenings`, `orgs/{orgId}/jobApplications`, `orgs/{orgId}/interviews` and
+`orgs/{orgId}/jobApplicationKeys` (never read by clients); see docs/DATABASE.md. Firestore rules: openings for
+`hiring.view` at the branch; applications and interviews for that, and for the interviewers chosen for them.

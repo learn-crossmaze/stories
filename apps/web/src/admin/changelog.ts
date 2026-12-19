@@ -62,6 +62,40 @@ export const RELEASES: Release[] = [
   },
   {
     date: '2026-12-18',
+    title: 'Reporting lines and the org chart',
+    for: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'],
+    lines: [
+      'Staff → Org chart shows who reports to whom at a branch or in a department, as a tree you can print.',
+      'Master control → Reporting lines and notice: HR can send leave, short leave, comp-off and attendance corrections to the person’s manager (“Reports to”) first, for the hours set, with a reminder before. After that they go to everyone who approves them, as before. It starts switched off.',
+      'A request with a manager shows “With … until …” under Staff → Leave and Staff → Attendance; the manager sees “Waiting for you until …”. The manager still needs the right to approve at the branch.',
+      'Nobody can report to themselves, and a reporting line can’t go round in a circle.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Resignations from your own login',
+    for: ['ALL_STAFF'],
+    lines: [
+      'My employment → Resignation: hand in your resignation with the last working day you propose. It shows your notice period and the day it ends. You can withdraw it until HR accepts it.',
+      'HR and your manager are told. HR accepts it under Staff → Resignations with your last working day; another day needs a reason, and a day before your notice ends shortens it.',
+      'HR works through the exit checklist (handover, documents, final settlement). The day after the last working day the person moves to offboarding by themselves; completing it ends their access, as before.',
+      'HR sets the notice period for the organization and for each job title in Master control → Reporting lines and notice.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Hiring',
+    for: ['ALL_STAFF'],
+    lines: [
+      'Hiring → Job openings: open a job at a branch, add candidates with their CV, or take them in from the website’s Careers form under Hiring → Website applications. The same phone or email can’t apply twice for one opening.',
+      'Move each candidate along: shortlist, book an interview with staff of the branch, reject with the reason, make an offer and mark them joined. CVs are private to those who see hiring at the branch and the interviewers.',
+      'My employment → My interviews lists the interviews you are chosen for: open the CV and give your notes and rating once it has started.',
+      '“Make offer” adds the candidate to People and opens their offer letter, filled in. “Joined” starts their onboarding and emails them how to sign in.',
+      'Hiring is switched on in Master control → Modules; it starts off.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Attendance register',
     for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN'],
     lines: [

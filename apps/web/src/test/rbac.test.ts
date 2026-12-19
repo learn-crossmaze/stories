@@ -46,7 +46,8 @@ describe('navigation', () => {
   const emp = claims({ corp: { r: ['EMP'], b: ['cen'] } });
   const del = claims({ corp: { r: ['DEL'], b: ['cen'] } });
   const web = claims({ corp: { r: ['WEB'], b: ['*'] } });
-  const MY = 'My employment: My profile, My attendance, My leave, My payslips, Complete my profile';
+  // 2026-12-18: everyone's interviews and their own resignation (docs/HIRING.md, docs/HRMS.md §16).
+  const MY = 'My employment: My profile, My attendance, My leave, My payslips, Complete my profile, My interviews, Resignation';
   // Everyone on staff has Help and the Training hub, last in the menu (docs/HELP.md).
   const HELP = 'Help and training: Help, Training hub';
 
@@ -70,8 +71,10 @@ describe('navigation', () => {
     // (docs/EXPENSES.md), 2026-12-18;
     // 90: and Purchase orders, Vendors, Vendor bills, Purchasing reports and Purchasing settings (docs/PURCHASING.md),
     // 2026-12-19; 94: and Tax invoices, GST invoices, Member discounts and Discount approvals (docs/INVOICES.md), 2026-12-19
-    // (both lanes met on 2026-12-19); 96: and Holiday calendar and Leave policies (docs/HRMS.md §8, §9), 2026-12-19.
-    expect(labels(claims({}, true))).toHaveLength(96);
+    // (both lanes met on 2026-12-19); 96: and Holiday calendar and Leave policies (docs/HRMS.md §8, §9), 2026-12-19;
+    // 103: and Org chart, Resignations, Reporting lines and notice, Resignation (docs/HRMS.md §15–16), Job openings,
+    // Website applications and My interviews (docs/HIRING.md), 2026-12-18.
+    expect(labels(claims({}, true))).toHaveLength(103);
     expect(menu(emp)).toEqual(['Dashboard', MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
@@ -86,7 +89,7 @@ describe('navigation', () => {
       'Cash and bills: Cash book, Cash reports, Expenses, Tax invoices',
       // The counter sees the branch's purchase orders and receives books against them (2026-12-19).
       'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
-      'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile',
+      'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile, My interviews, Resignation',
       HELP,
     ]);
     expect(menu(web)).toEqual([
@@ -106,9 +109,11 @@ describe('navigation', () => {
       // HR raises and approves expenses for all branches; the cash book isn't theirs (2026-12-18).
       'Cash and bills: Expenses, Bills due, Expense reports',
       // HR decides the branches' calendar requests and keeps the leave policies (2026-12-19).
-      'Staff: Overview, Employees, Documents, Letters, Attendance, Holiday calendar, Kiosks, Leave, Payroll',
+      // 2026-12-18: the org chart, resignations, hiring and the reporting lines' settings (docs/HRMS.md §15–16, docs/HIRING.md).
+      'Staff: Overview, Employees, Org chart, Resignations, Documents, Letters, Attendance, Holiday calendar, Kiosks, Leave, Payroll',
+      'Hiring: Job openings, Website applications',
       'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
-      'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Leave policies, Document types, Letter templates, Payroll settings',
+      'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Leave policies, Reporting lines and notice, Document types, Letter templates, Payroll settings',
       MY,
       HELP,
     ]);
@@ -137,8 +142,10 @@ describe('navigation', () => {
         'Enquiries: Enquiries, Enquiries overview, Submissions',
         // and finds its tax invoices (docs/INVOICES.md, 2026-12-19).
         'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports, Tax invoices',
-        // A branch manager asks for changes to the branch's calendar (2026-12-19).
-        'Staff: Overview, Employees, Letters, Attendance, Holiday calendar, Kiosks, Leave',
+        // A branch manager asks for changes to the branch's calendar (2026-12-19); sees the branch's org chart and
+        // resignations, and hires for it (2026-12-18, docs/HRMS.md §15–16, docs/HIRING.md).
+        'Staff: Overview, Employees, Org chart, Resignations, Letters, Attendance, Holiday calendar, Kiosks, Leave',
+        'Hiring: Job openings, Website applications',
         'Master control: All settings, WhatsApp, Delivery',
       ]),
     );

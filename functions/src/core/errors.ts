@@ -240,6 +240,12 @@ export const REASONS = {
   COMP_OFF_LAPSED: { kind: 'failed-precondition', message: 'It is too late for a comp-off for this day: it would already have expired.' },
   COMP_OFF_EXPIRED: { kind: 'failed-precondition', message: 'Comp-off days can only be taken before they expire.' },
   OVERLAPS: { kind: 'failed-precondition', message: 'Leave already covers some of these dates.' },
+  /** Reporting lines (hr/approvalLine.ts; D64): a request still with the person's manager, or a manager who would close a loop. */
+  WITH_MANAGER: { kind: 'failed-precondition', message: "This request is with the person's manager first. It comes to you if it isn't decided in time." },
+  MANAGER_LOOP: { kind: 'failed-precondition', message: "This would make a loop in the reporting lines: the manager reports, directly or through others, to this person." },
+  /** Resignations (hr/resignations.ts; D65): one already waiting, or one no longer open to the change asked. */
+  RESIGNATION_OPEN: { kind: 'failed-precondition', message: 'A resignation is already waiting for HR. Withdraw it first, or ask HR.' },
+  NOT_RESIGNABLE: { kind: 'failed-precondition', message: 'Only someone working here, and not already leaving, can resign.' },
   LETTER_CHANGED: { kind: 'failed-precondition', message: 'Something this letter depends on changed while it was being prepared. Please try again.' },
   NOT_OFFERABLE: { kind: 'failed-precondition', message: 'Offer letters can only be released to employees who are in draft, onboarding or active.' },
   NOT_RELEASED: { kind: 'failed-precondition', message: 'Only a released letter can be withdrawn.' },
@@ -320,6 +326,13 @@ export const REASONS = {
   OWN_DISCOUNT: { kind: 'failed-precondition', message: 'You can’t approve or reject a discount you gave yourself. Someone else decides it.' },
   DISCOUNT_DECIDED: { kind: 'failed-precondition', message: 'This discount isn’t waiting for approval any more: someone decided it, or the plan was paid or cancelled.' },
   GST_TERMS_CHANGED: { kind: 'failed-precondition', message: 'GST was added to this plan’s price when it was sold, but this branch doesn’t issue tax invoices now. Cancel the plan and sell it again, or switch GST invoices back on, before the payment is taken.' },
+
+  // ---- Hiring: job openings, applications and interviews (hiring/; docs/HIRING.md).
+  OPENING_CLOSED: { kind: 'failed-precondition', message: 'This job opening is closed or on hold. Open it again first.' },
+  DUPLICATE_APPLICATION: { kind: 'failed-precondition', message: 'Someone with this phone number or email has already applied for this opening.' },
+  ALREADY_TAKEN_IN: { kind: 'failed-precondition', message: 'This application from the website has already been added to an opening.' },
+  NOT_INTERVIEWER: { kind: 'failed-precondition', message: 'Only the people this interview is booked with can record how it went.' },
+  INTERVIEW_AHEAD: { kind: 'failed-precondition', message: "This interview hasn't started yet. Record how it went once it has." },
 
   // ---- The website, WhatsApp and email.
   EMAIL_ERROR: { kind: 'failed-precondition', message: "The email couldn't be sent. Please try again." },

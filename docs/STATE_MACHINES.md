@@ -46,6 +46,10 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Check-in kiosk (`kiosk`) | `orgs/{orgId}/kiosks` | 2 | 1 |
 | Payroll run (`payrollRun`) | `orgs/{orgId}/payrollRuns` | 4 | 6 |
 | Employee (`employee`) | `orgs/{orgId}/employees` | 6 | 8 |
+| Resignation (`resignation`) | `orgs/{orgId}/resignations` | 4 | 4 |
+| Job opening (`jobOpening`) | `orgs/{orgId}/jobOpenings` | 3 | 5 |
+| Job application (`jobApplication`) | `orgs/{orgId}/jobApplications` | 7 | 13 |
+| Interview (`interview`) | `orgs/{orgId}/interviews` | 3 | 2 |
 | Employee document (`employeeDocument`) | `orgs/{orgId}/employees/{employeeId}/documents` | 6 | 10 |
 | Letter (`letter`) | `orgs/{orgId}/offerLetters` | 3 | 2 |
 | Offer acceptance (`offerAcceptance`) | `orgs/{orgId}/offerLetters` | 3 | 2 |
@@ -992,12 +996,12 @@ An employee's lifecycle. HR adds a draft record; a record made when roles are gr
 stateDiagram-v2
   [*] --> DRAFT
   [*] --> ACTIVE
-  DRAFT --> ONBOARDING: employee.start_onboarding
+  DRAFT --> ONBOARDING
   ONBOARDING --> ACTIVE: employee.activate
-  ACTIVE --> NOTICE_PERIOD: employee.resign
+  ACTIVE --> NOTICE_PERIOD
   NOTICE_PERIOD --> ACTIVE: employee.withdraw_resignation
   ACTIVE --> OFFBOARDING: employee.start_offboarding
-  NOTICE_PERIOD --> OFFBOARDING: employee.start_offboarding
+  NOTICE_PERIOD --> OFFBOARDING
   OFFBOARDING --> OFFBOARDED: employee.complete_offboarding
   OFFBOARDED --> ONBOARDING: employee.rehire
 ```
@@ -1013,14 +1017,161 @@ stateDiagram-v2
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `DRAFT` | `ONBOARDING` | `employees.lifecycle` | `employee.start_onboarding` | Onboarding starts, with a copy of the organization's checklist. |
+| `DRAFT` | `ONBOARDING` | `employees.lifecycle` | `employee.start_onboarding`, `hiring.joined` | Onboarding starts, with a copy of the organization's checklist (also when Hiring marks the candidate as joined). |
 | `ONBOARDING` | `ACTIVE` | `employees.lifecycle` | `employee.activate` | Marked as joined: every required onboarding item ticked, and a joining date. |
-| `ACTIVE` | `NOTICE_PERIOD` | `employees.lifecycle` | `employee.resign` | Resigned: the last working day and a reason. |
+| `ACTIVE` | `NOTICE_PERIOD` | `employees.lifecycle` | `employee.resign`, `resignation.accept` | Resigned: the last working day and a reason, entered by HR or agreed when HR accepts the resignation the person handed in (D65). |
 | `NOTICE_PERIOD` | `ACTIVE` | `employees.lifecycle` | `employee.withdraw_resignation` | The resignation is withdrawn. |
 | `ACTIVE` | `OFFBOARDING` | `employees.lifecycle` | `employee.start_offboarding` | Offboarding starts without notice (a termination): an exit date and a reason; the offboarding checklist starts. |
-| `NOTICE_PERIOD` | `OFFBOARDING` | `employees.lifecycle` | `employee.start_offboarding` | Offboarding starts (the exit date defaults to the end of the notice period); the offboarding checklist starts. |
+| `NOTICE_PERIOD` | `OFFBOARDING` | `employees.lifecycle`, Stories (automatic) | `employee.start_offboarding`, `resignation.complete` | Offboarding starts (the exit date defaults to the end of the notice period); the offboarding checklist starts. Stories starts it the day after the last working day of an accepted resignation. |
 | `OFFBOARDING` | `OFFBOARDED` | `employees.lifecycle` | `employee.complete_offboarding` | Every required offboarding item ticked: the person's roles in the organization are revoked in the same step. |
 | `OFFBOARDED` | `ONBOARDING` | `employees.lifecycle` | `employee.rehire` | Rehired: onboarding starts again. |
+
+## Resignation (`resignation`)
+
+An employee's resignation, handed in by them with the last working day they propose (the notice period of their job title decides the earliest one they are held to). HR agrees the last working day, or a shorter one with the reason, and the person serves their notice; the day after the last working day Stories starts their offboarding, and HR completes it as before. One open resignation per person.
+
+- Kept in: `orgs/{orgId}/resignations`, field `status`
+- A new resignation starts as: `SUBMITTED`
+- Final (nothing leaves it): `WITHDRAWN`, `COMPLETED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> SUBMITTED
+  SUBMITTED --> ACCEPTED: resignation.accept
+  SUBMITTED --> WITHDRAWN: resignation.withdraw
+  ACCEPTED --> WITHDRAWN: employee.withdraw_resignation
+  ACCEPTED --> COMPLETED
+  WITHDRAWN --> [*]
+  COMPLETED --> [*]
+```
+
+| Status | Means the resignation is |
+|---|---|
+| `SUBMITTED` | handed in, waiting for HR |
+| `ACCEPTED` | accepted: serving notice |
+| `WITHDRAWN` | withdrawn |
+| `COMPLETED` | completed: the last working day has passed |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `SUBMITTED` | `ACCEPTED` | `employees.lifecycle` | `resignation.accept` | Accepted by HR at the person's branch (never their own), with the last working day agreed; a different day than proposed needs the reason. The person starts serving notice. |
+| `SUBMITTED` | `WITHDRAWN` | the employee (their own) | `resignation.withdraw` | Withdrawn by the person before HR accepts it. |
+| `ACCEPTED` | `WITHDRAWN` | `employees.lifecycle` | `employee.withdraw_resignation` | HR lets the person stay: the notice period ends and they are active again (Withdraw resignation on the employee). |
+| `ACCEPTED` | `COMPLETED` | `employees.lifecycle`, Stories (automatic) | `resignation.complete`, `employee.start_offboarding` | The last working day passed (hourly job), or HR started the offboarding: the person is offboarding. |
+
+## Job opening (`jobOpening`)
+
+A job at one branch: its title, department and how many people are wanted. Applications are added only while it is open; it closes by itself once as many candidates have joined as there are places.
+
+- Kept in: `orgs/{orgId}/jobOpenings`, field `status`
+- A new job opening starts as: `OPEN`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> OPEN
+  OPEN --> ON_HOLD: hiring.openingStatus
+  ON_HOLD --> OPEN: hiring.openingStatus
+  OPEN --> CLOSED
+  ON_HOLD --> CLOSED: hiring.openingStatus
+  CLOSED --> OPEN: hiring.openingStatus
+```
+
+| Status | Means the job opening is |
+|---|---|
+| `OPEN` | open: taking applications |
+| `ON_HOLD` | on hold: no new applications for now |
+| `CLOSED` | closed |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `OPEN` | `ON_HOLD` | `hiring.manage` | `hiring.openingStatus` | Put on hold. |
+| `ON_HOLD` | `OPEN` | `hiring.manage` | `hiring.openingStatus` | Opened again. |
+| `OPEN` | `CLOSED` | `hiring.manage` | `hiring.openingStatus`, `hiring.joined` | Closed by hand, or by itself when the last place is filled (a candidate marked as joined). |
+| `ON_HOLD` | `CLOSED` | `hiring.manage` | `hiring.openingStatus` | Closed. |
+| `CLOSED` | `OPEN` | `hiring.manage` | `hiring.openingStatus` | Opened again (more places, or someone did not join). |
+
+## Job application (`jobApplication`)
+
+A candidate for one opening, from the website's job form or added by staff, with their CV kept private. It moves from new to joined one stage at a time (an interview may be booked again after one is held, or after one is cancelled); at any open stage it may be rejected, with the reason. Each move is kept in its history.
+
+- Kept in: `orgs/{orgId}/jobApplications`, field `stage`
+- A new job application starts as: `NEW`
+- Final (nothing leaves it): `JOINED`, `REJECTED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> NEW
+  NEW --> SHORTLISTED: hiring.move
+  SHORTLISTED --> INTERVIEW_BOOKED: hiring.interviewBook
+  INTERVIEWED --> INTERVIEW_BOOKED: hiring.interviewBook
+  INTERVIEW_BOOKED --> SHORTLISTED: hiring.interviewCancel
+  INTERVIEW_BOOKED --> INTERVIEWED: hiring.interviewFeedback
+  SHORTLISTED --> OFFERED: hiring.offer
+  INTERVIEWED --> OFFERED: hiring.offer
+  OFFERED --> JOINED: hiring.joined
+  NEW --> REJECTED: hiring.move
+  SHORTLISTED --> REJECTED: hiring.move
+  INTERVIEW_BOOKED --> REJECTED: hiring.move
+  INTERVIEWED --> REJECTED: hiring.move
+  OFFERED --> REJECTED: hiring.move
+  JOINED --> [*]
+  REJECTED --> [*]
+```
+
+| Status | Means the job application is |
+|---|---|
+| `NEW` | new |
+| `SHORTLISTED` | shortlisted |
+| `INTERVIEW_BOOKED` | interview booked |
+| `INTERVIEWED` | interviewed |
+| `OFFERED` | offered |
+| `JOINED` | joined |
+| `REJECTED` | rejected |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `NEW` | `SHORTLISTED` | `hiring.manage` | `hiring.move` | Shortlisted. |
+| `SHORTLISTED` | `INTERVIEW_BOOKED` | `hiring.manage` | `hiring.interviewBook` | An interview is booked; its interviewers are told. |
+| `INTERVIEWED` | `INTERVIEW_BOOKED` | `hiring.manage` | `hiring.interviewBook` | Another round is booked. |
+| `INTERVIEW_BOOKED` | `SHORTLISTED` | `hiring.manage` | `hiring.interviewCancel` | The interview is cancelled. |
+| `INTERVIEW_BOOKED` | `INTERVIEWED` | the employee (their own) | `hiring.interviewFeedback` | Every interviewer of the interview has given their notes and rating (each only their own; they need no hiring permission). |
+| `SHORTLISTED` | `OFFERED` | `hiring.manage` | `hiring.offer` | Make offer: an employee record is added for the candidate, and the offer letter is made from it. |
+| `INTERVIEWED` | `OFFERED` | `hiring.manage` | `hiring.offer` | Make offer, after the interview. |
+| `OFFERED` | `JOINED` | `hiring.manage` | `hiring.joined` | Joined: the employee record starts onboarding with the joining date, and the candidate is emailed how to sign in and fill in their details. |
+| `NEW` | `REJECTED` | `hiring.manage` | `hiring.move` | Rejected, with the reason. |
+| `SHORTLISTED` | `REJECTED` | `hiring.manage` | `hiring.move` | Rejected, with the reason. |
+| `INTERVIEW_BOOKED` | `REJECTED` | `hiring.manage` | `hiring.move` | Rejected, with the reason (the interview booked is cancelled). |
+| `INTERVIEWED` | `REJECTED` | `hiring.manage` | `hiring.move` | Rejected, with the reason. |
+| `OFFERED` | `REJECTED` | `hiring.manage` | `hiring.move` | The offer is declined or withdrawn, with the reason. |
+
+## Interview (`interview`)
+
+A time with a candidate and the staff who interview them, who are told when it is booked or cancelled. Each interviewer gives their own notes and rating once it has started.
+
+- Kept in: `orgs/{orgId}/interviews`, field `status`
+- A new interview starts as: `BOOKED`
+- Final (nothing leaves it): `DONE`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> BOOKED
+  BOOKED --> DONE: hiring.interviewFeedback
+  BOOKED --> CANCELLED
+  DONE --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the interview is |
+|---|---|
+| `BOOKED` | booked |
+| `DONE` | done: every interviewer has given feedback |
+| `CANCELLED` | cancelled |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `BOOKED` | `DONE` | the employee (their own) | `hiring.interviewFeedback` | The last interviewer gave their notes and rating. |
+| `BOOKED` | `CANCELLED` | `hiring.manage` | `hiring.interviewCancel`, `hiring.move` | Cancelled (or the candidate rejected); the interviewers are told. |
 
 ## Employee document (`employeeDocument`)
 

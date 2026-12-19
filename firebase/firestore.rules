@@ -79,6 +79,8 @@ service cloud.firestore {
         'leave.approve': '0G',
         'leave.adjust': '0H',
         'hr.config': '0I',
+        'hiring.view': '1p',
+        'hiring.manage': '1q',
         'salary.view': '0J',
         'salary.edit': '0K',
         'payslips.viewAll': '0L',
@@ -466,7 +468,8 @@ service cloud.firestore {
         allow write: if false;
       }
       match /attendanceCorrections/{c} {
-        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid);
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid)
+          || (signedIn() && resource.data.line.managerUid == request.auth.uid);
         allow write: if false;
       }
       match /attendanceSummaries/{s} {
@@ -491,7 +494,8 @@ service cloud.firestore {
       // Leave (docs/HRMS.md §9): requests, balances and the ledger follow the
       // attendance rule; leave types are org settings.
       match /leaveRequests/{r} {
-        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid);
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid)
+          || (signedIn() && resource.data.line.managerUid == request.auth.uid);
         allow write: if false;
       }
       match /leaveBalances/{bal} {
@@ -508,11 +512,36 @@ service cloud.firestore {
       }
       // Short leave and comp-off follow the leave rule; leave policies are org settings (docs/HRMS.md §9).
       match /shortLeaves/{s} {
-        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid);
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid)
+          || (signedIn() && resource.data.line.managerUid == request.auth.uid);
         allow write: if false;
       }
       match /compOffs/{c} {
-        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid);
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid)
+          || (signedIn() && resource.data.line.managerUid == request.auth.uid);
+        allow write: if false;
+      }
+      // Reporting lines (docs/HRMS.md §15): the four kinds of request above are also open to the manager they wait
+      // for (line.managerUid), who decides them first.
+      // Resignations (docs/HRMS.md §16): those who see employees at the person's branch, the person and their manager.
+      match /resignations/{r} {
+        allow read: if canAt(o, resource.data.branchId, 'employees.view') || (signedIn() && resource.data.employeeUid == request.auth.uid)
+          || (signedIn() && resource.data.managerUid == request.auth.uid);
+        allow write: if false;
+      }
+      // Hiring (docs/HIRING.md): openings, applications and interviews at a branch for those who see hiring there;
+      // an application and an interview also for the interviewers chosen for it. CVs are only read through
+      // hiring-cv; the one-per-phone-and-email keys are never read by clients.
+      match /jobOpenings/{j} {
+        allow read: if canAt(o, resource.data.branchId, 'hiring.view');
+        allow write: if false;
+      }
+      match /jobApplications/{a} {
+        allow read: if canAt(o, resource.data.branchId, 'hiring.view') || (signedIn() && request.auth.uid in resource.data.interviewerUids);
+        allow write: if false;
+      }
+      match /interviews/{i} {
+        allow read: if canAt(o, resource.data.branchId, 'hiring.view') || (signedIn() && request.auth.uid in resource.data.interviewerUids);
         allow write: if false;
       }
       match /leavePolicies/{p} {

@@ -98,6 +98,8 @@ describe('the file register', () => {
       logo: { orgId: 'o1', file: 'l.png' },
       // 2026-12-18: petty cash receipts and expense bills.
       cashReceipt: { orgId: 'o1', entryId: 'c1', file: 'receipt.jpg' },
+      // 2026-12-19: a candidate's CV kept with their application (hiring/applications.ts, D66).
+      applicationCv: { orgId: 'o1', applicationId: 'a1', file: 'cv.pdf' },
       expenseFile: { orgId: 'o1', expenseId: 'x1', file: 'bill-1.pdf' },
       // 2026-12-19: a purchase order's PDF, as emailed to its vendor.
       purchaseOrderPdf: { orgId: 'o1', orderId: 'po1', file: 'PO-2026-00001.pdf' },

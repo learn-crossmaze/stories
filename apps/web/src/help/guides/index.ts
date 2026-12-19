@@ -17,6 +17,7 @@ import { guide as expenses } from './expenses';
 import { guide as exportsFiles } from './exports-files';
 import { guide as feedback } from './feedback';
 import { guide as help } from './help';
+import { guide as hiring } from './hiring';
 import { guide as hrDocuments } from './hr-documents';
 import { guide as inventory } from './inventory';
 import { guide as kiosks } from './kiosks';
@@ -31,6 +32,7 @@ import { guide as plansPayments } from './plans-payments';
 import { guide as purchasing } from './purchasing';
 import { guide as reports } from './reports';
 import { guide as reservations } from './reservations';
+import { guide as resignations } from './resignations';
 import { guide as reviews } from './reviews';
 import { guide as signingIn } from './signing-in';
 import { guide as speedFiles } from './speed-files';
@@ -64,6 +66,8 @@ export const GUIDES: readonly Guide[] = [
   taxInvoices,
   purchasing,
   employees,
+  resignations,
+  hiring,
   attendance,
   kiosks,
   leave,

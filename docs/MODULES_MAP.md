@@ -11,18 +11,19 @@ composition root) and are left out too.
 | Module | Depends on (besides the core) | Used by |
 |---|---|---|
 | `billing` | `cashbook`, `catalogue`, `invoices`, `machines`, `members`, `messaging` | `circulation`, `delivery`, `members`, `organization`, `site`, `tools` |
-| `cashbook` | `machines` | `billing`, `delivery`, `expenses` |
+| `cashbook` | `machines` | `billing`, `delivery`, `expenses`, `hiring` |
 | `catalogue` | `organization` | `billing`, `hr`, `inventory`, `members`, `site`, `tools` |
 | `circulation` | `billing`, `inventory`, `machines`, `members`, `messaging` | `delivery`, `inventory`, `members`, `organization`, `tools` |
 | `delivery` | `billing`, `cashbook`, `circulation`, `inventory`, `machines`, `members`, `messaging` | `insights`, `members`, `tools` |
 | `enquiries` | `machines`, `members` | - |
 | `expenses` | `cashbook`, `machines` | - |
 | `feedback` | `machines`, `members` | - |
-| `hr` | `catalogue`, `machines` | `organization`, `records`, `tools` |
+| `hiring` | `cashbook`, `hr`, `machines` | - |
+| `hr` | `catalogue`, `machines` | `hiring`, `organization`, `records`, `tools` |
 | `insights` | `delivery`, `messaging` | `reviews` |
 | `inventory` | `catalogue`, `circulation`, `machines`, `purchasing` | `circulation`, `delivery`, `tools` |
 | `invoices` | - | `billing`, `members` |
-| `machines` | - | `billing`, `cashbook`, `circulation`, `delivery`, `enquiries`, `expenses`, `feedback`, `hr`, `inventory`, `members`, `messaging`, `purchasing`, `reviews`, `tools` |
+| `machines` | - | `billing`, `cashbook`, `circulation`, `delivery`, `enquiries`, `expenses`, `feedback`, `hiring`, `hr`, `inventory`, `members`, `messaging`, `purchasing`, `reviews`, `tools` |
 | `members` | `billing`, `catalogue`, `circulation`, `delivery`, `invoices`, `machines`, `messaging` | `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `records`, `tools` |
 | `messaging` | `machines` | `billing`, `circulation`, `delivery`, `insights`, `members`, `platform`, `purchasing` |
 | `organization` | `billing`, `circulation`, `hr` | `catalogue` |
@@ -77,6 +78,9 @@ flowchart LR
   expenses --> machines
   feedback --> machines
   feedback --> members
+  hiring --> cashbook
+  hiring --> hr
+  hiring --> machines
   hr -.-> catalogue
   hr --> machines
   insights --> delivery

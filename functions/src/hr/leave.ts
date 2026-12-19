@@ -13,6 +13,7 @@ import { readAll } from '../core/reads.js';
 import { id, name, reason } from '../core/schemas.js';
 import { inChunks, sweep } from '../core/sweep.js';
 import { leaveRequestMachine } from '../machines/hr.js';
+import { requireTurn, startLine, tellManager } from './approvalLine.js';
 import { contextFrom, ensureWorking, isClosed, lockRef, ms, ownEmployee, recordFor, recordRef, shortLeaveOf } from './attendance.js';
 import { businessDate, datesOfMonth, type DayLeave, monthOf } from './attendanceRules.js';
 import { auditCtx, date, holidayApplies, month, WORKING, year } from './common.js';
@@ -531,8 +532,10 @@ export const apply = command(
 
     const ref = requestsCol(input.orgId).doc();
     const approved = input.approve;
+    // To the person's manager first, where the organization has reporting lines on (D64); none once approved here.
+    const line = approved ? null : await startLine(tx, input.orgId, employee, 'leave.approve');
     markLeave?.();
-    tx.set(ref, {
+    const record = {
       orgId: input.orgId,
       employeeId: employee.id,
       employeeName: employee.get('fullName'),
@@ -561,7 +564,10 @@ export const apply = command(
       decidedByEmail: approved ? actor.email : null,
       ...(approved ? { decidedAt: FieldValue.serverTimestamp() } : {}),
       decisionNote: null,
-    });
+      line,
+    };
+    tx.set(ref, record);
+    tellManager(tx, input.orgId, line, 'leaveRequests', record, requestId, actor.uid);
     const request = { id: ref.id, typeId: input.typeId, year: y, from: input.from, to: input.to, days };
     if (!approved) bump(tx, input.orgId, employee, y, input.typeId, { pending: days });
     // One notice either way (each is also a WhatsApp staff alert).
@@ -673,6 +679,7 @@ export const decide = command(
     if (req.get('employeeUid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't approve your own leave.");
     const employee = await loadEmployee(tx, input.orgId, req.get('employeeId'));
     if (!(await canFor(actor, 'leave.approve', input.orgId, employee.get('branchId') ?? null, tx))) throw errors.forbidden();
+    await requireTurn(tx, actor, input.orgId, req, 'leave.approve', (employee.get('branchId') as string | null) ?? null);
     if (input.decision === 'REJECT' && input.note.length < 3) throw errors.invalid('Say why the leave is rejected.');
     const approve = input.decision === 'APPROVE';
     const dates = req.get('dates') as string[];

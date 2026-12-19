@@ -84,9 +84,11 @@ describe('the menu follows the switches where the person works', () => {
       'Cash and bills: Cash book, Cash reports, Expenses, Tax invoices',
       // Purchasing came on 2026-12-19 (docs/PURCHASING.md): a Librarian sees the branch's purchase orders.
       'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
-      'My employment: My profile, My attendance, My leave, My payslips, Complete my profile',
+      // 2026-12-18: My interviews (docs/HIRING.md) and one's own resignation (docs/HRMS.md §16).
+      'My employment: My profile, My attendance, My leave, My payslips, Complete my profile, My interviews, Resignation',
       'Help and training: Help, Training hub',
     ]);
+    expect(menu(lib, { hiring: 'OFF' }).find((g) => g.startsWith('My employment'))).toBe('My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile, Resignation');
     expect(menu(lib, { enquiries: 'OFF' }).filter((g) => g.startsWith('Enquiries'))).toEqual([]);
     expect(menu(lib, { purchasing: 'OFF' }).filter((g) => g.startsWith('Purchasing'))).toEqual([]);
     // Quick find and the Dashboard only offer what can be opened.
@@ -111,10 +113,13 @@ describe('the menu follows the switches where the person works', () => {
       'Cash and bills: Expenses, Bills due, Expense reports',
       // Kiosks came on 2026-12-19 (module `kiosk`, docs/HRMS.md §8), for those who manage a branch's kiosks.
       // Holiday calendar and Leave policies came on 2026-12-19 (modules `attendance` and `leave`, docs/HRMS.md §8, §9).
-      'Staff: Overview, Employees, Attendance, Holiday calendar, Kiosks, Leave, Payroll (soon)',
+      // 2026-12-18: Org chart and Resignations (module `people`), Hiring (module `hiring`), Reporting lines and notice,
+      // My interviews and Resignation (docs/HRMS.md §15–16, docs/HIRING.md).
+      'Staff: Overview, Employees, Org chart, Resignations, Attendance, Holiday calendar, Kiosks, Leave, Payroll (soon)',
+      'Hiring: Job openings, Website applications',
       'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
-      'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Leave policies, Payroll settings (soon)',
-      'My employment: My profile, My attendance, My leave, My payslips (soon), Complete my profile',
+      'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Leave policies, Reporting lines and notice, Payroll settings (soon)',
+      'My employment: My profile, My attendance, My leave, My payslips (soon), Complete my profile, My interviews, Resignation',
       'Help and training: Help, Training hub',
     ]);
   });

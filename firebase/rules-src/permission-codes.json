@@ -85,5 +85,7 @@
   "invoices.view": "1l",
   "invoices.configure": "1m",
   "discounts.manage": "1n",
-  "discounts.approve": "1o"
+  "discounts.approve": "1o",
+  "hiring.view": "1p",
+  "hiring.manage": "1q"
 }

@@ -41,6 +41,7 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `purchasing` | Purchasing *(new: Off until switched on)* | Vendors, purchase orders approved by amount and sent to the vendor, receiving books against an order (Receive books offers no order where it is off, and refuses a delivery naming one), other items received, vendor bills checked against what came, the reports and Purchasing settings (`vendors-*`, `purchasing-*`; docs/PURCHASING.md). | — |
 | `invoices` | GST invoices *(new: Off until switched on)* | Tax invoices for members' payments and credit notes for their refunds, numbered without gaps per financial year once the GST details are entered, Master control → GST invoices and the monthly GST summary (`invoices-*`; docs/INVOICES.md). While it is off at a branch, or no GSTIN applies there, its payments get receipts only; receipts themselves are core billing. Shown in the member area too (a member's invoices). | — |
 | `discounts` | Member discounts *(new: Off until switched on)* | The fixed list of member discounts, giving one when a plan is sold, a second person approving one above the limit before the payment, the reports (`discounts-*`; docs/INVOICES.md §6). While it is off at the member's branch, a sale naming a discount is refused and the sale dialog offers none. | — |
+| `hiring` | Hiring *(new: Off until switched on)* | Job openings at each branch, applications from the website's job form or added by staff with their private CVs, the stages from new to joined, interviews with each interviewer's notes and rating (My interviews), making the offer (the offer letter itself is People's) and marking them joined (`hiring-*`; docs/HIRING.md). | — |
 | `training` | Training hub | Slide decks built from the Help guides, each person's progress through them, and a branch's progress for those who see its staff (`training-*`; docs/HELP.md). On from the start (D38). Help itself is core. | — |
 
 Everything else is **core** and always on: the organization and its branches, staff access and roles, Master control,
@@ -66,8 +67,8 @@ Planned next: assets, tasks.
 
 **Defaults:** with nothing stored, every module that was there when the switches came in is **On**. A module marked
 `isNew` (today `email`, `insights`, `dailySummary`, `enquiries`, `feedback`, `reviews`, `birthdays`, `missingDetails`,
-`kiosk`, `cashbook`, `expenses`, `purchasing`, `invoices` and `discounts`, docs/DECISIONS.md D32, D37, D39, D45, D50,
-D51, D52, D53, D55, D57) is
+`kiosk`, `cashbook`, `expenses`, `purchasing`, `invoices`, `discounts` and `hiring`, docs/DECISIONS.md D32, D37, D39, D45,
+D50, D51, D52, D53, D55, D57, D66) is
 **Off on the live project** until a Super Admin switches it on, and On in the emulators so it can be tried out. A
 later module that changes nothing anyone relies on may leave `isNew` out and be On from the start (`training`, D38).
 Removing `isNew` later does not change an organization that has a state stored for it.

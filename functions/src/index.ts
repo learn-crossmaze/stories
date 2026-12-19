@@ -3,7 +3,7 @@
 //
 // Code is organized by domain, one folder each: platform, organization,
 // catalogue, inventory, members, billing, circulation, delivery, hr, insights,
-// training, feedback, reviews, records, enquiries, cashbook, expenses, purchasing, invoices (and messaging, site).
+// training, feedback, reviews, records, enquiries, cashbook, expenses, purchasing, invoices, hiring (and messaging, site).
 // Each domain's index.ts lists its actions, and routes.ts says where each action is, for the
 // one deployed function `api` (core/router.ts): one Cloud Run service that any
 // call from any screen keeps warm, instead of several that each go cold on their own.
@@ -182,6 +182,8 @@ export const scheduled = {
   ),
   expireDocuments: onSchedule({ schedule: 'every day 00:30', ...JOB }, lazily('job:expireDocuments', async () => (await import('./hr/index.js')).expireDocuments(), 'now')),
   accrueLeave: onSchedule({ schedule: 'every day 00:45', ...JOB }, lazily('job:accrueLeave', async () => (await import('./hr/index.js')).accrueLeave(), 'now')),
+  // Reporting lines' reminders and escalations, and resignations whose last working day has passed (docs/HRMS.md §15–16).
+  staffHourly: onSchedule({ schedule: 'every 60 minutes', ...JOB }, lazily('job:staffHourly', async () => (await import('./hr/index.js')).staffHourly(), 'now')),
   maintenance: onSchedule(
     { schedule: 'every 15 minutes', ...JOB, secrets: [SEALING_KEY] },
     lazily('job:maintenance', async () => (await import('./platform/maintenance.js')).runMaintenance(), 'now'),

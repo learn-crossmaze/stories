@@ -13,6 +13,9 @@ it is tested and documented.
 | 5. Payroll | Salary structures (effective-dated), PF, ESI and PT settings, TDS entered per month, payroll runs (maker-checker), PDF payslips | **Done** |
 | 6. Self-service & dashboards | My profile, attendance, leave and payslips; HR dashboards; in-app notifications | **Done** |
 | Offer letters | Prepare, preview, release and withdraw offer letters; released letters are filed in the employee's documents (§12) | **Done** |
+| Reporting lines | Managers decide their team's leave, short leave, comp-offs and corrections first, then everyone who may after the organization's hours; org chart (§15) | **Done** |
+| Resignations | Handed in from the person's own login, notice period per job title, HR agrees the last day, exit checklist (§16) | **Done** |
+| Hiring | Openings, applications, interviews, offer and joining: its own module, docs/HIRING.md | **Done** |
 
 Decisions for later phases (approved): the Tasks module is deferred, so "My tasks" is a placeholder. Notifications
 are in-app first. TDS is entered manually per employee per month. PF, ESI and PT are configurable with effective
@@ -1054,3 +1057,73 @@ Staff fill in their own HR details and documents instead of HR typing them in.
 - **Checklist:** while joining, saving a PAN ticks *PAN recorded*, an emergency contact ticks *Emergency contact
   recorded*, and adding the bank account ticks *Bank account recorded*; verifying documents ticks theirs as before.
   HR can untick them.
+
+## 15. Reporting lines
+
+Each employee may have a manager (**Reports to** on the employee's Job details; `managerId`). D64.
+
+- **No loops.** Nobody reports to themselves, and walking up from the chosen manager must never come back to the
+  person: `employees-update` refuses a manager who reports to this person directly or through others
+  (`MANAGER_LOOP`, with the manager's name). An offboarded manager can't be chosen.
+- **Org chart** (**Staff → Org chart**, `/admin/org-chart`, `employees.view`): who reports to whom, per branch (or
+  head office, or all the branches the viewer may see) and department, as a tree from each person whose manager is
+  not among those shown. Built from the employee records the viewer may read; printable (the menu, filters and
+  buttons don't print).
+- **Requests go to the manager first.** With the setting on (below), a leave request, short leave, comp-off or
+  attendance correction from someone with a manager is kept with that manager first (`line` on the request: the
+  manager, when it opens to everyone, when the manager is reminded). Until then only the manager (and a Super Admin)
+  decides it; others who may approve it are refused with `WITH_MANAGER` ("This request is
+  with …, who decides it first. It comes to you if it isn't decided by …"). After the hours it opens to everyone who
+  holds the approving permission at the person's branch, as before reporting lines. The approval screens show whose
+  turn it is while it is with the manager (*Waiting for you until …*, *With … until …*).
+- **Approving still needs the permission.** The manager decides only if they hold the approving permission
+  (`leave.approve`, `corrections.approve`) at the person's branch, like anyone: the line only says who goes first.
+  When the request is made, a manager who can't decide it (no sign-in, not working here, no permission at the branch,
+  or the person themselves) gives it no line: it is open to everyone at once. If the manager loses that access later,
+  the request opens to everyone straight away.
+- **Fixed when made.** The line is worked out when the request is made and kept on it, so a later change of manager
+  or setting doesn't move requests already waiting. Who may decide is worked out from the time, not from a flag: a
+  request whose hours have passed is open even if the hourly job hasn't run yet.
+- **Notices.** The manager is told when a request comes to them (`approval.waiting`), reminded the given hours before
+  it moves on (`approval.reminder`), and those who may approve at the branch are told when it opens to them
+  (`approval.escalated`). The hourly job `staffHourly` (`runApprovalLine` in `functions/src/hr/approvalLine.ts`)
+  sends the reminder and the escalation, each once; it skips a kind whose module (Leave, Attendance) is off.
+- **Setting** (**Settings → Reporting lines and notice**, `hr-setApprovalLine`, `hr.config`; `config/hr.approvalLine`):
+  on or off (off until HR switches it on, so nothing changes by itself), the hours the manager has (1 to 168,
+  standard 24) and the hours before that the reminder comes (0 for none, up to 72 and fewer than the hours the
+  manager has; standard 4).
+
+## 16. Resignations
+
+People hand in their resignation from their own login; HR agrees the last working day and runs the exit. D65.
+
+- **Hand in** (**Me → Resignation**, `/me/resignation`, `resignations-submit`): someone whose record is ACTIVE gives
+  the reason and the last working day they propose (from today to a year ahead). The page shows their notice period
+  and the day it ends. Their record keeps `resignationId` and `resignationStatus`. One open resignation at a time
+  (`RESIGNATION_OPEN`); someone serving notice or not working here is refused (`NOT_RESIGNABLE`).
+- **Notice period per job title** (**Settings → Reporting lines and notice**, `hr-setNoticePeriods`, `hr.config`;
+  `config/hr.noticePeriods`): the organization's days (standard 30, 0 to 180) and other days for some job titles.
+  The days are fixed on the resignation when it is handed in (`noticeDays`, `noticeEndDate` = today + days).
+- **Withdraw** (`resignations-withdraw`): the person, while HR has not accepted it. After acceptance, only HR can
+  undo it, with the lifecycle's *Withdraw resignation* step, which closes the accepted resignation too.
+- **Accept** (**Staff → Resignations**, `/admin/resignations`, `resignations-accept`): someone with
+  `employees.lifecycle` at the person's current branch, never for themselves. They agree the proposed day or another;
+  another day needs the reason (`changeReason`), and a day before the notice period ends is marked **shortened**.
+  The person starts serving notice (ACTIVE → NOTICE_PERIOD, with the agreed day as `noticeEndDate`), as the
+  lifecycle's *Resign* step did. While a resignation waits for HR, *Resign* and *Start offboarding* on the employee
+  are refused: accept it on Resignations first.
+- **Exit checklist** (`resignations-checkItem`, `employees.lifecycle` at the branch, never one's own): work handed
+  over; documents returned and letters issued; final settlement worked out (ticking it needs a note of what is paid
+  or recovered). Assets returned joins it once Stories keeps an asset register (there is none yet).
+  *Complete offboarding* is refused while a required item is open (`CHECKLIST_OPEN`).
+- **After the last day.** The day after the agreed last working day the hourly job (`runResignations`) starts the
+  person's offboarding (NOTICE_PERIOD → OFFBOARDING, with the organization's offboarding checklist) and tells HR.
+  HR completes the offboarding as before, which makes the record inactive and ends the sign-in.
+- **States** (`resignationMachine`, docs/STATE_MACHINES.md): SUBMITTED → ACCEPTED → COMPLETED (offboarding
+  started); SUBMITTED or ACCEPTED → WITHDRAWN.
+- **Who sees them.** Those with `employees.view` at the person's branch; the manager the person reported to when
+  they handed it in (`managerUid`), without it; and the person (Firestore rules, `firebase/rules-src`). Only
+  `employees.lifecycle` holders at the branch accept it and tick its checklist.
+- **Notices:** handed in and withdrawn → the manager and `employees.lifecycle` holders at the branch
+  (`resignation.submitted`, `resignation.withdrawn`); accepted → the person and their manager
+  (`resignation.accepted`); last day passed → HR and the manager (`resignation.ended`).

@@ -47,8 +47,9 @@ describe('the module list', () => {
     // 2026-12-18: so did Birthdays and Records missing details (docs/DECISIONS.md D45), and the cash book and bills and
     // expenses.
     // 2026-12-19: and Check-in kiosks (docs/DECISIONS.md D57), purchasing, GST invoices and member discounts.
+    // 2026-12-19: and Hiring (docs/DECISIONS.md D66).
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual([
-      'email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews', 'birthdays', 'missingDetails', 'kiosk', 'cashbook', 'expenses', 'purchasing', 'invoices', 'discounts',
+      'email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews', 'birthdays', 'missingDetails', 'kiosk', 'cashbook', 'expenses', 'purchasing', 'invoices', 'discounts', 'hiring',
     ]);
     expect(standardState('email', true)).toBe('OFF');
     expect(standardState('email', false)).toBe('ON');
@@ -208,7 +209,8 @@ describe('which module each action belongs to', () => {
       onlinePayments: ['branches', 'me', 'payments'],
       whatsapp: ['whatsapp'],
       website: ['site'],
-      people: ['designations', 'employees', 'hr'],
+      // 2026-12-19: resignations handed in from one's own login (docs/DECISIONS.md D65).
+      people: ['designations', 'employees', 'hr', 'resignations'],
       attendance: ['attendance', 'holidays', 'shifts'],
       // 2026-12-19: leave policies per job title (docs/DECISIONS.md D60).
       leave: ['leave', 'leavePolicies', 'leaveTypes'],
@@ -232,6 +234,8 @@ describe('which module each action belongs to', () => {
       // 2026-12-19: GST invoices (settings, documents, the monthly summary) and the member discounts list.
       invoices: ['invoices'],
       discounts: ['discounts'],
+      // 2026-12-19: Hiring (openings, applications, interviews; docs/DECISIONS.md D66).
+      hiring: ['hiring'],
       training: ['training'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);

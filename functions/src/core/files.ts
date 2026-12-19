@@ -32,6 +32,8 @@ export const FILE_AREAS = {
   siteImage: { pattern: 'site/{month}/{file}', public: false, owner: { shownOn: SITE_COLLECTIONS } },
   /** CVs sent with the website's job form (site/inbox.ts). */
   cv: { pattern: 'submissions/{submissionId}/{file}', public: false, owner: { doc: 'siteSubmissions/{submissionId}', field: 'resume.path' } },
+  /** A candidate's CV kept with their application (hiring/applications.ts): uploaded by staff, or copied from the website's job form. */
+  applicationCv: { pattern: 'hiring/{orgId}/{applicationId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/jobApplications/{applicationId}', field: 'cv.path' } },
   /** Employees' documents and the letters issued to them, each kept as one of their documents (hr/documents.ts, hr/offers.ts). */
   hrFile: { pattern: 'hr/{orgId}/{employeeId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/employees/{employeeId}/documents/{fileId}', field: 'storagePath' } },
   /** Staff photos (hr/employeePrivate.ts). */

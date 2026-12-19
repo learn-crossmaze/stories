@@ -30,7 +30,9 @@ import {
   moveAction,
   offerAcceptanceMachine,
   payrollRunMachine,
+  resignationMachine,
 } from '../../src/machines/hr.js';
+import { interviewMachine, jobApplicationMachine, jobOpeningMachine } from '../../src/machines/hiring.js';
 import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
 import { memberMachine } from '../../src/machines/members.js';
 import { emailMachine, whatsAppMachine } from '../../src/machines/messaging.js';
@@ -196,6 +198,19 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
       'NOTICE_PERIOD>OFFBOARDING', 'OFFBOARDING>OFFBOARDED', 'OFFBOARDED>ONBOARDING',
     ],
   },
+  // 2026-12-19: resignations handed in from one's own login (docs/DECISIONS.md D65) and hiring (D66).
+  { machine: resignationMachine, initial: ['SUBMITTED'], moves: ['SUBMITTED>ACCEPTED', 'SUBMITTED>WITHDRAWN', 'ACCEPTED>WITHDRAWN', 'ACCEPTED>COMPLETED'] },
+  { machine: jobOpeningMachine, initial: ['OPEN'], moves: ['OPEN>ON_HOLD', 'ON_HOLD>OPEN', 'OPEN>CLOSED', 'ON_HOLD>CLOSED', 'CLOSED>OPEN'] },
+  {
+    machine: jobApplicationMachine,
+    initial: ['NEW'],
+    moves: [
+      'NEW>SHORTLISTED', 'SHORTLISTED>INTERVIEW_BOOKED', 'INTERVIEWED>INTERVIEW_BOOKED', 'INTERVIEW_BOOKED>SHORTLISTED', 'INTERVIEW_BOOKED>INTERVIEWED',
+      'SHORTLISTED>OFFERED', 'INTERVIEWED>OFFERED', 'OFFERED>JOINED', 'NEW>REJECTED', 'SHORTLISTED>REJECTED', 'INTERVIEW_BOOKED>REJECTED',
+      'INTERVIEWED>REJECTED', 'OFFERED>REJECTED',
+    ],
+  },
+  { machine: interviewMachine, initial: ['BOOKED'], moves: ['BOOKED>DONE', 'BOOKED>CANCELLED'] },
   {
     machine: hrDocumentMachine,
     initial: ['PENDING', 'VERIFIED'],

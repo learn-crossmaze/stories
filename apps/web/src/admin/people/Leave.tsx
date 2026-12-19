@@ -1,6 +1,6 @@
 // People → Leave: requests to decide, who is away, and balances with accrual.
 import { useId, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
@@ -37,8 +37,11 @@ import { DecideButtons, DecisionNotices, useHidden, useTicks } from './decisions
 import { AlsoAwayDialog, ApproveManyDialog } from './AlsoAway';
 import { AdjustBalanceDialog, ApplyLeaveDialog, CancelLeaveDialog, RequestTable, useLeaveDecision } from './leaveKit';
 import { CompOffTable, ShortLeaveTable } from './leaveRulesKit';
+import { LineChip } from './LineChip';
+import { myTurn } from '../../data/resignations';
 
 type Tab = 'requests' | 'short' | 'compOff' | 'away' | 'balances';
+const TAB_LINKS: Record<string, Tab> = { short: 'short', compoff: 'compOff' };
 type Scope = string[] | 'ALL';
 const WORKING = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING'];
 
@@ -56,7 +59,7 @@ function RequestsView({ orgId, scope, list, rows, decision }: { orgId: string; s
   const { branchName } = useWorkspace();
   const permFor = usePermFor(orgId, scope);
   // A convenience only: the server decides who may approve what (never your own leave).
-  const mayDecide = (r: LeaveRequest) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId);
+  const mayDecide = (r: LeaveRequest) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId) && myTurn(r.line, user?.uid);
   const ticks = useTicks(rows.filter(mayDecide));
   // Approving goes through who else is away (D44): one request's list, or each chosen one's busiest day.
   const [checking, setChecking] = useState<LeaveRequest | null>(null);
@@ -86,8 +89,10 @@ function RequestsView({ orgId, scope, list, rows, decision }: { orgId: string; s
             select={rows.some(mayDecide) ? { can: mayDecide, ...ticks } : undefined}
             busy={decision.busy}
             problem={(r) => decision.failed[r.id]}
-            actions={(r) =>
-              mayDecide(r) && (
+            actions={(r) => (
+              <>
+                <LineChip line={r.line} />
+                {mayDecide(r) && (
                 <DecideButtons
                   busy={decision.busy(r.id)}
                   onApprove={() => setChecking(r)}
@@ -95,8 +100,9 @@ function RequestsView({ orgId, scope, list, rows, decision }: { orgId: string; s
                   approveLabel={ht.approveLeave(r.employeeName)}
                   rejectLabel={ht.rejectLeave(r.employeeName)}
                 />
-              )
-            }
+                )}
+              </>
+            )}
           />
         </>
       )}
@@ -140,7 +146,7 @@ function ShortView({ orgId, scope }: { orgId: string; scope: Scope }) {
   const list = useAsync(() => pendingShortLeaves(orgId, scope), [orgId, JSON.stringify(scope)]);
   const action = useAction();
   const [rejecting, setRejecting] = useState<ShortLeave | null>(null);
-  const mayDecide = (r: ShortLeave) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId);
+  const mayDecide = (r: ShortLeave) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId) && myTurn(r.line, user?.uid);
   if (list.loading && !list.data) return <SkeletonRows />;
   if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;
   return (
@@ -150,8 +156,10 @@ function ShortView({ orgId, scope }: { orgId: string; scope: Scope }) {
         rows={list.data ?? []}
         empty={lr.shortWaitingEmpty}
         who={(r) => `${r.employeeName} · ${r.branchId ? branchName(r.branchId) : ht.headOffice}`}
-        actions={(r) =>
-          mayDecide(r) && (
+        actions={(r) => (
+          <>
+            <LineChip line={r.line} />
+            {mayDecide(r) && (
             <DecideButtons
               busy={action.pending === r.id}
               hold={action.busy}
@@ -165,8 +173,9 @@ function ShortView({ orgId, scope }: { orgId: string; scope: Scope }) {
               approveLabel={lr.approveShort(r.employeeName)}
               rejectLabel={lr.rejectShort(r.employeeName)}
             />
-          )
-        }
+            )}
+          </>
+        )}
       />
       {rejecting && (
         <ConfirmWithReason
@@ -196,7 +205,7 @@ function CompOffView({ orgId, scope }: { orgId: string; scope: Scope }) {
   }, [orgId, JSON.stringify(scope)]);
   const action = useAction();
   const [rejecting, setRejecting] = useState<CompOff | null>(null);
-  const mayDecide = (r: CompOff) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId);
+  const mayDecide = (r: CompOff) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId) && myTurn(r.line, user?.uid);
   const who = (r: CompOff) => `${r.employeeName} · ${r.branchId ? branchName(r.branchId) : ht.headOffice}`;
   if (list.loading && !list.data) return <SkeletonRows />;
   if (list.error || !list.data) return <ErrorState message={list.error ?? t.errorGeneric} onRetry={list.reload} />;
@@ -207,8 +216,10 @@ function CompOffView({ orgId, scope }: { orgId: string; scope: Scope }) {
         rows={list.data.waiting}
         empty={lr.compOffWaitingEmpty}
         who={who}
-        actions={(r) =>
-          mayDecide(r) && (
+        actions={(r) => (
+          <>
+            <LineChip line={r.line} />
+            {mayDecide(r) && (
             <DecideButtons
               busy={action.pending === r.id}
               hold={action.busy}
@@ -222,8 +233,9 @@ function CompOffView({ orgId, scope }: { orgId: string; scope: Scope }) {
               approveLabel={lr.approveCompOff(r.employeeName)}
               rejectLabel={lr.rejectCompOff(r.employeeName)}
             />
-          )
-        }
+            )}
+          </>
+        )}
       />
       <h2>{lr.compOffGiven}</h2>
       <CompOffTable rows={list.data.given} empty={lr.compOffDaysEmpty} who={who} />
@@ -431,7 +443,9 @@ export function LeavePage() {
   const { claims, user } = useAuth();
   const { org } = useWorkspace();
   const scope = org ? branchScope(claims, org.id) : 'ALL';
-  const [tab, setTab] = useState<Tab>('requests');
+  // Notices of a request waiting with its manager link to its tab (`?tab=short`, `?tab=compoff`).
+  const [search] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => TAB_LINKS[search.get('tab') ?? ''] ?? 'requests');
   const tabsId = useId();
   // One read of what waits, for the tab's count and for the Requests tab.
   const list = useAsync(() => (org ? pendingLeave(org.id, scope) : Promise.resolve([])), [org?.id, JSON.stringify(scope)]);

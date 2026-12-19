@@ -54,6 +54,8 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // for those who could see the record.
   'employee.delete': 'employees.view',
   'employee.': 'employees.view',
+  // Resignations handed in, accepted, withdrawn, their exit checklist and completion (hr/resignations.ts, D65).
+  'resignation.': 'employees.view',
   'staff.': 'staff.view',
   'attendance.': 'attendance.view',
   // Check-in kiosks: set up, renamed, switched off; staff PINs set (never the PIN) and card codes given (hr/kiosk.ts).
@@ -110,6 +112,8 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // Enquiries (enquiries/): a person's name, number and notes, for those who see the branch's enquiries. Linking one
   // to a member names the member too, which the enquiry's readers see on it anyway.
   'enquiry.': 'enquiries.view',
+  // Hiring: openings, applications and their stages, interviews and feedback (functions/src/hiring, D66).
+  'hiring.': 'hiring.view',
   // The cash book (cashbook/): entries, petty cash, handovers and closes, for those who see the branch's cash book.
   'cash.': 'cash.view',
   // Bills and expenses (expenses/): amounts, vendors and how they were paid, for those who approve the branch's.

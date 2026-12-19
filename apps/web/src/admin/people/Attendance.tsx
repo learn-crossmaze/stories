@@ -1,6 +1,6 @@
 // People → Attendance: the day board, month summaries with finalization, and corrections.
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
@@ -29,6 +29,8 @@ import { ExceptionsView } from './AttendanceExceptions';
 import { RegisterView } from './AttendanceRegister';
 import { CheckInPlaces } from './CheckInPlaces';
 import { atx } from '../../strings/attendance';
+import { myTurn } from '../../data/resignations';
+import { LineChip } from './LineChip';
 
 type Tab = 'day' | 'month' | 'register' | 'places' | 'exceptions' | 'corrections';
 const WORKING = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING'];
@@ -470,7 +472,8 @@ function CorrectionsView({ orgId, scope, list, rows, decision }: { orgId: string
   const { claims, user } = useAuth();
   const { branchName } = useWorkspace();
   // A convenience only: the server decides who may approve what (never your own correction).
-  const mayDecide = (c: Correction) => c.employeeUid !== user?.uid && (c.branchId ? can(claims, 'corrections.approve', orgId, c.branchId) : can(claims, 'corrections.approve', orgId) && scope === 'ALL');
+  const mayDecide = (c: Correction) =>
+    c.employeeUid !== user?.uid && (c.branchId ? can(claims, 'corrections.approve', orgId, c.branchId) : can(claims, 'corrections.approve', orgId) && scope === 'ALL') && myTurn(c.line, user?.uid);
   const ticks = useTicks(rows.filter(mayDecide), asked);
   if (list.loading) return <SkeletonRows />;
   if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;
@@ -537,6 +540,7 @@ function CorrectionsView({ orgId, scope, list, rows, decision }: { orgId: string
                         )}
                       </td>
                       <td className="cell-actions">
+                        <LineChip line={c.line} />
                         {mayDecide(c) && (
                           <DecideButtons
                             busy={busy}
@@ -564,7 +568,9 @@ export function AttendancePage() {
   const { claims, user } = useAuth();
   const { org } = useWorkspace();
   const scope = org ? branchScope(claims, org.id) : 'ALL';
-  const [tab, setTab] = useState<Tab>('day');
+  // Notices of a correction waiting with its manager link to the corrections (`?tab=corrections`).
+  const [search] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => (search.get('tab') === 'corrections' ? 'corrections' : 'day'));
   const tabsId = useId();
   // One read of the corrections that wait: for the tab's count, the Corrections tab and the Month tab's reminder.
   const list = useAsync(() => (org ? pendingCorrections(org.id, scope) : Promise.resolve([])), [org?.id, JSON.stringify(scope)]);

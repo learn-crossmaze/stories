@@ -60,7 +60,11 @@ export interface Employee {
   exitReason: string | null;
   onboarding: ChecklistItem[] | null;
   offboarding: ChecklistItem[] | null;
-  source: 'HR' | 'ROLES' | 'BACKFILL';
+  /** HIRING: added by Make offer from an application (docs/HIRING.md §4). */
+  source: 'HR' | 'ROLES' | 'BACKFILL' | 'HIRING';
+  /** The person's latest resignation and where it stands (docs/HRMS.md §16). */
+  resignationId?: string | null;
+  resignationStatus?: 'SUBMITTED' | 'ACCEPTED' | 'WITHDRAWN' | 'COMPLETED' | null;
   /** Attendance: assigned shift and weekly days off (null = the branch's). */
   shiftId?: string | null;
   shiftName?: string | null;

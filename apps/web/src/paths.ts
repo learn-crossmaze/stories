@@ -115,6 +115,17 @@ export const paths = {
   adminKiosks: '/admin/kiosks',
   kiosk: '/kiosk',
   adminMyAttendance: '/me/attendance',
+  // Reporting lines and resignations (docs/HRMS.md §15–16; D64, D65); functions/src/core/notify.ts LINKS link here.
+  adminOrgChart: '/admin/org-chart',
+  adminResignations: '/admin/resignations',
+  adminMyResignation: '/me/resignation',
+  adminSettingsLines: '/admin/settings/reporting-lines',
+  // Hiring (docs/HIRING.md; D66).
+  adminHiring: '/admin/hiring',
+  adminOpening: (id: string) => `/admin/hiring/openings/${id}`,
+  adminApplication: (id: string) => `/admin/hiring/applications/${id}`,
+  adminHiringWebsite: '/admin/hiring/website',
+  adminMyInterviews: '/me/interviews',
   adminLeave: '/admin/leave',
   adminMyLeave: '/me/leave',
   adminPayroll: '/admin/payroll',

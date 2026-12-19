@@ -187,13 +187,53 @@ export async function findEmployeeFor(tx: Transaction, orgId: string, uid: strin
   return byEmail.empty ? null : byEmail.docs[0];
 }
 
+/** Notice periods (config/hr `noticePeriods`, docs/HRMS.md §16): days for the organization, and per job title. */
+export interface NoticeSettings {
+  defaultDays: number;
+  byDesignation: Record<string, number>;
+}
+export const NOTICE_DEFAULT_DAYS = 30;
+export const NOTICE_MAX_DAYS = 180;
+
+export function noticeSettingsOf(data: DocumentData | undefined): NoticeSettings {
+  const raw = (data?.noticePeriods ?? {}) as Partial<NoticeSettings>;
+  const ok = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= NOTICE_MAX_DAYS;
+  const byDesignation: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw.byDesignation ?? {})) if (ok(v)) byDesignation[k] = v;
+  return { defaultDays: ok(raw.defaultDays) ? raw.defaultDays : NOTICE_DEFAULT_DAYS, byDesignation };
+}
+
+/** The notice someone on this job title gives (their title's own days, or the organization's). */
+export function noticeDaysFor(s: NoticeSettings, designationId: string | null | undefined): number {
+  return designationId && s.byDesignation[designationId] !== undefined ? s.byDesignation[designationId] : s.defaultDays;
+}
+
+/**
+ * Whether making `managerId` the manager of `selfId` would close a loop in the reporting lines: walking up from the
+ * new manager, one manager at a time (`managerOf` reads one person's manager), comes back to `selfId`. A chain longer
+ * than `maxDepth` is refused as well: no real organization has one, so it can only be a loop among others.
+ */
+export async function makesLoop(selfId: string, managerId: string, managerOf: (employeeId: string) => Promise<string | null>, maxDepth = 60): Promise<boolean> {
+  const seen = new Set<string>();
+  let at: string | null = managerId;
+  while (at) {
+    if (at === selfId) return true;
+    // A loop among others that doesn't pass through this person: not theirs to close.
+    if (seen.has(at)) return false;
+    if (seen.size >= maxDepth) return true;
+    seen.add(at);
+    at = await managerOf(at);
+  }
+  return false;
+}
+
 /** A new employee record (fields not given start empty). */
 export function newEmployee(fields: {
   orgId: string;
   code: string;
   fullName: string;
   status: EmployeeStatus;
-  source: 'HR' | 'ROLES' | 'BACKFILL';
+  source: 'HR' | 'ROLES' | 'BACKFILL' | 'HIRING';
   uid?: string | null;
   email?: string | null;
   phone?: string;

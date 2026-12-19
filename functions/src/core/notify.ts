@@ -213,4 +213,10 @@ export const LINKS = {
   purchaseOrders: '/ops/purchase-orders',
   /** Plans sold with a discount above the limit, waiting for a second person (docs/INVOICES.md §6). */
   discountApprovals: '/ops/discount-approvals',
+  /** Resignations: HR's list, and a manager's people's (docs/HRMS.md §16). */
+  resignations: '/admin/resignations',
+  /** The person's own resignation. */
+  myResignation: '/me/resignation',
+  /** The interviews someone was chosen for, with their feedback (docs/HIRING.md §3). */
+  myInterviews: '/me/interviews',
 };

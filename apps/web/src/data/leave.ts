@@ -4,6 +4,7 @@ import { collection, doc, getDoc, getDocs, limit, query, type QueryConstraint, w
 import { call, command } from './api';
 import type { Weekday } from './attendance';
 import { db, scoped, toDate } from './common';
+import type { RequestLine } from './resignations';
 
 export interface LeaveType {
   id: string;
@@ -55,6 +56,8 @@ export interface LeaveRequest {
   cancelNote?: string | null;
   /** Weekly offs and holidays the sandwich rule counted as leave (docs/HRMS.md §9). */
   sandwich?: string[];
+  /** Its manager decides it first, until the hours pass (docs/HRMS.md §15); none: open to every approver. */
+  line?: RequestLine | null;
 }
 
 export interface TypeBalance {
@@ -344,6 +347,7 @@ export interface ShortLeave {
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
   decisionNote: string | null;
   cancelNote?: string | null;
+  line?: RequestLine | null;
 }
 
 const toShort = (id: string, d: Record<string, unknown>) => ({ ...d, id }) as ShortLeave;
@@ -380,6 +384,7 @@ export interface CompOff {
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED';
   decisionNote: string | null;
   lapsedDays: number | null;
+  line?: RequestLine | null;
 }
 
 const toCompOff = (id: string, d: Record<string, unknown>) => ({ ...d, id }) as CompOff;

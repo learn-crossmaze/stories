@@ -125,6 +125,15 @@ const InvoicesPage = lazyPage(() => import('./invoices/InvoicesPage'), 'Invoices
 const GstSettingsPage = lazyPage(() => import('./invoices/GstSettings'), 'GstSettingsPage');
 const DiscountsPage = lazyPage(() => import('./invoices/Discounts'), 'DiscountsPage');
 const DiscountApprovalsPage = lazyPage(() => import('./invoices/DiscountApprovals'), 'DiscountApprovalsPage');
+const OrgChartPage = lazyPage(() => import('./people/OrgChart'), 'OrgChartPage');
+const ResignationsPage = lazyPage(() => import('./people/Resignations'), 'ResignationsPage');
+const MyResignationPage = lazyPage(() => import('./people/Resignations'), 'MyResignationPage');
+const LineSettingsPage = lazyPage(() => import('./people/LineSettings'), 'LineSettingsPage');
+const OpeningsPage = lazyPage(() => import('./hiring/Openings'), 'OpeningsPage');
+const OpeningPage = lazyPage(() => import('./hiring/Openings'), 'OpeningPage');
+const ApplicationPage = lazyPage(() => import('./hiring/Application'), 'ApplicationPage');
+const WebsiteApplicationsPage = lazyPage(() => import('./hiring/WebsiteApplications'), 'WebsiteApplicationsPage');
+const MyInterviewsPage = lazyPage(() => import('./hiring/MyInterviews'), 'MyInterviewsPage');
 
 /**
  * Guards a page with the rule of the menu item it belongs to, and with its module's switch where the person works
@@ -193,6 +202,8 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminMyOnboarding, inModule(paths.adminMyOnboarding, <MyOnboardingPage />)],
         [paths.adminMyLeave, inModule(paths.adminMyLeave, <MyLeavePage />)],
         [paths.adminMyPayslips, inModule(paths.adminMyPayslips, <MyPayslipsPage />)],
+        [paths.adminMyResignation, inModule(paths.adminMyResignation, <MyResignationPage />)],
+        [paths.adminMyInterviews, inModule(paths.adminMyInterviews, <MyInterviewsPage />)],
         [paths.adminMyDeliveries, guard(paths.adminMyDeliveries, <MyDeliveriesPage />)],
         [paths.adminHelp, guard(paths.adminHelp, <HelpPage />)],
         [paths.adminTraining, guard(paths.adminTraining, <TrainingPage />)],
@@ -215,6 +226,13 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminPeopleOverview, guard(paths.adminPeopleOverview, <PeopleOverviewPage />)],
         [paths.adminPeople, guard(paths.adminPeople, <PeoplePage />)],
         [paths.adminEmployee(':employeeId'), guard(paths.adminPeople, <EmployeeProfilePage />)],
+        [paths.adminOrgChart, guard(paths.adminOrgChart, <OrgChartPage />)],
+        // Open to everyone on staff: a manager sees their own people's resignations (the page asks for the rest).
+        [paths.adminResignations, inModule(paths.adminResignations, <ResignationsPage />)],
+        [paths.adminHiring, guard(paths.adminHiring, <OpeningsPage />)],
+        [paths.adminOpening(':openingId'), guard(paths.adminHiring, <OpeningPage />)],
+        [paths.adminApplication(':applicationId'), guard(paths.adminHiring, <ApplicationPage />)],
+        [paths.adminHiringWebsite, guard(paths.adminHiringWebsite, <WebsiteApplicationsPage />)],
         [paths.adminDocuments, guard(paths.adminDocuments, <DocumentsPage />)],
         [paths.adminOffers, guard(paths.adminOffers, <OfferLettersPage />)],
         [paths.adminAttendance, guard(paths.adminAttendance, <AttendancePage />)],
@@ -226,6 +244,7 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminSettingsSchedule, guard(paths.adminSettingsSchedule, <ScheduleSettingsPage />)],
         [paths.adminSettingsLeave, guard(paths.adminSettingsLeave, <LeaveTypesSettingsPage />)],
         [paths.adminSettingsLeavePolicies, guard(paths.adminSettingsLeavePolicies, <LeavePoliciesPage />)],
+        [paths.adminSettingsLines, guard(paths.adminSettingsLines, <LineSettingsPage />)],
         [paths.adminSettingsDocuments, guard(paths.adminSettingsDocuments, <DocumentTypesSettingsPage />)],
         [paths.adminSettingsLetters, guard(paths.adminSettingsLetters, <LetterTemplatesSettingsPage />)],
         [paths.adminSettingsPayroll, guard(paths.adminSettingsPayroll, <PayrollSettingsPage />)],

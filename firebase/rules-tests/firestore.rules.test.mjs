@@ -165,6 +165,16 @@ beforeEach(async () => {
     await put(`orgs/${CORP}/offerLetters/o-cen`, { branchId: 'cen', employeeId: 'e-cen', employeeUid: 'alice', status: 'RELEASED', annualCtc: 264000 });
     await put(`orgs/${CORP}/offerLetters/o-nth`, { branchId: 'nth', employeeId: 'e-nth', employeeUid: 'bob', status: 'RELEASED', annualCtc: 264000 });
     await put(`orgs/${CORP}/offerLetters/o-ho`, { branchId: null, employeeId: 'e-ho', employeeUid: 'hana', status: 'RELEASED', annualCtc: 900000 });
+    // 2026-12-18: reporting lines, resignations and hiring (docs/HRMS.md §15–16, docs/HIRING.md; D64–D66).
+    await put(`orgs/${CORP}/leaveRequests/lv3`, { branchId: 'nth', employeeUid: 'bob', status: 'PENDING', year: '2026', dates: ['2026-10-08'], line: { managerUid: 'mona', managerId: 'e-mona' } });
+    await put(`orgs/${CORP}/resignations/r-cen`, { branchId: 'cen', employeeUid: 'alice', managerUid: 'mona', status: 'SUBMITTED', createdAt: 1 });
+    await put(`orgs/${CORP}/resignations/r-nth`, { branchId: 'nth', employeeUid: 'bob', managerUid: null, status: 'SUBMITTED', createdAt: 1 });
+    await put(`orgs/${CORP}/jobOpenings/jo-cen`, { branchId: 'cen', title: 'Librarian', status: 'OPEN', createdAt: 1 });
+    await put(`orgs/${CORP}/jobOpenings/jo-nth`, { branchId: 'nth', title: 'Desk assistant', status: 'OPEN', createdAt: 1 });
+    await put(`orgs/${CORP}/jobApplications/ja-cen`, { branchId: 'cen', openingId: 'jo-cen', stage: 'INTERVIEW_BOOKED', interviewerUids: ['bob'], createdAt: 1 });
+    await put(`orgs/${CORP}/jobApplications/ja-nth`, { branchId: 'nth', openingId: 'jo-nth', stage: 'NEW', interviewerUids: [], createdAt: 1 });
+    await put(`orgs/${CORP}/interviews/iv-cen`, { branchId: 'cen', applicationId: 'ja-cen', status: 'BOOKED', interviewerUids: ['bob'], at: 1 });
+    await put(`orgs/${CORP}/jobApplicationKeys/jo-cen_p_9876543210`, { applicationId: 'ja-cen', openingId: 'jo-cen' });
   });
 });
 
@@ -723,6 +733,59 @@ describe('HRMS leave', () => {
     await assertFails(getDoc(doc(as('zed', claims({})), `orgs/${CORP}/leaveTypes/casual`)));
     await assertFails(setDoc(doc(alice(), `orgs/${CORP}/leaveBalances/e-cen_2026`), { employeeUid: 'alice', branchId: 'cen', types: { casual: { credited: 99 } } }));
     await assertFails(setDoc(doc(hrAdmin(), `orgs/${CORP}/leaveRequests/lv3`), { employeeUid: 'hira', status: 'APPROVED' }));
+  });
+});
+
+describe('reporting lines, resignations and hiring', () => {
+  const hrAdmin = () => as('hira', claims({ [CORP]: { r: ['HR'], b: ['*'] } }));
+  const bmCen = () => as('bina', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
+  const alice = () => as('alice', claims({ [CORP]: { r: ['LIB'], b: ['cen'] } }));
+  const bob = () => as('bob', claims({ [CORP]: { r: ['EMP'], b: ['nth'] } }));
+  // A manager who holds no approving right: the requests waiting for them are theirs to read all the same.
+  const mona = () => as('mona', claims({ [CORP]: { r: ['EMP'], b: ['cen'] } }));
+
+  it('a request waiting for a manager is open to that manager, and to nobody else besides those who could already read it', async () => {
+    await assertSucceeds(getDoc(doc(mona(), `orgs/${CORP}/leaveRequests/lv3`)));
+    await assertSucceeds(getDocs(query(collection(mona(), `orgs/${CORP}/leaveRequests`), where('line.managerUid', '==', 'mona'))));
+    await assertFails(getDoc(doc(alice(), `orgs/${CORP}/leaveRequests/lv3`)));
+    await assertFails(getDoc(doc(mona(), `orgs/${CORP}/leaveRequests/lv1`)));
+    await assertFails(getDocs(query(collection(mona(), `orgs/${CORP}/leaveRequests`), where('status', '==', 'PENDING'))));
+    await assertFails(updateDoc(doc(mona(), `orgs/${CORP}/leaveRequests/lv3`), { status: 'APPROVED' }));
+  });
+
+  it('a resignation is read by the person, their manager and those who see employees at the branch; nobody writes', async () => {
+    await assertSucceeds(getDoc(doc(alice(), `orgs/${CORP}/resignations/r-cen`)));
+    await assertSucceeds(getDocs(query(collection(alice(), `orgs/${CORP}/resignations`), where('employeeUid', '==', 'alice'))));
+    await assertSucceeds(getDocs(query(collection(mona(), `orgs/${CORP}/resignations`), where('managerUid', '==', 'mona'))));
+    await assertSucceeds(getDoc(doc(bmCen(), `orgs/${CORP}/resignations/r-cen`)));
+    await assertFails(getDoc(doc(bmCen(), `orgs/${CORP}/resignations/r-nth`)));
+    await assertFails(getDoc(doc(bob(), `orgs/${CORP}/resignations/r-cen`)));
+    await assertSucceeds(getDocs(query(collection(hrAdmin(), `orgs/${CORP}/resignations`), where('status', '==', 'SUBMITTED'))));
+    await assertFails(setDoc(doc(alice(), `orgs/${CORP}/resignations/r-new`), { branchId: 'cen', employeeUid: 'alice', status: 'SUBMITTED' }));
+    await assertFails(updateDoc(doc(hrAdmin(), `orgs/${CORP}/resignations/r-cen`), { status: 'ACCEPTED' }));
+  });
+
+  it('hiring is seen at the branch by those with hiring.view, and an application and interview by their interviewers', async () => {
+    await assertSucceeds(getDocs(query(collection(bmCen(), `orgs/${CORP}/jobOpenings`), where('branchId', '==', 'cen'), orderBy('createdAt', 'desc'))));
+    await assertFails(getDocs(query(collection(bmCen(), `orgs/${CORP}/jobOpenings`), orderBy('createdAt', 'desc'))));
+    await assertFails(getDoc(doc(bmCen(), `orgs/${CORP}/jobOpenings/jo-nth`)));
+    await assertFails(getDoc(doc(alice(), `orgs/${CORP}/jobOpenings/jo-cen`)));
+    await assertSucceeds(getDocs(query(collection(hrAdmin(), `orgs/${CORP}/jobApplications`), where('openingId', '==', 'jo-nth'), orderBy('createdAt', 'desc'))));
+    await assertSucceeds(getDoc(doc(bmCen(), `orgs/${CORP}/jobApplications/ja-cen`)));
+    await assertFails(getDoc(doc(bmCen(), `orgs/${CORP}/jobApplications/ja-nth`)));
+    await assertFails(getDoc(doc(alice(), `orgs/${CORP}/jobApplications/ja-cen`)));
+    // Bob works at North but interviews for Central: he sees that application and its interview, nothing else.
+    await assertSucceeds(getDoc(doc(bob(), `orgs/${CORP}/jobApplications/ja-cen`)));
+    await assertSucceeds(getDocs(query(collection(bob(), `orgs/${CORP}/interviews`), where('interviewerUids', 'array-contains', 'bob'), orderBy('at', 'desc'))));
+    await assertFails(getDoc(doc(bob(), `orgs/${CORP}/jobApplications/ja-nth`)));
+    await assertFails(getDoc(doc(bob(), `orgs/${CORP}/jobOpenings/jo-cen`)));
+    await assertFails(getDocs(query(collection(alice(), `orgs/${CORP}/interviews`), where('interviewerUids', 'array-contains', 'bob'))));
+    // Nobody writes, and the keys that keep one application per phone and email are the functions' own.
+    await assertFails(setDoc(doc(hrAdmin(), `orgs/${CORP}/jobOpenings/jo-new`), { branchId: 'cen', title: 'x', status: 'OPEN' }));
+    await assertFails(updateDoc(doc(bob(), `orgs/${CORP}/interviews/iv-cen`), { feedback: { bob: { rating: 5 } } }));
+    await assertFails(updateDoc(doc(bmCen(), `orgs/${CORP}/jobApplications/ja-cen`), { stage: 'OFFERED' }));
+    await assertFails(getDoc(doc(hrAdmin(), `orgs/${CORP}/jobApplicationKeys/jo-cen_p_9876543210`)));
+    await assertFails(getDoc(doc(as('root', claims({}, true)), `orgs/${CORP}/jobApplicationKeys/jo-cen_p_9876543210`)));
   });
 });
 

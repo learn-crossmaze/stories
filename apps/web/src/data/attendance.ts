@@ -4,6 +4,7 @@ import { collection, doc, getDoc, getDocs, limit, query, type QueryConstraint, w
 import { atx } from '../strings/attendance';
 import { ApiError, call, command } from './api';
 import { db, scoped, toDate } from './common';
+import type { RequestLine } from './resignations';
 
 export type Weekday = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
 export const WEEKDAYS: Weekday[] = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
@@ -91,6 +92,8 @@ export interface Correction {
   decisionNote: string | null;
   /** When it was asked. The id is the person and the day, so this tells a day asked again from the request before it. */
   requestedAt: Date | null;
+  /** Its manager decides it first, until the hours pass (docs/HRMS.md §15); none: open to every approver. */
+  line?: RequestLine | null;
 }
 
 export interface MonthSummary {

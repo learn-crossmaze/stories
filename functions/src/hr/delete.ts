@@ -43,6 +43,8 @@ const LINKED = [
   // 2026-12-19: short leave and comp-off (shortLeave.ts, compOff.ts; docs/DECISIONS.md D62, D63).
   'shortLeaves',
   'compOffs',
+  // 2026-12-19: resignations handed in from the person's own login (resignations.ts; docs/DECISIONS.md D65).
+  'resignations',
 ] as const;
 
 async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, employeeId: string): Promise<RecordDelete> {

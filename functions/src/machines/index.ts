@@ -13,6 +13,7 @@ import { discountMachine, memberDiscountMachine } from './discounts.js';
 import { enquiryMachine, followUpMachine, metaLeadMachine, referralRewardMachine } from './enquiries.js';
 import { expenseMachine } from './expenses.js';
 import { feedbackFormMachine } from './feedback.js';
+import { interviewMachine, jobApplicationMachine, jobOpeningMachine } from './hiring.js';
 import {
   attendanceExceptionMachine,
   attendanceMonthMachine,
@@ -26,6 +27,7 @@ import {
   letterMachine,
   offerAcceptanceMachine,
   payrollRunMachine,
+  resignationMachine,
   shortLeaveMachine,
 } from './hr.js';
 import { memberMachine } from './members.js';
@@ -61,6 +63,10 @@ export const ALL_MACHINES = [
   kioskMachine,
   payrollRunMachine,
   employeeMachine,
+  resignationMachine,
+  jobOpeningMachine,
+  jobApplicationMachine,
+  interviewMachine,
   hrDocumentMachine,
   letterMachine,
   offerAcceptanceMachine,

@@ -96,6 +96,16 @@ export const ct = {
         ['Comp-off', 'Working on a weekly off or holiday earns a day, which expires after the days set.'],
       ],
     },
+    lines: {
+      title: 'Reporting lines and notice',
+      summary: 'Whether requests go to the person’s manager first and for how long, and the notice period someone who resigns serves.',
+      settings: [
+        ['Manager first', 'Leave, short leave, comp-off and attendance corrections go first to the person’s manager (“Reports to”), then to everyone who approves them.'],
+        ['Hours the manager has', 'How long a request waits with the manager before it goes to everyone who may approve it.'],
+        ['Reminder', 'How many hours before that the manager is reminded.'],
+        ['Notice period', 'The days someone who resigns works before leaving, for the organization and for some job titles.'],
+      ],
+    },
     documents: {
       title: 'Document types',
       summary: 'The documents staff hand in, and which are required.',
@@ -567,6 +577,7 @@ export const ct = {
     leaveLedger: 'Leave balance entries',
     shortLeaves: 'Short leave',
     compOffs: 'Comp-offs',
+    resignations: 'Resignations',
     copy: 'The copy record',
     events: 'Its history (received, shelved, inspected)',
     barcode: 'Its barcode’s entry, so the barcode can be used again',
@@ -578,6 +589,7 @@ export const ct = {
     cover: 'Book covers',
     siteImage: 'Website pictures',
     cv: 'CVs sent from the website',
+    applicationCv: 'CVs of job applications',
     hrFile: 'Staff documents and letters',
     employeePhoto: 'Staff photos',
     cashReceipt: 'Receipts of petty cash spends',

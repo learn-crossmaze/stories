@@ -367,6 +367,16 @@ export const PERMISSIONS = {
     "OWN",
     "HR"
   ],
+  "hiring.view": [
+    "OWN",
+    "SLIB",
+    "HR"
+  ],
+  "hiring.manage": [
+    "OWN",
+    "SLIB",
+    "HR"
+  ],
   "salary.view": [
     "OWN",
     "HR",
@@ -540,6 +550,8 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "leave.approve": "0G",
   "leave.adjust": "0H",
   "hr.config": "0I",
+  "hiring.view": "1p",
+  "hiring.manage": "1q",
   "salary.view": "0J",
   "salary.edit": "0K",
   "payslips.viewAll": "0L",
@@ -691,7 +703,15 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "kiosks.manage": "Set up and switch off the branch's check-in kiosks; staff card codes",
       "leave.approve": "Approve leave",
       "leave.adjust": "Adjust leave balances; cancel others' leave",
-      "hr.config": "HR settings: job titles, schedules, leave and document types, letter templates"
+      "hr.config": "HR settings: job titles, schedules, leave and document types, letter templates, reporting lines and notice periods"
+    }
+  },
+  {
+    "key": "hiring",
+    "name": "Hiring",
+    "permissions": {
+      "hiring.view": "See the branch's job openings, applications and CVs, interviews and their feedback",
+      "hiring.manage": "Open and close job openings, add applications (from the website too), move candidates through the stages, book interviews, make offers and mark them joined"
     }
   },
   {

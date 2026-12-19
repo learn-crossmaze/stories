@@ -134,7 +134,14 @@ Stories answers them ([RBAC.md](RBAC.md) §4.2).
 | `kiosks.manage` | Set up and switch off the branch's check-in kiosks; staff card codes | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
 | `leave.approve` | Approve leave | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
 | `leave.adjust` ¹ | Adjust leave balances; cancel others' leave | ✓ | ✓ |  |  |  |  | ✓ |  |  |
-| `hr.config` ¹ | HR settings: job titles, schedules, leave and document types, letter templates | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `hr.config` ¹ | HR settings: job titles, schedules, leave and document types, letter templates, reporting lines and notice periods | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+
+### Hiring
+
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `hiring.view` | See the branch's job openings, applications and CVs, interviews and their feedback | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
+| `hiring.manage` | Open and close job openings, add applications (from the website too), move candidates through the stages, book interviews, make offers and mark them joined | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
 
 ### Payroll
 

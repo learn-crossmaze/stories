@@ -1,5 +1,6 @@
 // Staff HRMS: employee records, lifecycle and HR settings (hr router, docs/HRMS.md).
 import { inModule } from '../core/modules.js';
+import { runApprovalLine } from './approvalLine.js';
 import * as attendance from './attendance.js';
 import * as attendanceLimits from './attendanceLimits.js';
 import * as attendancePlaces from './attendancePlaces.js';
@@ -18,6 +19,7 @@ import * as offerAnswers from './offerAnswers.js';
 import * as offers from './offers.js';
 import * as payroll from './payroll.js';
 import * as register from './register.js';
+import * as resignations from './resignations.js';
 import * as schedule from './schedule.js';
 import * as settings from './settings.js';
 import * as shortLeave from './shortLeave.js';
@@ -44,6 +46,13 @@ export const routes = {
     'designations-archive': settings.archiveDesignation,
     'hr-setChecklists': settings.setChecklists,
     'hr-setSelfOnboarding': settings.setSelfOnboarding,
+    // Reporting lines and resignations (docs/HRMS.md §15–16).
+    'hr-setApprovalLine': settings.setApprovalLine,
+    'hr-setNoticePeriods': settings.setNoticePeriods,
+    'resignations-submit': resignations.submit,
+    'resignations-withdraw': resignations.withdraw,
+    'resignations-accept': resignations.accept,
+    'resignations-checkItem': resignations.checkItem,
   }),
   ...inModule('hrDocuments', {
     'documents-upload': documents.upload,
@@ -139,6 +148,12 @@ export const routes = {
 
 // What the scheduled jobs run (functions/src/index.ts declares them and their schedules).
 export const expireDocuments = documents.expireDocuments;
+/** Hourly: reporting-line reminders and escalations, then resignations whose last working day has passed. */
+export async function staffHourly(now = Date.now()) {
+  const line = await runApprovalLine(now);
+  const resigned = await resignations.runResignations(now);
+  return { line, resigned };
+}
 /** Daily: credits the month's leave, then lapses comp-offs that expired. */
 export async function accrueLeave(now = Date.now()) {
   const accrued = await leave.accrueAll(now);

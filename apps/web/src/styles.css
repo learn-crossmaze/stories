@@ -1610,3 +1610,16 @@ main h1[tabindex='-1']:focus { outline: none; }
 .kiosk-scan video { width: min(100%, 520px); border-radius: 14px; }
 .kiosk-note { font-size: 16px; color: var(--on-surface-muted); text-align: center; }
 .kiosk-done-button { background: none; border: 0; color: inherit; cursor: pointer; font: inherit; }
+
+/* People → Org chart: who reports to whom, as an indented tree with lines; printable (docs/HRMS.md §15). */
+.org-tree, .org-tree ul { list-style: none; margin: 0; padding: 0; }
+.org-tree ul { margin-left: 18px; padding-left: 14px; border-left: 2px solid var(--outline); }
+.org-tree li { margin: 6px 0; }
+.org-node { display: inline-flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--outline); border-radius: var(--radius-md); background: var(--surface-raised, #fff); min-width: 200px; }
+.org-node .org-name { font-weight: 600; }
+.org-node .org-meta { font-size: 13px; color: var(--on-surface-muted); }
+@media print {
+  .org-tree li { break-inside: avoid; }
+  .org-node { min-width: 0; padding: 4px 8px; }
+  .org-node a { color: inherit; text-decoration: none; }
+}

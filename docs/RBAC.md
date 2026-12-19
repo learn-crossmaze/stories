@@ -90,6 +90,14 @@ Member discounts above the organization's amount (`discounts.approve`) are decid
 the person who gave them; the discount list (`discounts.manage`) and the GST registration (`invoices.configure`) count
 only for those with all branches (D54, D55, docs/INVOICES.md §1, §6).
 
+Reporting lines (D64, docs/HRMS.md §15) never give a permission: a request waits for the person's manager first only
+when that manager already holds the approving permission (`leave.approve`, `corrections.approve`) at the person's
+branch, and others with it are refused until the organization's hours pass. Resignations (D65) are accepted only with
+`employees.lifecycle` at the person's branch, never one's own. Hiring (`hiring.view`, `hiring.manage`, D66) is checked
+at the opening's branch; the interviewers chosen for an interview see it, its application and CV, and give feedback
+without either permission; making an offer also needs `employees.add`, and marking someone joined
+`employees.lifecycle`, at the branch (docs/HIRING.md §1).
+
 **Master control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
 branches), read-only; only a **Super Admin** changes the switches (`modules-set`). A module switched off is refused
 to everyone, Super Admins included, until it is switched on again; someone outside the organization is refused
@@ -258,6 +266,7 @@ opens that kind of record in the rules:
 | `employee.document.*` | `documents.verify` |
 | `employee.offer.*`, `employee.letter.*` | `offers.release`, `letters.issue` |
 | every other `employee.*` (the record, contact details, lifecycle, checklist, shift) | `employees.view` |
+| `resignation.*` (handed in, accepted with the agreed day, withdrawn, the exit checklist with the settlement note; docs/HRMS.md §16) | `employees.view` |
 | `staff.*` (roles given and taken) | `staff.view` |
 | `attendance.*`, `leave.*`, `kiosk.*` (kiosks set up, changed, switched off; PINs set, never the PIN; card codes) | `attendance.view` |
 | `member.*`, `subscription.*`, `circulation.*`, `loan.*`, `reservation.*` (details, reading history) | `members.view` |
@@ -268,6 +277,7 @@ opens that kind of record in the rules:
 | `feedback.*` (forms; answers are not audited, docs/FEEDBACK.md §3) | `feedback.manage` |
 | `review.*` (weekly reviews and their action points) | `reviews.manage` |
 | `enquiry.*` (a person's name, number and notes; the member they joined as; docs/ENQUIRIES.md) | `enquiries.view` |
+| `hiring.*` (openings, candidates' names and contact details, stages and reasons, interviews and their ratings; docs/HIRING.md) | `hiring.view` |
 | `cash.*` (cash book entries, petty cash, handovers, closes; docs/CASHBOOK.md) | `cash.view` |
 | `expense.*` (amounts, vendors, how they were paid; docs/EXPENSES.md) | `expenses.approve` |
 | `vendor.*`, `purchase.*` (vendors with their account's last digits only, purchase orders, deliveries, vendor bills; docs/PURCHASING.md) | `purchasing.view` |

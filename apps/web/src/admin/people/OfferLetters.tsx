@@ -1,6 +1,6 @@
 // Letters (docs/HRMS.md §12–13): offer and other letters from templates — dialogs with preview, the profile tab, and the Letters page.
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
@@ -384,7 +384,9 @@ function WithdrawDialog({ offer, onClose, onDone }: { offer: OfferLetter; onClos
 export function EmployeeOffersPanel({ orgId, employee }: { orgId: string; employee: Employee }) {
   const offers = useAsync(() => listEmployeeOffers(orgId, employee.id, employee.branchId), [orgId, employee.id, employee.branchId]);
   const { canRelease, canIssue, self } = useOfferRights(orgId, employee);
-  const [releasing, setReleasing] = useState(false);
+  // Hiring's "Make offer" opens this tab with ?offer=new: the offer dialog opens at once, filled from the record.
+  const [search] = useSearchParams();
+  const [releasing, setReleasing] = useState(search.get('offer') === 'new');
   const [issuing, setIssuing] = useState(false);
   const [withdrawing, setWithdrawing] = useState<OfferLetter | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -435,7 +437,7 @@ export function EmployeeOffersPanel({ orgId, employee }: { orgId: string; employ
           ))}
         </ul>
       )}
-      {releasing && (
+      {releasing && canRelease && offerable && (
         <OfferDialog
           orgId={orgId}
           employee={employee}

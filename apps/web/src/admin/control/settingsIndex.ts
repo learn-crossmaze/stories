@@ -34,6 +34,7 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   area('schedule', paths.adminSettingsSchedule, 'hr.config'),
   area('leave', paths.adminSettingsLeave, 'hr.config'),
   area('leavePolicies', paths.adminSettingsLeavePolicies, 'hr.config'),
+  area('lines', paths.adminSettingsLines, 'hr.config'),
   area('documents', paths.adminSettingsDocuments, 'hr.config'),
   area('letters', paths.adminSettingsLetters, 'hr.config'),
   area('payroll', paths.adminSettingsPayroll, 'salary.edit'),

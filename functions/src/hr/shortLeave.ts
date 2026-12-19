@@ -11,6 +11,7 @@ import { id, reason } from '../core/schemas.js';
 import { shortLeaveMachine } from '../machines/hr.js';
 import { dayContext, ensureWorking, leaveOf, ms, ownEmployee, recordFor, recordRef } from './attendance.js';
 import { businessDate, type DayShortLeave, monthOf } from './attendanceRules.js';
+import { requireTurn, startLine, tellManager } from './approvalLine.js';
 import { auditCtx, date, time } from './common.js';
 import { canFor, isOwnRecord, loadEmployee, requireFor } from './model.js';
 import { employeePolicy, reader } from './policyStore.js';
@@ -71,8 +72,10 @@ export const apply = command(
     // Refused in a finalized month, as leave is.
     const ctx = await dayContext(tx, input.orgId, employee, input.date);
     if (ctx.locked) throw errors.conflict('MONTH_FINALIZED', `Attendance for ${m} is finalized. Ask HR to reopen it.`);
+    // To the person's manager first, where the organization has reporting lines on (D64).
+    const line = await startLine(tx, input.orgId, employee, 'leave.approve');
     const ref = shortLeavesCol(input.orgId).doc();
-    tx.set(ref, {
+    const record = {
       orgId: input.orgId,
       employeeId: employee.id,
       employeeName: employee.get('fullName'),
@@ -89,7 +92,10 @@ export const apply = command(
       appliedAt: FieldValue.serverTimestamp(),
       decidedBy: null,
       decisionNote: null,
-    });
+      line,
+    };
+    tx.set(ref, record);
+    tellManager(tx, input.orgId, line, 'shortLeaves', record, requestId, actor.uid);
     if (!self)
       notify(
         tx,
@@ -125,6 +131,7 @@ export const decide = command(
     if (!(await canFor(actor, 'leave.approve', input.orgId, employee.get('branchId') ?? null, tx))) throw errors.forbidden();
     if (req.get('status') !== 'PENDING') throw errors.conflict('NOT_PENDING', 'This short leave has already been decided.');
     if (req.get('employeeUid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't approve your own short leave.");
+    await requireTurn(tx, actor, input.orgId, req, 'leave.approve', (employee.get('branchId') as string | null) ?? null);
     if (input.decision === 'REJECT' && input.note.length < 3) throw errors.invalid('Say why the short leave is rejected.', 'note');
     const approve = input.decision === 'APPROVE';
     const day = req.get('date') as string;

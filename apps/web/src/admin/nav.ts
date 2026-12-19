@@ -18,6 +18,8 @@ import { fb } from '../strings/feedback';
 import { rv } from '../strings/reviews';
 import { rc } from '../strings/records';
 import { eq } from '../strings/enquiries';
+import { hg } from '../strings/hiring';
+import { rz } from '../strings/resignations';
 import { cb } from '../strings/cash';
 import { ex } from '../strings/expenses';
 import { pu } from '../strings/purchasing';
@@ -181,6 +183,10 @@ export const MENU: NavEntry[] = [
     items: [
       { to: paths.adminPeopleOverview, label: ht.navOverview, icon: 'insights', requires: 'employees.view', module: 'people' },
       { to: paths.adminPeople, label: ht.navEmployees, icon: 'badge', requires: 'employees.view', module: 'people' },
+      // Who reports to whom, by branch and department, printable (docs/HRMS.md §15; D64).
+      { to: paths.adminOrgChart, label: rz.navOrgChart, icon: 'tree', requires: 'employees.view', module: 'people' },
+      // Resignations handed in by staff: HR accepts them; a manager opens their own people's from the notice (D65).
+      { to: paths.adminResignations, label: rz.navResignations, icon: 'badge', requires: ['employees.view', 'employees.lifecycle'], module: 'people' },
       { to: paths.adminDocuments, label: ht.navDocuments, icon: 'folder', requires: 'documents.verify', module: 'hrDocuments' },
       { to: paths.adminOffers, label: ht.navOffers, icon: 'folder', requires: ['offers.release', 'letters.issue'], module: 'hrDocuments' },
       // Branch managers mark attendance and approve leave; HR also finalizes and adjusts. Anyone who views attendance may open the pages.
@@ -206,6 +212,17 @@ export const MENU: NavEntry[] = [
       { to: paths.adminLeave, label: ht.navLeave, icon: 'calendar', requires: ['leave.approve', 'leave.adjust'], page: 'attendance.view', module: 'leave' },
       // Those who prepare or approve payroll see the menu item; salary viewers may open the page.
       { to: paths.adminPayroll, label: ht.navPayrollRuns, icon: 'payments', requires: ['payroll.run', 'payroll.approve'], page: 'salary.view', module: 'payroll' },
+    ],
+  },
+  // Job openings at the branches, their candidates and interviews, offers and joining (docs/HIRING.md; D66).
+  {
+    id: 'hiring',
+    label: hg.group,
+    icon: 'people',
+    module: 'hiring',
+    items: [
+      { to: paths.adminHiring, label: hg.navOpenings, icon: 'badge', requires: 'hiring.view' },
+      { to: paths.adminHiringWebsite, label: hg.navWebsite, icon: 'mail', requires: 'hiring.manage' },
     ],
   },
   {
@@ -247,6 +264,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminSettingsSchedule, label: ht.navScheduleSettings, icon: 'clock', requires: 'hr.config', module: 'attendance' },
       { to: paths.adminSettingsLeave, label: ht.navLeaveTypes, icon: 'calendar', requires: 'hr.config', module: 'leave' },
       { to: paths.adminSettingsLeavePolicies, label: lr.navPolicies, icon: 'calendar', requires: 'hr.config', module: 'leave' },
+      { to: paths.adminSettingsLines, label: rz.navLineSettings, icon: 'tree', requires: 'hr.config', module: 'people' },
       { to: paths.adminSettingsDocuments, label: ht.navDocumentTypes, icon: 'folder', requires: 'hr.config', module: 'hrDocuments' },
       { to: paths.adminSettingsLetters, label: ht.navLetterTemplates, icon: 'folder', requires: 'hr.config', module: 'hrDocuments' },
       { to: paths.adminSettingsPayroll, label: ht.navPayrollSettings, icon: 'payments', requires: 'salary.edit', module: 'payroll' },
@@ -281,6 +299,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminMyPayslips, label: ht.navMyPayslips, icon: 'payments', requires: null, module: 'payroll' },
       { to: paths.adminMyDeliveries, label: dt.navMine, icon: 'parcel', requires: ['delivery.execute', 'delivery.manage'], module: 'deliveries' },
       { to: paths.adminMyOnboarding, label: ht.obNav, icon: 'badge', requires: null, module: 'people' },
+      { to: paths.adminMyInterviews, label: hg.navMyInterviews, icon: 'people', requires: null, module: 'hiring' },
+      { to: paths.adminMyResignation, label: rz.navMyResignation, icon: 'logout', requires: null, module: 'people' },
     ],
   },
   // How each part of the console works, for everyone on staff: the guides, and their slide decks with each person's
