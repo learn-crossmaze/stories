@@ -25,6 +25,8 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Transfer (`transfer`) | `orgs/{orgId}/transfers` | 4 | 3 |
 | Membership (`member`) | `orgs/{orgId}/members` | 3 | 4 |
 | Subscription (`subscription`) | `orgs/{orgId}/subscriptions` | 5 | 4 |
+| Discount (`discount`) | `orgs/{orgId}/discounts` | 2 | 2 |
+| Discount on a plan (`memberDiscount`) | `orgs/{orgId}/subscriptions` | 3 | 2 |
 | Payment request (`paymentRequest`) | `orgs/{orgId}/paymentRequests` | 3 | 3 |
 | Refund (`refund`) | `orgs/{orgId}/payments (purpose REFUND)` | 5 | 7 |
 | Deposit adjustment (`depositAdjustment`) | `orgs/{orgId}/depositAdjustments` | 3 | 2 |
@@ -283,9 +285,63 @@ stateDiagram-v2
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
 | `PENDING_PAYMENT` | `ACTIVE` | `payments.recordOffline`, Stories (automatic) | `payment.recordOffline`, `payment.online` | Paid in full: at the counter, or online through a payment link or UPI QR code. A renewal paid early starts when the current term ends (D6); an upgrade starts now (D7). |
-| `PENDING_PAYMENT` | `CANCELLED` | `subscriptions.manage`, `members.manage`, the member (their own) | `subscription.cancel`, `member.setStatus`, `subscription.upgrade` | Cancelled unpaid: by staff or the member, when the membership is suspended or closed, or when a lapsed upgrade quote gives way to a new one. Its open payment links and QR codes are cancelled with it. |
+| `PENDING_PAYMENT` | `CANCELLED` | `subscriptions.manage`, `members.manage`, `discounts.approve`, the member (their own) | `subscription.cancel`, `member.setStatus`, `subscription.upgrade`, `subscription.discountReject` | Cancelled unpaid: by staff or the member, when the membership is suspended or closed, when a lapsed upgrade quote gives way to a new one, or when the discount it was sold with is rejected. Its open payment links and QR codes are cancelled with it. |
 | `ACTIVE` | `EXPIRED` | Stories (automatic) | `subscription.expire` | The term ended (hourly sweep); a renewal paid in advance takes over. |
 | `ACTIVE` | `UPGRADED` | `payments.recordOffline`, Stories (automatic) | `payment.recordOffline`, `payment.online` | Replaced today by an upgrade the member paid for; its unused days were credited in that payment (D7). |
+
+## Discount (`discount`)
+
+One of the fixed list of member discounts the owners keep: a percentage or an amount off, for some plans or all, between two dates. Staff choose one from the list when they sell a plan; nobody types their own. One no longer offered is archived: plans already sold with it keep it, and it can be offered again.
+
+- Kept in: `orgs/{orgId}/discounts`, field `status`
+- A new discount starts as: `ACTIVE`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> ARCHIVED: discount.archive
+  ARCHIVED --> ACTIVE: discount.restore
+```
+
+| Status | Means the discount is |
+|---|---|
+| `ACTIVE` | offered (between its dates) |
+| `ARCHIVED` | no longer offered |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `ARCHIVED` | `discounts.manage` | `discount.archive` | No longer offered: staff can’t choose it for a new sale. |
+| `ARCHIVED` | `ACTIVE` | `discounts.manage` | `discount.restore` | Offered again. |
+
+## Discount on a plan (`memberDiscount`)
+
+A discount from the list, given when a plan is sold at the counter. Up to the organization’s limit it stands at once; above it a second person (who approves discounts at the branch, never the one who gave it) approves it before the payment can be taken. Rejected, the plan waiting for payment is cancelled, to be sold again without it or with a smaller one.
+
+- Kept in: `orgs/{orgId}/subscriptions`, field `memberDiscount.status`
+- A new discount on a plan starts as: `APPROVED` or `AWAITING_APPROVAL`
+- Final (nothing leaves it): `APPROVED`, `REJECTED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> APPROVED
+  [*] --> AWAITING_APPROVAL
+  AWAITING_APPROVAL --> APPROVED: subscription.discountApprove
+  AWAITING_APPROVAL --> REJECTED: subscription.discountReject
+  APPROVED --> [*]
+  REJECTED --> [*]
+```
+
+| Status | Means the discount on a plan is |
+|---|---|
+| `APPROVED` | given (within the limit, or approved) |
+| `AWAITING_APPROVAL` | above the limit, waiting for a second person |
+| `REJECTED` | rejected: the plan was cancelled unpaid |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `AWAITING_APPROVAL` | `APPROVED` | `discounts.approve` | `subscription.discountApprove` | Approved by someone else who approves discounts at the branch; the payment can be taken. |
+| `AWAITING_APPROVAL` | `REJECTED` | `discounts.approve` | `subscription.discountReject` | Rejected with a reason; the plan waiting for payment is cancelled with it. |
 
 ## Payment request (`paymentRequest`)
 

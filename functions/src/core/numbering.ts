@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { reserveCounter, reserveCounters, pad } from './counters.js';
 import { errors } from './errors.js';
 import { db } from './firebase.js';
+import { financialYear } from './gst.js';
 import { dateKeyIST } from './time.js';
 
 /**
@@ -15,12 +16,15 @@ import { dateKeyIST } from './time.js';
  *
  * Tokens: {SEQ} or {SEQ:n} (running number, zero-padded to n digits; exactly
  * once), {BRANCH} (branch code), {BOOK} (catalogue number, 6 digits),
- * {KIND} (shelf type: SH, DS, DK, BR), {YYYY}, {YY}, {MM} (date in India).
+ * {KIND} (shelf type: SH, DS, DK, BR), {YYYY}, {YY}, {MM} (date in India), {FY} (the financial year, April to
+ * March: 2627).
  *
  * Purchase orders are numbered per organization with a fixed pattern (`purchaseOrder`, docs/PURCHASING.md): the
- * counter starts again each year, as the {YYYY} in it says.
+ * counter starts again each year, as the {YYYY} in it says. Receipts for members' payments are numbered per branch
+ * and financial year with a fixed pattern too (`receipt`, docs/INVOICES.md §2). GST invoices and credit notes have
+ * series of their own, which an organization names (`reserveSeriesNumber`).
  */
-export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee' | 'purchaseOrder';
+export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee' | 'purchaseOrder' | 'receipt';
 export const BRANCH_KINDS = ['copy', 'member', 'location', 'employee'] as const;
 export type BranchKind = (typeof BRANCH_KINDS)[number];
 
@@ -31,6 +35,7 @@ export const DEFAULT_PATTERNS: Record<CodeKind, string> = {
   location: '{BRANCH}-{KIND}-{SEQ:3}',
   employee: '{BRANCH}-E{SEQ:4}',
   purchaseOrder: 'PO-{YYYY}-{SEQ:5}',
+  receipt: '{BRANCH}-R{FY}-{SEQ:5}',
 };
 
 /** The defaults before September 2026, still in use where a branch chose them explicitly. */
@@ -47,15 +52,16 @@ export const TOKENS: Record<CodeKind, string[]> = {
   location: ['BRANCH', 'KIND'],
   employee: ['BRANCH', ...DATE_TOKENS],
   purchaseOrder: [...DATE_TOKENS],
+  receipt: ['BRANCH', 'FY'],
 };
 
 /** Longest code each kind may produce (copy codes double as barcodes). */
-export const MAX_LENGTH: Record<CodeKind, number> = { book: 24, copy: 32, member: 24, location: 16, employee: 24, purchaseOrder: 24 };
+export const MAX_LENGTH: Record<CodeKind, number> = { book: 24, copy: 32, member: 24, location: 16, employee: 24, purchaseOrder: 24, receipt: 24 };
 
 export const LOCATION_KIND_CODES: Record<string, string> = { SHELF: 'SH', DISPLAY: 'DS', DESK: 'DK', BACKROOM: 'BR' };
 
 const PART = /\{([A-Z]+)(?::(\d))?\}|[A-Z0-9-]/g;
-const SAMPLE: Record<string, string> = { BRANCH: 'BRANCH01', BOOK: '000000', KIND: 'SH', YYYY: '2026', YY: '26', MM: '09' };
+const SAMPLE: Record<string, string> = { BRANCH: 'BRANCH01', BOOK: '000000', KIND: 'SH', YYYY: '2026', YY: '26', MM: '09', FY: '2627' };
 
 /** Returns a problem with `pattern` for codes of `kind`, or null if it is usable. */
 export function patternProblem(kind: CodeKind, pattern: string): string | null {
@@ -102,7 +108,7 @@ export type TokenValues = Partial<Record<'BRANCH' | 'BOOK' | 'KIND', string>>;
 
 function fill(pattern: string, values: TokenValues, now: Date, seq: (width: number) => string) {
   const day = dateKeyIST(now);
-  const all: Record<string, string> = { ...values, YYYY: day.slice(0, 4), YY: day.slice(2, 4), MM: day.slice(5, 7) };
+  const all: Record<string, string> = { ...values, YYYY: day.slice(0, 4), YY: day.slice(2, 4), MM: day.slice(5, 7), FY: financialYear(now) };
   return pattern.replace(/\{([A-Z]+)(?::(\d))?\}/g, (_, name: string, width?: string) =>
     name === 'SEQ' ? seq(Number(width ?? 1)) : (all[name] ?? ''),
   );
@@ -249,6 +255,32 @@ export async function reserveCodeBatch(
     );
   }
   return { codes, commit: () => counters.forEach((c, p) => c.commit(used.get(p)!)) };
+}
+
+// ------------------------------------------------------------------ GST document series
+
+/**
+ * A GST series' name, as an organization sets it (docs/INVOICES.md §3): 1 to 6 capital letters, digits, `/` and `-`,
+ * starting with a letter or digit. The number is the series, the financial year, `/` and 5 digits (INV/2627/00001),
+ * at most 16 characters as GST asks (rule 46) while a series issues fewer than 100,000 documents in a year.
+ */
+export const SERIES_SHAPE = /^[A-Z0-9][A-Z0-9/-]{0,5}$/;
+
+/** A GST document's number: INV/ + 2627 + / + 00012. */
+export const seriesNumber = (series: string, fy: string, seq: number) => `${series}${fy}/${pad(seq, 5)}`;
+
+/**
+ * Reserves the next number of a GST series (a read: call before any writes, then `commit()`). Each registration
+ * (GSTIN), series and financial year counts on its own from 1, and a number is taken only in the transaction that
+ * issues its document, so the numbers run without gaps: two payments at once each read the counter and the second's
+ * transaction runs again with the first's number taken. A document issued is never removed, so no number is ever
+ * handed back.
+ */
+export async function reserveSeriesNumber(tx: Transaction, opts: { base: string; gstin: string; series: string; at: Date }) {
+  const fy = financialYear(opts.at);
+  // A document id can't hold "/": the series' slashes become "_", which a series itself can't contain.
+  const counter = await reserveCounter(tx, `${opts.base}/gst:${opts.gstin}:${opts.series.replace(/\//g, '_')}:${fy}`);
+  return { fy, seq: counter.value, number: seriesNumber(opts.series, fy, counter.value), commit: () => counter.commit(1) };
 }
 
 /** Finds which of `codes` already exist in `collection` (field `code`). */

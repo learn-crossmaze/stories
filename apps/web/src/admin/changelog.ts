@@ -25,6 +25,39 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'Receipts for every payment',
+    for: [...COUNTER, 'FINANCE_ADMIN', 'MEMBERS'],
+    lines: [
+      'Every payment a member makes, at the counter or online, now has a receipt with its own number for the branch and financial year (CEN-R2627-00001): what it paid for, how it was paid, any discount, and the deposit held.',
+      'Press "Receipt" on a payment in Payments & refunds or on the member’s History tab to open it and print it.',
+      'Members can download their receipts from their account. Where the payment receipt email is on, it now comes with the receipt attached as a PDF.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'GST tax invoices and credit notes',
+    for: [...COUNTER, 'FINANCE_ADMIN', 'MEMBERS'],
+    lines: [
+      'A new module, GST invoices, issues a tax invoice with each payment and a credit note with each refund, numbered without gaps for each financial year and never changed once issued. It is switched on in Master control → Modules.',
+      'Owners and Finance with all branches enter the GST details under Master control → GST invoices: legal name, GSTIN, state, the invoice and credit note series, the SAC and rate of plans and delivery fees, and whether plan prices include GST. A branch with a GSTIN of its own can have it. Without a GSTIN, payments get receipts only.',
+      'Members in the branch’s state are charged CGST and SGST, members in another state IGST. Security deposits are never taxed.',
+      'Cash and bills → Tax invoices lists the month’s invoices and credit notes to open or export; those who see all branches also get the monthly GST summary for the return.',
+      'Members can download their invoices and credit notes from their account.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Member discounts with a second approval',
+    for: [...COUNTER, 'FINANCE_ADMIN'],
+    lines: [
+      'A new module, Member discounts, lets Owners keep a fixed list of discounts (a percentage or an amount, for some plans, between dates) under Members → Member discounts. It is switched on in Master control → Modules.',
+      'When selling a plan, choose a discount from the list: the dialog shows it, and GST where it is added on top, in the total. The discount is printed on the receipt and the invoice.',
+      'A discount above the set amount (₹500 unless changed) is saved for approval: the payment is taken once a Branch Owner, Senior Librarian or Finance Admin approves it under Members → Discount approvals. Nobody approves their own.',
+      'The "Discounts given" tab shows how many plans each discount was given on and how much was taken off, by month, ready to export.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Purchasing: vendors, purchase orders, deliveries and bills',
     for: [...COUNTER, 'FINANCE_ADMIN'],
     lines: [

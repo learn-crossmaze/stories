@@ -11,6 +11,8 @@ import { primeNotifySettings } from '../core/notifySettings.js';
 import { id } from '../core/schemas.js';
 import { inspectSecret, readSecret, sealSecret } from '../core/secrets.js';
 import { paymentRequestMachine } from '../machines/billing.js';
+import { discountHold, memberDiscountOf } from './discounts.js';
+import { afterReceipts } from './receipts.js';
 import { handleRefundEvent } from './refunds.js';
 import { cancelAtGateway, closeAtRazorpay, markRequestsCancelled, readOpenRequests, requestRef } from './requests.js';
 import { readSettlement, settlementProblem, writeSettlement } from './subscriptions.js';
@@ -158,6 +160,9 @@ export async function requestOnlinePayment(
       if (!sub.exists) throw errors.notFound('Subscription');
       await authorize(sub);
       if (sub.get('status') !== 'PENDING_PAYMENT') throw errors.conflict('NOT_PENDING', 'This subscription is not waiting for payment (it may already be paid).');
+      // A discount above the limit is approved by a second person before the payment can be taken (billing/discounts.ts).
+      const held = discountHold(memberDiscountOf(sub.get('memberDiscount')));
+      if (held) throw errors.conflict('DISCOUNT_NEEDS_APPROVAL', held);
       const [open, lock] = await Promise.all([tx.get(col.where('subscriptionId', '==', input.subscriptionId).where('status', '==', 'OPEN')), tx.get(lockRef)]);
       const reusable = open.docs.find((d) => (input.channel === 'LINK' ? d.get('channel') === 'LINK' : d.get('channel') !== 'LINK') && (d.get('expiresAt') as Timestamp).toMillis() > Date.now() + 60_000);
       if (reusable) return { reusable, sub };
@@ -370,7 +375,7 @@ export async function applyGatewayPayment(orgId: string, gatewayId: string, paid
           ? 'The subscription was no longer waiting for payment.'
           : paid.amountMinor !== s.due.totalMinor
             ? `Paid ₹${(paid.amountMinor / 100).toFixed(2)} but ₹${(s.due.totalMinor / 100).toFixed(2)} was due.`
-            : (settlementProblem(s) ?? upgradeProblem(s.subSnap, s.term?.snap.id ?? null, null));
+            : (settlementProblem(s) ?? upgradeProblem(s.subSnap, s.term?.snap.id ?? null, null) ?? discountHold(s.memberDiscount));
 
     if (problem) {
       const payRef = db.collection(`orgs/${orgId}/payments`).doc();
@@ -405,6 +410,8 @@ export async function applyGatewayPayment(orgId: string, gatewayId: string, paid
     return { applied: true, paymentId: r.paymentId, cancelledRequestIds: others.map((d) => d.id) };
   });
   if (result.cancelledRequestIds?.length) await cancelAtGateway(orgId, result.cancelledRequestIds);
+  // The receipt's email with its PDF (a failure is left for the hourly billing job).
+  if (result.applied) await afterReceipts(orgId, [result.paymentId]);
   const { cancelledRequestIds: _c, ...shown } = result;
   return shown;
 }

@@ -111,6 +111,19 @@ export const MODULES = {
       "Vendors, purchase orders for books and other items approved by amount and sent to the vendor, receiving books against an order (Receive books picks its lines), the vendor's bills checked against what came, and the open orders, pending deliveries and spend per vendor.",
     isNew: true,
   },
+  invoices: {
+    label: 'GST invoices',
+    about:
+      "Tax invoices for members' payments and credit notes for their refunds, numbered without gaps for each financial year, once the organization's GST details are entered (a branch with a GSTIN of its own issues under it), the GST settings, and the monthly GST summary with its export. While it is off, or until a GSTIN is entered, only receipts are issued.",
+    member: true,
+    isNew: true,
+  },
+  discounts: {
+    label: 'Member discounts',
+    about:
+      'The fixed list of member discounts the owners keep (a percentage or an amount, for some plans, between two dates), giving one when a plan is sold at the counter, a second person approving one above the limit before the payment is taken, and the reports per discount.',
+    isNew: true,
+  },
   // Came after the switches but On from the start (docs/DECISIONS.md D38): it shows each person only the slide decks
   // of the Help guides, which are there for everyone anyway, and their own progress.
   training: {
@@ -304,6 +317,7 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['expenseId', 'expenses', ['branchId']],
   ['orderId', 'purchaseOrders', ['branchId']],
   ['billId', 'vendorBills', ['branchId']],
+  ['invoiceId', 'invoices', ['branchId']],
 ];
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);

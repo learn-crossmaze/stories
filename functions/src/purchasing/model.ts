@@ -65,24 +65,8 @@ const iso = (t: FirebaseFirestore.Timestamp | null | undefined) => t?.toDate().t
 
 // ------------------------------------------------------------------ vendors
 
-const GSTIN_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-const GSTIN_SHAPE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
-
-/**
- * Whether a GSTIN is well formed: the state code, the PAN, the entity number, `Z`, and the check character (the
- * GST network's mod-36 checksum of the first 14), so a typo in any one character is caught.
- */
-export const gstinValid = (gstin: string): boolean => GSTIN_SHAPE.test(gstin) && gstinCheck(gstin.slice(0, 14)) === gstin[14];
-
-/** The check character a GSTIN's first 14 characters need (for tests and examples). */
-export function gstinCheck(first14: string): string {
-  let sum = 0;
-  for (let i = 0; i < 14; i++) {
-    const product = GSTIN_CHARS.indexOf(first14[i]) * (i % 2 ? 2 : 1);
-    sum += Math.floor(product / 36) + (product % 36);
-  }
-  return GSTIN_CHARS[(36 - (sum % 36)) % 36];
-}
+// The GSTIN's check is the core's (core/gst.ts), shared with members' invoices; kept here for purchasing's callers.
+export { gstinCheck, gstinValid } from '../core/gst.js';
 
 /**
  * A phone number as it is compared for duplicates: an Indian number (mobile or landline with its STD code) as

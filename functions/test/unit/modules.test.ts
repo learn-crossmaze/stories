@@ -46,7 +46,10 @@ describe('the module list', () => {
     // 2026-12-18: Enquiries joined the list (Off on the live project until a Super Admin switches it on).
     // 2026-12-18: so did the cash book and bills and expenses.
     // 2026-12-19: and purchasing.
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual(['email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews', 'cashbook', 'expenses', 'purchasing']);
+    // 2026-12-19: and GST invoices and member discounts.
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual([
+      'email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews', 'cashbook', 'expenses', 'purchasing', 'invoices', 'discounts',
+    ]);
     expect(standardState('email', true)).toBe('OFF');
     expect(standardState('email', false)).toBe('ON');
   });
@@ -97,7 +100,8 @@ describe('the module list', () => {
 
   it('the member features are reservations, home delivery, online payments, refer-a-friend (enquiries) and feedback', () => {
     // 2026-12-18: Enquiries is one too (members' refer-a-friend link and its rewards in the member app).
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual(['reservations', 'deliveries', 'onlinePayments', 'enquiries', 'feedback']);
+    // 2026-12-19: and GST invoices (the member area's Tax invoice buttons beside their payments).
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual(['reservations', 'deliveries', 'onlinePayments', 'enquiries', 'feedback', 'invoices']);
   });
 
   it("the web's copy is up to date (npm run gen:switches)", () => {
@@ -207,6 +211,9 @@ describe('which module each action belongs to', () => {
       expenses: ['expenses'],
       // 2026-12-19: purchasing (vendors, purchase orders, their deliveries and bills).
       purchasing: ['purchasing', 'vendors'],
+      // 2026-12-19: GST invoices (settings, documents, the monthly summary) and the member discounts list.
+      invoices: ['invoices'],
+      discounts: ['discounts'],
       training: ['training'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);

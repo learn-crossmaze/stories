@@ -111,8 +111,9 @@ server that saved a change reads it again at once, the others within a minute.
 
 ## 3. Sending reliably
 
-An email is queued in the **same transaction** as the change it reports (a payment's receipt with the payment, a
-leave decision's email with the decision), into `orgs/{o}/emailOutbox/{id}`, and sent **after the commit** by the
+An email is queued in the **same transaction** as the change it reports (a leave decision's email with the
+decision; the *payment receipt* is the one exception: the payment marks it pending in its transaction, and its PDF is
+made and attached after the commit, then the email queued once, docs/INVOICES.md §2), into `orgs/{o}/emailOutbox/{id}`, and sent **after the commit** by the
 Firestore trigger `email-send` (D24). A command that fails or is refused queues nothing; a replayed command queues
 nothing again (its result is replayed; notices and messages are keyed by the request).
 

@@ -17,7 +17,10 @@ import { createMember, profile } from './members.js';
 import { requestOnlinePayment, settleOpenRequests } from '../billing/online.js';
 import { type Plan, pricesFor } from '../billing/plans.js';
 import { publicSettings, settingsOf } from '../delivery/model.js';
+import { hasReceipt, renderReceipt } from '../billing/receipts.js';
 import { afterCancel } from '../billing/requests.js';
+import { type Invoice, invoicesCol } from '../invoices/model.js';
+import { renderInvoice } from '../invoices/pdf.js';
 import { cancelPendingSubscription, createSchema, startSubscription } from '../billing/subscriptions.js';
 import { quoteSchema, startUpgrade, upgradeQuote, upgradeSchema } from '../billing/upgrade.js';
 
@@ -376,6 +379,32 @@ export const checkPayment = query('me-checkPayment', z.strictObject({ orgId: id,
   if (sub.get('status') !== 'PENDING_PAYMENT') return { paid: false };
   return { paid: await settleOpenRequests(input.orgId, input.subscriptionId) };
 }, { limit: ME_LIMITS.checkPayment });
+
+/**
+ * The receipt of one of the member's payments, as a PDF (billing/receipts.ts): for the member it is from (or their
+ * guardian). Core billing, so whatever modules are on.
+ */
+export const receipt = query('me-receipt', z.strictObject({ orgId: id, paymentId: id }), async ({ actor, input }) => {
+  const p = await db.doc(`orgs/${input.orgId}/payments/${input.paymentId}`).get();
+  if (!p.exists) throw errors.notFound('Payment');
+  await requireOwnerOf(actor, input.orgId, p.get('memberId') as string);
+  if (!hasReceipt(p)) throw errors.conflict('NO_RECEIPT');
+  const { bytes, fileName } = await renderReceipt(input.orgId, p);
+  return { fileName, contentType: 'application/pdf', content: Buffer.from(bytes).toString('base64') };
+}, { limit: ME_LIMITS.paper });
+
+/**
+ * One of the member's tax invoices or credit notes, as a PDF (invoices/pdf.ts): for the member it was issued to (or
+ * their guardian). A document issued stays theirs to download even if the organization stops issuing them.
+ */
+export const invoice = query('me-invoice', z.strictObject({ orgId: id, invoiceId: id }), async ({ actor, input }) => {
+  const snap = await invoicesCol(input.orgId).doc(input.invoiceId).get();
+  if (!snap.exists) throw errors.notFound('Invoice');
+  const doc = snap.data() as Invoice;
+  await requireOwnerOf(actor, input.orgId, doc.recipient.memberId);
+  const { bytes, fileName } = await renderInvoice(input.orgId, doc);
+  return { fileName, contentType: 'application/pdf', content: Buffer.from(bytes).toString('base64') };
+}, { limit: ME_LIMITS.paper });
 
 /** Reserves a title for the member at a branch of their library. */
 export const reserve = command(

@@ -18,6 +18,7 @@ import { eq } from '../strings/enquiries';
 import { cb } from '../strings/cash';
 import { ex } from '../strings/expenses';
 import { pu } from '../strings/purchasing';
+import { iv } from '../strings/invoices';
 import type { IconName } from '../shared/ui';
 import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
 
@@ -98,6 +99,10 @@ export const MENU: NavEntry[] = [
       { to: paths.adminPlans, label: t.navPlans, icon: 'card', requires: 'plans.manage' },
       { to: paths.adminPayments, label: lt.navPayments, icon: 'payments', requires: 'payments.view' },
       { to: paths.adminDeposits, label: t.navDepositApprovals, icon: 'wallet', requires: 'deposits.approve' },
+      // Member discounts staff give when selling a plan, the ones above the limit waiting for a second person, and the
+      // figures (docs/INVOICES.md §6).
+      { to: paths.adminDiscounts, label: iv.navDiscounts, icon: 'payments', requires: ['discounts.manage', 'discounts.approve'], module: 'discounts' },
+      { to: paths.adminDiscountApprovals, label: iv.navApprovals, icon: 'payments', requires: 'discounts.approve', module: 'discounts' },
       { to: paths.adminMembersOverview, label: rt.navMembers, icon: 'insights', requires: 'members.view', module: 'insights' },
       { to: paths.adminFeedback, label: fb.nav, icon: 'chat', requires: 'feedback.manage', module: 'feedback' },
       { to: paths.adminPosters, label: fb.navPosters, icon: 'print', requires: 'feedback.manage', module: 'feedback' },
@@ -146,6 +151,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminExpenses, label: ex.nav, icon: 'payments', requires: ['expenses.submit', 'expenses.approve', 'expenses.pay'], module: 'expenses' },
       { to: paths.adminBillsDue, label: ex.navDue, icon: 'calendar', requires: ['expenses.pay', 'expenses.approve'], module: 'expenses' },
       { to: paths.adminExpenseReports, label: ex.navReports, icon: 'sheet', requires: ['expenses.approve', 'expenses.pay'], module: 'expenses' },
+      // GST tax invoices and credit notes of members' payments, and the monthly GST summary (docs/INVOICES.md).
+      { to: paths.adminInvoices, label: iv.navInvoices, icon: 'sheet', requires: 'invoices.view', module: 'invoices' },
     ],
   },
   // Buying for the branches: vendors, purchase orders, their deliveries and bills (docs/PURCHASING.md).
@@ -230,6 +237,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminSettingsEnquiries, label: eq.navSettings, icon: 'chat', requires: 'config.manage', module: 'enquiries' },
       { to: paths.adminSettingsExpenses, label: ex.navSettings, icon: 'payments', requires: 'config.manage', module: 'expenses' },
       { to: paths.adminSettingsPurchasing, label: pu.navSettings, icon: 'parcel', requires: 'config.manage', module: 'purchasing' },
+      { to: paths.adminSettingsInvoices, label: iv.navSettings, icon: 'payments', requires: 'invoices.configure', module: 'invoices' },
       { to: paths.adminWebsiteConnections, label: st.navConnections, icon: 'tune', requires: 'website.manage', module: 'website' },
       // Which build runs here and what changed in each release (admin/changelog.ts).
       // The one sender of every organization's email and its ZeptoMail key (docs/EMAIL.md).

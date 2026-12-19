@@ -12,6 +12,7 @@ import type { Permission } from '../generated/rbac';
 import { money } from '../shared/format';
 import type { AsyncState } from '../shared/useAsync';
 import { t } from '../strings';
+import { iv } from '../strings/invoices';
 import { lt } from '../strings/library';
 
 // The subscription card of the member page and the desk: selling or renewing a plan and taking the counter
@@ -28,6 +29,11 @@ const world = vi.hoisted(() => ({
   planReads: 0,
   depositReads: 0,
   rewardReads: 0,
+  // 2026-12-19: member discounts and the server's figures for the sale (docs/INVOICES.md §4, §6).
+  modules: {} as Record<string, string>,
+  discounts: [] as unknown[],
+  quote: null as null | ((planId: string, duration: string, discountId: string | null) => unknown),
+  quotes: [] as { planId: string; duration: string; discountId: string | null }[],
 }));
 const calls = world.calls as Sent[];
 
@@ -57,6 +63,21 @@ vi.mock('../data/billing', async (importOriginal) => ({
     world.rewardReads++;
     if (world.rewards instanceof Error) throw world.rewards;
     return world.rewards;
+  },
+}));
+
+// 2026-12-19: the Member discounts switch, the discount list (discounts-list) and the sale quote (subscriptions-quote),
+// faked in the data layer like the plans. With no quote faked the dialog works the total out itself, as before.
+vi.mock('../admin/Workspace', () => ({ useWorkspace: () => ({ moduleState: (k: string) => world.modules[k] ?? 'ON' }) }));
+vi.mock('../data/invoices', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../data/invoices')>()),
+  listDiscounts: async () => ({ discounts: world.discounts, approvalAboveMinor: 50000, standardApprovalAboveMinor: 50000, canManage: false, today: '2026-12-19' }),
+  saleQuote: async (_orgId: string, _memberId: string, planId: string, duration: string, discountId: string | null) => {
+    world.quotes.push({ planId, duration, discountId });
+    const answer = world.quote?.(planId, duration, discountId);
+    if (!answer) throw new Error('No quote.');
+    if (answer instanceof Error) throw answer;
+    return answer;
   },
 }));
 
@@ -125,6 +146,10 @@ beforeEach(() => {
   world.planReads = 0;
   world.depositReads = 0;
   world.rewardReads = 0;
+  world.modules = {};
+  world.discounts = [];
+  world.quote = null;
+  world.quotes = [];
   changed.mockReset();
   opened.mockReset();
   localStorage.clear();
@@ -364,6 +389,79 @@ describe('selling a plan and taking the payment in one step', () => {
     expect(calls[3]).not.toHaveProperty('payment');
     expect(calls[3].requestId).not.toBe(calls[0].requestId);
   }, 20_000);
+});
+
+// 2026-12-19: member discounts and GST added on top (docs/INVOICES.md §4, §6).
+const discount = (id: string, name: string, over: Record<string, unknown> = {}) => ({
+  id, name, kind: 'PERCENT', percent: 10, amountMinor: null, planIds: [], validFrom: null, validTo: null, status: 'ACTIVE', note: '', ...over,
+});
+const quoteFor = (over: Record<string, unknown> = {}) => ({
+  duration: 'MONTHLY', months: 1, listPriceMinor: 30000, promoMinor: 0, promoLabel: null, memberDiscountMinor: 0, referralMinor: 0, priceMinor: 30000,
+  taxMinor: 0, taxRateBps: null, subscriptionMinor: 30000, depositMinor: 100000, totalMinor: 130000, bonusDays: 0, discount: null, ...over,
+});
+
+describe('member discounts and GST at the counter', () => {
+  it('takes the discount and the GST the server works out, and sends the discount with the sale', async () => {
+    const user = userEvent.setup();
+    world.discounts = [discount('d1', 'Staff family'), discount('d2', 'Old offer', { validTo: '2026-01-31' }), discount('d3', 'Other plan', { planIds: ['p9'] })];
+    world.quote = (_plan, _duration, discountId) =>
+      discountId
+        ? quoteFor({ memberDiscountMinor: 3000, priceMinor: 27000, taxMinor: 4860, taxRateBps: 1800, subscriptionMinor: 31860, totalMinor: 131860, discount: { discountId: 'd1', name: 'Staff family', offMinor: 3000, needsApproval: false } })
+        : quoteFor({ taxMinor: 5400, taxRateBps: 1800, subscriptionMinor: 35400, totalMinor: 135400 });
+    render(<Card />);
+    const dialog = await openDialog(user);
+    // GST on top shows before any discount; only the discounts on offer today for this plan are listed.
+    expect(await within(dialog).findByRole('button', { name: pay(135400) })).toBeEnabled();
+    expect(fact(dialog, iv.gstOnTop('18%'))).toHaveTextContent(money(5400));
+    const choice = within(dialog).getByLabelText(iv.saleDiscount);
+    expect(within(choice).getAllByRole('option').map((o) => o.textContent)).toEqual([iv.noDiscount, `Staff family · ${iv.offText(discount('d1', 'x') as never, money)}`]);
+
+    await user.selectOptions(choice, 'd1');
+    expect(await within(dialog).findByRole('button', { name: pay(131860) })).toBeEnabled();
+    expect(fact(dialog, iv.discountLine('Staff family'))).toHaveTextContent(money(3000));
+    expect(world.quotes.at(-1)).toEqual({ planId: 'p1', duration: 'MONTHLY', discountId: 'd1' });
+    await user.selectOptions(within(dialog).getByLabelText(lt.paymentMethod), 'OFFLINE_CASH');
+    await user.click(within(dialog).getByRole('button', { name: pay(131860) }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ action: 'subscriptions-create', planId: 'p1', discountId: 'd1', payment: { method: 'OFFLINE_CASH', amountMinor: 131860, reference: '' } });
+  });
+
+  it('saves the plan unpaid for a second person when the discount is above the limit', async () => {
+    const user = userEvent.setup();
+    world.discounts = [discount('d1', 'Half price', { percent: 50 })];
+    world.quote = (_plan, _duration, discountId) =>
+      quoteFor(discountId ? { memberDiscountMinor: 15000, priceMinor: 15000, subscriptionMinor: 15000, totalMinor: 115000, discount: { discountId: 'd1', name: 'Half price', offMinor: 15000, needsApproval: true } } : {});
+    render(<Card />);
+    const dialog = await openDialog(user);
+    await user.selectOptions(await within(dialog).findByLabelText(iv.saleDiscount), 'd1');
+    expect(await within(dialog).findByText(iv.needsApproval)).toBeInTheDocument();
+    // No payment can be taken: the only way on is saving it for approval.
+    expect(within(dialog).queryByRole('button', { name: /Take payment/ })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: iv.saveForApproval }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ action: 'subscriptions-create', planId: 'p1', discountId: 'd1' });
+    expect(calls[0]).not.toHaveProperty('payment');
+  });
+
+  it('offers no discount where Member discounts is off, and says so when the discounted price cannot be read', async () => {
+    const user = userEvent.setup();
+    world.discounts = [discount('d1', 'Staff family')];
+    world.modules = { discounts: 'OFF' };
+    const { unmount } = render(<Card />);
+    let dialog = await openDialog(user);
+    await within(dialog).findByRole('button', { name: pay(130000) });
+    expect(within(dialog).queryByLabelText(iv.saleDiscount)).toBeNull();
+    unmount();
+
+    world.modules = {};
+    world.quote = (_plan, _duration, discountId) => (discountId ? new Error('The server is busy.') : quoteFor());
+    render(<Card />);
+    dialog = await openDialog(user);
+    await user.selectOptions(await within(dialog).findByLabelText(iv.saleDiscount), 'd1');
+    expect(await within(dialog).findByText(iv.quoteUnread, { exact: false })).toBeInTheDocument();
+    // Without the server's figures for the discount, the payment is not taken here.
+    expect(within(dialog).queryByRole('button', { name: /Take payment/ })).toBeNull();
+  });
 });
 
 describe('the plan chooser opening by itself after a registration', () => {

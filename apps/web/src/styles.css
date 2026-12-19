@@ -372,6 +372,9 @@ main h1[tabindex='-1']:focus { outline: none; }
 .table tr:last-child td { border-bottom: 0; }
 .cell-actions { text-align: right; white-space: nowrap; }
 .cell-actions .btn { min-height: 36px; padding: 0 10px; }
+/* A payment's receipt, tax invoice or credit note, side by side (admin/members/papers.tsx, the member area). */
+.paper-links { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.paper-links .btn { min-height: 36px; padding: 0 10px; }
 .table pre { font-size: 12px; background: var(--surface-dim); padding: 8px; border-radius: 8px; overflow-x: auto; max-width: 420px; }
 .load-more { margin: 16px auto 0; display: flex; }
 

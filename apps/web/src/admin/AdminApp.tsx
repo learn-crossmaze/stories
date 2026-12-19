@@ -116,6 +116,10 @@ const VendorsPage = lazyPage(() => import('./purchasing/VendorsPage'), 'VendorsP
 const VendorBillsPage = lazyPage(() => import('./purchasing/VendorBillsPage'), 'VendorBillsPage');
 const PurchasingReportsPage = lazyPage(() => import('./purchasing/PurchasingReports'), 'PurchasingReportsPage');
 const PurchasingSettingsPage = lazyPage(() => import('./purchasing/PurchasingSettings'), 'PurchasingSettingsPage');
+const InvoicesPage = lazyPage(() => import('./invoices/InvoicesPage'), 'InvoicesPage');
+const GstSettingsPage = lazyPage(() => import('./invoices/GstSettings'), 'GstSettingsPage');
+const DiscountsPage = lazyPage(() => import('./invoices/Discounts'), 'DiscountsPage');
+const DiscountApprovalsPage = lazyPage(() => import('./invoices/DiscountApprovals'), 'DiscountApprovalsPage');
 
 /**
  * Guards a page with the rule of the menu item it belongs to, and with its module's switch where the person works
@@ -173,6 +177,9 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminVendors, guard(paths.adminVendors, <VendorsPage />)],
         [paths.adminVendorBills, guard(paths.adminVendorBills, <VendorBillsPage />)],
         [paths.adminPurchasingReports, guard(paths.adminPurchasingReports, <PurchasingReportsPage />)],
+        [paths.adminInvoices, guard(paths.adminInvoices, <InvoicesPage />)],
+        [paths.adminDiscounts, guard(paths.adminDiscounts, <DiscountsPage />)],
+        [paths.adminDiscountApprovals, guard(paths.adminDiscountApprovals, <DiscountApprovalsPage />)],
     ] as [string, ReactNode][]),
     ...([
         [paths.adminMyAttendance, inModule(paths.adminMyAttendance, <MyAttendancePage />)],
@@ -217,6 +224,7 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminSettingsEnquiries, guard(paths.adminSettingsEnquiries, <EnquirySettingsPage />)],
         [paths.adminSettingsExpenses, guard(paths.adminSettingsExpenses, <ExpenseSettingsPage />)],
         [paths.adminSettingsPurchasing, guard(paths.adminSettingsPurchasing, <PurchasingSettingsPage />)],
+        [paths.adminSettingsInvoices, guard(paths.adminSettingsInvoices, <GstSettingsPage />)],
         [paths.adminFacebookLeads, guard(paths.adminFacebookLeads, <FacebookLeadsPage />)],
         [paths.adminSettings, guard(paths.adminSettings, <SettingsHubPage />)],
         [paths.adminBranding, guard(paths.adminBranding, <BrandingPage />)],

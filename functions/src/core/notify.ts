@@ -209,4 +209,6 @@ export const LINKS = {
   billsDue: '/ops/bills-due',
   /** A purchase order's page is this, then `/` and its id. */
   purchaseOrders: '/ops/purchase-orders',
+  /** Plans sold with a discount above the limit, waiting for a second person (docs/INVOICES.md §6). */
+  discountApprovals: '/ops/discount-approvals',
 };

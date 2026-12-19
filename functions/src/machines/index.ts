@@ -9,6 +9,7 @@ import { cashHandoverMachine } from './cashbook.js';
 import { loanMachine, reservationMachine, transferMachine } from './circulation.js';
 import { copyMachine } from './copies.js';
 import { courierMachine, deliveryMachine } from './delivery.js';
+import { discountMachine, memberDiscountMachine } from './discounts.js';
 import { enquiryMachine, followUpMachine, metaLeadMachine, referralRewardMachine } from './enquiries.js';
 import { expenseMachine } from './expenses.js';
 import { feedbackFormMachine } from './feedback.js';
@@ -25,6 +26,8 @@ export const ALL_MACHINES = [
   transferMachine,
   memberMachine,
   subscriptionMachine,
+  discountMachine,
+  memberDiscountMachine,
   paymentRequestMachine,
   refundMachine,
   depositAdjustmentMachine,

@@ -113,6 +113,13 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // its entries have no branch and need every branch.
   'vendor.': 'purchasing.view',
   'purchase.': 'purchasing.view',
+  // Member discounts (billing/discounts.ts): the list the owners keep and the approval amount are settings, read by
+  // every audit reader; a discount approved or rejected on a plan is a member's subscription ('subscription.' above).
+  'discount.': null,
+  'config.discounts': null,
+  // GST settings (invoices/settings.ts): the organization's or a branch's registration (legal name, GSTIN), series and
+  // rates are printed on every invoice anyway, so every audit reader.
+  'config.invoices': null,
   // The Facebook lead connection (Super Admins): the Page and which form goes to which branch, never the token.
   'config.metaLeads': null,
   'org.': null,

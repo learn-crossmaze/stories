@@ -79,7 +79,8 @@ describe('the menu follows the switches where the person works', () => {
       'Enquiries: Enquiries, Enquiries overview',
       // The cash book and expenses came on 2026-12-18 (docs/CASHBOOK.md, docs/EXPENSES.md): a Librarian keeps the
       // branch's cash and raises expenses.
-      'Cash and bills: Cash book, Cash reports, Expenses',
+      // Tax invoices (docs/INVOICES.md) came on 2026-12-19, its module On here.
+      'Cash and bills: Cash book, Cash reports, Expenses, Tax invoices',
       // Purchasing came on 2026-12-19 (docs/PURCHASING.md): a Librarian sees the branch's purchase orders.
       'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
       'My employment: My profile, My attendance, My leave, My payslips, Complete my profile',

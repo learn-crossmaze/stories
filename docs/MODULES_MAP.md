@@ -10,7 +10,7 @@ composition root) and are left out too.
 
 | Module | Depends on (besides the core) | Used by |
 |---|---|---|
-| `billing` | `cashbook`, `catalogue`, `machines`, `members`, `messaging` | `circulation`, `delivery`, `members`, `organization`, `site`, `tools` |
+| `billing` | `cashbook`, `catalogue`, `invoices`, `machines`, `members`, `messaging` | `circulation`, `delivery`, `members`, `organization`, `site`, `tools` |
 | `cashbook` | `machines` | `billing`, `delivery`, `expenses` |
 | `catalogue` | `organization` | `billing`, `hr`, `inventory`, `members`, `site`, `tools` |
 | `circulation` | `billing`, `inventory`, `machines`, `members`, `messaging` | `delivery`, `inventory`, `members`, `organization`, `tools` |
@@ -21,8 +21,9 @@ composition root) and are left out too.
 | `hr` | `catalogue`, `machines` | `organization`, `tools` |
 | `insights` | `delivery` | `reviews` |
 | `inventory` | `catalogue`, `circulation`, `machines`, `purchasing` | `circulation`, `delivery`, `tools` |
+| `invoices` | - | `billing`, `members` |
 | `machines` | - | `billing`, `cashbook`, `circulation`, `delivery`, `enquiries`, `expenses`, `feedback`, `hr`, `inventory`, `members`, `messaging`, `purchasing`, `reviews`, `tools` |
-| `members` | `billing`, `catalogue`, `circulation`, `delivery`, `machines`, `messaging` | `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `tools` |
+| `members` | `billing`, `catalogue`, `circulation`, `delivery`, `invoices`, `machines`, `messaging` | `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `tools` |
 | `messaging` | `machines` | `billing`, `circulation`, `delivery`, `members`, `platform`, `purchasing` |
 | `organization` | `billing`, `circulation`, `hr` | `catalogue` |
 | `platform` | `messaging`, `site` | `tools` |
@@ -51,6 +52,7 @@ Dotted arrows are the known loop edges.
 flowchart LR
   billing --> cashbook
   billing -.-> catalogue
+  billing --> invoices
   billing --> machines
   billing -.-> members
   billing --> messaging
@@ -85,6 +87,7 @@ flowchart LR
   members -.-> catalogue
   members -.-> circulation
   members -.-> delivery
+  members --> invoices
   members --> machines
   members --> messaging
   messaging --> machines

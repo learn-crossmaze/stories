@@ -34,11 +34,11 @@ export const subscriptionMachine = new StateMachine<SubscriptionStatus>({
       from: 'PENDING_PAYMENT',
       to: 'CANCELLED',
       note:
-        'Cancelled unpaid: by staff or the member, when the membership is suspended or closed, or when a lapsed upgrade quote gives way to a new one. ' +
-        'Its open payment links and QR codes are cancelled with it.',
-      permission: ['subscriptions.manage', 'members.manage'],
+        'Cancelled unpaid: by staff or the member, when the membership is suspended or closed, when a lapsed upgrade quote gives way to a new one, ' +
+        'or when the discount it was sold with is rejected. Its open payment links and QR codes are cancelled with it.',
+      permission: ['subscriptions.manage', 'members.manage', 'discounts.approve'],
       by: ['member'],
-      action: ['subscription.cancel', 'member.setStatus', 'subscription.upgrade'],
+      action: ['subscription.cancel', 'member.setStatus', 'subscription.upgrade', 'subscription.discountReject'],
     },
     { from: 'ACTIVE', to: 'EXPIRED', note: 'The term ended (hourly sweep); a renewal paid in advance takes over.', by: ['system'], action: 'subscription.expire' },
     {

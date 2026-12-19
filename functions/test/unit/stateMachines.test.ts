@@ -28,6 +28,7 @@ import {
 import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
 import { memberMachine } from '../../src/machines/members.js';
 import { emailMachine, whatsAppMachine } from '../../src/machines/messaging.js';
+import { discountMachine, memberDiscountMachine } from '../../src/machines/discounts.js';
 import { expenseMachine } from '../../src/machines/expenses.js';
 import { purchaseOrderMachine, vendorBillMachine, vendorMachine } from '../../src/machines/purchasing.js';
 import { reviewActionMachine, reviewMachine } from '../../src/machines/reviews.js';
@@ -106,6 +107,9 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     initial: ['PENDING_PAYMENT', 'ACTIVE'],
     moves: ['PENDING_PAYMENT>ACTIVE', 'PENDING_PAYMENT>CANCELLED', 'ACTIVE>EXPIRED', 'ACTIVE>UPGRADED'],
   },
+  // 2026-12-19: member discounts (billing/discounts.ts): the list, and one given on a plan sold.
+  { machine: discountMachine, initial: ['ACTIVE'], moves: ['ACTIVE>ARCHIVED', 'ARCHIVED>ACTIVE'] },
+  { machine: memberDiscountMachine, initial: ['APPROVED', 'AWAITING_APPROVAL'], moves: ['AWAITING_APPROVAL>APPROVED', 'AWAITING_APPROVAL>REJECTED'] },
   { machine: paymentRequestMachine, initial: ['OPEN', 'CANCELLED'], moves: ['OPEN>PAID', 'OPEN>CANCELLED', 'CANCELLED>PAID'] },
   {
     machine: refundMachine,

@@ -82,7 +82,9 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
   const number = (snap.get('code') as string | undefined) ?? memberId;
   const d = new RecordDelete(number, (snap.get('fullName') as string | undefined) ?? number, branchId);
 
-  // Money that moved stays on record with the member it moved for.
+  // Money that moved stays on record with the member it moved for. Receipts, tax invoices and credit notes
+  // (billing/receipts.ts, invoices/) are issued only for payments and refunds, so this keeps them too: a GST document
+  // issued is never removed. A plan waiting for its discount's approval (billing/discounts.ts) goes with the member.
   if (!payments.empty) d.block('MONEY_MOVED', 'payments', payments.size, 'Payments were received from this member, so the record is kept. Close the membership instead.');
   const paid = requests.docs.filter((r) => r.get('status') === 'PAID');
   if (paid.length) d.block('MONEY_MOVED', 'payments', paid.length, 'This member paid through a payment link, so the record is kept. Close the membership instead.');

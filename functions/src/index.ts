@@ -3,7 +3,7 @@
 //
 // Code is organized by domain, one folder each: platform, organization,
 // catalogue, inventory, members, billing, circulation, delivery, hr, insights,
-// training, feedback, reviews, enquiries, cashbook, expenses, purchasing (and messaging, site). Each domain's
+// training, feedback, reviews, enquiries, cashbook, expenses, purchasing, invoices (and messaging, site). Each domain's
 // index.ts lists its actions, and routes.ts says where each action is, for the
 // one deployed function `api` (core/router.ts): one Cloud Run service that any
 // call from any screen keeps warm, instead of several that each go cold on their own.

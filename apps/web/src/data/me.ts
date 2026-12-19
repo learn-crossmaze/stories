@@ -1,4 +1,5 @@
 import { call, command } from './api';
+import { downloadFile } from './files';
 import type { Delivery, DeliveryAddress } from './delivery';
 import type { AgeGroup, Duration } from './common';
 import type { SubscriptionUpgrade, UpgradeOption, UpgradeQuote } from './billing';
@@ -41,6 +42,10 @@ export interface MyPayment {
   reference: string | null;
   status: string;
   at: string;
+  /** Received payments: the receipt's number and the tax invoice, where one was issued; refunds: the credit note. */
+  receipt?: { number: string } | null;
+  invoice?: { invoiceId: string; number: string } | null;
+  creditNote?: { invoiceId: string; number: string } | null;
 }
 
 export interface MyLoan {
@@ -151,6 +156,9 @@ export const myUpgradeQuote = (m: Membership) => call<UpgradeQuote>('me-upgradeQ
 export const upgradeMyPlan = (m: Membership, o: Pick<UpgradeOption, 'planId' | 'duration'>) =>
   command<{ subscriptionId: string }>('me-upgrade', { orgId: m.orgId, memberId: m.memberId, planId: o.planId, duration: o.duration });
 
+/** A payment's receipt and a tax invoice or credit note, saved as PDFs (docs/INVOICES.md). */
+export const downloadMyReceipt = (m: Membership, paymentId: string) => downloadFile('me-receipt', { orgId: m.orgId, paymentId });
+export const downloadMyInvoice = (m: Membership, invoiceId: string) => downloadFile('me-invoice', { orgId: m.orgId, invoiceId });
 export const cancelUnpaid = (m: Membership, subscriptionId: string) => command('me-cancelPending', { orgId: m.orgId, subscriptionId });
 
 /** Opens (or reuses) a Razorpay payment page for an unpaid subscription. */

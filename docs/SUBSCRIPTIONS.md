@@ -31,6 +31,11 @@ upgrade replaces it).
 - Staff may send `payment` with `subscriptions-create` to take the counter payment in the same step: the
   subscription is then created ACTIVE instead of PENDING_PAYMENT (see [PAYMENTS.md](PAYMENTS.md), Phase 1). Every
   refusal below applies unchanged, and the amount must equal the amount due. `me-subscribe` never takes a payment.
+- **Member discounts and GST on top** (docs/INVOICES.md §4, §6): staff may name a discount from the list
+  (`discountId`, where the Member discounts module is On); it is kept on the plan (`memberDiscount`) and comes off the
+  price before tax. Where the organization's plan prices leave GST out, it is added on top and kept in `amountDue`
+  (`taxMinor`, `taxRateBps`). `subscriptions-quote` gives the sale's figures to the counter's dialog. A discount above
+  the organization's amount leaves the plan unpaid until a second person approves it.
 - Only one unpaid subscription per member; renewals open `renewalWindowDays` before the current term ends.
 - **Refer-a-friend rewards** (docs/ENQUIRIES.md §5): a member's next plan (new or renewal) takes every reward waiting
   for them (`referralRewards`, AVAILABLE; at most 10 a plan): amounts come off the price, never below nothing

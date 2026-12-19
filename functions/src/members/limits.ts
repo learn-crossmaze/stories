@@ -43,6 +43,8 @@ export const ME_LIMITS = {
   feedbackAnswer: { perUser: 20 },
   /** The member area asks each time the refer-a-friend card opens (enquiries/referrals.ts); the first call makes the code. */
   referral: { perUser: 60 },
+  /** A receipt, tax invoice or credit note as a PDF (members/me.ts `me-receipt`, `me-invoice`): each call draws one. */
+  paper: { perUser: 60 },
 } as const satisfies Record<string, RouteLimit>;
 
 /**

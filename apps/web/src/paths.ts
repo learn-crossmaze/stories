@@ -65,6 +65,11 @@ export const paths = {
   adminVendors: '/ops/vendors',
   adminVendorBills: '/ops/vendor-bills',
   adminPurchasingReports: '/ops/purchasing-reports',
+  // GST tax invoices and credit notes, and member discounts (docs/INVOICES.md); notices link to the approvals
+  // (functions/src/core/notify.ts LINKS.discountApprovals).
+  adminInvoices: '/ops/invoices',
+  adminDiscounts: '/ops/discounts',
+  adminDiscountApprovals: '/ops/discount-approvals',
   // Weekly branch reviews (docs/REVIEWS.md); functions/src/reviews/model.ts links notices here.
   adminReviews: '/admin/reviews',
   adminAppearance: '/me/appearance',
@@ -84,6 +89,7 @@ export const paths = {
   adminSettingsEnquiries: '/admin/settings/enquiries',
   adminSettingsExpenses: '/admin/settings/expenses',
   adminSettingsPurchasing: '/admin/settings/purchasing',
+  adminSettingsInvoices: '/admin/settings/gst-invoices',
   adminFacebookLeads: '/admin/settings/facebook-leads',
   adminSettings: '/admin/settings',
   adminBranding: '/admin/settings/branding',

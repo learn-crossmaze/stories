@@ -24,7 +24,8 @@ to give the courier. Bookings and status updates fail until then.
 - **Offer home delivery**: switches the service on for the branch (the member app shows *Home delivery* on My Books).
 - **Fee per visit**: in rupees, 0 = free. The fee is recorded on each visit as *due* and collected at the door (cash,
   UPI or card, by the rider) or later at the counter (*Record fee*). It can be waived when dispatching or afterwards.
-  A collected fee is a payment with purpose `DELIVERY_FEE`, so it appears in Payments & refunds. Where the Cash book
+  A collected fee is a payment with purpose `DELIVERY_FEE`, so it appears in Payments & refunds, with its receipt
+  and, where the branch issues GST invoices, a tax invoice (the fee includes GST; docs/INVOICES.md). Where the Cash book
   module is On at the branch (docs/CASHBOOK.md §2), one paid in cash at the counter is entered in its drawer at once;
   one paid in cash at the door is **with the rider** (`feeCash`) until it is handed in at the counter, and only then
   entered (`deliveries-handInFees`).

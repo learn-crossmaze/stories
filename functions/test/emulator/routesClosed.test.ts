@@ -119,6 +119,10 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'purchasing-save': { lines: [{ kind: 'OTHER', title: 'Probe item', quantity: 1, unitPriceMinor: 100 }] },
   'purchasing-receiveItems': { lines: [{ lineId: 'L1', quantity: 1 }] },
   'purchasing-saveBill': { lines: [{ lineId: 'L1', quantity: 1 }] },
+  // 2026-12-19: a percentage discount names its percentage; GST settings may be saved without a registration (invoices off).
+  'discounts-save': { kind: 'PERCENT', percent: 10 },
+  'invoices-saveSettings': { registration: null },
+  'invoices-saveBranch': { registration: null },
   // A week is named by its Monday.
   ...Object.fromEntries(
     ['reviews-get', 'reviews-start', 'reviews-refreshFigures', 'reviews-save', 'reviews-close', 'reviews-reopen', 'reviews-addAction'].map((a) => [a, { week: '2026-11-16' }]),

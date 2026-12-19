@@ -101,6 +101,8 @@ describe('the file register', () => {
       expenseFile: { orgId: 'o1', expenseId: 'x1', file: 'bill-1.pdf' },
       // 2026-12-19: a purchase order's PDF, as emailed to its vendor.
       purchaseOrderPdf: { orgId: 'o1', orderId: 'po1', file: 'PO-2026-00001.pdf' },
+      // 2026-12-19: a member's payment receipt, as emailed to them.
+      receiptPdf: { orgId: 'o1', paymentId: 'pay1', file: 'Receipt-CEN-R2627-00001.pdf' },
     };
     expect(Object.keys(samples).sort()).toEqual([...FILE_AREA_KEYS].sort());
     for (const area of FILE_AREA_KEYS) {

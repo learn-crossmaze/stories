@@ -83,6 +83,9 @@ raised them; vendors, which belong to no branch, are changed only with `purchasi
 contact, address, GSTIN and bank details are read only with `purchasing.view` for all branches (those who see
 purchasing at some branches pick a vendor by its name and terms; each order shows its own vendor's contact; D52,
 docs/PURCHASING.md §2, §4).
+Member discounts above the organization's amount (`discounts.approve`) are decided at the plan's branch and never by
+the person who gave them; the discount list (`discounts.manage`) and the GST registration (`invoices.configure`) count
+only for those with all branches (D54, D55, docs/INVOICES.md §1, §6).
 
 **Master control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
 branches), read-only; only a **Super Admin** changes the switches (`modules-set`). A module switched off is refused
@@ -265,6 +268,7 @@ opens that kind of record in the rules:
 | `cash.*` (cash book entries, petty cash, handovers, closes; docs/CASHBOOK.md) | `cash.view` |
 | `expense.*` (amounts, vendors, how they were paid; docs/EXPENSES.md) | `expenses.approve` |
 | `vendor.*`, `purchase.*` (vendors with their account's last digits only, purchase orders, deliveries, vendor bills; docs/PURCHASING.md) | `purchasing.view` |
+| `discount.*`, `config.discounts`, `config.invoices*` (the discount list and the GST registration, printed on every invoice anyway; docs/INVOICES.md) | none: `audit.view` alone |
 | settings: `branch.*` (incl. gateway, delivery, WhatsApp, numbering), `whatsapp.*`, `plan.*`, `department.*`, `designation.*`, `documentType.*`, `leaveType.*`, `letterTemplate.*`, `shift.*`, `holiday.*`, `hr.*`, `payroll.settings`, `config.*`, `org.*`, `roles.*`, `site.*` | none: `audit.view` alone |
 
 An action that matches no key keeps its details for Super Admins (`org.manage`, which no role holds); a unit test

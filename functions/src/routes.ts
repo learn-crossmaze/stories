@@ -32,7 +32,8 @@ export type TableName =
   | 'enquiries'
   | 'cashbook'
   | 'expenses'
-  | 'purchasing';
+  | 'purchasing'
+  | 'invoices';
 
 /**
  * Every table of actions, by name, in the order `api` has always joined them: each loads its domain when first asked
@@ -62,6 +63,7 @@ const TABLES: Record<TableName, () => Promise<Routes>> = {
   cashbook: async () => (await import('./cashbook/index.js')).routes,
   expenses: async () => (await import('./expenses/index.js')).routes,
   purchasing: async () => (await import('./purchasing/index.js')).routes,
+  invoices: async () => (await import('./invoices/index.js')).routes,
 };
 
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
@@ -98,6 +100,7 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   subscriptions: ['billing'],
   payments: ['billing'],
   deposits: ['billing'],
+  discounts: ['billing'],
   circulation: ['circulation'],
   reservations: ['circulation'],
   transfers: ['circulation'],
@@ -129,18 +132,19 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   expenses: ['expenses'],
   vendors: ['purchasing'],
   purchasing: ['purchasing'],
+  invoices: ['invoices'],
 };
 
 /**
  * The seven routers from before `api`, each with the tables it always served. Kept for one release so open tabs and a
  * web build older or newer than the backend keep working (apps/web/src/data/api.ts falls back to them); then remove.
  * Domains added since (the overviews and the daily summary, the Training hub, feedback, weekly reviews, enquiries, the cash
- * book and expenses, purchasing) are listed
+ * book and expenses, purchasing, GST invoices) are listed
  * in them too, so `api` and the routers serve the same actions (test/unit/routers.test.ts checks it), although only a
  * backend that has `api` ever had them.
  */
 export const ROUTERS = {
-  admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews', 'enquiries', 'cashbook', 'expenses', 'purchasing'],
+  admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews', 'enquiries', 'cashbook', 'expenses', 'purchasing', 'invoices'],
   catalogue: ['catalogue'],
   inventory: ['inventory'],
   members: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries'],

@@ -4,11 +4,13 @@ import { z } from 'zod';
 import { cashCapture, type CashCapture, counterCash } from '../cashbook/capture.js';
 import { doerOf } from '../cashbook/model.js';
 import { recordAudit } from '../core/audit.js';
-import { command, query } from '../core/callable.js';
+import { type AfterContext, command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { id } from '../core/schemas.js';
+import { afterReceipts, PAID_BY, paperMember, type PaymentPapers, readPaymentPapers } from '../billing/receipts.js';
 import { loadMember } from '../members/members.js';
+import { dateIN } from '../messaging/outbox.js';
 import { rupeesText } from '../messaging/whatsapp.js';
 import { type Delivery, deliveriesCol, FEE_METHODS, type FeeCash, loadDelivery } from './model.js';
 
@@ -31,25 +33,41 @@ export function checkFeeReference(method: string, reference: string) {
  * Write phase: records the delivery fee as a payment from the member
  * (purpose DELIVERY_FEE) and returns the delivery's new `fee`. The caller
  * audits the change in the same transaction. Paid in cash, it is entered in
- * the branch's cash book through `cash` (read before the first write).
+ * the branch's cash book through `cash` (read before the first write). Its
+ * receipt (and, where the branch issues them, its tax invoice: the fee is
+ * charged as set, GST included) is issued through `papers`, read before the
+ * first write too (billing/receipts.ts); the caller's after step emails it.
  */
 export function collectFee(
   tx: Transaction,
   orgId: string,
   deliveryId: string,
   d: Pick<Delivery, 'memberId' | 'branchId' | 'fee'>,
-  memberCode: string,
+  member: { snap: FirebaseFirestore.DocumentSnapshot; code: string },
   method: FeeMethod,
   reference: string,
   actorUid: string,
+  papers: PaymentPapers,
   cash: CashCapture | null = null,
 ): Delivery['fee'] {
   const payRef = db.collection(`orgs/${orgId}/payments`).doc();
+  const memberCode = member.code;
+  const paper = papers.issue({
+    paymentId: payRef.id,
+    member: paperMember(d.memberId, member.snap.data()),
+    receipt: { items: [{ label: 'Home delivery fee', amountMinor: d.fee.amountMinor }], notes: [], depositHeldMinor: null },
+    charges: [{ kind: 'DELIVERY_FEE', description: 'Home delivery fee', amountMinor: d.fee.amountMinor }],
+    email: {
+      paid_for: 'a home delivery', plan_name: '', amount: rupeesText(d.fee.amountMinor), paid_on: dateIN(new Date()), valid_until: '',
+      payment_method: PAID_BY[method] ?? method, payment_id: reference || payRef.id,
+    },
+  });
   tx.create(payRef, {
     memberId: d.memberId, memberCode, branchId: d.branchId, subscriptionId: null, deliveryId,
     purpose: 'DELIVERY_FEE', direction: 'IN', lines: [{ type: 'DELIVERY_FEE', amountMinor: d.fee.amountMinor }], amountMinor: d.fee.amountMinor,
     currency: 'INR', method, reference: reference || null, gateway: null, status: 'SUCCESS', recordedBy: actorUid,
     at: FieldValue.serverTimestamp(),
+    ...paper,
   });
   if (method === 'OFFLINE_CASH') cash?.received({ paymentId: payRef.id, memberId: d.memberId, memberCode, purpose: 'DELIVERY_FEE' }, d.fee.amountMinor, 'Delivery fee');
   return { ...d.fee, status: 'PAID', paymentId: payRef.id, method };
@@ -73,18 +91,25 @@ export const recordFee = command(
         throw errors.conflict('NOT_DELIVERED', 'The fee is taken only for a visit that happened. Waive it instead.');
       }
       checkFeeReference(input.method, input.reference);
-      const { member } = await loadMember(tx, input.orgId, d.memberId);
+      const { snap, member } = await loadMember(tx, input.orgId, d.memberId);
       const cash = input.method === 'OFFLINE_CASH' ? await cashCapture(tx, input.orgId, d.branchId, actor) : null;
-      fee = collectFee(tx, input.orgId, input.deliveryId, d, member.code, input.method, input.reference, actor.uid, cash);
+      const papers = await readPaymentPapers(tx, input.orgId, d.branchId);
+      fee = collectFee(tx, input.orgId, input.deliveryId, d, { snap, code: member.code }, input.method, input.reference, actor.uid, papers, cash);
     }
     tx.update(ref, { fee, updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'delivery.fee', entityType: 'delivery', entityId: input.deliveryId, branchId: d.branchId, memberId: d.memberId,
       before: { fee: d.fee.status, amount: rupeesText(d.fee.amountMinor) }, after: { fee: fee.status, method: input.method, paymentId: fee.paymentId ?? null },
     });
-    return { fee: fee.status };
+    return { fee: fee.status, paymentId: fee.paymentId ?? null };
   },
+  afterFee,
 );
+
+/** After a fee is taken: its receipt's email, with the PDF (a failure is left for the hourly billing job). */
+export async function afterFee(r: { paymentId?: string | null }, ctx: AfterContext<{ orgId: string }>) {
+  await afterReceipts(ctx.orgId, [r.paymentId]);
+}
 
 // ------------------------------------------------------------------ cash with riders
 

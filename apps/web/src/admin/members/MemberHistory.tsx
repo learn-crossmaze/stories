@@ -12,6 +12,7 @@ import { lt } from '../../strings/library';
 import { Notice } from '../components/kit';
 import { AuditChanges } from '../organization/AuditChanges';
 import { methodLabel, RefundBadge, RefundDialog } from './Payments';
+import { PaymentPapers } from './papers';
 
 type Scope = string[] | 'ALL';
 
@@ -90,11 +91,9 @@ export function PaymentHistory({
               <th scope="col">{lt.paidFor}</th>
               <th scope="col">{lt.method}</th>
               <th scope="col">{lt.amountCol}</th>
-              {refundsHere && (
-                <th scope="col">
-                  <span className="sr-only">{lt.actionsCol}</span>
-                </th>
-              )}
+              <th scope="col">
+                <span className="sr-only">{lt.actionsCol}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -115,15 +114,15 @@ export function PaymentHistory({
                   )}
                   {(p.refundedMinor ?? 0) > 0 && <div className="muted small">{refundable(p) > 0 ? lt.refundedPart(money(p.refundedMinor ?? 0)) : lt.refundedAll}</div>}
                 </td>
-                {refundsHere && (
-                  <td className="cell-actions">
-                    {refundable(p) > 0 && (
-                      <button type="button" className="btn btn-text" onClick={() => setRefunding(p)}>
-                        {lt.refundAction}
-                      </button>
-                    )}
-                  </td>
-                )}
+                {/* Its receipt, invoice or credit note; and a refund where the person may give one. */}
+                <td className="cell-actions">
+                  <PaymentPapers orgId={orgId} payment={p} />
+                  {refundsHere && refundable(p) > 0 && (
+                    <button type="button" className="btn btn-text" onClick={() => setRefunding(p)}>
+                      {lt.refundAction}
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

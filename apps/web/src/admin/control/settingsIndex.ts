@@ -42,6 +42,8 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   area('enquiries', paths.adminSettingsEnquiries, 'config.manage'),
   area('expenses', paths.adminSettingsExpenses, 'config.manage'),
   area('purchasing', paths.adminSettingsPurchasing, 'config.manage'),
+  area('invoices', paths.adminSettingsInvoices, 'invoices.configure'),
+  area('discounts', paths.adminDiscounts, 'discounts.manage'),
   area('connections', paths.adminWebsiteConnections, 'website.manage'),
   area('branches', paths.adminBranches, 'branches.manage'),
   area('departments', paths.adminDepartments, 'departments.manage'),

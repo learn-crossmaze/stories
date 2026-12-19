@@ -82,7 +82,10 @@ export interface Subscription {
   planSnapshot: { name: string; duration: Duration; months: number; priceMinor: number; listPriceMinor?: number; discountMinor?: number; discountLabel?: string | null; depositMinor: number; maxSimultaneousBooks: number };
   kind: 'NEW' | 'RENEWAL' | 'UPGRADE';
   status: 'PENDING_PAYMENT' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED' | 'UPGRADED';
-  amountDue: { subscriptionMinor: number; depositMinor: number; totalMinor: number };
+  /** GST added on top (taxMinor at taxRateBps) is in subscriptionMinor, where prices leave tax out (docs/INVOICES.md §4). */
+  amountDue: { subscriptionMinor: number; depositMinor: number; totalMinor: number; taxMinor?: number; taxRateBps?: number | null };
+  /** A member discount given when it was sold; one above the limit waits for a second person before payment. */
+  memberDiscount?: { discountId: string; name: string; offMinor: number; status: 'APPROVED' | 'AWAITING_APPROVAL' | 'REJECTED'; givenBy: { uid: string; name: string } } | null;
   /** An upgrade: the pro-rata credit for the plan it replaces (functions/src/billing/upgrade.ts). */
   upgrade?: SubscriptionUpgrade;
   startAt: unknown;
@@ -225,8 +228,16 @@ export interface Payment {
   depositMinor?: number;
   failure?: string | null;
   recordedByEmail?: string | null;
+  /** Received payments: the receipt's number (from its branch's series), and the tax invoice where one was issued. */
+  receipt?: { number: string } | null;
+  invoice?: { invoiceId: string; number: string } | null;
+  /** Refunds: the credit note issued for the money given back (GST invoices). */
+  creditNote?: { invoiceId: string; number: string } | null;
   at: unknown;
 }
+
+/** Whether a payment has a receipt to open: money received from a member and applied (as the server decides). */
+export const hasReceipt = (p: Pick<Payment, 'direction' | 'status'>) => p.direction === 'IN' && p.status === 'SUCCESS';
 
 /** What is left to refund on a received payment. */
 export const refundable = (p: Payment) =>

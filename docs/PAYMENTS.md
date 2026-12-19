@@ -33,6 +33,11 @@ Until the online gateway arrives (Phase 2, Razorpay), subscriptions and deposits
   counters selling to the same member at once can both be paid (one current term, one next term).
   [OPEN QUESTION for the owner: should a paid sale be refused for a while after the current term was activated?]
 - Deposit refunds are recorded as outgoing payments (`direction: OUT`, purpose DEPOSIT_REFUND).
+- **Receipts and GST invoices:** every payment a member makes is numbered from its branch's receipt series in its own
+  transaction and has a receipt (*Receipt* on the payment, or the member's account); where the branch issues GST
+  invoices the same transaction issues the tax invoice, and a refund of it a credit note once the money has gone back
+  (docs/INVOICES.md). A plan with a member discount waiting for approval can't be paid (`DISCOUNT_NEEDS_APPROVAL`,
+  docs/INVOICES.md §6).
 
 Amounts are integers in **paise**; currency INR.
 

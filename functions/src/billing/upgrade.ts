@@ -5,9 +5,11 @@ import { recordAudit } from '../core/audit.js';
 import { type CallContext } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { taxOnTop } from '../core/gst.js';
 import { prorate as share } from '../core/money.js';
 import { id } from '../core/schemas.js';
 import { addMonths, dateKeyIST } from '../core/time.js';
+import { rateOnTop, readTaxTerms } from '../invoices/model.js';
 import { subscriptionMachine } from '../machines/billing.js';
 import { loadMember } from '../members/members.js';
 import type { Member } from '../members/model.js';
@@ -59,6 +61,9 @@ export interface UpgradeOption {
   discountLabel: string | null;
   priceMinor: number;
   creditMinor: number;
+  /** GST added on top of the price less the credit, where prices leave it out (0 and null otherwise); in subscriptionMinor. */
+  taxMinor: number;
+  taxRateBps: number | null;
   subscriptionMinor: number;
   depositMinor: number;
   totalMinor: number;
@@ -98,12 +103,13 @@ const direct = { get: ((ref: FirebaseFirestore.DocumentReference | FirebaseFires
 async function readUpgrade(tx: Pick<Transaction, 'get'>, orgId: string, memberId: string) {
   const { snap: memberSnap, member } = await loadMember(tx, orgId, memberId);
   const term = await currentTerm(tx, orgId, member);
-  const [plans, pending, deposit] = await Promise.all([
+  const [plans, pending, deposit, terms] = await Promise.all([
     tx.get(db.collection(`orgs/${orgId}/plans`).where('status', '==', 'ACTIVE')),
     tx.get(db.collection(`orgs/${orgId}/subscriptions`).where('memberId', '==', memberId).where('status', '==', 'PENDING_PAYMENT').limit(1)),
     tx.get(depositRef(orgId, memberId)),
+    readTaxTerms(tx, orgId, member.homeBranchId),
   ]);
-  return { memberSnap, member, term, plans, pending: pending.docs[0] ?? null, deposit };
+  return { memberSnap, member, term, plans, pending: pending.docs[0] ?? null, deposit, taxRate: rateOnTop(terms, 'SUBSCRIPTION') };
 }
 
 type UpgradeReads = Awaited<ReturnType<typeof readUpgrade>>;
@@ -150,7 +156,9 @@ function quote(r: UpgradeReads, now: Date): UpgradeQuote {
       // Same number of books: only a longer billing period is an upgrade.
       if (plan.maxSimultaneousBooks === term.max && DURATIONS[price.duration] <= currentMonths) continue;
       if (price.priceMinor <= p.creditMinor) continue;
-      const subscriptionMinor = price.priceMinor - p.creditMinor;
+      // GST is added on top of what is charged (the price less the credit) where prices leave it out (invoices/model.ts).
+      const taxMinor = r.taxRate === null ? 0 : taxOnTop(price.priceMinor - p.creditMinor, r.taxRate).taxMinor;
+      const subscriptionMinor = price.priceMinor - p.creditMinor + taxMinor;
       const depositMinor = Math.max(0, plan.depositMinor - held);
       options.push({
         planId: doc.id,
@@ -164,6 +172,8 @@ function quote(r: UpgradeReads, now: Date): UpgradeQuote {
         discountLabel: price.discountLabel,
         priceMinor: price.priceMinor,
         creditMinor: p.creditMinor,
+        taxMinor,
+        taxRateBps: r.taxRate,
         subscriptionMinor,
         depositMinor,
         totalMinor: subscriptionMinor + depositMinor,
@@ -225,7 +235,10 @@ export async function startUpgrade(
     markRequestsCancelled(tx, lapsedRequests, actor.uid, 'Upgrade price lapsed');
   }
   const ref = db.collection(`orgs/${input.orgId}/subscriptions`).doc();
-  const amountDue = { subscriptionMinor: o.subscriptionMinor, depositMinor: o.depositMinor, totalMinor: o.totalMinor };
+  const amountDue = {
+    subscriptionMinor: o.subscriptionMinor, depositMinor: o.depositMinor, totalMinor: o.totalMinor,
+    ...(o.taxRateBps === null ? {} : { taxMinor: o.taxMinor, taxRateBps: o.taxRateBps }),
+  };
   const upgrade = {
     fromSubscriptionId: cur.subscriptionId,
     fromPlanName: cur.planName,

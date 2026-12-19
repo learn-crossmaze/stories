@@ -145,6 +145,25 @@ export const ct = {
         ['GSTIN and terms', 'The organisation’s GSTIN and the terms printed on every purchase order.'],
       ],
     },
+    invoices: {
+      title: 'GST invoices',
+      summary: 'The GST details members’ tax invoices and credit notes are issued under. Without a GSTIN, payments get receipts only.',
+      settings: [
+        ['Legal name, GSTIN and state', 'As on the GST registration; the state decides CGST and SGST or IGST.'],
+        ['Invoice and credit note series', 'The start of every number; each runs without gaps for the financial year.'],
+        ['SAC and rate', 'For membership plans and home delivery fees.'],
+        ['Prices include GST', 'Whether plan prices include GST, or it is added on top when a plan is sold.'],
+        ['A branch’s own GSTIN', 'For a branch registered on its own: its invoices use its GSTIN and series.'],
+      ],
+    },
+    discounts: {
+      title: 'Member discounts',
+      summary: 'The discounts staff may give when selling a plan, and the amount above which a second person approves one.',
+      settings: [
+        ['Discounts', 'A percentage or an amount off, for some plans or all, between two dates.'],
+        ['Second person needed above', 'A discount taking off more than this waits for approval before the payment is taken.'],
+      ],
+    },
     facebookLeads: {
       title: 'Facebook leads',
       summary: 'The Facebook page whose lead ads come in as enquiries, and which branch each form goes to.',
@@ -531,6 +550,7 @@ export const ct = {
     cashReceipt: 'Receipts of petty cash spends',
     expenseFile: 'Bills and receipts of expenses',
     purchaseOrderPdf: 'Purchase orders emailed to vendors',
+    receiptPdf: 'Payment receipts emailed to members',
     logo: 'Organization logos',
   } as Record<string, string>,
   leftoverWhy: {

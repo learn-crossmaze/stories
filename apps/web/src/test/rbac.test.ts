@@ -67,8 +67,8 @@ describe('navigation', () => {
     // 82: and Cash book, Cash reports (docs/CASHBOOK.md), Expenses, Bills due, Expense reports and Expense settings
     // (docs/EXPENSES.md), 2026-12-18;
     // 87: and Purchase orders, Vendors, Vendor bills, Purchasing reports and Purchasing settings (docs/PURCHASING.md),
-    // 2026-12-19.
-    expect(labels(claims({}, true))).toHaveLength(87);
+    // 2026-12-19; 91: and Tax invoices, GST invoices, Member discounts and Discount approvals (docs/INVOICES.md), 2026-12-19.
+    expect(labels(claims({}, true))).toHaveLength(91);
     expect(menu(emp)).toEqual(['Dashboard', MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
@@ -79,7 +79,8 @@ describe('navigation', () => {
       // The counter staff follow up enquiries too (docs/ENQUIRIES.md, 2026-12-18).
       'Enquiries: Enquiries, Enquiries overview',
       // The counter keeps the branch's cash book and raises expenses; approving and paying are for others (2026-12-18).
-      'Cash and bills: Cash book, Cash reports, Expenses',
+      // It finds the branch's tax invoices for members (docs/INVOICES.md, 2026-12-19).
+      'Cash and bills: Cash book, Cash reports, Expenses, Tax invoices',
       // The counter sees the branch's purchase orders and receives books against them (2026-12-19).
       'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
       'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile',
@@ -110,13 +111,16 @@ describe('navigation', () => {
       'Dashboard',
       'Circulation: Lending overview',
       'Collection: Catalogue, Inventory, Catalogue overview',
-      'Members: Members, Payments & refunds, Deposit approvals, Members overview',
-      // Finance receives the branches' cash and approves and pays expenses (2026-12-18).
-      'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports',
+      // Finance approves member discounts above the limit and sees the list and its reports (docs/INVOICES.md, 2026-12-19).
+      'Members: Members, Payments & refunds, Deposit approvals, Member discounts, Discount approvals, Members overview',
+      // Finance receives the branches' cash and approves and pays expenses (2026-12-18), and finds the tax invoices (2026-12-19).
+      'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports, Tax invoices',
       // Finance approves purchase orders for all branches and keeps the vendors (2026-12-19).
       'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
       'Staff: Payroll',
       'Organization: Monthly report, Audit log',
+      // Finance keeps the GST registration members' invoices are issued under (2026-12-19).
+      'Master control: All settings, GST invoices',
       MY,
       HELP,
     ]);
@@ -125,7 +129,8 @@ describe('navigation', () => {
       expect.arrayContaining([
         'Website: Website overview, Branch pages, Blog',
         'Enquiries: Enquiries, Enquiries overview, Submissions',
-        'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports',
+        // and finds its tax invoices (docs/INVOICES.md, 2026-12-19).
+        'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports, Tax invoices',
         'Staff: Overview, Employees, Letters, Attendance, Leave',
         'Master control: All settings, WhatsApp, Delivery',
       ]),

@@ -34,10 +34,20 @@ vi.mock('firebase/functions', () => ({
     return { data: answer };
   },
 }));
+// 2026-12-19: the plan chooser reads the member discounts and the server's figures for the sale (docs/INVOICES.md):
+// faked in the data layer as none and unread, so the chooser works the total out itself.
+vi.mock('../data/invoices', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../data/invoices')>()),
+  listDiscounts: async () => ({ discounts: [], approvalAboveMinor: 50000, standardApprovalAboveMinor: 50000, canManage: false, today: '2026-12-19' }),
+  saleQuote: async () => {
+    throw new Error('No quote.');
+  },
+}));
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: true, o: {} }, user: { uid: 'me' } }) }));
+// 2026-12-19: moduleState, as the plan chooser asks whether Member discounts is on.
 vi.mock('../admin/Workspace', () => ({
-  useWorkspace: () => ({ org: { id: 'o1', name: 'Stories' }, branch: world.branch, branches: [{ id: 'b1', name: 'Central', contact: { phone: '' } }], branchesLoading: false, branchName: () => 'Central' }),
+  useWorkspace: () => ({ org: { id: 'o1', name: 'Stories' }, branch: world.branch, branches: [{ id: 'b1', name: 'Central', contact: { phone: '' } }], branchesLoading: false, branchName: () => 'Central', moduleState: () => 'ON' }),
 }));
 vi.mock('../data/members', async (importOriginal) => {
   const real = await importOriginal<typeof import('../data/members')>();
