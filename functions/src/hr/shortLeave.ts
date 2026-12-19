@@ -52,7 +52,7 @@ export const apply = command(
     const branchId = (employee.get('branchId') as string | null) ?? null;
     if (!self) await requireFor(actor, 'leave.approve', input.orgId, branchId, tx);
     await requireModuleAt(input.orgId, 'leave', branchId);
-    ensureWorking(employee);
+    ensureWorking(employee, input.date);
     const policy = await employeePolicy(reader(tx), input.orgId, employee);
     const rule = policy.rulesIn(monthOf(input.date)).shortLeave;
     if (!rule) throw errors.conflict('NO_SHORT_LEAVE', `${self ? 'Your' : `${employee.get('fullName')}'s`} leave policy has no short leave.`);

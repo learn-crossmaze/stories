@@ -78,6 +78,13 @@ describe('job openings', () => {
     expect(await failure(addOpening(bm, { openingId, branchId: north }))).toBe('FORBIDDEN');
     await addOpening(hr, { openingId, branchId: central, positions: 2 });
     expect((await opening(openingId)).positions).toBe(2);
+    // Before it has applications it may move; after, it stays at its branch with them.
+    await addOpening(hr, { openingId, branchId: north });
+    expect((await opening(openingId)).branchId).toBe(north);
+    await addOpening(hr, { openingId, branchId: central });
+    await addApplication(bm, openingId);
+    expect(await failure(addOpening(hr, { openingId, branchId: north }))).toBe('INVALID_INPUT');
+    expect((await opening(openingId)).branchId).toBe(central);
   });
 
   it('take applications only while open; a state they are in already is refused in plain words', async () => {
@@ -138,7 +145,16 @@ describe('applications', () => {
     expect(await call(applications.cv, hr, { orgId: org, applicationId }, null)).toEqual({ fileName: 'meera.pdf', contentType: 'application/pdf', content: PDF });
     for (const u of [lib, northBm, worker]) expect(await failure(call(applications.cv, u, { orgId: org, applicationId }, null))).toBe('FORBIDDEN');
     await move(bm, applicationId, 'SHORTLISTED');
-    await book(bm, applicationId, [worker.uid]);
+    const { interviewId } = await book(bm, applicationId, [worker.uid]);
+    expect((await call<{ content: string }>(applications.cv, worker, { orgId: org, applicationId }, null)).content).toBe(PDF);
+    // The interview is cancelled: its interviewer no longer sees the candidate.
+    await call(interviews.cancelInterview, bm, { orgId: org, interviewId, reason: 'Candidate unwell' });
+    expect((await application(applicationId)).interviewerUids).toEqual([]);
+    expect(await failure(call(applications.cv, worker, { orgId: org, applicationId }, null))).toBe('FORBIDDEN');
+    // Booked again with two; one of them leaves the organization and loses it, the other keeps it.
+    await book(bm, applicationId, [worker.uid, worker2.uid]);
+    await db.doc(`users/${worker2.uid}/memberships/${org}`).update({ status: 'REVOKED' });
+    expect(await failure(call(applications.cv, worker2, { orgId: org, applicationId }, null))).toBe('FORBIDDEN');
     expect((await call<{ content: string }>(applications.cv, worker, { orgId: org, applicationId }, null)).content).toBe(PDF);
   });
 
@@ -154,6 +170,8 @@ describe('applications', () => {
     expect(await application(applicationId)).toMatchObject({ stage: 'REJECTED', rejectReason: 'Took another job' });
     expect((await db.doc(`orgs/${org}/interviews/${interviewId}`).get()).get('status')).toBe('CANCELLED');
     expect(await kinds(worker)).toEqual(['interview.booked', 'interview.cancelled']);
+    // The cancelled interview's interviewer no longer sees the application.
+    expect((await application(applicationId)).interviewerUids).toEqual([]);
     expect((await application(applicationId)).history.map((h: { stage: string }) => h.stage)).toEqual(['NEW', 'SHORTLISTED', 'INTERVIEW_BOOKED', 'REJECTED']);
     await expectDetailsApart(org, 'hiring.move', 'hiring.view');
   });
@@ -215,6 +233,15 @@ describe('interviews', () => {
     await expectDetailsApart(org, 'hiring.interviewFeedback', 'hiring.view');
   });
 
+  it('take no feedback from an interviewer who has left the organization', async () => {
+    const { applicationId } = await shortlisted();
+    const { interviewId } = await book(bm, applicationId, [worker.uid, worker2.uid]);
+    await started(interviewId);
+    await db.doc(`users/${worker2.uid}/memberships/${org}`).update({ status: 'REVOKED' });
+    expect(await failure(feedback(worker2, interviewId))).toBe('FORBIDDEN');
+    expect(await feedback(worker, interviewId)).toMatchObject({ done: false });
+  });
+
   it('two interviewers giving the last feedback at once close it once', async () => {
     const { applicationId } = await shortlisted();
     const { interviewId } = await book(bm, applicationId, [worker.uid, worker2.uid]);
@@ -268,7 +295,8 @@ describe('offer and joining', () => {
     const requestId = randomUUID();
     const r = await call(applications.joined, hr, { orgId: org, applicationId, joiningDate: '2027-01-04' }, requestId);
     expect(await call(applications.joined, hr, { orgId: org, applicationId, joiningDate: '2027-01-04' }, requestId)).toEqual(r);
-    expect(r).toMatchObject({ employeeId, openingClosed: true });
+    // Like every email, the joining email is off until the organization switches it on: the console says so.
+    expect(r).toMatchObject({ employeeId, openingClosed: true, welcomeEmail: 'OFF' });
     expect((await db.doc(`orgs/${org}/employees/${employeeId}`).get()).data()).toMatchObject({ status: 'ONBOARDING', joiningDate: '2027-01-04' });
     expect(await opening(openingId)).toMatchObject({ status: 'CLOSED', filled: 1 });
     expect((await application(applicationId)).stage).toBe('JOINED');
@@ -290,21 +318,41 @@ describe("the website's job applications", () => {
     });
   }
 
-  it('are listed for head office and taken in once, with a copy of the CV', async () => {
+  it('are listed for those who manage hiring at the branch they were sent to, and taken in once, with a copy of the CV', async () => {
     const { openingId } = await addOpening(bm);
-    await submission('web_job');
+    await submission('web_job', { orgId: org, branchId: central, branchName: 'Central' });
+    await submission('web_north', { orgId: org, branchId: north, branchName: 'North', phone: '98765 22222', email: 'asha@example.test', name: 'Asha Rao' });
+    await submission('web_ho', { phone: '98765 33333', email: 'kiran@example.test', name: 'Kiran Das' });
     expect(await failure(call(applications.websiteInbox, lib, { orgId: org }, null))).toBe('FORBIDDEN');
-    const inbox = await call<{ rows: { id: string; hasCv: boolean; openings: { id: string }[] }[] }>(applications.websiteInbox, bm, { orgId: org }, null);
-    expect(inbox.rows).toMatchObject([{ id: 'web_job', hasCv: true, openings: [{ id: openingId }] }]);
+    type Inbox = { rows: { id: string; hasCv: boolean; openings: { id: string }[] }[] };
+    const inbox = (by: TestUser) => call<Inbox>(applications.websiteInbox, by, { orgId: org }, null);
+    // Central's manager sees Central's only; North's, North's only; HR (every branch) all three, with only the
+    // openings at the branch each was sent to.
+    expect((await inbox(bm)).rows).toMatchObject([{ id: 'web_job', hasCv: true, openings: [{ id: openingId }] }]);
+    expect((await inbox(northBm)).rows.map((r) => r.id)).toEqual(['web_north']);
+    const all = (await inbox(hr)).rows;
+    expect(all.map((r) => r.id).sort()).toEqual(['web_ho', 'web_job', 'web_north']);
+    expect(all.find((r) => r.id === 'web_north')!.openings).toEqual([]);
+    expect(all.find((r) => r.id === 'web_ho')!.openings.map((o) => o.id)).toEqual([openingId]);
+
     expect(await failure(call(applications.fromWebsite, northBm, { orgId: org, openingId, submissionId: 'web_job' }))).toBe('FORBIDDEN');
+    // Another branch's applicant goes into no opening here, nor does head office's by one branch's manager.
+    expect(await failure(call(applications.fromWebsite, hr, { orgId: org, openingId, submissionId: 'web_north' }))).toBe('OTHER_BRANCH');
+    expect(await failure(call(applications.fromWebsite, bm, { orgId: org, openingId, submissionId: 'web_ho' }))).toBe('FORBIDDEN');
+    expect((await db.collection(`orgs/${org}/jobApplications`).get()).size).toBe(0);
+    expect((await db.doc('siteSubmissions/web_north').get()).get('handled')).toBe(false);
+
     const made = await call<{ applicationId: string }>(applications.fromWebsite, bm, { orgId: org, openingId, submissionId: 'web_job' });
     const a = await application(made.applicationId);
     expect(a).toMatchObject({ source: 'WEBSITE', submissionId: 'web_job', name: 'Ravi Kumar', cv: { fileName: 'ravi.pdf' } });
     expect(a.cv.path).toMatch(new RegExp(`^hiring/${org}/${made.applicationId}/`));
     expect((await db.doc('siteSubmissions/web_job').get()).data()).toMatchObject({ handled: true, hiringApplicationId: made.applicationId });
     expect(await failure(call(applications.fromWebsite, bm, { orgId: org, openingId, submissionId: 'web_job' }))).toBe('ALREADY_TAKEN_IN');
-    expect((await call<{ rows: unknown[] }>(applications.websiteInbox, bm, { orgId: org }, null)).rows).toEqual([]);
+    expect((await inbox(bm)).rows).toEqual([]);
     expect((await call<{ content: string }>(applications.cv, bm, { orgId: org, applicationId: made.applicationId }, null)).content).toBe(PDF);
+    // Head office's, by HR, into a branch's opening.
+    await call(applications.fromWebsite, hr, { orgId: org, openingId, submissionId: 'web_ho' });
+    expect((await inbox(hr)).rows.map((r) => r.id)).toEqual(['web_north']);
   });
 
   it("are not another organization's, nor a membership enquiry", async () => {

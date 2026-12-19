@@ -44,7 +44,7 @@ export const request = command(
     const branchId = (employee.get('branchId') as string | null) ?? null;
     if (!self) await requireFor(actor, 'leave.approve', input.orgId, branchId, tx);
     await requireModuleAt(input.orgId, 'leave', branchId);
-    ensureWorking(employee);
+    ensureWorking(employee, input.date);
     const today = businessDate(Date.now());
     if (input.date >= today) throw errors.invalid('Ask for a comp-off once the day is over.', 'date');
     const policy = await employeePolicy(reader(tx), input.orgId, employee);

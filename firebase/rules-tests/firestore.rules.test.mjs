@@ -780,6 +780,10 @@ describe('reporting lines, resignations and hiring', () => {
     await assertFails(getDoc(doc(bob(), `orgs/${CORP}/jobApplications/ja-nth`)));
     await assertFails(getDoc(doc(bob(), `orgs/${CORP}/jobOpenings/jo-cen`)));
     await assertFails(getDocs(query(collection(alice(), `orgs/${CORP}/interviews`), where('interviewerUids', 'array-contains', 'bob'))));
+    // Once Bob's sign-in in the organization is revoked (no claims for it), his interviews and their candidates are gone.
+    const formerBob = () => as('bob', claims({}));
+    await assertFails(getDoc(doc(formerBob(), `orgs/${CORP}/jobApplications/ja-cen`)));
+    await assertFails(getDocs(query(collection(formerBob(), `orgs/${CORP}/interviews`), where('interviewerUids', 'array-contains', 'bob'), orderBy('at', 'desc'))));
     // Nobody writes, and the keys that keep one application per phone and email are the functions' own.
     await assertFails(setDoc(doc(hrAdmin(), `orgs/${CORP}/jobOpenings/jo-new`), { branchId: 'cen', title: 'x', status: 'OPEN' }));
     await assertFails(updateDoc(doc(bob(), `orgs/${CORP}/interviews/iv-cen`), { feedback: { bob: { rating: 5 } } }));

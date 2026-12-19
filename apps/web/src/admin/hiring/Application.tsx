@@ -333,8 +333,8 @@ export function ApplicationPage() {
           initial={app.joiningDate ?? todayIST()}
           onClose={() => setDialog(null)}
           onSubmit={async (d) => {
-            await markJoined(org.id, app.id, d);
-            done(hg.joined);
+            const r = await markJoined(org.id, app.id, d);
+            done(hg.joinedSaid(r.welcomeEmail));
           }}
         />
       )}

@@ -530,18 +530,19 @@ service cloud.firestore {
         allow write: if false;
       }
       // Hiring (docs/HIRING.md): openings, applications and interviews at a branch for those who see hiring there;
-      // an application and an interview also for the interviewers chosen for it. CVs are only read through
-      // hiring-cv; the one-per-phone-and-email keys are never read by clients.
+      // an application and an interview also for the interviewers chosen for it while they are still staff of the
+      // organization (a revoked sign-in has no claims for it; the application drops the interviewers of a cancelled
+      // interview). CVs are only read through hiring-cv; the one-per-phone-and-email keys are never read by clients.
       match /jobOpenings/{j} {
         allow read: if canAt(o, resource.data.branchId, 'hiring.view');
         allow write: if false;
       }
       match /jobApplications/{a} {
-        allow read: if canAt(o, resource.data.branchId, 'hiring.view') || (signedIn() && request.auth.uid in resource.data.interviewerUids);
+        allow read: if canAt(o, resource.data.branchId, 'hiring.view') || (inOrg(o) && request.auth.uid in resource.data.interviewerUids);
         allow write: if false;
       }
       match /interviews/{i} {
-        allow read: if canAt(o, resource.data.branchId, 'hiring.view') || (signedIn() && request.auth.uid in resource.data.interviewerUids);
+        allow read: if canAt(o, resource.data.branchId, 'hiring.view') || (inOrg(o) && request.auth.uid in resource.data.interviewerUids);
         allow write: if false;
       }
       match /leavePolicies/{p} {

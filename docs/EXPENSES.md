@@ -84,7 +84,14 @@ the reader approves at (above the limit only for those who approve for all branc
 waiting first (at most 300). For someone who approves at some branches only, the server asks only for those within
 the limit at their branches, so expenses waiting at other branches never fill the list before theirs.
 
-**Who is asked.** Within the branch's limit, the **branch's own approvers** are told (`expense_submitted`); those for
+**The manager first.** With reporting lines on (docs/HRMS.md §15, D64), an **expense** (not a vendor bill) sent by
+someone whose manager may approve it there waits for that manager alone until the organization's hours pass (`line`
+on the expense, fixed when it is sent and cleared when it is taken back). Only the manager is told then, and the
+expense shows *With … until …*; until the hours pass, the others' decision is refused (`WITH_MANAGER`) and it stays
+out of their *Waiting for your decision*. Then the hourly job tells those who may approve, as below. Super Admins may
+always decide, and a manager who has lost the right no longer holds it back.
+
+**Who is asked** (when there is no manager first, or once the hours pass). Within the branch's limit, the **branch's own approvers** are told (`expense_submitted`); those for
 all branches may decide it too, but are told only when the branch has nobody else who can (its only approver raised
 it). Above the limit, those for all branches are told. The person who raised it is never asked, and is told when it
 is approved, sent back or paid (`expense_decided`).

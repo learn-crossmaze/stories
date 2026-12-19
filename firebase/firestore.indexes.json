@@ -2573,6 +2573,20 @@
       ]
     },
     {
+      "collectionGroup": "expenses",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "line.next",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "resignations",
       "queryScope": "COLLECTION",
       "fields": [

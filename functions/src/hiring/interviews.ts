@@ -12,7 +12,7 @@ import { LINKS, type Notice, notify, notifyNew } from '../core/notify.js';
 import { coversBranch, type Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { type ApplicationStage, interviewMachine, jobApplicationMachine } from '../machines/hiring.js';
-import { applicationsCol, historyEntry, interviewsCol, loadApplication, pushHistory, requireAt } from './model.js';
+import { applicationsCol, historyEntry, interviewerHere, interviewersLeft, interviewsCol, loadApplication, pushHistory, requireAt } from './model.js';
 
 const audit = (actor: { uid: string; email: string | null }, requestId: string) => ({ actorUid: actor.uid, actorEmail: actor.email, requestId });
 
@@ -133,9 +133,18 @@ export const cancelInterview = command(
     const app = await tx.get(applicationsCol(input.orgId).doc(interview.get('applicationId') as string));
     const current = app.exists && app.get('interviewId') === interview.id && app.get('stage') === 'INTERVIEW_BOOKED';
     if (current) jobApplicationMachine.assert('INTERVIEW_BOOKED', 'SHORTLISTED', { action: 'hiring.interviewCancel' });
+    // Its interviewers who interview the candidate nowhere else no longer see the application or the CV.
+    const left = app.exists ? await interviewersLeft(tx, input.orgId, app.id, interview.id) : [];
     tx.update(interview.ref, { status: 'CANCELLED', cancelReason: input.reason, cancelledAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     if (current) {
-      tx.update(app.ref, { stage: 'SHORTLISTED', history: pushHistory(historyEntry(actor, 'SHORTLISTED', `Interview cancelled: ${input.reason}`)), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(app.ref, {
+        stage: 'SHORTLISTED',
+        interviewerUids: left,
+        history: pushHistory(historyEntry(actor, 'SHORTLISTED', `Interview cancelled: ${input.reason}`)),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    } else if (app.exists) {
+      tx.update(app.ref, { interviewerUids: left, updatedAt: FieldValue.serverTimestamp() });
     }
     recordAudit(tx, audit(actor, requestId), input.orgId, {
       action: 'hiring.interviewCancel',
@@ -172,6 +181,8 @@ export const interviewFeedback = command(
     const uids = (interview.get('interviewerUids') as string[]) ?? [];
     const branchId = interview.get('branchId') as string;
     if (uids.includes(actor.uid)) {
+      // One who has left the organization, or no longer works at the branch, gives no feedback.
+      if (!(await interviewerHere(actor, input.orgId, branchId, uids, tx))) throw errors.forbidden('You no longer work at this branch, so you cannot give feedback on its interviews.');
       actor.recordDecision();
     } else {
       // Those who see hiring at the branch learn the interview is not theirs; anyone else, that there is none.

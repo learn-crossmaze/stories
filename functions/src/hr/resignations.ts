@@ -1,18 +1,20 @@
 // Resignations handed in from the person's own login (docs/HRMS.md §16, docs/DECISIONS.md D65). The person proposes
 // their last working day; the notice period of their job title says the day they are held to; HR agrees that day or
 // another (a different one needs the reason) and the person serves notice through the employee lifecycle as before.
-// The day after the last working day the hourly job starts their offboarding; HR completes it once the offboarding
-// checklist and the exit checklist here are done, which ends their access as before.
+// The day after the last working day the hourly job starts their offboarding and ends their sign-in in the
+// organization; HR completes the offboarding once its checklist and the exit checklist here are done.
 import { type DocumentData, type DocumentSnapshot, FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
+import { markClaimsStale, syncClaims } from '../core/claims.js';
 import { command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { jobGate } from '../core/modules.js';
 import { holdersAt, holdersInOrg, LINKS, type Notice, notifyNew } from '../core/notify.js';
+import type { Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { sweep } from '../core/sweep.js';
 import { dateKeyIST } from '../core/time.js';
@@ -159,8 +161,9 @@ export const withdraw = command(
 );
 
 /**
- * HR accepts a resignation and agrees the last working day: the one proposed, or another with the reason (shorter
- * than the notice period, or later). The person starts serving notice (ACTIVE → NOTICE_PERIOD), as Resign did.
+ * HR accepts a resignation and agrees the last working day: the one proposed, or another with the reason. A day before
+ * the notice period ends (shortened) always needs the reason, even when it is the day proposed. The person starts
+ * serving notice (ACTIVE → NOTICE_PERIOD), as Resign did.
  */
 export const accept = command(
   'resignations-accept',
@@ -180,18 +183,23 @@ export const accept = command(
     const today = dateKeyIST(new Date());
     checkLastDay(input.lastDay, today);
     const proposed = snap.get('proposedLastDay') as string;
+    const noticeEnd = snap.get('noticeEndDate') as string;
     if (input.lastDay !== proposed && input.reason.length < 3) {
       throw errors.invalid(`Say why the last working day is not ${proposed}, the day ${snap.get('employeeName')} proposed.`, 'reason');
     }
+    // A notice cut short is recorded with the reason even when it is the day the person asked for.
+    const shortened = input.lastDay < noticeEnd;
+    if (shortened && input.reason.length < 3) {
+      throw errors.invalid(`The notice period ends on ${noticeEnd}. Say why it is shortened.`, 'reason');
+    }
     const profile = await tx.get(profileRef(input.orgId, employee.id));
 
-    const shortened = input.lastDay < (snap.get('noticeEndDate') as string);
     const exit = exitChecklist();
     tx.update(snap.ref, {
       status: 'ACCEPTED',
       agreedLastDay: input.lastDay,
       shortened,
-      changeReason: input.lastDay !== proposed ? input.reason : null,
+      changeReason: input.lastDay !== proposed || shortened ? input.reason : null,
       exit,
       acceptedAt: FieldValue.serverTimestamp(),
       acceptedBy: actor.uid,
@@ -287,7 +295,7 @@ async function tellHr(orgId: string, n: ResignationNotice, key: string, actorUid
       ? { orgId, kind: 'resignation.submitted', title: `${n.employeeName} handed in their resignation`, body: `Proposed last working day: ${n.lastDay}.`, link, key, branchId: n.branchId }
       : n.what === 'WITHDRAWN'
         ? { orgId, kind: 'resignation.withdrawn', title: `${n.employeeName} withdrew their resignation`, link, key, branchId: n.branchId }
-        : { orgId, kind: 'resignation.ended', title: `${n.employeeName}'s last working day has passed`, body: 'Their offboarding has started: finish its checklist and the exit checklist, then complete it.', link, key, branchId: n.branchId };
+        : { orgId, kind: 'resignation.ended', title: `${n.employeeName}'s last working day has passed`, body: 'Their sign-in has ended and their offboarding has started: finish its checklist and the exit checklist, then complete it.', link, key, branchId: n.branchId };
   const people = new Set([...(await hrFor(orgId, n)), ...(n.managerUid && n.managerUid !== n.employeeUid ? [n.managerUid] : [])]);
   await notifyNew([...people].map((uid) => ({ uid, notice })), actorUid);
 }
@@ -337,8 +345,12 @@ export async function resignationForMove(tx: Transaction, orgId: string, employe
 
 // ---- The hourly job: the day after the last working day, the offboarding starts.
 
-/** One accepted resignation whose last working day has passed (its own transaction); what to tell afterwards. */
-async function completeOne(orgId: string, resignationId: string, today: string): Promise<ResignationNotice | null> {
+/**
+ * One accepted resignation whose last working day has passed (its own transaction): the offboarding starts and the
+ * person's sign-in in the organization ends, as completing the offboarding would (D65): nobody past their last day
+ * still punches, asks for leave, or decides their team's requests. What to tell afterwards, and whose claims changed.
+ */
+async function completeOne(orgId: string, resignationId: string, today: string): Promise<{ notice: ResignationNotice; revokedUid: string | null } | null> {
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(resignationRef(orgId, resignationId));
     if (!snap.exists || snap.get('status') !== 'ACCEPTED' || !((snap.get('agreedLastDay') as string) < today)) return null;
@@ -347,6 +359,10 @@ async function completeOne(orgId: string, resignationId: string, today: string):
     const offboard = from === 'NOTICE_PERIOD';
     const template = offboard ? await checklistTemplate(tx, orgId, 'offboarding') : [];
     const profile = offboard ? await tx.get(profileRef(orgId, employee.id)) : null;
+    const uid = offboard ? ((employee.get('uid') as string | null | undefined) ?? null) : null;
+    const membershipRef = uid ? db.doc(`users/${uid}/memberships/${orgId}`) : null;
+    const m = membershipRef ? await tx.get(membershipRef) : null;
+    const membership = m?.exists && m.get('status') === 'ACTIVE' ? (m.data() as Membership) : null;
     resignationMachine.assert('ACCEPTED', 'COMPLETED', { action: 'resignation.complete' });
     tx.update(snap.ref, { status: 'COMPLETED', completedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     const lastDay = snap.get('agreedLastDay') as string;
@@ -372,15 +388,28 @@ async function completeOne(orgId: string, resignationId: string, today: string):
         at: FieldValue.serverTimestamp(),
       });
     }
+    if (membershipRef && membership && uid) {
+      tx.update(membershipRef, { status: 'REVOKED', roles: [], customRoles: [], customPerms: [], customRoleNames: [], revokedBy: 'system', updatedAt: FieldValue.serverTimestamp() });
+      markClaimsStale(tx, uid);
+      recordAudit(tx, { actorUid: 'system' }, orgId, {
+        action: 'staff.revoke',
+        entityType: 'membership',
+        entityId: uid,
+        before: { roles: membership.roles, branchIds: membership.branchIds, status: membership.status },
+        after: { roles: [], status: 'REVOKED' },
+        reason: `Last working day ${lastDay} passed (resignation)`,
+      });
+    }
     recordAudit(tx, { actorUid: 'system' }, orgId, {
       action: 'resignation.complete',
       entityType: 'resignation',
       entityId: snap.id,
       branchId: employee.exists ? ((employee.get('branchId') as string | null) ?? null) : null,
       before: { status: 'ACCEPTED', employeeStatus: from },
-      after: { status: 'COMPLETED', employeeStatus: offboard ? 'OFFBOARDING' : from, exitDate: lastDay },
+      after: { status: 'COMPLETED', employeeStatus: offboard ? 'OFFBOARDING' : from, exitDate: lastDay, signInEnded: !!membership },
     });
-    return noticeFor({ ...snap.data()!, branchId: employee.exists ? employee.get('branchId') : snap.get('branchId') }, 'ENDED');
+    const notice = noticeFor({ ...snap.data()!, branchId: employee.exists ? employee.get('branchId') : snap.get('branchId') }, 'ENDED');
+    return { notice, revokedUid: membership ? uid : null };
   });
 }
 
@@ -395,7 +424,13 @@ export async function completeResignationsOrg(orgId: string, nowMs = Date.now(),
       const n = await completeOne(orgId, d.id, today);
       if (n) {
         out.completed += 1;
-        await tellHr(orgId, n, `ended_${d.id}`);
+        // The claims are marked stale in the change: syncStaleClaims finishes a sync that fails here.
+        if (n.revokedUid) {
+          await syncClaims(n.revokedUid).catch((e: unknown) =>
+            logger.warn('resignations: the claims sync failed; syncStaleClaims retries it', { job: 'resignations', orgId, error: e instanceof Error ? e.message : String(e) }),
+          );
+        }
+        await tellHr(orgId, n.notice, `ended_${d.id}`);
       }
     } catch (e) {
       out.failed += 1;

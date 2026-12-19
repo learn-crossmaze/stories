@@ -85,7 +85,16 @@ function OpeningDialog({ orgId, opening, onClose, onSaved }: { orgId: string; op
     <Dialog title={opening ? hg.editOpening : hg.newOpening} onClose={onClose} busy={busy}>
       <Form onSubmit={submit} issues={issues}>
         <TextField label={hg.openingTitle} name="title" value={title} onChange={setTitle} hint={hg.openingTitleHint} error={touched ? errors.title : undefined} />
-        <SelectField label={hg.branch} name="branchId" value={branchId} onChange={setBranchId} options={mayAt.map((b) => ({ value: b.id, label: b.name }))} error={touched ? errors.branchId : undefined} />
+        <SelectField
+          label={hg.branch}
+          name="branchId"
+          value={branchId}
+          onChange={setBranchId}
+          options={mayAt.map((b) => ({ value: b.id, label: b.name }))}
+          disabled={!!opening && opening.applications > 0}
+          hint={opening && opening.applications > 0 ? hg.branchKept : undefined}
+          error={touched ? errors.branchId : undefined}
+        />
         <SelectField label={hg.department} name="departmentId" value={departmentId} onChange={setDepartmentId} options={[{ value: '', label: hg.none }, ...departments.map((d) => ({ value: d.id, label: d.name }))]} />
         <SelectField label={hg.designation} name="designationId" value={designationId} onChange={setDesignationId} options={[{ value: '', label: hg.none }, ...titles.map((d) => ({ value: d.id, label: d.name }))]} />
         <TextField label={hg.positions} name="positions" type="number" value={positions} onChange={setPositions} error={touched ? errors.positions : undefined} />

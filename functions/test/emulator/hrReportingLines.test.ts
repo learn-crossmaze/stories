@@ -4,6 +4,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { db } from '../../src/core/firebase.js';
+import * as expenses from '../../src/expenses/expenses.js';
 import { lineSweepOrg } from '../../src/hr/approvalLine.js';
 import { businessDate, datesOfMonth, weekdayOf } from '../../src/hr/attendanceRules.js';
 import * as att from '../../src/hr/attendance.js';
@@ -14,7 +15,7 @@ import * as settings from '../../src/hr/settings.js';
 import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
 
 // Reporting lines and resignations (docs/HRMS.md §15–16, docs/DECISIONS.md D64, D65).
 
@@ -170,6 +171,73 @@ describe('a request with a manager', () => {
   });
 });
 
+describe('an expense with a manager', () => {
+  const raise = (over: Record<string, unknown> = {}) =>
+    call<{ expenseId: string }>(expenses.save, lib, {
+      orgId: org,
+      branchId: central,
+      kind: 'EXPENSE',
+      categoryId: 'stationery',
+      vendor: 'Corner stationers',
+      description: 'Printer paper',
+      billDate: today,
+      amountMinor: 50000,
+      noBillReason: 'A small shop that gives no bill',
+      submit: true,
+      ...over,
+    });
+  const expense = async (id: string) => (await db.doc(`orgs/${org}/expenses/${id}`).get()).data()!;
+  const approve = (by: TestUser, expenseId: string) => call(expenses.approve, by, { orgId: org, expenseId, note: '' });
+
+  beforeEach(async () => {
+    await setManager(hr, ids[lib.email], ids[bm.email]);
+  });
+
+  it('goes to the raiser’s manager first, then to every approver once its hours pass', async () => {
+    await lineOn(hr);
+    const { expenseId } = await raise();
+    expect((await expense(expenseId)).line).toMatchObject({ managerId: ids[bm.email], managerUid: bm.uid, escalated: false });
+    // Only the manager is asked; HR (who approves expenses everywhere) waits, and sees it neither in its list nor as decidable.
+    expect(await kinds(bm)).toEqual(['expense.submitted']);
+    expect(await kinds(hr)).toEqual([]);
+    expect(await failure(approve(hr, expenseId))).toBe('WITH_MANAGER');
+    expect((await call<{ expenses: { expenseId: string }[] }>(expenses.toApprove, hr, { orgId: org }, null)).expenses).toEqual([]);
+    expect((await call<{ can: { decide: boolean } }>(expenses.get, hr, { orgId: org, expenseId }, null)).can.decide).toBe(false);
+    expect((await call<{ can: { decide: boolean } }>(expenses.get, bm, { orgId: org, expenseId }, null)).can.decide).toBe(true);
+    // Its hours pass: everyone who approves at Central is told, once, and may decide it.
+    await timePasses('expenses', expenseId);
+    expect(await lineSweepOrg(org)).toMatchObject({ escalated: 1 });
+    expect(await lineSweepOrg(org)).toMatchObject({ escalated: 0 });
+    expect(await kinds(hr)).toEqual(['approval.escalated']);
+    expect(await kinds(lib)).toEqual([]);
+    await expectDetailsApart(org, 'expense.escalate', 'expenses.approve');
+    expect((await call<{ expenses: { expenseId: string }[] }>(expenses.toApprove, hr, { orgId: org }, null)).expenses.map((e) => e.expenseId)).toEqual([expenseId]);
+    await approve(hr, expenseId);
+    expect((await expense(expenseId)).status).toBe('APPROVED');
+  });
+
+  it('is decided by the manager, or a Super Admin, at once; taken back, it loses its line', async () => {
+    await lineOn(hr);
+    const first = await raise();
+    await approve(bm, first.expenseId);
+    const second = await raise({ description: 'Toner' });
+    await approve(sa, second.expenseId);
+    const third = await raise({ description: 'Pens' });
+    await call(expenses.withdraw, lib, { orgId: org, expenseId: third.expenseId });
+    expect((await expense(third.expenseId)).line).toBeNull();
+  });
+
+  it('above the branch’s limit needs a manager who approves for every branch; a vendor’s bill has no line', async () => {
+    await lineOn(hr);
+    // ₹6,000 is above the standard ₹5,000: Central's manager can't decide it, so it goes to the approvers at once.
+    const above = await raise({ amountMinor: 600000 });
+    expect((await expense(above.expenseId)).line).toBeNull();
+    const bill = await raise({ kind: 'BILL', dueOn: addDays(today, 10), description: 'Monthly cleaning' });
+    expect((await expense(bill.expenseId)).line).toBeNull();
+    await approve(hr, bill.expenseId);
+  });
+});
+
 describe('no loops in the reporting lines', () => {
   it('refuses the person themselves, and anyone who reports to them, directly or through others', async () => {
     expect(await failure(setManager(hr, ids[worker.email], ids[worker.email]))).toBe('INVALID_INPUT');
@@ -233,6 +301,33 @@ describe('resignations', () => {
     await expectDetailsApart(org, 'resignation.accept', 'employees.view');
   });
 
+  it('records the reason when the notice is cut short, even on the day the person asked for', async () => {
+    const { resignationId } = await submit(worker, addDays(today, 10));
+    const accept = (reason = '') => call(resignations.accept, hr, { orgId: org, resignationId, lastDay: addDays(today, 10), reason });
+    expect(await failure(accept())).toBe('INVALID_INPUT');
+    await accept('Agreed: no handover needed');
+    expect(await resignation(resignationId)).toMatchObject({ shortened: true, changeReason: 'Agreed: no handover needed' });
+  });
+
+  it('moves with the person to another branch, where HR sees and decides it', async () => {
+    const { resignationId } = await submit(worker);
+    const e = (await employeeOf(worker).get()).data()!;
+    await call(employees.update, hr, {
+      orgId: org,
+      employeeId: ids[worker.email],
+      fullName: e.fullName,
+      email: e.email ?? '',
+      phone: e.phone ?? '',
+      branchId: north,
+      departmentId: null,
+      designationId: e.designationId ?? null,
+      managerId: e.managerId ?? null,
+      employmentType: e.employmentType ?? 'FULL_TIME',
+      joiningDate: e.joiningDate ?? null,
+    });
+    expect((await resignation(resignationId)).branchId).toBe(north);
+  });
+
   it('lets HR withdraw an accepted resignation through the employee, closing it', async () => {
     const { resignationId } = await submit(worker);
     await call(resignations.accept, hr, { orgId: org, resignationId, lastDay: addDays(today, 30) });
@@ -254,6 +349,12 @@ describe('resignations', () => {
     expect(emp).toMatchObject({ status: 'OFFBOARDING', exitDate: addDays(today, -1), resignationStatus: 'COMPLETED' });
     expect(await kinds(hr)).toEqual(['resignation.ended', 'resignation.submitted']);
     await expectDetailsApart(org, 'resignation.complete', 'employees.view');
+    // Past the last day the person is no longer at work: their sign-in here has ended, and nobody punches or asks
+    // for leave for them while HR finishes the offboarding.
+    expect((await db.doc(`users/${worker.uid}/memberships/${org}`).get()).data()).toMatchObject({ status: 'REVOKED', roles: [] });
+    expect((await auditEntries(org, 'staff.revoke')).map((a) => a.entityId)).toEqual([worker.uid]);
+    expect(await failure(call(att.punch, hr, { orgId: org, employeeId: ids[worker.email], punch: 'IN' }))).toBe('NOT_WORKING');
+    expect(await failure(call(leave.apply, hr, { orgId: org, employeeId: ids[worker.email], typeId: 'lop', from: d1, to: d1, reason: 'Late request' }))).toBe('NOT_WORKING');
 
     for (const item of emp.offboarding as { key: string }[]) {
       await call(employees.checkItem, hr, { orgId: org, employeeId: ids[worker.email], list: 'offboarding', key: item.key, done: true });

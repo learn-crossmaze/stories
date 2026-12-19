@@ -46,6 +46,7 @@ export const hg = {
   openingTitle: 'Job title shown',
   openingTitleHint: 'As candidates and staff will read it, such as “Children’s librarian”.',
   branch: 'Branch',
+  branchKept: 'This opening has applications, so it stays at its branch. To hire at another branch, close it and add an opening there.',
   department: 'Department',
   designation: 'Job title on the employee record',
   none: 'None',
@@ -131,8 +132,14 @@ export const hg = {
   offerMade: 'Offer made. Now make the offer letter.',
   markJoined: 'Joined',
   joinedTitle: (name: string) => `${name} has joined`,
-  joinedBody: 'Their employee record starts onboarding with its checklist, the place is filled, and they are emailed how to sign in and fill in their details (where email is set up).',
-  joined: 'Marked as joined. Their onboarding has started.',
+  joinedBody:
+    'Their employee record starts onboarding with its checklist and the place is filled. The joining email (how to sign up and fill in their details) goes only if it is switched on under Master control → Notifications. Once they have signed up, give them access on their employee page so they can fill in their details.',
+  joinedSaid: (email: 'SENDING' | 'OFF' | 'NO_EMAIL') =>
+    email === 'SENDING'
+      ? 'Marked as joined. Their onboarding has started and the joining email is on its way.'
+      : email === 'OFF'
+        ? 'Marked as joined. Their onboarding has started. The joining email is switched off, so tell them yourself how to sign up.'
+        : 'Marked as joined. Their onboarding has started. There is no email address to send the joining email to, so tell them yourself how to sign up.',
   when: (at: string, minutes: number, place: string) => `${at}, ${minutes} minutes · ${place}`,
   feedbackBy: (name: string, rating: number) => `${name}: ${rating} of 5`,
   waitingFeedback: (name: string) => `${name}: no feedback yet`,

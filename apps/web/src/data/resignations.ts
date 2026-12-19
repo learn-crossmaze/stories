@@ -53,8 +53,13 @@ export function lineNow(line: RequestLine | null | undefined, now = Date.now()):
   return { withManager: true, managerName: line.managerName, managerUid: line.managerUid, until };
 }
 
-/** Whether the signed-in person may decide a request now as far as its line goes (the server checks again). */
-export const myTurn = (line: RequestLine | null | undefined, uid: string | undefined) => {
+/**
+ * Whether the signed-in person may decide a request now as far as its line goes (the server checks again): its
+ * manager, a Super Admin, or anyone once its hours have passed. When the manager has lost the right to approve, the
+ * server lets the others decide at once, but the screen can't see that and waits for the hours (docs/HRMS.md §15).
+ */
+export const myTurn = (line: RequestLine | null | undefined, uid: string | undefined, superAdmin = false) => {
+  if (superAdmin) return true;
   const now = lineNow(line);
   return !now.withManager || now.managerUid === uid;
 };

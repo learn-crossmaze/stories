@@ -24,6 +24,7 @@ export const guide: Guide = {
       title: 'Approve or send back',
       steps: [
         'Those who approve are told when one is sent. Up to the branch’s limit the branch’s approvers decide; above it, someone who approves for all branches does. Nobody decides their own.',
+        'Where HR has switched reporting lines on, an expense staff raise for themselves goes to their manager first (if the manager may approve it) for the hours set; the expense says "With … " until then, and it joins everyone’s list when they pass. A vendor bill goes straight to the approvers.',
         'Open Cash and bills → Expenses: "Waiting for your decision" lists them. Open one, look at the bill, and press Approve (with a note if you like) or "Send back" with a reason.',
         'The person who raised it is told. One sent back can be changed and sent again; one waiting can be taken back to change it.',
       ],

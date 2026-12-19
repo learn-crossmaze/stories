@@ -30,7 +30,14 @@ export const saveOpening = command(
   async ({ actor, input, requestId }, tx) => {
     await requireAt(actor, 'hiring.manage', input.orgId, input.branchId, tx);
     const before = input.openingId ? await loadOpening(tx, input.orgId, input.openingId) : null;
-    if (before && before.get('branchId') !== input.branchId) await requireAt(actor, 'hiring.manage', input.orgId, before.get('branchId') as string, tx);
+    if (before && before.get('branchId') !== input.branchId) {
+      await requireAt(actor, 'hiring.manage', input.orgId, before.get('branchId') as string, tx);
+      // Its applications and interviews belong to the branch they were made at (who sees them, where the person
+      // joins): once it has any, the opening stays at its branch. Close it and add one at the other branch instead.
+      if (((before.get('applications') as number | undefined) ?? 0) > 0) {
+        throw errors.invalid('This opening has applications, so it stays at its branch. Close it and add an opening at the other branch instead.', 'branchId');
+      }
+    }
     const [branch, dept, desig, job] = await Promise.all([
       tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`)),
       input.departmentId ? tx.get(db.doc(`orgs/${input.orgId}/departments/${input.departmentId}`)) : null,

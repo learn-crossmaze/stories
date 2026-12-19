@@ -462,7 +462,7 @@ export const apply = command(
     // One's own leave names no branch, so the router could only see Leave On somewhere: it is checked here, at the
     // employee's own branch (Master control → Modules), so no request is left where nobody may decide it.
     await requireModuleAt(input.orgId, 'leave', branchId);
-    ensureWorking(employee);
+    ensureWorking(employee, input.to);
     const [base, config] = await Promise.all([loadType(tx, input.orgId, input.typeId), tx.get(leaveConfigRef(input.orgId))]);
     if (base.status !== 'ACTIVE') throw errors.conflict('ARCHIVED', `${base.name} is no longer offered.`);
     if (!usedAt(branchTypeIds(config, branchId), input.typeId)) throw errors.conflict('NOT_AT_BRANCH', `${base.name} isn't offered at this branch.`);

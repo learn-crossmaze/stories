@@ -16,10 +16,10 @@ composition root) and are left out too.
 | `circulation` | `billing`, `inventory`, `machines`, `members`, `messaging` | `delivery`, `inventory`, `members`, `organization`, `tools` |
 | `delivery` | `billing`, `cashbook`, `circulation`, `inventory`, `machines`, `members`, `messaging` | `insights`, `members`, `tools` |
 | `enquiries` | `machines`, `members` | - |
-| `expenses` | `cashbook`, `machines` | - |
+| `expenses` | `cashbook`, `hr`, `machines` | - |
 | `feedback` | `machines`, `members` | - |
 | `hiring` | `cashbook`, `hr`, `machines` | - |
-| `hr` | `catalogue`, `machines` | `hiring`, `organization`, `records`, `tools` |
+| `hr` | `catalogue`, `machines` | `expenses`, `hiring`, `organization`, `records`, `tools` |
 | `insights` | `delivery`, `messaging` | `reviews` |
 | `inventory` | `catalogue`, `circulation`, `machines`, `purchasing` | `circulation`, `delivery`, `tools` |
 | `invoices` | - | `billing`, `members` |
@@ -75,6 +75,7 @@ flowchart LR
   enquiries --> machines
   enquiries --> members
   expenses --> cashbook
+  expenses --> hr
   expenses --> machines
   feedback --> machines
   feedback --> members

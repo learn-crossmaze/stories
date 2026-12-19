@@ -473,7 +473,7 @@ function CorrectionsView({ orgId, scope, list, rows, decision }: { orgId: string
   const { branchName } = useWorkspace();
   // A convenience only: the server decides who may approve what (never your own correction).
   const mayDecide = (c: Correction) =>
-    c.employeeUid !== user?.uid && (c.branchId ? can(claims, 'corrections.approve', orgId, c.branchId) : can(claims, 'corrections.approve', orgId) && scope === 'ALL') && myTurn(c.line, user?.uid);
+    c.employeeUid !== user?.uid && (c.branchId ? can(claims, 'corrections.approve', orgId, c.branchId) : can(claims, 'corrections.approve', orgId) && scope === 'ALL') && myTurn(c.line, user?.uid, claims.sa);
   const ticks = useTicks(rows.filter(mayDecide), asked);
   if (list.loading) return <SkeletonRows />;
   if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;

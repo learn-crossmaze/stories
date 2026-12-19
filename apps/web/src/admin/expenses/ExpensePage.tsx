@@ -139,6 +139,8 @@ export function ExpensePage() {
   ];
   const { can } = data;
   const sendable = e.status === 'DRAFT' || e.status === 'REJECTED';
+  // With the raiser's manager first until its hours pass (the server decides who may approve).
+  const withManager = e.line?.escalateAt && Date.parse(e.line.escalateAt) > Date.now() ? e.line : null;
   return (
     <>
       <header className="page-header page-header-row">
@@ -184,6 +186,7 @@ export function ExpensePage() {
       {done && <Notice tone="ok">{done}</Notice>}
       {action.error && <Notice tone="error">{action.error}</Notice>}
       {e.status === 'REJECTED' && e.decisionNote && <Notice tone="warn">{e.decisionNote}</Notice>}
+      {e.status === 'SUBMITTED' && withManager?.escalateAt && <Notice tone="warn">{ex.withManager(withManager.managerName, when(withManager.escalateAt))}</Notice>}
       {e.paid?.entryId && <p className="muted">{ex.inCashBook}</p>}
       <section className="card" aria-labelledby="expense-details">
         <h2 id="expense-details" className="h3">

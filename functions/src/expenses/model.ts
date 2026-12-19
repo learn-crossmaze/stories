@@ -104,6 +104,8 @@ export interface Expense {
   status: ExpenseStatus;
   /** Set when it is sent for approval: who decides it, under the limit in effect then. */
   approval: { level: ApprovalLevel; limitMinor: number } | null;
+  /** The raiser's manager, who decides it first (hr/approvalLine.ts, D64); null or absent: open to every approver. */
+  line?: { managerId: string; managerUid: string; managerName: string; escalateAt: FirebaseFirestore.Timestamp } | null;
   createdBy: Person;
   submittedAt: FirebaseFirestore.Timestamp | null;
   decidedBy: Person | null;
@@ -134,6 +136,7 @@ export function expenseView(d: DocumentSnapshot) {
     noBillReason: e.noBillReason,
     status: e.status,
     approval: e.approval,
+    line: e.line && e.status === 'SUBMITTED' ? { managerUid: e.line.managerUid, managerName: e.line.managerName, escalateAt: iso(e.line.escalateAt) } : null,
     createdBy: e.createdBy,
     submittedAt: iso(e.submittedAt),
     decidedBy: e.decidedBy,

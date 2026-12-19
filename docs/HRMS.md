@@ -13,7 +13,7 @@ it is tested and documented.
 | 5. Payroll | Salary structures (effective-dated), PF, ESI and PT settings, TDS entered per month, payroll runs (maker-checker), PDF payslips | **Done** |
 | 6. Self-service & dashboards | My profile, attendance, leave and payslips; HR dashboards; in-app notifications | **Done** |
 | Offer letters | Prepare, preview, release and withdraw offer letters; released letters are filed in the employee's documents (§12) | **Done** |
-| Reporting lines | Managers decide their team's leave, short leave, comp-offs and corrections first, then everyone who may after the organization's hours; org chart (§15) | **Done** |
+| Reporting lines | Managers decide their team's leave, short leave, comp-offs, corrections and own expenses first, then everyone who may after the organization's hours; org chart (§15) | **Done** |
 | Resignations | Handed in from the person's own login, notice period per job title, HR agrees the last day, exit checklist (§16) | **Done** |
 | Hiring | Openings, applications, interviews, offer and joining: its own module, docs/HIRING.md | **Done** |
 
@@ -1069,25 +1069,34 @@ Each employee may have a manager (**Reports to** on the employee's Job details; 
   head office, or all the branches the viewer may see) and department, as a tree from each person whose manager is
   not among those shown. Built from the employee records the viewer may read; printable (the menu, filters and
   buttons don't print).
-- **Requests go to the manager first.** With the setting on (below), a leave request, short leave, comp-off or
-  attendance correction from someone with a manager is kept with that manager first (`line` on the request: the
+- **Requests go to the manager first.** With the setting on (below), a leave request, short leave, comp-off,
+  attendance correction, or an expense a member of staff raises for themselves (kind EXPENSE, docs/EXPENSES.md; a
+  vendor's bill is not the person's own request and goes to the approvers as before) from someone with a manager is
+  kept with that manager first (`line` on the request: the
   manager, when it opens to everyone, when the manager is reminded). Until then only the manager (and a Super Admin)
   decides it; others who may approve it are refused with `WITH_MANAGER` ("This request is
   with …, who decides it first. It comes to you if it isn't decided by …"). After the hours it opens to everyone who
   holds the approving permission at the person's branch, as before reporting lines. The approval screens show whose
-  turn it is while it is with the manager (*Waiting for you until …*, *With … until …*).
+  turn it is while it is with the manager (*Waiting for you until …*, *With … until …*), and show the decision
+  buttons to the manager and to Super Admins. When the manager has lost the right meanwhile (below), the server lets
+  the others decide at once, but the screens can't see that and show their buttons once the hours pass. An expense
+  still with the manager is left out of the others' *Waiting for your decision* list until then.
 - **Approving still needs the permission.** The manager decides only if they hold the approving permission
-  (`leave.approve`, `corrections.approve`) at the person's branch, like anyone: the line only says who goes first.
+  (`leave.approve`, `corrections.approve`, `expenses.approve`) where the request is decided, like anyone: the
+  person's branch (for an expense, its branch; above the branch's limit, every branch). The line only says who goes
+  first.
   When the request is made, a manager who can't decide it (no sign-in, not working here, no permission at the branch,
-  or the person themselves) gives it no line: it is open to everyone at once. If the manager loses that access later,
-  the request opens to everyone straight away.
+  past their last working day, or the person themselves) gives it no line: it is open to everyone at once. If the
+  manager loses that access later (their sign-in ends after their last day, for one), the request opens to everyone
+  straight away.
 - **Fixed when made.** The line is worked out when the request is made and kept on it, so a later change of manager
   or setting doesn't move requests already waiting. Who may decide is worked out from the time, not from a flag: a
   request whose hours have passed is open even if the hourly job hasn't run yet.
 - **Notices.** The manager is told when a request comes to them (`approval.waiting`), reminded the given hours before
   it moves on (`approval.reminder`), and those who may approve at the branch are told when it opens to them
   (`approval.escalated`). The hourly job `staffHourly` (`runApprovalLine` in `functions/src/hr/approvalLine.ts`)
-  sends the reminder and the escalation, each once; it skips a kind whose module (Leave, Attendance) is off.
+  sends the reminder and the escalation, each once; it skips a kind whose module (Leave, Attendance, Expenses) is off.
+  An expense's manager is told with `expense.submitted` instead of `approval.waiting`.
 - **Setting** (**Settings → Reporting lines and notice**, `hr-setApprovalLine`, `hr.config`; `config/hr.approvalLine`):
   on or off (off until HR switches it on, so nothing changes by itself), the hours the manager has (1 to 168,
   standard 24) and the hours before that the reminder comes (0 for none, up to 72 and fewer than the hours the
@@ -1108,7 +1117,8 @@ People hand in their resignation from their own login; HR agrees the last workin
   undo it, with the lifecycle's *Withdraw resignation* step, which closes the accepted resignation too.
 - **Accept** (**Staff → Resignations**, `/admin/resignations`, `resignations-accept`): someone with
   `employees.lifecycle` at the person's current branch, never for themselves. They agree the proposed day or another;
-  another day needs the reason (`changeReason`), and a day before the notice period ends is marked **shortened**.
+  another day needs the reason (`changeReason`), and a day before the notice period ends is marked **shortened** and
+  needs the reason too, even when it is the day the person proposed.
   The person starts serving notice (ACTIVE → NOTICE_PERIOD, with the agreed day as `noticeEndDate`), as the
   lifecycle's *Resign* step did. While a resignation waits for HR, *Resign* and *Start offboarding* on the employee
   are refused: accept it on Resignations first.
@@ -1117,8 +1127,14 @@ People hand in their resignation from their own login; HR agrees the last workin
   or recovered). Assets returned joins it once Stories keeps an asset register (there is none yet).
   *Complete offboarding* is refused while a required item is open (`CHECKLIST_OPEN`).
 - **After the last day.** The day after the agreed last working day the hourly job (`runResignations`) starts the
-  person's offboarding (NOTICE_PERIOD → OFFBOARDING, with the organization's offboarding checklist) and tells HR.
-  HR completes the offboarding as before, which makes the record inactive and ends the sign-in.
+  person's offboarding (NOTICE_PERIOD → OFFBOARDING, with the organization's offboarding checklist, `exitDate` = the
+  last day), ends their sign-in in the organization (membership REVOKED with no roles, audited as `staff.revoke`, the
+  claims synced) and tells HR. From then on they are not at work: nobody punches them in (at the desk or a kiosk) or
+  records leave, short leave, comp-offs or corrections for them after the exit date (`NOT_WORKING`; the same for
+  anyone offboarding whose exit date has passed), and they are no longer anyone's manager for new requests. HR
+  completes the offboarding once the checklists are done, which makes the record inactive.
+- **Moves with the person.** When HR changes the person's branch (`employees-update`), their resignation's
+  `branchId` moves in the same transaction, so it is listed, seen and accepted at the branch they work at now.
 - **States** (`resignationMachine`, docs/STATE_MACHINES.md): SUBMITTED → ACCEPTED → COMPLETED (offboarding
   started); SUBMITTED or ACCEPTED → WITHDRAWN.
 - **Who sees them.** Those with `employees.view` at the person's branch; the manager the person reported to when

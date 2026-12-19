@@ -411,12 +411,12 @@ All in the `hiring` module (`MODULE_OFF` where it is off at the record's branch)
 
 | Callables | Permission |
 |---|---|
-| `hiring-saveOpening` (`openingId` to change one, `branchId, title, departmentId, designationId, positions` 1–50, `notes, siteJobId`), `hiring-setOpeningStatus` (`openingId, status: OPEN\|ON_HOLD\|CLOSED, reason`) | `hiring.manage` |
+| `hiring-saveOpening` (`openingId` to change one, `branchId, title, departmentId, designationId, positions` 1–50, `notes, siteJobId`; the branch stays once it has applications), `hiring-setOpeningStatus` (`openingId, status: OPEN\|ON_HOLD\|CLOSED, reason`) | `hiring.manage` |
 | `hiring-addApplication` (`openingId, name, phone, email` (one of them), `note, cv` (base64 PDF/JPEG/PNG); `OPENING_CLOSED`, `DUPLICATE_APPLICATION`; returns `applicationId, seenBefore`) | `hiring.manage` |
-| `hiring-websiteInbox` (query: the website's job applications not followed up, with the openings the caller manages), `hiring-fromWebsite` (`openingId, submissionId`; copies the CV; `ALREADY_TAKEN_IN`) | `hiring.manage` (at the opening's branch) |
+| `hiring-websiteInbox` (query: the website's job applications not followed up that were sent to a branch the caller manages, with that branch's openings), `hiring-fromWebsite` (`openingId, submissionId`; copies the CV; `ALREADY_TAKEN_IN`; `OTHER_BRANCH` for an opening at another branch) | `hiring.manage` (at the submission's and the opening's branch) |
 | `hiring-move` (`applicationId, to: SHORTLISTED\|REJECTED, reason` (needed to reject)) | `hiring.manage` |
 | `hiring-interviewers` (query: `branchId`; the staff who work there), `hiring-bookInterview` (`applicationId, at` (ISO time, now to a year ahead), `minutes` 10–480, `place, interviewerUids` 1–5 at the branch), `hiring-cancelInterview` (`interviewId, reason`) | `hiring.manage` |
 | `hiring-interviewFeedback` (`interviewId, rating` 1–5, `notes`; from the start of the interview, `INTERVIEW_AHEAD`; `NOT_INTERVIEWER`) | the interview's interviewers |
 | `hiring-makeOffer` (`applicationId, joiningDate, employmentType`; adds a DRAFT employee, returns `employeeId`) | `hiring.manage` and `employees.add` |
-| `hiring-joined` (`applicationId, joiningDate`; the employee starts onboarding, the place is filled, the joining email goes once after the commit) | `hiring.manage` and `employees.lifecycle` |
-| `hiring-cv` (query: `applicationId`; the CV as data) | `hiring.view`, or the application's interviewers |
+| `hiring-joined` (`applicationId, joiningDate`; the employee starts onboarding, the place is filled, the joining email goes once after the commit when switched on; answers `welcomeEmail`: SENDING, OFF or NO_EMAIL) | `hiring.manage` and `employees.lifecycle` |
+| `hiring-cv` (query: `applicationId`; the CV as data) | `hiring.view`, or the application's interviewers while they work at the branch |

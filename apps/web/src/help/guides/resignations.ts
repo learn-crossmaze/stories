@@ -25,16 +25,17 @@ export const guide: Guide = {
       steps: [
         'Open Master control → Reporting lines and notice.',
         'Under Reporting lines, choose "Yes, manager first", the hours the manager has, and how many hours before that they are reminded. Press "Save".',
-        'From then on, leave, short leave, comp-off and attendance corrections of someone with a manager go to that manager first. Requests already waiting stay as they were.',
+        'From then on, leave, short leave, comp-off, attendance corrections and the expenses staff raise for themselves (not vendor bills) of someone with a manager go to that manager first. Requests already waiting stay as they were.',
         'Where the manager hasn’t decided in time, the request goes to everyone who approves it at the branch, and they are told.',
-        'The manager still needs the right to approve it at the person’s branch. A manager without it isn’t sent requests: they go to everyone who approves, as before.',
+        'The manager still needs the right to approve it at the person’s branch (for an expense above the branch’s limit, at every branch). A manager without it isn’t sent requests: they go to everyone who approves, as before.',
       ],
     },
     {
       title: 'Decide a request that is with a manager',
       steps: [
-        'Staff → Leave and Staff → Attendance (Corrections) show "With … until …" beside a request with its manager. Only the manager can decide it until then.',
+        'Staff → Leave and Staff → Attendance (Corrections) show "With … until …" beside a request with its manager, and an expense says so on its page. Only the manager (or a Super Admin) can decide it until then.',
         'The manager sees "Waiting for you until …" and decides it as usual.',
+        'If the manager loses the right to approve meanwhile, Stories lets the others decide it at once, but the buttons show only when its hours pass. To decide it sooner, ask a Super Admin.',
       ],
     },
     {
@@ -56,7 +57,7 @@ export const guide: Guide = {
       title: 'Accept a resignation (HR)',
       steps: [
         'Open Staff → Resignations. "Waiting" lists those handed in.',
-        'Press "Accept". The last working day starts as the one proposed. Another day needs a reason, which is kept; a day before the notice period ends shortens the notice and is marked so.',
+        'Press "Accept". The last working day starts as the one proposed. Another day needs a reason, which is kept. A day before the notice period ends shortens the notice: it is marked so and needs a reason too, even when it is the day the person proposed.',
         'The person serves notice from then on and is told their last working day. A manager sees their own people’s resignations here too, but only HR accepts them.',
       ],
     },
@@ -65,7 +66,8 @@ export const guide: Guide = {
       steps: [
         'In Staff → Resignations, open "Serving notice" and press "Exit checklist" beside the person.',
         'Tick each step as it is done: work handed over, documents returned and given, and the final settlement, with a note of what it pays or recovers.',
-        'The day after the last working day the person moves to offboarding by themselves. Complete the offboarding on their record once these steps and the offboarding checklist are done: that ends their access, as before.',
+        'The day after the last working day the person moves to offboarding by themselves and their sign-in to Stories ends. Nobody can punch them in or record leave for them after their last day.',
+        'Complete the offboarding on their record once these steps and the offboarding checklist are done.',
       ],
     },
   ],
@@ -75,9 +77,9 @@ export const guide: Guide = {
       start('Resignation handed in with a proposed last day', WHO.employee),
       ask('Withdrawn before HR accepts it?', { label: 'No', text: 'HR accepts it, with the last working day' }, { yes: 'Yes: nothing changes', who: WHO.employee }),
       step('Serving notice; the exit checklist is worked through', WHO.hr),
-      step('The day after the last day: offboarding starts', WHO.stories),
+      step('The day after the last day: offboarding starts and the sign-in ends', WHO.stories),
       step('Offboarding completed once the checklists are done', WHO.hr),
-      end('Access ends'),
+      end('The person has left'),
     ),
     flow(
       'A leave request with a reporting line',
@@ -90,5 +92,6 @@ export const guide: Guide = {
     'Reporting lines start switched off: nothing changes until HR switches them on.',
     'The org chart shows only people working here; someone whose manager works elsewhere is shown at the top with a note.',
     'A resignation can’t be handed in twice: withdraw the first, or ask HR.',
+    'When HR moves someone to another branch, their resignation moves with them: HR there sees and accepts it.',
   ],
 };

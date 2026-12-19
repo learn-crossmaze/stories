@@ -55,11 +55,11 @@ type PendingList = AsyncState<LeaveRequest[]>;
 
 /** Leave waiting for a decision. The page owns the list (it also counts it for the tab) and the decisions. */
 function RequestsView({ orgId, scope, list, rows, decision }: { orgId: string; scope: Scope; list: PendingList; rows: LeaveRequest[]; decision: ReturnType<typeof useLeaveDecision> }) {
-  const { user } = useAuth();
+  const { claims, user } = useAuth();
   const { branchName } = useWorkspace();
   const permFor = usePermFor(orgId, scope);
   // A convenience only: the server decides who may approve what (never your own leave).
-  const mayDecide = (r: LeaveRequest) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId) && myTurn(r.line, user?.uid);
+  const mayDecide = (r: LeaveRequest) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId) && myTurn(r.line, user?.uid, claims.sa);
   const ticks = useTicks(rows.filter(mayDecide));
   // Approving goes through who else is away (D44): one request's list, or each chosen one's busiest day.
   const [checking, setChecking] = useState<LeaveRequest | null>(null);
@@ -140,13 +140,13 @@ function RequestsView({ orgId, scope, list, rows, decision }: { orgId: string; s
 
 /** Short leave waiting for a decision (docs/HRMS.md §9, D62). Never one's own: the server refuses it too. */
 function ShortView({ orgId, scope }: { orgId: string; scope: Scope }) {
-  const { user } = useAuth();
+  const { claims, user } = useAuth();
   const { branchName } = useWorkspace();
   const permFor = usePermFor(orgId, scope);
   const list = useAsync(() => pendingShortLeaves(orgId, scope), [orgId, JSON.stringify(scope)]);
   const action = useAction();
   const [rejecting, setRejecting] = useState<ShortLeave | null>(null);
-  const mayDecide = (r: ShortLeave) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId) && myTurn(r.line, user?.uid);
+  const mayDecide = (r: ShortLeave) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId) && myTurn(r.line, user?.uid, claims.sa);
   if (list.loading && !list.data) return <SkeletonRows />;
   if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;
   return (
@@ -196,7 +196,7 @@ function ShortView({ orgId, scope }: { orgId: string; scope: Scope }) {
 
 /** Comp-offs waiting for a decision, and the approved ones still to use with their expiry (D63). */
 function CompOffView({ orgId, scope }: { orgId: string; scope: Scope }) {
-  const { user } = useAuth();
+  const { claims, user } = useAuth();
   const { branchName } = useWorkspace();
   const permFor = usePermFor(orgId, scope);
   const list = useAsync(async () => {
@@ -205,7 +205,7 @@ function CompOffView({ orgId, scope }: { orgId: string; scope: Scope }) {
   }, [orgId, JSON.stringify(scope)]);
   const action = useAction();
   const [rejecting, setRejecting] = useState<CompOff | null>(null);
-  const mayDecide = (r: CompOff) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId) && myTurn(r.line, user?.uid);
+  const mayDecide = (r: CompOff) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId) && myTurn(r.line, user?.uid, claims.sa);
   const who = (r: CompOff) => `${r.employeeName} · ${r.branchId ? branchName(r.branchId) : ht.headOffice}`;
   if (list.loading && !list.data) return <SkeletonRows />;
   if (list.error || !list.data) return <ErrorState message={list.error ?? t.errorGeneric} onRetry={list.reload} />;

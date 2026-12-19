@@ -164,8 +164,17 @@ export async function ownEmployee(tx: Transaction, orgId: string, actor: Actor) 
   return snap.docs[0];
 }
 
-export function ensureWorking(employee: DocumentSnapshot) {
+/**
+ * Refuses someone not employed here on `day` (standard: today): not in a working status, or offboarding with the
+ * exit date before that day. After the last working day nobody punches or takes leave for them, at a kiosk either,
+ * while HR finishes the offboarding (D65).
+ */
+export function ensureWorking(employee: DocumentSnapshot, day = businessDate(Date.now())) {
   if (!WORKING.includes(employee.get('status') as string)) throw errors.conflict('NOT_WORKING', `${employee.get('fullName')} is not currently employed here.`);
+  const exit = (employee.get('exitDate') as string | null | undefined) ?? null;
+  if (employee.get('status') === 'OFFBOARDING' && exit && day > exit) {
+    throw errors.conflict('NOT_WORKING', `${employee.get('fullName')}'s last working day was ${exit}.`);
+  }
 }
 
 /** A second punch this soon after a check-in, at a kiosk, is taken as the same tap again (a double scan), not a check-out. */
@@ -392,7 +401,7 @@ export const requestCorrection = command(
     // Attendance at the employee's own branch: the request names none for the router to check.
     await requireModuleAt(input.orgId, 'attendance', (employee.get('branchId') as string | null) ?? null);
     // The uid stays on the record after offboarding: only someone still working here may ask for a correction.
-    ensureWorking(employee);
+    ensureWorking(employee, input.date);
     if (input.date > businessDate(Date.now())) throw errors.invalid('That day has not happened yet.');
     instants(input.date, input.checkIn, input.checkOut);
     const ref = correctionRef(input.orgId, employee.id, input.date);

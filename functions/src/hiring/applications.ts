@@ -13,6 +13,7 @@ import { queueEventsNow } from '../core/channels.js';
 import { errors } from '../core/errors.js';
 import { filePath } from '../core/files.js';
 import { LINKS, type Notice, notifyNew } from '../core/notify.js';
+import { channelWanted } from '../core/notifySettings.js';
 import type { Actor } from '../core/rbac.js';
 import { db } from '../core/firebase.js';
 import { id, name } from '../core/schemas.js';
@@ -29,6 +30,8 @@ import {
   applicationsCol,
   canAt,
   historyEntry,
+  interviewerHere,
+  interviewersLeft,
   interviewsCol,
   loadApplication,
   loadOpening,
@@ -169,6 +172,21 @@ async function takesWebsiteJobs(orgId: string, submissionOrgId: string | null): 
   return org.get('type') === 'CORPORATE';
 }
 
+/** The branch a website application was sent to (null: none chosen, which only those for every branch take in). */
+const submissionBranch = (s: DocumentSnapshot) => (s.get('branchId') as string | null | undefined) || null;
+
+/**
+ * Refuses a website application the caller may not take into this opening: one sent to a branch goes only into an
+ * opening at that branch, and only by someone who manages hiring there; one sent to no branch needs every branch.
+ */
+async function requireSubmissionAt(actor: Actor, orgId: string, submission: DocumentSnapshot, opening: DocumentSnapshot, tx?: Transaction) {
+  const branchId = submissionBranch(submission);
+  if (branchId && branchId !== opening.get('branchId')) {
+    throw errors.conflict('OTHER_BRANCH', `This application was sent to another branch. Add it to an opening at that branch.`, 'openingId');
+  }
+  await requireAt(actor, 'hiring.manage', orgId, branchId, tx);
+}
+
 /** Takes in an application from the website's job form (Website → Submissions), copying the CV to the application. */
 const fromWebsiteSchema = z.strictObject({ orgId: id, openingId: id, submissionId: id });
 
@@ -181,6 +199,7 @@ export const fromWebsite = command<typeof fromWebsiteSchema, Added, Staged>(
     if (!submission.exists || submission.get('form') !== 'JOB' || !(await takesWebsiteJobs(input.orgId, (submission.get('orgId') as string | null) ?? null))) {
       throw errors.notFound('Website application');
     }
+    await requireSubmissionAt(actor, input.orgId, submission, opening, tx);
     if (submission.get('hiringApplicationId')) throw errors.conflict('ALREADY_TAKEN_IN', 'This website application has been added to Hiring already.');
     const r = await writeApplication(tx, actor, requestId, opening, prepared!.applicationId, {
       name: String(submission.get('name') ?? '').slice(0, 120) || 'Applicant',
@@ -208,7 +227,12 @@ export const fromWebsite = command<typeof fromWebsiteSchema, Added, Staged>(
       await requireAt(actor, 'hiring.manage', input.orgId, opening.get('branchId') as string);
       const applicationId = applicationsCol(input.orgId).doc().id;
       const resume = submission.get('resume') as { path: string; name: string; type: string } | null | undefined;
-      if (!submission.exists || !resume?.path || !(await takesWebsiteJobs(input.orgId, (submission.get('orgId') as string | null) ?? null))) return { applicationId, cv: null };
+      if (!submission.exists || submission.get('form') !== 'JOB' || !(await takesWebsiteJobs(input.orgId, (submission.get('orgId') as string | null) ?? null))) {
+        throw errors.notFound('Website application');
+      }
+      // Checked before the CV is copied: nobody copies another branch's applicant's CV (the handler checks again).
+      await requireSubmissionAt(actor, input.orgId, submission, opening);
+      if (!resume?.path) return { applicationId, cv: null };
       // The website keeps its copy (its managers may delete the submission); the application gets its own.
       const ext = resume.path.split('.').pop() ?? 'pdf';
       const path = filePath('applicationCv', { orgId: input.orgId, applicationId, file: `cv-${randomUUID()}.${ext}` });
@@ -226,22 +250,32 @@ export const fromWebsite = command<typeof fromWebsiteSchema, Added, Staged>(
 
 /**
  * The website's job applications not followed up yet, for an organization that takes them in (head office), each with
- * the openings linked to its website job that the caller may add applications to.
+ * the openings linked to its website job that the caller may add it to. Only those sent to a branch where the caller
+ * manages hiring are listed (sent to no branch: for those who manage hiring at every branch), as on Website →
+ * Submissions, where only the branch's own staff see them.
  */
 export const websiteInbox = query('hiring-websiteInbox', z.strictObject({ orgId: id }), async ({ actor, input }) => {
+  // Deciding needs no opening: one who manages hiring nowhere in the organization is refused.
+  if (!(await actor.can('hiring.manage', input.orgId))) throw errors.forbidden();
+  actor.recordDecision();
+  const manages = new Map<string, boolean>();
+  const managesAt = async (branchId: string | null) => {
+    const key = branchId ?? '';
+    if (!manages.has(key)) manages.set(key, await canAt(actor, 'hiring.manage', input.orgId, branchId));
+    return manages.get(key)!;
+  };
   const openings = await openingsCol(input.orgId).where('status', '==', 'OPEN').limit(300).get();
   const mine: DocumentSnapshot[] = [];
-  for (const o of openings.docs) if (await canAt(actor, 'hiring.manage', input.orgId, o.get('branchId') as string)) mine.push(o);
-  // Deciding needs no opening: one who manages hiring nowhere in the organization is refused.
-  if (!mine.length && !(await actor.can('hiring.manage', input.orgId))) throw errors.forbidden();
-  actor.recordDecision();
+  for (const o of openings.docs) if (await managesAt(o.get('branchId') as string)) mine.push(o);
   const org = await db.doc(`orgs/${input.orgId}`).get();
   const corporate = org.get('type') === 'CORPORATE';
   const snap = await db.collection('siteSubmissions').where('form', '==', 'JOB').where('handled', '==', false).limit(300).get();
-  const rows = snap.docs
-    .filter((d) => (d.get('orgId') ? d.get('orgId') === input.orgId : corporate))
+  const ours = snap.docs.filter((d) => (d.get('orgId') ? d.get('orgId') === input.orgId : corporate));
+  const seen = (await Promise.all(ours.map(async (d) => ((await managesAt(submissionBranch(d))) ? d : null)))).filter((d) => d !== null);
+  const rows = seen
     .map((d) => {
       const jobId = (d.get('jobId') as string | null) ?? null;
+      const branchId = submissionBranch(d);
       return {
         id: d.id,
         name: d.get('name') as string,
@@ -252,7 +286,10 @@ export const websiteInbox = query('hiring-websiteInbox', z.strictObject({ orgId:
         experience: (d.get('experience') as string) ?? '',
         hasCv: !!d.get('resume'),
         createdAt: (d.get('createdAt') as FirebaseFirestore.Timestamp | undefined)?.toDate().toISOString() ?? null,
-        openings: mine.filter((o) => !jobId || o.get('siteJobId') === jobId || !o.get('siteJobId')).map((o) => ({ id: o.id, title: o.get('title') as string, branchName: o.get('branchName') as string, linked: !!jobId && o.get('siteJobId') === jobId })),
+        openings: mine
+          .filter((o) => !branchId || o.get('branchId') === branchId)
+          .filter((o) => !jobId || o.get('siteJobId') === jobId || !o.get('siteJobId'))
+          .map((o) => ({ id: o.id, title: o.get('title') as string, branchName: o.get('branchName') as string, linked: !!jobId && o.get('siteJobId') === jobId })),
       };
     })
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
@@ -266,7 +303,8 @@ async function cancelBooked(tx: Transaction, orgId: string, app: DocumentSnapsho
   const interview = await tx.get(interviewsCol(orgId).doc(interviewId));
   if (!interview.exists || interview.get('status') !== 'BOOKED') return null;
   interviewMachine.assert('BOOKED', 'CANCELLED', { action: 'hiring.move' });
-  return { interview, write: () => tx.update(interview.ref, { status: 'CANCELLED', cancelledAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }) };
+  const left = await interviewersLeft(tx, orgId, app.id, interview.id);
+  return { interview, left, write: () => tx.update(interview.ref, { status: 'CANCELLED', cancelledAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }) };
 }
 
 /** Shortlists an application, or rejects it with the reason (an interview booked for it is cancelled). */
@@ -284,6 +322,7 @@ export const move = command(
     tx.update(app.ref, {
       stage: input.to,
       rejectReason: input.to === 'REJECTED' ? input.reason : null,
+      ...(cancel ? { interviewerUids: cancel.left } : {}),
       history: pushHistory(historyEntry(actor, input.to, input.reason || null)),
       updatedAt: FieldValue.serverTimestamp(),
     });
@@ -409,16 +448,20 @@ export const joined = command(
       after: { stage: 'JOINED', employeeId, employeeStatus: 'ONBOARDING', joiningDate: input.joiningDate, openingClosed: closes },
     });
     const email = (employee.get('email') as string | null) ?? (app.get('email') as string | null) ?? null;
+    // Whether the joining email goes (like every email it is off until the organization switches it on, D33), so the
+    // console can say so and HR tells the person themselves when it doesn't.
+    const welcomeEmail: 'SENDING' | 'OFF' | 'NO_EMAIL' = !email ? 'NO_EMAIL' : channelWanted(input.orgId, branchId, 'joining_welcome', 'email') ? 'SENDING' : 'OFF';
     return {
       applicationId: app.id,
       employeeId,
       openingClosed: closes,
+      welcomeEmail,
       welcome: email ? { email, name: app.get('name') as string, jobTitle: (opening.get('designationName') as string | null) ?? (opening.get('title') as string), joiningDate: input.joiningDate, branchId } : null,
     };
   },
   async (result, { orgId }) => {
     const w = result.welcome;
-    if (!w) return;
+    if (!w || result.welcomeEmail !== 'SENDING') return;
     await queueEventsNow([
       {
         id: `joining_${result.applicationId}`,
@@ -437,9 +480,11 @@ export const joined = command(
 export const cv = query('hiring-cv', z.strictObject({ orgId: id, applicationId: id }), async ({ actor, input }) => {
   const snap = await applicationsCol(input.orgId).doc(input.applicationId).get();
   if (!snap.exists) throw errors.notFound('Application');
-  const interviewer = ((snap.get('interviewerUids') as string[] | undefined) ?? []).includes(actor.uid);
-  if (interviewer) actor.recordDecision();
-  else await requireAt(actor, 'hiring.view', input.orgId, snap.get('branchId') as string);
+  const branchId = (snap.get('branchId') as string | null) ?? null;
+  // An interviewer of a booked or done interview (a cancelled one's are dropped from the application) who still
+  // works at the branch; anyone else needs hiring.view there.
+  if (await interviewerHere(actor, input.orgId, branchId, snap.get('interviewerUids') as string[] | undefined)) actor.recordDecision();
+  else await requireAt(actor, 'hiring.view', input.orgId, branchId);
   const stored = snap.get('cv') as StoredCv | null;
   if (!stored) throw errors.notFound('CV');
   actor.assertDecided();

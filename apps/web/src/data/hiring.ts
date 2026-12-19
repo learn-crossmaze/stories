@@ -144,7 +144,10 @@ export const addApplication = (orgId: string, input: { openingId: string; name: 
   command<{ applicationId: string; seenBefore: number }>('hiring-addApplication', { orgId, ...input });
 export const moveApplication = (orgId: string, applicationId: string, to: 'SHORTLISTED' | 'REJECTED', reason = '') => command('hiring-move', { orgId, applicationId, to, reason });
 export const makeOffer = (orgId: string, applicationId: string, joiningDate: string | null) => command<{ employeeId: string }>('hiring-makeOffer', { orgId, applicationId, joiningDate });
-export const markJoined = (orgId: string, applicationId: string, joiningDate: string) => command<{ employeeId: string; openingClosed: boolean }>('hiring-joined', { orgId, applicationId, joiningDate });
+/** Whether the joining email went: SENDING, OFF (switched off under Notifications) or NO_EMAIL (no address). */
+export type WelcomeEmail = 'SENDING' | 'OFF' | 'NO_EMAIL';
+export const markJoined = (orgId: string, applicationId: string, joiningDate: string) =>
+  command<{ employeeId: string; openingClosed: boolean; welcomeEmail: WelcomeEmail }>('hiring-joined', { orgId, applicationId, joiningDate });
 export const openCv = (orgId: string, applicationId: string) => openFile('hiring-cv', { orgId, applicationId });
 
 /** Who may be chosen to interview at a branch: the organization's active staff there (asked of the server, as booking staff need not see the staff list). */

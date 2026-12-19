@@ -41,6 +41,8 @@ export interface Expense {
   noBillReason: string;
   status: ExpenseStatus;
   approval: { level: Level; limitMinor: number } | null;
+  /** While it waits: the raiser's manager, who decides it first until `escalateAt` (reporting lines, D64). */
+  line?: { managerUid: string; managerName: string; escalateAt: string | null } | null;
   createdBy: Person;
   submittedAt: string | null;
   decidedBy: Person | null;

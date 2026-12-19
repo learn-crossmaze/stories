@@ -34,7 +34,7 @@ import {
   startChecklist,
 } from './model.js';
 import { keepPersonBefore } from './policyStore.js';
-import { resignationForMove } from './resignations.js';
+import { resignationForMove, resignationsCol } from './resignations.js';
 
 /**
  * Employee records and their lifecycle (docs/HRMS.md §2–5). Personal, bank
@@ -228,10 +228,14 @@ export const update = command(
 
     // The birthday and missing-details lists' fields: a phone or email may be the personal one.
     const profile = await tx.get(profileRef(input.orgId, input.employeeId));
+    // A resignation handed in moves with the person: it is listed, seen and decided at their branch (D65).
+    const resignationId = (snap.get('resignationId') as string | null | undefined) ?? null;
+    const resignation = job.branchId && resignationId ? await tx.get(resignationsCol(input.orgId).doc(resignationId)) : null;
     const today = dateKeyIST(new Date());
     // A new job title brings its leave policy from next month (D60): this month keeps the one it started with.
     const policyKept = job.designationId ? { leavePolicyBefore: keepPersonBefore(snap) } : {};
     tx.update(snap.ref, { ...next, ...employeeFacts({ ...snap.data(), ...next }, profile.data()), ...policyKept, updatedAt: FieldValue.serverTimestamp() });
+    if (resignation?.exists) tx.update(resignation.ref, { branchId: next.branchId ?? null, updatedAt: FieldValue.serverTimestamp() });
     if (Object.keys(job).length) addHistory(tx, actor, input.orgId, input.employeeId, { type: 'JOB_CHANGE', effectiveDate: input.effectiveDate ?? today, changes: job, note: input.note });
     if (Object.keys(details).length) addHistory(tx, actor, input.orgId, input.employeeId, { type: 'DETAILS', effectiveDate: today, changes: details, note: input.note });
     recordAudit(tx, auditCtx(ctx), input.orgId, {

@@ -21,6 +21,8 @@ import { holdersAt, holdersInOrg, LINKS, type Notice, notifyNew } from '../core/
 import { type Actor, ALL_BRANCHES, coversBranch } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { saveFile } from '../core/storage.js';
+import { isTurn, requireTurn, startLine, whenText } from '../hr/approvalLine.js';
+import { employeesCol } from '../hr/model.js';
 import { expenseMachine, type ExpenseStatus } from '../machines/expenses.js';
 import { type Expense, expenseCounter, expensesCol, expenseView, KINDS, levelFor, limitAt, PAY_METHODS, type Person, settingsOf, settingsRef, statsRef } from './model.js';
 
@@ -36,7 +38,11 @@ interface Told {
   branchId: string;
   amountMinor: number;
   /** A notice to the person who raised it (approved, rejected, paid), or to its approvers (sent for approval). */
-  tell: { kind: 'expense.approved' | 'expense.rejected' | 'expense.paid'; uid: string; note: string } | { kind: 'expense.submitted'; level: 'BRANCH' | 'ORG'; note: string } | null;
+  tell:
+    | { kind: 'expense.approved' | 'expense.rejected' | 'expense.paid'; uid: string; note: string }
+    /** `manager`: the raiser's manager, who decides it first (reporting lines, D64), until `until` (ms). */
+    | { kind: 'expense.submitted'; level: 'BRANCH' | 'ORG'; note: string; manager?: { uid: string; until: number } | null }
+    | null;
   /** A bill or receipt replaced or removed: deleted once the change committed. */
   removedFile?: Pick<Receipt, 'path' | 'bucket'> | null;
 }
@@ -46,7 +52,16 @@ async function afterChange(r: Told, ctx: AfterContext<{ orgId: string }>) {
   if (!r.tell) return;
   const base = { orgId: ctx.orgId, link: link(r.expenseId), key: ctx.requestId, branchId: r.branchId };
   let list: { uid: string; notice: Notice }[];
-  if (r.tell.kind === 'expense.submitted') {
+  if (r.tell.kind === 'expense.submitted' && r.tell.manager) {
+    // With the raiser's manager first: only they are asked; the others are told when its hours pass (hr/approvalLine.ts).
+    const notice: Notice = {
+      ...base,
+      kind: 'expense.submitted',
+      title: `Expense to approve: ${r.number}, ${rupees(r.amountMinor)}`,
+      body: `${r.tell.note}. You decide it first. If it isn't decided by ${whenText(r.tell.manager.until)}, it goes to everyone who approves it.`,
+    };
+    list = [{ uid: r.tell.manager.uid, notice }];
+  } else if (r.tell.kind === 'expense.submitted') {
     // Within the branch's limit the branch's own approvers are asked; those for all branches may decide it too, but
     // are only asked when the branch has nobody else who can.
     const forAll = (await holdersInOrg(ctx.orgId, 'expenses.approve')).filter((uid) => uid !== ctx.uid);
@@ -131,6 +146,11 @@ export const save = command<typeof saveSchema, Told & { status: ExpenseStatus },
     if (input.submit && !attachment && input.noBillReason.length < 3) throw errors.conflict('NO_BILL', undefined, 'noBillReason');
     const limit = limitAt(settingsDoc, input.branchId).value;
     const level = levelFor(input.amountMinor, limit);
+    // A member of staff's own expense goes to their manager first where the organization has reporting lines on
+    // (D64); the manager needs the approving right where it is decided (above the limit: every branch). A vendor's
+    // bill is not a request of the person who enters it, so it goes to the approvers as before.
+    const own = input.submit && input.kind === 'EXPENSE' ? await tx.get(employeesCol(input.orgId).where('uid', '==', actor.uid).limit(1)) : null;
+    const line = own && !own.empty ? await startLine(tx, input.orgId, own.docs[0], 'expenses.approve', Date.now(), level === 'ORG' ? null : input.branchId) : null;
     const status: ExpenseStatus = input.submit ? (was ? expenseMachine.assert(was.status, 'SUBMITTED') : expenseMachine.start('SUBMITTED')) : (was?.status ?? expenseMachine.start('DRAFT'));
     const number = was?.number ?? `EX-${(branch.get('code') as string | undefined) ?? 'BR'}-${pad(counter!.value, 5)}`;
     counter?.commit();
@@ -151,6 +171,7 @@ export const save = command<typeof saveSchema, Told & { status: ExpenseStatus },
       noBillReason: attachment ? '' : input.noBillReason,
       status,
       approval: input.submit ? { level, limitMinor: limit } : (was?.approval ?? null),
+      line,
       updatedAt: FieldValue.serverTimestamp(),
     };
     const sent = input.submit ? { submittedAt: FieldValue.serverTimestamp(), decidedBy: null, decidedAt: null, decisionNote: '' } : {};
@@ -190,7 +211,9 @@ export const save = command<typeof saveSchema, Told & { status: ExpenseStatus },
       branchId: input.branchId,
       amountMinor: input.amountMinor,
       status,
-      tell: input.submit ? { kind: 'expense.submitted', level, note: `${category.name}: ${input.description} (${input.vendor})` } : null,
+      tell: input.submit
+        ? { kind: 'expense.submitted', level, note: `${category.name}: ${input.description} (${input.vendor})`, manager: line ? { uid: line.managerUid, until: line.escalateAt.toMillis() } : null }
+        : null,
       removedFile: oldFile && attachment?.path !== oldFile.path ? { path: oldFile.path, bucket: oldFile.bucket } : null,
     };
   },
@@ -224,7 +247,7 @@ export const withdraw = command('expenses-withdraw', z.strictObject({ orgId: id,
   if (e.createdBy.uid !== actor.uid) throw errors.forbidden('Only the person who raised this expense can take it back.');
   if (e.status !== 'SUBMITTED') throw errors.conflict('ALREADY_DECIDED', 'This expense is no longer waiting for approval.');
   const status = expenseMachine.assert(e.status, 'DRAFT');
-  tx.update(snap.ref, { status, approval: null, submittedAt: null, updatedAt: FieldValue.serverTimestamp() });
+  tx.update(snap.ref, { status, approval: null, line: null, submittedAt: null, updatedAt: FieldValue.serverTimestamp() });
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
     action: 'expense.withdraw',
     entityType: 'expense',
@@ -243,8 +266,14 @@ async function mayDecide(actor: Actor, orgId: string, e: Pick<Expense, 'branchId
   return actor.can('expenses.approve', orgId, e.approval?.level === 'ORG' ? ALL_BRANCHES : e.branchId, tx);
 }
 
-/** Refuses whoever may not decide this expense now, in plain words: above the branch's limit, decided, their own. */
-async function requireDecider(actor: Actor, orgId: string, e: Expense, tx: Transaction) {
+/** Where an expense sent for approval is decided: its branch, or every branch (null) above the branch's limit. */
+const decidedAt = (e: Pick<Expense, 'branchId' | 'approval'>) => (e.approval?.level === 'ORG' ? null : e.branchId);
+
+/**
+ * Refuses whoever may not decide this expense now, in plain words: above the branch's limit, decided, their own, or
+ * still with the raiser's manager (reporting lines, D64).
+ */
+async function requireDecider(actor: Actor, orgId: string, snap: FirebaseFirestore.DocumentSnapshot, e: Expense, tx: Transaction) {
   if (!(await mayDecide(actor, orgId, e, tx))) {
     if (e.approval?.level === 'ORG' && (await actor.can('expenses.approve', orgId, e.branchId, tx))) throw errors.conflict('ABOVE_LIMIT');
     throw errors.forbidden();
@@ -252,6 +281,7 @@ async function requireDecider(actor: Actor, orgId: string, e: Expense, tx: Trans
   if (e.status !== 'SUBMITTED') throw errors.conflict('ALREADY_DECIDED', 'This expense was already decided, or was taken back.');
   // Nobody decides their own, Super Admins included.
   if (e.createdBy.uid === actor.uid) throw errors.conflict('OWN_EXPENSE');
+  await requireTurn(tx, actor, orgId, snap, 'expenses.approve', decidedAt(e));
 }
 
 /** Approves an expense sent for approval, and counts it in its month's figures. */
@@ -260,7 +290,7 @@ export const approve = command(
   z.strictObject({ orgId: id, expenseId: id, note: z.string().trim().max(300).default('') }),
   async ({ actor, input, requestId }, tx): Promise<Told> => {
     const { snap, e } = await readExpense(tx, input.orgId, input.expenseId);
-    await requireDecider(actor, input.orgId, e, tx);
+    await requireDecider(actor, input.orgId, snap, e, tx);
     const status = expenseMachine.assert(e.status, 'APPROVED');
     tx.update(snap.ref, { status, decidedBy: person(actor), decidedAt: FieldValue.serverTimestamp(), decisionNote: input.note, updatedAt: FieldValue.serverTimestamp() });
     const inc = FieldValue.increment;
@@ -302,7 +332,7 @@ export const reject = command(
   z.strictObject({ orgId: id, expenseId: id, reason }),
   async ({ actor, input, requestId }, tx): Promise<Told> => {
     const { snap, e } = await readExpense(tx, input.orgId, input.expenseId);
-    await requireDecider(actor, input.orgId, e, tx);
+    await requireDecider(actor, input.orgId, snap, e, tx);
     const status = expenseMachine.assert(e.status, 'REJECTED');
     tx.update(snap.ref, { status, decidedBy: person(actor), decidedAt: FieldValue.serverTimestamp(), decisionNote: input.reason, updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
@@ -426,7 +456,19 @@ export const toApprove = query('expenses-toApprove', z.strictObject({ orgId: id 
       .sort((a, b) => at(a) - at(b))
       .slice(0, TO_APPROVE);
   }
-  return { expenses: docs.filter((d) => (d.data() as Expense).createdBy.uid !== actor.uid).map(expenseView) };
+  // One still with the raiser's manager waits for them alone (D64): it joins the others' lists when its hours pass.
+  const seen = new Map<string, Promise<FirebaseFirestore.DocumentSnapshot>>();
+  const read = (ref: FirebaseFirestore.DocumentReference) => {
+    if (!seen.has(ref.path)) seen.set(ref.path, ref.get());
+    return seen.get(ref.path)!;
+  };
+  const mine = await Promise.all(
+    docs.map(async (d) => {
+      const e = d.data() as Expense;
+      return e.createdBy.uid !== actor.uid && (await isTurn(actor, input.orgId, e.line, 'expenses.approve', decidedAt(e), read)) ? d : null;
+    }),
+  );
+  return { expenses: mine.filter((d) => d !== null).map(expenseView) };
 });
 
 /** One expense, with what the caller may do with it now. */
@@ -441,7 +483,7 @@ export const get = query('expenses-get', z.strictObject({ orgId: id, expenseId: 
     can: {
       edit: own && (e.status === 'DRAFT' || e.status === 'REJECTED'),
       withdraw: own && e.status === 'SUBMITTED',
-      decide: !own && e.status === 'SUBMITTED' && (await mayDecide(actor, input.orgId, e)),
+      decide: !own && e.status === 'SUBMITTED' && (await mayDecide(actor, input.orgId, e)) && (await isTurn(actor, input.orgId, e.line, 'expenses.approve', decidedAt(e), (ref) => ref.get())),
       pay: e.status === 'APPROVED' && (await actor.can('expenses.pay', input.orgId, e.branchId)),
       // From the petty cash as well: the cash book's own right at the branch, where the cash book is On.
       payFromPetty:

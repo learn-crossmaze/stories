@@ -44,12 +44,15 @@ function AcceptDialog({ orgId, r, onClose, onDone }: { orgId: string; r: Resigna
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
   const differs = lastDay !== r.proposedLastDay;
+  const shortened = !!lastDay && lastDay < r.noticeEndDate;
+  // A different day, or a notice cut short (even on the day they asked for), is kept with its reason.
+  const needsReason = differs || shortened;
   const dayError = !lastDay || lastDay < todayIST() ? rz.pastDay : undefined;
-  const reasonError = differs && reason.trim().length < 3 ? rz.reasonShort : undefined;
+  const reasonError = needsReason && reason.trim().length < 3 ? rz.reasonShort : undefined;
   const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
     if (dayError || reasonError) return;
-    await acceptResignation(orgId, r.id, lastDay, differs ? reason.trim() : '');
+    await acceptResignation(orgId, r.id, lastDay, needsReason ? reason.trim() : '');
     onDone(lastDay);
   });
   return (
@@ -62,8 +65,10 @@ function AcceptDialog({ orgId, r, onClose, onDone }: { orgId: string; r: Resigna
           </p>
         )}
         <TextField label={rz.lastDay} name="lastDay" type="date" value={lastDay} onChange={setLastDay} error={touched ? dayError : undefined} />
-        {lastDay && lastDay < r.noticeEndDate && <Notice tone="warn">{rz.shortenedNote}</Notice>}
-        {differs && <TextArea label={rz.changeReason} name="reason" value={reason} onChange={setReason} hint={rz.changeReasonHint} error={touched ? reasonError : undefined} />}
+        {shortened && <Notice tone="warn">{rz.shortenedNote}</Notice>}
+        {needsReason && (
+          <TextArea label={differs ? rz.changeReason : rz.shortenReason} name="reason" value={reason} onChange={setReason} hint={rz.changeReasonHint} error={touched ? reasonError : undefined} />
+        )}
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={rz.accept} onCancel={onClose} />
       </Form>

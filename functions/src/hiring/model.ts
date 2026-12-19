@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 
 import { type DocumentData, type DocumentSnapshot, FieldValue, type Transaction } from 'firebase-admin/firestore';
 
-import { ALL_BRANCHES, type Actor } from '../core/rbac.js';
+import { ALL_BRANCHES, type Actor, coversBranch } from '../core/rbac.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import type { Permission } from '../generated/rbac.js';
@@ -49,6 +49,31 @@ export async function canAt(actor: Actor, perm: Permission, orgId: string, branc
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether the caller is among a record's interviewers and still staff at its branch (an active sign-in in the
+ * organization covering it): one who left, or moved away, no longer sees the candidate.
+ */
+export async function interviewerHere(actor: Actor, orgId: string, branchId: string | null, uids: readonly string[] | null | undefined, tx?: Transaction): Promise<boolean> {
+  if (!(uids ?? []).includes(actor.uid)) return false;
+  const m = await actor.membership(orgId, tx);
+  if (!m) return false;
+  return branchId ? coversBranch(m.branchIds ?? [], branchId) : (m.branchIds ?? []).includes(ALL_BRANCHES);
+}
+
+/**
+ * The interviewers an application keeps once one of its interviews is cancelled (reads only): those of its other
+ * interviews still booked or done. The cancelled one's interviewers who interview it nowhere else lose sight of it.
+ */
+export async function interviewersLeft(tx: Transaction, orgId: string, applicationId: string, cancelledId: string): Promise<string[]> {
+  const others = await tx.get(interviewsCol(orgId).where('applicationId', '==', applicationId).limit(50));
+  const left = new Set<string>();
+  for (const d of others.docs) {
+    if (d.id === cancelledId || d.get('status') === 'CANCELLED') continue;
+    for (const u of (d.get('interviewerUids') as string[] | undefined) ?? []) left.add(u);
+  }
+  return [...left];
 }
 
 export async function loadOpening(tx: Transaction, orgId: string, openingId: string): Promise<DocumentSnapshot> {

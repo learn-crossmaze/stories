@@ -18,6 +18,7 @@ import { holdersAt, holdersInOrg, notify, notifyNew } from '../core/notify.js';
 import { primeNotifySettings } from '../core/notifySettings.js';
 import { ALL_BRANCHES, type Actor, coversBranch, type Membership, permissionsOf } from '../core/rbac.js';
 import { inChunks, sweep } from '../core/sweep.js';
+import { dateKeyIST } from '../core/time.js';
 import type { Permission } from '../generated/rbac.js';
 import { WORKING } from './common.js';
 import { employeeRef, hrConfigRef } from './model.js';
@@ -104,18 +105,30 @@ const membershipOf = (snap: DocumentSnapshot) => (snap.exists ? (snap.data() as 
 /**
  * The line for a new request from `employee` (reads only; inside the caller's transaction, before its writes): null
  * when the setting is off, the person has no manager, or the manager can't decide it (no sign-in, not working here,
- * or without `perm` at the person's branch). Then the request is open to everyone who may decide it, as before.
+ * or without `perm` where the request is decided: the person's branch, or `decideBranch` when given, null meaning
+ * every branch). Then the request is open to everyone who may decide it, as before.
  */
-export async function startLine(tx: Transaction, orgId: string, employee: DocumentSnapshot, perm: Permission, nowMs = Date.now()): Promise<StoredLine | null> {
+export async function startLine(
+  tx: Transaction,
+  orgId: string,
+  employee: DocumentSnapshot,
+  perm: Permission,
+  nowMs = Date.now(),
+  decideBranch?: string | null,
+): Promise<StoredLine | null> {
   const managerId = (employee.get('managerId') as string | null | undefined) ?? null;
   if (!managerId || managerId === employee.id) return null;
   const [config, manager] = await Promise.all([tx.get(hrConfigRef(orgId)), tx.get(employeeRef(orgId, managerId))]);
   const settings = lineSettingsOf(config.data());
   if (!settings.on || !manager.exists || !WORKING.includes(manager.get('status') as string)) return null;
+  // A manager past their last working day (offboarding) is not waited for.
+  const exit = (manager.get('exitDate') as string | null | undefined) ?? null;
+  if (manager.get('status') === 'OFFBOARDING' && exit && dateKeyIST(new Date(nowMs)) > exit) return null;
   const managerUid = (manager.get('uid') as string | null | undefined) ?? null;
   if (!managerUid || managerUid === employee.get('uid')) return null;
   const membership = membershipOf(await tx.get(db.doc(`users/${managerUid}/memberships/${orgId}`)));
-  if (!decidesAt(membership, perm, (employee.get('branchId') as string | null | undefined) ?? null)) return null;
+  const at = decideBranch === undefined ? ((employee.get('branchId') as string | null | undefined) ?? null) : decideBranch;
+  if (!decidesAt(membership, perm, at)) return null;
   const { escalateAtMs, remindAtMs } = lineTimes(nowMs, settings);
   const times = { escalateAt: Timestamp.fromMillis(escalateAtMs), remindAt: remindAtMs === null ? null : Timestamp.fromMillis(remindAtMs), reminded: false, escalated: false };
   const next = nextOf(times);
@@ -133,23 +146,53 @@ export const whenText = (t: Timestamp | number) =>
  */
 export async function requireTurn(tx: Transaction, actor: Actor, orgId: string, req: DocumentSnapshot, perm: Permission, branchId: string | null, nowMs = Date.now()): Promise<void> {
   const line = req.get('line') as StoredLine | null | undefined;
-  if (lineStage(line, nowMs) === 'OPEN' || !line) return;
-  if (actor.uid === line.managerUid || actor.isSuperAdmin) return;
-  const still = membershipOf(await tx.get(db.doc(`users/${line.managerUid}/memberships/${orgId}`)));
-  if (!decidesAt(still, perm, branchId)) return;
-  throw errors.conflict('WITH_MANAGER', `This request is with ${line.managerName}, who decides it first. It comes to you if it isn't decided by ${whenText(line.escalateAt)}.`);
+  if (await isTurn(actor, orgId, line, perm, branchId, (ref) => tx.get(ref), nowMs)) return;
+  throw errors.conflict('WITH_MANAGER', `This request is with ${line!.managerName}, who decides it first. It comes to you if it isn't decided by ${whenText(line!.escalateAt)}.`);
 }
 
-/** The kinds of request that follow the line, with what the job needs to know of each. */
+/** Whether it is the caller's turn to decide a request with this line (the test `requireTurn` makes; reads only). */
+export async function isTurn(
+  actor: Actor,
+  orgId: string,
+  line: Pick<StoredLine, 'managerUid' | 'escalateAt'> | null | undefined,
+  perm: Permission,
+  branchId: string | null,
+  read: (ref: FirebaseFirestore.DocumentReference) => Promise<DocumentSnapshot>,
+  nowMs = Date.now(),
+): Promise<boolean> {
+  if (lineStage(line, nowMs) === 'OPEN' || !line) return true;
+  if (actor.uid === line.managerUid || actor.isSuperAdmin) return true;
+  const still = membershipOf(await read(db.doc(`users/${line.managerUid}/memberships/${orgId}`)));
+  return !decidesAt(still, perm, branchId);
+}
+
+/**
+ * The kinds of request that follow the line, with what the job needs to know of each: the status a request waits in,
+ * and the audit action of its escalation. Expenses (expenses/expenses.ts) follow it too: a member of staff's own
+ * expense goes to their manager first, who needs the approving right at the level it is decided (D64).
+ */
 export const LINE_KINDS = [
-  { collection: 'leaveRequests', perm: 'leave.approve', module: 'leave', link: '/admin/leave' },
-  { collection: 'shortLeaves', perm: 'leave.approve', module: 'leave', link: '/admin/leave?tab=short' },
-  { collection: 'compOffs', perm: 'leave.approve', module: 'leave', link: '/admin/leave?tab=compoff' },
-  { collection: 'attendanceCorrections', perm: 'corrections.approve', module: 'attendance', link: '/admin/attendance?tab=corrections' },
-] as const satisfies readonly { collection: string; perm: Permission; module: ModuleKey; link: string }[];
+  { collection: 'leaveRequests', perm: 'leave.approve', module: 'leave', link: '/admin/leave', waiting: 'PENDING' },
+  { collection: 'shortLeaves', perm: 'leave.approve', module: 'leave', link: '/admin/leave?tab=short', waiting: 'PENDING' },
+  { collection: 'compOffs', perm: 'leave.approve', module: 'leave', link: '/admin/leave?tab=compoff', waiting: 'PENDING' },
+  { collection: 'attendanceCorrections', perm: 'corrections.approve', module: 'attendance', link: '/admin/attendance?tab=corrections', waiting: 'PENDING' },
+  { collection: 'expenses', perm: 'expenses.approve', module: 'expenses', link: '/admin/expenses', waiting: 'SUBMITTED' },
+] as const satisfies readonly { collection: string; perm: Permission; module: ModuleKey; link: string; waiting: string }[];
 
 export type LineKind = (typeof LINE_KINDS)[number];
 export const lineKind = (collection: LineKind['collection']): LineKind => LINE_KINDS.find((k) => k.collection === collection)!;
+
+/** Who asked (name and sign-in): an expense keeps who raised it, the others the employee. */
+function askerOf(collection: LineKind['collection'], r: DocumentData): { name: string; uid: string | null } {
+  if (collection === 'expenses') return { name: String(r.createdBy?.name ?? 'Someone'), uid: (r.createdBy?.uid as string | undefined) ?? null };
+  return { name: String(r.employeeName ?? 'Someone'), uid: (r.employeeUid as string | null | undefined) ?? null };
+}
+
+/** Where a request is decided: the person's branch; an expense above its branch's limit, every branch (null). */
+export function decidedAt(collection: LineKind['collection'], r: DocumentData): string | null {
+  if (collection === 'expenses' && r.approval?.level === 'ORG') return null;
+  return (r.branchId as string | null | undefined) ?? null;
+}
 
 /** What a request is, in a few words, for its notices. */
 export function describeRequest(collection: LineKind['collection'], r: DocumentData): string {
@@ -162,7 +205,15 @@ export function describeRequest(collection: LineKind['collection'], r: DocumentD
       return `Comp-off for ${r.date}`;
     case 'attendanceCorrections':
       return `Attendance correction for ${r.date}`;
+    case 'expenses':
+      return `Expense ${r.number}: ${r.description}`;
   }
+}
+
+/** A request's few words inside a sentence ("Asha's casual leave …"); an expense keeps its number as written. */
+function inSentence(collection: LineKind['collection'], r: DocumentData): string {
+  const words = describeRequest(collection, r);
+  return collection === 'expenses' ? `e${words.slice(1)}` : words.toLowerCase();
 }
 
 /**
@@ -191,7 +242,7 @@ export function tellManager(tx: Transaction, orgId: string, line: StoredLine | n
 async function stepOne(orgId: string, kind: LineKind, requestId: string, nowMs: number): Promise<{ escalated: DocumentData } | 'REMINDED' | null> {
   return db.runTransaction(async (tx) => {
     const req = await tx.get(db.doc(`orgs/${orgId}/${kind.collection}/${requestId}`));
-    if (!req.exists || req.get('status') !== 'PENDING') return null;
+    if (!req.exists || req.get('status') !== kind.waiting) return null;
     const line = req.get('line') as StoredLine | null | undefined;
     const due = lineDue(line, nowMs);
     if (!line || !due) return null;
@@ -202,7 +253,7 @@ async function stepOne(orgId: string, kind: LineKind, requestId: string, nowMs: 
       notify(tx, line.managerUid, {
         orgId,
         kind: 'approval.reminder',
-        title: `Still waiting for you: ${data.employeeName}'s ${describeRequest(kind.collection, data).toLowerCase()}`,
+        title: `Still waiting for you: ${askerOf(kind.collection, data).name}'s ${inSentence(kind.collection, data)}`,
         body: `Decide it by ${whenText(line.escalateAt)}, or it goes to everyone who approves at the branch.`,
         link: kind.link,
         key: `remind_${req.id}`,
@@ -211,7 +262,9 @@ async function stepOne(orgId: string, kind: LineKind, requestId: string, nowMs: 
       return 'REMINDED';
     }
     tx.update(req.ref, { 'line.escalated': true, 'line.reminded': true, 'line.next': null, 'line.escalatedAt': FieldValue.serverTimestamp() });
+    const expense = kind.collection === 'expenses';
     recordAudit(tx, { actorUid: 'system' }, orgId, {
+      // Written out, not taken from the kind: the audit test reads every action from the source.
       action:
         kind.collection === 'leaveRequests'
           ? 'leave.escalate'
@@ -219,9 +272,11 @@ async function stepOne(orgId: string, kind: LineKind, requestId: string, nowMs: 
             ? 'leave.shortEscalate'
             : kind.collection === 'compOffs'
               ? 'leave.compOffEscalate'
-              : 'attendance.correctionEscalate',
-      entityType: 'employee',
-      entityId: data.employeeId as string,
+              : expense
+                ? 'expense.escalate'
+                : 'attendance.correctionEscalate',
+      entityType: expense ? 'expense' : 'employee',
+      entityId: expense ? req.id : (data.employeeId as string),
       branchId: (data.branchId as string | null | undefined) ?? null,
       after: { requestId: req.id, managerId: line.managerId, managerName: line.managerName, escalateAt: line.escalateAt.toDate().toISOString() },
     });
@@ -229,11 +284,11 @@ async function stepOne(orgId: string, kind: LineKind, requestId: string, nowMs: 
   });
 }
 
-/** Everyone who decides at the person's branch (head office: across every branch), but the person themselves. */
+/** Everyone who decides where the request is decided (head office: across every branch), but the person themselves. */
 async function decidersFor(orgId: string, kind: LineKind, r: DocumentData): Promise<string[]> {
-  const branchId = (r.branchId as string | null | undefined) ?? null;
+  const branchId = decidedAt(kind.collection, r);
   const uids = branchId ? await holdersAt(orgId, branchId, kind.perm) : await holdersInOrg(orgId, kind.perm);
-  return uids.filter((u) => u !== r.employeeUid);
+  return uids.filter((u) => u !== askerOf(kind.collection, r).uid);
 }
 
 /**
@@ -246,7 +301,7 @@ export async function lineSweepOrg(orgId: string, nowMs = Date.now(), gates: Par
   const out = { reminded: 0, escalated: 0, failed: 0 };
   for (const kind of LINE_KINDS) {
     const on = (gates[kind.module] ??= jobGate(kind.module));
-    const found = await db.collection(`orgs/${orgId}/${kind.collection}`).where('status', '==', 'PENDING').where('line.next', '<=', Timestamp.fromMillis(nowMs)).limit(300).get();
+    const found = await db.collection(`orgs/${orgId}/${kind.collection}`).where('status', '==', kind.waiting).where('line.next', '<=', Timestamp.fromMillis(nowMs)).limit(300).get();
     const due = (await Promise.all(found.docs.map(async (d) => ((await on(orgId, (d.get('branchId') as string | null) ?? null)) ? d : null)))).filter((d) => d !== null);
     await inChunks(due, 8, async (d) => {
       try {
@@ -262,7 +317,7 @@ export async function lineSweepOrg(orgId: string, nowMs = Date.now(), gates: Par
               notice: {
                 orgId,
                 kind: 'approval.escalated' as const,
-                title: `${data.employeeName}'s ${describeRequest(kind.collection, data).toLowerCase()} waits for a decision`,
+                title: `${askerOf(kind.collection, data).name}'s ${inSentence(kind.collection, data)} waits for a decision`,
                 body: `${String((data.line as StoredLine).managerName)} didn't decide it in time, so anyone who approves at the branch may.`,
                 link: kind.link,
                 key: `escalate_${d.id}`,

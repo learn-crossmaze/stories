@@ -30,6 +30,8 @@ describe('a request’s line', () => {
     expect(lineNow(line(3_600_000))).toMatchObject({ withManager: true, managerName: 'Mona' });
     expect(myTurn(line(3_600_000), 'mona')).toBe(true);
     expect(myTurn(line(3_600_000), 'hr')).toBe(false);
+    // A Super Admin may always decide (D64), as the server lets them.
+    expect(myTurn(line(3_600_000), 'root', true)).toBe(true);
     expect(lineNow(line(-1))).toEqual({ withManager: false });
     expect(myTurn(line(-1), 'hr')).toBe(true);
   });
