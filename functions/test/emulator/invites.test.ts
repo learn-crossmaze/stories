@@ -191,6 +191,36 @@ describe('inviting staff', () => {
     expect(await failure(call(invites.resend, owner, { inviteId: 'nope' }))).toBe('NOT_FOUND');
   });
 
+  it('a branch owner sees only the invitations to their branches; an owner of every branch sees them all', async () => {
+    await invite(owner, { branchIds: [north], email: 'north@stories.test', name: 'North Person' });
+    await invite(owner, { branchIds: ['*'], roles: ['HR_ADMIN'], email: 'hr@stories.test', name: 'Head Office Person' });
+    await invite(branchOwner);
+    const emails = async (by: TestUser) => (await call<{ invites: { email: string }[] }>(invites.list, by, { orgId: org }, null)).invites.map((i) => i.email).sort();
+    expect(await emails(branchOwner)).toEqual([NEW]);
+    expect(await emails(owner)).toEqual(['hr@stories.test', NEW, 'north@stories.test']);
+    expect(await emails(sa)).toEqual(['hr@stories.test', NEW, 'north@stories.test']);
+  });
+
+  it('an invitation lapses when whoever sent it can no longer give its roles; another sends a new one', async () => {
+    const { inviteId } = await invite(branchOwner);
+    const link = linkSentTo(NEW);
+    const lata = await createUser(NEW);
+    // The branch owner's roles are taken away before the person accepts.
+    await call(staff.revoke, sa, { orgId: org, uid: branchOwner.uid, reason: 'Left the company' });
+    expect(await failure(accept(lata, link))).toBe('INVITE_LAPSED');
+    await expect(accept(lata, link)).rejects.toThrow('Whoever invited you can no longer give these roles');
+    expect(await membershipOf(lata)).toBeUndefined();
+    expect(await inviteDoc(inviteId)).toMatchObject({ status: 'PENDING' });
+    // Narrowed to another branch: still lapsed.
+    await call(staff.setRoles, sa, { orgId: org, email: branchOwner.email, roles: ['BRANCH_OWNER'], branchIds: [north] });
+    expect(await failure(accept(lata, link))).toBe('INVITE_LAPSED');
+    // Someone who may give the roles cancels it and invites the person again.
+    await call(invites.cancel, owner, { inviteId });
+    await invite(owner);
+    await accept(lata, linkSentTo(NEW));
+    expect(await membershipOf(lata)).toMatchObject({ roles: ['LIBRARIAN'], branchIds: [central], status: 'ACTIVE', grantedBy: owner.uid });
+  });
+
   it('a send that fails is recorded on the invitation, for it to be sent again', async () => {
     logOnlyEmail.failNext(new EmailError(400, 'TM_4001', 'The address was refused.'));
     const { inviteId } = await invite(owner);
@@ -215,12 +245,27 @@ describe('inviting a franchise owner', () => {
     const ravi = await createUser('ravi@stories.test');
     const { orgId } = await accept(ravi, link);
     expect((await db.doc(`orgs/${orgId}`).get()).data()).toMatchObject({ name: 'Stories Jayanagar', type: 'FRANCHISE', status: 'ACTIVE', ownerInviteId: inviteId });
-    expect(await membershipOf(ravi, orgId)).toMatchObject({ roles: ['BRANCH_OWNER'], branchIds: ['*'], status: 'ACTIVE', orgType: 'FRANCHISE' });
+    const membership = await membershipOf(ravi, orgId);
+    expect(membership).toMatchObject({ roles: ['BRANCH_OWNER'], branchIds: ['*'], status: 'ACTIVE', orgType: 'FRANCHISE', employeeId: expect.any(String) });
+    // Like everyone given roles, the owner has their record in People, under the ID on their membership.
+    const employees = (await db.collection(`orgs/${orgId}/employees`).get()).docs;
+    expect(employees.map((e) => e.data())).toEqual([expect.objectContaining({ uid: ravi.uid, email: 'ravi@stories.test', code: membership!.employeeId, status: 'ACTIVE', source: 'ROLES' })]);
+    expect((await db.doc(`orgs/${orgId}/employeeIds/${membership!.employeeId as string}`).get()).get('uid')).toBe(ravi.uid);
     expect((await db.collection(`orgs/${orgId}/auditLogs`).where('action', 'in', ['org.create', 'invite.accept']).get()).size).toBe(2);
     // The link worked once: a second accept makes no second organization.
     expect(await failure(accept(ravi, link))).toBe('INVITE_USED');
     expect((await db.collection('orgs').where('name', '==', 'Stories Jayanagar').get()).size).toBe(1);
     const { invites: shown } = await call<{ invites: { status: string }[] }>(invites.owners, sa, {}, null);
     expect(shown.map((i) => i.status)).toEqual(['ACCEPTED']);
+  });
+
+  it('an owner invitation lapses once whoever sent it is no longer a Super Admin', async () => {
+    const other = await createUser('sa2@stories.test', { superAdmin: true });
+    await call(invites.createOwner, other, { orgName: 'Stories Malleswaram', name: 'Asha Rao', email: 'asha@stories.test' });
+    const link = linkSentTo('asha@stories.test');
+    await db.doc(`users/${other.uid}`).update({ platformRoles: [] });
+    const asha = await createUser('asha@stories.test');
+    expect(await failure(accept(asha, link))).toBe('INVITE_LAPSED');
+    expect((await db.collection('orgs').where('name', '==', 'Stories Malleswaram').get()).size).toBe(0);
   });
 });

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { FieldValue } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import * as plans from '../../src/billing/plans.js';
@@ -7,6 +8,8 @@ import * as catalog from '../../src/catalogue/books.js';
 import { db } from '../../src/core/firebase.js';
 import * as batches from '../../src/imports/batches.js';
 import { workImport } from '../../src/imports/job.js';
+import { plainReader } from '../../src/imports/check.js';
+import { rowBlocker, undoRow } from '../../src/imports/rollback.js';
 import * as copies from '../../src/inventory/copies.js';
 import * as memberDelete from '../../src/members/delete.js';
 import * as notes from '../../src/members/notes.js';
@@ -28,8 +31,9 @@ let org: string, central: string, north: string, planId: string, bookId: string;
 type Row = Record<string, string>;
 
 const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+/** A new batch; rows are numbered from 1 here (`send`), so the last row number is the count unless `extra` says. */
 const make = (by: TestUser, kind: string, rowCount: number, extra: Record<string, unknown> = {}, requestId?: string) =>
-  call<{ batchId: string }>(batches.create, by, { orgId: org, kind, fileName: `${kind.toLowerCase()}.xlsx`, rowCount, ...extra }, requestId).then((r) => r.batchId);
+  call<{ batchId: string }>(batches.create, by, { orgId: org, kind, fileName: `${kind.toLowerCase()}.xlsx`, rowCount, lastRow: rowCount, ...extra }, requestId).then((r) => r.batchId);
 const send = (by: TestUser, batchId: string, rows: Row[], from = 1) =>
   call(batches.addRows, by, { orgId: org, batchId, rows: rows.map((cells, i) => ({ n: from + i, cells })) });
 const act = (fn: typeof batches.check, by: TestUser, batchId: string, extra: Record<string, unknown> = {}, requestId?: string) =>
@@ -149,6 +153,23 @@ describe('the check (a dry run)', () => {
     expect((await db.collection(`orgs/${org}/members`).get()).size).toBe(1);
     expect((await db.collection(`orgs/${org}/importKeys`).get()).size).toBe(0);
     expect((await expectDetailsApart(org, 'import.check', 'records.import'))[0]).toMatchObject({ entityId: id, after: { status: 'CHECKING', rows: 10 } });
+  });
+
+  it('rows keep their line in the file, gaps and all; a row past the last is refused', async () => {
+    // The heading is row 1, and an empty line (row 3) was left out by the browser: rows 2 and 4 of 2 rows.
+    const id = await make(owner, 'MEMBERS', 2, { lastRow: 4 });
+    await call(batches.addRows, owner, { orgId: org, batchId: id, rows: [{ n: 2, cells: FAMILY[0] }, { n: 4, cells: FAMILY[2] }] });
+    await expect(call(batches.addRows, owner, { orgId: org, batchId: id, rows: [{ n: 5, cells: FAMILY[1] }] })).rejects.toThrow('Row 5 is past row 4, the last of the file this import was made for.');
+    await act(batches.check, owner, id);
+    await drain(id);
+    expect((await rowsOf(id)).map((r) => [r.n, r.state])).toEqual([[2, 'OK'], [4, 'OK']]);
+    expect((await batch(id)).progress).toEqual({ done: 2, total: 2 });
+    await act(batches.run, owner, id);
+    await drain(id);
+    expect((await batch(id)).counts).toMatchObject({ DONE: 2 });
+    expect((await membersByLegacy('OLD-3'))[0].get('imported.row')).toBe(4);
+    // The last row number can't be before the count.
+    expect(await failure(make(owner, 'MEMBERS', 3, { lastRow: 2 }))).toBe('INVALID_INPUT');
   });
 
   it('refuses steps out of order', async () => {
@@ -274,6 +295,44 @@ describe('the import', () => {
   });
 });
 
+/** OLD-1 (Asha) imported with a plan lending 2 books at a time, and `n` copies of the book at Central. */
+async function memberWithPlan(n: number) {
+  await importFile('MEMBERS', FAMILY);
+  await importFile('SUBSCRIPTIONS', [{ oldNumber: 'OLD-1', plan: 'Monthly Two', startDate: daysFrom(-10), endDate: daysFrom(20), amountPaid: '300' }]);
+  return (await call<{ codes: string[] }>(copies.acquire, sa, { orgId: org, branchId: central, bookId, quantity: n, acquisitionCostMinor: 39900 })).codes;
+}
+
+describe('rows that need a second look', () => {
+  it('more books on loan than the plan lends: a warning at the check, and the books still come in', async () => {
+    const codes = await memberWithPlan(3);
+    const id = await importFile('LOANS', codes.map((code) => ({ oldNumber: 'OLD-1', barcode: code, issuedOn: daysFrom(-3) })));
+    const rows = await rowsOf(id);
+    expect(rows.map((r) => r.state)).toEqual(['DONE', 'DONE', 'DONE']);
+    const [asha] = await membersByLegacy('OLD-1');
+    expect(rows[2].issues).toEqual([
+      expect.objectContaining({ field: 'oldNumber', level: 'WARNING', message: `This is book 3 on loan to member ${asha.get('code') as string}, whose plan lends 2 at a time.` }),
+    ]);
+    expect(rows[0].issues).toEqual([]);
+    expect((await asha.ref.get()).get('activeLoanCount')).toBe(3);
+  });
+
+  it('a row that can\'t be written is tried again, then failed with a reason, and the rest of the file comes in', async () => {
+    const codes = await memberWithPlan(2);
+    // A copy whose record lacks its title: writing its loan is refused by Firestore on every try.
+    const broken = (await db.collection(`orgs/${org}/copies`).where('code', '==', codes[0]).get()).docs[0];
+    await broken.ref.update({ bookTitle: FieldValue.delete() });
+    const id = await importFile('LOANS', codes.map((code) => ({ oldNumber: 'OLD-1', barcode: code, issuedOn: daysFrom(-3) })));
+    const b = await batch(id);
+    expect(b.status).toBe('DONE');
+    expect(b.counts).toMatchObject({ DONE: 1, FAILED: 1 });
+    const rows = await rowsOf(id);
+    expect(rows[0]).toMatchObject({ state: 'FAILED', error: 'Stories could not write this row (it was tried 3 times). Check the row in the file, then import it again in a new file.' });
+    expect(rows[1].state).toBe('DONE');
+    expect((await db.doc(`orgs/${org}/imports/${id}/importRows/000001`).get()).get('tries')).toBe(3);
+    expect((await broken.ref.get()).get('status')).toBe('AVAILABLE');
+  });
+});
+
 describe('rolling back', () => {
   it('removes what an import brought in while nothing has happened to it; refuses once something has', async () => {
     const people = await importFile('MEMBERS', FAMILY);
@@ -332,6 +391,27 @@ describe('rolling back', () => {
 
     const plan = await call<{ removes: { key: string }[] }>(memberDelete.deletePlan, sa, { orgId: org, memberId: meera.id }, null);
     expect(plan.removes.map((r) => r.key)).toContain('importKey');
+  });
+
+  it('a guardian stays while a child of theirs is kept, even one changed after the check', async () => {
+    const people = await importFile('MEMBERS', FAMILY.slice(0, 2));
+    const [asha] = await membersByLegacy('OLD-1');
+    const [ravi] = await membersByLegacy('OLD-2');
+    const rowDocs = (await db.collection(`orgs/${org}/imports/${people}/importRows`).orderBy('n').get()).docs;
+    // At the check, the child brought in by the same import doesn't hold the guardian back: it goes first.
+    expect(await rowBlocker(org, people, 'MEMBERS', rowDocs[0].get('result'), plainReader)).toBeNull();
+    // Between the check and the undo, a note is written on the child: the child is kept, and so is the guardian.
+    await call(notes.add, owner, { orgId: org, memberId: ravi.id, text: 'Reads every day.' });
+    const by = { uid: owner.uid, email: owner.email };
+    await undoRow(org, people, 'MEMBERS', by, rowDocs[1]);
+    await undoRow(org, people, 'MEMBERS', by, rowDocs[0]);
+    const after = await rowsOf(people);
+    expect(after.map((r) => r.state)).toEqual(['KEPT', 'KEPT']);
+    expect((await db.doc(`orgs/${org}/imports/${people}/importRows/000001`).get()).get('blocker')).toBe(
+      `Member ${asha.get('code') as string} is the guardian of member ${ravi.get('code') as string}, who was kept.`,
+    );
+    expect((await asha.ref.get()).exists).toBe(true);
+    expect((await ravi.ref.get()).get('guardian.memberId')).toBe(asha.id);
   });
 });
 

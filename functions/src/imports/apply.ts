@@ -1,4 +1,5 @@
-import { type DocumentData, FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore';
+import { type DocumentData, type DocumentReference, FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore';
+import { logger } from 'firebase-functions';
 
 import { postLedger } from '../billing/ledger.js';
 import { searchTokens } from '../catalogue/search.js';
@@ -37,9 +38,52 @@ export interface RowResult {
 
 const oldOf = (c: Cells) => (c.oldNumber ?? '').trim();
 
+/** How often a row is tried when its transaction throws something other than a refusal, before it is settled. */
+export const MAX_TRIES = 3;
+
+/**
+ * A row whose transaction threw. A refusal in plain words (an AppError: an unknown branch, a number taken) settles
+ * the row at once with it; anything else (contention that outlasted the transaction's own retries, a write Firestore
+ * refused) leaves the row as it was, to be tried again on the job's next pass, until it has been tried MAX_TRIES
+ * times: then it is settled with `plain`, so one row never holds up the rest of the file. Its own transaction.
+ */
+export async function rowThrew(
+  orgId: string,
+  batchId: string,
+  rowDoc: DocumentReference,
+  e: unknown,
+  state: readonly string[],
+  settled: (why: string) => Record<string, unknown>,
+  plain: string,
+): Promise<void> {
+  const refusal = e instanceof AppError ? e.message : null;
+  if (!refusal) logger.warn('imports: a row could not be written', { orgId, batchId, row: rowDoc.id, error: e instanceof Error ? e.message : String(e) });
+  await db.runTransaction(async (tx) => {
+    const row = await tx.get(rowDoc);
+    if (!state.includes(row.get('state') as string)) return;
+    const tries = ((row.get('tries') as number | undefined) ?? 0) + 1;
+    if (!refusal && tries < MAX_TRIES) {
+      tx.update(rowDoc, { tries });
+      return;
+    }
+    tx.update(rowDoc, { ...settled(refusal ?? plain), tries, at: FieldValue.serverTimestamp() });
+    tx.update(batchRef(orgId, batchId), { 'progress.done': FieldValue.increment(1), heartbeatAt: FieldValue.serverTimestamp() });
+  });
+}
+
+const COULD_NOT_IMPORT = `Stories could not write this row (it was tried ${MAX_TRIES} times). Check the row in the file, then import it again in a new file.`;
+
 /** Imports one row that passed the check; afterwards the row is DONE, SKIPPED (already imported) or FAILED (why). */
 export async function applyRow(ctx: CheckContext, by: RunBy, n: number): Promise<void> {
   const rowDoc = db.doc(`orgs/${ctx.orgId}/imports/${ctx.batchId}/importRows/${String(n).padStart(6, '0')}`);
+  try {
+    await writeRow(ctx, by, n, rowDoc);
+  } catch (e) {
+    await rowThrew(ctx.orgId, ctx.batchId, rowDoc, e, ['OK', 'WARN'], (why) => ({ state: 'FAILED', error: why }), COULD_NOT_IMPORT);
+  }
+}
+
+async function writeRow(ctx: CheckContext, by: RunBy, n: number, rowDoc: DocumentReference): Promise<void> {
   await db.runTransaction(async (tx) => {
     const row = await tx.get(rowDoc);
     const state = row.get('state') as string | undefined;
@@ -49,15 +93,8 @@ export async function applyRow(ctx: CheckContext, by: RunBy, n: number): Promise
       tx.update(rowDoc, { ...patch, at: FieldValue.serverTimestamp() });
       tx.update(batchRef(ctx.orgId, ctx.batchId), { 'progress.done': FieldValue.increment(1), heartbeatAt: FieldValue.serverTimestamp() });
     };
-    let reading;
-    try {
-      reading = await readRow(ctx, txReader(tx), n, cells, null);
-    } catch (e) {
-      // A refusal from a rule read on the way (an unknown branch, say) fails the row; anything else is retried.
-      if (!(e instanceof AppError)) throw e;
-      settle({ state: 'FAILED', error: e.message });
-      return;
-    }
+    // A refusal from a rule read on the way (an unknown branch, say) fails the row; see `rowThrew`.
+    const reading = await readRow(ctx, txReader(tx), n, cells, null);
     if (reading.imported) {
       settle({ state: 'SKIPPED', error: reading.issues[0]?.message ?? null });
       return;

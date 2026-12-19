@@ -32,6 +32,8 @@ export const REQUIRED: Record<ImportKind, readonly string[]> = {
 
 /** Most rows in one file: a bigger list is split into several files. */
 export const MAX_ROWS = 20_000;
+/** The highest row number a file's row may have: its line in the file, empty lines counted (rowRef pads to 6 digits). */
+export const MAX_LINE = 100_000;
 /** Most rows sent in one call while a file is being uploaded. */
 export const ROWS_PER_CALL = 200;
 
@@ -52,6 +54,8 @@ export interface ImportBatch {
   kind: ImportKind;
   fileName: string;
   rowCount: number;
+  /** The row number of the file's last row (rows are numbered by their line, so it can be more than `rowCount`). */
+  lastRow: number;
   received: number;
   options: { keepNumbers: boolean };
   status: ImportStatus;
@@ -107,19 +111,24 @@ function ymd(y: number, m: number, d: number): string | null {
   return `${y}-${pad2(m)}-${pad2(d)}`;
 }
 
+const EXCEL_DAY0 = Date.UTC(1899, 11, 30);
+
 /**
  * A date as old systems write it: 2024-03-31, 31/03/2024, 31-03-2024, 31.03.2024 (day first, as in India), or the
- * number Excel keeps a date as (days since 30 December 1899). Null: not a date.
+ * number Excel keeps a date as (days since 30 December 1899). Only a 5-digit number up to a year from now counts as
+ * one (every day since May 1927): a 4-digit one is a year written alone ("2019"), which is not a date. Null: not a date.
  */
-export function parseDate(raw: string | undefined): string | null {
+export function parseDate(raw: string | undefined, now = Date.now()): string | null {
   const s = (raw ?? '').trim();
   if (!s) return null;
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
   if (m) return ymd(Number(m[1]), Number(m[2]), Number(m[3]));
   m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s);
   if (m) return ymd(Number(m[3]), Number(m[2]), Number(m[1]));
-  if (/^\d{4,5}$/.test(s)) {
-    const t = new Date(Date.UTC(1899, 11, 30) + Number(s) * 86_400_000);
+  if (/^\d{5}$/.test(s)) {
+    const at = EXCEL_DAY0 + Number(s) * 86_400_000;
+    if (at > now + 366 * 86_400_000) return null;
+    const t = new Date(at);
     return ymd(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
   }
   return null;

@@ -42,6 +42,7 @@ export const REASONS = {
   INVITE_OTHER_EMAIL: { kind: "failed-precondition", message: "This invitation was sent to another email address. Sign in with that address, then open the link again." },
   INVITE_PENDING: { kind: "failed-precondition", message: "This person already has an invitation waiting. Send it again, or cancel it first." },
   ALREADY_STAFF: { kind: "failed-precondition", message: "This person already has roles here. Change them under Staff." },
+  INVITE_LAPSED: { kind: "failed-precondition", message: "Whoever invited you can no longer give these roles, so this invitation no longer works. Ask an administrator to invite you again." },
   INVITE_EMAIL_OFF: { kind: "failed-precondition", message: "Invitations go by email, and email is off here (not set up, the Email module is off, or the invitation email is switched off under Notifications). Ask the person to sign in to Stories once, then give their roles under Staff." },
   IMPORT_ROWS_MISSING: { kind: "failed-precondition", message: "Not every row of the file has arrived yet. Upload the file again." },
   IMPORT_NOTHING_TO_DO: { kind: "failed-precondition", message: "No row of this file can be imported. Fix the problems the check found, then upload the file again." },

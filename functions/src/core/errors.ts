@@ -67,6 +67,10 @@ export const REASONS = {
   INVITE_OTHER_EMAIL: { kind: 'failed-precondition', message: 'This invitation was sent to another email address. Sign in with that address, then open the link again.' },
   INVITE_PENDING: { kind: 'failed-precondition', message: 'This person already has an invitation waiting. Send it again, or cancel it first.' },
   ALREADY_STAFF: { kind: 'failed-precondition', message: 'This person already has roles here. Change them under Staff.' },
+  INVITE_LAPSED: {
+    kind: 'failed-precondition',
+    message: 'Whoever invited you can no longer give these roles, so this invitation no longer works. Ask an administrator to invite you again.',
+  },
   INVITE_EMAIL_OFF: {
     kind: 'failed-precondition',
     message:

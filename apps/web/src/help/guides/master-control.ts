@@ -68,9 +68,10 @@ export const guide: Guide = {
       steps: [
         'Organization → Staff access: press "Invite by email", enter their name and email address, and choose their roles and branches.',
         'They get an email with a link that works once, for 7 days. They open it, sign in with that address (Google, or a sign-in link Stories emails them) and accept: their roles are given at once.',
-        'Invitations are listed under the staff: "Send again" sends a new link (the old one stops working) and "Cancel" stops it.',
+        'Invitations are listed under the staff (yours to see for the branches you look after): "Send again" sends a new link (the old one stops working) and "Cancel" stops it.',
+        'An invitation works only while whoever sent it can still give those roles at those branches. If their own roles were taken away or narrowed, the link says so: invite the person again.',
         'Invitations need email to be set up (a Super Admin, Master control → Email) and the Email module on. Without them Stories says so; you can still give roles to someone who has signed in once.',
-        'A Super Admin invites a new franchise owner from Organizations → "Invite a franchise owner": their organization is made when they accept, with them as its owner.',
+        'A Super Admin invites a new franchise owner from Organizations → "Invite a franchise owner": their organization is made when they accept, with them as its owner and their record in People.',
       ],
     },
     {

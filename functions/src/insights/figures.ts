@@ -119,8 +119,15 @@ export const activeMembers = (orgId: string, branchId: string, now: Date) => cou
 export const renewalsDue = (orgId: string, branchId: string, now: Date, days = RENEWAL_DUE_DAYS) =>
   count(within(col(orgId, 'members').where('homeBranchId', '==', branchId), 'renewalDueAt', { from: now, to: new Date(now.getTime() + days * DAY_MS) }));
 
-/** Members registered at the branch in a stretch of time. */
-export const joined = (orgId: string, branchId: string, span: Span) => count(within(col(orgId, 'members').where('homeBranchId', '==', branchId), 'createdAt', span));
+/**
+ * Members registered at the branch in a stretch of time. Members brought in from an old system (docs/IMPORT.md) are
+ * left out: they joined long before, and an import of a whole library would read as thousands joining in one day.
+ */
+export async function joined(orgId: string, branchId: string, span: Span): Promise<number> {
+  const members = col(orgId, 'members').where('homeBranchId', '==', branchId);
+  const [all, imported] = await Promise.all([count(within(members, 'createdAt', span)), count(within(members.where('source', '==', 'IMPORT'), 'createdAt', span))]);
+  return all - imported;
+}
 
 /**
  * Renewals in a stretch of time: `due`, the terms that ended in it (running or expired since; upgraded and cancelled

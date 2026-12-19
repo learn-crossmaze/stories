@@ -117,8 +117,18 @@ async function keysPage(ctx: CheckContext, batch: DocumentSnapshot, cursor: numb
   found.forEach((s, i) => {
     if (!s.exists) w.set(refs[i], wanted.get(refs[i].id)!);
   });
+  // Books on loan: the rows of each member, to tell whether the file lends them more than their plan allows. A
+  // union, so a page counted twice (a slice that stopped half way) counts each row once.
+  if (ctx.kind === 'LOANS') {
+    const byMember = new Map<string, number[]>();
+    for (const r of rows.docs) {
+      const old = (r.get('cells') as Cells).oldNumber;
+      if (old) byMember.set(old, [...(byMember.get(old) ?? []), r.get('n') as number]);
+    }
+    for (const [old, ns] of byMember) w.set(seenRef(ctx.orgId, ctx.batchId, seenKey('loans', old)), { rows: FieldValue.arrayUnion(...ns) }, { merge: true });
+  }
   const last = rows.docs[rows.size - 1].get('n') as number;
-  w.update(batch.ref, { cursor: last, 'progress.done': Math.min(last, batch.get('rowCount') as number), heartbeatAt: FieldValue.serverTimestamp() });
+  w.update(batch.ref, { cursor: last, 'progress.done': FieldValue.increment(rows.size), heartbeatAt: FieldValue.serverTimestamp() });
   await w.commit();
   return true;
 }
@@ -142,6 +152,7 @@ async function rowsPage(ctx: CheckContext, batch: DocumentSnapshot, cursor: numb
     const cells = r.get('cells') as Cells;
     for (const u of uniqueValues(ctx.kind, cells)) keys.add(u.key);
     if (cells.guardianOldNumber) keys.add(seenKey('num', cells.guardianOldNumber));
+    if (ctx.kind === 'LOANS' && cells.oldNumber) keys.add(seenKey('loans', cells.oldNumber));
   }
   const refs = [...keys].map((k) => seenRef(ctx.orgId, ctx.batchId, k));
   const seen = new Map((await db.getAll(...refs)).filter((s) => s.exists).map((s) => [s.id, s]));
@@ -154,7 +165,7 @@ async function rowsPage(ctx: CheckContext, batch: DocumentSnapshot, cursor: numb
     w.update(r.ref, { issues, state, seq: later ? LATER + n : n, result: null, error: null, blocker: FieldValue.delete() });
   });
   const last = rows.docs[rows.size - 1].get('n') as number;
-  w.update(batch.ref, { cursor: last, 'progress.done': Math.min(last, batch.get('rowCount') as number), heartbeatAt: FieldValue.serverTimestamp() });
+  w.update(batch.ref, { cursor: last, 'progress.done': FieldValue.increment(rows.size), heartbeatAt: FieldValue.serverTimestamp() });
   await w.commit();
   return true;
 }

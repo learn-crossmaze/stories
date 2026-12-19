@@ -71,15 +71,16 @@ describe('importing from an old system', () => {
     route(paths.adminImport);
     expect(await screen.findByRole('heading', { level: 1, name: im.title })).toBeInTheDocument();
     expect(await screen.findByText(im.empty)).toBeInTheDocument();
-    const csv = 'Old member number,Full name,Date of birth,Mobile number,Branch\nOLD-1,Asha Rao,12/05/1985,9876500011,CEN\nOLD-2,Meera Iyer,30/01/1979,123,CEN\n';
+    // A line with nothing to import in the middle: rows keep their line in the file, so the last of 2 rows is row 4.
+    const csv = 'Old member number,Full name,Date of birth,Mobile number,Branch,Notes\nOLD-1,Asha Rao,12/05/1985,9876500011,CEN,\n,,,,,moved away\nOLD-2,Meera Iyer,30/01/1979,123,CEN,\n';
     await user.upload(screen.getByLabelText(im.chooseFile), new File([csv], 'members.csv', { type: 'text/csv' }));
     expect(await screen.findByText(im.fileRead(2, 'members.csv'))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: im.sendAndCheck }));
     await waitFor(() => expect(sent('imports-check')).toHaveLength(1));
-    expect(sent('imports-create')[0]).toMatchObject({ orgId: 'corp', kind: 'MEMBERS', fileName: 'members.csv', rowCount: 2, keepNumbers: false });
+    expect(sent('imports-create')[0]).toMatchObject({ orgId: 'corp', kind: 'MEMBERS', fileName: 'members.csv', rowCount: 2, lastRow: 4, keepNumbers: false });
     expect(sent('imports-addRows')[0].rows).toEqual([
       { n: 2, cells: { oldNumber: 'OLD-1', fullName: 'Asha Rao', dob: '12/05/1985', phone: '9876500011', branch: 'CEN' } },
-      { n: 3, cells: { oldNumber: 'OLD-2', fullName: 'Meera Iyer', dob: '30/01/1979', phone: '123', branch: 'CEN' } },
+      { n: 4, cells: { oldNumber: 'OLD-2', fullName: 'Meera Iyer', dob: '30/01/1979', phone: '123', branch: 'CEN' } },
     ]);
     // The page opens the import and shows the job's progress.
     expect(await screen.findByText(im.working)).toBeInTheDocument();

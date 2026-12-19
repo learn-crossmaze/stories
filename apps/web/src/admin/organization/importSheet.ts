@@ -1,4 +1,4 @@
-import { type Cells, IMPORT_FIELDS, type ImportField, type ImportKind, type ImportRow, MAX_ROWS, REQUIRED } from '../../data/imports';
+import { type Cells, IMPORT_FIELDS, type ImportField, type ImportKind, type ImportRow, MAX_LINE, MAX_ROWS, REQUIRED } from '../../data/imports';
 import type { Sheet } from '../../shared/xlsx';
 import { im } from '../../strings/imports';
 
@@ -84,7 +84,9 @@ export function readImportFile(kind: ImportKind, table: string[][]): ReadFile {
         ? im.fileEmpty
         : rows.length > MAX_ROWS
           ? im.fileTooBig(MAX_ROWS)
-          : null;
+          : rows[rows.length - 1].n > MAX_LINE
+            ? im.fileTooLong(MAX_LINE)
+            : null;
   return { rows, ignored, missing, problem };
 }
 

@@ -74,6 +74,7 @@ export const im = {
   fileMissing: (cols: string[]) => `The file has no column for: ${cols.join(', ')}. Add ${cols.length === 1 ? 'it' : 'them'} and choose the file again.`,
   fileEmpty: 'The file has headings but no rows.',
   fileTooBig: (max: number) => `The file has more than ${max.toLocaleString('en-IN')} rows. Split it into several files.`,
+  fileTooLong: (max: number) => `The file runs past line ${max.toLocaleString('en-IN')}. Delete the empty lines, or split it into several files.`,
   fileOldExcel: 'This is an old Excel file (.xls). Save it as .xlsx or CSV in Excel, then choose it again.',
   fileUnreadable: (name: string) => `${name} could not be read. Save it as .xlsx or CSV and choose it again.`,
   fileRead: (rows: number, name: string) => `${rows.toLocaleString('en-IN')} rows read from ${name}.`,

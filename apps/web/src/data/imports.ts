@@ -22,8 +22,9 @@ export const REQUIRED: Record<ImportKind, readonly ImportField[]> = {
   LOANS: ['oldNumber', 'issuedOn'],
 };
 
-/** Most rows in one file, and in one call while it is sent (the server's MAX_ROWS and ROWS_PER_CALL). */
+/** Most rows in one file, its most lines, and most rows in one call while it is sent (the server's MAX_ROWS, MAX_LINE and ROWS_PER_CALL). */
 export const MAX_ROWS = 20_000;
+export const MAX_LINE = 100_000;
 export const ROWS_PER_CALL = 200;
 
 export type ImportStatus = 'STAGING' | 'CHECKING' | 'CHECKED' | 'IMPORTING' | 'DONE' | 'ROLLING_BACK' | 'ROLLED_BACK' | 'CANCELLED';
@@ -88,12 +89,14 @@ export async function allRows(orgId: string, batchId: string, state: RowState): 
 }
 
 /**
- * Starts an import of `rows` (numbered as in the file: the heading is row 1) and sends them in parts; `onSent` says
- * how many have gone. Sending a part again is harmless (a row is kept by its number), so a failed upload is resumed
- * by calling `sendRows` again with the same rows.
+ * Starts an import of `rows` (numbered as in the file: the heading is row 1, and empty lines leave gaps) and sends them
+ * in parts; `onSent` says how many have gone. The server is told how many rows will come and the number of the last,
+ * which is past the count. Sending a part again is harmless (a row is kept by its number), so a failed upload is
+ * resumed by calling `sendRows` again with the same rows.
  */
 export async function startImport(orgId: string, kind: ImportKind, fileName: string, rows: { n: number; cells: Cells }[], keepNumbers: boolean, onSent: (n: number) => void) {
-  const { batchId } = await command<{ batchId: string }>('imports-create', { orgId, kind, fileName, rowCount: rows.length, keepNumbers });
+  const lastRow = rows.reduce((max, r) => Math.max(max, r.n), 0);
+  const { batchId } = await command<{ batchId: string }>('imports-create', { orgId, kind, fileName, rowCount: rows.length, lastRow, keepNumbers });
   await sendRows(orgId, batchId, rows, onSent);
   return batchId;
 }

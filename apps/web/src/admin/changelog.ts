@@ -24,7 +24,7 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 
 export const RELEASES: Release[] = [
   {
-    date: '2026-12-18',
+    date: '2026-12-19',
     title: 'Import from your old system',
     for: ['SUPER_ADMIN', 'BRANCH_OWNER'],
     lines: [
@@ -36,21 +36,22 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    date: '2026-12-18',
+    date: '2026-12-19',
     title: 'Invite staff by email',
     for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN'],
     lines: [
       'Staff → Invite by email: enter the person’s name, email address, roles and branches. They get an email with a link that works once, for 7 days, and sign in with Google or a sign-in link sent to that address to start.',
-      'Staff lists invitations waiting to be accepted: send one again (with a new link) or cancel it. Email must be set up for Stories for invitations to go out; if it isn’t, the page says so.',
+      'Staff lists invitations waiting to be accepted (for the branches you look after): send one again (with a new link) or cancel it. Email must be set up for Stories for invitations to go out; if it isn’t, the page says so.',
+      'An invitation only works while whoever sent it can still give those roles: if their own roles change first, send a new one.',
       'Giving roles to someone who already has a Stories account works as before.',
     ],
   },
   {
-    date: '2026-12-18',
+    date: '2026-12-19',
     title: 'Invite a franchise owner',
     for: ['SUPER_ADMIN'],
     lines: [
-      'Organization → Organizations → Invite a franchise owner: when they accept, their franchise organization is made with Stories’ standard settings and them as its owner, ready for their branches and plans.',
+      'Organization → Organizations → Invite a franchise owner: when they accept, their franchise organization is made with Stories’ standard settings and them as its owner (with their record in People), ready for their branches and plans.',
     ],
   },
   {

@@ -4,7 +4,7 @@ import { recordAudit } from '../core/audit.js';
 import { db } from '../core/firebase.js';
 import { transition } from '../inventory/copyOps.js';
 import { notesCol } from '../members/notes.js';
-import type { RunBy, RowResult } from './apply.js';
+import { type RowResult, rowThrew, type RunBy, MAX_TRIES } from './apply.js';
 import { plainReader, type Reader, txReader } from './check.js';
 import { batchRef, type Cells, fingerprint, type ImportKind, rowKey, SERVER_TIMES } from './model.js';
 import { importKeyRef } from '../members/model.js';
@@ -16,11 +16,14 @@ import { importKeyRef } from '../members/model.js';
 // imported, the report lists why); then each row is undone in its own transaction, checked again, and a row changed
 // in between is kept (and listed).
 
-/** Why a row's records can't be rolled back, or null when nothing happened to them since the import. */
-export async function rowBlocker(orgId: string, batchId: string, kind: ImportKind, result: RowResult, r: Reader = plainReader): Promise<string | null> {
+/**
+ * Why a row's records can't be rolled back, or null when nothing happened to them since the import. `undoing`: asked
+ * just before the row is undone (else at the check of every row that comes first).
+ */
+export async function rowBlocker(orgId: string, batchId: string, kind: ImportKind, result: RowResult, r: Reader = plainReader, undoing = false): Promise<string | null> {
   switch (kind) {
     case 'MEMBERS':
-      return memberBlocker(orgId, batchId, result, r);
+      return memberBlocker(orgId, batchId, result, r, undoing);
     case 'SUBSCRIPTIONS':
       return subscriptionBlocker(orgId, result, r);
     case 'DEPOSITS':
@@ -33,7 +36,7 @@ export async function rowBlocker(orgId: string, batchId: string, kind: ImportKin
 const memberRef = (orgId: string, memberId: string) => db.doc(`orgs/${orgId}/members/${memberId}`);
 const byMember = (orgId: string, col: string, memberId: string) => db.collection(`orgs/${orgId}/${col}`).where('memberId', '==', memberId).limit(1);
 
-async function memberBlocker(orgId: string, batchId: string, res: RowResult, r: Reader): Promise<string | null> {
+async function memberBlocker(orgId: string, batchId: string, res: RowResult, r: Reader, undoing: boolean): Promise<string | null> {
   const snap = await r.get(memberRef(orgId, res.memberId));
   if (!snap.exists) return 'The member was deleted since.';
   const code = snap.get('code') as string;
@@ -50,8 +53,12 @@ async function memberBlocker(orgId: string, batchId: string, res: RowResult, r: 
   ]);
   if (deposit.exists) return `Member ${code} has a deposit in Stories since the import.`;
   if (!notes.empty) return `Notes were written on member ${code} since the import.`;
-  // Their children brought in by this same import are rolled back first (the import brought them in after the adults).
+  // At the check, their children brought in by this same import don't hold them back: those are undone first (the
+  // import brought them in after the adults). When the guardian's turn comes, any child still there was kept (it changed
+  // in between), and a guardian is never removed from under a member who stays.
   if (wards.docs.some((w) => w.get('imported.batchId') !== batchId)) return `Member ${code} is the guardian of a member added since the import.`;
+  const kept = undoing ? wards.docs[0] : undefined;
+  if (kept) return `Member ${code} is the guardian of member ${kept.get('code') as string}, who was kept.`;
   return null;
 }
 
@@ -93,15 +100,25 @@ async function loanBlocker(orgId: string, res: RowResult, r: Reader): Promise<st
   return null;
 }
 
-/** Undoes one imported row (or keeps it, with why, when something happened to it since the check). */
+const COULD_NOT_UNDO = `Stories could not roll this row back (it was tried ${MAX_TRIES} times), so it was kept.`;
+
+/** Undoes one imported row (or keeps it, with why, when something happened to it since the check, or it can't be undone). */
 export async function undoRow(orgId: string, batchId: string, kind: ImportKind, by: RunBy, rowSnap: DocumentSnapshot): Promise<void> {
+  try {
+    await undoOne(orgId, batchId, kind, by, rowSnap);
+  } catch (e) {
+    await rowThrew(orgId, batchId, rowSnap.ref, e, ['DONE'], (why) => ({ state: 'KEPT', blocker: why }), COULD_NOT_UNDO);
+  }
+}
+
+async function undoOne(orgId: string, batchId: string, kind: ImportKind, by: RunBy, rowSnap: DocumentSnapshot): Promise<void> {
   await db.runTransaction(async (tx) => {
     const row = await tx.get(rowSnap.ref);
     if (row.get('state') !== 'DONE') return;
     const res = row.get('result') as RowResult;
     const n = row.get('n') as number;
     const cells = (row.get('cells') ?? {}) as Cells;
-    const blocker = await rowBlocker(orgId, batchId, kind, res, txReader(tx));
+    const blocker = await rowBlocker(orgId, batchId, kind, res, txReader(tx), true);
     // Reads for the writes below.
     const member = await tx.get(memberRef(orgId, res.memberId));
     const phone = kind === 'MEMBERS' ? (member.get('phone') as string | null) : null;

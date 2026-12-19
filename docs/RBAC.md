@@ -222,10 +222,14 @@ Someone who has never signed in can be given access by email (D71; `functions/sr
 - **Staff:** under Organization → Staff access, anyone with `staff.manageRoles` presses "Invite by email" and gives a
   name, an email address, roles and branches. What they may offer is exactly what they may give (§4.1): their
   grantable roles, roles of the organization's own they may give, their own branches. Nobody already working there is
-  invited (`ALREADY_STAFF`), and one invitation per organization and address waits at a time (`INVITE_PENDING`).
+  invited (`ALREADY_STAFF`), and one invitation per organization and address waits at a time (`INVITE_PENDING`). The
+  list of invitations (`invites-list`) shows someone who gives roles at some branches only the invitations to their
+  branches, as they see and manage only those branches' staff.
 - **Franchise owners:** a Super Admin invites a new owner (Organizations → "Invite a franchise owner") with the
-  franchise's name. Accepting makes a FRANCHISE organization (as `orgs-create` would) with them as Branch Owner at
-  every branch.
+  franchise's name. Accepting makes a FRANCHISE organization (as `orgs-create` would: a name, its type and Stories'
+  defaults for everything else, with no branches, plans or settings of its own yet), with them as Branch Owner at
+  every branch and their employee record in People, numbered by the organization's employee series, as for everyone
+  given roles.
 - **The link** (`/invite?i=…&t=…` on the staff app) works once, for 7 days from when it was last sent. The token is a
   keyed digest of the invitation and the link's number, worked out again when needed and never stored; the
   invitation keeps only a keyed digest of it. "Send again" makes a new link (the old stops working); "Cancel" stops
@@ -234,7 +238,10 @@ Someone who has never signed in can be given access by email (D71; `functions/sr
 - **Accepting** (`invites-accept`) needs the address it was sent to, signed in and confirmed (`INVITE_OTHER_EMAIL`
   otherwise): with Google, or with a sign-in link Firebase emails (Authentication's Email link sign-in). The roles
   are given as `staff-setRoles` gives them (`planGrant` in `organization/staff.ts`) and the claims synced before the
-  answer; the audit has `invite.accept` with who invited them.
+  answer; the audit has `invite.accept` with who invited them. Whoever sent it must still be able to give what it
+  gives, checked again as if they were inviting now (a Super Admin, for an owner's invitation): if their roles were
+  taken away or narrowed, or a role of the organization's own widened past what they may give, in the meantime, the
+  link is refused (`INVITE_LAPSED`) and someone who may give those roles invites the person again.
 - **Email must be on:** set up by a Super Admin, the Email module On where they will work, and the organization's
   "Invitation to Stories" email on (Master control → Notifications). Otherwise invitations are refused in plain words
   (`INVITE_EMAIL_OFF`). Giving roles to someone who has signed in once (`staff-setRoles`) works as before.

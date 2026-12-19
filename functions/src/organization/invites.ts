@@ -9,21 +9,23 @@ import { brandingOf } from '../core/branding.js';
 import { command, query } from '../core/callable.js';
 import { assertClaimsFit, markClaimsStale, syncClaims } from '../core/claims.js';
 import { safeEqual } from '../core/crypto.js';
-import { errors } from '../core/errors.js';
+import { AppError, errors } from '../core/errors.js';
 import { auth, db } from '../core/firebase.js';
 import { moduleStateAt } from '../core/modules.js';
 import { notifyEvent } from '../core/notifyRegistry.js';
 import { NotifySettings, notifySettingsRef } from '../core/notifySettings.js';
-import { type Actor, ALL_BRANCHES, type BranchScope, type Membership, type UserProfile } from '../core/rbac.js';
+import { Actor, ALL_BRANCHES, type BranchScope, type Membership, type UserProfile } from '../core/rbac.js';
 import { RetryLater } from '../core/retry.js';
 import { id, name } from '../core/schemas.js';
 import { keyedDigest } from '../core/secrets.js';
 import type { Role } from '../generated/rbac.js';
+import { assignEmployeeCode } from '../hr/codes.js';
+import { employeesCol, newEmployee } from '../hr/model.js';
 import { inviteMachine } from '../machines/imports.js';
 import { emailSettingsRef, emailSetUp, loadEmailSender } from '../messaging/email.js';
 import { EmailError } from '../messaging/emailProvider.js';
 import { renderEmail, STAFF_APP_URL } from '../messaging/emailRender.js';
-import { loadRoles } from './roles.js';
+import { loadRoles, within } from './roles.js';
 import { authorize, planGrant, rolesInput, validateScope } from './staff.js';
 
 // Inviting someone to Stories by email (docs/RBAC.md §4.3): staff, by those who give roles in an organization, with
@@ -86,6 +88,29 @@ async function mayInvite(tx: Transaction, actor: Actor, orgId: string, roles: Ro
   if (!(await actor.can('staff.manageRoles', orgId, undefined, tx))) throw errors.forbidden();
   const defs = await loadRoles(tx, customRoles);
   await authorize(tx, actor, orgId, targetUid, null, roles, branchIds, { ids: customRoles, defs });
+}
+
+/**
+ * Whoever sent the invitation must still be able to give what it gives when it is accepted (INVITE_LAPSED): in the 7
+ * days a link works, their roles may have been taken away or narrowed, or a role of the organization's own widened
+ * past what they may give. Checked as if they were inviting now, with their roles as they are. Reads only.
+ */
+async function assertInviterStill(tx: Transaction, invite: Invite, acceptorUid: string) {
+  const snap = await tx.get(db.doc(`users/${invite.invitedBy}`));
+  const profile = snap.exists ? (snap.data() as UserProfile) : null;
+  if (profile?.status !== 'ACTIVE') throw errors.conflict('INVITE_LAPSED');
+  const inviter = new Actor(invite.invitedBy, profile.email, true, profile);
+  if (invite.kind === 'OWNER') {
+    if (!inviter.isSuperAdmin) throw errors.conflict('INVITE_LAPSED');
+    return;
+  }
+  try {
+    await mayInvite(tx, inviter, invite.orgId!, invite.roles, invite.customRoles, invite.branchIds, acceptorUid);
+  } catch (e) {
+    // Refused (or one of its roles of the organization's own deleted since): the invitation no longer stands.
+    if (e instanceof AppError && (e.reason === 'FORBIDDEN' || e.reason === 'NOT_FOUND')) throw errors.conflict('INVITE_LAPSED');
+    throw e;
+  }
 }
 
 /** The Stories account an email belongs to, if any (an invitation needs none). */
@@ -273,8 +298,10 @@ export const accept = command(
     if (invite.status === 'CANCELLED') throw errors.conflict('INVITE_CANCELLED');
     if (invite.expiresAt.toMillis() <= Date.now()) throw errors.conflict('INVITE_EXPIRED');
     if (!actor.email || !actor.emailVerified || actor.email.toLowerCase() !== invite.email) throw errors.conflict('INVITE_OTHER_EMAIL');
-    // The holder of a valid link, signed in with the address it was sent to: the invitation is theirs.
+    // The holder of a valid link, signed in with the address it was sent to: the invitation is theirs, if whoever sent
+    // it could still give what it gives.
     actor.recordDecision();
+    await assertInviterStill(tx, invite, actor.uid);
     const account = await auth.getUser(actor.uid);
     const target = { uid: actor.uid, email: invite.email, displayName: account.displayName ?? invite.name };
     const status = inviteMachine.assert(invite.status, 'ACCEPTED');
@@ -297,7 +324,11 @@ export const accept = command(
   { limit: { perUser: 20 } },
 );
 
-/** An owner's invitation accepted: their franchise organization, with them as its owner at every branch. Reads first. */
+/**
+ * An owner's invitation accepted: their franchise organization, with them as its owner at every branch and, as for
+ * everyone given roles (organization/staff.ts `planGrant`), their employee record in People, numbered by the
+ * organization's employee series. Reads first.
+ */
 async function makeOwnerOrg(tx: Transaction, actor: Actor, invite: Invite, target: { uid: string; email: string; displayName: string }, inviteId: string, requestId: string) {
   const profile = await tx.get(db.doc(`users/${actor.uid}`));
   if (!profile.exists) throw errors.conflict('NO_PROFILE', 'Sign in to Stories once, then open the link again.');
@@ -307,16 +338,25 @@ async function makeOwnerOrg(tx: Transaction, actor: Actor, invite: Invite, targe
     roles: ['BRANCH_OWNER'], branchIds: [ALL_BRANCHES], status: 'ACTIVE',
   };
   await assertClaimsFit(tx, target.uid, profile.data() as UserProfile, membership);
+  const employeeDoc = employeesCol(ref.id).doc();
+  const staffId = await assignEmployeeCode(tx, ref.id, { uid: target.uid, employeeDocId: employeeDoc.id }, null, '', null);
   // The organization as a Super Admin would make it (organization/orgs.ts), named as invited; the owner adds its
   // branches, plans and settings, and everything else starts as Stories' defaults.
   const org = { name: invite.orgName, type: 'FRANCHISE' as const, status: 'ACTIVE' as const };
   tx.create(ref, { ...org, createdBy: invite.invitedBy, ownerInviteId: inviteId, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-  tx.set(db.doc(`users/${target.uid}/memberships/${ref.id}`), { ...membership, employeeId: null, grantedBy: invite.invitedBy, updatedAt: FieldValue.serverTimestamp() });
+  staffId.commit();
+  tx.create(employeeDoc, {
+    ...newEmployee({ orgId: ref.id, code: staffId.employeeId, fullName: target.displayName || target.email, status: 'ACTIVE', source: 'ROLES', uid: target.uid, email: target.email, branchId: null }),
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  tx.set(db.doc(`users/${target.uid}/memberships/${ref.id}`), { ...membership, employeeId: staffId.employeeId, grantedBy: invite.invitedBy, updatedAt: FieldValue.serverTimestamp() });
   markClaimsStale(tx, target.uid, membership.roles);
   const ctx = { actorUid: actor.uid, actorEmail: actor.email, requestId };
   recordAudit(tx, ctx, ref.id, { action: 'org.create', entityType: 'org', entityId: ref.id, after: { ...org, inviteId } });
   recordAudit(tx, ctx, ref.id, {
-    action: 'invite.accept', entityType: 'membership', entityId: target.uid, after: { roles: membership.roles, branchIds: membership.branchIds, status: 'ACTIVE', inviteId },
+    action: 'invite.accept', entityType: 'membership', entityId: target.uid,
+    after: { roles: membership.roles, branchIds: membership.branchIds, status: 'ACTIVE', inviteId, employeeId: staffId.employeeId, employeeDocId: employeeDoc.id },
   });
   return ref.id;
 }
@@ -330,11 +370,18 @@ const shown = (d: FirebaseFirestore.QueryDocumentSnapshot) => {
   };
 };
 
-/** The organization's invitations, newest first (those who give roles there). */
+/**
+ * The organization's invitations, newest first (those who give roles there): to someone who gives roles at some
+ * branches only, the invitations to those branches (as they see only those branches' staff, and manage only those
+ * invitations).
+ */
 export const list = query('invites-list', z.strictObject({ orgId: id }), async ({ actor, input }) => {
-  await actor.require('staff.manageRoles', input.orgId);
-  const snap = await invitesCol().where('orgId', '==', input.orgId).where('kind', '==', 'STAFF').orderBy('createdAt', 'desc').limit(100).get();
-  return { invites: snap.docs.map(shown) };
+  const { perms, branchIds } = await actor.permissions(input.orgId);
+  if (!perms.has('staff.manageRoles')) throw errors.forbidden();
+  const all = branchIds.includes(ALL_BRANCHES);
+  const snap = await invitesCol().where('orgId', '==', input.orgId).where('kind', '==', 'STAFF').orderBy('createdAt', 'desc').limit(all ? 100 : 300).get();
+  const mine = all ? snap.docs : snap.docs.filter((d) => within(d.get('branchIds') as BranchScope, branchIds));
+  return { invites: mine.slice(0, 100).map(shown) };
 });
 
 /** Invitations to new franchise owners, newest first (Super Admins). */

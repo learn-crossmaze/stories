@@ -19,7 +19,9 @@ have out, from the files its old system exports. This page says how that works t
 One kind per file, Excel (`.xlsx`) or CSV, at most 20,000 rows. The console reads the file in the browser, matches
 its headings to the columns below (the template's headings, the short names, or headings old systems often use, such
 as "Member No." or "Mobile") and sends the rows, 200 at a time (`imports-addRows`). Each row keeps its number in the
-file (the heading is row 1), so the report's row numbers are the ones people see in Excel.
+file (the heading is row 1, and a line with nothing to import leaves a gap), so the report's row numbers are the ones
+people see in Excel. `imports-create` is told how many rows will come (`rowCount`, which the check waits for) and the
+number of the last (`lastRow`, at most 100,000), and `imports-addRows` refuses a row numbered past it.
 
 | Kind | Columns (required in bold) | What it makes |
 |---|---|---|
@@ -28,7 +30,8 @@ file (the heading is row 1), so the report's row numbers are the ones people see
 | Deposits | **oldNumber**, **amount**, paidOn | The deposit held, as one ledger entry on the member's deposit account |
 | Books on loan (`LOANS`) | **oldNumber**, barcode or isbn (+ title), **issuedOn**, dueOn | A loan of the copy to the member, issued then and due then |
 
-Dates are read as `31/12/2026`, `31-12-2026`, `31.12.2026`, `2026-12-31` or an Excel date number. Amounts are rupees
+Dates are read as `31/12/2026`, `31-12-2026`, `31.12.2026`, `2026-12-31` or an Excel date number (5 digits, at most a
+year ahead: a year written alone, such as `2019`, is not a date and is reported as one to fix). Amounts are rupees
 as written (`1500`, `1,500.50`, `₹ 1500`, `Rs. 1500`) and are turned into whole paise as text, so nothing is rounded
 (D25). The template for each kind is downloaded from the page with an example row or two.
 
@@ -48,6 +51,9 @@ Every row is read by `readRow` (`imports/check.ts`) against the rules and the re
 - **Against Stories:** a branch that isn't open, a plan that isn't active (or has ended), a member number not
   imported yet, a mobile number another member already uses, a copy that isn't on the shelf at the member's home
   branch, a member with no plan for a loan, an ISBN with no copy free.
+- **More books than the plan lends:** a loan that would leave the member holding more books than their plan's
+  `maxSimultaneousBooks` (the books they have in Stories, and this file's earlier rows for them) is a warning: the
+  books are brought in all the same, as the member has them, and the desk lends no more until they are back under it.
 - **Already imported:** a row whose key (§4) is in the import index is a warning, "Already imported (row N of an
   earlier import), so it is left out", and is left out of the import. Sending a file again never brings anyone in
   twice.
@@ -83,7 +89,14 @@ branch's member pattern and nobody has it; the series then moves past it. The ol
 
 A plan is brought in as paid in the old system (`paidElsewhereMinor`, nothing due), ending at India midnight after its
 end date; a loan is issued at noon on its issue date and keeps its old due date (`imported.dueOn`). A row that fails
-(its member was deleted meanwhile, say) is `FAILED` with the reason; importing the file again tries it again.
+(its member was deleted meanwhile, say) is `FAILED` with the reason; importing the file again tries it again. A row
+whose transaction throws something other than a refusal in plain words (a write Firestore refuses, contention that
+outlasts the transaction's retries) is tried again on the job's next pass, up to 3 times (`tries` on the row), and then
+is `FAILED` too, so one row never holds up the rest of the file.
+
+Imported members are not new members in Insights ([INSIGHTS.md](INSIGHTS.md)): the "joined" figures (the dashboard, the
+overview, the monthly report, branch targets, the daily summary) leave out members whose `source` is `IMPORT`, who
+joined before Stories (their date is `imported.joinedOn`).
 
 ## 5. Rolling back
 
@@ -94,7 +107,8 @@ child of their own from another import; a plan with a loan or a payment; a depos
 loan returned or a copy moved. If any row is held, **nothing is removed**: the import stays imported and the page
 lists the rows and why ("Notes were written on member CEN-M000123 since the import."). Otherwise every row is undone,
 last row first (children before their guardians), each in its own transaction that checks it again; a row changed in
-between is kept (`KEPT`) and listed. Undoing deletes the records (or puts the member's plan fields back, the copy back
+between is kept (`KEPT`) and listed, and so is a guardian with any child still there (one kept that way): a guardian
+is never removed from under a member who stays. A row that can't be undone after 3 tries is kept as well. Undoing deletes the records (or puts the member's plan fields back, the copy back
 on the shelf), the index key and the counts, with audit entries `member.importUndone`, `subscription.importUndone`,
 `deposit.importUndone` and `loan.importUndone`. Roll back loans before plans, and plans before members.
 
@@ -118,9 +132,9 @@ never meets a time limit and the page can be closed:
 
 | Path | What |
 |---|---|
-| `orgs/{o}/imports/{batchId}` | One import: kind, file name, row count, option, status ([STATE_MACHINES.md](STATE_MACHINES.md) `importBatch`), phase, counts by row state, progress, refused rollback report |
+| `orgs/{o}/imports/{batchId}` | One import: kind, file name, row count and last row number, option, status ([STATE_MACHINES.md](STATE_MACHINES.md) `importBatch`), phase, counts by row state, progress, refused rollback report |
 | `orgs/{o}/imports/{b}/importRows/{n}` | One row: its cells, state, issues, outcome |
-| `orgs/{o}/imports/{b}/seen/{key}` | Which row of the file has each number first (the check's duplicates) |
+| `orgs/{o}/imports/{b}/seen/{key}` | Which row of the file has each number first (the check's duplicates), and each member's rows in a file of books on loan |
 | `orgs/{o}/importKeys/{key}` | The import index: a row brought in, by whom and from where |
 | `orgs/{o}/importTasks/{id}` | A slice of work for the job |
 | `importsWorking/{orgId}_{batchId}` | A batch the job is working on, for the maintenance job |

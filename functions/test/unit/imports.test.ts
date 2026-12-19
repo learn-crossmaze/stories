@@ -16,6 +16,16 @@ describe('parseDate', () => {
   it('refuses what is not a real date', () => {
     for (const v of ['', '31/02/2026', '2026-13-01', '12/31/2026', 'yesterday', '123', undefined]) expect(parseDate(v)).toBeNull();
   });
+
+  it('takes a year written alone for what it is, not a day in 1905, and no Excel day more than a year ahead', () => {
+    for (const v of ['2019', '2024', '1999']) expect(parseDate(v)).toBeNull();
+    expect(parseDate('10000')).toBe('1927-05-18');
+    const now = Date.UTC(2026, 11, 19);
+    expect(parseDate('46375', now)).toBe('2026-12-19');
+    expect(parseDate('46740', now)).toBe('2027-12-19');
+    expect(parseDate('46742', now)).toBeNull();
+    expect(parseDate('99999', now)).toBeNull();
+  });
 });
 
 describe('parseRupees', () => {

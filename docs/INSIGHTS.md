@@ -53,7 +53,9 @@ A column the viewer may not see is left out; a cell for a module that is off at 
 where the desk is On; elsewhere "Not counted"), each against the branch's monthly target with a mark where an even
 pace would have it today: **Target met**, **On track** (at least 90% of the pace), or **Behind**; and the share of
 terms that ended in the last 30 days that were renewed, against the branch's target rate. Without a target the figure stands alone ("No target set"). Words carry it all; the bar only
-shows how full it is.
+shows how full it is. "New members" everywhere in Insights (here, the members overview, the monthly report, the
+daily summary) counts members registered in Stories: members brought in from an old system ([IMPORT.md](IMPORT.md))
+joined before and are left out (`source` `IMPORT`; one more count query, with its own index).
 
 **Staff today**: each branch's staff in on time, in late, on leave, and not in yet, as one bar with the counts beside
 it. **This week**: books issued and returned each day, Monday to Sunday, at the branches in the table where the desk is

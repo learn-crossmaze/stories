@@ -8,7 +8,7 @@ import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { importBatchMachine, type ImportStatus } from '../machines/imports.js';
-import { batchesCol, batchRef, cleanCells, IMPORT_FIELDS, IMPORT_KINDS, type ImportKind, MAX_ROWS, rowRef, rowsCol, ROWS_PER_CALL, tasksCol, workingRef } from './model.js';
+import { batchesCol, batchRef, cleanCells, IMPORT_FIELDS, IMPORT_KINDS, type ImportKind, MAX_LINE, MAX_ROWS, rowRef, rowsCol, ROWS_PER_CALL, tasksCol, workingRef } from './model.js';
 
 // The import's actions (docs/IMPORT.md): a batch is made for a file, its rows sent a few hundred at a time, then
 // checked, imported or rolled back by the job (imports/job.ts), which these actions start. All of it needs the right
@@ -32,16 +32,22 @@ function startJob(tx: Transaction, orgId: string, batchId: string, patch: Record
   tx.create(tasksCol(orgId).doc(), { batchId, at: FieldValue.serverTimestamp() });
 }
 
-/** A new import for one file: its kind, its name and how many rows will be sent. */
+/**
+ * A new import for one file: its kind, its name, how many rows will be sent, and the number of the last of them. Rows
+ * keep their line in the file (the heading is line 1, and empty lines leave gaps), so the last number is not the count.
+ */
 export const create = command(
   'imports-create',
-  z.strictObject({
-    orgId: id,
-    kind: z.enum(IMPORT_KINDS),
-    fileName: z.string().trim().min(1).max(200),
-    rowCount: z.number().int().min(1).max(MAX_ROWS, `A file can have at most ${MAX_ROWS.toLocaleString('en-IN')} rows: split it into several files.`),
-    keepNumbers: z.boolean().default(false),
-  }),
+  z
+    .strictObject({
+      orgId: id,
+      kind: z.enum(IMPORT_KINDS),
+      fileName: z.string().trim().min(1).max(200),
+      rowCount: z.number().int().min(1).max(MAX_ROWS, `A file can have at most ${MAX_ROWS.toLocaleString('en-IN')} rows: split it into several files.`),
+      lastRow: z.number().int().min(1).max(MAX_LINE, `A file can be at most ${MAX_LINE.toLocaleString('en-IN')} lines long: split it into several files.`),
+      keepNumbers: z.boolean().default(false),
+    })
+    .refine((v) => v.lastRow >= v.rowCount, { message: 'must be at least the number of rows', path: ['lastRow'] }),
   async ({ actor, input, requestId }, tx) => {
     await mayImport(actor, input.orgId, tx);
     const ref = batchesCol(input.orgId).doc();
@@ -49,6 +55,7 @@ export const create = command(
       kind: input.kind,
       fileName: input.fileName,
       rowCount: input.rowCount,
+      lastRow: input.lastRow,
       options: { keepNumbers: input.kind === 'MEMBERS' && input.keepNumbers },
       status: importBatchMachine.start('STAGING'),
       phase: null,
@@ -62,7 +69,7 @@ export const create = command(
     });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'import.create', entityType: 'import', entityId: ref.id,
-      after: { kind: input.kind, fileName: input.fileName, rowCount: input.rowCount, keepNumbers: input.keepNumbers },
+      after: { kind: input.kind, fileName: input.fileName, rowCount: input.rowCount, lastRow: input.lastRow, keepNumbers: input.keepNumbers },
     });
     return { batchId: ref.id };
   },
@@ -77,7 +84,7 @@ export const addRows = command(
   'imports-addRows',
   z.strictObject({
     ...batchInput,
-    rows: z.array(z.strictObject({ n: z.number().int().min(1).max(MAX_ROWS + 1), cells: z.record(z.string().max(40), cell) })).min(1).max(ROWS_PER_CALL),
+    rows: z.array(z.strictObject({ n: z.number().int().min(1).max(MAX_LINE), cells: z.record(z.string().max(40), cell) })).min(1).max(ROWS_PER_CALL),
   }),
   async ({ actor, input }, tx) => {
     await mayImport(actor, input.orgId, tx);
@@ -85,9 +92,9 @@ export const addRows = command(
     if (batch.get('status') !== 'STAGING') throw errors.conflict('INVALID_TRANSITION', 'This import has all its rows already.');
     const kind = batch.get('kind') as ImportKind;
     const fields = new Set<string>(IMPORT_FIELDS[kind]);
-    const rowCount = batch.get('rowCount') as number;
+    const lastRow = batch.get('lastRow') as number;
     for (const r of input.rows) {
-      if (r.n > rowCount) throw errors.invalid(`Row ${r.n} is past the ${rowCount} rows this import was made for.`, 'rows');
+      if (r.n > lastRow) throw errors.invalid(`Row ${r.n} is past row ${lastRow}, the last of the file this import was made for.`, 'rows');
       const unknown = Object.keys(r.cells).find((k) => !fields.has(k));
       if (unknown) throw errors.invalid(`"${unknown}" is not a column of this kind of file.`, 'rows');
     }

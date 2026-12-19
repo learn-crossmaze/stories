@@ -163,14 +163,14 @@ export async function readRow(ctx: CheckContext, r: Reader, n: number, c: Cells,
     return { issues: [{ field: null, level: 'WARNING', message: `Already imported (row ${imported.row} of an earlier import), so it is left out.`, fix: 'Nothing to do.' }], imported, plan: null, later: false };
   }
 
-  const reading = await readByKind(ctx, r, c, problem, warn, seen);
+  const reading = await readByKind(ctx, r, n, c, problem, warn, seen);
   const blocked = issues.some((i) => i.level === 'PROBLEM');
   return { issues, imported: null, plan: blocked ? null : reading.plan, later: reading.later };
 }
 
 type Note = (field: string | null, message: string, fix: string) => void;
 
-async function readByKind(ctx: CheckContext, r: Reader, c: Cells, problem: Note, warn: Note, seen: Map<string, DocumentSnapshot> | null): Promise<{ plan: RowPlan | null; later: boolean }> {
+async function readByKind(ctx: CheckContext, r: Reader, n: number, c: Cells, problem: Note, warn: Note, seen: Map<string, DocumentSnapshot> | null): Promise<{ plan: RowPlan | null; later: boolean }> {
   switch (ctx.kind) {
     case 'MEMBERS':
       return readMember(ctx, r, c, problem, warn, seen);
@@ -179,7 +179,7 @@ async function readByKind(ctx: CheckContext, r: Reader, c: Cells, problem: Note,
     case 'DEPOSITS':
       return { plan: await readDeposit(ctx, r, c, problem), later: false };
     case 'LOANS':
-      return { plan: await readLoan(ctx, r, c, problem, warn), later: false };
+      return { plan: await readLoan(ctx, r, c, problem, warn, seen, n), later: false };
   }
 }
 
@@ -334,7 +334,7 @@ async function readDeposit(ctx: CheckContext, r: Reader, c: Cells, problem: Note
   return { kind: 'DEPOSITS', found, account, amountMinor, paidOn };
 }
 
-async function readLoan(ctx: CheckContext, r: Reader, c: Cells, problem: Note, warn: Note): Promise<LoanPlan | null> {
+async function readLoan(ctx: CheckContext, r: Reader, c: Cells, problem: Note, warn: Note, seen: Map<string, DocumentSnapshot> | null, n: number): Promise<LoanPlan | null> {
   const found = await importedMember(ctx, r, c.oldNumber, problem);
   const issuedOn = readDate(c, 'issuedOn', problem);
   if (issuedOn && issuedOn > ctx.today) problem('issuedOn', 'This date is in the future.', FIX.date);
@@ -359,6 +359,16 @@ async function readLoan(ctx: CheckContext, r: Reader, c: Cells, problem: Note, w
     const simple = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
     if (!simple(title).includes(simple(c.title)) && !simple(c.title).includes(simple(title))) {
       warn('title', `The copy is of "${title}", not "${c.title}".`, 'Check the barcode or ISBN; if the copy is right, nothing to do.');
+    }
+  }
+  if (found && subscription) {
+    // More books than the plan lends at once: brought in all the same (the books are with the member), but said, so
+    // the file can be checked. The books they have in Stories, and in the check this file's rows for them up to this one.
+    const max = subscription.get('planSnapshot.maxSimultaneousBooks') as number | undefined;
+    const before = (seen?.get(seenKey('loans', c.oldNumber!))?.get('rows') as number[] | undefined)?.filter((x) => x < n).length ?? 0;
+    const holding = (found.member.activeLoanCount ?? 0) + before + 1;
+    if (max && holding > max) {
+      warn('oldNumber', `This is book ${holding} on loan to member ${found.member.code}, whose plan lends ${max} at a time.`, 'Check the file for books already returned; if the member has them all, nothing to do (they return the extra books before borrowing again).');
     }
   }
   if (!found || !subscription || !copy || !issuedOn || issuedOn > ctx.today) return null;
