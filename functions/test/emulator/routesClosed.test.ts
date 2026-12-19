@@ -90,6 +90,19 @@ const IDS: Record<string, string> = {
   // 2026-12-19: a check-in kiosk and a change made beyond the limits (docs/HRMS.md §8).
   kioskId: 'kiosk_1',
   exceptionId: 'exc_1',
+  // 2026-12-18: enquiries (an enquiry, its follow-up, a website submission, a Facebook lead).
+  enquiryId: 'enq_1',
+  followUpId: 'fu_1',
+  submissionId: 'web_1',
+  leadId: '1234567890',
+  // 2026-12-18: the cash book and expenses (a handover, an entry, an expense).
+  handoverId: 'hand_1',
+  entryId: 'ent_1',
+  expenseId: 'exp_1',
+  // 2026-12-19: purchasing (a vendor, a purchase order, a vendor's bill).
+  vendorId: 'ven_1',
+  orderId: 'po_1',
+  billId: 'bill_1',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -108,6 +121,18 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   // 2026-12-19: the key a device makes for itself (43 characters), and field days that start today.
   'kiosk-create': { secret: 'A'.repeat(43) },
   'attendance-setFieldDays': { from: '2099-01-01', to: '2099-01-01' },
+  // 2026-12-18: a petty cash spend needs a receipt or a reason why there is none.
+  'cash-spendPetty': { noReceiptReason: 'Probe reason' },
+  // 2026-12-18: the list of expense categories needs one in use.
+  'expenses-saveSettings': { categories: [{ id: null, name: 'Probe category', active: true }] },
+  // 2026-12-19: an order needs a line, and its deliveries and bills name lines of it.
+  'purchasing-save': { lines: [{ kind: 'OTHER', title: 'Probe item', quantity: 1, unitPriceMinor: 100 }] },
+  'purchasing-receiveItems': { lines: [{ lineId: 'L1', quantity: 1 }] },
+  'purchasing-saveBill': { lines: [{ lineId: 'L1', quantity: 1 }] },
+  // 2026-12-19: a percentage discount names its percentage; GST settings may be saved without a registration (invoices off).
+  'discounts-save': { kind: 'PERCENT', percent: 10 },
+  'invoices-saveSettings': { registration: null },
+  'invoices-saveBranch': { registration: null },
   // A week is named by its Monday.
   ...Object.fromEntries(
     ['reviews-get', 'reviews-start', 'reviews-refreshFigures', 'reviews-save', 'reviews-close', 'reviews-reopen', 'reviews-addAction'].map((a) => [a, { week: '2026-11-16' }]),
@@ -162,6 +187,31 @@ async function seed() {
     }),
     org(`branchReviews/${A}__2026-11-16`, { week: '2026-11-16', status: 'OPEN', version: 1, agenda: [], minutes: '', attendees: '', figures: null, snapshot: null }),
     org(`reviewActions/${IDS.actionId}`, { text: 'Probe action', owner: { uid: null, name: 'Someone' }, dueOn: '2026-11-20', status: 'OPEN', raisedWeek: '2026-11-16', doneWeek: null, note: '' }),
+    org(`enquiries/${IDS.enquiryId}`, {
+      source: 'WALK_IN', phone: '+919876543210', email: '', interests: { children: true, adult: false, planId: null, planName: null }, notes: '', owner: null,
+      status: 'NEW', lostReason: null, lostNote: '', member: null, referrer: null, origin: null, nextFollowUp: null, month: '2026-11', version: 1,
+    }),
+    org(`enquiryFollowUps/${IDS.followUpId}`, { enquiryId: IDS.enquiryId, dueOn: '2026-11-20', note: '', owner: null, status: 'OPEN', outcome: '', remindedOn: null }),
+    at(`siteSubmissions/${IDS.submissionId}`, { form: 'MEMBERSHIP', phone: '+91 98765 43210', email: '', message: '', readers: 'Children', handled: false }),
+    org(`metaLeads/${IDS.leadId}`, { status: 'FAILED', formId: '111', tries: 5 }),
+    org(`cashHandovers/${IDS.handoverId}`, { number: 'CH-PRB-0001', amountMinor: 1000, status: 'SUBMITTED', day: '2026-11-20', from: { uid: 'someone-else', name: 'Someone' }, to: { uid: 'someone-else', name: 'Someone' } }),
+    org(`cashEntries/${IDS.entryId}`, { book: 'PETTY', kind: 'SPEND', direction: 'OUT', amountMinor: 1000, day: '2026-11-20', number: 1, note: 'Probe spend', receipt: null }),
+    org(`expenses/${IDS.expenseId}`, {
+      number: 'EX-PRB-00001', kind: 'EXPENSE', category: { id: 'cat_1', name: 'Stationery' }, vendor: 'Probe vendor', description: 'Probe expense', billDate: '2026-11-20',
+      month: '2026-11', amountMinor: 1000, gstMinor: 0, dueOn: null, attachment: null, noBillReason: 'None', status: 'SUBMITTED',
+      approval: { level: 'BRANCH', limitMinor: 500000 }, createdBy: { uid: 'someone-else', name: 'Someone' }, paid: null,
+    }),
+    org(`vendors/${IDS.vendorId}`, { name: 'Probe vendor', nameLower: 'probe vendor', phone: '+91 98765 43210', email: '', gstin: null, paymentTermsDays: 30, bank: null }),
+    org(`purchaseOrders/${IDS.orderId}`, {
+      number: 'PO-2026-00001', vendor: { id: IDS.vendorId, name: 'Probe vendor', gstin: null, phone: '', email: 'probe@example.test', address: null, paymentTermsDays: 30 },
+      orderDate: '2026-11-20', expectedOn: null, notes: '', status: 'PENDING', approval: { level: 'BRANCH', selfApproveMinor: 0, branchLimitMinor: 500000 },
+      lines: [{ lineId: 'L1', kind: 'OTHER', bookId: null, isbn: null, title: 'Probe item', author: '', quantity: 2, unitPriceMinor: 100, discountBp: 0, gstBp: 0, grossMinor: 200, discountMinor: 0, taxableMinor: 200, gstMinor: 0, totalMinor: 200, receivedQty: 0, billedQty: 0 }],
+      totals: { grossMinor: 200, discountMinor: 0, taxableMinor: 200, gstMinor: 0, totalMinor: 200 }, createdBy: { uid: 'someone-else', name: 'Someone' }, sent: null, pdf: null, billedMinor: 0,
+    }),
+    org(`vendorBills/${IDS.billId}`, {
+      orderId: IDS.orderId, orderNumber: 'PO-2026-00001', vendor: { id: IDS.vendorId, name: 'Probe vendor' }, billNumber: 'INV-1', billDate: '2026-11-20', month: '2026-11', dueOn: '2026-12-20',
+      lines: [{ lineId: 'L1', title: 'Probe item', quantity: 1, expectedMinor: 100 }], amountMinor: 100, gstMinor: 0, expectedMinor: 100, differenceMinor: 0, flags: [], differenceNote: '', status: 'UNPAID', paid: null,
+    }),
   ]);
 }
 

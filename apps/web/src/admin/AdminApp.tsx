@@ -101,6 +101,28 @@ const FeedbackPage = lazyPage(() => import('./feedback/FeedbackPage'), 'Feedback
 const FeedbackResultsPage = lazyPage(() => import('./feedback/FeedbackResults'), 'FeedbackResultsPage');
 const PostersPage = lazyPage(() => import('./feedback/Posters'), 'PostersPage');
 const ReviewsPage = lazyPage(() => import('./reviews/ReviewsPage'), 'ReviewsPage');
+const EnquiriesPage = lazyPage(() => import('./enquiries/EnquiriesPage'), 'EnquiriesPage');
+const EnquiryPage = lazyPage(() => import('./enquiries/EnquiryPage'), 'EnquiryPage');
+const EnquiriesOverviewPage = lazyPage(() => import('./enquiries/EnquiriesOverview'), 'EnquiriesOverviewPage');
+const EnquirySettingsPage = lazyPage(() => import('./enquiries/EnquirySettings'), 'EnquirySettingsPage');
+const FacebookLeadsPage = lazyPage(() => import('./enquiries/FacebookLeads'), 'FacebookLeadsPage');
+const CashBookPage = lazyPage(() => import('./cash/CashBook'), 'CashBookPage');
+const CashReportsPage = lazyPage(() => import('./cash/CashReports'), 'CashReportsPage');
+const ExpensesPage = lazyPage(() => import('./expenses/ExpensesPage'), 'ExpensesPage');
+const ExpensePage = lazyPage(() => import('./expenses/ExpensePage'), 'ExpensePage');
+const BillsDuePage = lazyPage(() => import('./expenses/BillsDue'), 'BillsDuePage');
+const ExpenseReportsPage = lazyPage(() => import('./expenses/ExpenseReports'), 'ExpenseReportsPage');
+const ExpenseSettingsPage = lazyPage(() => import('./expenses/ExpenseSettings'), 'ExpenseSettingsPage');
+const PurchaseOrdersPage = lazyPage(() => import('./purchasing/PurchaseOrdersPage'), 'PurchaseOrdersPage');
+const PurchaseOrderPage = lazyPage(() => import('./purchasing/PurchaseOrderPage'), 'PurchaseOrderPage');
+const VendorsPage = lazyPage(() => import('./purchasing/VendorsPage'), 'VendorsPage');
+const VendorBillsPage = lazyPage(() => import('./purchasing/VendorBillsPage'), 'VendorBillsPage');
+const PurchasingReportsPage = lazyPage(() => import('./purchasing/PurchasingReports'), 'PurchasingReportsPage');
+const PurchasingSettingsPage = lazyPage(() => import('./purchasing/PurchasingSettings'), 'PurchasingSettingsPage');
+const InvoicesPage = lazyPage(() => import('./invoices/InvoicesPage'), 'InvoicesPage');
+const GstSettingsPage = lazyPage(() => import('./invoices/GstSettings'), 'GstSettingsPage');
+const DiscountsPage = lazyPage(() => import('./invoices/Discounts'), 'DiscountsPage');
+const DiscountApprovalsPage = lazyPage(() => import('./invoices/DiscountApprovals'), 'DiscountApprovalsPage');
 
 /**
  * Guards a page with the rule of the menu item it belongs to, and with its module's switch where the person works
@@ -146,6 +168,23 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminFeedback, guard(paths.adminFeedback, <FeedbackPage />)],
         [paths.adminFeedbackForm(':formId'), guard(paths.adminFeedback, <FeedbackResultsPage />)],
         [paths.adminPosters, guard(paths.adminPosters, <PostersPage />)],
+        [paths.adminEnquiries, guard(paths.adminEnquiries, <EnquiriesPage />)],
+        [paths.adminEnquiry(':enquiryId'), guard(paths.adminEnquiries, <EnquiryPage />)],
+        [paths.adminEnquiriesOverview, guard(paths.adminEnquiriesOverview, <EnquiriesOverviewPage />)],
+        [paths.adminCash, guard(paths.adminCash, <CashBookPage />)],
+        [paths.adminCashReports, guard(paths.adminCashReports, <CashReportsPage />)],
+        [paths.adminExpenses, guard(paths.adminExpenses, <ExpensesPage />)],
+        [paths.adminExpense(':expenseId'), guard(paths.adminExpenses, <ExpensePage />)],
+        [paths.adminBillsDue, guard(paths.adminBillsDue, <BillsDuePage />)],
+        [paths.adminExpenseReports, guard(paths.adminExpenseReports, <ExpenseReportsPage />)],
+        [paths.adminPurchaseOrders, guard(paths.adminPurchaseOrders, <PurchaseOrdersPage />)],
+        [paths.adminPurchaseOrder(':orderId'), guard(paths.adminPurchaseOrders, <PurchaseOrderPage />)],
+        [paths.adminVendors, guard(paths.adminVendors, <VendorsPage />)],
+        [paths.adminVendorBills, guard(paths.adminVendorBills, <VendorBillsPage />)],
+        [paths.adminPurchasingReports, guard(paths.adminPurchasingReports, <PurchasingReportsPage />)],
+        [paths.adminInvoices, guard(paths.adminInvoices, <InvoicesPage />)],
+        [paths.adminDiscounts, guard(paths.adminDiscounts, <DiscountsPage />)],
+        [paths.adminDiscountApprovals, guard(paths.adminDiscountApprovals, <DiscountApprovalsPage />)],
     ] as [string, ReactNode][]),
     ...([
         [paths.adminMyAttendance, inModule(paths.adminMyAttendance, <MyAttendancePage />)],
@@ -188,6 +227,11 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminSettingsPayroll, guard(paths.adminSettingsPayroll, <PayrollSettingsPage />)],
         [paths.adminSettingsWhatsApp, guard(paths.adminSettingsWhatsApp, <WhatsAppPage />)],
         [paths.adminSettingsDelivery, guard(paths.adminSettingsDelivery, <DeliverySettingsPage />)],
+        [paths.adminSettingsEnquiries, guard(paths.adminSettingsEnquiries, <EnquirySettingsPage />)],
+        [paths.adminSettingsExpenses, guard(paths.adminSettingsExpenses, <ExpenseSettingsPage />)],
+        [paths.adminSettingsPurchasing, guard(paths.adminSettingsPurchasing, <PurchasingSettingsPage />)],
+        [paths.adminSettingsInvoices, guard(paths.adminSettingsInvoices, <GstSettingsPage />)],
+        [paths.adminFacebookLeads, guard(paths.adminFacebookLeads, <FacebookLeadsPage />)],
         [paths.adminSettings, guard(paths.adminSettings, <SettingsHubPage />)],
         [paths.adminBranding, guard(paths.adminBranding, <BrandingPage />)],
         [paths.adminRoles, guard(paths.adminRoles, <RolesPage />)],

@@ -58,6 +58,7 @@ export const et = {
     RESERVATIONS: 'Reservations',
     DELIVERY: 'Delivery',
     STAFF: 'Staff',
+    VENDORS: 'Vendors',
     ALERTS: 'Alerts for managers',
   } as Record<string, string>,
   colEvent: 'Notification',

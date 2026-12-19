@@ -105,6 +105,27 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'feedback.': 'feedback.manage',
   // Weekly branch reviews and their action points (reviews/): the minutes are for those who hold the reviews.
   'review.': 'reviews.manage',
+  // Enquiries (enquiries/): a person's name, number and notes, for those who see the branch's enquiries. Linking one
+  // to a member names the member too, which the enquiry's readers see on it anyway.
+  'enquiry.': 'enquiries.view',
+  // The cash book (cashbook/): entries, petty cash, handovers and closes, for those who see the branch's cash book.
+  'cash.': 'cash.view',
+  // Bills and expenses (expenses/): amounts, vendors and how they were paid, for those who approve the branch's.
+  'expense.': 'expenses.approve',
+  // Purchasing (purchasing/): vendors (never their bank account, only its last digits), purchase orders, their
+  // deliveries and the vendors' bills, for those who see the branch's purchasing. A vendor is the organization's, so
+  // its entries have no branch and need every branch.
+  'vendor.': 'purchasing.view',
+  'purchase.': 'purchasing.view',
+  // Member discounts (billing/discounts.ts): the list the owners keep and the approval amount are settings, read by
+  // every audit reader; a discount approved or rejected on a plan is a member's subscription ('subscription.' above).
+  'discount.': null,
+  'config.discounts': null,
+  // GST settings (invoices/settings.ts): the organization's or a branch's registration (legal name, GSTIN), series and
+  // rates are printed on every invoice anyway, so every audit reader.
+  'config.invoices': null,
+  // The Facebook lead connection (Super Admins): the Page and which form goes to which branch, never the token.
+  'config.metaLeads': null,
   'org.': null,
   'roles.': null,
   'site.': null,

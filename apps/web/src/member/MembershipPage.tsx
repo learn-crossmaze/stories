@@ -7,7 +7,10 @@ import {
   cancelUnpaid,
   checkOnlinePayment,
   currentTerm,
+  downloadMyInvoice,
+  downloadMyReceipt,
   type Membership,
+  type MyPayment,
   type MyPlan,
   myUpgradeQuote,
   pendingSubscription,
@@ -15,6 +18,7 @@ import {
   subscribeToPlan,
   upgradeMyPlan,
 } from '../data/me';
+import { useAction } from '../shared/Dialog';
 import { useAsync } from '../shared/useAsync';
 import { PendingUpgrade, UpgradeChooser } from '../shared/Upgrade';
 import { day, money } from '../shared/format';
@@ -30,6 +34,42 @@ import { Page, WithMembership, PlanBadge } from './common';
 /** The newest payment page still open for this membership (to go back to it after leaving it). */
 const openPaymentUrl = (m: Membership) =>
   [...m.paymentRequests].filter((r) => r.url && Date.parse(r.expiresAt) > Date.now()).sort((a, b) => b.expiresAt.localeCompare(a.expiresAt))[0]?.url ?? null;
+
+/**
+ * A payment's receipt (money received; money that couldn't be applied has one when it was numbered), its tax invoice
+ * where one was issued, a refund's credit note.
+ */
+function Papers({ m, p }: { m: Membership; p: MyPayment }) {
+  const action = useAction();
+  const receipt = p.direction === 'IN' && (p.status === 'SUCCESS' || (p.status === 'NEEDS_ATTENTION' && !!p.receipt));
+  const invoice = p.direction === 'IN' ? p.invoice : null;
+  const credit = p.direction === 'OUT' ? p.creditNote : null;
+  if (!receipt && !invoice && !credit) return null;
+  return (
+    <span className="paper-links">
+      {receipt && (
+        <button type="button" className="btn btn-text" disabled={action.busy} aria-label={p.receipt ? t.meReceiptOf(p.receipt.number) : undefined} onClick={() => void action.run(() => downloadMyReceipt(m, p.id))}>
+          {t.meReceipt}
+        </button>
+      )}
+      {invoice && (
+        <button type="button" className="btn btn-text" disabled={action.busy} aria-label={t.meInvoiceOf(invoice.number)} onClick={() => void action.run(() => downloadMyInvoice(m, invoice.invoiceId))}>
+          {t.meInvoice}
+        </button>
+      )}
+      {credit && (
+        <button type="button" className="btn btn-text" disabled={action.busy} aria-label={t.meCreditNoteOf(credit.number)} onClick={() => void action.run(() => downloadMyInvoice(m, credit.invoiceId))}>
+          {t.meCreditNote}
+        </button>
+      )}
+      {action.error && (
+        <span className="field-error" role="alert">
+          {action.error}
+        </span>
+      )}
+    </span>
+  );
+}
 
 /** Upgrade mid-term: the credit for the days left and the price of each bigger plan today. */
 function UpgradeSection({ m, busy, onUpgrade }: { m: Membership; busy: boolean; onUpgrade: Parameters<typeof UpgradeChooser>[0]['onUpgrade'] }) {
@@ -248,6 +288,7 @@ function MembershipBody({ m }: { m: Membership }) {
                   <th scope="col">{t.meFor}</th>
                   <th scope="col">{t.meMethod}</th>
                   <th scope="col">{t.meAmount}</th>
+                  <th scope="col">{t.mePapers}</th>
                 </tr>
               </thead>
               <tbody>
@@ -259,6 +300,9 @@ function MembershipBody({ m }: { m: Membership }) {
                     <td className="nowrap">
                       {p.direction === 'OUT' ? '−' : ''}
                       {money(p.amountMinor)}
+                    </td>
+                    <td>
+                      <Papers m={m} p={p} />
                     </td>
                   </tr>
                 ))}

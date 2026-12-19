@@ -4,6 +4,7 @@ import type { Guide } from '../kit';
 import { guide as activityLog } from './activity-log';
 import { guide as attendance } from './attendance';
 import { guide as birthdays } from './birthdays';
+import { guide as cashBook } from './cash-book';
 import { guide as catalogue } from './catalogue';
 import { guide as dailySummary } from './daily-summary';
 import { guide as dashboard } from './dashboard';
@@ -11,6 +12,8 @@ import { guide as deliveries } from './deliveries';
 import { guide as desk } from './desk';
 import { guide as emailNotifications } from './email-notifications';
 import { guide as employees } from './employees';
+import { guide as enquiries } from './enquiries';
+import { guide as expenses } from './expenses';
 import { guide as exportsFiles } from './exports-files';
 import { guide as feedback } from './feedback';
 import { guide as help } from './help';
@@ -19,16 +22,19 @@ import { guide as inventory } from './inventory';
 import { guide as kiosks } from './kiosks';
 import { guide as leave } from './leave';
 import { guide as masterControl } from './master-control';
+import { guide as memberDiscounts } from './member-discounts';
 import { guide as members } from './members';
 import { guide as missingDetails } from './missing-details';
 import { guide as myEmployment } from './my-employment';
 import { guide as payroll } from './payroll';
 import { guide as plansPayments } from './plans-payments';
+import { guide as purchasing } from './purchasing';
 import { guide as reports } from './reports';
 import { guide as reservations } from './reservations';
 import { guide as reviews } from './reviews';
 import { guide as signingIn } from './signing-in';
 import { guide as speedFiles } from './speed-files';
+import { guide as taxInvoices } from './tax-invoices';
 import { guide as training } from './training';
 import { guide as transfers } from './transfers';
 import { guide as website } from './website';
@@ -46,11 +52,17 @@ export const GUIDES: readonly Guide[] = [
   inventory,
   members,
   plansPayments,
+  memberDiscounts,
   birthdays,
   missingDetails,
   feedback,
+  enquiries,
   website,
   whatsapp,
+  cashBook,
+  expenses,
+  taxInvoices,
+  purchasing,
   employees,
   attendance,
   kiosks,

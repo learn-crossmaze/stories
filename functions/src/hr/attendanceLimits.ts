@@ -13,7 +13,7 @@ import { auditCtx } from './common.js';
 import { requireFor } from './model.js';
 
 /**
- * Attendance rules an organization sets, a branch may set its own (docs/DECISIONS.md D31, D60, D62): whether phones
+ * Attendance rules an organization sets, a branch may set its own (docs/DECISIONS.md D31, D56, D58): whether phones
  * check in only inside the branch's area, and the limits on hand-made changes (how many corrections someone may ask
  * for in a month, how far back). Kept in orgs/{o}/config/attendance, a branch's own under `branches.{branchId}`.
  *

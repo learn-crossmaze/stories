@@ -111,6 +111,11 @@ describe('routers', () => {
       'me-cancelDelivery': { perUser: 20 },
       'me-feedback': { perUser: 120 },
       'me-feedbackAnswer': { perUser: 20 },
+      // 2026-12-18: the member app's refer-a-friend card (enquiries/referrals.ts).
+      'me-referral': { perUser: 60 },
+      // 2026-12-19: a receipt, tax invoice or credit note as a PDF (members/me.ts).
+      'me-receipt': { perUser: 60 },
+      'me-invoice': { perUser: 60 },
       // The second sign-in step (platform/secondStep.ts): what bounds guessing a code.
       'signin-sendCode': { perUser: 10 },
       'signin-verifyCode': { perUser: 20 },

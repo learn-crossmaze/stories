@@ -1,5 +1,5 @@
 /**
- * Checking in only at the branch (docs/HRMS.md §8, "Where staff check in"; docs/DECISIONS.md D60): the arithmetic,
+ * Checking in only at the branch (docs/HRMS.md §8, "Where staff check in"; docs/DECISIONS.md D56): the arithmetic,
  * kept free of Firestore so it can be unit tested. A branch's area is a point and a radius in metres; a phone sends
  * where it is and how sure it is of that (its accuracy, in metres).
  */

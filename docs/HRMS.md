@@ -347,7 +347,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 - **Reopen** (`attendance-reopen`): unlocks the month with a reason and marks the summaries out of date until the
   month is finalized again. Payroll refuses out-of-date summaries.
 
-**Where staff check in** (`functions/src/hr/attendancePlaces.ts`, `checkInArea.ts`; docs/DECISIONS.md D60)
+**Where staff check in** (`functions/src/hr/attendancePlaces.ts`, `checkInArea.ts`; docs/DECISIONS.md D56)
 
 - A branch's **check-in area** is a point and a radius in metres (25 to 2000). A manager at the branch
   (`attendance.manage`) sets it under Attendance → **Check-in places** (`attendance-setCheckInArea`): standing at the
@@ -371,7 +371,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   come can be taken back; one that has passed stays. The day's record keeps the field day (`fieldDay`). Audited
   (`attendance.fieldDays`, `attendance.fieldDayRemoved`).
 
-**Limits on hand-made changes** (`functions/src/hr/attendanceLimits.ts`; D62)
+**Limits on hand-made changes** (`functions/src/hr/attendanceLimits.ts`; D58)
 
 - The organization (and a branch, its own) may set how many corrections a person may ask for in a month
   (`correctionsPerMonth`, 1–31) and how far back (`correctionDaysBack`, 1–365 days). None as standard.
@@ -389,7 +389,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   (`attendance-reviewException`); never one they made. Audited (`attendance.exceptionReviewed`). Its moves are
   declared in `functions/src/machines/hr.ts` ([STATE_MACHINES.md](STATE_MACHINES.md#attendance-exception-attendanceexception)).
 
-**Register** (`attendance-register`, `functions/src/hr/register.ts`, `registerRules.ts`; D63)
+**Register** (`attendance-register`, `functions/src/hr/register.ts`, `registerRules.ts`; D59)
 
 - A branch's month (head office's with `branchId: null`), people by days, for those who see the branch's attendance.
   Read from the month's day records, summaries, holidays, field days and exceptions of that branch (equality queries
@@ -405,7 +405,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   `attendance-register-<month>-<branch>-<date>`).
 
 **Check-in kiosk** (module `kiosk`, Off on the live project until switched on; `functions/src/hr/kiosk.ts`,
-`kioskPublic.ts`, `kioskRules.ts`; D61)
+`kioskPublic.ts`, `kioskRules.ts`; D57)
 
 - A branch manager (`kiosks.manage`: Branch Owner, Senior Librarian, HR) turns a tablet into the branch's kiosk:
   signed in on it, **Kiosks → Make this device a kiosk** (`kiosk-create`). Where *Check in only at the branch* is on

@@ -11,7 +11,7 @@ import { employeesCol, requireFor } from './model.js';
 import { absenceLook, cellOf, type DayRecord, totalsOf } from './registerRules.js';
 
 /**
- * The attendance register (docs/HRMS.md §8, "Register"; docs/DECISIONS.md D63): a branch's month (head office's with
+ * The attendance register (docs/HRMS.md §8, "Register"; docs/DECISIONS.md D59): a branch's month (head office's with
  * `branchId: null`), people by days, read from the day records, summaries, holidays, field days and exceptions of
  * that branch and month (equality queries only, so no index of its own), for those who see the branch's attendance.
  * Changes nothing. The people are those at the branch employed at some point in the month, and anyone with days

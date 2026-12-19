@@ -11,6 +11,10 @@ Until the online gateway arrives (Phase 2, Razorpay), subscriptions and deposits
   activates the subscription and posts DEPOSIT_COLLECTED to the deposit ledger, with an audit entry.
 - **Idempotent:** a retried request (same `requestId`) returns the first result; a second payment for an already
   active subscription is rejected (tested: exactly one payment, one activation).
+- **Cash** taken at the counter is also entered in the branch's **cash book**, in the same transaction, where the
+  Cash book module is On there (docs/CASHBOOK.md §2): once per payment, so nobody enters it twice. So are cash
+  refunds (`payments-refund`, `deposits-refund`) and delivery fees paid in cash at the counter; a fee a rider took
+  in cash at the door is entered when the rider hands it in (`deliveries-handInFees`).
 - **Sold and paid in one step:** at the counter, `subscriptions-create` with `payment: {method, amountMinor,
   reference}` does the sale and the payment in the same transaction. The caller needs `subscriptions.manage` **and**
   `payments.recordOffline` at the member's branch, and the amount must equal the plan fee plus the deposit top-up the
@@ -29,6 +33,12 @@ Until the online gateway arrives (Phase 2, Razorpay), subscriptions and deposits
   counters selling to the same member at once can both be paid (one current term, one next term).
   [OPEN QUESTION for the owner: should a paid sale be refused for a while after the current term was activated?]
 - Deposit refunds are recorded as outgoing payments (`direction: OUT`, purpose DEPOSIT_REFUND).
+- **Receipts and GST invoices:** every payment a member makes is numbered from its branch's receipt series in its own
+  transaction and has a receipt (*Receipt* on the payment, or the member's account); where the branch issues GST
+  invoices the same transaction issues the tax invoice, and a refund of it a credit note once the money has gone back
+  (docs/INVOICES.md). A plan with a member discount waiting for approval can't be paid (`DISCOUNT_NEEDS_APPROVAL`,
+  docs/INVOICES.md §6), nor one sold with GST added on top while its branch no longer issues tax invoices
+  (`GST_TERMS_CHANGED`, docs/INVOICES.md §3).
 
 Amounts are integers in **paise**; currency INR.
 
@@ -85,8 +95,10 @@ Amounts are integers in **paise**; currency INR.
   `ONLINE_UPI_QR`, reference = Razorpay payment id, `gateway` ids), subscription activated, deposit collected into
   the ledger, audit entry. It is **idempotent** (a repeated webhook does nothing). Money that can't be applied —
   the request or the subscription was cancelled, the subscription was already paid, the amount differs, the
-  membership is suspended or closed, or the deposit is being settled — is recorded with status `NEEDS_ATTENTION`
-  for finance to refund or apply by hand; the subscription is not changed.
+  membership is suspended or closed, the deposit is being settled, a member discount still awaits approval, or GST
+  was added on top at the sale and the branch no longer issues tax invoices — is recorded with status
+  `NEEDS_ATTENTION` for finance to refund or apply by hand; the subscription is not changed. It still gets a receipt
+  saying it isn't applied yet, without a tax invoice (docs/INVOICES.md §2).
 - *Cancel request* (`payments-cancelRequest`) asks Razorpay to cancel the link / close the QR code first, outside
   any transaction, then records it if the request is still open. "Already cancelled" at Razorpay counts as done, so
   repeating it is safe; a link that was paid meanwhile can't be cancelled (the payment is applied instead).
@@ -146,7 +158,9 @@ organisation setting" (`payments-setRefundLimit`, `config.manage`; stored in pai
    (`ALREADY_DECIDED` for the other).
 3. **No money moves before the approval.** On approval the amount, deposit part and payment are checked again and
    the refund is made as above, its id `rf_<refundRequestId>`: a counter refund is recorded (SUCCESS; for a UPI or
-   bank transfer, whoever approves makes the transfer and enters its reference, which the approval needs); a Razorpay
+   bank transfer, whoever approves makes the transfer and enters its reference, which the approval needs; cash paid
+   back leaves the branch's cash book and an invoiced payment gets its credit note, as for a refund made directly,
+   docs/CASHBOOK.md, docs/INVOICES.md §5); a Razorpay
    one is reserved (PROCESSING) in the approval's transaction and Razorpay is asked just **after** it commits. The
    ask is claimed (`gateway.askedAt`) before it is sent, so a retried step checks with Razorpay instead of asking
    twice; no answer leaves it PROCESSING and the step tries again (the nightly check too); a definite refusal marks it
@@ -170,7 +184,7 @@ limit.
   can't cover and the error is shown). Speed: *normal* (5–7 working days, no fee) or *instant* where the bank allows
   (Razorpay charges a fee). Full or partial; several partial refunds may add up to the payment.
 - **Counter payments** can't go back through Razorpay: the money is returned at the counter and recorded (cash,
-  UPI or bank transfer, with the reference for UPI and bank).
+  UPI or bank transfer, with the reference for UPI and bank); a cash refund leaves the branch's cash book, docs/CASHBOOK.md §2).
 
 **Records:** each refund is a payment with `direction: OUT`, `purpose: REFUND` and `refundOf` (the payment
 refunded), with the reason, who made it and the Razorpay refund id. The original payment keeps `refundedMinor`

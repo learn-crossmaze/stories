@@ -12,6 +12,7 @@ import { SELECTED_KEY, useMemberData } from './memberData';
 import { MemberSwitcher } from './common';
 import { maskAadhaar } from '../shared/aadhaar';
 import { cardInfo, clearCards, loadCards } from './offlineCard';
+import { InviteFriends, referralOn } from './Referral';
 
 // Profile, ID card and appearance settings.
 
@@ -62,6 +63,7 @@ export function ProfilePage() {
           <IdCardPanel info={cardInfo(current)} />
         </section>
       )}
+      {current && referralOn(current) && <InviteFriends key={current.memberId} m={current} />}
       {current && (
         <section className="section">
           <h2>{t.meMembershipDetails}</h2>

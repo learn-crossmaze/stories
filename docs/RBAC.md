@@ -77,6 +77,18 @@ D31). Refunds follow the same pattern (D40): above the refund limit (Library rul
 own), `payments.refund` only asks for the refund, and someone else holding `payments.approveRefund` at the payment's
 branch (Branch Owner, Finance) approves or rejects it; nobody approves a refund they asked for. Payroll approval
 likewise (never the preparer or submitter).
+Expenses and bills (`expenses.approve`) are decided by amount: up to the branch's limit at the branch, above it only
+with all branches, and never by the person who raised them (docs/EXPENSES.md §3). Cash handed over by a branch is
+received only by someone with `cash.manage` for all branches, never by the person handing it over (docs/CASHBOOK.md §5).
+Purchase orders (`purchasing.approve`) are approved by their total: up to the organization's self-approval amount as
+they are sent, up to the branch's limit at the branch, above it only with all branches, and never by the person who
+raised them; vendors, which belong to no branch, are changed only with `purchasing.manage` for all branches, and their
+contact, address, GSTIN and bank details are read only with `purchasing.view` for all branches (those who see
+purchasing at some branches pick a vendor by its name and terms; each order shows its own vendor's contact; D52,
+docs/PURCHASING.md §2, §4).
+Member discounts above the organization's amount (`discounts.approve`) are decided at the plan's branch and never by
+the person who gave them; the discount list (`discounts.manage`) and the GST registration (`invoices.configure`) count
+only for those with all branches (D54, D55, docs/INVOICES.md §1, §6).
 
 **Master control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
 branches), read-only; only a **Super Admin** changes the switches (`modules-set`). A module switched off is refused
@@ -255,6 +267,11 @@ opens that kind of record in the rules:
 | `copies.*`, `copy.*`, `location.*`, `transfer.*` | `books.view` |
 | `feedback.*` (forms; answers are not audited, docs/FEEDBACK.md §3) | `feedback.manage` |
 | `review.*` (weekly reviews and their action points) | `reviews.manage` |
+| `enquiry.*` (a person's name, number and notes; the member they joined as; docs/ENQUIRIES.md) | `enquiries.view` |
+| `cash.*` (cash book entries, petty cash, handovers, closes; docs/CASHBOOK.md) | `cash.view` |
+| `expense.*` (amounts, vendors, how they were paid; docs/EXPENSES.md) | `expenses.approve` |
+| `vendor.*`, `purchase.*` (vendors with their account's last digits only, purchase orders, deliveries, vendor bills; docs/PURCHASING.md) | `purchasing.view` |
+| `discount.*`, `config.discounts`, `config.invoices*` (the discount list and the GST registration, printed on every invoice anyway; docs/INVOICES.md) | none: `audit.view` alone |
 | settings: `branch.*` (incl. gateway, delivery, WhatsApp, numbering), `whatsapp.*`, `plan.*`, `department.*`, `designation.*`, `documentType.*`, `leaveType.*`, `letterTemplate.*`, `shift.*`, `holiday.*`, `hr.*`, `payroll.settings`, `config.*`, `org.*`, `roles.*`, `site.*` | none: `audit.view` alone |
 
 An action that matches no key keeps its details for Super Admins (`org.manage`, which no role holds); a unit test
@@ -322,8 +339,10 @@ everything else                                        closed to every client
 ```
 
 Every file is written by an action that checks the right at the record's branch. Employees' documents and letters
-(`documents-open`, `offers-open`, audited) and CVs sent with the website's job form (`site-resume`) are opened only
-through an action too. Covers, website pictures, staff photos and organization logos are shown by a download address
+(`documents-open`, `offers-open`, audited), CVs sent with the website's job form (`site-resume`), petty cash receipts
+(`cash-receipt`) and the bills of expenses (`expenses-file`) are opened only through an action too; a purchase order's
+PDF is made by `purchasing-pdf` for those who see the branch's purchasing, and the copy kept for the vendor's email is
+read only by the email's sender. Covers, website pictures, staff photos and organization logos are shown by a download address
 with a random token, given only to those the action let save or read the record. Every place the app keeps files,
 and the record that owns each file there, is in the file register (`functions/src/core/files.ts`;
 docs/ARCHITECTURE.md §5, Stored files). `functions/test/unit/files.test.ts` fails when the rules name a folder the

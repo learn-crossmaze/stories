@@ -17,7 +17,7 @@ import { address, auditEntries, call, contact, createUser, expectDetailsApart, f
 
 /**
  * Where staff check in (the branch's area, field days), the limits on hand-made changes and the Exceptions list, and
- * the register (docs/HRMS.md §8; docs/DECISIONS.md D60, D62, D63).
+ * the register (docs/HRMS.md §8; docs/DECISIONS.md D56, D58, D59).
  */
 
 let sa: TestUser, hr: TestUser, bm: TestUser, northBm: TestUser, lib: TestUser, worker: TestUser, other: TestUser;

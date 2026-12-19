@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import * as plans from '../../src/billing/plans.js';
@@ -6,6 +8,7 @@ import * as catalog from '../../src/catalogue/books.js';
 import * as res from '../../src/circulation/reservations.js';
 import * as circ from '../../src/circulation/circulation.js';
 import { db } from '../../src/core/firebase.js';
+import { financialYear, gstinCheck } from '../../src/core/gst.js';
 import { isSealed, readSecret } from '../../src/core/secrets.js';
 import * as courier from '../../src/delivery/courierBooking.js';
 import { setCourierTransport, type HttpReply } from '../../src/delivery/couriers.js';
@@ -17,9 +20,11 @@ import * as orders from '../../src/delivery/orders.js';
 import * as dsettings from '../../src/delivery/settings.js';
 import { handleDeliveryWebhook } from '../../src/delivery/webhook.js';
 import * as copies from '../../src/inventory/copies.js';
+import * as invoiceSettings from '../../src/invoices/settings.js';
 import * as me from '../../src/members/me.js';
 import * as members from '../../src/members/members.js';
 import * as branches from '../../src/organization/branches.js';
+import * as modules from '../../src/organization/modules.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
 import { clearSwitchboardCache } from '../../src/messaging/whatsapp.js';
@@ -603,5 +608,146 @@ describe('delivery fee', () => {
     const [fee] = await expectDetailsApart(org, 'delivery.fee', 'payments.view');
     expect(fee.after).toMatchObject({ fee: 'PAID', method: 'OFFLINE_CASH', paymentId: done.fee.paymentId });
     await expectDetailsApart(org, 'delivery.delivered', 'delivery.manage');
+  });
+});
+
+describe('a fee paid in cash and the branch’s cash book', () => {
+  // The drawer of Central's cash book (docs/CASHBOOK.md): the plan payments made in `subscribe` are in it too.
+  const drawer = async () => ((await db.doc(`orgs/${org}/cashBooks/${central}`).get()).get('drawerMinor') as number | undefined) ?? 0;
+  const entry = async (paymentId: string) => (await db.doc(`orgs/${org}/cashEntries/p_${paymentId}`).get()).data();
+  const handIn = (by: TestUser, deliveryIds: string[], requestId: string = randomUUID(), branchId = central) => call<{ count: number; amountMinor: number }>(fees.handInFees, by, { orgId: org, branchId, deliveryIds }, requestId);
+  const withRiders = (by: TestUser) => call<{ fees: { deliveryId: string; amountMinor: number; with: { name: string } }[]; totalMinor: number }>(fees.withRiders, by, { orgId: org, branchId: central }, null);
+  async function delivered(memberId: string, code: string, fee: Record<string, unknown> | null = { method: 'OFFLINE_CASH' }) {
+    const { deliveryId } = await request(memberId);
+    await call(orders.dispatch, lib, { orgId: org, deliveryId, method: 'OWN', riderUid: rider.uid, barcodes: [code] });
+    await call(orders.report, rider, { orgId: org, deliveryId, outcome: 'DELIVERED', ...(fee ? { fee } : {}) });
+    return deliveryId;
+  }
+
+  it('taken at the door stays with the rider until it is handed in at the counter, then enters the drawer once', async () => {
+    await settings();
+    const memberId = await register('Asha Rao');
+    await subscribe(memberId);
+    const [a, b] = await acquire('The Room on the Roof', 2);
+    const before = await drawer();
+
+    const first = await delivered(memberId, a);
+    const d = await delivery(first);
+    expect(d.feeCash).toMatchObject({ status: 'WITH_RIDER', amountMinor: 5000, paymentId: d.fee.paymentId, with: { uid: rider.uid } });
+    // Not in the drawer yet: the rider has the cash, so a close now counts what is really there.
+    expect(await drawer()).toBe(before);
+    expect(await entry(d.fee.paymentId)).toBeUndefined();
+    expect(await withRiders(lib)).toMatchObject({ totalMinor: 5000, fees: [{ deliveryId: first, amountMinor: 5000 }] });
+    expect(await failure(withRiders(rider))).toBe('FORBIDDEN');
+
+    // Received at the counter by someone who keeps the cash book there; not by the rider, nor another branch's staff.
+    const north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
+    const libN = await createUser('libn@stories.test');
+    await grant(libN, ['LIBRARIAN'], [north]);
+    expect(await failure(handIn(rider, [first]))).toBe('FORBIDDEN');
+    expect(await failure(handIn(libN, [first]))).toBe('FORBIDDEN');
+    expect(await failure(handIn(libN, [first], randomUUID(), north))).toBe('FORBIDDEN');
+    const requestId = randomUUID();
+    const r = await handIn(lib, [first], requestId);
+    expect(r).toMatchObject({ count: 1, amountMinor: 5000 });
+    // A replay answers the same and enters nothing more.
+    expect(await handIn(lib, [first], requestId)).toEqual(r);
+    expect(await drawer()).toBe(before + 5000);
+    expect(await entry(d.fee.paymentId)).toMatchObject({
+      branchId: central, book: 'DRAWER', kind: 'PAYMENT', direction: 'IN', amountMinor: 5000, payment: { paymentId: d.fee.paymentId, memberId, purpose: 'DELIVERY_FEE' },
+    });
+    expect((await delivery(first)).feeCash).toMatchObject({ status: 'HANDED_IN', entryId: `p_${d.fee.paymentId}`, receivedBy: { uid: lib.uid } });
+    expect((await withRiders(lib)).fees).toEqual([]);
+    // Handed in already: refused in plain words.
+    const again = await handIn(bm, [first]).catch((e: { details?: { reason?: string }; message: string }) => e);
+    expect(again).toMatchObject({ details: { reason: 'NOT_WITH_RIDER' }, message: "No cash from this delivery is with the rider: it was handed in at the counter already, or the fee wasn't paid in cash at the door." });
+    const [audit] = await expectDetailsApart(org, 'cash.deliveryFees', 'cash.view');
+    expect(audit).toMatchObject({ branchId: central, entityId: central, after: { amountMinor: 5000, deliveries: [first], from: [d.feeCash.with.name] } });
+
+    // Two people receiving the same cash at once: one of them enters it.
+    const second = await delivered(memberId, b);
+    const both = await Promise.allSettled([handIn(lib, [second]), handIn(bm, [second])]);
+    expect(both.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    expect(((both.find((x) => x.status === 'rejected') as PromiseRejectedResult).reason as { details?: { reason?: string } }).details?.reason).toBe('NOT_WITH_RIDER');
+    expect(await drawer()).toBe(before + 10000);
+  });
+
+  it('recorded at the counter later enters the drawer at once, at the delivery’s branch', async () => {
+    await settings();
+    const memberId = await register('Asha Rao');
+    await subscribe(memberId);
+    const [a] = await acquire('Angry River');
+    const before = await drawer();
+    const deliveryId = await delivered(memberId, a, null);
+    const requestId = randomUUID();
+    await call(fees.recordFee, lib, { orgId: org, deliveryId, method: 'OFFLINE_CASH' }, requestId);
+    await call(fees.recordFee, lib, { orgId: org, deliveryId, method: 'OFFLINE_CASH' }, requestId);
+    const d = await delivery(deliveryId);
+    expect(d.feeCash ?? null).toBeNull();
+    expect(await drawer()).toBe(before + 5000);
+    expect(await entry(d.fee.paymentId)).toMatchObject({ branchId: central, kind: 'PAYMENT', amountMinor: 5000, payment: { purpose: 'DELIVERY_FEE' } });
+    expect((await db.collection(`orgs/${org}/cashEntries`).where('payment.paymentId', '==', d.fee.paymentId).get()).size).toBe(1);
+  });
+
+  it('enters nothing where the cash book is off at the branch', async () => {
+    await settings();
+    const memberId = await register('Asha Rao');
+    await subscribe(memberId);
+    const [a, b] = await acquire('Dust on the Mountain', 2);
+    await call(modules.set, sa, { orgId: org, branchId: central, states: { cashbook: 'OFF' } });
+    const atDoor = await delivered(memberId, a);
+    expect((await delivery(atDoor)).feeCash ?? null).toBeNull();
+    expect(await failure(handIn(lib, [atDoor]))).toBe('MODULE_OFF');
+    const later = await delivered(memberId, b, null);
+    await call(fees.recordFee, lib, { orgId: org, deliveryId: later, method: 'OFFLINE_CASH' });
+    expect((await db.collection(`orgs/${org}/cashEntries`).where('payment.purpose', '==', 'DELIVERY_FEE').get()).size).toBe(0);
+  });
+});
+
+describe('a delivery fee’s receipt and tax invoice', () => {
+  // docs/INVOICES.md §2–§4: the fee is charged as set, GST inside it, whatever the organization says of plan prices.
+  const FY = financialYear(new Date());
+  const GSTIN = `29ABCDE1234F1Z${gstinCheck('29ABCDE1234F1Z')}`;
+  const gstOn = () =>
+    call(invoiceSettings.save, sa, {
+      orgId: org,
+      registration: { legalName: 'Stories Library Private Limited', gstin: GSTIN, stateCode: 'KA', address: '12 MG Road, Bengaluru', invoiceSeries: 'INV/', creditNoteSeries: 'CN/' },
+      charges: { SUBSCRIPTION: { sac: '999293', ratePercent: 18 }, DELIVERY_FEE: { sac: '996812', ratePercent: 18 } },
+      pricesIncludeTax: false,
+    });
+
+  it('is issued with the fee taken at the door and with one recorded at the counter later, once each', async () => {
+    await settings();
+    const memberId = await register('Asha Rao');
+    await subscribe(memberId);
+    await gstOn();
+    const [a, b] = await acquire('The Blue Umbrella', 2);
+
+    // Taken at the door in cash (held by the rider): the receipt and the invoice are issued as the visit is reported.
+    const { deliveryId: atDoor } = await request(memberId);
+    await call(orders.dispatch, lib, { orgId: org, deliveryId: atDoor, method: 'OWN', riderUid: rider.uid, barcodes: [a] });
+    await call(orders.report, rider, { orgId: org, deliveryId: atDoor, outcome: 'DELIVERED', fee: { method: 'OFFLINE_CASH' } });
+    const door = await delivery(atDoor);
+    expect(door.feeCash).toMatchObject({ status: 'WITH_RIDER' });
+    const doorPay = await get(`payments/${door.fee.paymentId}`);
+    expect(doorPay.receipt).toMatchObject({ items: [{ label: 'Home delivery fee', amountMinor: 5000 }] });
+    expect(doorPay.receipt.number.startsWith(`CEN-R${FY}-`)).toBe(true);
+    expect(doorPay.invoice).toMatchObject({ number: `INV/${FY}/00001`, totalMinor: 5000 });
+    const doorInvoice = await get(`invoices/inv_${door.fee.paymentId}`);
+    // ₹50 with 18% inside it: ₹42.37 taxable, ₹7.63 of tax split ₹3.82 and ₹3.81; not added on top.
+    expect(doorInvoice).toMatchObject({ pricesIncludeTax: false, place: 'KA', placeFrom: 'member', totals: { taxableMinor: 4237, cgstMinor: 382, sgstMinor: 381, igstMinor: 0, totalMinor: 5000 } });
+    expect(doorInvoice.lines).toEqual([expect.objectContaining({ kind: 'DELIVERY_FEE', sac: '996812', rateBps: 1800, taxAdded: false })]);
+
+    // Delivered without the fee, recorded at the counter later (a replay issues nothing twice).
+    const { deliveryId: later } = await request(memberId);
+    await call(orders.dispatch, lib, { orgId: org, deliveryId: later, method: 'OWN', riderUid: rider.uid, barcodes: [b] });
+    await call(orders.report, rider, { orgId: org, deliveryId: later, outcome: 'DELIVERED' });
+    const requestId = randomUUID();
+    await call(fees.recordFee, lib, { orgId: org, deliveryId: later, method: 'OFFLINE_UPI', reference: 'UPI98765' }, requestId);
+    await call(fees.recordFee, lib, { orgId: org, deliveryId: later, method: 'OFFLINE_UPI', reference: 'UPI98765' }, requestId);
+    const counterPay = await get(`payments/${(await delivery(later)).fee.paymentId}`);
+    expect(counterPay.invoice).toMatchObject({ number: `INV/${FY}/00002`, totalMinor: 5000 });
+    expect(counterPay.receipt.number).not.toBe(doorPay.receipt.number);
+    expect((await db.collection(`orgs/${org}/invoices`).get()).size).toBe(2);
   });
 });

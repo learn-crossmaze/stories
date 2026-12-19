@@ -8,6 +8,7 @@ import { auditNeedKey } from '../../src/core/audit.js';
 import { actionsOf, StateMachine } from '../../src/core/stateMachine.js';
 import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, refundRequestMachine, subscriptionMachine } from '../../src/machines/billing.js';
 import { loanMachine, reservationMachine, transferMachine } from '../../src/machines/circulation.js';
+import { cashHandoverMachine } from '../../src/machines/cashbook.js';
 import { copyMachine } from '../../src/machines/copies.js';
 import { renderMachines } from '../../src/machines/docs.js';
 import { courierMachine, courierReportMoves, deliveryMachine } from '../../src/machines/delivery.js';
@@ -30,7 +31,11 @@ import {
 import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
 import { memberMachine } from '../../src/machines/members.js';
 import { emailMachine, whatsAppMachine } from '../../src/machines/messaging.js';
+import { discountMachine, memberDiscountMachine } from '../../src/machines/discounts.js';
+import { expenseMachine } from '../../src/machines/expenses.js';
+import { purchaseOrderMachine, vendorBillMachine, vendorMachine } from '../../src/machines/purchasing.js';
 import { reviewActionMachine, reviewMachine } from '../../src/machines/reviews.js';
+import { enquiryMachine, followUpMachine, metaLeadMachine, referralRewardMachine } from '../../src/machines/enquiries.js';
 import { porterReopened } from '../../src/delivery/couriers.js';
 
 // The declared state machines (functions/src/machines, docs/STATE_MACHINES.md). Each machine's moves are written out
@@ -105,6 +110,9 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     initial: ['PENDING_PAYMENT', 'ACTIVE'],
     moves: ['PENDING_PAYMENT>ACTIVE', 'PENDING_PAYMENT>CANCELLED', 'ACTIVE>EXPIRED', 'ACTIVE>UPGRADED'],
   },
+  // 2026-12-19: member discounts (billing/discounts.ts): the list, and one given on a plan sold.
+  { machine: discountMachine, initial: ['ACTIVE'], moves: ['ACTIVE>ARCHIVED', 'ARCHIVED>ACTIVE'] },
+  { machine: memberDiscountMachine, initial: ['APPROVED', 'AWAITING_APPROVAL'], moves: ['AWAITING_APPROVAL>APPROVED', 'AWAITING_APPROVAL>REJECTED'] },
   { machine: paymentRequestMachine, initial: ['OPEN', 'CANCELLED'], moves: ['OPEN>PAID', 'OPEN>CANCELLED', 'CANCELLED>PAID'] },
   {
     machine: refundMachine,
@@ -164,7 +172,7 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     initial: ['FINALIZING'],
     moves: ['FINALIZING>FINALIZED', 'FINALIZING>FINALIZING', 'FINALIZING>REOPENED', 'FINALIZED>REOPENED', 'REOPENED>FINALIZING'],
   },
-  // 2026-12-19: a change beyond the limits, looked at by HR; a check-in kiosk, switched off for good (docs/DECISIONS.md D61, D62).
+  // 2026-12-19: a change beyond the limits, looked at by HR; a check-in kiosk, switched off for good (docs/DECISIONS.md D57, D58).
   { machine: attendanceExceptionMachine, initial: ['OPEN'], moves: ['OPEN>REVIEWED'] },
   { machine: kioskMachine, initial: ['ACTIVE'], moves: ['ACTIVE>REVOKED'] },
   {
@@ -194,6 +202,49 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
   { machine: feedbackFormMachine, initial: ['DRAFT'], moves: ['DRAFT>PUBLISHED', 'PUBLISHED>CLOSED', 'CLOSED>PUBLISHED'] },
   { machine: reviewMachine, initial: ['OPEN'], moves: ['OPEN>CLOSED', 'CLOSED>OPEN'] },
   { machine: reviewActionMachine, initial: ['OPEN'], moves: ['OPEN>DONE', 'DONE>OPEN'] },
+  {
+    machine: enquiryMachine,
+    initial: ['NEW'],
+    moves: [
+      'NEW>CONTACTED',
+      'NEW>VISIT_BOOKED',
+      'CONTACTED>VISIT_BOOKED',
+      'VISIT_BOOKED>CONTACTED',
+      'NEW>JOINED',
+      'CONTACTED>JOINED',
+      'VISIT_BOOKED>JOINED',
+      'LOST>JOINED',
+      'NEW>LOST',
+      'CONTACTED>LOST',
+      'VISIT_BOOKED>LOST',
+      'LOST>CONTACTED',
+      'JOINED>CONTACTED',
+    ],
+  },
+  { machine: followUpMachine, initial: ['OPEN'], moves: ['OPEN>DONE', 'OPEN>CANCELLED'] },
+  { machine: metaLeadMachine, initial: ['RECEIVED'], moves: ['RECEIVED>DONE', 'RECEIVED>FAILED', 'FAILED>RECEIVED'] },
+  { machine: referralRewardMachine, initial: ['AVAILABLE'], moves: ['AVAILABLE>USED'] },
+  // 2026-12-18: the cash book's handovers and expenses (docs/CASHBOOK.md, docs/EXPENSES.md).
+  { machine: cashHandoverMachine, initial: ['SUBMITTED'], moves: ['SUBMITTED>RECEIVED', 'SUBMITTED>RETURNED', 'SUBMITTED>WITHDRAWN'] },
+  {
+    machine: expenseMachine,
+    initial: ['DRAFT', 'SUBMITTED'],
+    moves: ['DRAFT>SUBMITTED', 'REJECTED>SUBMITTED', 'SUBMITTED>DRAFT', 'SUBMITTED>APPROVED', 'SUBMITTED>REJECTED', 'APPROVED>PAID'],
+  },
+  { machine: vendorMachine, initial: ['ACTIVE'], moves: ['ACTIVE>INACTIVE', 'INACTIVE>ACTIVE'] },
+  {
+    machine: purchaseOrderMachine,
+    initial: ['DRAFT', 'PENDING', 'APPROVED'],
+    moves: [
+      'DRAFT>PENDING', 'DRAFT>APPROVED', 'PENDING>APPROVED', 'PENDING>DRAFT', 'APPROVED>SENT',
+      'APPROVED>PARTLY_RECEIVED', 'APPROVED>RECEIVED', 'SENT>PARTLY_RECEIVED', 'SENT>RECEIVED', 'PARTLY_RECEIVED>RECEIVED',
+      'PARTLY_RECEIVED>CLOSED', 'RECEIVED>CLOSED',
+      // 2026-12-19: an order billed in advance whose vendor never delivers is closed (it can't be cancelled once billed).
+      'APPROVED>CLOSED', 'SENT>CLOSED',
+      'DRAFT>CANCELLED', 'PENDING>CANCELLED', 'APPROVED>CANCELLED', 'SENT>CANCELLED',
+    ],
+  },
+  { machine: vendorBillMachine, initial: ['UNPAID'], moves: ['UNPAID>PAID', 'UNPAID>CANCELLED'] },
 ];
 
 describe('the state machine helper', () => {

@@ -21,6 +21,10 @@ export interface QueuedMessage {
   /** Who receives it: a member (or their guardian) or a staff account. */
   memberId?: string;
   uid?: string;
+  /** Or someone outside Stories by their address (a vendor, for an event whose audience is `VENDOR`; email only). */
+  to?: { email: string; name: string };
+  /** A file in Cloud Storage sent with the email (its path in the file register, core/files.ts); email only. */
+  attachment?: { path: string; fileName: string; contentType: string };
   /** Values the event knows; the sender adds names, contact details and the branch. */
   vars?: Record<string, string>;
   /** What it is about, e.g. { loanIds } or { subscriptionId } (for the log). */

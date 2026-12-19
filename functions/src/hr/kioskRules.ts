@@ -1,5 +1,5 @@
 /**
- * Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D61): the rules that need no database, kept
+ * Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D57): the rules that need no database, kept
  * apart so they can be unit tested. A kiosk's key, a staff member's PIN, a staff card's code, when a kiosk sleeps, and
  * the names it may show.
  */

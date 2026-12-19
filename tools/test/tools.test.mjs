@@ -154,6 +154,11 @@ describe('npm run test:module', () => {
     assert.deepEqual(picked.web, ['deliveryForm.test.tsx']);
     assert.deepEqual(picked.site, []);
     assert.deepEqual(pick(['site'], (dir) => files[dir] ?? []).site, ['seo.test.ts']);
+    // An area may take one website test by name: enquiries takes the referral page, not the whole site.
+    const site = { 'apps/site/src/test': ['refer.test.ts', 'seo.test.ts'], 'apps/web/src/test': ['enquiries.test.tsx', 'siteSubmissions.test.tsx', 'siteSettings.test.tsx'] };
+    const enquiries = pick(['enquiries'], (dir) => site[dir] ?? []);
+    assert.deepEqual(enquiries.site, ['refer.test.ts']);
+    assert.deepEqual(enquiries.web, ['enquiries.test.tsx', 'siteSubmissions.test.tsx']);
   });
   it('reads the areas and the emulator config from the command line', () => {
     assert.deepEqual(parseArgs(['hr']), { names: ['hr'], config: null });

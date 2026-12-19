@@ -7,6 +7,7 @@ import { sweep } from '../core/sweep.js';
 import { subscriptionMachine } from '../machines/billing.js';
 import { queueRenewalReminders } from '../messaging/outbox.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
+import { finishPendingReceipts } from './receipts.js';
 
 /**
  * Marks subscriptions whose term has ended as EXPIRED and moves members onto
@@ -49,12 +50,12 @@ export async function expireDueSubscriptions(now = new Date()): Promise<number> 
 }
 
 /**
- * The hourly job (functions/src/index.ts): ends terms, then queues renewal reminders for the scheduled hour (each step
- * runs even if the other fails).
+ * The hourly job (functions/src/index.ts): ends terms, then queues renewal reminders for the scheduled hour, and
+ * finishes the receipt emails a call or webhook left (each step runs even if another fails).
  */
 export async function expireAndRemind(scheduleTime: string) {
   const hour = new Date(scheduleTime);
-  const results = await Promise.allSettled([expireDueSubscriptions(hour), queueRenewalReminders(hour)]);
+  const results = await Promise.allSettled([expireDueSubscriptions(hour), queueRenewalReminders(hour), finishPendingReceipts()]);
   for (const r of results) if (r.status === 'rejected') logger.error('expireSubscriptions: a step failed', { error: String(r.reason) });
   if (results.some((r) => r.status === 'rejected')) throw new Error('expireSubscriptions: a step failed (see the log above)');
 }

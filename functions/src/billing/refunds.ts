@@ -2,6 +2,7 @@ import { FieldValue, type DocumentSnapshot, type Timestamp, type Transaction } f
 import { logger } from 'firebase-functions';
 import { z } from 'zod';
 
+import { cashCapture, type CashCapture } from '../cashbook/capture.js';
 import { money } from '../catalogue/model.js';
 import { recordAudit } from '../core/audit.js';
 import { query, requestIdSchema } from '../core/callable.js';
@@ -10,7 +11,10 @@ import { LINKS, type Notice, notifyNew } from '../core/notify.js';
 import { RetryLater } from '../core/retry.js';
 import { db } from '../core/firebase.js';
 import { branchValues, inEffect } from '../core/overrides.js';
+import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
+import { creditNoteCapture, type CreditNoteCapture } from '../invoices/issue.js';
+import type { InvoiceRef } from '../invoices/model.js';
 import { refundMachine } from '../machines/billing.js';
 import { balanceOf, depositRef, postLedger } from './ledger.js';
 import { gatewayError, loadCredentials, RazorpayError, rzp } from './razorpay.js';
@@ -89,6 +93,25 @@ const refundRefFor = (orgId: string, requestId: string) => db.doc(`orgs/${orgId}
  */
 const depositTakenOf = (r: DocumentSnapshot) =>
   (r.get('depositTakenMinor') as number | undefined) ?? (r.get('status') === 'PROCESSING' ? 0 : ((r.get('depositMinor') as number | undefined) ?? 0));
+
+/**
+ * A refund's credit note (docs/INVOICES.md §5): where the payment had a tax invoice, the part of a refund that wasn't
+ * the deposit (a deposit is not taxable) reduces it by a credit note of its own, issued once the money has gone back
+ * (a counter refund at once; a Razorpay one when Razorpay says it is processed). Reads, for before the first write.
+ */
+async function readCredit(tx: Transaction, orgId: string, paymentId: string, refundId: string) {
+  const pay = await tx.get(db.doc(`orgs/${orgId}/payments/${paymentId}`));
+  return creditNoteCapture(tx, orgId, pay.get('invoice') as InvoiceRef | null | undefined, refundId);
+}
+
+/** Issues the credit note for `amountMinor` of invoiced charges refunded (writes only), and notes it on the payment and the refund. */
+function writeCredit(tx: Transaction, orgId: string, cn: CreditNoteCapture | null, r: { refundId: string; paymentId: string; amountMinor: number; reason: string }) {
+  const issued = cn?.issue({ refundId: r.refundId, amountMinor: r.amountMinor, reason: r.reason }) ?? null;
+  if (!issued) return null;
+  tx.update(db.doc(`orgs/${orgId}/payments/${r.paymentId}`), { invoice: issued.ref });
+  tx.update(db.doc(`orgs/${orgId}/payments/${r.refundId}`), { creditNote: { invoiceId: issued.creditNoteId, number: issued.number } });
+  return issued.number;
+}
 
 function describe(r: DocumentSnapshot) {
   return {
@@ -171,10 +194,30 @@ export function checkRefundable(pay: DocumentSnapshot, account: DocumentSnapshot
   return gatewayPaymentId;
 }
 
+/** What a refund writes to besides billing, read before the first write: the cash book and the tax invoice. */
+export interface RefundBooks {
+  /** The branch's cash book, for cash paid back at the counter (null: not cash, or no cash book kept there). */
+  cash: CashCapture | null;
+  /** The payment's tax invoice, for a counter refund's credit note (null: a Razorpay refund, or no invoice). */
+  cn: CreditNoteCapture | null;
+}
+
+/**
+ * Reads the cash book and the tax invoice a refund of `pay` by `method` writes to (call before the transaction's
+ * first write). Cash paid back at the counter leaves the branch's cash book; a counter refund's credit note is
+ * issued at once (a Razorpay refund's when Razorpay says it is processed).
+ */
+export async function readRefundBooks(tx: Transaction, orgId: string, pay: DocumentSnapshot, method: RefundMethod, refundId: string, actor: Actor): Promise<RefundBooks> {
+  const cash = method === 'OFFLINE_CASH' ? await cashCapture(tx, orgId, pay.get('branchId') as string, actor) : null;
+  const cn = method !== 'RAZORPAY' ? await creditNoteCapture(tx, orgId, pay.get('invoice') as InvoiceRef | null | undefined, refundId) : null;
+  return { cash, cn };
+}
+
 /**
  * Write phase: the refund record (`refundRef`) and its amount counted against the payment. A counter refund is made
- * then and there (deposit ledger, WhatsApp, audit); a Razorpay one is PROCESSING until Razorpay is asked. `approval`
- * is the refund request a second person approved. Resolves to whether it was a counter refund.
+ * then and there (deposit ledger, cash book, credit note, WhatsApp, audit); a Razorpay one is PROCESSING until
+ * Razorpay is asked. `books` comes from readRefundBooks; `approval` is the refund request a second person approved.
+ * Resolves to whether it was a counter refund.
  */
 export function writeRefund(
   tx: Transaction,
@@ -184,6 +227,7 @@ export function writeRefund(
   member: DocumentSnapshot,
   account: DocumentSnapshot,
   ask: RefundAsk & { requestId: string },
+  books: RefundBooks,
   by: { uid: string; email: string | null },
   audit: AuditActor,
   approval?: { refundRequestId: string; requestedBy: string; requestedByEmail: string | null },
@@ -206,18 +250,25 @@ export function writeRefund(
     ...(approval ? { approval: { ...approval, approvedBy: by.uid, approvedByEmail: by.email } } : {}),
     at: FieldValue.serverTimestamp(),
   });
+  books.cash?.paidOut(
+    { paymentId: refundRef.id, memberId, memberCode: (pay.get('memberCode') as string | undefined) ?? null, purpose: 'REFUND' },
+    ask.amountMinor,
+    `Refund: ${(member.get('fullName') as string | undefined) ?? ''}`,
+  );
   tx.update(pay.ref, {
     refundedMinor: FieldValue.increment(ask.amountMinor),
     ...(ask.depositMinor ? { refundedDepositMinor: FieldValue.increment(ask.depositMinor) } : {}),
   });
   if (offline) {
     if (ask.depositMinor > 0) takeDeposit(tx, orgId, account, memberId, branchId, ask.depositMinor, refundRef.id, by.uid);
+    const creditNote = writeCredit(tx, orgId, books.cn, { refundId: refundRef.id, paymentId: pay.id, amountMinor: ask.amountMinor - ask.depositMinor, reason: ask.reason });
     queueWhatsApp(tx, { orgId, branchId, event: 'refund_processed', memberId, vars: { amount: rupeesText(ask.amountMinor) }, ref: { refundId: refundRef.id } });
     recordAudit(tx, audit, orgId, {
       action: 'payment.refund', entityType: 'payment', entityId: pay.id, branchId, memberId, reason: ask.reason,
       after: {
         refundId: refundRef.id, amountMinor: ask.amountMinor, depositMinor: ask.depositMinor, method: ask.method, reference: ask.reference || null,
         ...(approval ? { refundRequestId: approval.refundRequestId } : {}),
+        ...(creditNote ? { creditNote } : {}),
       },
     });
   }
@@ -262,7 +313,8 @@ export const refundPayment = query('payments-refund', refundSchema, async ({ act
     // Above the limit (this refund with those already on the payment), a second person approves it first
     // (billing/refundApprovals.ts, D40).
     if (needsApproval(pay, input.amountMinor, limit)) throw errors.conflict('REFUND_NEEDS_APPROVAL', approvalReason(pay, limit));
-    const offline = writeRefund(tx, input.orgId, refundRef, pay, member, account, input, { uid: actor.uid, email: actor.email }, audit);
+    const reads = await readRefundBooks(tx, input.orgId, pay, input.method, refundRef.id, actor);
+    const offline = writeRefund(tx, input.orgId, refundRef, pay, member, account, input, reads, { uid: actor.uid, email: actor.email }, audit);
     return { replay: null, branchId, memberId, gatewayPaymentId, offline };
   });
   if (reserved.replay) {
@@ -327,6 +379,7 @@ async function settle(orgId: string, refundId: string, refund: RazorpayRefund, a
     const depositMinor = (r.get('depositMinor') as number) ?? 0;
     const account = depositMinor > 0 ? await tx.get(depositRef(orgId, memberId)) : null;
     const status = refundMachine.assert(r.get('status'), refund.status === 'processed' ? 'SUCCESS' : 'PENDING');
+    const cn = status === 'SUCCESS' ? await readCredit(tx, orgId, r.get('refundOf') as string, refundId) : null;
     const taken = account ? Math.min(depositMinor, balanceOf(account)) : 0;
     if (account && taken > 0) takeDeposit(tx, orgId, account, memberId, r.get('branchId'), taken, refundId, r.get('recordedBy'));
     // What couldn't come out of the deposit refunds the fee instead: the payment counts only what left the deposit.
@@ -335,10 +388,11 @@ async function settle(orgId: string, refundId: string, refund: RazorpayRefund, a
       status, depositTakenMinor: taken, 'gateway.refundId': refund.id, 'gateway.speedProcessed': refund.speed_processed ?? null, reference: refund.id,
       lastError: FieldValue.delete(), settledAt: FieldValue.serverTimestamp(),
     });
+    const creditNote = writeCredit(tx, orgId, cn, { refundId, paymentId: r.get('refundOf') as string, amountMinor: (r.get('amountMinor') as number) - taken, reason: r.get('reason') as string });
     queueWhatsApp(tx, { orgId, branchId: r.get('branchId'), event: 'refund_processed', memberId, vars: { amount: rupeesText(r.get('amountMinor') as number) }, ref: { refundId } });
     recordAudit(tx, audit, orgId, {
       action: 'payment.refund', entityType: 'payment', entityId: r.get('refundOf'), branchId: r.get('branchId'), memberId, reason: r.get('reason'),
-      after: { refundId, amountMinor: r.get('amountMinor'), depositMinor, depositTakenMinor: taken, method: 'RAZORPAY', gatewayRefundId: refund.id, status },
+      after: { refundId, amountMinor: r.get('amountMinor'), depositMinor, depositTakenMinor: taken, method: 'RAZORPAY', gatewayRefundId: refund.id, status, ...(creditNote ? { creditNote } : {}) },
     });
   });
 }
@@ -401,10 +455,14 @@ async function complete(orgId: string, refundId: string, audit: AuditActor) {
     const ref = db.doc(`orgs/${orgId}/payments/${refundId}`);
     const r = await tx.get(ref);
     if (!r.exists || r.get('status') !== 'PENDING') return;
+    const cn = await readCredit(tx, orgId, r.get('refundOf') as string, refundId);
     tx.update(ref, { status: refundMachine.assert(r.get('status'), 'SUCCESS'), processedAt: FieldValue.serverTimestamp() });
+    const creditNote = writeCredit(tx, orgId, cn, {
+      refundId, paymentId: r.get('refundOf') as string, amountMinor: (r.get('amountMinor') as number) - depositTakenOf(r), reason: r.get('reason') as string,
+    });
     recordAudit(tx, audit, orgId, {
       action: 'payment.refundProcessed', entityType: 'payment', entityId: r.get('refundOf'), branchId: r.get('branchId'), memberId: r.get('memberId'),
-      before: { status: 'PENDING' }, after: { refundId, status: 'SUCCESS', gatewayRefundId: r.get('gateway.refundId') ?? null },
+      before: { status: 'PENDING' }, after: { refundId, status: 'SUCCESS', gatewayRefundId: r.get('gateway.refundId') ?? null, ...(creditNote ? { creditNote } : {}) },
     });
   });
 }
@@ -424,8 +482,11 @@ async function revive(orgId: string, refundId: string, refund: RazorpayRefund, a
     const memberId = r.get('memberId') as string;
     const depositMinor = (r.get('depositMinor') as number) ?? 0;
     const account = depositMinor > 0 ? await tx.get(depositRef(orgId, memberId)) : null;
+    // The money went back, so the invoice is reduced (once: a credit note already issued for this refund stands).
+    const cn = await readCredit(tx, orgId, r.get('refundOf') as string, refundId);
     const taken = account ? Math.min(depositMinor, balanceOf(account)) : 0;
     if (account && taken > 0) takeDeposit(tx, orgId, account, memberId, r.get('branchId'), taken, refundId, audit.actorUid);
+    writeCredit(tx, orgId, cn, { refundId, paymentId: r.get('refundOf') as string, amountMinor: (r.get('amountMinor') as number) - taken, reason: r.get('reason') as string });
     const note = 'Razorpay refunded this after it had been marked failed. Check the member was not refunded again.';
     tx.update(ref, {
       status: refundMachine.assert(r.get('status'), 'NEEDS_ATTENTION'), note, depositTakenMinor: taken, failure: null, 'gateway.refundId': refund.id, reference: refund.id,

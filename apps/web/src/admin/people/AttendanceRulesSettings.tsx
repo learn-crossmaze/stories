@@ -1,6 +1,6 @@
 // Settings → Shifts & holidays → Checking in and the limits on changes: whether phones check in only at the branch,
 // and how many corrections a person may ask for in a month and how far back; the organization's and each branch's
-// own (docs/DECISIONS.md D31, D60, D62). Server: functions/src/hr/attendanceLimits.ts (attendance-setRules).
+// own (docs/DECISIONS.md D31, D56, D58). Server: functions/src/hr/attendanceLimits.ts (attendance-setRules).
 import { useState } from 'react';
 
 import { attendanceRules, type AttendanceRules, setAttendanceRules } from '../../data/attendance';

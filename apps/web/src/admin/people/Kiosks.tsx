@@ -1,5 +1,5 @@
 // Kiosks: a branch's check-in kiosks (set up on this device, changed, switched off) and its staff's card codes for the
-// kiosk's scanner (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D61).
+// kiosk's scanner (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D57).
 import { useState } from 'react';
 import { Link } from 'react-router';
 

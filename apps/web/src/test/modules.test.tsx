@@ -76,9 +76,19 @@ describe('the menu follows the switches where the person works', () => {
       // Birthdays and Missing details joined Members on 2026-12-18.
       'Members: Members, Payments & refunds, Members overview, Birthdays, Missing details',
       'Website: Website overview, Blog',
+      // Enquiries came on 2026-12-18 (docs/ENQUIRIES.md); Off, its group goes (below).
+      'Enquiries: Enquiries, Enquiries overview',
+      // The cash book and expenses came on 2026-12-18 (docs/CASHBOOK.md, docs/EXPENSES.md): a Librarian keeps the
+      // branch's cash and raises expenses.
+      // Tax invoices (docs/INVOICES.md) came on 2026-12-19, its module On here.
+      'Cash and bills: Cash book, Cash reports, Expenses, Tax invoices',
+      // Purchasing came on 2026-12-19 (docs/PURCHASING.md): a Librarian sees the branch's purchase orders.
+      'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
       'My employment: My profile, My attendance, My leave, My payslips, Complete my profile',
       'Help and training: Help, Training hub',
     ]);
+    expect(menu(lib, { enquiries: 'OFF' }).filter((g) => g.startsWith('Enquiries'))).toEqual([]);
+    expect(menu(lib, { purchasing: 'OFF' }).filter((g) => g.startsWith('Purchasing'))).toEqual([]);
     // Quick find and the Dashboard only offer what can be opened.
     expect(labels(lib, { reservations: 'COMING_SOON' })).not.toContain('Reservations');
     expect(labels(lib, {})).toContain('Reservations');
@@ -88,14 +98,17 @@ describe('the menu follows the switches where the person works', () => {
     expect(menu(web, { website: 'OFF' })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory, Catalogue overview', expect.stringMatching(/^My employment: /), expect.stringMatching(/^Help and training: /)]);
     // The overviews are a module of their own: off, each leaves its group, and a group keeps its other pages.
     expect(menu(web, { website: 'OFF', insights: 'OFF' })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory', expect.stringMatching(/^My employment: /), expect.stringMatching(/^Help and training: /)]);
-    // Birthdays and Missing details are modules of their own: off, the group goes for someone who sees only them.
-    expect(menu(hr, { birthdays: 'OFF', missingDetails: 'OFF' })[1]).toMatch(/^Staff: /);
+    // Birthdays and Missing details are modules of their own: off, the group goes for someone who sees only them
+    // (2026-12-19: HR's Cash and bills group, which came with the expenses, follows it).
+    expect(menu(hr, { birthdays: 'OFF', missingDetails: 'OFF' }).slice(1, 3)).toEqual([expect.stringMatching(/^Cash and bills: /), expect.stringMatching(/^Staff: /)]);
     // Help stays for everyone; the Training hub is a module of its own.
     expect(menu(web, { training: 'OFF' }).at(-1)).toBe('Help and training: Help');
     expect(menu(hr, { payroll: 'COMING_SOON', hrDocuments: 'OFF' })).toEqual([
       'Dashboard',
       // Birthdays and Missing details cover staff too (2026-12-18).
       'Members: Birthdays, Missing details',
+      // 2026-12-18: HR raises expenses and approves those above a branch's limit (docs/EXPENSES.md).
+      'Cash and bills: Expenses, Bills due, Expense reports',
       // Kiosks came on 2026-12-19 (module `kiosk`, docs/HRMS.md §8), for those who manage a branch's kiosks.
       'Staff: Overview, Employees, Attendance, Kiosks, Leave, Payroll (soon)',
       'Organization: Branches, Departments, Staff access, Monthly report, Audit log',

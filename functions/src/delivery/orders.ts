@@ -1,7 +1,10 @@
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
+import { readPaymentPapers } from '../billing/receipts.js';
 import { currentTerm } from '../billing/term.js';
+import { keepsCashBook } from '../cashbook/capture.js';
+import { doerOf } from '../cashbook/model.js';
 import { checkLimit, readBorrower, readIssue, requireHomeBranch, type ReturnItem, returnItem, writeIssue, writeReturns } from '../circulation/circulation.js';
 import { recordAudit } from '../core/audit.js';
 import { type CallContext, command } from '../core/callable.js';
@@ -18,7 +21,7 @@ import type { Member } from '../members/model.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
 import { bookCourier, cancelAtCourier } from './courierBooking.js';
 import { courierFor } from './couriers.js';
-import { checkFeeReference, collectFee, WAIVED_FEE } from './fees.js';
+import { afterFee, checkFeeReference, collectFee, WAIVED_FEE } from './fees.js';
 import { dateLabel, queueOut, summary } from './messages.js';
 import {
   branchRef,
@@ -29,6 +32,7 @@ import {
   deliveriesCol,
   deliveryAddress,
   FEE_METHODS,
+  type FeeCash,
   istDate,
   type Item,
   KINDS,
@@ -327,14 +331,24 @@ export const report = command(
     for (const l of loans) {
       if (!l.exists || l.get('memberId') !== d.memberId || l.get('status') !== 'ACTIVE') throw errors.conflict('NOT_ON_LOAN', 'One of the collected books is not on loan to this member.');
     }
-    const payer = input.fee ? (await loadMember(tx, input.orgId, d.memberId)).member : null;
+    const payer = input.fee ? await loadMember(tx, input.orgId, d.memberId) : null;
+    // The fee's receipt (and tax invoice) is numbered in this transaction (read before the first write).
+    const papers = input.fee ? await readPaymentPapers(tx, input.orgId, d.branchId) : null;
+    // A fee paid in cash at the door is in the rider's pocket, not the drawer: where the branch keeps a cash book it is
+    // held as "with the rider" and entered when it is handed in at the counter (deliveries-handInFees).
+    const withRider = input.fee?.method === 'OFFLINE_CASH' && d.fee.amountMinor > 0 && (await keepsCashBook(input.orgId, d.branchId));
 
     const collected: Item[] = loans.map((l) => ({ loanId: l.id, copyId: l.get('copyId'), copyCode: l.get('copyCode'), bookTitle: l.get('bookTitle') }));
     const comingBack = collected.length + (delivered ? 0 : d.sent.length);
     const status = deliveryMachine.assert(d.status, comingBack ? 'RETURNING' : delivered ? 'COMPLETED' : 'FAILED');
-    const fee = input.fee ? collectFee(tx, input.orgId, input.deliveryId, d, payer!.code, input.fee.method, input.fee.reference, actor.uid) : d.fee;
+    const fee = input.fee
+      ? collectFee(tx, input.orgId, input.deliveryId, d, { snap: payer!.snap, code: payer!.member.code }, input.fee.method, input.fee.reference, actor.uid, papers!)
+      : d.fee;
+    const feeCash: FeeCash | null = withRider
+      ? { status: 'WITH_RIDER', amountMinor: fee.amountMinor, paymentId: fee.paymentId!, with: d.rider ? { uid: d.rider.uid, name: d.rider.name } : { uid: null, name: d.courier?.name || doerOf(actor).name } }
+      : null;
     tx.update(ref, {
-      status, outcome: input.outcome, collected, fee, failReason: delivered ? null : input.failReason, handedTo: input.handedTo || null,
+      status, outcome: input.outcome, collected, fee, ...(feeCash ? { feeCash } : {}), failReason: delivered ? null : input.failReason, handedTo: input.handedTo || null,
       reportedAt: FieldValue.serverTimestamp(), reportedBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
       ...(status === 'RETURNING' ? {} : { closedAt: FieldValue.serverTimestamp() }),
     });
@@ -344,10 +358,11 @@ export const report = command(
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: delivered ? 'delivery.delivered' : 'delivery.failed', entityType: 'delivery', entityId: input.deliveryId, branchId: d.branchId, memberId: d.memberId,
       before: { status: 'OUT' },
-      after: { status, collected: collected.map((c) => c.copyCode), feePaid: !!input.fee, feePaymentId: fee.paymentId ?? null, reason: input.failReason || null },
+      after: { status, collected: collected.map((c) => c.copyCode), feePaid: !!input.fee, feePaymentId: fee.paymentId ?? null, feeWithRider: !!feeCash, reason: input.failReason || null },
     });
-    return { status };
+    return { status, paymentId: input.fee ? (fee.paymentId ?? null) : null };
   },
+  afterFee,
 );
 
 /**

@@ -20,7 +20,7 @@ import * as staff from '../../src/organization/staff.js';
 import { address, auditEntries, awayFromTheHour, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser, tries, useUp } from './helpers.js';
 
 /**
- * Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D61): set up from the console with a key the
+ * Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D57): set up from the console with a key the
  * device made (kept sealed), staff PINs (a keyed digest, tries limited), staff card codes, and the kiosk's own calls
  * (/api/kiosk): what it shows, and check-ins by PIN or card, switched off at once.
  */

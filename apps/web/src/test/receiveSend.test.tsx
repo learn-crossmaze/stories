@@ -50,6 +50,7 @@ vi.mock('../admin/Workspace', () => ({
     branch: { id: 'b1', name: 'Head office' },
     branches: world.branches,
     branchName: (id: string) => world.branches.find((b) => b.id === id)?.name ?? id,
+    moduleState: () => 'OFF',
   }),
 }));
 const reads = vi.hoisted(() => ({ listLocations: vi.fn(), getCopy: vi.fn() }));

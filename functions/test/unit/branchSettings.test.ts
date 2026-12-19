@@ -8,7 +8,7 @@ import { brandingOf, LOGO_TYPES, publicBranding } from '../../src/core/branding.
 import { allBranchValues, branchValues, inEffect } from '../../src/core/overrides.js';
 import { branchState, stateCode, STATES } from '../../src/core/states.js';
 import { shiftRules } from '../../src/hr/attendance.js';
-import { brandRgb, embedLogo } from '../../src/hr/letterhead.js';
+import { brandRgb, embedLogo } from '../../src/core/letterhead.js';
 import { branchTypeIds } from '../../src/hr/leave.js';
 import { letterPdf } from '../../src/hr/letterPdf.js';
 import { DEFAULT_SETTINGS, ptFor } from '../../src/hr/payrollRules.js';

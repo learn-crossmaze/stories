@@ -13,7 +13,7 @@ import { auditCtx, date, WORKING } from './common.js';
 import { loadEmployee, requireFor } from './model.js';
 
 /**
- * Where staff check in (docs/HRMS.md §8; docs/DECISIONS.md D60). A branch may have a check-in area (a point and a
+ * Where staff check in (docs/HRMS.md §8; docs/DECISIONS.md D56). A branch may have a check-in area (a point and a
  * radius, `checkInArea` on the branch, set by a manager standing at the branch or typed in); where the organization's
  * or the branch's setting asks for it, a phone checks in and out only inside it, allowing for how sure the phone is of
  * where it is (checkInArea.ts). A manager may mark someone as working at another branch or in the field on given days

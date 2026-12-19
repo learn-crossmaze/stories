@@ -24,7 +24,11 @@ to give the courier. Bookings and status updates fail until then.
 - **Offer home delivery**: switches the service on for the branch (the member app shows *Home delivery* on My Books).
 - **Fee per visit**: in rupees, 0 = free. The fee is recorded on each visit as *due* and collected at the door (cash,
   UPI or card, by the rider) or later at the counter (*Record fee*). It can be waived when dispatching or afterwards.
-  A collected fee is a payment with purpose `DELIVERY_FEE`, so it appears in Payments & refunds.
+  A collected fee is a payment with purpose `DELIVERY_FEE`, so it appears in Payments & refunds, with its receipt
+  and, where the branch issues GST invoices, a tax invoice (the fee includes GST; docs/INVOICES.md). Where the Cash book
+  module is On at the branch (docs/CASHBOOK.md §2), one paid in cash at the counter is entered in its drawer at once;
+  one paid in cash at the door is **with the rider** (`feeCash`) until it is handed in at the counter, and only then
+  entered (`deliveries-handInFees`).
 - **PIN codes**: the PIN codes the branch delivers to. Empty = any.
 - **Time slots**: e.g. `10:00–13:00`, one per line. Empty = no slots (the branch calls to fix a time).
 - **Branch map location**: paste a Google Maps link or `lat, lng`, or use the device's location. Courier apps need it
@@ -110,6 +114,13 @@ move is refused with `INVALID_TRANSITION` before anything is written.
   counter only for a visit that happened (COMPLETED, or RETURNING after a delivered visit); a failed or cancelled
   visit can't be charged (`NOT_DELIVERED`). Waiving is always possible. The fee payment is written by one helper
   (`delivery/fees.ts`) whether it is taken at the door or at the counter.
+- **Cash from the door** (where the Cash book module is On at the branch): a fee the rider took in cash is recorded as
+  paid and kept on the visit as `feeCash` *with the rider* (who took it: the rider, or the courier or person who
+  reported it), so the drawer's count doesn't expect it yet; the board shows *Cash with {name}* on the visit. The
+  Cash book's Day tab lists what each rider holds (`deliveries-feesWithRiders`, `cash.view`), and when the rider
+  brings it in, staff with `cash.manage` at the branch tick what was handed in (`deliveries-handInFees`, audited
+  `cash.deliveryFees`): each fee enters the drawer as *Payment received* with the payment's id, and `feeCash` becomes
+  `HANDED_IN` with its entry, who received it and when. A fee not with the rider is refused (`NOT_WITH_RIDER`).
 
 The Operations dashboard and the menu show how many visits wait to be dispatched and how many bags wait to be
 received; `deliveries-counts` gives those two numbers from two count queries, without reading the visits. The board
@@ -196,7 +207,9 @@ Members book and cancel their own visits (`me-requestDelivery`, `me-cancelDelive
 `orgs/{o}/deliveries/{id}`: `branchId`, member (`memberId`, `memberCode`, `memberName`, `phone` — the guardian's for a
 child), `kind`, `status`, `address` (lines, landmark, city, state, PIN, `geo`), `date`, `slot`, `note`, `holdIds` +
 `holdTitles`, `collectLoanIds` + `collectTitles`, `sent[]` and `collected[]` (`loanId`, `copyId`, `copyCode`,
-`bookTitle`), `fee` (`amountMinor`, `status` FREE/DUE/PAID, `paymentId`, `method`), `method` (OWN, MANUAL, PORTER),
+`bookTitle`), `fee` (`amountMinor`, `status` FREE/DUE/PAID, `paymentId`, `method`), `feeCash` (a fee paid in cash
+at the door where the branch keeps a cash book: `status` WITH_RIDER/HANDED_IN, `amountMinor`, `paymentId`, `with`
+{uid, name}, then `entryId`, `receivedBy`, `receivedAt`), `method` (OWN, MANUAL, PORTER),
 `rider`, `courier`, `provider` (`key`, `orderId`, `status`, `raw`, `trackingUrl`, `fareMinor`, `partner`, `error`,
 `attempts`, `requestNo`, `requestSpent`, `syncedAt`), `outcome`, `failReason`, `handedTo`, `requestedBy` and timestamps (`requestedAt`,
 `dispatchedAt`, `reportedAt`, `receivedAt`, `cancelledAt`, `closedAt`). Indexes: member + status, member +
@@ -205,7 +218,7 @@ requestedAt, branch + status + requestedAt, branch + closedAt, rider + status.
 The member document carries `deliveryAddress` (the address of the member's last booking, §2).
 
 Callables: `deliveries-*` on the `circulation` router (settings, saveSettings, create, list, counts, get, mine, dispatch,
-quote, book, sync, report, receive, cancel, recordFee); `me-requestDelivery` and `me-cancelDelivery` on the `members` router.
+quote, book, sync, report, receive, cancel, recordFee, feesWithRiders, handInFees); `me-requestDelivery` and `me-cancelDelivery` on the `members` router.
 Code (`functions/src/delivery/`): `orders.ts` (request, dispatch, report, receive, cancel), `courierBooking.ts`
 (book, quote, track, sync, cancel at the courier), `fees.ts` (the fee), `orderQueries.ts` (board, counts, rider's run, one
 delivery), `messages.ts` (what the member is told), `model.ts` (types, settings and shared helpers), `couriers.ts`

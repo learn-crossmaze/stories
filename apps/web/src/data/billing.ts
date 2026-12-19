@@ -82,7 +82,10 @@ export interface Subscription {
   planSnapshot: { name: string; duration: Duration; months: number; priceMinor: number; listPriceMinor?: number; discountMinor?: number; discountLabel?: string | null; depositMinor: number; maxSimultaneousBooks: number };
   kind: 'NEW' | 'RENEWAL' | 'UPGRADE';
   status: 'PENDING_PAYMENT' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED' | 'UPGRADED';
-  amountDue: { subscriptionMinor: number; depositMinor: number; totalMinor: number };
+  /** GST added on top (taxMinor at taxRateBps) is in subscriptionMinor, where prices leave tax out (docs/INVOICES.md §4). */
+  amountDue: { subscriptionMinor: number; depositMinor: number; totalMinor: number; taxMinor?: number; taxRateBps?: number | null };
+  /** A member discount given when it was sold; one above the limit waits for a second person before payment. */
+  memberDiscount?: { discountId: string; name: string; offMinor: number; status: 'APPROVED' | 'AWAITING_APPROVAL' | 'REJECTED'; givenBy: { uid: string; name: string } } | null;
   /** An upgrade: the pro-rata credit for the plan it replaces (functions/src/billing/upgrade.ts). */
   upgrade?: SubscriptionUpgrade;
   startAt: unknown;
@@ -142,6 +145,17 @@ export interface UpgradeQuote {
 }
 
 export const upgradeQuote = (orgId: string, memberId: string) => call<UpgradeQuote>('subscriptions-upgradeQuote', { orgId, memberId });
+
+/** The refer-a-friend rewards the member's next plan takes: the amount off (before any price caps it) and the extra days. */
+export interface SaleRewards {
+  count: number;
+  discountMinor: number;
+  bonusDays: number;
+}
+export const saleRewards = (orgId: string, memberId: string) => call<SaleRewards>('subscriptions-rewards', { orgId, memberId });
+
+/** What a plan option costs once the member's rewards come off (never below nothing, as the server works it out). */
+export const rewardOff = (priceMinor: number, rewards: SaleRewards | null | undefined) => Math.min(rewards?.discountMinor ?? 0, priceMinor);
 export const startUpgrade = (orgId: string, memberId: string, o: Pick<UpgradeOption, 'planId' | 'duration'>) =>
   command<{ subscriptionId: string }>('subscriptions-upgrade', { orgId, memberId, planId: o.planId, duration: o.duration });
 
@@ -214,8 +228,20 @@ export interface Payment {
   depositMinor?: number;
   failure?: string | null;
   recordedByEmail?: string | null;
+  /** Received payments: the receipt's number (from its branch's series), and the tax invoice where one was issued. */
+  receipt?: { number: string } | null;
+  invoice?: { invoiceId: string; number: string } | null;
+  /** Refunds: the credit note issued for the money given back (GST invoices). */
+  creditNote?: { invoiceId: string; number: string } | null;
   at: unknown;
 }
+
+/**
+ * Whether a payment has a receipt to open (as the server decides): money received from a member; money that couldn't
+ * be applied has one when it was numbered.
+ */
+export const hasReceipt = (p: Pick<Payment, 'direction' | 'status' | 'receipt'>) =>
+  p.direction === 'IN' && (p.status === 'SUCCESS' || (p.status === 'NEEDS_ATTENTION' && !!p.receipt));
 
 /** What is left to refund on a received payment. */
 export const refundable = (p: Payment) =>

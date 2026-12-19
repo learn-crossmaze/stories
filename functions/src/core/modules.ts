@@ -42,7 +42,7 @@ export interface ModuleDef {
  * Every module, in the staff menu's order. The web app gets a copy (apps/web/src/generated/modules.ts, written by
  * `npm run gen:switches`; a unit test fails when it is out of date).
  *
- * To add one (enquiries, the cash book, expenses, purchasing, assets and tasks are to come): list
+ * To add one (assets and tasks are to come): list
  * it here with `isNew: true`, run `npm run gen:switches`, declare its actions with `inModule` in its
  * domain's index.ts, give its menu items `module` (apps/web/src/admin/nav.ts), and gate its scheduled jobs with
  * `jobGate`. It stays Off in production until a Super Admin switches it on, for one branch to try or for everyone.
@@ -78,6 +78,13 @@ export const MODULES = {
     about: 'A summary for each staff member at 10 am of what is waiting for them and what happened yesterday, and who has read it.',
     isNew: true,
   },
+  enquiries: {
+    label: 'Enquiries',
+    about:
+      "People who may join, at each branch: where they heard of the library, follow-ups and the day's list, turning them into members, members' refer-a-friend links and rewards, the website's membership enquiries and Facebook and Instagram lead forms.",
+    member: true,
+    isNew: true,
+  },
   feedback: {
     label: 'Feedback and QR posters',
     about:
@@ -104,6 +111,36 @@ export const MODULES = {
     label: 'Check-in kiosks',
     about:
       "A tablet at the branch door where staff check in and out with their name and PIN or their staff ID card, the branch's Kiosks page, staff kiosk PINs and staff card codes.",
+    isNew: true,
+  },
+  cashbook: {
+    label: 'Cash book',
+    about:
+      "Each branch's cash: cash payments taken at the counter flow in by themselves, other cash in and out with a reason, petty cash with receipts, handovers to the accountant, closing the day with the count, and the cash reports. While it is off, cash payments are still taken but not entered in the book.",
+    isNew: true,
+  },
+  expenses: {
+    label: 'Bills and expenses',
+    about: 'Expenses and vendor bills raised at each branch with the bill attached, their approval by amount, paying them from petty cash or by bank, the bills due and the monthly expense reports.',
+    isNew: true,
+  },
+  purchasing: {
+    label: 'Purchasing',
+    about:
+      "Vendors, purchase orders for books and other items approved by amount and sent to the vendor, receiving books against an order (Receive books picks its lines), the vendor's bills checked against what came, and the open orders, pending deliveries and spend per vendor.",
+    isNew: true,
+  },
+  invoices: {
+    label: 'GST invoices',
+    about:
+      "Tax invoices for members' payments and credit notes for their refunds, numbered without gaps for each financial year, once the organization's GST details are entered (a branch with a GSTIN of its own issues under it), the GST settings, and the monthly GST summary with its export. While it is off, or until a GSTIN is entered, only receipts are issued.",
+    member: true,
+    isNew: true,
+  },
+  discounts: {
+    label: 'Member discounts',
+    about:
+      'The fixed list of member discounts the owners keep (a percentage or an amount, for some plans, between two dates), giving one when a plan is sold at the counter, a second person approving one above the limit before the payment is taken, and the reports per discount.',
     isNew: true,
   },
   // Came after the switches but On from the start (docs/DECISIONS.md D38): it shows each person only the slide decks
@@ -294,6 +331,14 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['offerId', 'offerLetters', ['branchId']],
   ['templateId', 'letterTemplates', ['branchId']],
   ['actionId', 'reviewActions', ['branchId']],
+  ['enquiryId', 'enquiries', ['branchId']],
+  ['followUpId', 'enquiryFollowUps', ['branchId']],
+  ['handoverId', 'cashHandovers', ['branchId']],
+  ['entryId', 'cashEntries', ['branchId']],
+  ['expenseId', 'expenses', ['branchId']],
+  ['orderId', 'purchaseOrders', ['branchId']],
+  ['billId', 'vendorBills', ['branchId']],
+  ['invoiceId', 'invoices', ['branchId']],
 ];
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);

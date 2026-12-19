@@ -163,6 +163,13 @@ the catalogue) takes a delivery in one pass, for staff who look after copies at 
   other branches still go, and the copy is left out so the rest can be sent again. The receiving branch scans
   each book in as usual ([CIRCULATION.md §Transfers](CIRCULATION.md#transfers)); the copies stay owned by the
   branch that received the delivery.
+- **Against a purchase order** (where the Purchasing module is On at the branch, for those who see its purchasing;
+  docs/PURCHASING.md §5): under the delivery, pick one of the branch's orders still open for deliveries (an order's
+  page links here with it picked). *Fill in what is still to come* fills the rows with the order's books, the
+  quantity still to come and the price after its discount. Each row whose title (or, for a title new to the
+  catalogue, its ISBN) is on a line of the order is received against that line, in the same transaction as its copies: it must be the book on the line, and more than is still to
+  come needs a reason (refused whole otherwise, with how many are still to come). The order becomes partly or fully
+  received, and the copies remember it (`purchaseOrder`); such a copy can't be deleted as a mistake, only retired.
 - `copies-receive` shares its code with `books-bulkCreate` (planning new titles) and `copies-acquire` (planning
   copies), so receiving, "Add by ISBN" and *Add copies* on a book page number and record copies the same way.
 
@@ -310,10 +317,12 @@ changing a closed membership, is refused.
   payment link was paid or a deposit was taken or adjusted. It is refused with `RECORD_IN_USE` once a plan started,
   a payment link is still open (or cancelled but not yet closed at Razorpay, so it could still be paid) or being made
   right now (its claim in `paymentRequestLocks` has not lapsed), a book was lent, reserved, delivered or exchanged,
-  the member is someone's guardian, or a message to them is being sent. Such members are closed instead. The dialog
+  the member is someone's guardian, they referred a friend (an enquiry names them, or a reward is theirs), or a
+  message to them is being sent. Such members are closed instead. A member made from an enquiry is unlinked there
+  first (Enquiries, docs/ENQUIRIES.md §3), so the enquiry's figures stay right. The dialog
   lists what goes with them: their Aadhaar number and its index entry, their mobile number's index entry (so the
-  number can be registered again), plans never paid for with their lapsed payment-link claims and cancelled payment
-  links, an empty deposit account, and the messages queued for them. It also says whether the member code will be issued again (only when no later member code
+  number can be registered again), their refer-a-friend code, plans never paid for with their lapsed payment-link
+  claims and cancelled payment links, an empty deposit account, and the messages queued for them. It also says whether the member code will be issued again (only when no later member code
   was issued after it). The member code is typed to confirm, with a reason; audited as `member.delete`.
 - **Notes** (DECISIONS D42): at the foot of the member's *Overview*, dated and signed notes for the next person at
   the counter ("prefers large print", "called about the lost book on 3 Dec"), newest first (the latest 50). Anyone

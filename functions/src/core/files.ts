@@ -36,6 +36,14 @@ export const FILE_AREAS = {
   hrFile: { pattern: 'hr/{orgId}/{employeeId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/employees/{employeeId}/documents/{fileId}', field: 'storagePath' } },
   /** Staff photos (hr/employeePrivate.ts). */
   employeePhoto: { pattern: 'employee-photos/{orgId}/{employeeId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/employees/{employeeId}', field: 'photoPath' } },
+  /** Receipts of petty cash spends, a photo or PDF each (cashbook/petty.ts). */
+  cashReceipt: { pattern: 'cash/{orgId}/{entryId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/cashEntries/{entryId}', field: 'receipt.path' } },
+  /** The bill or receipt of an expense, a photo or PDF (expenses/expenses.ts). */
+  expenseFile: { pattern: 'expenses/{orgId}/{expenseId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/expenses/{expenseId}', field: 'attachment.path' } },
+  /** A purchase order as the PDF last sent to its vendor by email (purchasing/send.ts), made again on each send. */
+  purchaseOrderPdf: { pattern: 'purchasing/{orgId}/{orderId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/purchaseOrders/{orderId}', field: 'pdf.path' } },
+  /** A member's payment receipt as the PDF emailed to them (billing/receipts.ts), made once when the email is queued. */
+  receiptPdf: { pattern: 'receipts/{orgId}/{paymentId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/payments/{paymentId}', field: 'receiptPdfPath' } },
   /** Organization logos (organization/branding.ts). */
   logo: { pattern: 'branding/{orgId}/{file}', public: false, owner: { doc: 'orgs/{orgId}', field: 'branding.logoPath' } },
 } as const satisfies Record<string, FileArea>;

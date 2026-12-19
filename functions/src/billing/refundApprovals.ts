@@ -12,7 +12,7 @@ import { id, reason } from '../core/schemas.js';
 import { refundRequestMachine } from '../machines/billing.js';
 import { rupeesText } from '../messaging/whatsapp.js';
 import { depositRef } from './ledger.js';
-import { type AuditActor, askApproved, checkRefundable, needsApproval, refundLimitAt, refundRequestsCol, waitingOn, writeRefund } from './refunds.js';
+import { type AuditActor, askApproved, checkRefundable, needsApproval, readRefundBooks, refundLimitAt, refundRequestsCol, waitingOn, writeRefund } from './refunds.js';
 
 // Refunds above a limit need a second person (docs/PAYMENTS.md §Refunds; docs/DECISIONS.md D40), like deposit
 // adjustments: Library rules set the limit (the organization's, or a branch's own); above it, someone who may refund
@@ -145,7 +145,8 @@ export const decideRefund = command(
         requestId: req.id,
       };
       checkRefundable(pay, account, asked, waiting);
-      const offline = writeRefund(tx, input.orgId, refundRef, pay, member, account, asked, { uid: actor.uid, email: actor.email }, audit, {
+      const books = await readRefundBooks(tx, input.orgId, pay, asked.method, refundRef.id, actor);
+      const offline = writeRefund(tx, input.orgId, refundRef, pay, member, account, asked, books, { uid: actor.uid, email: actor.email }, audit, {
         refundRequestId: req.id,
         requestedBy: req.get('requestedBy') as string,
         requestedByEmail: (req.get('requestedByEmail') as string | null) ?? null,

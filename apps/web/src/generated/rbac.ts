@@ -185,6 +185,79 @@ export const PERMISSIONS = {
     "OWN",
     "SLIB"
   ],
+  "enquiries.view": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "enquiries.manage": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "cash.view": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "cash.manage": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "expenses.submit": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "HR",
+    "FIN"
+  ],
+  "expenses.approve": [
+    "OWN",
+    "SLIB",
+    "HR",
+    "FIN"
+  ],
+  "expenses.pay": [
+    "OWN",
+    "SLIB",
+    "FIN"
+  ],
+  "purchasing.view": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "purchasing.manage": [
+    "OWN",
+    "SLIB",
+    "FIN"
+  ],
+  "purchasing.approve": [
+    "OWN",
+    "FIN"
+  ],
+  "invoices.view": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "invoices.configure": [
+    "OWN",
+    "FIN"
+  ],
+  "discounts.manage": [
+    "OWN"
+  ],
+  "discounts.approve": [
+    "OWN",
+    "SLIB",
+    "FIN"
+  ],
   "delivery.manage": [
     "OWN",
     "SLIB",
@@ -429,6 +502,20 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "deposits.approve": "0k",
   "deposits.refund": "0l",
   "feedback.manage": "16",
+  "enquiries.view": "1b",
+  "enquiries.manage": "1c",
+  "cash.view": "1d",
+  "cash.manage": "1e",
+  "expenses.submit": "1f",
+  "expenses.approve": "1g",
+  "expenses.pay": "1h",
+  "purchasing.view": "1i",
+  "purchasing.manage": "1j",
+  "purchasing.approve": "1k",
+  "invoices.view": "1l",
+  "invoices.configure": "1m",
+  "discounts.manage": "1n",
+  "discounts.approve": "1o",
   "delivery.manage": "0m",
   "delivery.assign": "0n",
   "delivery.execute": "0o",
@@ -481,7 +568,7 @@ export const PERMISSION_CODES: Record<Permission, string> = {
 };
 
 /** Count only for someone whose access covers all branches. */
-export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage"];
+export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage","invoices.configure","discounts.manage"];
 
 /** Count only in the corporate organization (head office: the shared catalogue, the website). */
 export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete","website.manage"];
@@ -530,7 +617,39 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "deposits.adjust": "Propose deposit deductions and adjustments",
       "deposits.approve": "Approve deposit adjustments (never your own)",
       "deposits.refund": "Refund deposits",
-      "feedback.manage": "Feedback forms for the branch (making, publishing, closing, results) and its QR posters"
+      "feedback.manage": "Feedback forms for the branch (making, publishing, closing, results) and its QR posters",
+      "enquiries.view": "See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview",
+      "enquiries.manage": "Add and follow up enquiries, and turn them into members"
+    }
+  },
+  {
+    "key": "cash",
+    "name": "Cash and bills",
+    "permissions": {
+      "cash.view": "See the branch's cash book: cash in hand, the day's entries, petty cash, handovers, closes and the cash reports",
+      "cash.manage": "Record cash in and out, petty cash top-ups and spends, corrections, hand cash over and close the day; with all branches, receive handovers",
+      "expenses.submit": "Raise expenses and vendor bills for the branch, with the bill attached, and send them for approval",
+      "expenses.approve": "Approve or reject the branch's expenses and bills up to the branch's limit (never your own); with all branches, any amount",
+      "expenses.pay": "Pay approved expenses and bills, from petty cash or by bank, and see the bills due"
+    }
+  },
+  {
+    "key": "purchasing",
+    "name": "Purchasing",
+    "permissions": {
+      "purchasing.view": "See vendors (bank accounts masked), the branch's purchase orders, deliveries and vendor bills, and the purchasing reports; receive books against an order",
+      "purchasing.manage": "Raise and send the branch's purchase orders, record deliveries of other items and vendor bills, and mark bills paid; with all branches, add and change vendors",
+      "purchasing.approve": "Approve or send back the branch's purchase orders up to the branch's limit (never your own); with all branches, any amount"
+    }
+  },
+  {
+    "key": "invoices",
+    "name": "Invoices and discounts",
+    "permissions": {
+      "invoices.view": "See the branch's GST tax invoices and credit notes and download them; with all branches, the monthly GST summary and its export",
+      "invoices.configure": "Set the GST registration members' invoices are issued under (GSTIN, registered business, state and series), the SAC and rate of each charge, whether prices include tax, and a branch's own GSTIN",
+      "discounts.manage": "Keep the organization's list of member discounts (a percentage or an amount, which plans, the dates) and the amount above which a discount needs a second person",
+      "discounts.approve": "Approve or reject a discount above that amount before the payment is taken (never one you gave), and see the discount reports"
     }
   },
   {

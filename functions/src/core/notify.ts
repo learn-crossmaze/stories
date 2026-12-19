@@ -200,4 +200,15 @@ export const LINKS = {
   payments: '/ops/payments',
   /** A member's page is this, then `/` and their id. */
   members: '/ops/members',
+  /** An enquiry's page is this, then `/` and its id. */
+  enquiries: '/ops/enquiries',
+  /** The branch's cash book; `?tab=handovers` opens the handovers. */
+  cash: '/ops/cash',
+  /** An expense's page is this, then `/` and its id. */
+  expenses: '/ops/expenses',
+  billsDue: '/ops/bills-due',
+  /** A purchase order's page is this, then `/` and its id. */
+  purchaseOrders: '/ops/purchase-orders',
+  /** Plans sold with a discount above the limit, waiting for a second person (docs/INVOICES.md §6). */
+  discountApprovals: '/ops/discount-approvals',
 };

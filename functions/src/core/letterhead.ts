@@ -1,8 +1,8 @@
 import { type PDFDocument, type PDFImage, rgb, type RGB } from 'pdf-lib';
 
-import { type Branding, type LetterheadLogo, logoForPdf } from '../core/branding.js';
+import { type Branding, type LetterheadLogo, logoForPdf } from './branding.js';
 
-/** The organization's look on its payslips and letters: its logo and brand colour, when it has set them. */
+/** The organization's look on its payslips, letters and purchase orders: its logo and brand colour, when it has set them. */
 export interface LetterheadBrand {
   logo: LetterheadLogo | null;
   color: string | null;

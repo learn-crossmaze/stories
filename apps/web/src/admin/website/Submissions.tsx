@@ -1,7 +1,11 @@
 import { type ReactNode, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
+import { useAuth } from '../../auth/AuthContext';
+import { can } from '../../auth/claims';
 import { errorText } from '../../data/api';
+import { enquiryFromWebsite } from '../../data/enquiries';
+import { moduleStateAt } from '../../data/modules';
 import { deleteSubmission, downloadCsv, downloadResume, fetchResume, type Form, getSubmission, listSubmissions, markHandled, type Submission } from '../../data/site';
 import { viewFiles } from '../../shared/fileView';
 import { paths } from '../../paths';
@@ -12,8 +16,10 @@ import { useAsync } from '../../shared/useAsync';
 import { Badge, EmptyState, ErrorState, Icon, SkeletonRows, TableWrap } from '../../shared/ui';
 import { TextArea } from '../../shared/fields';
 import { t } from '../../strings';
+import { eq } from '../../strings/enquiries';
 import { ft } from '../../strings/files';
 import { st } from '../../strings/site';
+import { useWorkspace } from '../Workspace';
 
 const FORMS: Form[] = ['MEMBERSHIP', 'CONTACT', 'FRANCHISE', 'JOB'];
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
@@ -152,6 +158,58 @@ export function SubmissionsPage() {
   );
 }
 
+/**
+ * A membership enquiry for a branch becomes an enquiry to follow up (Members → Enquiries), or joins the open one with
+ * the same number; once made, its page is a link away. Shown where Enquiries is in use and the person follows them up.
+ */
+function MakeEnquiry({ s, onMade }: { s: Submission; onMade: () => void }) {
+  const { claims } = useAuth();
+  const { org, modules } = useWorkspace();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (s.form !== 'MEMBERSHIP' || !s.orgId || !s.branchId || !can(claims, 'enquiries.manage', s.orgId, s.branchId)) return null;
+  // The submission's own branch decides (the workspace's switches are of the organization at work; another's: the server decides).
+  if (s.orgId === org?.id && moduleStateAt(modules, 'enquiries', s.branchId) !== 'ON') return null;
+  const { orgId } = s;
+  // Joined to an open enquiry at another branch: linked only for those who may open it there.
+  const opens = !!s.enquiryId && can(claims, 'enquiries.view', orgId, s.enquiryBranchId ?? s.branchId);
+  return (
+    <section className="card">
+      <h2 className="h3">{eq.nav}</h2>
+      {s.enquiryId ? (
+        <p>
+          {opens ? (
+            <>
+              {eq.madeEnquiry} <Link to={paths.adminEnquiry(s.enquiryId)}>{eq.openMadeEnquiry}</Link>
+            </>
+          ) : (
+            eq.madeEnquiryElsewhere
+          )}
+        </p>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="btn btn-filled align-start"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              setError(null);
+              enquiryFromWebsite(orgId, s.id)
+                .then(onMade, (e: unknown) => setError(errorText(e)))
+                .finally(() => setBusy(false));
+            }}
+          >
+            {eq.makeEnquiry}
+          </button>
+          <p className="muted small">{eq.makeEnquiryHint}</p>
+        </>
+      )}
+      {error && <p className="notice notice-error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
 export function SubmissionPage() {
   const { submissionId = '' } = useParams();
   const navigate = useNavigate();
@@ -222,6 +280,7 @@ export function SubmissionPage() {
           )}
         </section>
         <aside className="editor-side">
+          <MakeEnquiry s={s} onMade={one.reload} />
           <section className="card">
             <h2 className="h3">{st.followUp}</h2>
             <p className="actions">

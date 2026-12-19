@@ -25,6 +25,8 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Transfer (`transfer`) | `orgs/{orgId}/transfers` | 4 | 3 |
 | Membership (`member`) | `orgs/{orgId}/members` | 3 | 4 |
 | Subscription (`subscription`) | `orgs/{orgId}/subscriptions` | 5 | 4 |
+| Discount (`discount`) | `orgs/{orgId}/discounts` | 2 | 2 |
+| Discount on a plan (`memberDiscount`) | `orgs/{orgId}/subscriptions` | 3 | 2 |
 | Payment request (`paymentRequest`) | `orgs/{orgId}/paymentRequests` | 3 | 3 |
 | Refund (`refund`) | `orgs/{orgId}/payments (purpose REFUND)` | 5 | 7 |
 | Deposit adjustment (`depositAdjustment`) | `orgs/{orgId}/depositAdjustments` | 3 | 2 |
@@ -47,6 +49,15 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Feedback form (`feedbackForm`) | `orgs/{orgId}/feedbackForms` | 3 | 3 |
 | Weekly review (`branchReview`) | `orgs/{orgId}/branchReviews` | 2 | 2 |
 | Action point (`reviewAction`) | `orgs/{orgId}/reviewActions` | 2 | 2 |
+| Enquiry (`enquiry`) | `orgs/{orgId}/enquiries` | 5 | 13 |
+| Follow-up (`enquiryFollowUp`) | `orgs/{orgId}/enquiryFollowUps` | 3 | 2 |
+| Lead (`metaLead`) | `orgs/{orgId}/metaLeads` | 3 | 3 |
+| Referral reward (`referralReward`) | `orgs/{orgId}/referralRewards` | 2 | 1 |
+| Cash handover (`cashHandover`) | `orgs/{orgId}/cashHandovers` | 4 | 3 |
+| Expense (`expense`) | `orgs/{orgId}/expenses` | 5 | 6 |
+| Vendor (`vendor`) | `orgs/{orgId}/vendors` | 2 | 2 |
+| Purchase order (`purchaseOrder`) | `orgs/{orgId}/purchaseOrders` | 8 | 18 |
+| Vendor bill (`vendorBill`) | `orgs/{orgId}/vendorBills` | 3 | 2 |
 
 ## Copy (`copy`)
 
@@ -278,9 +289,63 @@ stateDiagram-v2
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
 | `PENDING_PAYMENT` | `ACTIVE` | `payments.recordOffline`, Stories (automatic) | `payment.recordOffline`, `payment.online` | Paid in full: at the counter, or online through a payment link or UPI QR code. A renewal paid early starts when the current term ends (D6); an upgrade starts now (D7). |
-| `PENDING_PAYMENT` | `CANCELLED` | `subscriptions.manage`, `members.manage`, the member (their own) | `subscription.cancel`, `member.setStatus`, `subscription.upgrade` | Cancelled unpaid: by staff or the member, when the membership is suspended or closed, or when a lapsed upgrade quote gives way to a new one. Its open payment links and QR codes are cancelled with it. |
+| `PENDING_PAYMENT` | `CANCELLED` | `subscriptions.manage`, `members.manage`, `discounts.approve`, the member (their own) | `subscription.cancel`, `member.setStatus`, `subscription.upgrade`, `subscription.discountReject` | Cancelled unpaid: by staff or the member, when the membership is suspended or closed, when a lapsed upgrade quote gives way to a new one, or when the discount it was sold with is rejected. Its open payment links and QR codes are cancelled with it. |
 | `ACTIVE` | `EXPIRED` | Stories (automatic) | `subscription.expire` | The term ended (hourly sweep); a renewal paid in advance takes over. |
 | `ACTIVE` | `UPGRADED` | `payments.recordOffline`, Stories (automatic) | `payment.recordOffline`, `payment.online` | Replaced today by an upgrade the member paid for; its unused days were credited in that payment (D7). |
+
+## Discount (`discount`)
+
+One of the fixed list of member discounts the owners keep: a percentage or an amount off, for some plans or all, between two dates. Staff choose one from the list when they sell a plan; nobody types their own. One no longer offered is archived: plans already sold with it keep it, and it can be offered again.
+
+- Kept in: `orgs/{orgId}/discounts`, field `status`
+- A new discount starts as: `ACTIVE`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> ARCHIVED: discount.archive
+  ARCHIVED --> ACTIVE: discount.restore
+```
+
+| Status | Means the discount is |
+|---|---|
+| `ACTIVE` | offered (between its dates) |
+| `ARCHIVED` | no longer offered |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `ARCHIVED` | `discounts.manage` | `discount.archive` | No longer offered: staff can’t choose it for a new sale. |
+| `ARCHIVED` | `ACTIVE` | `discounts.manage` | `discount.restore` | Offered again. |
+
+## Discount on a plan (`memberDiscount`)
+
+A discount from the list, given when a plan is sold at the counter. Up to the organization’s limit it stands at once; above it a second person (who approves discounts at the branch, never the one who gave it) approves it before the payment can be taken. Rejected, the plan waiting for payment is cancelled, to be sold again without it or with a smaller one.
+
+- Kept in: `orgs/{orgId}/subscriptions`, field `memberDiscount.status`
+- A new discount on a plan starts as: `APPROVED` or `AWAITING_APPROVAL`
+- Final (nothing leaves it): `APPROVED`, `REJECTED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> APPROVED
+  [*] --> AWAITING_APPROVAL
+  AWAITING_APPROVAL --> APPROVED: subscription.discountApprove
+  AWAITING_APPROVAL --> REJECTED: subscription.discountReject
+  APPROVED --> [*]
+  REJECTED --> [*]
+```
+
+| Status | Means the discount on a plan is |
+|---|---|
+| `APPROVED` | given (within the limit, or approved) |
+| `AWAITING_APPROVAL` | above the limit, waiting for a second person |
+| `REJECTED` | rejected: the plan was cancelled unpaid |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `AWAITING_APPROVAL` | `APPROVED` | `discounts.approve` | `subscription.discountApprove` | Approved by someone else who approves discounts at the branch; the payment can be taken. |
+| `AWAITING_APPROVAL` | `REJECTED` | `discounts.approve` | `subscription.discountReject` | Rejected with a reason; the plan waiting for payment is cancelled with it. |
 
 ## Payment request (`paymentRequest`)
 
@@ -1031,6 +1096,327 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `OPEN` | `DONE` | `reviews.manage` | `review.actionDone` | Marked done, in the review of the week it was done. |
 | `DONE` | `OPEN` | `reviews.manage` | `review.actionUndone` | Marked not done after all: it is carried over again. |
+
+## Enquiry (`enquiry`)
+
+Someone who may join, at one branch: added at the counter, or taken in from the website, a referral link or a Facebook or Instagram lead form. Followed up until they join (made into a member, or linked to one who signed up) or are lost, with a reason. A lost enquiry can be opened again.
+
+- Kept in: `orgs/{orgId}/enquiries`, field `status`
+- A new enquiry starts as: `NEW`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> NEW
+  NEW --> CONTACTED
+  NEW --> VISIT_BOOKED: enquiry.status
+  CONTACTED --> VISIT_BOOKED: enquiry.status
+  VISIT_BOOKED --> CONTACTED: enquiry.status
+  NEW --> JOINED
+  CONTACTED --> JOINED
+  VISIT_BOOKED --> JOINED
+  LOST --> JOINED
+  NEW --> LOST: enquiry.status
+  CONTACTED --> LOST: enquiry.status
+  VISIT_BOOKED --> LOST: enquiry.status
+  LOST --> CONTACTED: enquiry.status
+  JOINED --> CONTACTED: enquiry.unlinkMember
+```
+
+| Status | Means the enquiry is |
+|---|---|
+| `NEW` | new, nobody has spoken to them yet |
+| `CONTACTED` | contacted |
+| `VISIT_BOOKED` | booked to visit the branch |
+| `JOINED` | joined (linked to a member) |
+| `LOST` | lost, with a reason |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `NEW` | `CONTACTED` | `enquiries.manage` | `enquiry.status`, `enquiry.followUpDone` | Staff have spoken to them (or a follow-up was done). |
+| `NEW` | `VISIT_BOOKED` | `enquiries.manage` | `enquiry.status` | A visit to the branch is booked. |
+| `CONTACTED` | `VISIT_BOOKED` | `enquiries.manage` | `enquiry.status` | A visit to the branch is booked. |
+| `VISIT_BOOKED` | `CONTACTED` | `enquiries.manage` | `enquiry.status` | The visit did not happen: back to calling them. |
+| `NEW` | `JOINED` | `enquiries.manage`, `members.manage` | `enquiry.convert`, `enquiry.linkMember` | Made into a member at the counter, or linked to a member who signed up. |
+| `CONTACTED` | `JOINED` | `enquiries.manage`, `members.manage` | `enquiry.convert`, `enquiry.linkMember` | Made into a member at the counter, or linked to a member who signed up. |
+| `VISIT_BOOKED` | `JOINED` | `enquiries.manage`, `members.manage` | `enquiry.convert`, `enquiry.linkMember` | Made into a member at the counter, or linked to a member who signed up. |
+| `LOST` | `JOINED` | `enquiries.manage`, `members.manage` | `enquiry.convert`, `enquiry.linkMember` | Made into a member at the counter, or linked to a member who signed up. |
+| `NEW` | `LOST` | `enquiries.manage` | `enquiry.status` | They will not join: the reason is kept for the overview. |
+| `CONTACTED` | `LOST` | `enquiries.manage` | `enquiry.status` | They will not join: the reason is kept for the overview. |
+| `VISIT_BOOKED` | `LOST` | `enquiries.manage` | `enquiry.status` | They will not join: the reason is kept for the overview. |
+| `LOST` | `CONTACTED` | `enquiries.manage` | `enquiry.status` | Opened again: they came back. |
+| `JOINED` | `CONTACTED` | `enquiries.manage`, `members.manage` | `enquiry.unlinkMember` | The member was linked by mistake: unlinked again (never once the referrer’s reward was given). |
+
+## Follow-up (`enquiryFollowUp`)
+
+Something to do about an enquiry by a day: on the branch's “Due today” list from that day (overdue after it), and its owner is reminded that morning. Done with what came of it; cancelled when the enquiry joins or is lost.
+
+- Kept in: `orgs/{orgId}/enquiryFollowUps`, field `status`
+- A new follow-up starts as: `OPEN`
+- Final (nothing leaves it): `DONE`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> OPEN
+  OPEN --> DONE: enquiry.followUpDone
+  OPEN --> CANCELLED
+  DONE --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the follow-up is |
+|---|---|
+| `OPEN` | to do |
+| `DONE` | done |
+| `CANCELLED` | cancelled (the enquiry joined or was lost) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `OPEN` | `DONE` | `enquiries.manage` | `enquiry.followUpDone` | Done, with what came of it. |
+| `OPEN` | `CANCELLED` | `enquiries.manage`, `members.manage` | `enquiry.status`, `enquiry.convert`, `enquiry.linkMember` | The enquiry joined or was lost, so nothing is left to follow up. |
+
+## Lead (`metaLead`)
+
+A lead Meta's webhook announced (only its id comes in the call). Kept first, so a second delivery of the same lead does nothing; its answers are then fetched from Facebook after the commit and made into an enquiry at the branch its form is mapped to. Fetching is tried again a few times over some hours, then it fails and waits for a Super Admin.
+
+- Kept in: `orgs/{orgId}/metaLeads`, field `status`
+- A new lead starts as: `RECEIVED`
+- Final (nothing leaves it): `DONE`
+
+```mermaid
+stateDiagram-v2
+  [*] --> RECEIVED
+  RECEIVED --> DONE
+  RECEIVED --> FAILED
+  FAILED --> RECEIVED: config.metaLeadRetry
+  DONE --> [*]
+```
+
+| Status | Means the lead is |
+|---|---|
+| `RECEIVED` | waiting to be fetched from Facebook |
+| `DONE` | made into an enquiry |
+| `FAILED` | could not be fetched or placed |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `RECEIVED` | `DONE` | Stories (automatic) | — | Fetched, and made into an enquiry (or added to the person's open one). |
+| `RECEIVED` | `FAILED` | Stories (automatic) | — | Its tries ran out: Facebook refused it, or its form has no branch. |
+| `FAILED` | `RECEIVED` | — | `config.metaLeadRetry` | A Super Admin tries it again (after mapping its form, say). |
+
+## Referral reward (`referralReward`)
+
+Given once, when a referred friend's first payment is recorded (one per friend: the friend's member id is its id), under the rule in effect when the friend joined. It comes off the referrer's next plan (a new term or a renewal, not an upgrade): a fixed amount off the price, or extra days at its end. Used when that plan is paid.
+
+- Kept in: `orgs/{orgId}/referralRewards`, field `status`
+- A new referral reward starts as: `AVAILABLE`
+- Final (nothing leaves it): `USED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> AVAILABLE
+  AVAILABLE --> USED
+  USED --> [*]
+```
+
+| Status | Means the referral reward is |
+|---|---|
+| `AVAILABLE` | waiting for the referrer's next plan |
+| `USED` | used on a plan that was paid |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `AVAILABLE` | `USED` | `payments.recordOffline`, the member (their own), Stories (automatic) | `payment.recordOffline`, `payment.online` | The plan it came off was paid (at the counter or online). |
+
+## Cash handover (`cashHandover`)
+
+Cash taken out of a branch's drawer for the person named to receive it (someone with the cash book for all branches, never the giver). It leaves the drawer when handed over and is in transit until the receiver counts it: received with the amount they counted (a difference is flagged), or sent back, or taken back by the branch before it was received. Sent back or taken back, it returns to the drawer with a new entry.
+
+- Kept in: `orgs/{orgId}/cashHandovers`, field `status`
+- A new cash handover starts as: `SUBMITTED`
+- Final (nothing leaves it): `RECEIVED`, `RETURNED`, `WITHDRAWN`
+
+```mermaid
+stateDiagram-v2
+  [*] --> SUBMITTED
+  SUBMITTED --> RECEIVED: cash.handoverReceive
+  SUBMITTED --> RETURNED: cash.handoverReturn
+  SUBMITTED --> WITHDRAWN: cash.handoverWithdraw
+  RECEIVED --> [*]
+  RETURNED --> [*]
+  WITHDRAWN --> [*]
+```
+
+| Status | Means the cash handover is |
+|---|---|
+| `SUBMITTED` | handed over, waiting for the receiver to count it |
+| `RECEIVED` | counted and confirmed by the receiver |
+| `RETURNED` | sent back by the receiver (back in the drawer) |
+| `WITHDRAWN` | taken back by the branch before it was received (back in the drawer) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `SUBMITTED` | `RECEIVED` | `cash.manage` | `cash.handoverReceive` | The receiver counted it and confirms the amount (a difference from what was handed over is flagged). |
+| `SUBMITTED` | `RETURNED` | `cash.manage` | `cash.handoverReturn` | The receiver sends it back, with a reason. |
+| `SUBMITTED` | `WITHDRAWN` | `cash.manage` | `cash.handoverWithdraw` | The branch takes it back before it was received, with a reason. |
+
+## Expense (`expense`)
+
+An expense or vendor bill of a branch, with its bill attached. Sent for approval, it is decided by amount: up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. The level and limit are kept when it is sent, so a later change of limit leaves it alone. Approved, it is paid from the branch’s petty cash (an entry in the cash book) or by bank (date and reference). Rejected, it can be changed and sent again.
+
+- Kept in: `orgs/{orgId}/expenses`, field `status`
+- A new expense starts as: `DRAFT` or `SUBMITTED`
+- Final (nothing leaves it): `PAID`
+
+```mermaid
+stateDiagram-v2
+  [*] --> DRAFT
+  [*] --> SUBMITTED
+  DRAFT --> SUBMITTED: expense.submit
+  REJECTED --> SUBMITTED: expense.submit
+  SUBMITTED --> DRAFT: expense.withdraw
+  SUBMITTED --> APPROVED: expense.approve
+  SUBMITTED --> REJECTED: expense.reject
+  APPROVED --> PAID: expense.pay
+  PAID --> [*]
+```
+
+| Status | Means the expense is |
+|---|---|
+| `DRAFT` | being written, not sent yet |
+| `SUBMITTED` | waiting for approval |
+| `APPROVED` | approved, to be paid |
+| `REJECTED` | rejected, with a reason |
+| `PAID` | paid (from petty cash or by bank) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `DRAFT` | `SUBMITTED` | `expenses.submit` | `expense.submit` | Sent for approval, with the bill attached or a reason why there is none. |
+| `REJECTED` | `SUBMITTED` | `expenses.submit` | `expense.submit` | Changed after a rejection and sent again. |
+| `SUBMITTED` | `DRAFT` | `expenses.submit` | `expense.withdraw` | Taken back by the person who raised it, before it was decided. |
+| `SUBMITTED` | `APPROVED` | `expenses.approve` | `expense.approve` | Approved: at the branch up to its limit, for all branches above it; never by the person who raised it. |
+| `SUBMITTED` | `REJECTED` | `expenses.approve` | `expense.reject` | Rejected with a reason, by someone who could approve it. |
+| `APPROVED` | `PAID` | `expenses.pay` | `expense.pay` | Paid from the petty cash (an entry in the cash book) or by bank, with the date and reference. |
+
+## Vendor (`vendor`)
+
+A vendor the organization buys from, for every branch. One no longer used is made inactive: new purchase orders can’t name it, and the orders, deliveries and bills it has keep it. It can be made active again.
+
+- Kept in: `orgs/{orgId}/vendors`, field `status`
+- A new vendor starts as: `ACTIVE`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> INACTIVE: vendor.deactivate
+  INACTIVE --> ACTIVE: vendor.activate
+```
+
+| Status | Means the vendor is |
+|---|---|
+| `ACTIVE` | in use |
+| `INACTIVE` | no longer used for new orders |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `INACTIVE` | `purchasing.manage` | `vendor.deactivate` | No longer used: new purchase orders can’t name it. |
+| `INACTIVE` | `ACTIVE` | `purchasing.manage` | `vendor.activate` | In use again. |
+
+## Purchase order (`purchaseOrder`)
+
+A branch’s order to a vendor for books and other items, numbered for the organization. Sent for approval, it is decided by its total: up to the self-approval amount it is approved as it is sent, up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. Approved, it is sent to the vendor (by email with the order as a PDF where email is on, or by hand), and its deliveries are received against its lines: books through Receive books, which adds the copies, other items on the order’s page. It is partly received until everything ordered has come, and closed when nothing more will come (what was short is listed). Before anything comes or is billed it can be cancelled instead; one billed in advance whose delivery won’t come is closed with a reason.
+
+- Kept in: `orgs/{orgId}/purchaseOrders`, field `status`
+- A new purchase order starts as: `DRAFT` or `PENDING` or `APPROVED`
+- Final (nothing leaves it): `CLOSED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> DRAFT
+  [*] --> PENDING
+  [*] --> APPROVED
+  DRAFT --> PENDING: purchase.submit
+  DRAFT --> APPROVED: purchase.submit
+  PENDING --> APPROVED: purchase.approve
+  PENDING --> DRAFT
+  APPROVED --> SENT: purchase.send
+  APPROVED --> PARTLY_RECEIVED
+  APPROVED --> RECEIVED
+  SENT --> PARTLY_RECEIVED
+  SENT --> RECEIVED
+  PARTLY_RECEIVED --> RECEIVED
+  PARTLY_RECEIVED --> CLOSED: purchase.close
+  RECEIVED --> CLOSED: purchase.close
+  APPROVED --> CLOSED: purchase.close
+  SENT --> CLOSED: purchase.close
+  DRAFT --> CANCELLED: purchase.cancel
+  PENDING --> CANCELLED: purchase.cancel
+  APPROVED --> CANCELLED: purchase.cancel
+  SENT --> CANCELLED: purchase.cancel
+  CLOSED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the purchase order is |
+|---|---|
+| `DRAFT` | being written, not sent for approval yet |
+| `PENDING` | waiting for approval |
+| `APPROVED` | approved, not sent to the vendor yet |
+| `SENT` | sent to the vendor, waiting for the delivery |
+| `PARTLY_RECEIVED` | partly received |
+| `RECEIVED` | received in full |
+| `CLOSED` | closed: nothing more will come |
+| `CANCELLED` | cancelled before anything came or was billed |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `DRAFT` | `PENDING` | `purchasing.manage` | `purchase.submit` | Sent for approval (its total above the self-approval amount). |
+| `DRAFT` | `APPROVED` | `purchasing.manage` | `purchase.submit` | Sent for approval with a total within the self-approval amount: approved as it is sent. |
+| `PENDING` | `APPROVED` | `purchasing.approve` | `purchase.approve` | Approved: at the branch up to its limit, for all branches above it; never by the person who raised it. |
+| `PENDING` | `DRAFT` | `purchasing.approve`, `purchasing.manage` | `purchase.sendBack`, `purchase.withdraw` | Sent back with a reason by someone who could approve it, or taken back by the person who raised it. |
+| `APPROVED` | `SENT` | `purchasing.manage` | `purchase.send` | Sent to the vendor: emailed with the order as a PDF, or marked as sent by hand. |
+| `APPROVED` | `PARTLY_RECEIVED` | `copies.manage`, `purchasing.manage` | `copies.receive`, `purchase.receive` | Part of it received before it was marked as sent. |
+| `APPROVED` | `RECEIVED` | `copies.manage`, `purchasing.manage` | `copies.receive`, `purchase.receive` | All of it received before it was marked as sent. |
+| `SENT` | `PARTLY_RECEIVED` | `copies.manage`, `purchasing.manage` | `copies.receive`, `purchase.receive` | Part of it received: books through Receive books, other items on the order’s page. |
+| `SENT` | `RECEIVED` | `copies.manage`, `purchasing.manage` | `copies.receive`, `purchase.receive` | All of it received. |
+| `PARTLY_RECEIVED` | `RECEIVED` | `copies.manage`, `purchasing.manage` | `copies.receive`, `purchase.receive` | The rest received. |
+| `PARTLY_RECEIVED` | `CLOSED` | `purchasing.manage` | `purchase.close` | Closed with a reason: the rest will not come (what was short is listed). |
+| `RECEIVED` | `CLOSED` | `purchasing.manage` | `purchase.close` | Closed once everything came. |
+| `APPROVED` | `CLOSED` | `purchasing.manage` | `purchase.close` | Billed in advance, then closed with a reason: nothing will come (what was short is listed). |
+| `SENT` | `CLOSED` | `purchasing.manage` | `purchase.close` | Billed in advance, then closed with a reason: nothing will come (what was short is listed). |
+| `DRAFT` | `CANCELLED` | `purchasing.manage` | `purchase.cancel` | Cancelled with a reason. |
+| `PENDING` | `CANCELLED` | `purchasing.manage` | `purchase.cancel` | Cancelled with a reason. |
+| `APPROVED` | `CANCELLED` | `purchasing.manage` | `purchase.cancel` | Cancelled with a reason, before anything came. |
+| `SENT` | `CANCELLED` | `purchasing.manage` | `purchase.cancel` | Cancelled with a reason, before anything came or was billed. |
+
+## Vendor bill (`vendorBill`)
+
+A vendor’s bill for what came against a purchase order, checked against what was received at the order’s prices: a difference is flagged and needs a reason. It is to be paid by its due date (the vendor’s payment terms), then marked paid with the date and the bank’s reference. One recorded by mistake is cancelled with a reason.
+
+- Kept in: `orgs/{orgId}/vendorBills`, field `status`
+- A new vendor bill starts as: `UNPAID`
+- Final (nothing leaves it): `PAID`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> UNPAID
+  UNPAID --> PAID: purchase.billPaid
+  UNPAID --> CANCELLED: purchase.billCancel
+  PAID --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the vendor bill is |
+|---|---|
+| `UNPAID` | recorded, to be paid by its due date |
+| `PAID` | paid |
+| `CANCELLED` | cancelled (recorded by mistake) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `UNPAID` | `PAID` | `purchasing.manage` | `purchase.billPaid` | Marked paid, with the date and the bank’s reference. |
+| `UNPAID` | `CANCELLED` | `purchasing.manage` | `purchase.billCancel` | Cancelled with a reason: what it billed can be billed again. |
 
 ## Statuses without a machine
 

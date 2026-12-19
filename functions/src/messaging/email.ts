@@ -13,9 +13,10 @@ import { Outbox } from '../core/outbox.js';
 import { cachedDoc } from '../core/readCache.js';
 import { backoffMs } from '../core/retry.js';
 import { readSecret } from '../core/secrets.js';
+import { bucket } from '../core/storage.js';
 import { dateKeyIST } from '../core/time.js';
 import { emailMachine } from '../machines/messaging.js';
-import { EMAIL_HOSTS, EMAIL_NO_ANSWER, EmailError, emailProvider, type EmailHost, type EmailProvider } from './emailProvider.js';
+import { type EmailAttachment, EMAIL_HOSTS, EMAIL_NO_ANSWER, EmailError, emailProvider, type EmailHost, type EmailProvider } from './emailProvider.js';
 import { MEMBER_AREA_URL, renderEmail, STAFF_APP_URL } from './emailRender.js';
 
 /**
@@ -104,6 +105,8 @@ export function queueEmail(writer: Transaction | WriteBatch, m: QueuedMessage): 
     event: m.event,
     memberId: m.memberId ?? null,
     uid: m.uid ?? null,
+    to: m.to ?? null,
+    attachment: m.attachment ?? null,
     vars: textValues(m.vars),
     ref: m.ref ?? null,
     status: emailMachine.start('QUEUED'),
@@ -135,6 +138,13 @@ export const maskEmail = (address: string) => {
 async function recipient(orgId: string, m: DocumentSnapshot): Promise<{ skip: string } | { to: string; name: string; vars: Record<string, string> }> {
   const memberId = m.get('memberId') as string | null;
   const uid = m.get('uid') as string | null;
+  // Someone outside Stories (a vendor): the address the email was queued with.
+  const outside = m.get('to') as { email?: unknown; name?: unknown } | null | undefined;
+  if (outside) {
+    if (!validEmail(outside.email)) return { skip: 'No email address' };
+    const name = typeof outside.name === 'string' && outside.name ? outside.name : outside.email.split('@')[0];
+    return { to: outside.email.trim(), name, vars: {} };
+  }
   if (memberId) {
     const member = await db.doc(`orgs/${orgId}/members/${memberId}`).get();
     if (!member.exists) return { skip: 'Member not found' };
@@ -156,6 +166,17 @@ async function recipient(orgId: string, m: DocumentSnapshot): Promise<{ skip: st
     return { to: to.trim(), name, vars: { employee_name: first(name), name } };
   }
   return { skip: 'No recipient' };
+}
+
+/**
+ * The files an email was queued with, read from Cloud Storage. A file that is gone is an error on our side: the email
+ * is tried again rather than sent without what it says is attached.
+ */
+async function attachmentsOf(m: DocumentSnapshot): Promise<EmailAttachment[]> {
+  const a = m.get('attachment') as { path?: unknown; fileName?: unknown; contentType?: unknown } | null | undefined;
+  if (!a || typeof a.path !== 'string') return [];
+  const [bytes] = await bucket().file(a.path).download();
+  return [{ name: typeof a.fileName === 'string' ? a.fileName : 'attachment.pdf', contentType: typeof a.contentType === 'string' ? a.contentType : 'application/pdf', content: bytes.toString('base64') }];
 }
 
 /**
@@ -199,7 +220,7 @@ export async function deliverEmail(orgId: string, outboxId: string, now = Date.n
     const branchEmail = branch?.get('contact.email') as string | undefined;
     const stored = (message.get('vars') as Record<string, string> | undefined) ?? {};
     // A staff notice's link is a page of the console; every other staff email opens the console, a member's their account.
-    const link = event.audience === 'STAFF' ? `${STAFF_APP_URL}${stored.link?.startsWith('/') ? stored.link : ''}` : MEMBER_AREA_URL;
+    const link = event.audience === 'STAFF' ? `${STAFF_APP_URL}${stored.link?.startsWith('/') ? stored.link : ''}` : event.audience === 'MEMBER' ? MEMBER_AREA_URL : '';
     const values: Record<string, string> = {
       organization_name: orgName,
       branch_name: branchName ?? '',
@@ -214,9 +235,11 @@ export async function deliverEmail(orgId: string, outboxId: string, now = Date.n
       body: wording.body,
       values: Object.fromEntries(Object.entries(values).filter(([k]) => known.includes(k))),
       brand: { orgName, color: branding.color, logoUrl: branding.logoUrl, branchName, replyTo: validEmail(branchEmail) ? branchEmail : null },
-      button: { label: event.audience === 'STAFF' ? 'Open in Stories' : 'Open your account', url: link },
+      // A vendor has nothing to open in Stories: the order is attached.
+      button: event.audience === 'VENDOR' ? null : { label: event.audience === 'STAFF' ? 'Open in Stories' : 'Open your account', url: link },
     });
     const shown = { toMasked: maskEmail(who.to), recipientName: who.name, subject: rendered.subject };
+    const attachments = await attachmentsOf(message);
     let messageId: string | null;
     try {
       ({ messageId } = await sender.provider.send({
@@ -227,6 +250,7 @@ export async function deliverEmail(orgId: string, outboxId: string, now = Date.n
         fromName: branding.shortName ?? orgName,
         replyTo: validEmail(branchEmail) ? branchEmail : null,
         ...rendered,
+        ...(attachments.length ? { attachments } : {}),
       }));
     } catch (e) {
       if (!(e instanceof EmailError)) throw e;

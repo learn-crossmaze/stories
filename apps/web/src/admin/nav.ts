@@ -16,6 +16,11 @@ import { hp } from '../strings/help';
 import { fb } from '../strings/feedback';
 import { rv } from '../strings/reviews';
 import { rc } from '../strings/records';
+import { eq } from '../strings/enquiries';
+import { cb } from '../strings/cash';
+import { ex } from '../strings/expenses';
+import { pu } from '../strings/purchasing';
+import { iv } from '../strings/invoices';
 import type { IconName } from '../shared/ui';
 import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
 
@@ -96,6 +101,10 @@ export const MENU: NavEntry[] = [
       { to: paths.adminPlans, label: t.navPlans, icon: 'card', requires: 'plans.manage' },
       { to: paths.adminPayments, label: lt.navPayments, icon: 'payments', requires: 'payments.view' },
       { to: paths.adminDeposits, label: t.navDepositApprovals, icon: 'wallet', requires: 'deposits.approve' },
+      // Member discounts staff give when selling a plan, the ones above the limit waiting for a second person, and the
+      // figures (docs/INVOICES.md §6).
+      { to: paths.adminDiscounts, label: iv.navDiscounts, icon: 'payments', requires: ['discounts.manage', 'discounts.approve'], module: 'discounts' },
+      { to: paths.adminDiscountApprovals, label: iv.navApprovals, icon: 'payments', requires: 'discounts.approve', module: 'discounts' },
       { to: paths.adminMembersOverview, label: rt.navMembers, icon: 'insights', requires: 'members.view', module: 'insights' },
       // Members' and staff's: for those who may see either at the branch.
       { to: paths.adminBirthdays, label: rc.birthdaysNav, icon: 'calendar', requires: ['members.view', 'employees.view'], module: 'birthdays' },
@@ -128,8 +137,40 @@ export const MENU: NavEntry[] = [
     icon: 'chat',
     module: 'website',
     items: [
+      // People who may join, from wherever they came, followed up until they join (docs/ENQUIRIES.md).
+      { to: paths.adminEnquiries, label: eq.nav, icon: 'chat', requires: 'enquiries.view', module: 'enquiries' },
+      { to: paths.adminEnquiriesOverview, label: eq.navOverview, icon: 'insights', requires: 'enquiries.view', module: 'enquiries' },
       { to: paths.adminWebsiteSubmissions, label: st.navSubmissions, icon: 'folder', requires: ['website.manage', 'website.branch'] },
       { to: paths.adminWebsiteCalls, label: st.navCalls, icon: 'insights', requires: 'website.manage' },
+    ],
+  },
+  // A branch's cash and the organization's spending (docs/CASHBOOK.md, docs/EXPENSES.md).
+  {
+    id: 'money',
+    label: cb.group,
+    icon: 'wallet',
+    items: [
+      { to: paths.adminCash, label: cb.nav, icon: 'wallet', requires: 'cash.view', module: 'cashbook' },
+      { to: paths.adminCashReports, label: cb.navReports, icon: 'insights', requires: 'cash.view', module: 'cashbook' },
+      // Everyone who raises, approves or pays expenses; each sees what is theirs to (the server decides).
+      { to: paths.adminExpenses, label: ex.nav, icon: 'payments', requires: ['expenses.submit', 'expenses.approve', 'expenses.pay'], module: 'expenses' },
+      { to: paths.adminBillsDue, label: ex.navDue, icon: 'calendar', requires: ['expenses.pay', 'expenses.approve'], module: 'expenses' },
+      { to: paths.adminExpenseReports, label: ex.navReports, icon: 'sheet', requires: ['expenses.approve', 'expenses.pay'], module: 'expenses' },
+      // GST tax invoices and credit notes of members' payments, and the monthly GST summary (docs/INVOICES.md).
+      { to: paths.adminInvoices, label: iv.navInvoices, icon: 'sheet', requires: 'invoices.view', module: 'invoices' },
+    ],
+  },
+  // Buying for the branches: vendors, purchase orders, their deliveries and bills (docs/PURCHASING.md).
+  {
+    id: 'purchasing',
+    label: pu.group,
+    icon: 'parcel',
+    module: 'purchasing',
+    items: [
+      { to: paths.adminPurchaseOrders, label: pu.navOrders, icon: 'parcel', requires: 'purchasing.view' },
+      { to: paths.adminVendors, label: pu.navVendors, icon: 'store', requires: 'purchasing.view' },
+      { to: paths.adminVendorBills, label: pu.navBills, icon: 'payments', requires: 'purchasing.view' },
+      { to: paths.adminPurchasingReports, label: pu.navReports, icon: 'sheet', requires: 'purchasing.view' },
     ],
   },
   {
@@ -200,10 +241,16 @@ export const MENU: NavEntry[] = [
       { to: paths.adminSettingsPayroll, label: ht.navPayrollSettings, icon: 'payments', requires: 'salary.edit', module: 'payroll' },
       { to: paths.adminSettingsWhatsApp, label: wt.nav, icon: 'chat', requires: 'messaging.manage', module: 'whatsapp' },
       { to: paths.adminSettingsDelivery, label: dt.navSettings, icon: 'parcel', requires: 'delivery.configure', module: 'deliveries' },
+      { to: paths.adminSettingsEnquiries, label: eq.navSettings, icon: 'chat', requires: 'config.manage', module: 'enquiries' },
+      { to: paths.adminSettingsExpenses, label: ex.navSettings, icon: 'payments', requires: 'config.manage', module: 'expenses' },
+      { to: paths.adminSettingsPurchasing, label: pu.navSettings, icon: 'parcel', requires: 'config.manage', module: 'purchasing' },
+      { to: paths.adminSettingsInvoices, label: iv.navSettings, icon: 'payments', requires: 'invoices.configure', module: 'invoices' },
       { to: paths.adminWebsiteConnections, label: st.navConnections, icon: 'tune', requires: 'website.manage', module: 'website' },
       // Which build runs here and what changed in each release (admin/changelog.ts).
       // The one sender of every organization's email and its ZeptoMail key (docs/EMAIL.md).
       { to: paths.adminEmail, label: et.navEmail, icon: 'mail', requires: 'superAdmin' },
+      // The Facebook page whose lead ads come in as enquiries, and its sealed keys (docs/ENQUIRIES.md §7).
+      { to: paths.adminFacebookLeads, label: eq.navFacebook, icon: 'chat', requires: 'superAdmin', module: 'enquiries' },
       { to: paths.adminVersions, label: ct.navVersions, icon: 'versions', requires: 'superAdmin' },
       // How long each action takes on the live site and how much it reads (core/perf.ts).
       { to: paths.adminSpeed, label: ct.navSpeed, icon: 'speed', requires: 'superAdmin' },

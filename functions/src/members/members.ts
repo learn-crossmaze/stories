@@ -130,7 +130,15 @@ function settledValue<T>(read: PromiseSettledResult<T>): T {
 export async function createMember(
   tx: Transaction,
   input: MemberProfile & { orgId: string; homeBranchId: string },
-  opts: { actorUid: string; actorEmail: string | null; requestId?: string; accountHolderUid: string | null; source: 'STAFF' | 'SELF' },
+  opts: {
+    actorUid: string;
+    actorEmail: string | null;
+    requestId?: string;
+    accountHolderUid: string | null;
+    source: 'STAFF' | 'SELF';
+    /** More fields for the new record (the enquiry it was made from, who referred them: enquiries/convert). */
+    extra?: Pick<Member, 'enquiryId' | 'referral'>;
+  },
 ) {
   const ref = db.collection(`orgs/${input.orgId}/members`).doc();
   // Read together. Each can refuse, so the outcomes are looked at one by one, in the order they used to be read.
@@ -182,6 +190,7 @@ export async function createMember(
     searchTokens: memberTokens(input.fullName, code, person.phone),
     source: opts.source,
     aadhaarLast4: input.aadhaar ? input.aadhaar.slice(-4) : null,
+    ...opts.extra,
   };
   Object.assign(member, memberFacts(member));
   counter.commit();
@@ -195,7 +204,10 @@ export async function createMember(
     entityId: ref.id,
     branchId: input.homeBranchId,
     memberId: ref.id,
-    after: { code, audience: member.audience, guardian: person.guardian?.memberId ?? null, accountHolderUid: opts.accountHolderUid },
+    after: {
+      code, audience: member.audience, guardian: person.guardian?.memberId ?? null, accountHolderUid: opts.accountHolderUid,
+      ...(opts.extra?.enquiryId ? { enquiryId: opts.extra.enquiryId, referredBy: opts.extra.referral?.referrerMemberId ?? null } : {}),
+    },
   });
   return { memberId: ref.id, code };
 }

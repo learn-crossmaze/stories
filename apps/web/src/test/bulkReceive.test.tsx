@@ -8,12 +8,16 @@ import type { Location } from '../data/inventory';
 import { remember } from '../shared/remember';
 import { useRouteFocus } from '../shared/useRouteFocus';
 import { lt } from '../strings/library';
+import { pu } from '../strings/purchasing';
 
 // The Receive books page with the server faked at the Cloud Functions boundary.
 interface Item {
   bookId?: string;
   book?: { isbn: string; ageGroup: string; readingLevel: string; genres: string[] };
   quantity: number;
+  acquisitionCostMinor?: number;
+  /** The purchase order's line the title is for (docs/PURCHASING.md §5). */
+  poLineId?: string;
 }
 interface Sent {
   action: string;
@@ -37,8 +41,16 @@ vi.mock('firebase/functions', () => ({
 }));
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: true, o: {} } }) }));
+// Purchasing (docs/PURCHASING.md) is off unless a test switches it on.
+const purchasing = vi.hoisted(() => ({ state: 'OFF' }));
 vi.mock('../admin/Workspace', () => ({
-  useWorkspace: () => ({ org: { id: 'o1', type: 'CORPORATE' }, branch: { id: 'b1', name: 'Central' }, branches: [{ id: 'b1', name: 'Central', status: 'ACTIVE' }], branchName: (id: string) => id }),
+  useWorkspace: () => ({
+    org: { id: 'o1', type: 'CORPORATE' },
+    branch: { id: 'b1', name: 'Central' },
+    branches: [{ id: 'b1', name: 'Central', status: 'ACTIVE' }],
+    branchName: (id: string) => id,
+    moduleState: (key: string) => (key === 'purchasing' ? purchasing.state : 'ON'),
+  }),
 }));
 const reads = vi.hoisted(() => ({ listLocations: vi.fn() }));
 vi.mock('../data/inventory', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/inventory')>()), ...reads }));
@@ -126,6 +138,7 @@ const receiveCalls = () => calls.filter((c) => c.action === 'copies-receive');
 
 beforeEach(() => {
   calls.length = 0;
+  purchasing.state = 'OFF';
   made.clear();
   respond = (data) => received(data.items);
   lookup.of = inCatalogue;
@@ -384,5 +397,71 @@ describe('Receive books', () => {
     expect(screen.getByText(lt.camNotIsbn)).toBeInTheDocument();
     expect(isbnField(3)).toHaveValue('');
     expect(await screen.findByRole('button', { name: lt.receiveSubmit(3) })).toBeEnabled();
+  });
+});
+
+describe('Receive books against a purchase order', () => {
+  it('fills the rows with what is still to come, sends each book with its line, and says what the order counted', async () => {
+    const [a, b, c] = isbns(3);
+    purchasing.state = 'ON';
+    const order = {
+      orderId: 'po1', number: 'PO-2026-00001', vendor: 'Lotus Books', orderDate: '2026-12-10', expectedOn: null, status: 'SENT',
+      lines: [
+        { lineId: 'L1', bookId: `bk${a}`, isbn: a, title: 'One', author: '', quantity: 5, receivedQty: 2, toCome: 3, unitPriceMinor: 25000, discountBp: 1000 },
+        { lineId: 'L2', bookId: null, isbn: b, title: 'Two', author: '', quantity: 2, receivedQty: 0, toCome: 2, unitPriceMinor: 19900, discountBp: 0 },
+      ],
+    };
+    respond = (data) => {
+      if (data.action === 'purchasing-receivable') return { orders: [order] };
+      if (data.action === 'copies-receive') return { ...received(data.items), order: { orderId: 'po1', number: 'PO-2026-00001', status: 'PARTLY_RECEIVED', received: [] } };
+      return undefined;
+    };
+    lookup.of = (isbn) => (isbn === b ? found(isbn) : inCatalogue(isbn));
+    const { user } = open();
+    await user.selectOptions(await screen.findByLabelText(pu.receiveAgainst), 'po1');
+    await user.click(screen.getByRole('button', { name: pu.fillFromOrder }));
+    expect(await screen.findByText(pu.orderFilled(2))).toBeInTheDocument();
+    expect(isbnField(1)).toHaveValue(a);
+    expect(isbnField(2)).toHaveValue(b);
+    expect(screen.getByLabelText(lt.receiveCopiesRow(1))).toHaveValue('3');
+    // A title not on the order comes in the same delivery, without a line.
+    await user.click(isbnField(3));
+    await user.paste(c);
+    await user.click(await screen.findByRole('button', { name: lt.receiveSubmit(6) }));
+    await waitFor(() => expect(receiveCalls()).toHaveLength(1));
+    const sentCall = receiveCalls()[0] as Sent & { purchaseOrderId?: string; excessReason?: string };
+    expect(sentCall).toMatchObject({ purchaseOrderId: 'po1', excessReason: '' });
+    // The price paid is the line's price after its discount.
+    expect(sentCall.items.map((i) => [i.poLineId, i.quantity, i.acquisitionCostMinor])).toEqual([['L1', 3, 22500], ['L2', 2, 19900], [undefined, 1, 0]]);
+    expect(await screen.findByText(pu.orderCounted('PO-2026-00001', pu.status.PARTLY_RECEIVED), { exact: false })).toBeInTheDocument();
+  });
+
+  it('finds a title’s line by the title as well, so an ISBN corrected in the catalogue since the order still counts', async () => {
+    const [a, old] = isbns(2);
+    purchasing.state = 'ON';
+    const order = {
+      orderId: 'po1', number: 'PO-2026-00001', vendor: 'Lotus Books', orderDate: '2026-12-10', expectedOn: null, status: 'SENT',
+      lines: [{ lineId: 'L1', bookId: `bk${a}`, isbn: old, title: 'One', author: '', quantity: 2, receivedQty: 0, toCome: 2, unitPriceMinor: 25000, discountBp: 0 }],
+    };
+    respond = (data) => {
+      if (data.action === 'purchasing-receivable') return { orders: [order] };
+      if (data.action === 'copies-receive') return { ...received(data.items), order: { orderId: 'po1', number: 'PO-2026-00001', status: 'RECEIVED', received: [] } };
+      return undefined;
+    };
+    lookup.of = (isbn) => inCatalogue(isbn);
+    const { user } = open();
+    await user.selectOptions(await screen.findByLabelText(pu.receiveAgainst), 'po1');
+    await user.click(isbnField(1));
+    await user.paste(a);
+    await user.click(await screen.findByRole('button', { name: lt.receiveSubmit(1) }));
+    await waitFor(() => expect(receiveCalls()).toHaveLength(1));
+    expect(receiveCalls()[0].items.map((i) => [i.bookId, i.poLineId])).toEqual([[`bk${a}`, 'L1']]);
+  });
+
+  it('offers no order where Purchasing is off', async () => {
+    open();
+    expect(await screen.findByLabelText(lt.bulkIsbnLabel(1))).toBeInTheDocument();
+    expect(screen.queryByLabelText(pu.receiveAgainst)).toBeNull();
+    expect(calls.filter((c) => c.action === 'purchasing-receivable')).toHaveLength(0);
   });
 });

@@ -637,6 +637,7 @@ function ReportForm({
                 ]}
               />
               {feeMethod && feeMethod !== 'OFFLINE_CASH' && <TextField label={dt.feeRef} value={feeRef} onChange={setFeeRef} />}
+              {feeMethod === 'OFFLINE_CASH' && <p className="muted small span-2">{dt.feeCashHint}</p>}
             </div>
           )}
         </>
@@ -732,6 +733,7 @@ function DeliveryCard({
         <div className="dl-badges">
           <Badge tone={STATUS_TONE[d.status]}>{d.outcome && d.status !== 'REQUESTED' && d.status !== 'OUT' ? dt.outcome[d.outcome] : dt.status[d.status]}</Badge>
           {d.fee.amountMinor > 0 && <Badge tone={FEE_TONE[d.fee.status]}>{`${dt.fee[d.fee.status]} ${money(d.fee.amountMinor)}`}</Badge>}
+          {d.feeCash?.status === 'WITH_RIDER' && <Badge tone="warn">{dt.feeWithRider(d.feeCash.with.name)}</Badge>}
         </div>
       </div>
       <p className="small">

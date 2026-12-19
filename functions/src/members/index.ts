@@ -29,6 +29,9 @@ export const routes = {
     'me-upgradeQuote': me.upgradeQuoteForMember,
     'me-upgrade': me.upgrade,
     'me-cancelPending': me.cancelPending,
+    // Their receipts (core billing) and the tax invoices issued to them (kept downloadable whatever is switched on).
+    'me-receipt': me.receipt,
+    'me-invoice': me.invoice,
   }),
   ...inModule('onlinePayments', {
     'me-pay': me.pay,

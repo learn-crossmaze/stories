@@ -16,7 +16,7 @@ work on one module. Who depends on whom today is generated: [MODULES_MAP.md](MOD
 | `catalogue` | books, covers, ISBN look-ups, search tokens |
 | `inventory` | copies, locations, receiving, shelving, the copy state machine |
 | `members` | members and guardians, member self-service (`me.ts`) |
-| `billing` | plans, subscriptions, payments (offline and Razorpay), deposits, refunds |
+| `billing` | plans, subscriptions, payments (offline and Razorpay), deposits, refunds, every payment's receipt and member discounts (docs/INVOICES.md) |
 | `circulation` | the desk (issue, return, exchange), reservations, transfers |
 | `delivery` | home deliveries, couriers, fees, the courier webhook |
 | `hr` | employees, documents, attendance, leave, payroll, letters, offers |
@@ -25,6 +25,11 @@ work on one module. Who depends on whom today is generated: [MODULES_MAP.md](MOD
 | `insights` | figures drawn from the other modules' records (overviews, the monthly branch report, branches side by side, targets) and the daily summary, with its email at 11 am through `messaging`; reads only, except targets, the summaries and the emails they queue (docs/INSIGHTS.md) |
 | `feedback` | feedback forms, their answers (kept without who gave them) and results, the member area's and the website's ways to answer (docs/FEEDBACK.md); builds on `members` for who may answer for a membership |
 | `reviews` | weekly branch reviews and their action points (docs/REVIEWS.md); reads the week's figures through `insights` |
+| `enquiries` | people who may join, per branch: follow-ups and reminders, making them members, the overview, the website's membership enquiries taken in, members' referral codes and the public referral page, Facebook and Instagram lead ads and their webhook (docs/ENQUIRIES.md); builds on `members` to register and link members; the referrer's reward is `billing`'s (it writes only the rule on the new member's record, so `billing` never reads the enquiry settings) |
+| `cashbook` | each branch's cash book: entries (cash payments from `billing` and `delivery`, other cash in and out, petty cash, corrections), handovers to the accountant, closing the day, the cash reports (docs/CASHBOOK.md); builds on the core and `machines` only, so `billing`, `delivery` and `expenses` can build on it |
+| `expenses` | expenses and vendor bills, their approval by amount, paying them (from the petty cash through `cashbook`, or by bank), the bills due and their reminder, the monthly reports, Expense settings (docs/EXPENSES.md) |
+| `purchasing` | vendors, purchase orders, their approval by amount, sending them (the PDF on the organization's letterhead; the email through `messaging`), deliveries and short and excess quantities, vendor bills and the reports (docs/PURCHASING.md); builds on the core, `machines` and `messaging` only, so `inventory` can count Receive books' deliveries on an order (`purchasing/receiving.ts`) without a loop |
+| `invoices` | GST invoices for members: the settings (the organization's and a branch's own registration, the charges, whether prices include tax), issuing tax invoices and credit notes in the payment's or refund's transaction (`invoices/issue.ts`, called by `billing` and `delivery`), their PDF, the list and the monthly GST summary (docs/INVOICES.md); builds on the core only, so `billing` and `delivery` can build on it. Receipts and member discounts are `billing`'s (`billing/receipts.ts`, `billing/discounts.ts`) |
 | `training` | each person's progress through the Training hub's slide decks, and a branch's for managers; knows nothing of the guides themselves, which are the web app's (docs/HELP.md) |
 | `records` | across members and staff: filling in a branch's older records for the birthday and missing-details lists, which member details the organization needs, and the daily birthday wishes (docs/LIBRARY.md §Members, D45, D46); builds on `members` and `hr`, whose records work out their own fields (`memberFacts`, `employeeFacts`) |
 | `tools` | scripts run by hand (seed, one-off migrations) and the help index generator (`npm run gen:help`); nothing imports them |

@@ -40,6 +40,17 @@ export const AREAS = {
   insights: ['insights'],
   // The Help guides, Help for this page and the Training hub (docs/HELP.md).
   training: ['training', 'help'],
+  // Enquiries and their follow-ups, the website's enquiries made into them, refer-a-friend (with the website's referral
+  // page) and Facebook lead forms (docs/ENQUIRIES.md).
+  enquiries: ['enquiries', 'refer', 'siteSubmissions'],
+  // A branch's cash book: cash payments coming in, petty cash, handovers and closes (docs/CASHBOOK.md); billing and
+  // delivery's cash payments enter it, so their tests come too.
+  cashbook: ['cashbook', 'payment', 'deliver'],
+  // Expenses and vendor bills, approval by amount, paying them and the bills due (docs/EXPENSES.md).
+  expenses: ['expenses'],
+  // Vendors, purchase orders, receiving books against them and vendor bills (docs/PURCHASING.md); Receive books takes
+  // the order's lines, so its tests come too.
+  purchasing: ['purchasing', 'receive'],
   site: { match: ['site', 'website', 'blog'], site: true },
   console: [
     'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',

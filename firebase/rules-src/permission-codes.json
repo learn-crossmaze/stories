@@ -71,5 +71,19 @@
   "targets.manage": "17",
   "reviews.manage": "18",
   "payments.approveRefund": "19",
-  "kiosks.manage": "1a"
+  "kiosks.manage": "1a",
+  "enquiries.view": "1b",
+  "enquiries.manage": "1c",
+  "cash.view": "1d",
+  "cash.manage": "1e",
+  "expenses.submit": "1f",
+  "expenses.approve": "1g",
+  "expenses.pay": "1h",
+  "purchasing.view": "1i",
+  "purchasing.manage": "1j",
+  "purchasing.approve": "1k",
+  "invoices.view": "1l",
+  "invoices.configure": "1m",
+  "discounts.manage": "1n",
+  "discounts.approve": "1o"
 }

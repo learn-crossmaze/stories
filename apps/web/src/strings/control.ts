@@ -120,6 +120,61 @@ export const ct = {
         ['Recent emails', 'The latest emails and whether each was sent.'],
       ],
     },
+    enquiries: {
+      title: 'Enquiry settings',
+      summary: 'Website enquiries coming in by themselves, and the refer-a-friend reward.',
+      settings: [
+        ['Website enquiries become enquiries by themselves', 'Membership enquiries from the website arrive under Enquiries at their branch, without anyone making them. Can differ by branch.'],
+        ['Refer-a-friend reward', 'An amount off, or extra days on, a member’s next plan when a friend they referred joins and pays. Can differ by branch.'],
+      ],
+    },
+    expenses: {
+      title: 'Expense settings',
+      summary: 'The categories of expenses, how much a branch may approve, and when bills due are shown.',
+      settings: [
+        ['Categories', 'The list staff choose from when they raise an expense or a vendor bill; one can be put out of use.'],
+        ['Approval limit', 'Up to this amount the branch approves an expense; above it, someone who approves for all branches does. Can differ by branch.'],
+        ['Bills due soon', 'How many days before its due date a bill is shown as due soon, and those who pay are reminded.'],
+      ],
+    },
+    purchasing: {
+      title: 'Purchasing settings',
+      summary: 'How purchase orders are approved, how far a vendor’s bill may differ before it is flagged, and what every order prints.',
+      settings: [
+        ['Approved as it is sent', 'An order up to this total needs nobody else’s approval.'],
+        ['Branch approval limit', 'Up to this total the branch’s approvers decide an order; above it, someone who approves for all branches does.'],
+        ['Bill tolerance', 'A vendor’s bill within this much of what came at the order’s prices is not flagged.'],
+        ['GSTIN and terms', 'The organisation’s GSTIN and the terms printed on every purchase order.'],
+      ],
+    },
+    invoices: {
+      title: 'GST invoices',
+      summary: 'The GST details members’ tax invoices and credit notes are issued under. Without a GSTIN, payments get receipts only.',
+      settings: [
+        ['Legal name, GSTIN and state', 'As on the GST registration; the state decides CGST and SGST or IGST.'],
+        ['Invoice and credit note series', 'The start of every number; each runs without gaps for the financial year.'],
+        ['SAC and rate', 'For membership plans and home delivery fees.'],
+        ['Prices include GST', 'Whether plan prices include GST, or it is added on top when a plan is sold.'],
+        ['A branch’s own GSTIN', 'For a branch registered on its own: its invoices use its GSTIN and series.'],
+      ],
+    },
+    discounts: {
+      title: 'Member discounts',
+      summary: 'The discounts staff may give when selling a plan, and the amount above which a second person approves one.',
+      settings: [
+        ['Discounts', 'A percentage or an amount off, for some plans or all, between two dates.'],
+        ['Second person needed above', 'A discount taking off more than this waits for approval before the payment is taken.'],
+      ],
+    },
+    facebookLeads: {
+      title: 'Facebook leads',
+      summary: 'The Facebook page whose lead ads come in as enquiries, and which branch each form goes to.',
+      settings: [
+        ['Facebook page and keys', 'The page id, its access token, the Meta app’s secret and the webhook’s verify token, kept sealed.'],
+        ['Lead forms and branches', 'Which branch the leads of each form go to, and a branch for the rest.'],
+        ['Take in new leads', 'Switches lead forms on or off.'],
+      ],
+    },
     email: {
       title: 'Email',
       summary: 'The sender of every email Stories sends, and its ZeptoMail key.',
@@ -476,6 +531,7 @@ export const ct = {
     deposit: 'An empty deposit account',
     messages: 'Messages queued for them',
     notes: 'Notes on their record',
+    referralCode: 'Their refer-a-friend code, which stops working',
     employee: 'The employee record',
     history: 'Their job history',
     privateDetails: 'Private details (address, bank, Aadhaar)',
@@ -509,6 +565,10 @@ export const ct = {
     cv: 'CVs sent from the website',
     hrFile: 'Staff documents and letters',
     employeePhoto: 'Staff photos',
+    cashReceipt: 'Receipts of petty cash spends',
+    expenseFile: 'Bills and receipts of expenses',
+    purchaseOrderPdf: 'Purchase orders emailed to vendors',
+    receiptPdf: 'Payment receipts emailed to members',
     logo: 'Organization logos',
   } as Record<string, string>,
   leftoverWhy: {

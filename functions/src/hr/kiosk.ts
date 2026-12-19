@@ -22,7 +22,7 @@ import { cardCodeFrom, CARD_CODE, KIOSK_SECRET, kioskNames, PIN, PIN_LOCK_MS, PI
 import { employeesCol } from './model.js';
 
 /**
- * Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D61). A branch manager turns a tablet into a
+ * Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D57). A branch manager turns a tablet into a
  * kiosk for the branch: the tablet's browser makes a long random secret, the server keeps it sealed on the kiosk
  * (orgs/{o}/kiosks/{kioskId}, `token`) and the tablet keeps it as its key (`{orgId}.{kioskId}.{secret}`). Switching the
  * kiosk off deletes the sealed secret, so the key stops working at once. Staff check in and out there by choosing

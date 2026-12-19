@@ -13,7 +13,7 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
 ## How it's built
 
 - **Plain HTML pages** (`apps/site/index.html`, `books/`, `plans/`, `branches/`, `how-it-works/`, `franchise/`, `contact/`,
-  `feedback/`, `offer/`, `404.html`), so every page's text is in the HTML that search engines read. Vite builds them; the shared header,
+  `feedback/`, `offer/`, `refer/`, `404.html`), so every page's text is in the HTML that search engines read. Vite builds them; the shared header,
   footer and head tags are in `apps/site/src/partials` (included with `<!-- include:header -->`).
 - **Two looks**, both kept (`apps/site/src/site.css`; fonts Poppins and Nunito, self-hosted):
   - **Candy** (`data-theme="candy"`, the Crossmaze family style, as on crossmaze.in): a pastel colour flow down the
@@ -75,6 +75,12 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   link is used up: it says only that (already accepted or declined, or the date has passed), never the terms or the
   PDF again. The answer is kept with the time, the browser and the chain of addresses the request came through
   (`X-Forwarded-For`, whose right-hand entries Google's servers add).
+
+  The referral page (`/refer?c=…`, `noindex`, not in the menu or the sitemap: a member's invitation link or QR code
+  opens it) reads the invitation from `/api/refer` and posts the friend's details there, also served by `sitePublic`,
+  with the same kind of hidden field and limits of its own (sending: 10 an hour per visitor, 30 per link, 300 for
+  everyone together; reading the invitation: 60 an hour per visitor, 3,000 for everyone together; docs/ENQUIRIES.md
+  §5).
 
   A visitor is their address as the first `X-Forwarded-For` entry, hashed with the day (nothing that identifies them
   is kept). Anyone can claim any address there, so only the whole-website caps bound a flood; they sit far above real

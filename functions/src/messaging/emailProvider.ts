@@ -18,6 +18,15 @@ export interface EmailMessage {
   subject: string;
   html: string;
   text: string;
+  /** Files sent with it (a purchase order's PDF to its vendor), each base64. */
+  attachments?: EmailAttachment[];
+}
+
+export interface EmailAttachment {
+  name: string;
+  contentType: string;
+  /** The file's bytes, base64. */
+  content: string;
 }
 
 export interface EmailProvider {
@@ -126,6 +135,7 @@ export function zeptoBody(m: EmailMessage) {
     subject: m.subject,
     htmlbody: m.html,
     textbody: m.text,
+    ...(m.attachments?.length ? { attachments: m.attachments.map((a) => ({ name: a.name, mime_type: a.contentType, content: a.content })) } : {}),
   };
 }
 

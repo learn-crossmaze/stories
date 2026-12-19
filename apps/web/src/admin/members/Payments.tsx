@@ -35,6 +35,7 @@ import type { Sheet } from '../../shared/xlsx';
 import { ft } from '../../strings/files';
 import { ExportMenu } from '../components/ExportMenu';
 import { collectPages, exportName, inRupees, stampOf } from '../exports';
+import { PaymentPapers } from './papers';
 
 /** "UPI", "Razorpay link"… */
 export const methodLabel = (m: string) => lt.paymentMethods[m] ?? label(m.replace(/^(OFFLINE|ONLINE)_/, ''));
@@ -354,6 +355,7 @@ function BranchPayments({ orgId, branchId }: { orgId: string; branchId: string }
                       {p.recordedByEmail && <div className="muted small">{p.recordedByEmail}</div>}
                     </td>
                     <td className="cell-actions">
+                      <PaymentPapers orgId={orgId} payment={p} />
                       {p.method === 'RAZORPAY' && ['PROCESSING', 'PENDING'].includes(p.status) && (
                         <button type="button" className="btn btn-text" disabled={checking === p.id} onClick={() => void check(p)}>
                           {checking === p.id ? t.loading : lt.refundCheck}
@@ -405,6 +407,7 @@ function BranchPayments({ orgId, branchId }: { orgId: string; branchId: string }
                         {refunded > 0 && <div className="muted small">{left > 0 ? lt.refundedPart(money(refunded)) : lt.refundedAll}</div>}
                       </td>
                       <td className="cell-actions">
+                        <PaymentPapers orgId={orgId} payment={p} />
                         {canRefund && left > 0 && (
                           <button type="button" className="btn btn-outlined" onClick={() => setRefunding(p)}>
                             {lt.refundAction}

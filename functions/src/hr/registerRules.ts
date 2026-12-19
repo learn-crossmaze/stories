@@ -1,5 +1,5 @@
 /**
- * The attendance register (docs/HRMS.md §8, "Register"; docs/DECISIONS.md D63): one row per person, one cell per day
+ * The attendance register (docs/HRMS.md §8, "Register"; docs/DECISIONS.md D59): one row per person, one cell per day
  * of the month, worked out from the day records as finalizing would (a past day with nothing recorded is a holiday,
  * a weekly off or absent; a check-out never made counts as a half day), with each person's totals and a look at their
  * absences. Kept free of Firestore so it can be unit tested.

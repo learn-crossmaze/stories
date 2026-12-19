@@ -26,6 +26,8 @@ export const routes = inModule('deliveries', {
   'deliveries-receive': orders.receive,
   'deliveries-cancel': orders.cancel,
   'deliveries-recordFee': fees.recordFee,
+  'deliveries-feesWithRiders': fees.withRiders,
+  'deliveries-handInFees': fees.handInFees,
 });
 
 /** Member self-service (members router), Home delivery too. */

@@ -54,7 +54,10 @@ const receipt = command('test-emailReceipt', z.strictObject({ orgId: id, fail: z
   await tx.get(db.doc(`orgs/${input.orgId}`));
   queueEvent(tx, {
     orgId: input.orgId, branchId: central, event: 'payment_receipt', memberId,
-    vars: { plan_name: 'Monthly <b>Two</b>', amount: '₹1,300', paid_on: '18 Dec 2026', payment_method: 'cash at the counter', payment_id: 'pay_1', valid_until: '17 Jan 2027' },
+    vars: {
+      paid_for: 'the Monthly <b>Two</b> plan (Monthly)', plan_name: 'Monthly <b>Two</b>', amount: '₹1,300', paid_on: '18 Dec 2026',
+      payment_method: 'cash at the counter', payment_id: 'pay_1', receipt_number: 'CEN-R2627-00001', valid_until: '17 Jan 2027',
+    },
   });
   if (input.fail) throw new Error('the change failed after queueing');
   return { ok: true };
@@ -251,7 +254,8 @@ describe('sending email', () => {
     const sent = logOnlyEmail.sent[0];
     // From the organization, to the member, replies to the branch; values escaped in the HTML.
     expect(sent).toMatchObject({ to: 'asha@example.com', toName: 'Asha Rao', fromAddress: 'notifications@stories.test', fromName: 'Stories Corporate', replyTo: 'central@stories.test' });
-    expect(sent.subject).toBe('Payment received: ₹1,300 for Monthly <b>Two</b>');
+    // 2026-12-19: the receipt's subject names its receipt number (the receipt goes with it as a PDF); what was paid for is in the text.
+    expect(sent.subject).toBe('Payment received: ₹1,300 (receipt CEN-R2627-00001)');
     expect(sent.html).toContain('Monthly &lt;b&gt;Two&lt;/b&gt;');
     expect(sent.html).not.toContain('<b>Two</b>');
     expect(sent.text).toContain('Hello Asha,');
@@ -397,8 +401,17 @@ describe('sending email', () => {
     expect(events).toEqual(['payment_receipt', 'payment_receipt', 'plan_renewed']);
     for (const d of await outbox()) expect(await deliverEmail(org, d.id)).toBe('SENT');
     const subjects = logOnlyEmail.sent.map((m) => m.subject).sort();
-    expect(subjects).toEqual(['Payment received: ₹1,300 for Monthly Two', 'Payment received: ₹300 for Monthly Two', 'Your Monthly Two plan is renewed']);
-    expect(logOnlyEmail.sent.find((m) => m.subject.includes('₹1,300'))!.text).toContain('UPI at the counter');
+    // 2026-12-19: each receipt has its number from the branch's own series (per financial year), and the PDF goes with it.
+    expect(subjects).toEqual([
+      expect.stringMatching(/^Payment received: ₹1,300 \(receipt CEN-R\d{4}-00001\)$/),
+      expect.stringMatching(/^Payment received: ₹300 \(receipt CEN-R\d{4}-00002\)$/),
+      'Your Monthly Two plan is renewed',
+    ]);
+    const sentFirst = logOnlyEmail.sent.find((m) => m.subject.includes('₹1,300'))!;
+    expect(sentFirst.text).toContain('UPI at the counter');
+    expect(sentFirst.text).toContain('the Monthly Two plan (Monthly), valid until');
+    expect(sentFirst.attachments).toMatchObject([{ name: expect.stringMatching(/^Receipt-CEN-R\d{4}-00001\.pdf$/), contentType: 'application/pdf' }]);
+    expect(Buffer.from(sentFirst.attachments![0].content, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
   });
 
   it('the renewal reminder goes by email too where switched on, once per plan and day', async () => {
@@ -472,7 +485,8 @@ describe('the settings on a server that has not read them yet', () => {
     const [receipt] = await outbox();
     expect(receipt.data()).toMatchObject({ event: 'payment_receipt', memberId: ravi, branchId: central, status: 'QUEUED' });
     expect(await deliverEmail(org, receipt.id)).toBe('SENT');
-    expect(logOnlyEmail.sent[0]).toMatchObject({ to: 'ravi@example.com', subject: 'Payment received: ₹1,300 for Monthly Two' });
+    // 2026-12-19: the receipt's subject names its number; the second payment at the branch has the second.
+    expect(logOnlyEmail.sent[0]).toMatchObject({ to: 'ravi@example.com', subject: expect.stringMatching(/^Payment received: ₹1,300 \(receipt CEN-R\d{4}-00002\)$/) });
     expect(logOnlyEmail.sent[0].text).toContain('online, through the payment link');
     expect(logOnlyEmail.sent[0].text).toContain('pay_plink_b');
   });

@@ -182,6 +182,12 @@ describe('a refund waiting for a second person', () => {
     });
     expect((await paymentOf(paymentId)).refundedMinor).toBe(80_000);
     expect(await deposit()).toBe(40_000);
+    // Cash paid back leaves the branch's cash book, as a refund made directly does (docs/CASHBOOK.md; 2026-12-19, when
+    // refund approvals met the cash book).
+    expect((await db.doc(`orgs/${org}/cashEntries/p_rf_${refundRequestId}`).get()).data()).toMatchObject({
+      branchId: central, book: 'DRAWER', kind: 'REFUND', direction: 'OUT', amountMinor: 80_000,
+      payment: { paymentId: `rf_${refundRequestId}`, memberId, purpose: 'REFUND' },
+    });
     expect(await request(refundRequestId)).toMatchObject({ status: 'APPROVED', decidedBy: owner.uid, refundId: `rf_${refundRequestId}` });
     expect(await kinds(lib)).toEqual(['refund.approved']);
     expect(await failure(decide(refundRequestId, 'REJECT', fin, 'Too late'))).toBe('ALREADY_DECIDED');

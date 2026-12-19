@@ -67,6 +67,35 @@ Stories answers them ([RBAC.md](RBAC.md) §4.2).
 | `deposits.approve` ¹ | Approve deposit adjustments (never your own) | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `deposits.refund` ¹ | Refund deposits | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `feedback.manage` | Feedback forms for the branch (making, publishing, closing, results) and its QR posters | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `enquiries.view` | See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `enquiries.manage` | Add and follow up enquiries, and turn them into members | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+
+### Cash and bills
+
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `cash.view` | See the branch's cash book: cash in hand, the day's entries, petty cash, handovers, closes and the cash reports | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
+| `cash.manage` | Record cash in and out, petty cash top-ups and spends, corrections, hand cash over and close the day; with all branches, receive handovers | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
+| `expenses.submit` | Raise expenses and vendor bills for the branch, with the bill attached, and send them for approval | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |
+| `expenses.approve` | Approve or reject the branch's expenses and bills up to the branch's limit (never your own); with all branches, any amount | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
+| `expenses.pay` | Pay approved expenses and bills, from petty cash or by bank, and see the bills due | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
+
+### Purchasing
+
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `purchasing.view` | See vendors (bank accounts masked), the branch's purchase orders, deliveries and vendor bills, and the purchasing reports; receive books against an order | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
+| `purchasing.manage` | Raise and send the branch's purchase orders, record deliveries of other items and vendor bills, and mark bills paid; with all branches, add and change vendors | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
+| `purchasing.approve` | Approve or send back the branch's purchase orders up to the branch's limit (never your own); with all branches, any amount | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+
+### Invoices and discounts
+
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `invoices.view` | See the branch's GST tax invoices and credit notes and download them; with all branches, the monthly GST summary and its export | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
+| `invoices.configure` ¹ | Set the GST registration members' invoices are issued under (GSTIN, registered business, state and series), the SAC and rate of each charge, whether prices include tax, and a branch's own GSTIN | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+| `discounts.manage` ¹ | Keep the organization's list of member discounts (a percentage or an amount, which plans, the dates) and the amount above which a discount needs a second person | ✓ | ✓ |  |  |  |  |  |  |  |
+| `discounts.approve` | Approve or reject a discount above that amount before the payment is taken (never one you gave), and see the discount reports | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
 
 ### Delivery
 

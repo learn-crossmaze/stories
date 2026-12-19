@@ -55,6 +55,15 @@ vi.mock('firebase/functions', () => ({
     return { data: answer };
   },
 }));
+// 2026-12-19: the plan chooser reads the member discounts and the server's figures for the sale (docs/INVOICES.md):
+// faked in the data layer as none and unread, so the chooser works the total out itself.
+vi.mock('../data/invoices', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../data/invoices')>()),
+  listDiscounts: async () => ({ discounts: [], approvalAboveMinor: 50000, standardApprovalAboveMinor: 50000, canManage: false, today: '2026-12-19' }),
+  saleQuote: async () => {
+    throw new Error('No quote.');
+  },
+}));
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: true, o: {} } }) }));
 vi.mock('../admin/Workspace', () => ({
@@ -63,6 +72,8 @@ vi.mock('../admin/Workspace', () => ({
     branch: { id: 'b1', name: 'Central' },
     branches: [{ id: 'b1', name: 'Central' }, { id: 'b2', name: 'North' }],
     branchesLoading: false,
+    // 2026-12-19: the plan chooser asks whether Member discounts is on.
+    moduleState: () => 'ON',
   }),
 }));
 vi.mock('../data/inventory', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/inventory')>()), findCopy: reads.findCopy, getCopy: reads.getCopy, listCopies: reads.listCopies, copyCount: reads.copyCount, locateCopy: reads.locateCopy }));
@@ -81,6 +92,8 @@ vi.mock('../data/billing', async (importOriginal) => ({
   listPlans: reads.listPlans,
   // No deposit yet: the plan chooser can work out the total to take.
   depositAccount: async () => null,
+  // 2026-12-18: the member's refer-a-friend rewards, read by the sale dialog.
+  saleRewards: async () => ({ count: 0, discountMinor: 0, bonusDays: 0 }),
 }));
 vi.mock('../data/catalogue', async (importOriginal) => {
   // What the title picker finds, whatever is typed.

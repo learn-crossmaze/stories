@@ -43,9 +43,13 @@ describe('the module list', () => {
 
   it('email came later: Off in production until a Super Admin switches it on, so nothing is emailed unasked', () => {
     // With the modules that came after it too (below), each Off on the live project until switched on.
-    // 2026-12-18: Birthdays and Records missing details joined them (docs/DECISIONS.md D45).
-    // 2026-12-19: so did Check-in kiosks (docs/DECISIONS.md D61).
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual(['email', 'insights', 'dailySummary', 'feedback', 'reviews', 'birthdays', 'missingDetails', 'kiosk']);
+    // 2026-12-18: Enquiries joined the list (Off on the live project until a Super Admin switches it on).
+    // 2026-12-18: so did Birthdays and Records missing details (docs/DECISIONS.md D45), and the cash book and bills and
+    // expenses.
+    // 2026-12-19: and Check-in kiosks (docs/DECISIONS.md D57), purchasing, GST invoices and member discounts.
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual([
+      'email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews', 'birthdays', 'missingDetails', 'kiosk', 'cashbook', 'expenses', 'purchasing', 'invoices', 'discounts',
+    ]);
     expect(standardState('email', true)).toBe('OFF');
     expect(standardState('email', false)).toBe('ON');
   });
@@ -76,6 +80,18 @@ describe('the module list', () => {
     }
   });
 
+  it('the cash book and bills and expenses came later: Off on the live project until switched on, On in the emulators', () => {
+    for (const key of ['cashbook', 'expenses'] as const) {
+      expect(standardState(key, true), key).toBe('OFF');
+      expect(standardState(key, false), key).toBe('ON');
+    }
+  });
+
+  it('purchasing came later: Off on the live project until switched on, On in the emulators', () => {
+    expect(standardState('purchasing', true)).toBe('OFF');
+    expect(standardState('purchasing', false)).toBe('ON');
+  });
+
   it('the Training hub came later but is On from the start, on the live project too (docs/DECISIONS.md D38)', () => {
     expect((MODULES.training as { isNew?: true }).isNew).toBeUndefined();
     expect(standardState('training', true)).toBe('ON');
@@ -94,8 +110,10 @@ describe('the module list', () => {
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { headOffice?: true }).headOffice)).toEqual(['website']);
   });
 
-  it('the member features are reservations, home delivery, online payments and feedback', () => {
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual(['reservations', 'deliveries', 'onlinePayments', 'feedback']);
+  it('the member features are reservations, home delivery, online payments, refer-a-friend (enquiries) and feedback', () => {
+    // 2026-12-18: Enquiries is one too (members' refer-a-friend link and its rewards in the member app).
+    // 2026-12-19: and GST invoices (the member area's Tax invoice buttons beside their payments).
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual(['reservations', 'deliveries', 'onlinePayments', 'enquiries', 'feedback', 'invoices']);
   });
 
   it("the web's copy is up to date (npm run gen:switches)", () => {
@@ -197,12 +215,22 @@ describe('which module each action belongs to', () => {
       hrDocuments: ['documentTypes', 'documents', 'letterTemplates', 'letters', 'offers'],
       insights: ['insights'],
       dailySummary: ['summary'],
+      // 2026-12-18: the enquiries console and the member app's refer-a-friend card.
+      enquiries: ['enquiries', 'me'],
       feedback: ['feedback', 'me'],
       reviews: ['reviews'],
       // Which member details are needed (2026-12-18); Birthdays has no action of its own, only reads and its job.
       missingDetails: ['records'],
       // The check-in kiosks (2026-12-19): the Kiosks page, a person's PIN and staff card codes.
       kiosk: ['kiosk'],
+      // 2026-12-18: the branch cash book, and bills and expenses.
+      cashbook: ['cash'],
+      expenses: ['expenses'],
+      // 2026-12-19: purchasing (vendors, purchase orders, their deliveries and bills).
+      purchasing: ['purchasing', 'vendors'],
+      // 2026-12-19: GST invoices (settings, documents, the monthly summary) and the member discounts list.
+      invoices: ['invoices'],
+      discounts: ['discounts'],
       training: ['training'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);

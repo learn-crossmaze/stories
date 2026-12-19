@@ -61,6 +61,9 @@ async function planCopyDelete(tx: Transaction, actor: Actor, orgId: string, copy
     return !!ref && ['loanId', 'memberId', 'reservationId', 'transferId', 'deliveryId'].some((k) => ref[k]);
   });
   if (used.length) d.block('RECORD_IN_USE', 'history', used.length, 'This copy has been lent, held or sent between branches, so it is kept. Retire it instead.');
+  // Received against a purchase order: the order counts it as delivered and its bill may have paid for it.
+  const order = snap.get('purchaseOrder') as { number?: string } | null | undefined;
+  if (order) d.block('RECORD_IN_USE', 'purchaseOrder', 1, `This copy was received against purchase order ${order.number ?? ''}, which counts it, so it is kept. Retire it instead.`);
 
   d.remove('copy', [snap.ref]).removeFound('events', events, MAX_EVENTS);
   if (barcodeEntry?.exists && barcodeEntry.get('copyId') === copyId) d.remove('barcode', [barcodeEntry.ref]);

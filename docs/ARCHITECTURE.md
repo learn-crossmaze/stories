@@ -162,7 +162,7 @@ stories/
 │     ├─ admin/                     # staff console (lazy-loaded chunk; each page its own chunk)
 │     │  ├─ AdminApp.tsx AdminShell.tsx Workspace.tsx nav.ts guards.tsx grants.ts
 │     │  ├─ components/             # Dialog, kit, ActionMenu (More and Bulk actions), CameraScanner, scan.ts, barcode (+ worker)
-│     │  ├─ dashboard/  catalogue/  inventory/  circulation/  members/  organization/  people/  feedback/  reviews/  records/
+│     │  ├─ dashboard/  catalogue/  inventory/  circulation/  members/  organization/  people/  feedback/  reviews/  records/  enquiries/  cash/  expenses/  purchasing/  invoices/
 │     ├─ generated/rbac.ts          # generated from permissions.json (never edit)
 │     ├─ generated/errors.ts        # the server's error reasons, from functions/src/core/errors.ts (npm run gen:errors)
 │     ├─ help/                      # the Help guides as data (guides/<guide>.ts), their slide decks, the help index (docs/HELP.md)
@@ -185,6 +185,11 @@ stories/
 │  │  ├─ generated/rbac.ts
 │  │  ├─ feedback/                  # feedback forms, answers (member area, the website's /api/feedback), results (docs/FEEDBACK.md)
 │  │  ├─ reviews/                   # weekly branch reviews and their action points (docs/REVIEWS.md)
+│  │  ├─ enquiries/                 # enquiries, follow-ups, making members, refer-a-friend (/api/refer), lead ads (docs/ENQUIRIES.md)
+│  │  ├─ cashbook/                  # the branch cash book: cash payments entered, petty cash, handovers, closes, reports (docs/CASHBOOK.md)
+│  │  ├─ expenses/                  # bills and expenses: approval by amount, paying, bills due, reports, settings (docs/EXPENSES.md)
+│  │  ├─ purchasing/                # vendors, purchase orders by amount, the PDF and sending it, deliveries, vendor bills, reports (docs/PURCHASING.md)
+│  │  ├─ invoices/                  # GST settings, tax invoices and credit notes issued with payments and refunds, their PDF, the monthly summary (docs/INVOICES.md)
 │  │  ├─ training/                  # Training hub progress (training-mine, -seen, -team; docs/HELP.md)
 │  │  ├─ records/                   # birthdays and records missing details across members and staff, birthday wishes (docs/LIBRARY.md §Members)
 │  │  └─ tools/                     # seed.ts (emulator demo data), stateMachineDocs.ts, errorReasons.ts, helpIndex.ts, one-off migrations
@@ -211,7 +216,9 @@ stories/
   those shared cores.
 - **One menu (as in LITMUS):** the staff console has a single sidebar, the same for everyone, showing only what
   each person's roles allow (no view switcher). In order: **Dashboard**; **Circulation**, **Collection** and
-  **Members** (a branch's daily work); **Website** and **Enquiries** (storiesforall.in); **Staff** (employees,
+  **Members** (a branch's daily work); **Website** and **Enquiries** (storiesforall.in); **Cash and bills** (the
+  cash book, cash reports, expenses, bills due, expense reports, tax invoices); **Purchasing** (purchase orders, vendors, vendor
+  bills, purchasing reports); **Staff** (employees,
   documents, letters, attendance, leave, payroll); **Organization** (organizations, branches, departments, staff
   access, website admins, audit log); **Master control** (Roles — the ready-made roles and roles of one's own,
   docs/RBAC.md §2.1 —, Library rules, Modules, then the HR, payroll, WhatsApp, delivery and website-connection settings); and **My employment** for every staff member (my profile,
@@ -392,7 +399,7 @@ stories/
 - **Runtime:** 2nd-gen functions, Node 22, TypeScript strict, region `asia-south1` (Mumbai), `maxInstances: 5`.
   Every action is served by one function, `api` (docs/API.md), so any call keeps the whole backend awake; the app
   also pings it when it opens, and browsers may cache its CORS preflight for 2 hours. With the seven older routers
-  kept for one release there are 25 services in all, 18 once they are removed (docs/DEPLOYMENT.md).
+  kept for one release there are 29 services in all, 22 once they are removed (docs/DEPLOYMENT.md).
 - **Loading on first use:** `functions/src/index.ts` imports only `firebase-functions` and three small files of
   ours: `core/options.ts` (region, secrets, settings), `core/router.ts` (the callable wrapper) and `routes.ts`, which
   maps each action prefix (`books`, `hr`, `me`, …) to the domain `index.ts` files that may hold it and imports them
@@ -520,7 +527,12 @@ so it undoes nothing the handler already did (see Fail closed below).
   `coverPath`. Website pictures are under `site/{month}/` and owned by any website item that shows them. CVs are under
   `submissions/{id}/` and owned by the enquiry's `resume.path`. Employees' documents and letters are under
   `hr/{orgId}/{employeeId}/` and owned by the document's `storagePath`. Staff photos are under
-  `employee-photos/{orgId}/{employeeId}/` and owned by the employee's `photoPath`. Logos are under `branding/{orgId}/`
+  `employee-photos/{orgId}/{employeeId}/` and owned by the employee's `photoPath`. Receipts of petty cash spends are
+  under `cash/{orgId}/{entryId}/` and owned by the cash book entry's `receipt.path` (docs/CASHBOOK.md); the bills of
+  expenses are under `expenses/{orgId}/{expenseId}/` and owned by the expense's `attachment.path` (docs/EXPENSES.md);
+  a purchase order's PDF, as last emailed to its vendor, is under `purchasing/{orgId}/{orderId}/` and owned by the
+  order's `pdf.path` (docs/PURCHASING.md); a payment's receipt, as emailed to the member, is under
+  `receipts/{orgId}/{paymentId}/` and owned by the payment's `receiptPdfPath` (docs/INVOICES.md). Logos are under `branding/{orgId}/`
   and owned by the organization's `branding.logoPath`. Paths are made with `filePath(area, parts)`, which refuses a
   part that could leave its folder, and saved with `saveFile` (`core/storage.ts`), which refuses a path the register
   doesn't know. `functions/test/unit/files.test.ts` fails in three cases: `storage.rules` names a folder the register

@@ -10,10 +10,13 @@ import { db } from '../core/firebase.js';
 import { primeNotifySettings } from '../core/notifySettings.js';
 import { id } from '../core/schemas.js';
 import { inspectSecret, readSecret, sealSecret } from '../core/secrets.js';
+import { readTaxTerms } from '../invoices/model.js';
 import { paymentRequestMachine } from '../machines/billing.js';
+import { discountHold, memberDiscountOf } from './discounts.js';
+import { afterReceipts, paperMember } from './receipts.js';
 import { handleRefundEvent } from './refunds.js';
 import { cancelAtGateway, closeAtRazorpay, markRequestsCancelled, readOpenRequests, requestRef } from './requests.js';
-import { readSettlement, settlementProblem, writeSettlement } from './subscriptions.js';
+import { readSettlement, settlementProblem, taxProblem, writeSettlement } from './subscriptions.js';
 import { upgradeProblem } from './upgrade.js';
 import { queueWhatsApp, rupeesText } from '../messaging/whatsapp.js';
 import {
@@ -158,6 +161,13 @@ export async function requestOnlinePayment(
       if (!sub.exists) throw errors.notFound('Subscription');
       await authorize(sub);
       if (sub.get('status') !== 'PENDING_PAYMENT') throw errors.conflict('NOT_PENDING', 'This subscription is not waiting for payment (it may already be paid).');
+      // A discount above the limit is approved by a second person before the payment can be taken (billing/discounts.ts).
+      const held = discountHold(memberDiscountOf(sub.get('memberDiscount')));
+      if (held) throw errors.conflict('DISCOUNT_NEEDS_APPROVAL', held);
+      // GST added on top at the sale is charged only with its tax invoice (subscriptions.ts `taxProblem`).
+      if (((sub.get('amountDue.taxMinor') as number | undefined) ?? 0) > 0 && !(await readTaxTerms(tx, input.orgId, sub.get('branchId') as string))) {
+        throw errors.conflict('GST_TERMS_CHANGED');
+      }
       const [open, lock] = await Promise.all([tx.get(col.where('subscriptionId', '==', input.subscriptionId).where('status', '==', 'OPEN')), tx.get(lockRef)]);
       const reusable = open.docs.find((d) => (input.channel === 'LINK' ? d.get('channel') === 'LINK' : d.get('channel') !== 'LINK') && (d.get('expiresAt') as Timestamp).toMillis() > Date.now() + 60_000);
       if (reusable) return { reusable, sub };
@@ -370,15 +380,26 @@ export async function applyGatewayPayment(orgId: string, gatewayId: string, paid
           ? 'The subscription was no longer waiting for payment.'
           : paid.amountMinor !== s.due.totalMinor
             ? `Paid ₹${(paid.amountMinor / 100).toFixed(2)} but ₹${(s.due.totalMinor / 100).toFixed(2)} was due.`
-            : (settlementProblem(s) ?? upgradeProblem(s.subSnap, s.term?.snap.id ?? null, null));
+            : (settlementProblem(s) ?? upgradeProblem(s.subSnap, s.term?.snap.id ?? null, null) ?? discountHold(s.memberDiscount) ?? taxProblem(s));
 
     if (problem) {
       const payRef = db.collection(`orgs/${orgId}/payments`).doc();
+      // The money was received, so it has a receipt (numbered now, from the branch's series) that says it isn't applied
+      // yet; no tax invoice, since nothing was supplied for it (docs/INVOICES.md §2). Not emailed: finance applies or
+      // refunds it, and the member hears then.
+      const papers = s.papers.issue({
+        paymentId: payRef.id,
+        member: paperMember(s.memberId, s.memberSnap.data()),
+        receipt: { items: [{ label: `Payment towards the ${s.planName} plan`, amountMinor: paid.amountMinor }], notes: [], depositHeldMinor: null, unapplied: true },
+        charges: [],
+        email: null,
+      });
       tx.create(payRef, {
         memberId: s.memberId, memberCode: s.member.code, branchId: s.branchId, subscriptionId: s.subscriptionId, purpose: 'SUBSCRIPTION',
         direction: 'IN', lines: [{ type: 'UNAPPLIED', amountMinor: paid.amountMinor }], amountMinor: paid.amountMinor, currency: 'INR',
         method, reference: paid.paymentId, gateway: { provider: 'razorpay', requestId: gatewayId, paymentId: paid.paymentId, channel },
         status: 'NEEDS_ATTENTION', note: problem, recordedBy: system.uid, at: FieldValue.serverTimestamp(),
+        ...papers,
       });
       // Paid after all: there is nothing left for the nightly check to close (gatewayCancelFailedAt).
       tx.update(ref, {
@@ -386,7 +407,7 @@ export async function applyGatewayPayment(orgId: string, gatewayId: string, paid
       });
       recordAudit(tx, { actorUid: system.uid, actorEmail: null }, orgId, {
         action: 'payment.onlineUnapplied', entityType: 'subscription', entityId: s.subscriptionId, branchId: s.branchId, memberId: s.memberId,
-        after: { gatewayPaymentId: paid.paymentId, amountMinor: paid.amountMinor, problem },
+        after: { gatewayPaymentId: paid.paymentId, amountMinor: paid.amountMinor, problem, receiptNumber: papers.receipt.number },
       });
       return { applied: false, reason: 'NEEDS_ATTENTION', problem };
     }
@@ -405,6 +426,8 @@ export async function applyGatewayPayment(orgId: string, gatewayId: string, paid
     return { applied: true, paymentId: r.paymentId, cancelledRequestIds: others.map((d) => d.id) };
   });
   if (result.cancelledRequestIds?.length) await cancelAtGateway(orgId, result.cancelledRequestIds);
+  // The receipt's email with its PDF (a failure is left for the hourly billing job).
+  if (result.applied) await afterReceipts(orgId, [result.paymentId]);
   const { cancelledRequestIds: _c, ...shown } = result;
   return shown;
 }

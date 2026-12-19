@@ -49,6 +49,30 @@ export const paths = {
   adminFeedback: '/ops/feedback',
   adminFeedbackForm: (id: string) => `/ops/feedback/${id}`,
   adminPosters: '/ops/posters',
+  // Enquiries from people who may join, and how they turn out (docs/ENQUIRIES.md); `?view=DUE` opens the follow-ups due.
+  adminEnquiries: '/ops/enquiries',
+  adminEnquiry: (id: string) => `/ops/enquiries/${id}`,
+  adminEnquiriesOverview: '/ops/enquiries-overview',
+  // A branch's cash book and the cash reports (docs/CASHBOOK.md): `?tab=handovers`, `?day=YYYY-MM-DD` and `?branch=`
+  // open a tab, a day or a branch (functions/src/core/notify.ts LINKS.cash).
+  adminCash: '/ops/cash',
+  adminCashReports: '/ops/cash-reports',
+  // Expenses and vendor bills (docs/EXPENSES.md); notices link to an expense and to the bills due (`?branch=`).
+  adminExpenses: '/ops/expenses',
+  adminExpense: (id: string) => `/ops/expenses/${id}`,
+  adminBillsDue: '/ops/bills-due',
+  adminExpenseReports: '/ops/expense-reports',
+  // Purchasing (docs/PURCHASING.md); notices link to an order (functions/src/core/notify.ts LINKS.purchaseOrders).
+  adminPurchaseOrders: '/ops/purchase-orders',
+  adminPurchaseOrder: (id: string) => `/ops/purchase-orders/${id}`,
+  adminVendors: '/ops/vendors',
+  adminVendorBills: '/ops/vendor-bills',
+  adminPurchasingReports: '/ops/purchasing-reports',
+  // GST tax invoices and credit notes, and member discounts (docs/INVOICES.md); notices link to the approvals
+  // (functions/src/core/notify.ts LINKS.discountApprovals).
+  adminInvoices: '/ops/invoices',
+  adminDiscounts: '/ops/discounts',
+  adminDiscountApprovals: '/ops/discount-approvals',
   // Weekly branch reviews (docs/REVIEWS.md); functions/src/reviews/model.ts links notices here.
   adminReviews: '/admin/reviews',
   adminAppearance: '/me/appearance',
@@ -65,6 +89,11 @@ export const paths = {
   adminSettingsPayroll: '/admin/settings/payroll',
   adminSettingsWhatsApp: '/admin/settings/whatsapp',
   adminSettingsDelivery: '/admin/settings/delivery',
+  adminSettingsEnquiries: '/admin/settings/enquiries',
+  adminSettingsExpenses: '/admin/settings/expenses',
+  adminSettingsPurchasing: '/admin/settings/purchasing',
+  adminSettingsInvoices: '/admin/settings/gst-invoices',
+  adminFacebookLeads: '/admin/settings/facebook-leads',
   adminSettings: '/admin/settings',
   adminBranding: '/admin/settings/branding',
   adminRoles: '/admin/settings/roles',

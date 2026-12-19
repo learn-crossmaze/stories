@@ -65,7 +65,13 @@ describe('navigation', () => {
     // 72: and Feedback, QR posters (docs/FEEDBACK.md) and Weekly reviews (docs/REVIEWS.md);
     // 74: Birthdays and Missing details came on 2026-12-18 (docs/LIBRARY.md, docs/HRMS.md), for whoever sees members or staff.
     // 75: Kiosks (the check-in kiosks, docs/HRMS.md §8) came on 2026-12-19, for those who manage a branch's kiosks.
-    expect(labels(claims({}, true))).toHaveLength(75);
+    // 79: and Enquiries, Enquiries overview, Enquiry settings and Facebook leads (docs/ENQUIRIES.md), 2026-12-18;
+    // 85: and Cash book, Cash reports (docs/CASHBOOK.md), Expenses, Bills due, Expense reports and Expense settings
+    // (docs/EXPENSES.md), 2026-12-18;
+    // 90: and Purchase orders, Vendors, Vendor bills, Purchasing reports and Purchasing settings (docs/PURCHASING.md),
+    // 2026-12-19; 94: and Tax invoices, GST invoices, Member discounts and Discount approvals (docs/INVOICES.md), 2026-12-19
+    // (both lanes met on 2026-12-19).
+    expect(labels(claims({}, true))).toHaveLength(94);
     expect(menu(emp)).toEqual(['Dashboard', MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
@@ -73,6 +79,13 @@ describe('navigation', () => {
       'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview',
       'Members: Members, Payments & refunds, Members overview, Birthdays, Missing details',
       'Website: Website overview, Blog',
+      // The counter staff follow up enquiries too (docs/ENQUIRIES.md, 2026-12-18).
+      'Enquiries: Enquiries, Enquiries overview',
+      // The counter keeps the branch's cash book and raises expenses; approving and paying are for others (2026-12-18).
+      // It finds the branch's tax invoices for members (docs/INVOICES.md, 2026-12-19).
+      'Cash and bills: Cash book, Cash reports, Expenses, Tax invoices',
+      // The counter sees the branch's purchase orders and receives books against them (2026-12-19).
+      'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
       'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile',
       HELP,
     ]);
@@ -90,6 +103,8 @@ describe('navigation', () => {
       'Dashboard',
       // Birthdays and Missing details cover staff too, so HR finds them under Members (2026-12-18).
       'Members: Birthdays, Missing details',
+      // HR raises and approves expenses for all branches; the cash book isn't theirs (2026-12-18).
+      'Cash and bills: Expenses, Bills due, Expense reports',
       'Staff: Overview, Employees, Documents, Letters, Attendance, Kiosks, Leave, Payroll',
       'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Document types, Letter templates, Payroll settings',
@@ -101,9 +116,16 @@ describe('navigation', () => {
       'Dashboard',
       'Circulation: Lending overview',
       'Collection: Catalogue, Inventory, Catalogue overview',
-      'Members: Members, Payments & refunds, Deposit approvals, Members overview, Birthdays, Missing details',
+      // Finance approves member discounts above the limit and sees the list and its reports (docs/INVOICES.md, 2026-12-19).
+      'Members: Members, Payments & refunds, Deposit approvals, Member discounts, Discount approvals, Members overview, Birthdays, Missing details',
+      // Finance receives the branches' cash and approves and pays expenses (2026-12-18), and finds the tax invoices (2026-12-19).
+      'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports, Tax invoices',
+      // Finance approves purchase orders for all branches and keeps the vendors (2026-12-19).
+      'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
       'Staff: Payroll',
       'Organization: Monthly report, Audit log',
+      // Finance keeps the GST registration members' invoices are issued under (2026-12-19).
+      'Master control: All settings, GST invoices',
       MY,
       HELP,
     ]);
@@ -111,7 +133,9 @@ describe('navigation', () => {
     expect(menu(bm)).toEqual(
       expect.arrayContaining([
         'Website: Website overview, Branch pages, Blog',
-        'Enquiries: Submissions',
+        'Enquiries: Enquiries, Enquiries overview, Submissions',
+        // and finds its tax invoices (docs/INVOICES.md, 2026-12-19).
+        'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports, Tax invoices',
         'Staff: Overview, Employees, Letters, Attendance, Kiosks, Leave',
         'Master control: All settings, WhatsApp, Delivery',
       ]),
@@ -135,6 +159,18 @@ describe('navigation', () => {
     expect(labels(owner)).not.toContain('Library rules');
     expect(labels(owner)).not.toContain('Branding');
     expect(labels(allOwner)).toEqual(expect.arrayContaining(['Payroll', 'Branding', 'All settings', 'Library rules', 'Roles', 'Job titles & checklists', 'Deposit approvals']));
+    // The organization's enquiry settings (and its referral reward) are for an Owner of every branch; the Facebook
+    // connection, which holds keys, is for Super Admins (docs/ENQUIRIES.md, 2026-12-18).
+    expect(labels(owner)).not.toContain('Enquiry settings');
+    expect(labels(allOwner)).toContain('Enquiry settings');
+    expect(labels(allOwner)).not.toContain('Facebook leads');
+    // Expense categories and the approval limits are the organization's, for an Owner of every branch (2026-12-18).
+    expect(labels(owner)).not.toContain('Expense settings');
+    expect(labels(allOwner)).toContain('Expense settings');
+    // So are the purchasing approval amounts (2026-12-19).
+    expect(labels(owner)).not.toContain('Purchasing settings');
+    expect(labels(allOwner)).toContain('Purchasing settings');
+    expect(labels(claims({}, true))).toContain('Facebook leads');
   });
 
   it('follows a role of the organization’s own exactly (permissions in the token, no ready-made role)', () => {
@@ -148,7 +184,10 @@ describe('navigation', () => {
   });
 
   it('drops a group when nothing in it is visible', () => {
-    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'me', 'help']);
+    // 'enquiries' since the counter staff follow up enquiries, 'money' since they keep the cash book (both 2026-12-18);
+    // 'purchasing' since they see the branch's purchase orders (2026-12-19). Staff, Organization and Master control stay
+    // dropped.
+    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'money', 'purchasing', 'me', 'help']);
   });
 });
 

@@ -10,19 +10,24 @@ composition root) and are left out too.
 
 | Module | Depends on (besides the core) | Used by |
 |---|---|---|
-| `billing` | `catalogue`, `machines`, `members`, `messaging` | `circulation`, `delivery`, `members`, `organization`, `site`, `tools` |
+| `billing` | `cashbook`, `catalogue`, `invoices`, `machines`, `members`, `messaging` | `circulation`, `delivery`, `members`, `organization`, `site`, `tools` |
+| `cashbook` | `machines` | `billing`, `delivery`, `expenses` |
 | `catalogue` | `organization` | `billing`, `hr`, `inventory`, `members`, `site`, `tools` |
 | `circulation` | `billing`, `inventory`, `machines`, `members`, `messaging` | `delivery`, `inventory`, `members`, `organization`, `tools` |
-| `delivery` | `billing`, `circulation`, `inventory`, `machines`, `members`, `messaging` | `insights`, `members`, `tools` |
+| `delivery` | `billing`, `cashbook`, `circulation`, `inventory`, `machines`, `members`, `messaging` | `insights`, `members`, `tools` |
+| `enquiries` | `machines`, `members` | - |
+| `expenses` | `cashbook`, `machines` | - |
 | `feedback` | `machines`, `members` | - |
 | `hr` | `catalogue`, `machines` | `organization`, `records`, `tools` |
 | `insights` | `delivery`, `messaging` | `reviews` |
-| `inventory` | `catalogue`, `circulation`, `machines` | `circulation`, `delivery`, `tools` |
-| `machines` | - | `billing`, `circulation`, `delivery`, `feedback`, `hr`, `inventory`, `members`, `messaging`, `reviews`, `tools` |
-| `members` | `billing`, `catalogue`, `circulation`, `delivery`, `machines`, `messaging` | `billing`, `circulation`, `delivery`, `feedback`, `records`, `tools` |
-| `messaging` | `machines` | `billing`, `circulation`, `delivery`, `insights`, `members`, `platform` |
+| `inventory` | `catalogue`, `circulation`, `machines`, `purchasing` | `circulation`, `delivery`, `tools` |
+| `invoices` | - | `billing`, `members` |
+| `machines` | - | `billing`, `cashbook`, `circulation`, `delivery`, `enquiries`, `expenses`, `feedback`, `hr`, `inventory`, `members`, `messaging`, `purchasing`, `reviews`, `tools` |
+| `members` | `billing`, `catalogue`, `circulation`, `delivery`, `invoices`, `machines`, `messaging` | `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `records`, `tools` |
+| `messaging` | `machines` | `billing`, `circulation`, `delivery`, `insights`, `members`, `platform`, `purchasing` |
 | `organization` | `billing`, `circulation`, `hr` | `catalogue` |
 | `platform` | `messaging`, `site` | `tools` |
+| `purchasing` | `machines`, `messaging` | `inventory` |
 | `records` | `hr`, `members` | - |
 | `reviews` | `insights`, `machines` | - |
 | `site` | `billing`, `catalogue` | `platform` |
@@ -46,10 +51,13 @@ Dotted arrows are the known loop edges.
 
 ```mermaid
 flowchart LR
+  billing --> cashbook
   billing -.-> catalogue
+  billing --> invoices
   billing --> machines
   billing -.-> members
   billing --> messaging
+  cashbook --> machines
   catalogue -.-> organization
   circulation -.-> billing
   circulation -.-> inventory
@@ -57,11 +65,16 @@ flowchart LR
   circulation -.-> members
   circulation --> messaging
   delivery -.-> billing
+  delivery --> cashbook
   delivery -.-> circulation
   delivery -.-> inventory
   delivery --> machines
   delivery -.-> members
   delivery --> messaging
+  enquiries --> machines
+  enquiries --> members
+  expenses --> cashbook
+  expenses --> machines
   feedback --> machines
   feedback --> members
   hr -.-> catalogue
@@ -71,10 +84,12 @@ flowchart LR
   inventory -.-> catalogue
   inventory -.-> circulation
   inventory --> machines
+  inventory --> purchasing
   members -.-> billing
   members -.-> catalogue
   members -.-> circulation
   members -.-> delivery
+  members --> invoices
   members --> machines
   members --> messaging
   messaging --> machines
@@ -83,6 +98,8 @@ flowchart LR
   organization -.-> hr
   platform --> messaging
   platform --> site
+  purchasing --> machines
+  purchasing --> messaging
   records --> hr
   records --> members
   reviews --> insights

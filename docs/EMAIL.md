@@ -57,10 +57,11 @@ it, so nothing is listed twice.
 | Members | welcome, plan activated, plan ending soon (renewal reminder), payment link, refund, books issued and returned, reservation ready, deliveries and the others in [WHATSAPP.md](WHATSAPP.md) Part 3 | WhatsApp on (still needs the branch's template switched on) |
 | Members, email | **payment receipt**, **plan renewed**, **plan ending soon** | email off |
 | Members, off until chosen | **birthday wishes** (`birthday_member`; a child's go to their guardian), from the morning job `birthdayWishes` (docs/LIBRARY.md §Members, D46) | WhatsApp off, email off |
-| Staff | leave decided, leave recorded or cancelled, attendance changed, payroll approved or sent back, **payslip ready**, letter issued or withdrawn, offer letter accepted or declined, document checked, refund waiting for approval, refund approved, not approved or failed after approval, blog post published, action point from a weekly review, website enquiry | in the app on, WhatsApp copy on; email off for leave decided and payslip ready |
+| Staff | leave decided, leave recorded or cancelled, attendance changed, payroll approved or sent back, **payslip ready**, letter issued or withdrawn, offer letter accepted or declined, document checked, refund waiting for approval, refund approved, not approved or failed after approval, blog post published, action point from a weekly review, website enquiry, cash handed over and received or sent back, a cash count that differs (docs/CASHBOOK.md), an expense to approve and one approved, rejected or paid, bills due (docs/EXPENSES.md) | in the app on, WhatsApp copy on; email off for leave decided and payslip ready |
 | Staff, email | **daily summary** still unread at 11 am (§6) | email off |
 | Staff, off until chosen | **birthday wishes (staff)** (`birthday_staff`, to the person whose birthday it is; D46) | in the app off, email off; no WhatsApp copy (a greeting is not an account update) |
 | Staff, not sent yet | staff invite | email off |
+| Vendors | **purchase order to the vendor** (to the vendor's address, with the order attached as a PDF; docs/PURCHASING.md §6) | email off |
 | Alerts for managers | payments need a look, WhatsApp messages failing, emails failing | in the app, always (can't be switched off); WhatsApp copy on for payments |
 
 Who gets each one is shown on the page (the member, or a child's guardian; the person it is about; those who hold a
@@ -113,8 +114,9 @@ server that saved a change reads it again at once, the others within a minute.
 
 ## 3. Sending reliably
 
-An email is queued in the **same transaction** as the change it reports (a payment's receipt with the payment, a
-leave decision's email with the decision), into `orgs/{o}/emailOutbox/{id}`, and sent **after the commit** by the
+An email is queued in the **same transaction** as the change it reports (a leave decision's email with the
+decision; the *payment receipt* is the one exception: the payment marks it pending in its transaction, and its PDF is
+made and attached after the commit, then the email queued once, docs/INVOICES.md §2), into `orgs/{o}/emailOutbox/{id}`, and sent **after the commit** by the
 Firestore trigger `email-send` (D24). A command that fails or is refused queues nothing; a replayed command queues
 nothing again (its result is replayed; notices and messages are keyed by the request).
 
@@ -125,8 +127,10 @@ Sending follows the same steps as WhatsApp (`core/outbox.ts`, shared by both out
    On where the email is about, or the event off for email (switched off since it was queued, or queued where the
    settings weren't read). It reads the notification settings and the module switches afresh for this; when they
    can't be read, that is an error on our side and the email is tried again (step 5).
-3. It finds the address: a member's own email, else their guardian's (a child); a staff member's sign-in email. Without
-   one the email is kept as SKIPPED ("No email address").
+3. It finds the address: a member's own email, else their guardian's (a child); a staff member's sign-in email; for an
+   email to someone outside Stories (a vendor), the address it was queued with. Without one the email is kept as
+   SKIPPED ("No email address"). An email queued with a file (a purchase order's PDF, kept in the file register)
+   reads it from Storage and sends it attached; a file that can't be read is an error on our side, tried again.
 4. It renders the email (§4) and calls ZeptoMail (`POST https://{region}/v1.1/email`).
 5. SENT, with ZeptoMail's request id, the masked address and the subject. A failure that may pass (ZeptoMail couldn't
    be reached, 408, 429 or 5xx, or an error on our side) goes back to QUEUED with `nextAttemptAt` (15 minutes, then
@@ -154,7 +158,8 @@ The email's statuses and moves are declared in `functions/src/machines/messaging
 - **Colour:** the organization's brand colour for the top line and the button, when white text on it is easy to read
   (4.5:1); else Stories' own.
 - **Body:** the wording with its values filled in. Everything is escaped: nothing a person typed becomes HTML.
-- **Button:** "Open your account" (the member area) for members; "Open in Stories" for staff, to the notice's page.
+- **Button:** "Open your account" (the member area) for members; "Open in Stories" for staff, to the notice's page;
+  none for a vendor (the order is attached).
 - **Footer:** the organization and branch, and the reply address.
 
 ## 5. Turning email on, step by step
