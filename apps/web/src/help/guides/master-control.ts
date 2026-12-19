@@ -15,6 +15,7 @@ export const guide: Guide = {
     paths.adminLibraryRules,
     paths.adminModules,
     paths.adminVersions,
+    paths.adminMaps,
     paths.adminBranches,
     paths.adminDepartments,
     paths.adminStaff,
@@ -37,6 +38,15 @@ export const guide: Guide = {
         'Change the states and press "Save switches". Everyone sees the change within a minute; nothing recorded is lost.',
         'Only a Super Admin changes the switches; Branch Owners see them here.',
         'The Website belongs to head office: it is switched on or off once, on head office\'s list, for everyone.',
+      ],
+    },
+    {
+      title: 'Set up Google Maps (Super Admin)',
+      steps: [
+        'In Google Cloud, enable Places API (New), Geocoding API and Routes API, and create an API key restricted to those three. Set a daily quota and a budget alert.',
+        'Open Master control → Maps, paste the key, tick "Use Google Maps" and save. The key is kept sealed: the page only shows that one is saved.',
+        'Under "Try the key", type an address and press "Try it": it says whether the key works or which API is still to be enabled.',
+        'Then switch on Delivery maps under Modules for the branches that should use it. Without Maps, deliveries carry on as before.',
       ],
     },
     {

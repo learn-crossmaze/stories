@@ -197,6 +197,12 @@ export const REASONS = {
   NOT_SERVICEABLE: { kind: 'failed-precondition', message: 'The branch does not deliver to this PIN code yet.' },
   PLAN_NO_DELIVERY: { kind: 'failed-precondition', message: 'This plan does not include home delivery.' },
   RIDER_NOT_AT_BRANCH: { kind: 'failed-precondition', message: 'Choose someone who works at this branch.' },
+  // Delivery maps and the handover code (core/maps.ts, delivery/maps.ts, delivery/handover.ts; docs/DELIVERY.md §8–9).
+  MAPS_OFF: { kind: 'failed-precondition', message: 'Address search needs Google Maps, which is not set up here. Type the address instead.' },
+  MAPS_ERROR: { kind: 'failed-precondition', message: "Google Maps couldn't answer just now. Type the address, or try again in a moment." },
+  HANDOVER_NEEDED: { kind: 'failed-precondition', message: "Ask the member for the 4-digit handover code and enter it before marking the visit delivered." },
+  HANDOVER_LOCKED: { kind: 'failed-precondition', message: 'The code was entered wrongly too many times. Call the branch: someone who manages deliveries can confirm the handover.' },
+  NO_HANDOVER_CODE: { kind: 'failed-precondition', message: 'This visit has no handover code to check.' },
 
   // ---- Staff HR: employees, attendance, leave, documents, letters, payroll.
   ALREADY_LINKED: { kind: 'failed-precondition', message: 'This employee is already linked to a Stories account.' },
@@ -322,6 +328,20 @@ export const REASONS = {
   OWN_DISCOUNT: { kind: 'failed-precondition', message: 'You can’t approve or reject a discount you gave yourself. Someone else decides it.' },
   DISCOUNT_DECIDED: { kind: 'failed-precondition', message: 'This discount isn’t waiting for approval any more: someone decided it, or the plan was paid or cancelled.' },
   GST_TERMS_CHANGED: { kind: 'failed-precondition', message: 'GST was added to this plan’s price when it was sold, but this branch doesn’t issue tax invoices now. Cancel the plan and sell it again, or switch GST invoices back on, before the payment is taken.' },
+
+  // ---- Partner tie-ups (partners/; docs/PARTNERS.md).
+  PARTNER_CODE_UNKNOWN: { kind: 'failed-precondition', message: 'No partner uses this code. Check it with your school, company or housing society.' },
+  PARTNER_NOT_ACTIVE: { kind: 'failed-precondition', message: "This partner's tie-up has lapsed or ended, so members can't be linked to it now." },
+  PARTNER_OTHER_BRANCH: { kind: 'failed-precondition', message: "This partner's tie-up is with another branch: link members of that branch." },
+  PARTNER_LINKED: { kind: 'failed-precondition', message: 'This member is already linked to a partner. Unlink them there first.' },
+  PARTNER_NOT_LINKED: { kind: 'failed-precondition', message: 'This member is not linked to that partner.' },
+  PARTNER_CODE_TAKEN: { kind: 'failed-precondition', message: 'Another partner already uses this code. Choose another.' },
+  PARTNER_PAYS: { kind: 'failed-precondition', message: 'Your plan is paid by your school, company or housing society: please ask at your branch to renew it.' },
+  PARTNER_ENDED: { kind: 'failed-precondition', message: 'This tie-up has ended. Add it again as a new partner if it starts again.' },
+
+  // ---- Member letters and certificates (memberLetters/; docs/MEMBER_LETTERS.md).
+  LETTER_WITHDRAWN: { kind: 'failed-precondition', message: 'This document was withdrawn, so it is not valid any more.' },
+  TEMPLATE_NOT_ACTIVE: { kind: 'failed-precondition', message: 'This template is archived. Choose another one, or restore it first.' },
 
   // ---- The website, WhatsApp and email.
   EMAIL_ERROR: { kind: 'failed-precondition', message: "The email couldn't be sent. Please try again." },

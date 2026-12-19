@@ -211,4 +211,6 @@ export const LINKS = {
   purchaseOrders: '/ops/purchase-orders',
   /** Plans sold with a discount above the limit, waiting for a second person (docs/INVOICES.md §6). */
   discountApprovals: '/ops/discount-approvals',
+  /** A partner's page is this, then `/` and its id. */
+  partners: '/ops/partners',
 };

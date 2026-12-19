@@ -195,6 +195,25 @@ export const PERMISSIONS = {
     "SLIB",
     "LIB"
   ],
+  "partners.view": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "partners.manage": [
+    "OWN",
+    "SLIB"
+  ],
+  "memberLetters.issue": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "memberLetters.manage": [
+    "OWN",
+    "SLIB"
+  ],
   "cash.view": [
     "OWN",
     "SLIB",
@@ -507,6 +526,10 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "feedback.manage": "16",
   "enquiries.view": "1b",
   "enquiries.manage": "1c",
+  "partners.view": "1q",
+  "partners.manage": "1r",
+  "memberLetters.issue": "1s",
+  "memberLetters.manage": "1t",
   "cash.view": "1d",
   "cash.manage": "1e",
   "expenses.submit": "1f",
@@ -572,7 +595,7 @@ export const PERMISSION_CODES: Record<Permission, string> = {
 };
 
 /** Count only for someone whose access covers all branches. */
-export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage","invoices.configure","discounts.manage","records.import"];
+export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage","invoices.configure","memberLetters.manage","discounts.manage","records.import"];
 
 /** Count only in the corporate organization (head office: the shared catalogue, the website). */
 export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete","website.manage"];
@@ -623,7 +646,11 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "deposits.refund": "Refund deposits",
       "feedback.manage": "Feedback forms for the branch (making, publishing, closing, results) and its QR posters",
       "enquiries.view": "See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview",
-      "enquiries.manage": "Add and follow up enquiries, and turn them into members"
+      "enquiries.manage": "Add and follow up enquiries, and turn them into members",
+      "partners.view": "See the partner tie-ups (schools, companies, housing societies), the members linked to each and their figures",
+      "partners.manage": "Add and change partner tie-ups at the branch (contact, terms, dates), renew or end them",
+      "memberLetters.issue": "Issue letters and certificates to members, one or in bulk, and see the register of those issued",
+      "memberLetters.manage": "Write the member letter and certificate templates, and withdraw a document issued by mistake"
     }
   },
   {

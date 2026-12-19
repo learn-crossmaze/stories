@@ -82,6 +82,11 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   everyone together; reading the invitation: 60 an hour per visitor, 3,000 for everyone together; docs/ENQUIRIES.md
   §5).
 
+  The document check (`/verify?code=…`, `noindex`, not in the menu or the sitemap: the code printed on a member's
+  letter or certificate opens it) reads `/api/verify`, also served by `sitePublic`, and shows only whether the document
+  is valid, its title, number and date, the member's first name and last initial, and the library and branch (30 checks
+  an hour per visitor, 3,000 for everyone together; docs/MEMBER_LETTERS.md §5).
+
   A visitor is their address as the first `X-Forwarded-For` entry, hashed with the day (nothing that identifies them
   is kept). Anyone can claim any address there, so only the whole-website caps bound a flood; they sit far above real
   traffic. A tap is counted and saved in one transaction, so it is kept exactly when it was counted; a tap that can't

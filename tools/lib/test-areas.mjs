@@ -27,7 +27,8 @@ export const AREAS = {
   members: ['member', 'idcard', 'exportLists', 'library', 'phase1', 'recordDelete', 'deleteRecord'],
   billing: ['payment', 'plans', 'sellPlan', 'deposit', 'collectOnline', 'phase1'],
   circulation: ['desk', 'reserv', 'transfer', 'phase1'],
-  delivery: ['deliver'],
+  // 2026-12-18: phase7 (the Maps fallbacks, the handover code, partner terms and member letters without the emulator).
+  delivery: ['deliver', 'phase7'],
   // 2026-12-18: offer (offer letters answered online, offerAnswers). 2026-12-19: kiosk and register (check-in kiosks, the
   // attendance register, docs/HRMS.md §8).
   hr: [
@@ -54,6 +55,10 @@ export const AREAS = {
   purchasing: ['purchasing', 'receive'],
   // 2026-12-18: bringing members, plans, deposits and books on loan in from an old system (docs/IMPORT.md).
   imports: ['import'],
+  // 2026-12-18: partner tie-ups with schools, companies and housing societies (docs/PARTNERS.md), and member letters and
+  // certificates with the website's check of them (docs/MEMBER_LETTERS.md).
+  partners: ['partner', 'phase7'],
+  memberLetters: ['memberLetters', 'verify', 'phase7'],
   site: { match: ['site', 'website', 'blog'], site: true },
   console: [
     'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',

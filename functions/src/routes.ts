@@ -35,7 +35,10 @@ export type TableName =
   | 'expenses'
   | 'purchasing'
   | 'invoices'
-  | 'imports';
+  | 'imports'
+  | 'partners'
+  | 'memberLetters'
+  | 'memberLetterSelf';
 
 /**
  * Every table of actions, by name, in the order `api` has always joined them: each loads its domain when first asked
@@ -68,6 +71,9 @@ const TABLES: Record<TableName, () => Promise<Routes>> = {
   purchasing: async () => (await import('./purchasing/index.js')).routes,
   invoices: async () => (await import('./invoices/index.js')).routes,
   imports: async () => (await import('./imports/index.js')).routes,
+  partners: async () => (await import('./partners/index.js')).routes,
+  memberLetters: async () => (await import('./memberLetters/index.js')).routes,
+  memberLetterSelf: async () => (await import('./memberLetters/index.js')).memberRoutes,
 };
 
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
@@ -75,7 +81,8 @@ export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 /**
  * The tables holding the actions of each prefix. A new prefix goes here (and in the web's ROUTERS,
  * apps/web/src/data/api.ts); a unit test fails for an action its prefix doesn't lead to, and for a prefix that leads
- * nowhere. `me` (member self-service) is in four: the members' own, home delivery's, feedback's and enquiries'.
+ * nowhere. `me` (member self-service) is in five: the members' own, home delivery's, feedback's, enquiries' and member
+ * letters'.
  */
 export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   users: ['platform'],
@@ -100,7 +107,7 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   copies: ['inventory'],
   locations: ['inventory'],
   members: ['members'],
-  me: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries'],
+  me: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries', 'memberLetterSelf'],
   plans: ['billing'],
   subscriptions: ['billing'],
   payments: ['billing'],
@@ -141,6 +148,8 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   purchasing: ['purchasing'],
   invoices: ['invoices'],
   imports: ['imports'],
+  partners: ['partners'],
+  memberLetters: ['memberLetters'],
 };
 
 /**
@@ -155,7 +164,7 @@ export const ROUTERS = {
   admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews', 'records', 'enquiries', 'cashbook', 'expenses', 'purchasing', 'invoices', 'imports'],
   catalogue: ['catalogue'],
   inventory: ['inventory'],
-  members: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries'],
+  members: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries', 'memberLetterSelf', 'partners', 'memberLetters'],
   billing: ['billing'],
   circulation: ['circulation', 'delivery'],
   hr: ['hr'],

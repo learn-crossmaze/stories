@@ -1,6 +1,6 @@
 import { call, command } from './api';
 import { downloadFile } from './files';
-import type { Delivery, DeliveryAddress } from './delivery';
+import type { Delivery, DeliveryAddress, FeeBand } from './delivery';
 import type { AgeGroup, Duration } from './common';
 import type { SubscriptionUpgrade, UpgradeOption, UpgradeQuote } from './billing';
 import type { Branding } from './org';
@@ -109,6 +109,8 @@ export interface Membership {
     lifetimeLoans: number;
     lifetimeExchanges: number;
     aadhaarLast4?: string | null;
+    /** The school, company or housing society whose terms the member is on (docs/PARTNERS.md). */
+    partnerName?: string | null;
   };
   branch: {
     id: string;
@@ -119,12 +121,12 @@ export interface Membership {
     operatingHours: { day: string; open: string; close: string }[];
     onlinePayments: boolean;
     /** Home delivery from this branch (Settings → Delivery; not enabled while the module is off here). */
-    delivery?: { enabled: boolean; feeMinor: number; pincodes: string[]; slots: string[]; maxDaysAhead: number };
+    delivery?: { enabled: boolean; feeMinor: number; feeBands?: FeeBand[]; pincodes: string[]; slots: string[]; maxDaysAhead: number };
     /**
      * The member features On at this branch (Master control → Modules). A feature that is off is hidden: the server
      * refuses it anyway. Missing (a server from before the switches): all on.
      */
-    modules?: { reservations: boolean; deliveries: boolean; onlinePayments: boolean; feedback?: boolean; enquiries?: boolean };
+    modules?: { reservations: boolean; deliveries: boolean; onlinePayments: boolean; feedback?: boolean; enquiries?: boolean; addressSearch?: boolean; memberLetters?: boolean };
   };
   /** Latest home deliveries, newest first. */
   deliveries?: Delivery[];
@@ -183,13 +185,13 @@ export const pendingSubscription = (m: Membership) => m.subscriptions.find((s) =
 
 /** Libraries (organizations) and their branches a signed-in person can join. */
 export interface JoinOptions {
-  organizations: { orgId: string; orgName: string; branches: { id: string; name: string; code: string; city: string }[] }[];
+  organizations: { orgId: string; orgName: string; branches: { id: string; name: string; code: string; city: string; partners?: boolean }[] }[];
 }
 export const loadJoinOptions = () => call<JoinOptions>('me-joinOptions', {});
 
 /** Self sign-up: become a member of a branch, linked to this account. */
-export const joinLibrary = (input: { orgId: string; branchId: string; fullName: string; dob: string; phone: string; aadhaar: string }) =>
-  command<{ memberId: string; code: string }>('me-join', { ...input, address: null });
+export const joinLibrary = ({ partnerCode, ...input }: { orgId: string; branchId: string; fullName: string; dob: string; phone: string; aadhaar: string; partnerCode?: string }) =>
+  command<{ memberId: string; code: string }>('me-join', { ...input, address: null, ...(partnerCode ? { partnerCode } : {}) });
 
 /** Adds a child (under 18) with the signed-in member as guardian. */
 export const addChild = (m: Membership, input: { fullName: string; dob: string; relationship: string }) =>

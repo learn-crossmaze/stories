@@ -74,7 +74,8 @@ describe('the menu follows the switches where the person works', () => {
       'Circulation: Circulation desk, Reservations (soon), Transfers, Lending overview',
       'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview',
       // Birthdays and Missing details joined Members on 2026-12-18.
-      'Members: Members, Payments & refunds, Members overview, Birthdays, Missing details',
+      // Partners and Letters and certificates joined Members on 2026-12-19.
+      'Members: Members, Payments & refunds, Members overview, Birthdays, Missing details, Partners, Letters and certificates',
       'Website: Website overview, Blog',
       // Enquiries came on 2026-12-18 (docs/ENQUIRIES.md); Off, its group goes (below).
       'Enquiries: Enquiries, Enquiries overview',

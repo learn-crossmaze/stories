@@ -69,6 +69,10 @@ Stories answers them ([RBAC.md](RBAC.md) §4.2).
 | `feedback.manage` | Feedback forms for the branch (making, publishing, closing, results) and its QR posters | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `enquiries.view` | See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `enquiries.manage` | Add and follow up enquiries, and turn them into members | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `partners.view` | See the partner tie-ups (schools, companies, housing societies), the members linked to each and their figures | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
+| `partners.manage` | Add and change partner tie-ups at the branch (contact, terms, dates), renew or end them | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `memberLetters.issue` | Issue letters and certificates to members, one or in bulk, and see the register of those issued | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `memberLetters.manage` ¹ | Write the member letter and certificate templates, and withdraw a document issued by mistake | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 
 ### Cash and bills
 

@@ -183,12 +183,30 @@ export const ct = {
         ['ZeptoMail API key', 'The send-mail token, kept sealed; send a test email.'],
       ],
     },
+    maps: {
+      title: 'Google Maps',
+      summary: 'The Google Maps key for address search, fees by road distance and the riders’ route order.',
+      settings: [
+        ['Google Maps API key', 'The key from Google Cloud, kept sealed; try it with an address.'],
+        ['Use Google Maps', 'Switches Maps on or off for every branch where Delivery maps is on.'],
+      ],
+    },
+    memberLetters: {
+      title: 'Letter templates',
+      summary: 'The wording of welcome letters and certificates issued to members.',
+      settings: [
+        ['Templates', 'Welcome letter, reading challenge and membership certificates, and your own.'],
+        ['Placeholders', 'Member name, number, plan, dates, branch and books read, filled in when issued.'],
+      ],
+    },
     delivery: {
       title: 'Delivery',
       summary: 'Home delivery: fees, areas, time slots and couriers.',
       settings: [
         ['Ways to deliver', 'Own riders, couriers, or arranged by hand.'],
         ['Delivery fee, PIN codes and time slots', 'What members pay, where you deliver and when.'],
+        ['Fee by road distance', 'Fees by distance bands from the branch, measured with Google Maps.'],
+        ['Handover code', 'Riders ask the member for a 4-digit code at the door.'],
       ],
     },
     connections: {
@@ -570,6 +588,7 @@ export const ct = {
     expenseFile: 'Bills and receipts of expenses',
     purchaseOrderPdf: 'Purchase orders emailed to vendors',
     receiptPdf: 'Payment receipts emailed to members',
+    memberLetterPdf: 'Letters and certificates emailed to members',
     logo: 'Organization logos',
   } as Record<string, string>,
   leftoverWhy: {

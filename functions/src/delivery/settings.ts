@@ -5,6 +5,7 @@ import { recordAudit } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { mapsFor } from '../core/maps.js';
 import { holds, type Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { inspectSecret, sealSecret } from '../core/secrets.js';
@@ -55,6 +56,9 @@ export const settings = query('deliveries-settings', z.strictObject({ orgId: id,
     webhook: token?.value ? webhookPath(input.orgId, input.branchId, token.value) : null,
     secretsUnreadable: unreadable,
     canConfigure: configure,
+    // Whether Google Maps works at this branch (a key saved and on, and the Delivery maps module On): address search,
+    // fees by distance and the route order use it; without it they fall back (docs/DELIVERY.md §8).
+    maps: (await mapsFor(input.orgId, input.branchId)) !== null,
   };
 });
 
@@ -98,7 +102,11 @@ export const saveSettings = command(
       location: input.location,
       methods: input.methods,
       couriers,
+      feeBands: [...input.feeBands].sort((a, b) => a.upToKm - b.upToKm),
+      handoverCode: input.handoverCode,
     };
+    // Fees by distance are measured from the branch: without its location they could never apply.
+    if (next.feeBands.length && !input.location) throw errors.invalid('Fees by distance are measured from the branch: set its map location first.', 'location');
     tx.update(ref, { delivery: { ...next, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, updatedAt: FieldValue.serverTimestamp() });
     tx.set(secretRef, {
       couriers: keys,
@@ -108,9 +116,9 @@ export const saveSettings = command(
     });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'branch.delivery', entityType: 'branch', entityId: input.branchId, branchId: input.branchId,
-      before: { enabled: before.enabled, feeMinor: before.feeMinor, methods: before.methods, couriers: Object.keys(before.couriers) },
+      before: { enabled: before.enabled, feeMinor: before.feeMinor, feeBands: before.feeBands, handoverCode: before.handoverCode, methods: before.methods, couriers: Object.keys(before.couriers) },
       after: {
-        enabled: next.enabled, feeMinor: next.feeMinor, methods: next.methods, pincodes: next.pincodes.length, slots: next.slots,
+        enabled: next.enabled, feeMinor: next.feeMinor, feeBands: next.feeBands, handoverCode: next.handoverCode, methods: next.methods, pincodes: next.pincodes.length, slots: next.slots,
         couriers: Object.fromEntries(Object.entries(couriers).map(([k, c]) => [k, { enabled: c!.enabled, environment: c!.environment, keyChanged: !!input.couriers[k as CourierKey]?.apiKey }])),
       },
     });

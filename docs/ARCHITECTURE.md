@@ -190,6 +190,8 @@ stories/
 │  │  ├─ expenses/                  # bills and expenses: approval by amount, paying, bills due, reports, settings (docs/EXPENSES.md)
 │  │  ├─ purchasing/                # vendors, purchase orders by amount, the PDF and sending it, deliveries, vendor bills, reports (docs/PURCHASING.md)
 │  │  ├─ invoices/                  # GST settings, tax invoices and credit notes issued with payments and refunds, their PDF, the monthly summary (docs/INVOICES.md)
+│  │  ├─ partners/                  # partner tie-ups, members linked by code, renewals and lapses (docs/PARTNERS.md)
+│  │  ├─ memberLetters/             # member letter templates, issuing, the PDF, the website's /api/verify (docs/MEMBER_LETTERS.md)
 │  │  ├─ training/                  # Training hub progress (training-mine, -seen, -team; docs/HELP.md)
 │  │  ├─ records/                   # birthdays and records missing details across members and staff, birthday wishes (docs/LIBRARY.md §Members)
 │  │  └─ tools/                     # seed.ts (emulator demo data), stateMachineDocs.ts, errorReasons.ts, helpIndex.ts, one-off migrations
@@ -533,7 +535,9 @@ so it undoes nothing the handler already did (see Fail closed below).
   expenses are under `expenses/{orgId}/{expenseId}/` and owned by the expense's `attachment.path` (docs/EXPENSES.md);
   a purchase order's PDF, as last emailed to its vendor, is under `purchasing/{orgId}/{orderId}/` and owned by the
   order's `pdf.path` (docs/PURCHASING.md); a payment's receipt, as emailed to the member, is under
-  `receipts/{orgId}/{paymentId}/` and owned by the payment's `receiptPdfPath` (docs/INVOICES.md). Logos are under `branding/{orgId}/`
+  `receipts/{orgId}/{paymentId}/` and owned by the payment's `receiptPdfPath` (docs/INVOICES.md); a member letter's PDF, as
+  emailed to the member, is under `member-letters/{orgId}/{letterId}/` and owned by the letter's `pdfPath`
+  (docs/MEMBER_LETTERS.md). Logos are under `branding/{orgId}/`
   and owned by the organization's `branding.logoPath`. Paths are made with `filePath(area, parts)`, which refuses a
   part that could leave its folder, and saved with `saveFile` (`core/storage.ts`), which refuses a path the register
   doesn't know. `functions/test/unit/files.test.ts` fails in three cases: `storage.rules` names a folder the register

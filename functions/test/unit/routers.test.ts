@@ -116,6 +116,13 @@ describe('routers', () => {
       // 2026-12-19: a receipt, tax invoice or credit note as a PDF (members/me.ts).
       'me-receipt': { perUser: 60 },
       'me-invoice': { perUser: 60 },
+      // 2026-12-19: Google Maps address search when booking a delivery (delivery/maps.ts), the member's handover code
+      // (delivery/handover.ts), and their letters and certificates (memberLetters/letters.ts).
+      'me-searchAddress': { perUser: 120 },
+      'me-placeAddress': { perUser: 40 },
+      'me-handoverCode': { perUser: 60 },
+      'me-letters': { perUser: 120 },
+      'me-letterPdf': { perUser: 60 },
       // The second sign-in step (platform/secondStep.ts): what bounds guessing a code.
       'signin-sendCode': { perUser: 10 },
       'signin-verifyCode': { perUser: 20 },
@@ -133,12 +140,17 @@ describe('routers', () => {
       'invites-createOwner': { perUser: 30 },
       'invites-resend': { perUser: 60 },
       'invites-accept': { perUser: 20 },
+      // 2026-12-19: staff address search and the rider's route order reach Google, so each is bounded per caller.
+      'deliveries-searchAddress': { perUser: 300 },
+      'deliveries-placeAddress': { perUser: 120 },
+      'deliveries-planRun': { perUser: 30 },
     });
     const selfService = Object.keys(API_ROUTES).filter((action) => action.startsWith('me-'));
     expect(Object.keys(limits).sort()).toEqual([
       ...selfService, 'kiosk-setPin', 'signin-sendCode', 'signin-skip', 'signin-verifyCode',
       ...['create', 'addRows', 'check', 'run', 'rollback', 'cancel'].map((a) => `imports-${a}`),
       ...['create', 'createOwner', 'resend', 'accept'].map((a) => `invites-${a}`),
+      ...['searchAddress', 'placeAddress', 'planRun'].map((a) => `deliveries-${a}`),
     ].sort());
   });
 

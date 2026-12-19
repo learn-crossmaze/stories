@@ -14,6 +14,7 @@ import { subscriptionMachine } from '../machines/billing.js';
 import { memberMachine } from '../machines/members.js';
 import { ageOn, audienceFor, ADULT_AGE, type Member, memberFacts, normalizePhone } from './model.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
+import { linkMember, partnerByCode, partnerCode } from '../core/partners.js';
 
 const dob = z
   .string()
@@ -138,6 +139,8 @@ export async function createMember(
     source: 'STAFF' | 'SELF';
     /** More fields for the new record (the enquiry it was made from, who referred them: enquiries/convert). */
     extra?: Pick<Member, 'enquiryId' | 'referral'>;
+    /** A partner's code given at joining (core/partners.ts): links the member to that partner. */
+    partnerCode?: string;
   },
 ) {
   const ref = db.collection(`orgs/${input.orgId}/members`).doc();
@@ -150,6 +153,7 @@ export async function createMember(
   const branch = settledValue(branchRead);
   if (!branch.exists || branch.get('status') !== 'ACTIVE') throw errors.notFound('Branch');
   const person = settledValue(personRead);
+  const partner = opts.partnerCode ? await partnerByCode(tx, input.orgId, opts.partnerCode, input.homeBranchId) : null;
   const counter = await reserveCodes(tx, {
     kind: 'member',
     pattern: branchPatterns(branch).member,
@@ -194,6 +198,7 @@ export async function createMember(
   };
   Object.assign(member, memberFacts(member));
   counter.commit();
+  if (partner) member.partner = linkMember(tx, partner.ref, partner.partner, opts.source === 'SELF' ? 'CODE' : 'STAFF');
   aadhaar?.(opts.actorUid);
   if (person.phoneRef) tx.create(person.phoneRef, { memberId: ref.id });
   tx.create(ref, { ...member, createdBy: opts.actorUid, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
@@ -207,6 +212,7 @@ export async function createMember(
     after: {
       code, audience: member.audience, guardian: person.guardian?.memberId ?? null, accountHolderUid: opts.accountHolderUid,
       ...(opts.extra?.enquiryId ? { enquiryId: opts.extra.enquiryId, referredBy: opts.extra.referral?.referrerMemberId ?? null } : {}),
+      ...(partner ? { partnerId: partner.ref.id, partnerName: partner.partner.name } : {}),
     },
   });
   return { memberId: ref.id, code };
@@ -215,10 +221,10 @@ export async function createMember(
 /** Registers a member at the counter. Members can also sign themselves up (me-join). */
 export const register = command(
   'members-register',
-  z.strictObject({ orgId: id, homeBranchId: id, ...profile }),
-  async ({ actor, input, requestId }, tx) => {
+  z.strictObject({ orgId: id, homeBranchId: id, ...profile, partnerCode: partnerCode.optional() }),
+  async ({ actor, input: { partnerCode: code, ...input }, requestId }, tx) => {
     await actor.require('members.manage', input.orgId, input.homeBranchId, tx);
-    return createMember(tx, input, { actorUid: actor.uid, actorEmail: actor.email, requestId, accountHolderUid: null, source: 'STAFF' });
+    return createMember(tx, input, { actorUid: actor.uid, actorEmail: actor.email, requestId, accountHolderUid: null, source: 'STAFF', partnerCode: code });
   },
 );
 

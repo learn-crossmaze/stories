@@ -23,11 +23,13 @@ composition root) and are left out too.
 | `insights` | `delivery`, `messaging` | `reviews` |
 | `inventory` | `catalogue`, `circulation`, `machines`, `purchasing` | `circulation`, `delivery`, `imports`, `tools` |
 | `invoices` | - | `billing`, `members` |
-| `machines` | - | `billing`, `cashbook`, `circulation`, `delivery`, `enquiries`, `expenses`, `feedback`, `hr`, `imports`, `inventory`, `members`, `messaging`, `organization`, `purchasing`, `reviews`, `tools` |
-| `members` | `billing`, `catalogue`, `circulation`, `delivery`, `invoices`, `machines`, `messaging` | `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `imports`, `records`, `tools` |
-| `messaging` | `machines` | `billing`, `circulation`, `delivery`, `insights`, `members`, `organization`, `platform`, `purchasing` |
+| `machines` | - | `billing`, `cashbook`, `circulation`, `delivery`, `enquiries`, `expenses`, `feedback`, `hr`, `imports`, `inventory`, `members`, `messaging`, `organization`, `partners`, `purchasing`, `reviews`, `tools` |
+| `memberLetters` | `members`, `messaging` | `platform` |
+| `members` | `billing`, `catalogue`, `circulation`, `delivery`, `invoices`, `machines`, `messaging` | `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `imports`, `memberLetters`, `partners`, `records`, `tools` |
+| `messaging` | `machines` | `billing`, `circulation`, `delivery`, `insights`, `memberLetters`, `members`, `organization`, `platform`, `purchasing` |
 | `organization` | `billing`, `circulation`, `hr`, `machines`, `messaging` | `catalogue` |
-| `platform` | `imports`, `messaging`, `site` | `tools` |
+| `partners` | `machines`, `members` | - |
+| `platform` | `imports`, `memberLetters`, `messaging`, `site` | `tools` |
 | `purchasing` | `machines`, `messaging` | `inventory` |
 | `records` | `hr`, `members` | - |
 | `reviews` | `insights`, `machines` | - |
@@ -91,6 +93,8 @@ flowchart LR
   inventory -.-> circulation
   inventory --> machines
   inventory --> purchasing
+  memberLetters --> members
+  memberLetters --> messaging
   members -.-> billing
   members -.-> catalogue
   members -.-> circulation
@@ -104,7 +108,10 @@ flowchart LR
   organization -.-> hr
   organization --> machines
   organization --> messaging
+  partners --> machines
+  partners --> members
   platform --> imports
+  platform --> memberLetters
   platform --> messaging
   platform --> site
   purchasing --> machines

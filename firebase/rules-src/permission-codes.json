@@ -86,5 +86,9 @@
   "invoices.configure": "1m",
   "discounts.manage": "1n",
   "discounts.approve": "1o",
-  "records.import": "1p"
+  "records.import": "1p",
+  "partners.view": "1q",
+  "partners.manage": "1r",
+  "memberLetters.issue": "1s",
+  "memberLetters.manage": "1t"
 }

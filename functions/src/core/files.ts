@@ -44,6 +44,8 @@ export const FILE_AREAS = {
   purchaseOrderPdf: { pattern: 'purchasing/{orgId}/{orderId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/purchaseOrders/{orderId}', field: 'pdf.path' } },
   /** A member's payment receipt as the PDF emailed to them (billing/receipts.ts), made once when the email is queued. */
   receiptPdf: { pattern: 'receipts/{orgId}/{paymentId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/payments/{paymentId}', field: 'receiptPdfPath' } },
+  /** A member letter or certificate as the PDF emailed to the member (memberLetters/deliver.ts), made once when the email is queued. */
+  memberLetterPdf: { pattern: 'member-letters/{orgId}/{letterId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/memberLetters/{letterId}', field: 'pdfPath' } },
   /** Organization logos (organization/branding.ts). */
   logo: { pattern: 'branding/{orgId}/{file}', public: false, owner: { doc: 'orgs/{orgId}', field: 'branding.logoPath' } },
 } as const satisfies Record<string, FileArea>;

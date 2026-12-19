@@ -144,6 +144,28 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     },
   },
   {
+    key: 'member_letter',
+    group: 'MEMBERSHIP',
+    label: 'Letter or certificate issued',
+    audience: 'MEMBER',
+    when: 'Staff issue a letter or certificate to a member (one, or in bulk from the member list). The email carries it as a PDF; the WhatsApp message says where to download it.',
+    to: member,
+    variables: [
+      ...MEMBER,
+      v('document_title', 'Document', 'Reading Challenge certificate'),
+      v('document_number', 'Document number', 'DOC-2026-00012'),
+      v('verify_link', 'Link to check it', 'https://storiesforall.in/verify?code=K7P2QX9M'),
+    ],
+    channels: {
+      whatsapp: wa('Hello {{member_name}}, {{branch_name}} has issued your {{document_title}} ({{document_number}}). You can download it in the Stories app, under Membership.'),
+      email: {
+        on: false,
+        subject: 'Your {{document_title}} from {{branch_name}}',
+        body: 'Hello {{member_name}},\n\n{{branch_name}} has issued your {{document_title}}, number {{document_number}}. It is attached to this email, and you can download it again in the Stories app.\n\nAnyone can check it is genuine at {{verify_link}}.',
+      },
+    },
+  },
+  {
     key: 'plan_renewed',
     group: 'MEMBERSHIP',
     label: 'Plan renewed',
@@ -590,6 +612,16 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     channels: staffNotice,
   },
   {
+    key: 'partner_renewal',
+    group: 'STAFF',
+    label: 'Partner tie-up renewing or lapsed',
+    audience: 'STAFF',
+    when: "A partner tie-up's renewal date is near (once, as many days before as the partner's reminder says), and when it lapses unrenewed.",
+    to: holders('partners.manage', "Those who manage the partner's tie-ups (the partner's branch, or every branch for one with all branches)"),
+    variables: STAFF,
+    channels: staffNotice,
+  },
+  {
     key: 'website_enquiry',
     group: 'STAFF',
     label: 'Website enquiry',
@@ -849,6 +881,8 @@ export const NOTICE_KINDS = {
   'whatsapp.failing': 'whatsapp_failing',
   'email.failing': 'email_failing',
   'birthday.staff': 'birthday_staff',
+  'partner.renewalDue': 'partner_renewal',
+  'partner.lapsed': 'partner_renewal',
 } as const;
 
 export type NoticeKind = keyof typeof NOTICE_KINDS;

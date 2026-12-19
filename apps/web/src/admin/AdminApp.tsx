@@ -117,6 +117,11 @@ const ExpenseSettingsPage = lazyPage(() => import('./expenses/ExpenseSettings'),
 const PurchaseOrdersPage = lazyPage(() => import('./purchasing/PurchaseOrdersPage'), 'PurchaseOrdersPage');
 const PurchaseOrderPage = lazyPage(() => import('./purchasing/PurchaseOrderPage'), 'PurchaseOrderPage');
 const VendorsPage = lazyPage(() => import('./purchasing/VendorsPage'), 'VendorsPage');
+const PartnersPage = lazyPage(() => import('./members/Partners'), 'PartnersPage');
+const PartnerPage = lazyPage(() => import('./members/Partners'), 'PartnerPage');
+const MemberLettersPage = lazyPage(() => import('./members/MemberLetters'), 'MemberLettersPage');
+const LetterTemplatesPage = lazyPage(() => import('./members/MemberLetters'), 'LetterTemplatesPage');
+const MapsPage = lazyPage(() => import('./control/Maps'), 'MapsPage');
 const VendorBillsPage = lazyPage(() => import('./purchasing/VendorBillsPage'), 'VendorBillsPage');
 const PurchasingReportsPage = lazyPage(() => import('./purchasing/PurchasingReports'), 'PurchasingReportsPage');
 const PurchasingSettingsPage = lazyPage(() => import('./purchasing/PurchasingSettings'), 'PurchasingSettingsPage');
@@ -158,6 +163,9 @@ function allRoutes(): [string, ReactNode][] {
         [paths.opsDeliveries, guard(paths.opsDeliveries, <DeliveriesPage />)],
         [paths.adminMembers, guard(paths.adminMembers, <MembersPage />)],
         [paths.adminMember(':memberId'), guard(paths.adminMembers, <MemberDetailPage />)],
+        [paths.adminPartners, guard(paths.adminPartners, <PartnersPage />)],
+        [paths.adminPartner(':partnerId'), guard(paths.adminPartners, <PartnerPage />)],
+        [paths.adminMemberLetters, guard(paths.adminMemberLetters, <MemberLettersPage />)],
         [paths.adminPlans, guard(paths.adminPlans, <PlansPage />)],
         [paths.adminPayments, guard(paths.adminPayments, <PaymentsPage />)],
         [paths.adminDeposits, guard(paths.adminDeposits, <DepositApprovalsPage />)],
@@ -241,6 +249,8 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminModules, guard(paths.adminModules, <ModulesPage />)],
         [paths.adminNotifications, guard(paths.adminNotifications, <NotificationsPage />)],
         [paths.adminEmail, guard(paths.adminEmail, <EmailPage />)],
+        [paths.adminMaps, guard(paths.adminMaps, <MapsPage />)],
+        [paths.adminSettingsMemberLetters, guard(paths.adminSettingsMemberLetters, <LetterTemplatesPage />)],
         [paths.adminTargets, guard(paths.adminTargets, <TargetsPage />)],
         [paths.adminBranchReport, guard(paths.adminBranchReport, <BranchReportPage />)],
         [paths.adminReviews, guard(paths.adminReviews, <ReviewsPage />)],

@@ -30,6 +30,7 @@ import {
 } from '../../src/machines/hr.js';
 import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
 import { importBatchMachine, inviteMachine } from '../../src/machines/imports.js';
+import { partnerMachine } from '../../src/machines/partners.js';
 import { memberMachine } from '../../src/machines/members.js';
 import { emailMachine, whatsAppMachine } from '../../src/machines/messaging.js';
 import { discountMachine, memberDiscountMachine } from '../../src/machines/discounts.js';
@@ -258,6 +259,8 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     ],
   },
   { machine: inviteMachine, initial: ['PENDING'], moves: ['PENDING>ACCEPTED', 'PENDING>CANCELLED'] },
+  // 2026-12-19: partner tie-ups (partners/): lapsing on their renewal date, renewed, ended.
+  { machine: partnerMachine, initial: ['ACTIVE'], moves: ['ACTIVE>LAPSED', 'LAPSED>ACTIVE', 'ACTIVE>ENDED', 'LAPSED>ENDED'] },
 ];
 
 describe('the state machine helper', () => {

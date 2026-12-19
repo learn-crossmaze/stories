@@ -27,6 +27,8 @@ import { useWorkspace } from '../Workspace';
 import { MemberDialog } from './Members';
 import { MemberAudit, PaymentHistory, SubscriptionHistory } from './MemberHistory';
 import { MemberNotes } from './MemberNotes';
+import { MemberLettersSection } from './MemberLetters';
+import { MemberPartner } from './MemberPartner';
 import { CurrentLoans, DepositCard, MemberReservations, PastLoans, subscriptionState, SubscriptionCard } from './memberCards';
 import { AadhaarValue } from '../../shared/aadhaar';
 
@@ -35,7 +37,7 @@ type DialogKind = 'idCard' | 'edit' | 'suspend' | 'reactivate' | 'close' | 'dele
 export function MemberDetailPage() {
   const { memberId = '' } = useParams();
   const { claims } = useAuth();
-  const { org, branch, branchName, branches } = useWorkspace();
+  const { org, branch, branchName, branches, moduleState } = useWorkspace();
   const orgId = org?.id ?? '';
   const scope = org ? branchScope(claims, org.id) : 'ALL';
   const deps = [orgId, memberId, JSON.stringify(scope)];
@@ -188,6 +190,9 @@ export function MemberDetailPage() {
               onNotice={setNotice}
             />
             <MemberNotes orgId={orgId} memberId={m.id} />
+            {moduleState('partners') !== 'OFF' && (perm('partners.view') || perm('partners.manage')) && (
+              <MemberPartner orgId={orgId} m={m} canManage={perm('partners.manage')} canView={perm('partners.view')} onChanged={refresh} />
+            )}
           </>
         )}
 
@@ -215,6 +220,8 @@ export function MemberDetailPage() {
               <h2>{lt.loanHistory}</h2>
               <PastLoans orgId={orgId} memberId={m.id} scope={scope} reloadKey={reloadKey} />
             </section>
+            {/* Read only here, with the rest of the history: the overview opens without it. */}
+            {moduleState('memberLetters') !== 'OFF' && perm('memberLetters.issue') && <MemberLettersSection orgId={orgId} memberId={m.id} />}
           </>
         )}
 

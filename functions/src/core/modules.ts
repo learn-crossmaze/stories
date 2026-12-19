@@ -149,6 +149,26 @@ export const MODULES = {
       'Bringing members (with their family members), active subscriptions, deposits held and books on loan in from Excel or CSV files of an old system: a template for each, a check of every row that changes nothing, the import in batches, and rolling an import back while nothing has happened to what it brought in.',
     isNew: true,
   },
+  deliveryMaps: {
+    label: 'Delivery maps',
+    about:
+      "Google Maps for home delivery, once a Super Admin has saved a Maps key: address search with a checked location, the delivery fee by road distance from the branch, and the rider's run in route order. While it is off, addresses are typed as before, the branch's flat fee applies and the run is put in nearest-next order.",
+    member: true,
+    isNew: true,
+  },
+  partners: {
+    label: 'Partner tie-ups',
+    about:
+      'Schools, companies and housing societies the library has a tie-up with: their terms (a discount or special prices for their people, who pays), start and renewal dates and reminders, members linked to them by code or by staff, and the figures for each partner.',
+    isNew: true,
+  },
+  memberLetters: {
+    label: 'Member letters and certificates',
+    about:
+      "Letters and certificates for members (welcome letter, reading challenge and membership certificates, custom ones) from templates with the organization's branding, issued one at a time or in bulk, a numbered register with a verification page on the website, and members downloading theirs in the member app.",
+    member: true,
+    isNew: true,
+  },
   // Came after the switches but On from the start (docs/DECISIONS.md D38): it shows each person only the slide decks
   // of the Help guides, which are there for everyone anyway, and their own progress.
   training: {
@@ -345,6 +365,8 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['orderId', 'purchaseOrders', ['branchId']],
   ['billId', 'vendorBills', ['branchId']],
   ['invoiceId', 'invoices', ['branchId']],
+  ['partnerId', 'partners', ['branchId']],
+  ['letterId', 'memberLetters', ['branchId']],
 ];
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);

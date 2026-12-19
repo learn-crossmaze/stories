@@ -3,6 +3,7 @@ import { logger } from 'firebase-functions';
 import { retryAfterSteps } from '../core/afterSteps.js';
 import { syncStaleClaims } from '../core/claims.js';
 import { resumeStalledImports } from '../imports/index.js';
+import { finishPendingLetters } from '../memberLetters/index.js';
 import { alertEmailFailures, reapEmailOutbox } from '../messaging/email.js';
 import { alertFailures, reapOutbox } from '../messaging/outbox.js';
 import { everyAction } from '../routes.js';
@@ -24,6 +25,7 @@ import { markForSecondStep } from './secondStep.js';
  *   manage an organization's settings when its failed emails pile up.
  * - Imports from an old system whose job stopped half way (a slice that crashed, a deploy): queued again.
  * - The website's book shelves (trending, new arrivals…), rebuilt every 6 hours.
+ * - Member letters and certificates whose sending a call left unfinished (memberLetters/): sent once.
  * - A value sealed with the functions' key, written once, for the one-off migration to check its key against
  *   (platform/sealingCheck.ts).
  * Each step is independent; one failing never stops the others.
@@ -45,7 +47,7 @@ export async function runMaintenance() {
     await syncStaleClaims();
     if (failed) throw failed;
   };
-  const steps = await Promise.allSettled([claims(), retryAfterSteps(), whatsapp(), email(), refreshShowcaseIfStale(), writeSealingCheck(), resumeStalledImports()]);
+  const steps = await Promise.allSettled([claims(), retryAfterSteps(), whatsapp(), email(), refreshShowcaseIfStale(), writeSealingCheck(), resumeStalledImports(), finishPendingLetters()]);
   const failed = steps.filter((s) => s.status === 'rejected');
   for (const f of failed) logger.error('maintenance: a step failed', { error: String((f as PromiseRejectedResult).reason) });
   if (failed.length) throw new Error('maintenance: a step failed (see the log above)');

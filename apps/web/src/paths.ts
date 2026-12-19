@@ -70,6 +70,10 @@ export const paths = {
   adminPurchaseOrders: '/ops/purchase-orders',
   adminPurchaseOrder: (id: string) => `/ops/purchase-orders/${id}`,
   adminVendors: '/ops/vendors',
+  // Partner tie-ups (docs/PARTNERS.md) and the register of member letters and certificates (docs/MEMBER_LETTERS.md).
+  adminPartners: '/ops/partners',
+  adminPartner: (id: string) => `/ops/partners/${id}`,
+  adminMemberLetters: '/ops/member-letters',
   adminVendorBills: '/ops/vendor-bills',
   adminPurchasingReports: '/ops/purchasing-reports',
   // GST tax invoices and credit notes, and member discounts (docs/INVOICES.md); notices link to the approvals
@@ -105,6 +109,8 @@ export const paths = {
   adminModules: '/admin/settings/modules',
   adminNotifications: '/admin/settings/notifications',
   adminEmail: '/admin/settings/email',
+  adminMaps: '/admin/settings/maps',
+  adminSettingsMemberLetters: '/admin/settings/member-letters',
   adminVersions: '/admin/settings/versions',
   adminSpeed: '/admin/settings/speed',
   adminLeftoverFiles: '/admin/settings/leftover-files',

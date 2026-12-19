@@ -16,6 +16,10 @@ export interface DeliveryAddress {
   state: string;
   postalCode: string;
   geo: Geo | null;
+  /** The Google place chosen in address search (the server checks it again); null when typed. */
+  placeId?: string | null;
+  /** The location was checked with Google Maps on the server (never set by a browser). */
+  checked?: boolean;
 }
 export interface Item {
   loanId: string;
@@ -43,7 +47,9 @@ export interface Delivery {
   collectTitles?: string[];
   sent: Item[];
   collected: Item[];
-  fee: { amountMinor: number; status: 'FREE' | 'DUE' | 'PAID'; paymentId?: string | null; method?: string | null };
+  fee: { amountMinor: number; status: 'FREE' | 'DUE' | 'PAID'; paymentId?: string | null; method?: string | null; basis?: FeeBasis };
+  /** The handover code, where the branch asks for one (the code itself is shown only to the member). */
+  handover?: { status: HandoverStatus; tries: number; triesLeft: number } | null;
   /** A fee taken in cash at the door where the branch keeps a cash book: with the rider until handed in at the counter. */
   feeCash?: { status: 'WITH_RIDER' | 'HANDED_IN'; amountMinor: number; with: { uid: string | null; name: string } } | null;
   method: DeliveryMethod | null;
@@ -70,9 +76,21 @@ export interface Delivery {
   closedAt?: string;
 }
 
+export type HandoverStatus = 'WAITING' | 'VERIFIED' | 'LOCKED' | 'CONFIRMED';
+/** How a visit's fee was worked out: by road distance, or the flat fee (and why, where the branch charges by distance). */
+export type FeeBasis = { kind: 'DISTANCE'; km: number; upToKm: number } | { kind: 'FLAT'; why: 'NO_BANDS' | 'MAPS_OFF' | 'MAPS_FAILED' | 'NO_LOCATION' };
+export interface FeeBand {
+  upToKm: number;
+  feeMinor: number;
+}
+
 export interface DeliverySettings {
   enabled: boolean;
   feeMinor: number;
+  /** Fees by road distance from the branch (empty: the flat fee). */
+  feeBands: FeeBand[];
+  /** Ask the member for a 4-digit code at the door (own riders only). */
+  handoverCode: boolean;
   pincodes: string[];
   slots: string[];
   location: Geo | null;
@@ -87,6 +105,8 @@ export interface SettingsView {
   /** A saved courier key or the webhook token can no longer be read (saved under another server key): save the keys again. */
   secretsUnreadable: boolean;
   canConfigure: boolean;
+  /** Google Maps is on for this branch (a key saved by a Super Admin and Delivery maps On). */
+  maps?: boolean;
 }
 export interface MemberLoan {
   loanId: string;
@@ -141,8 +161,57 @@ export interface RequestInput {
   holdIds: string[];
   collectLoanIds: string[];
 }
-export const createDelivery = (orgId: string, r: RequestInput) => command<{ deliveryId: string }>('deliveries-create', { orgId, ...r });
-export const requestDelivery = (orgId: string, r: RequestInput) => command<{ deliveryId: string }>('me-requestDelivery', { orgId, ...r });
+export interface Booked {
+  deliveryId: string;
+  feeMinor?: number;
+  feeBasis?: FeeBasis;
+  locationChecked?: boolean;
+}
+export const createDelivery = (orgId: string, r: RequestInput) => command<Booked>('deliveries-create', { orgId, ...r });
+export const requestDelivery = (orgId: string, r: RequestInput) => command<Booked>('me-requestDelivery', { orgId, ...r });
+
+// ------------------------------------------------------------------ Google Maps (docs/DELIVERY.md §8)
+
+export interface PlaceSuggestion {
+  placeId: string;
+  main: string;
+  secondary: string;
+}
+export interface PlaceAddress {
+  placeId: string | null;
+  formatted: string;
+  line1: string;
+  line2: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  geo: Geo;
+}
+/** Where address search asks: staff at a branch, or the member for their own home branch. */
+export type SearchScope = { kind: 'STAFF'; orgId: string; branchId: string } | { kind: 'MEMBER'; orgId: string; memberId: string };
+export const searchAddress = (s: SearchScope, text: string, sessionToken: string) =>
+  s.kind === 'STAFF'
+    ? call<{ suggestions: PlaceSuggestion[] }>('deliveries-searchAddress', { orgId: s.orgId, branchId: s.branchId, text, sessionToken })
+    : call<{ suggestions: PlaceSuggestion[] }>('me-searchAddress', { orgId: s.orgId, memberId: s.memberId, text, sessionToken });
+export const placeAddress = (s: SearchScope, placeId: string, sessionToken: string) =>
+  s.kind === 'STAFF'
+    ? call<{ address: PlaceAddress }>('deliveries-placeAddress', { orgId: s.orgId, branchId: s.branchId, placeId, sessionToken })
+    : call<{ address: PlaceAddress }>('me-placeAddress', { orgId: s.orgId, memberId: s.memberId, placeId, sessionToken });
+/** One search session: its suggestions and the place chosen are billed by Google as one. */
+export const newSearchSession = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`).replace(/[^\w-]/g, '');
+
+/** The rider's run in route order. */
+export interface RunPlan {
+  stops: { deliveryId: string; seq: number }[];
+  source: 'GOOGLE' | 'NEAREST';
+  km: number | null;
+  minutes: number | null;
+}
+export const planRun = (orgId: string) => call<RunPlan>('deliveries-planRun', { orgId });
+export const checkHandoverCode = (orgId: string, deliveryId: string, code: string) =>
+  command<{ ok: boolean; status: HandoverStatus; triesLeft: number }>('deliveries-checkCode', { orgId, deliveryId, code });
+export const confirmHandover = (orgId: string, deliveryId: string, reason: string) => command<{ status: HandoverStatus }>('deliveries-confirmHandover', { orgId, deliveryId, reason });
+export const myHandoverCode = (orgId: string, deliveryId: string) => call<{ code: string | null; status: HandoverStatus | null }>('me-handoverCode', { orgId, deliveryId });
 export const cancelMyDelivery = (orgId: string, deliveryId: string) => command('me-cancelDelivery', { orgId, deliveryId });
 
 export const dispatchDelivery = (

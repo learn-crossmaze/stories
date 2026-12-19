@@ -37,6 +37,14 @@ export const ME_LIMITS = {
   cancelReservation: { perUser: 30 },
   requestDelivery: { perUser: 20 },
   cancelDelivery: { perUser: 20 },
+  /** Address search in the delivery form (delivery/maps.ts): each try is a call to Google, which bills it. */
+  searchAddress: { perUser: 120 },
+  placeAddress: { perUser: 40 },
+  /** The handover code of the member's visit on its way (delivery/handover.ts). */
+  handoverCode: { perUser: 60 },
+  /** The member's letters and certificates, and each one's PDF (memberLetters/). */
+  letters: { perUser: 120 },
+  letterPdf: { perUser: 60 },
   /** The member area asks once each time the home page opens (feedback/member.ts). */
   feedback: { perUser: 120 },
   /** One answer per form and member; the rest are refused (ALREADY_ANSWERED), so a few tries an hour is plenty. */

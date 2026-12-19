@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Home deliveries',
   summary:
     'Take books to members\' homes and bring them back: by your own delivery staff, by another courier, or by a courier app. A visit can deliver, pick up, or exchange books.',
-  where: 'Circulation → Deliveries; My employment → My deliveries; Master control → Delivery',
+  where: 'Circulation → Deliveries; My employment → My deliveries; Master control → Delivery (and Maps, for a Super Admin)',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON'],
   routes: [paths.opsDeliveries, paths.adminMyDeliveries, paths.adminSettingsDelivery],
   module: 'deliveries',
@@ -18,6 +18,8 @@ export const guide: Guide = {
         'Find the member and choose Delivery, Pickup or Exchange, the date (today to 14 days ahead) and a time slot.',
         'Tick the ready reservations to bring and the borrowed books to collect. Add a note such as "any two adventure books".',
         'Check the address (it starts from the member\'s last one) and save. Nothing moves until the visit is dispatched.',
+        'Where Google Maps is on, type the address in "Find the address" and choose it from the list: the lines and the map pin are filled in and the location counts as checked. Check the house or flat number.',
+        'Where the branch charges by distance, the fee is worked out from the road distance when you save; the visit shows how it was set.',
       ],
     },
     {
@@ -34,8 +36,33 @@ export const guide: Guide = {
       steps: [
         'Open My deliveries on your phone. Each visit shows the address, the books and the fee due.',
         'Press "Report", then "Delivered": who received it, the books you collected and whether you took the fee.',
+        'Where the branch asks for a handover code, ask the member for the 4-digit code in their app, type it and press "Check code" before choosing Delivered. After 5 wrong codes it locks: call the branch.',
         'If you could not deliver, choose "Couldn\'t deliver" and give the reason.',
         'Bring the books back to the branch. Where the branch keeps a cash book, a fee taken in cash shows as "Cash with" you on the visit until you hand the cash in at the counter.',
+      ],
+    },
+    {
+      title: 'Put your run in route order (delivery staff)',
+      steps: [
+        'With two or more visits out, press "Put in route order" on My deliveries.',
+        'Where Google Maps is on, the visits are put in the order of the shortest road route from the branch; otherwise nearest next first, by straight-line distance. Visits without a map pin come last.',
+        'Each visit then shows its stop number.',
+      ],
+    },
+    {
+      title: 'Confirm a handover without the code (managers)',
+      steps: [
+        'If the member cannot give the code, or wrong codes locked it, check with the member (a call) that they have the books.',
+        'On the Deliveries board press "Confirm handover" on the visit and give the reason. The rider can then report it delivered.',
+      ],
+    },
+    {
+      title: 'Set up Google Maps (Super Admins)',
+      steps: [
+        'In Google Cloud, enable Places API (New), Geocoding API and Routes API, create an API key restricted to those three, and set a daily quota and budget alert.',
+        'Open Master control → Maps, paste the key, tick "Use Google Maps" and save. "Try it" looks up an address to show the key works.',
+        'Switch on Delivery maps for the organization or branch in Master control → Modules.',
+        'In Master control → Delivery, add fee bands (up to N km: fee) and set the branch map location to charge by distance, and tick the handover code if you want one.',
       ],
     },
     {
@@ -67,6 +94,8 @@ export const guide: Guide = {
     'The fee is set per branch in Master control → Delivery; it can be waived when dispatching or later.',
     'A member\'s plan must include home delivery for them to book it themselves; staff may book for anyone.',
     'Cancelling a visit that is already out brings its books back to be received, and waives any fee due.',
-    'Branch settings (PIN codes, time slots, map location, couriers and their keys) are in Master control → Delivery.',
+    'Branch settings (PIN codes, time slots, map location, couriers and their keys, fee bands, the handover code) are in Master control → Delivery.',
+    'With Maps off or not answering, deliveries carry on: addresses are typed, the flat fee applies and runs are put in nearest-next order.',
+    'The handover code is never shown to staff: only the member sees it, in their app, while the visit is out.',
   ],
 };

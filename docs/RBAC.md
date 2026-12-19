@@ -65,7 +65,7 @@ Two rules apply whatever role gives a permission:
 
 - **Organization-wide permissions** (`orgWide`: branches.manage, departments, plans, HR records and settings,
   attendance finalizing, leave adjustments, salaries and payroll, deposit approval and refunds, the catalogue's edits,
-  the website, branding and Library rules (`config.manage`), publishing procedures) count only for someone whose access covers **all branches**. So a
+  the website, branding and Library rules (`config.manage`), publishing procedures, member letter templates and withdrawing a letter (`memberLetters.manage`)) count only for someone whose access covers **all branches**. So a
   Branch Owner of one corporate branch runs that branch, and the head office (Super Admin, or a Branch Owner with all
   branches) runs the organization.
 - **Head office permissions** (`corporateOnly`: books.edit, books.delete, website.manage) count only in the corporate
@@ -89,6 +89,10 @@ docs/PURCHASING.md §2, §4).
 Member discounts above the organization's amount (`discounts.approve`) are decided at the plan's branch and never by
 the person who gave them; the discount list (`discounts.manage`) and the GST registration (`invoices.configure`) count
 only for those with all branches (D54, D55, docs/INVOICES.md §1, §6).
+Partner tie-ups (`partners.view`, `partners.manage`) are checked at the partner's branch; one for all branches is seen
+and changed only with all branches (docs/PARTNERS.md §1). Member letters are issued with `memberLetters.issue` at the
+member's home branch; the templates and withdrawing a document (`memberLetters.manage`) count only with all branches
+(docs/MEMBER_LETTERS.md §1). The Google Maps key is the Super Admin's (Master control → Maps, docs/DELIVERY.md §8).
 
 **Master control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
 branches), read-only; only a **Super Admin** changes the switches (`modules-set`). A module switched off is refused
@@ -302,6 +306,9 @@ opens that kind of record in the rules:
 | `cash.*` (cash book entries, petty cash, handovers, closes; docs/CASHBOOK.md) | `cash.view` |
 | `expense.*` (amounts, vendors, how they were paid; docs/EXPENSES.md) | `expenses.approve` |
 | `vendor.*`, `purchase.*` (vendors with their account's last digits only, purchase orders, deliveries, vendor bills; docs/PURCHASING.md) | `purchasing.view` |
+| `partner.*` (partner tie-ups, their contact and terms, members linked and unlinked; docs/PARTNERS.md) | `partners.view` |
+| `memberLetter.*` (letters and certificates issued, sent and withdrawn; docs/MEMBER_LETTERS.md) | `memberLetters.issue` |
+| `memberLetterTemplate.*` (member letter templates) | none: `audit.view` alone |
 | `discount.*`, `config.discounts`, `config.invoices*` (the discount list and the GST registration, printed on every invoice anyway; docs/INVOICES.md) | none: `audit.view` alone |
 | settings: `branch.*` (incl. gateway, delivery, WhatsApp, numbering), `whatsapp.*`, `plan.*`, `department.*`, `designation.*`, `documentType.*`, `leaveType.*`, `letterTemplate.*`, `shift.*`, `holiday.*`, `hr.*`, `payroll.settings`, `config.*`, `org.*`, `roles.*`, `site.*` | none: `audit.view` alone |
 

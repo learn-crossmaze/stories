@@ -13,6 +13,7 @@ import { MemberSwitcher } from './common';
 import { maskAadhaar } from '../shared/aadhaar';
 import { cardInfo, clearCards, loadCards } from './offlineCard';
 import { InviteFriends, referralOn } from './Referral';
+import { documentsOn, MyDocuments } from './MyDocuments';
 
 // Profile, ID card and appearance settings.
 
@@ -64,6 +65,7 @@ export function ProfilePage() {
         </section>
       )}
       {current && referralOn(current) && <InviteFriends key={current.memberId} m={current} />}
+      {current && documentsOn(current) && <MyDocuments key={`docs-${current.memberId}`} m={current} />}
       {current && (
         <section className="section">
           <h2>{t.meMembershipDetails}</h2>
@@ -78,6 +80,12 @@ export function ProfilePage() {
             <dd>{current.member.phone ?? '—'}</dd>
             <dt>{t.meEmail}</dt>
             <dd>{current.member.email ?? '—'}</dd>
+            {current.member.partnerName && (
+              <>
+                <dt>{mt.partner}</dt>
+                <dd>{current.member.partnerName}</dd>
+              </>
+            )}
             {current.member.aadhaarLast4 && (
               <>
                 <dt>{t.meAadhaar}</dt>

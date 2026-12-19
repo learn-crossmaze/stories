@@ -31,6 +31,8 @@ const get = async (p: string) => (await db.doc(`orgs/${org}/${p}`).get()).data()
 const home = { ...address, landmark: 'Opposite the park', geo: { lat: 12.9716, lng: 77.5946 } };
 /** The address as it is stored: the schema fills the empty second line. */
 const stored = (a: Record<string, unknown>) => ({ line2: '', ...a });
+/** A delivery address as it is stored: since 2026-12-18 it also says whether Google Maps checked it (docs/DELIVERY.md §6). */
+const storedVisit = (a: Record<string, unknown>) => ({ ...stored(a), checked: false, placeId: null });
 const delivery = (id: string) => get(`deliveries/${id}`);
 const audits = (action: string) => auditEntries(org, action);
 
@@ -142,25 +144,25 @@ describe('the address of the last visit', () => {
 
     const first = await request(memberId);
     const before = await get(`members/${memberId}`);
-    expect(before.deliveryAddress).toEqual(stored(home));
+    expect(before.deliveryAddress).toEqual(storedVisit(home));
     expect((await audits('delivery.request'))[0].after).toMatchObject({ addressSaved: true });
 
     // The member sees it in the app, and a booking of their own replaces it.
     const asha = await createUser('asha@stories.test');
     type Overview = { memberships: { memberId: string; member: { address: unknown; deliveryAddress: unknown } }[] };
     const mine = async () => (await call<Overview>(me.overview, asha, {}, null)).memberships.find((m) => m.memberId === memberId)!.member;
-    expect(await mine()).toMatchObject({ address: stored(address), deliveryAddress: stored(home) });
+    expect(await mine()).toMatchObject({ address: stored(address), deliveryAddress: storedVisit(home) });
     await call(orders.cancel, lib, { orgId: org, deliveryId: first, reason: 'Booked again by the member' });
     const { subscriptionId, amountDue } = await call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, lib, { orgId: org, memberId, planId });
     await call(subs.recordOfflinePayment, lib, { orgId: org, subscriptionId, method: 'OFFLINE_CASH', amountMinor: amountDue.totalMinor });
     const moved = { ...home, landmark: 'Blue gate', geo: null };
     await call(dmember.requestDelivery, asha, { orgId: org, branchId: central, memberId, kind: 'DELIVER', date: istDate(1), slot: null, address: moved, note: 'Two mystery books please' });
-    expect((await mine()).deliveryAddress).toEqual(stored(moved));
+    expect((await mine()).deliveryAddress).toEqual(storedVisit(moved));
 
     // Editing the profile without touching the address keeps it; a new profile address (the member moved) drops it.
     const profile = { orgId: org, memberId, fullName: 'Asha Rao', dob: '1990-05-01', phone, email: 'asha@stories.test' };
     await call(members.update, lib, { ...profile, fullName: 'Asha R. Rao', address });
-    expect((await get(`members/${memberId}`)).deliveryAddress).toEqual(stored(moved));
+    expect((await get(`members/${memberId}`)).deliveryAddress).toEqual(storedVisit(moved));
     await call(members.update, lib, { ...profile, address: { ...address, line1: '4 Church Street' } });
     const after = await get(`members/${memberId}`);
     expect(after.address).toMatchObject({ line1: '4 Church Street' });

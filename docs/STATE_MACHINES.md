@@ -60,6 +60,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Vendor bill (`vendorBill`) | `orgs/{orgId}/vendorBills` | 3 | 2 |
 | Import (`importBatch`) | `orgs/{orgId}/imports` | 8 | 10 |
 | Invitation (`invite`) | `invites` | 3 | 2 |
+| Partner tie-up (`partner`) | `orgs/{orgId}/partners` | 3 | 4 |
 
 ## Copy (`copy`)
 
@@ -1498,6 +1499,37 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `PENDING` | `ACCEPTED` | — | `invite.accept` | The person it was sent to signs in with that email address and accepts it: their roles are given (or their organization made). |
 | `PENDING` | `CANCELLED` | `staff.manageRoles` | `invite.cancel` | Cancelled by someone who gives roles there (a Super Admin for a franchise owner): the link stops working. |
+
+## Partner tie-up (`partner`)
+
+A school, company or housing society with its terms for its people (a discount or set prices, and who pays). Members are linked to it by its code when they join, or by staff. While it is active, plans sold to its members take its terms; once it lapses or ends, its members pay normal prices from their next plan (the plan they have keeps the price it was sold at). Reminders go to those who manage it before the renewal date.
+
+- Kept in: `orgs/{orgId}/partners`, field `status`
+- A new partner tie-up starts as: `ACTIVE`
+- Final (nothing leaves it): `ENDED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> LAPSED: partner.lapse
+  LAPSED --> ACTIVE: partner.renew
+  ACTIVE --> ENDED: partner.end
+  LAPSED --> ENDED: partner.end
+  ENDED --> [*]
+```
+
+| Status | Means the partner tie-up is |
+|---|---|
+| `ACTIVE` | active |
+| `LAPSED` | lapsed |
+| `ENDED` | ended |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `LAPSED` | Stories (automatic) | `partner.lapse` | Its renewal date passed without a renewal (the daily job). |
+| `LAPSED` | `ACTIVE` | `partners.manage` | `partner.renew` | Renewed after it lapsed: its terms apply again to plans sold from now on. |
+| `ACTIVE` | `ENDED` | `partners.manage` | `partner.end` | Ended for good. |
+| `LAPSED` | `ENDED` | `partners.manage` | `partner.end` | Ended for good. |
 
 ## Statuses without a machine
 

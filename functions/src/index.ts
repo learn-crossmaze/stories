@@ -111,18 +111,21 @@ const siteData = answering('site:public', async (req, res) => (await import('./s
 const feedbackPage = answering('site:feedback', async (req, res) => (await import('./feedback/public.js')).handleFeedbackPublic(req, res));
 const offerPage = answering('site:offer', async (req, res) => (await import('./hr/offerPublic.js')).handleOfferPublic(req, res));
 const referPage = answering('site:refer', async (req, res) => (await import('./enquiries/index.js')).handleReferPublic(req, res));
+const verifyPage = answering('site:verify', async (req, res) => (await import('./memberLetters/index.js')).handleVerifyPublic(req, res));
 
 /**
  * Public website data (apps/site): branches, plans and prices; served as /api/public on the website through a Hosting
  * rewrite. Also the website's forms and taps, both apps' browser error reports (/api/client-error, on both sites), the
- * feedback page's forms and answers (/api/feedback), the offer page's letter and answer (/api/offer) and the referral
- * page's (/api/refer), joined here so the site module needn't import feedback, HR or enquiries.
+ * feedback page's forms and answers (/api/feedback), the offer page's letter and answer (/api/offer), the referral
+ * page's (/api/refer) and the check of a member letter or certificate (/api/verify), joined here so the site module
+ * needn't import feedback, HR, enquiries or member letters.
  */
 export const sitePublic = onRequest(SITE, (req, res) => {
   const path = (req.path || req.url || '').split('?')[0];
   if (path.endsWith('/api/feedback')) return feedbackPage(req, res);
   if (path.endsWith('/api/offer')) return offerPage(req, res);
   if (path.endsWith('/api/refer')) return referPage(req, res);
+  if (path.endsWith('/api/verify')) return verifyPage(req, res);
   return siteData(req, res);
 });
 
@@ -219,6 +222,8 @@ export const scheduled = {
     lazily('job:summaryEmails', async () => (await import('./insights/index.js')).emailDailySummaries(), 'now'),
   ),
   /** 09:15 India time: the day's birthday wishes, where an organization switched them on (records/birthdays.ts). */
+  /** 09:25 India time: partner tie-ups due for renewal, and those whose date passed unrenewed (docs/PARTNERS.md §4). */
+  partners: onSchedule({ schedule: 'every day 09:25', ...JOB }, lazily('job:partners', async () => (await import('./partners/index.js')).runPartnersJob(), 'now')),
   birthdayWishes: onSchedule(
     { schedule: 'every day 09:15', ...JOB },
     lazily('job:birthdayWishes', async () => (await import('./records/index.js')).sendBirthdayWishes(), 'now'),

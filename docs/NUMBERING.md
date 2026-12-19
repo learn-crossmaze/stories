@@ -14,6 +14,7 @@ printed labels and member cards never change.
 | Employee ID | Branch (the person's first branch) → Numbering | same | `{BRANCH}-E{SEQ:4}` | CEN-E0012 (head office: HO-E0012) |
 | Payment receipt (docs/INVOICES.md §2) | fixed, per branch | nobody | `{BRANCH}-R{FY}-{SEQ:5}` | CEN-R2627-00012 (FY 2026–27; starts again at 00001 each April) |
 | GST invoice and credit note (docs/INVOICES.md §4–§5) | Master control → GST invoices (the series) | `invoices.configure` with all branches | `INV/` and `CN/` then `{FY}/{SEQ:5}` | INV/2627/00012 (per GSTIN, series and financial year, without gaps) |
+| Member letter or certificate (docs/MEMBER_LETTERS.md §3) | fixed, for the whole organization | nobody | `DOC-{YYYY}-{SEQ:5}` | DOC-2026-00012 (starts again at 00001 each year) |
 | Purchase order (docs/PURCHASING.md §3) | fixed, for the whole organization | nobody | `PO-{YYYY}-{SEQ:5}` | PO-2026-00012 (starts again at 00001 each year) |
 
 ## Pattern tokens

@@ -85,6 +85,8 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
     ]);
   // Brought in from an old system (imports/): their entry in the import index goes too, so the row can be imported again.
   const importEntry = legacy ? await tx.get(importKeyRef(orgId, memberImportKey(legacy))) : null;
+  // Letters and certificates issued to them (memberLetters/): numbered in a register a public page checks.
+  const letters = await byMember(db.collection(`orgs/${orgId}/memberLetters`));
   const number = (snap.get('code') as string | undefined) ?? memberId;
   const d = new RecordDelete(number, (snap.get('fullName') as string | undefined) ?? number, branchId);
 
@@ -121,6 +123,9 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
   if (!referred.empty || !rewards.empty) d.block('RECORD_IN_USE', 'referrals', 1, 'This member referred a friend to the library, so the record is kept. Close the membership instead.');
   // The enquiry they were made from says they joined: it is unlinked there first, so its figures stay right.
   if (snap.get('enquiryId')) d.block('RECORD_IN_USE', 'enquiry', 1, 'This member was made from an enquiry. Unlink them on the enquiry first (Enquiries), then delete.');
+  // Their partner counts them (docs/PARTNERS.md): unlinked there first, so its figures stay right.
+  if (snap.get('partner.partnerId')) d.block('RECORD_IN_USE', 'partner', 1, 'This member is linked to a partner. Unlink them on the member page first, then delete.');
+  if (!letters.empty) d.block('RECORD_IN_USE', 'letters', letters.size, 'A letter or certificate was issued to this member, so the record is kept. Close the membership instead.');
   const sending = [...whatsapp.docs, ...email.docs].filter((m) => m.get('status') === 'SENDING');
   if (sending.length) d.block('RECORD_IN_USE', 'messages', sending.length, 'A message to this member is being sent right now. Try again in a minute.');
   // The claims held while Razorpay is asked for a payment link (billing/online.ts `requestOnlinePayment`), named by

@@ -135,6 +135,9 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'invoices-saveBranch': { registration: null },
   // 2026-12-18: an invitation's link carries a token of hex digits.
   'invites-accept': { token: 'ab'.repeat(16) },
+  // 2026-12-18: a tie-up renews after it starts; the register is listed for a branch or for a member, not both.
+  'partners-save': { startDate: '2099-01-01', renewalDate: '2099-12-31' },
+  'memberLetters-list': { branchId: A },
   // A week is named by its Monday.
   ...Object.fromEntries(
     ['reviews-get', 'reviews-start', 'reviews-refreshFigures', 'reviews-save', 'reviews-close', 'reviews-reopen', 'reviews-addAction'].map((a) => [a, { week: '2026-11-16' }]),

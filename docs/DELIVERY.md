@@ -10,6 +10,8 @@ Branches take books to members' homes and collect them back. A visit goes out in
 
 Code: `functions/src/delivery` (orders, settings, couriers, webhook, member actions) and
 `apps/web/src/admin/circulation/Deliveries.tsx`, `admin/organization/DeliverySettings.tsx`, `member/HomeDelivery.tsx`.
+Google Maps (address search, checked locations, the fee by distance and the run in route order, §8) is in
+`functions/src/core/maps.ts` and `delivery/maps.ts`; the handover code (§9) in `delivery/handover.ts`.
 
 ## 1. Branch settings (Master control → Delivery)
 
@@ -34,6 +36,12 @@ to give the courier. Bookings and status updates fail until then.
 - **Branch map location**: paste a Google Maps link or `lat, lng`, or use the device's location. Courier apps need it
   as the pickup point.
 - **Ways to deliver**: own staff, other couriers, and each courier app (with its API key and *Live*/*Test* account).
+- **Fee by road distance** (Delivery maps, §8): up to 10 bands, each "up to N km by road: this fee". The first band a visit's
+  road distance from the branch falls in sets its fee; further than every band, the last one. Needs the branch map
+  location. Used only where Maps is on at the branch and the address has a location; otherwise the flat fee above, and
+  the visit says why (`fee.basis`).
+- **Handover code** (§9): riders ask the member for a 4-digit code at the door before a visit by the branch's own staff
+  counts as delivered.
 
 ## 2. Booking a visit
 
@@ -199,15 +207,24 @@ The ready-made roles that hold each one (every role: [RBAC_TABLE.md](RBAC_TABLE.
 | `delivery.assign` | OWN, SLIB, LIB | Dispatching, fares, booking the courier |
 | `delivery.execute` | DEL | My deliveries: seeing and reporting the visits assigned to them, at the branches where they hold it (a rider whose role or branch is taken away no longer sees their run, `deliveries-mine`, nor a visit, `deliveries-get`) |
 
-Members book and cancel their own visits (`me-requestDelivery`, `me-cancelDelivery`), checked by ownership like other
+Address search (§8) needs `delivery.manage` at the branch; the run in route order (`deliveries-planRun`) is the caller's
+own and needs `delivery.execute` or `delivery.manage`. A handover code (§9) is entered by the visit's rider or someone
+with `delivery.manage` at its branch; confirming a handover without it needs `delivery.manage`. The Maps key (§8) is a
+Super Admin's.
+
+Members book and cancel their own visits (`me-requestDelivery`, `me-cancelDelivery`), search addresses
+(`me-searchAddress`, `me-placeAddress`) and see their handover code (`me-handoverCode`), checked by ownership like other
 `me-*` actions. Deliveries are read only through functions (Security Rules deny clients).
 
 ## 6. Data
 
 `orgs/{o}/deliveries/{id}`: `branchId`, member (`memberId`, `memberCode`, `memberName`, `phone` — the guardian's for a
-child), `kind`, `status`, `address` (lines, landmark, city, state, PIN, `geo`), `date`, `slot`, `note`, `holdIds` +
+child), `kind`, `status`, `address` (lines, landmark, city, state, PIN, `geo`, `placeId`, `checked`: whether the server
+checked the location with Google, §8), `date`, `slot`, `note`, `holdIds` +
 `holdTitles`, `collectLoanIds` + `collectTitles`, `sent[]` and `collected[]` (`loanId`, `copyId`, `copyCode`,
-`bookTitle`), `fee` (`amountMinor`, `status` FREE/DUE/PAID, `paymentId`, `method`), `feeCash` (a fee paid in cash
+`bookTitle`), `fee` (`amountMinor`, `status` FREE/DUE/PAID, `paymentId`, `method`, `basis`: `DISTANCE` with `km` and `upToKm`, or
+`FLAT` with `why` NO_BANDS/MAPS_OFF/NO_LOCATION/MAPS_FAILED), `handover` (§9: `status`, `nonce`, `hash`, `tries`,
+`verifiedAt`/`verifiedBy` or `confirmedBy`), `feeCash` (a fee paid in cash
 at the door where the branch keeps a cash book: `status` WITH_RIDER/HANDED_IN, `amountMinor`, `paymentId`, `with`
 {uid, name}, then `entryId`, `receivedBy`, `receivedAt`), `method` (OWN, MANUAL, PORTER),
 `rider`, `courier`, `provider` (`key`, `orderId`, `status`, `raw`, `trackingUrl`, `fareMinor`, `partner`, `error`,
@@ -218,7 +235,10 @@ requestedAt, branch + status + requestedAt, branch + closedAt, rider + status.
 The member document carries `deliveryAddress` (the address of the member's last booking, §2).
 
 Callables: `deliveries-*` on the `circulation` router (settings, saveSettings, create, list, counts, get, mine, dispatch,
-quote, book, sync, report, receive, cancel, recordFee, feesWithRiders, handInFees); `me-requestDelivery` and `me-cancelDelivery` on the `members` router.
+quote, book, sync, report, receive, cancel, recordFee, feesWithRiders, handInFees, searchAddress, placeAddress, planRun,
+checkCode, confirmHandover); `me-requestDelivery`, `me-cancelDelivery`, `me-searchAddress`, `me-placeAddress` and
+`me-handoverCode` on the `members` router; `platform-mapsSettings`, `platform-saveMapsSettings` and `platform-testMaps`
+on the `platform` router. `platform/maps` holds the Maps key, sealed.
 Code (`functions/src/delivery/`): `orders.ts` (request, dispatch, report, receive, cancel), `courierBooking.ts`
 (book, quote, track, sync, cancel at the courier), `fees.ts` (the fee), `orderQueries.ts` (board, counts, rider's run, one
 delivery), `messages.ts` (what the member is told), `model.ts` (types, settings and shared helpers), `couriers.ts`
@@ -230,3 +250,57 @@ the way*, *Delivery completed*, *Delivery not completed*.
 
 The backend deploy (`npm run publish:all`, docs/DEPLOYMENT.md §2) deploys the new `deliveryWebhook` function, the delivery actions and the Firestore indexes
 (they build in a few minutes). Then set up each branch (§1) and mark the plans that include home delivery.
+
+## 8. Google Maps (Delivery maps)
+
+Off until a Super Admin saves a Google Maps API key in **Master control → Maps** and switches it on, and then only at
+the branches where the organization switches on the **Delivery maps** module (Master control → Modules; it is Off on
+the live project until then, D72). One key serves every organization. It is sealed with the sealing key
+(`core/secrets.ts`, D23) in `platform/maps` and never sent to a browser: every call to Google goes through the server
+(`core/maps.ts`), outside any transaction (D24), with an hourly limit per person (docs/API.md). **Try the key** on the
+page looks an address up, so a Super Admin learns at once whether the key works.
+
+What it does, and what happens without it (Maps off, or Google failing or refusing):
+
+| Where | With Maps | Without |
+|---|---|---|
+| Booking forms (staff and member app) | **Find the address**: suggestions as you type (Places Autocomplete, in India, near the branch); choosing one fills the address and its location (Place Details). One search session per address, so Google bills one session. | Type the address; paste a map link or use the device's location for the pin. |
+| The booking's location (`prepare`, before the transaction) | A chosen place takes its location from Google, never from the browser. An address typed without a pin is looked up (Geocoding); a location found only for the area or city, or a partial match, is not used. The member's saved address, already checked and sent back unchanged, is not looked up again. The visit records `address.checked`. | The address as typed; a pin dropped by hand is used as it is, unchecked. |
+| Fee by road distance (§1) | The road distance from the branch to the address (Routes API, two-wheeler, without traffic: the same answer at any hour) picks the band. | The branch's flat fee, with the reason on the visit (`MAPS_OFF`, `NO_LOCATION`, `MAPS_FAILED`). A booking never fails because of Maps. |
+| The rider's run (**Put in route order** on My deliveries) | Google orders the visits with locations from the branch and back (Routes API waypoint optimisation, up to 25), with the run's length and time. | Nearest-next from the branch (straight-line distance). Visits without a location come last. |
+
+The fee is set when the visit is booked and kept on it (`fee.basis`): changing the bands later doesn't change visits
+already booked.
+
+### Google Cloud steps (once, by the owner)
+
+1. In the Google Cloud console, open the project the key will belong to (Stories' own Firebase project is fine) and
+   make sure billing is on.
+2. **APIs & Services → Library**: enable **Places API (New)**, **Geocoding API** and **Routes API**.
+3. **APIs & Services → Credentials → Create credentials → API key**. Edit it: under *API restrictions* choose
+   *Restrict key* and tick only those three APIs. Leave *Application restrictions* at *None*: the calls come from Cloud
+   Functions, which have no fixed address or referrer, and the key never reaches a browser.
+4. **Quotas**: set a daily cap on each of the three APIs, and a **budget alert** on the billing account, so a mistake
+   can't run up a bill.
+5. In Stories: **Master control → Maps**, paste the key, tick *Use Google Maps*, save, then **Try the key**.
+6. **Master control → Modules**: switch **Delivery maps** on for the organization or the branches that should use it.
+
+To stop using Maps, untick *Use Google Maps* (the key is kept) or switch the module off. To change the key, paste the
+new one and save; delete the old one in Google Cloud.
+
+## 9. Handover code
+
+Where a branch turns on **Handover code** (§1), a visit sent out with the branch's own rider gets a 4-digit code. The
+member sees it in the member app (Home delivery, while the visit is on its way, `me-handoverCode`) and gives it to the
+rider at the door; the rider enters it on My deliveries (`deliveries-checkCode`) before they can mark the visit
+delivered (`HANDOVER_NEEDED` otherwise). Courier apps and other couriers don't use it.
+
+- The code is never stored: a random nonce on the visit gives it with the sealing key, and a try is checked against its
+  keyed digest (`handover.hash`). Someone who can read the visit learns neither the code nor a way to test the 10,000
+  codes without the key.
+- Each wrong try is counted (a replay of the same try is not counted again; two tries at once are both counted). After
+  **5** wrong tries the code is **locked**: even the right code is refused (`HANDOVER_LOCKED`).
+- Someone with `delivery.manage` at the branch can **Confirm handover** without the code, with a reason (the member can't
+  open the app, or the code was locked); it is audited (`delivery.handoverConfirmed`). Each try is audited too
+  (`delivery.handover`, whether it was right, never the code).
+- The visit keeps how it was handed over: `handover.status` VERIFIED (with who and when) or CONFIRMED (with who and why).

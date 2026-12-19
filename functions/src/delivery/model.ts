@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import type { Actor } from '../core/rbac.js';
 import { address } from '../core/schemas.js';
 import { readSecret } from '../core/secrets.js';
 import type { CourierTrackingStatus, DeliveryStatus } from '../machines/delivery.js';
@@ -28,11 +29,42 @@ export const MAX_DAYS_AHEAD = 14;
 export const FEE_METHODS = ['OFFLINE_CASH', 'OFFLINE_UPI', 'OFFLINE_CARD'] as const;
 
 export const geo = z.strictObject({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
+/** A Google place id, as address search gives it (core/maps.ts). */
+export const placeId = z.string().regex(/^[\w-]{10,300}$/, 'must be a place chosen from the search');
 export const deliveryAddress = address.extend({
   landmark: z.string().trim().max(120).default(''),
   geo: geo.nullable().default(null),
+  /** The place chosen in address search (Delivery maps): the server looks its location up itself. */
+  placeId: placeId.nullable().default(null),
 });
-export type DeliveryAddress = z.infer<typeof deliveryAddress>;
+/**
+ * A delivery address as stored: what was typed or chosen, and whether its location was checked with Google Maps by
+ * the server (`checked`; never taken from a browser). A pin dropped by hand or "use my location" is used as it is,
+ * unchecked.
+ */
+export type DeliveryAddress = z.infer<typeof deliveryAddress> & { checked?: boolean };
+
+/** A fee band: up to this many kilometres by road from the branch, this fee (paise). The last band covers anything further. */
+export const feeBand = z.strictObject({ upToKm: z.number().min(0.5).max(100), feeMinor: z.number().int().min(0).max(1_000_000) });
+export type FeeBand = z.infer<typeof feeBand>;
+
+/**
+ * How a visit's fee was set: by road distance from the branch (`DISTANCE`, the band's fee), or the branch's flat fee
+ * (`FLAT`), saying why when bands are set but couldn't be used (Maps off, no location, Google failed).
+ */
+export type FeeBasis = { kind: 'DISTANCE'; km: number; upToKm: number | null } | { kind: 'FLAT'; why: 'NO_BANDS' | 'MAPS_OFF' | 'NO_LOCATION' | 'MAPS_FAILED' };
+
+/**
+ * The fee for a visit `km` by road from the branch: the first band that reaches it, else the last band (further
+ * than every band); the flat fee when the branch has no bands or the distance isn't known.
+ */
+export function feeFor(s: Pick<DeliverySettings, 'feeMinor' | 'feeBands'>, km: number | null, why: Exclude<FeeBasis, { kind: 'DISTANCE' }>['why'] = 'MAPS_OFF'): { feeMinor: number; basis: FeeBasis } {
+  if (!s.feeBands.length) return { feeMinor: s.feeMinor, basis: { kind: 'FLAT', why: 'NO_BANDS' } };
+  if (km === null) return { feeMinor: s.feeMinor, basis: { kind: 'FLAT', why } };
+  const bands = [...s.feeBands].sort((a, b) => a.upToKm - b.upToKm);
+  const band = bands.find((b) => km <= b.upToKm);
+  return { feeMinor: (band ?? bands[bands.length - 1]).feeMinor, basis: { kind: 'DISTANCE', km: Math.round(km * 10) / 10, upToKm: band ? band.upToKm : null } };
+}
 const slot = z.string().trim().min(3).max(40);
 export const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a date (YYYY-MM-DD)');
 
@@ -50,11 +82,20 @@ export interface DeliverySettings {
   /** Ways the branch delivers. */
   methods: { OWN: boolean; MANUAL: boolean };
   couriers: Partial<Record<CourierKey, { enabled: boolean; environment: 'LIVE' | 'TEST'; hasKey: boolean }>>;
+  /**
+   * The fee by road distance from the branch (Delivery maps): empty, the flat `feeMinor` for every visit. Used only
+   * where Maps is on and both locations are known; otherwise the flat fee.
+   */
+  feeBands: FeeBand[];
+  /** Riders ask the member for a 4-digit handover code at the door before a visit by the branch's own staff counts as delivered. */
+  handoverCode: boolean;
 }
 
 export const DEFAULT_SETTINGS: DeliverySettings = {
   enabled: false,
   feeMinor: 0,
+  feeBands: [],
+  handoverCode: false,
   pincodes: [],
   slots: [],
   location: null,
@@ -71,6 +112,7 @@ export const settingsOf = (branch: DocumentSnapshot): DeliverySettings => {
 export const publicSettings = (s: DeliverySettings) => ({
   enabled: s.enabled,
   feeMinor: s.feeMinor,
+  feeBands: s.feeBands,
   pincodes: s.pincodes,
   slots: s.slots,
   maxDaysAhead: MAX_DAYS_AHEAD,
@@ -86,6 +128,12 @@ export const settingsSchema = {
   couriers: z
     .partialRecord(z.enum(COURIER_KEYS), z.strictObject({ enabled: z.boolean(), environment: z.enum(['LIVE', 'TEST']), apiKey: z.string().trim().max(400).default('') }))
     .default({}),
+  feeBands: z
+    .array(feeBand)
+    .max(8)
+    .default([])
+    .refine((b) => new Set(b.map((x) => x.upToKm)).size === b.length, 'has the same distance twice'),
+  handoverCode: z.boolean().default(false),
 };
 
 export const privateRef = (orgId: string, branchId: string) => db.doc(`orgs/${orgId}/branches/${branchId}/private/delivery`);
@@ -167,7 +215,9 @@ export interface Delivery {
   collectLoanIds: string[];
   sent: Item[];
   collected: Item[];
-  fee: { amountMinor: number; status: 'FREE' | 'DUE' | 'PAID'; paymentId?: string | null; method?: string | null };
+  fee: { amountMinor: number; status: 'FREE' | 'DUE' | 'PAID'; paymentId?: string | null; method?: string | null; basis?: FeeBasis };
+  /** The 4-digit code the member gives the rider at the door (delivery/handover.ts), where the branch asks for one. */
+  handover?: Handover | null;
   /**
    * A fee paid in cash at the door where the branch keeps a cash book: with the rider (`WITH_RIDER`) until it is
    * handed in at the counter (`HANDED_IN`, then in the drawer), docs/DELIVERY.md §3. Absent otherwise.
@@ -197,6 +247,21 @@ export interface Delivery {
   requestedBy: 'MEMBER' | 'STAFF';
 }
 
+/**
+ * The handover code of a visit (delivery/handover.ts): never stored as it is. `nonce` with the sealing key gives the
+ * code (shown to the member), `hash` is its keyed digest (what a try is checked against), and `tries` counts wrong ones
+ * up to the limit, when it is LOCKED and someone who manages deliveries confirms the handover instead.
+ */
+export interface Handover {
+  status: 'WAITING' | 'VERIFIED' | 'LOCKED' | 'CONFIRMED';
+  nonce: string;
+  hash: string;
+  tries: number;
+  verifiedAt?: Timestamp;
+  verifiedBy?: string;
+  confirmedBy?: { uid: string; reason: string };
+}
+
 // ------------------------------------------------------------------ shared by the order modules
 
 export const branchRef = (orgId: string, branchId: string) => db.doc(`orgs/${orgId}/branches/${branchId}`);
@@ -214,7 +279,23 @@ function plain(v: unknown): unknown {
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)]));
   return v;
 }
-export const row = (d: DocumentSnapshot) => plain({ id: d.id, ...d.data() }) as Record<string, unknown>;
+/** A delivery as the browser gets it (the handover code's nonce and digest stay on the server). */
+export const row = (d: DocumentSnapshot) => {
+  const data = d.data() as Partial<Delivery> | undefined;
+  return plain({ id: d.id, ...data, ...(data && 'handover' in data ? { handover: handoverView(data.handover) } : {}) }) as Record<string, unknown>;
+};
+
+/** Wrong tries of a handover code before it locks (delivery/handover.ts). */
+export const MAX_TRIES = 5;
+
+/** What the member app and the board may see of a handover code: never the nonce or the digest. */
+export const handoverView = (h: Handover | null | undefined) => (h ? { status: h.status, tries: h.tries, triesLeft: Math.max(0, MAX_TRIES - h.tries) } : null);
+
+/** The assigned rider (while they still deliver or manage deliveries at its branch), or anyone who manages deliveries there. */
+export async function requireRiderOrManager(actor: Actor, orgId: string, d: Delivery, tx: Transaction) {
+  if (d.rider?.uid === actor.uid && ((await actor.can('delivery.execute', orgId, d.branchId, tx)) || (await actor.can('delivery.manage', orgId, d.branchId, tx)))) return;
+  await actor.require('delivery.manage', orgId, d.branchId, tx);
+}
 
 export async function loadDelivery(tx: Pick<Transaction, 'get'> | null, orgId: string, deliveryId: string) {
   const ref = deliveriesCol(orgId).doc(deliveryId);

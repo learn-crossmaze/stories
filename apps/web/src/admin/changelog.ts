@@ -56,6 +56,49 @@ export const RELEASES: Release[] = [
   },
   {
     date: '2026-12-18',
+    title: 'Google Maps for home delivery',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'MEMBERS'],
+    lines: [
+      'Google Maps can now help with home delivery. It stays off until a Super Admin saves a Google Maps key (Master control → Maps, with a button to try it) and Delivery maps is switched on under Modules. Without it, deliveries work exactly as before.',
+      'When booking a delivery, start typing the address and pick it from the suggestions: the address is saved with its place on the map, so riders find it and it is not looked up again.',
+      'Delivery fees can go by road distance: in Delivery settings, add bands such as “up to 3 km ₹40, up to 8 km ₹70”. When Maps is off or can’t measure the distance, the flat fee applies. The booking shows how the fee was worked out.',
+      'On the Deliveries board, “Put in route order” arranges a rider’s visits for the day in the order to drive them (with Google’s road route, or nearest stop first when Google can’t help).',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Handover code at the door',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'MEMBERS'],
+    lines: [
+      'A branch can ask for a 4-digit handover code at the door (Delivery settings). The member sees the code in the app while the books are on the way, and the rider types it in before marking the visit delivered.',
+      'After five wrong codes the visit is locked; the branch can then confirm the handover with a reason (for example, the member phoned to say they have the books). Each visit shows whether the code was given or confirmed.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Partner tie-ups',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN', 'MEMBERS'],
+    lines: [
+      'Members → Partners: record tie-ups with schools, companies and housing societies, with their contact, branch, terms (a discount or special plan prices, paid by the member or by the partner) and start and renewal dates.',
+      'Each partner has a code. People can type it when they join online, or staff link a member from their page. The partner’s terms apply from the member’s next plan.',
+      'Each partner’s page lists its members with figures for the last 12 months. You get a reminder before a tie-up’s renewal date; one not renewed in time lapses, and its members pay normal prices from their next renewal, never in the middle of a plan.',
+      'A Super Admin switches it on (Master control → Modules → Partner tie-ups).',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Letters and certificates for members',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'MEMBERS'],
+    lines: [
+      'Issue members a welcome letter, a reading challenge certificate, a membership certificate or a letter of your own, on your organisation’s letterhead. Templates are under Master control → Letter templates, with values such as the member’s name and plan filled in for you.',
+      'Issue one from a member’s page, or up to 50 at once from the member list’s Bulk actions → Letters and certificates. Each gets a number in the register (Members → Letters and certificates) and can be sent by email (with the PDF) or WhatsApp where those are switched on.',
+      'Every letter carries a code anyone can check on the website (storiesforall.in/verify): it shows only that the document is genuine, what it is and the member’s first name and initial. A letter issued by mistake can be withdrawn, and the check then says it is no longer valid.',
+      'Members download theirs in the member app, under Profile → My letters and certificates.',
+      'A Super Admin switches it on (Master control → Modules → Member letters and certificates).',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Attendance register',
     for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN'],
     lines: [

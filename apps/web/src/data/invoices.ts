@@ -220,6 +220,8 @@ export interface SaleQuote {
   totalMinor: number;
   bonusDays: number;
   discount: { discountId: string; name: string; offMinor: number; needsApproval: boolean } | null;
+  /** The partner's terms the member is on (docs/PARTNERS.md): taken off first; billed to the partner where it pays. */
+  partner?: { name: string; offMinor: number; billTo: 'MEMBER' | 'PARTNER' } | null;
 }
 
 export const saleQuote = (orgId: string, memberId: string, planId: string, duration: Duration, discountId: string | null) =>

@@ -43,6 +43,8 @@ vi.mock('../admin/Workspace', () => ({
     myBranches: [{ id: 'b1', name: 'Koramangala' }],
     branchesLoading: false,
     branchName: (id: string) => (id === 'b1' ? 'Koramangala' : id),
+    // 2026-12-19: the list's Bulk actions ask whether Member letters is on (issuing letters to the members chosen).
+    moduleState: () => 'ON',
   }),
 }));
 /** A list read `size` rows at a time from a cursor, as Firestore pages it. */

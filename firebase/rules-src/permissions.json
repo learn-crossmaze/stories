@@ -108,7 +108,7 @@
       "departments.manage",
       "config.manage",
       "targets.manage",
-      "invoices.configure",
+      "invoices.configure", "memberLetters.manage",
       "discounts.manage",
       "records.import"
     ]
@@ -167,7 +167,11 @@
         "deposits.refund": "Refund deposits",
         "feedback.manage": "Feedback forms for the branch (making, publishing, closing, results) and its QR posters",
         "enquiries.view": "See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview",
-        "enquiries.manage": "Add and follow up enquiries, and turn them into members"
+        "enquiries.manage": "Add and follow up enquiries, and turn them into members",
+        "partners.view": "See the partner tie-ups (schools, companies, housing societies), the members linked to each and their figures",
+        "partners.manage": "Add and change partner tie-ups at the branch (contact, terms, dates), renew or end them",
+        "memberLetters.issue": "Issue letters and certificates to members, one or in bulk, and see the register of those issued",
+        "memberLetters.manage": "Write the member letter and certificate templates, and withdraw a document issued by mistake"
       }
     },
     {
@@ -417,6 +421,25 @@
       "OWN",
       "SLIB",
       "LIB"
+    ],
+    "partners.view": [
+      "OWN",
+      "SLIB",
+      "LIB",
+      "FIN"
+    ],
+    "partners.manage": [
+      "OWN",
+      "SLIB"
+    ],
+    "memberLetters.issue": [
+      "OWN",
+      "SLIB",
+      "LIB"
+    ],
+    "memberLetters.manage": [
+      "OWN",
+      "SLIB"
     ],
     "cash.view": [
       "OWN",

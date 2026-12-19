@@ -132,6 +132,13 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // Imports from an old system (imports/): the file's name, its counts and the reason for a rollback, for those who
   // import. Each record an import brings in or removes has its own entry ('member.import', 'loan.importUndone', …).
   'import.': 'records.import',
+  // Partner tie-ups (partners/): the partner's contact, terms and dates, for those who see the branch's partners. A
+  // member linked or unlinked ('partner.link', 'partner.unlink') is filed on the member, at their home branch.
+  'partner.': 'partners.view',
+  // Member letters and certificates (memberLetters/): who got which document, for those who issue them; templates are
+  // settings, read by every audit reader.
+  'memberLetter.': 'memberLetters.issue',
+  'memberLetterTemplate.': null,
   'roles.': null,
   'site.': null,
 };

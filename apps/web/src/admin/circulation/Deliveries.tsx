@@ -5,6 +5,8 @@ import { memberHolds, memberLoans } from '../../data/circulation';
 import {
   bookCourier,
   cancelDelivery,
+  checkHandoverCode,
+  confirmHandover,
   createDelivery,
   type Delivery,
   type DeliveryMethod,
@@ -16,8 +18,10 @@ import {
   type MemberLoan,
   myDeliveries,
   oneLine,
+  planRun,
   quoteCourier,
   type ReadyHold,
+  type RunPlan,
   receiveDelivery,
   recordDeliveryFee,
   reportDelivery,
@@ -265,6 +269,8 @@ function NewDeliveryDialog({
               // Where the last visit went (landmark and map pin included), else the address on the profile.
               address: member.deliveryAddress ?? member.address,
               pincodes: view.settings.pincodes,
+              feeByDistance: view.settings.feeBands.length > 0,
+              search: view.maps ? { kind: 'STAFF', orgId, branchId } : null,
             }}
             submitLabel={dt.newDelivery}
             onCancel={onClose}
@@ -558,7 +564,9 @@ function ReportForm({
   const books = useRef<HTMLFieldSetElement>(null);
   const candidates = (loans ?? []).filter((l) => l.deliveryId !== delivery.id);
   // What was collected can't be saved unseen: a delivered visit waits for the member's books. "Couldn't deliver" need not.
-  const waiting = outcome === 'DELIVERED' && collects && loans === null;
+  const [handover, setHandover] = useState(delivery.handover ?? null);
+  const needsCode = outcome === 'DELIVERED' && !!handover && (handover.status === 'WAITING' || handover.status === 'LOCKED');
+  const waiting = (outcome === 'DELIVERED' && collects && loans === null) || needsCode;
   const { busy, error, submit } = useSubmit(async () => {
     if (waiting) return;
     await reportDelivery(orgId, delivery.id, {
@@ -584,6 +592,7 @@ function ReportForm({
       </fieldset>
       {outcome === 'DELIVERED' ? (
         <>
+          {handover && <HandoverCheck orgId={orgId} deliveryId={delivery.id} handover={handover} onChange={setHandover} />}
           <TextField label={dt.handedTo} value={handedTo} onChange={setHandedTo} />
           {collects && (
             <fieldset className="checklist" ref={books} tabIndex={-1}>
@@ -650,6 +659,42 @@ function ReportForm({
   );
 }
 
+type HandoverView = NonNullable<Delivery['handover']>;
+
+/** The rider asks for the member's 4-digit code at the door; a few wrong tries lock it until the branch confirms. */
+function HandoverCheck({ orgId, deliveryId, handover, onChange }: { orgId: string; deliveryId: string; handover: HandoverView; onChange: (h: HandoverView) => void }) {
+  const [code, setCode] = useState('');
+  const [wrong, setWrong] = useState<number | null>(null);
+  const action = useAction();
+  if (handover.status === 'VERIFIED' || handover.status === 'CONFIRMED') {
+    return <Notice tone="ok">{handover.status === 'VERIFIED' ? dt.codeRight : dt.codeConfirmed}</Notice>;
+  }
+  if (handover.status === 'LOCKED') return <Notice tone="error">{dt.codeLocked}</Notice>;
+  const check = () =>
+    action.run(async () => {
+      const r = await checkHandoverCode(orgId, deliveryId, code.trim());
+      setWrong(r.ok ? null : r.triesLeft);
+      setCode('');
+      onChange({ status: r.status, tries: handover.tries + (r.ok ? 0 : 1), triesLeft: r.triesLeft });
+    });
+  return (
+    <div className="form-grid">
+      <TextField label={dt.codeLabel} hint={dt.codeHint} value={code} onChange={setCode} autoComplete="off" />
+      <div>
+        <button type="button" className="btn btn-tonal" disabled={action.busy || !/^\d{4}$/.test(code.trim())} onClick={() => void check()}>
+          {dt.codeCheck}
+        </button>
+      </div>
+      {wrong !== null && (
+        <p className="field-error small span-2" role="alert">
+          {dt.codeWrong(wrong)}
+        </p>
+      )}
+      {action.error && <Notice tone="error">{action.error}</Notice>}
+    </div>
+  );
+}
+
 function FeeDialog({ orgId, delivery, onClose, onSaved }: { orgId: string; delivery: Delivery; onClose: () => void; onSaved: () => void }) {
   const [method, setMethod] = useState('OFFLINE_CASH');
   const [reference, setReference] = useState('');
@@ -684,7 +729,7 @@ function FeeDialog({ orgId, delivery, onClose, onSaved }: { orgId: string; deliv
 // ------------------------------------------------------------------ board
 
 type Open = {
-  kind: 'dispatch' | 'report' | 'fee' | 'cancel' | 'receive';
+  kind: 'dispatch' | 'report' | 'fee' | 'cancel' | 'receive' | 'handover';
   d: Delivery;
 } | null;
 
@@ -734,11 +779,19 @@ function DeliveryCard({
           <Badge tone={STATUS_TONE[d.status]}>{d.outcome && d.status !== 'REQUESTED' && d.status !== 'OUT' ? dt.outcome[d.outcome] : dt.status[d.status]}</Badge>
           {d.fee.amountMinor > 0 && <Badge tone={FEE_TONE[d.fee.status]}>{`${dt.fee[d.fee.status]} ${money(d.fee.amountMinor)}`}</Badge>}
           {d.feeCash?.status === 'WITH_RIDER' && <Badge tone="warn">{dt.feeWithRider(d.feeCash.with.name)}</Badge>}
+          {d.handover && d.status === 'OUT' && <Badge tone={d.handover.status === 'LOCKED' ? 'danger' : d.handover.status === 'WAITING' ? 'muted' : 'ok'}>{dt.handoverStatus[d.handover.status]}</Badge>}
         </div>
       </div>
       <p className="small">
         {oneLine(d.address)} · <Contact d={d} />
+        {d.address.checked && (
+          <>
+            {' · '}
+            <span title={dt.checkedHint}>{dt.checked}</span>
+          </>
+        )}
       </p>
+      {d.fee.basis && d.fee.basis.kind === 'DISTANCE' && <p className="muted small">{dt.feeBasis(d.fee.basis)}</p>}
       <Books d={d} />
       <HowItGoes d={d} />
       {d.failReason && <p className="small field-error">{d.failReason}</p>}
@@ -774,6 +827,11 @@ function DeliveryCard({
         {d.status === 'RETURNING' && (
           <button type="button" className="btn btn-filled" disabled={locked} onClick={() => onAct({ kind: 'receive', d })}>
             {dt.receive}
+          </button>
+        )}
+        {d.status === 'OUT' && (d.handover?.status === 'WAITING' || d.handover?.status === 'LOCKED') && (
+          <button type="button" className="btn btn-text" disabled={locked} onClick={() => onAct({ kind: 'handover', d })}>
+            {dt.confirmHandover}
           </button>
         )}
         {d.fee.status === 'DUE' && d.status !== 'REQUESTED' && (
@@ -967,6 +1025,19 @@ function Board({ orgId, branchId }: { orgId: string; branchId: string }) {
             <BoardReportDialog orgId={orgId} delivery={open.d} onClose={() => setOpen(null)} onSaved={changed} />
           ))}
         {open?.kind === 'fee' && <FeeDialog orgId={orgId} delivery={open.d} onClose={() => setOpen(null)} onSaved={changed} />}
+        {open?.kind === 'handover' && (
+          <ConfirmWithReason
+            title={dt.confirmHandoverTitle}
+            body={dt.confirmHandoverIntro}
+            confirmLabel={dt.confirmHandover}
+            onClose={() => setOpen(null)}
+            onConfirm={async (reason) => {
+              await confirmHandover(orgId, open.d.id, reason);
+              setOpen(null);
+              changed();
+            }}
+          />
+        )}
         {open?.kind === 'cancel' && (
           <ConfirmWithReason
             title={dt.cancel}
@@ -1157,13 +1228,30 @@ export function MyDeliveriesPage() {
   const { org } = useWorkspace();
   const mine = useAsync(() => (org ? myDeliveries(org.id) : Promise.resolve({ deliveries: [] })), [org?.id]);
   const [open, setOpen] = useState<(Delivery & { memberLoans: MemberLoan[] }) | null>(null);
+  const [plan, setPlan] = useState<RunPlan | null>(null);
+  const planning = useAction();
   if (!org) return <NoOrgState />;
+  const seq = new Map((plan?.stops ?? []).map((s) => [s.deliveryId, s.seq]));
+  const list = [...(mine.data?.deliveries ?? [])].sort((a, b) => (seq.get(a.id) ?? 999) - (seq.get(b.id) ?? 999));
   return (
     <>
       <header className="page-header">
         <h1>{dt.navMine}</h1>
         <p className="muted">{dt.mineIntro}</p>
       </header>
+      {(mine.data?.deliveries.length ?? 0) > 1 && (
+        <div className="row">
+          <button type="button" className="btn btn-tonal" disabled={planning.busy} onClick={() => void planning.run(async () => setPlan(await planRun(org.id)))}>
+            {planning.busy ? dt.planning : dt.planRun}
+          </button>
+          {plan && (
+            <p className="muted small" role="status">
+              {plan.source === 'GOOGLE' ? dt.planGoogle(plan.km, plan.minutes) : dt.planNearest}
+            </p>
+          )}
+        </div>
+      )}
+      {planning.error && <Notice tone="error">{planning.error}</Notice>}
       {mine.loading ? (
         <SkeletonRows rows={3} />
       ) : mine.error ? (
@@ -1172,11 +1260,14 @@ export function MyDeliveriesPage() {
         <EmptyState icon="truck" title={dt.mineEmpty} message="" />
       ) : (
         <ul className="dl-list">
-          {mine.data.deliveries.map((d) => (
+          {list.map((d) => (
             <li key={d.id} className="card dl-card">
               <div className="dl-head">
                 <div>
-                  <h2>{d.memberName}</h2>
+                  <h2>
+                    {seq.has(d.id) && <span className="muted small">{dt.stop(seq.get(d.id)!)} · </span>}
+                    {d.memberName}
+                  </h2>
                   <p className="muted small">
                     {dt.kind[d.kind]} · {day(d.date)}
                     {d.slot && `, ${d.slot}`}
@@ -1184,6 +1275,7 @@ export function MyDeliveriesPage() {
                   </p>
                 </div>
                 {d.fee.status === 'DUE' && <Badge tone="warn">{`${dt.fee.DUE} ${money(d.fee.amountMinor)}`}</Badge>}
+                {d.handover && <Badge tone={d.handover.status === 'LOCKED' ? 'danger' : d.handover.status === 'WAITING' ? 'warn' : 'ok'}>{dt.handoverStatus[d.handover.status]}</Badge>}
               </div>
               <p className="small">
                 {oneLine(d.address)} · <Contact d={d} />

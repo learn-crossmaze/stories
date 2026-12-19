@@ -7,10 +7,9 @@ import { keepsCashBook } from '../cashbook/capture.js';
 import { doerOf } from '../cashbook/model.js';
 import { checkLimit, readBorrower, readIssue, requireHomeBranch, type ReturnItem, returnItem, writeIssue, writeReturns } from '../circulation/circulation.js';
 import { recordAudit } from '../core/audit.js';
-import { type CallContext, command } from '../core/callable.js';
+import { type CallContext, command, type CommandContext } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import type { Actor } from '../core/rbac.js';
 import { inOrder, readAll } from '../core/reads.js';
 import { RetryLater } from '../core/retry.js';
 import { id, reason } from '../core/schemas.js';
@@ -31,6 +30,7 @@ import {
   type Delivery,
   deliveriesCol,
   deliveryAddress,
+  type DeliveryAddress,
   FEE_METHODS,
   type FeeCash,
   istDate,
@@ -41,9 +41,13 @@ import {
   METHODS,
   type Method,
   OPEN_STATUSES,
+  requireRiderOrManager,
   sends,
   settingsOf,
+  feeFor,
 } from './model.js';
+import { handedOver, newHandover } from './handover.js';
+import { prepareBooking, type PreparedPlace } from './maps.js';
 
 // Home delivery orders (docs/DELIVERY.md §2–3): request, dispatch, the
 // report from the door, receiving the bag back, cancelling. Books that leave
@@ -86,7 +90,7 @@ async function planAllowsDelivery(tx: Transaction, orgId: string, memberId: stri
  * and that the member has no other delivery open. Nothing moves yet.
  */
 export async function createDelivery(
-  { actor, input, requestId }: CallContext<z.infer<typeof requestSchema>>,
+  { actor, input, requestId, prepared }: CallContext<z.infer<typeof requestSchema>, PreparedPlace>,
   tx: Transaction,
   who: 'MEMBER' | 'STAFF',
   authorize: (member: Member) => Promise<void>,
@@ -141,6 +145,10 @@ export async function createDelivery(
     phone = ((await tx.get(db.doc(`orgs/${input.orgId}/members/${member.guardian.memberId}`))).get('phone') as string | null) ?? null;
   }
 
+  // The location as checked and the road distance (`prepare`, before the transaction); the fee from the branch's bands
+  // as they are now. Without a prepare step (a replay never gets here) the address is kept as typed.
+  const address: DeliveryAddress = prepared?.address ?? { ...input.address, checked: false };
+  const { feeMinor, basis } = feeFor(s, prepared?.km ?? null, prepared?.why ?? 'MAPS_OFF');
   const ref = deliveriesCol(input.orgId).doc();
   const delivery: Delivery = {
     branchId: input.branchId,
@@ -150,7 +158,7 @@ export async function createDelivery(
     phone,
     kind: input.kind,
     status: deliveryMachine.start('REQUESTED'),
-    address: input.address,
+    address,
     date: input.date,
     slot: input.slot,
     note: input.note,
@@ -158,7 +166,7 @@ export async function createDelivery(
     collectLoanIds: input.collectLoanIds,
     sent: [],
     collected: [],
-    fee: s.feeMinor > 0 ? { amountMinor: s.feeMinor, status: 'DUE' } : { amountMinor: 0, status: 'FREE' },
+    fee: feeMinor > 0 ? { amountMinor: feeMinor, status: 'DUE', basis } : { amountMinor: 0, status: 'FREE', basis },
     method: null,
     rider: null,
     courier: null,
@@ -175,18 +183,37 @@ export async function createDelivery(
     requestedAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   });
-  // Remembered for the member's next booking (landmark and map pin included). A prefill only: never taken as checked.
-  tx.update(memberSnap.ref, { deliveryAddress: input.address });
+  // Remembered for the member's next booking (landmark and map pin included). A prefill: the next booking checks it
+  // again, except a checked location sent back unchanged (delivery/maps.ts `prepareBooking`).
+  tx.update(memberSnap.ref, { deliveryAddress: address });
   queueWhatsApp(tx, { orgId: input.orgId, branchId: input.branchId, event: 'delivery_requested', memberId: input.memberId, vars: { delivery_date: dateLabel(input.date, input.slot) }, ref: { deliveryId: ref.id } });
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
     action: 'delivery.request', entityType: 'delivery', entityId: ref.id, branchId: input.branchId, memberId: input.memberId,
-    after: { kind: input.kind, date: input.date, slot: input.slot, holds: input.holdIds.length, collect: input.collectLoanIds.length, by: who, addressSaved: true },
+    after: {
+      kind: input.kind, date: input.date, slot: input.slot, holds: input.holdIds.length, collect: input.collectLoanIds.length, by: who, addressSaved: true,
+      locationChecked: !!address.checked, fee: delivery.fee.amountMinor, feeBasis: basis,
+    },
   });
-  return { deliveryId: ref.id };
+  return { deliveryId: ref.id, feeMinor: delivery.fee.amountMinor, feeBasis: basis, locationChecked: !!address.checked };
 }
 
-export const create = command('deliveries-create', requestSchema, (ctx, tx) =>
-  createDelivery(ctx, tx, 'STAFF', () => ctx.actor.require('delivery.manage', ctx.input.orgId, ctx.input.branchId, tx)),
+/**
+ * A booking's `prepare` step (before the transaction): once `authorize` has decided who is asking, the address's
+ * location is checked and measured with Google Maps where it is on (delivery/maps.ts).
+ */
+export async function prepareRequest(input: z.infer<typeof requestSchema>, authorize: () => Promise<void>): Promise<PreparedPlace> {
+  await authorize();
+  const member = await db.doc(`orgs/${input.orgId}/members/${input.memberId}`).get();
+  return prepareBooking(input.orgId, input.branchId, input.address, member.get('deliveryAddress') as Partial<DeliveryAddress> | undefined);
+}
+
+export const create = command(
+  'deliveries-create',
+  requestSchema,
+  (ctx: CommandContext<z.infer<typeof requestSchema>, PreparedPlace>, tx) =>
+    createDelivery(ctx, tx, 'STAFF', () => ctx.actor.require('delivery.manage', ctx.input.orgId, ctx.input.branchId, tx)),
+  null,
+  { prepare: ({ actor, input }) => prepareRequest(input, () => actor.require('delivery.manage', input.orgId, input.branchId)) },
 );
 
 // ------------------------------------------------------------------ dispatch
@@ -276,9 +303,11 @@ export const dispatch = command(
       plan.copies.forEach((c, i) => sent.push({ loanId: loanIds[i], copyId: c.snap.id, copyCode: c.copy.code, bookTitle: c.copy.bookTitle }));
     }
     const fee = input.waiveFee ? { amountMinor: 0, status: 'FREE' as const } : d.fee;
-    const next: Delivery = { ...d, status: deliveryMachine.assert(d.status, 'OUT'), method, rider, courier, provider, sent, fee };
+    // The handover code, where the branch asks for one: only for its own rider, who can ask for it at the door.
+    const handover = s.handoverCode && method === 'OWN' ? newHandover(input.deliveryId) : null;
+    const next: Delivery = { ...d, status: deliveryMachine.assert(d.status, 'OUT'), method, rider, courier, provider, sent, fee, handover };
     tx.update(ref, {
-      status: next.status, method, rider, courier, provider, sent, fee,
+      status: next.status, method, rider, courier, provider, sent, fee, handover,
       dispatchedAt: FieldValue.serverTimestamp(), dispatchedBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
     });
     // Courier apps: the member is told once the booking is made (with the tracking link).
@@ -286,7 +315,7 @@ export const dispatch = command(
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'delivery.dispatch', entityType: 'delivery', entityId: input.deliveryId, branchId: d.branchId, memberId: d.memberId,
       before: { status: 'REQUESTED' },
-      after: { status: 'OUT', method, rider: rider?.name ?? null, courier: courier?.name ?? null, copies: sent.map((x) => x.copyCode), fee: fee.status },
+      after: { status: 'OUT', method, rider: rider?.name ?? null, courier: courier?.name ?? null, copies: sent.map((x) => x.copyCode), fee: fee.status, handoverCode: !!handover },
     });
     return { deliveryId: input.deliveryId, loanIds: sent.map((x) => x.loanId), book: provider ? method : null };
   },
@@ -299,12 +328,6 @@ export const dispatch = command(
 );
 
 // ------------------------------------------------------------------ at the door
-
-/** The assigned rider, or anyone who manages deliveries at the branch. */
-async function requireRiderOrManager(actor: Actor, orgId: string, d: Delivery, tx: Transaction) {
-  if (d.rider?.uid === actor.uid && ((await actor.can('delivery.execute', orgId, d.branchId, tx)) || (await actor.can('delivery.manage', orgId, d.branchId, tx)))) return;
-  await actor.require('delivery.manage', orgId, d.branchId, tx);
-}
 
 export const report = command(
   'deliveries-report',
@@ -322,6 +345,9 @@ export const report = command(
     await requireRiderOrManager(actor, input.orgId, d, tx);
     if (d.status !== 'OUT') throw errors.conflict('NOT_OUT', 'This delivery is not out for delivery.');
     const delivered = input.outcome === 'DELIVERED';
+    // Where the branch asks for the handover code, a visit counts as delivered only once the member gave it (or a
+    // manager confirmed the handover without it): delivery/handover.ts.
+    if (delivered && !handedOver(d.handover)) throw errors.conflict(d.handover?.status === 'LOCKED' ? 'HANDOVER_LOCKED' : 'HANDOVER_NEEDED');
     if (!delivered && input.failReason.length < 3) throw errors.invalid('Say why it could not be done (e.g. nobody at home).');
     if (!delivered && input.collectedLoanIds.length) throw errors.invalid('Nothing is collected on a visit that did not happen.');
     if (!collects(d.kind) && input.collectedLoanIds.length) throw errors.invalid('This delivery does not collect books.');

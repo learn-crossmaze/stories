@@ -175,6 +175,9 @@ values in `functions/src/members/limits.ts`, `ME_LIMITS`), and sign-up also one 
 | `me-feedback` | 120 | |
 | `me-feedbackAnswer` | 20 | one answer per form and member (`ALREADY_ANSWERED`) |
 | `me-referral` | 60 | the first call makes the member's referral code (docs/ENQUIRIES.md §5) |
+| `me-searchAddress`, `me-placeAddress` | 120, 40 | each asks Google Maps (docs/DELIVERY.md §8) |
+| `me-handoverCode` | 60 | the 4-digit code for a visit on its way (docs/DELIVERY.md §9) |
+| `me-letters`, `me-letterPdf` | 120, 60 | the member's letters and certificates (docs/MEMBER_LETTERS.md §6) |
 
 The second sign-in step's actions have limits of their own (`SIGNIN_LIMITS`, `functions/src/platform/secondStep.ts`):
 `signin-sendCode` 10, `signin-verifyCode` 20, `signin-skip` 20 per person per hour (docs/RBAC.md §4.2).
@@ -183,6 +186,9 @@ Importing from an old system and inviting by email have them too (docs/IMPORT.md
 hour: `imports-create` 30, `imports-addRows` 1,000 (a file of 20,000 rows is 100 calls), `imports-check` 60,
 `imports-run` 60, `imports-rollback` 30, `imports-cancel` 60; `invites-create` 60, `invites-createOwner` 30,
 `invites-resend` 60, `invites-accept` 20.
+
+Staff calls that reach Google Maps have them as well (`SEARCH_LIMITS`, `functions/src/delivery/maps.ts`), per person
+per hour: `deliveries-searchAddress` 300, `deliveries-placeAddress` 120, `deliveries-planRun` 30 (docs/DELIVERY.md §8).
 
 - **How it counts** (`functions/src/core/limits.ts`): one counter per action, key (`uid` or `orgId`) and clock hour
   (UTC), `rateLimits/{action}:uid:{uid}@{YYYY-MM-DDTHH}` (or `:org:{orgId}`), deleted by a TTL policy on `expireAt`
@@ -210,7 +216,9 @@ hour: `imports-create` 30, `imports-addRows` 1,000 (a file of 20,000 rows is 100
   its tries on numbers that are registered, so leaving it out would not make the cap harder to fill.
 - The website's public forms and taps, its feedback page (`/api/feedback`) and its referral page (`/api/refer`: 10 per
   visitor, 30 per link, 300 for everyone together) have their own hourly limits on the same counters (docs/SITE.md,
-  docs/FEEDBACK.md, docs/ENQUIRIES.md §5). So does its offer page (`/api/offer`, `OFFER_LINK_LIMITS` in
+  docs/FEEDBACK.md, docs/ENQUIRIES.md §5). So does the check of a member letter or certificate (`/api/verify`, `VERIFY_LIMITS` in
+`functions/src/memberLetters/verify.ts`): 30 per visitor and 3,000 for everyone together per hour (docs/MEMBER_LETTERS.md
+§5). So does its offer page (`/api/offer`, `OFFER_LINK_LIMITS` in
   `functions/src/hr/offerPublic.ts`): 30 tries per visitor and 600 for everyone together per hour, every try
   counted, a wrong code too (docs/HRMS.md §12). Meta's lead webhook has none: its gate is the app secret's signature
   (docs/ENQUIRIES.md §7).

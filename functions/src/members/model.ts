@@ -5,6 +5,7 @@ import type { Timestamp } from 'firebase-admin/firestore';
 import type { AgeGroup } from '../catalogue/model.js';
 import { db } from '../core/firebase.js';
 import type { DeliveryAddress } from '../delivery/model.js';
+import type { MemberPartner } from '../core/partners.js';
 
 export const ADULT_AGE = 18;
 export const TEEN_AGE = 13;
@@ -65,6 +66,8 @@ export interface Member {
   referral?: MemberReferral | null;
   /** Their own refer-a-friend code (`referralCodeRef`), made the first time they open the card in the member app. */
   referralCode?: string | null;
+  /** The partner (school, company, housing society) they joined through or were linked to (core/partners.ts). */
+  partner?: MemberPartner | null;
 }
 
 /**

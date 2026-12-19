@@ -48,9 +48,10 @@ describe('the module list', () => {
     // expenses.
     // 2026-12-19: and Check-in kiosks (docs/DECISIONS.md D57), purchasing, GST invoices and member discounts.
     // 2026-12-19: and Import from an old system (docs/DECISIONS.md D70).
+    // 2026-12-19: and Delivery maps, Partner tie-ups and Member letters and certificates (docs/DECISIONS.md D72-D74).
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual([
       'email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews', 'birthdays', 'missingDetails', 'kiosk', 'cashbook', 'expenses', 'purchasing', 'invoices', 'discounts',
-      'imports',
+      'imports', 'deliveryMaps', 'partners', 'memberLetters',
     ]);
     expect(standardState('email', true)).toBe('OFF');
     expect(standardState('email', false)).toBe('ON');
@@ -89,6 +90,13 @@ describe('the module list', () => {
     }
   });
 
+  it('delivery maps, partner tie-ups and member letters came later: Off on the live project until switched on, On in the emulators', () => {
+    for (const key of ['deliveryMaps', 'partners', 'memberLetters'] as const) {
+      expect(standardState(key, true), key).toBe('OFF');
+      expect(standardState(key, false), key).toBe('ON');
+    }
+  });
+
   it('purchasing came later: Off on the live project until switched on, On in the emulators', () => {
     expect(standardState('purchasing', true)).toBe('OFF');
     expect(standardState('purchasing', false)).toBe('ON');
@@ -115,7 +123,10 @@ describe('the module list', () => {
   it('the member features are reservations, home delivery, online payments, refer-a-friend (enquiries) and feedback', () => {
     // 2026-12-18: Enquiries is one too (members' refer-a-friend link and its rewards in the member app).
     // 2026-12-19: and GST invoices (the member area's Tax invoice buttons beside their payments).
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual(['reservations', 'deliveries', 'onlinePayments', 'enquiries', 'feedback', 'invoices']);
+    // 2026-12-19: and Delivery maps (address search when booking) and member letters (downloading their documents).
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual([
+      'reservations', 'deliveries', 'onlinePayments', 'enquiries', 'feedback', 'invoices', 'deliveryMaps', 'memberLetters',
+    ]);
   });
 
   it("the web's copy is up to date (npm run gen:switches)", () => {
@@ -236,6 +247,10 @@ describe('which module each action belongs to', () => {
       discounts: ['discounts'],
       // 2026-12-19: importing from an old system (batches, their check, import and rollback).
       imports: ['imports'],
+      // 2026-12-19: Google Maps for delivery (address search, staff and members), partner tie-ups, member letters.
+      deliveryMaps: ['deliveries', 'me'],
+      partners: ['partners'],
+      memberLetters: ['me', 'memberLetters'],
       training: ['training'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);

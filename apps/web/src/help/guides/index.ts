@@ -24,9 +24,11 @@ import { guide as kiosks } from './kiosks';
 import { guide as leave } from './leave';
 import { guide as masterControl } from './master-control';
 import { guide as memberDiscounts } from './member-discounts';
+import { guide as memberLetters } from './member-letters';
 import { guide as members } from './members';
 import { guide as missingDetails } from './missing-details';
 import { guide as myEmployment } from './my-employment';
+import { guide as partners } from './partners';
 import { guide as payroll } from './payroll';
 import { guide as plansPayments } from './plans-payments';
 import { guide as purchasing } from './purchasing';
@@ -54,6 +56,8 @@ export const GUIDES: readonly Guide[] = [
   members,
   plansPayments,
   memberDiscounts,
+  partners,
+  memberLetters,
   birthdays,
   missingDetails,
   feedback,

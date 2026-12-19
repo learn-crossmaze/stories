@@ -1610,3 +1610,9 @@ main h1[tabindex='-1']:focus { outline: none; }
 .kiosk-scan video { width: min(100%, 520px); border-radius: 14px; }
 .kiosk-note { font-size: 16px; color: var(--on-surface-muted); text-align: center; }
 .kiosk-done-button { background: none; border: 0; color: inherit; cursor: pointer; font: inherit; }
+
+/* The member's handover code: big enough to read out at the door. */
+.handover-digits {
+  font-size: 1.75rem;
+  letter-spacing: 0.3em;
+}
