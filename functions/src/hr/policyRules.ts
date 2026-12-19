@@ -271,11 +271,108 @@ export function compOffExpiry(date: string, days: number): string {
   return at < end ? at : end;
 }
 
+/** An approved comp-off: its days (what is left of it, once expired) and the last day it may be taken. */
+export interface CompOffGrant {
+  id: string;
+  expiresOn: string;
+  days: number;
+}
+
+/** Comp-off leave taken or asked for on a date (half a day on a half day). */
+export interface CompOffTaking {
+  date: string;
+  days: number;
+}
+
 /**
- * How much of an expiring comp-off lapses. Days taken use the comp-off that expires first, so what is still
- * available belongs to the ones that expire later first: this one keeps only what is left beyond those.
+ * Matches comp-off leave to the comp-offs it uses (D63): each day, in date order, uses the comp-off that expires
+ * first among those not yet expired on that day; days HR added by hand (`extra`) never expire and are used last.
+ * Taking the earliest to expire first leaves the most for later days, so if this leaves a day uncovered, no other
+ * way would cover it. Returns the days each comp-off gives and the dates left uncovered (with how much of each).
  */
-export function compOffLapse(days: number, available: number, laterDays: number): number {
-  const left = Math.max(0, Math.min(days, available - laterDays));
-  return days2(left);
+export function allocateCompOff(grants: readonly CompOffGrant[], takings: readonly CompOffTaking[], extra = 0): { used: Map<string, number>; short: CompOffTaking[] } {
+  const left = [...grants].sort((a, b) => a.expiresOn.localeCompare(b.expiresOn) || a.id.localeCompare(b.id)).map((g) => ({ ...g, left: g.days }));
+  let spare = Math.max(0, extra);
+  const used = new Map<string, number>(grants.map((g) => [g.id, 0]));
+  const short: CompOffTaking[] = [];
+  for (const t of [...takings].sort((a, b) => a.date.localeCompare(b.date))) {
+    let need = t.days;
+    for (const g of left) {
+      if (need <= 0) break;
+      if (g.expiresOn < t.date || g.left <= 0) continue;
+      const take = Math.min(need, g.left);
+      g.left = days2(g.left - take);
+      used.set(g.id, days2((used.get(g.id) ?? 0) + take));
+      need = days2(need - take);
+    }
+    if (need > 0 && spare > 0) {
+      const take = Math.min(need, spare);
+      spare = days2(spare - take);
+      need = days2(need - take);
+    }
+    if (need > 0) short.push({ date: t.date, days: need });
+  }
+  return { used, short };
+}
+
+/**
+ * The comp-off days of a leave request by date: a half-day request is half its date; otherwise a day each, and where
+ * the request counts less than that (half working days), the difference comes off its earliest dates, so a check of
+ * later dates never counts too little.
+ */
+export function compOffTakings(dates: readonly string[], days: number): CompOffTaking[] {
+  const out = [...dates].sort().map((date) => ({ date, days: 1 }));
+  let over = days2(out.length - days);
+  for (const t of out) {
+    if (over <= 0) break;
+    const cut = Math.min(over, 0.5);
+    t.days = days2(t.days - cut);
+    over = days2(over - cut);
+  }
+  return out.filter((t) => t.days > 0);
+}
+
+// ---------------------------------------------------------------- who follows which policy
+
+/** What decides a person's policy on their own record: HR's pick for them and their job title. */
+export interface PersonPolicyFacts {
+  leavePolicyId: string | null;
+  designationId: string | null;
+}
+
+/** What decides it in the organization's leave settings: each job title's policy and the default. */
+export interface OrgPolicyFacts {
+  jobTitles: Record<string, string>;
+  defaultPolicyId: string | null;
+}
+
+/** The values as they were before the changes made in a month (`until`): that month and those before keep them. */
+export type PolicyBefore<T> = T & { until: string };
+
+/** How many months of earlier values are kept (older months are finalized long before). */
+const KEPT_BEFORE = 24;
+
+/** The policy chosen by these facts: HR's pick, else the job title's, else the default, else the standard policy. */
+export function choosePolicy(person: PersonPolicyFacts, org: OrgPolicyFacts): string {
+  if (person.leavePolicyId) return person.leavePolicyId;
+  const byTitle = person.designationId ? org.jobTitles[person.designationId] : undefined;
+  return byTitle || org.defaultPolicyId || STANDARD_POLICY_ID;
+}
+
+/** The values in effect in a month: those kept from before the first change after it, else the current ones. */
+export function factsIn<T extends object>(current: T, before: readonly PolicyBefore<T>[] | null | undefined, month: string): T {
+  let best: PolicyBefore<T> | null = null;
+  for (const b of before ?? []) if (b.until >= month && (!best || b.until < best.until)) best = b;
+  return best ?? current;
+}
+
+/**
+ * The kept values after a change made in `month` (D60): who follows which policy changes from the next month, so
+ * the values the month started with are kept for it (and the months before it not kept already). A second change in
+ * the same month keeps the first one's.
+ */
+export function keepBefore<T extends object>(before: readonly PolicyBefore<T>[] | null | undefined, values: T, month: string): PolicyBefore<T>[] {
+  const list = [...(before ?? [])];
+  if (list.some((b) => b.until >= month)) return list;
+  return [...list, { ...values, until: month }].slice(-KEPT_BEFORE);
 }

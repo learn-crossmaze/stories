@@ -55,13 +55,17 @@ export function EmployeeLeavePanel({ orgId, employee, canApprove, canAdjust }: {
   if (data.loading && !data.data) return <SkeletonRows />;
   if (data.error || !data.data) return <ErrorState message={data.error ?? t.errorGeneric} onRetry={data.reload} />;
   const d = data.data;
-  const policy = policyOf(d.policies, { ...employee, leavePolicyId: picked === undefined ? employee.leavePolicyId : picked });
-  const rules = rulesIn(policy.policy, monthIST());
+  const month = monthIST();
+  // This month's policy, and the one chosen now: a change applies from next month (D60).
+  const policy = policyOf(d.policies, employee, month);
+  const next = policyOf(d.policies, { ...employee, leavePolicyId: picked === undefined ? employee.leavePolicyId : picked });
+  const rules = rulesIn(policy.policy, month);
   return (
     <>
       {notice && <Notice tone="ok">{notice}</Notice>}
       <p className="row">
         <span>{lr.policyLine(policy.policy.name, policy.how)}</span>
+        {next.policy.id !== policy.policy.id && <span className="muted">{lr.policyFromNext(next.policy.name)}</span>}
         {canAssign && (
           <button type="button" className="btn btn-text" onClick={() => setAssigning(true)}>
             {lr.changePolicy}
@@ -166,7 +170,7 @@ export function EmployeeLeavePanel({ orgId, employee, canApprove, canAdjust }: {
           orgId={orgId}
           employee={employee}
           policies={d.policies.policies}
-          current={policy.how === 'OWN' ? policy.policy.id : null}
+          current={next.how === 'OWN' ? next.policy.id : null}
           onClose={() => setAssigning(false)}
           onDone={(id) => {
             setPicked(id);

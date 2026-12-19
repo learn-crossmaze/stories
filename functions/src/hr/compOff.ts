@@ -14,9 +14,10 @@ import { compOffMachine } from '../machines/hr.js';
 import { dayContext, ensureWorking, ms, ownEmployee, recordRef } from './attendance.js';
 import { businessDate, monthOf } from './attendanceRules.js';
 import { auditCtx, date } from './common.js';
-import { available, balanceRef, bump, compOffsCol, ledger } from './leave.js';
+import { available, balanceRef, bump, compOffCover, compOffsCol, ledger, requestsCol } from './leave.js';
+import { days2 } from './leaveRules.js';
 import { canFor, isOwnRecord, loadEmployee, requireFor } from './model.js';
-import { COMP_OFF_TYPE, compOffExpiry, compOffLapse } from './policyRules.js';
+import { COMP_OFF_TYPE, compOffExpiry, compOffTakings } from './policyRules.js';
 import { employeePolicy, reader } from './policyStore.js';
 
 /**
@@ -24,7 +25,8 @@ import { employeePolicy, reader } from './policyStore.js';
  * (the day's attendance says so: checked in and out, a full or half day's work) asks for the day back; a leave
  * approver at their branch approves it, and the day (or half day) is credited to their Comp-off balance, taken like
  * any leave type. It expires after the days their leave policy sets, at the latest at the end of its year (the
- * balance is per year); the daily job lapses what is left of it then (days taken use the comp-off that expires first).
+ * balance is per year); the daily job lapses what is left of it then. Each day of comp-off leave uses the comp-off that
+ * expires first among those not expired on that day, and leave is refused for days no comp-off still covers.
  * One per person and day: `compOffs/{employeeId}_{date}`.
  */
 
@@ -168,8 +170,10 @@ export const cancel = command('leave-compOffCancel', z.strictObject({ orgId: id,
 });
 
 /**
- * Lapses one comp-off whose expiry date has passed (in a transaction, so it runs once): what is still available of
- * it, after the comp-offs of the same year that expire later, leaves the balance with an EXPIRED ledger entry.
+ * Lapses one comp-off whose expiry date has passed (in a transaction, so it runs once): the comp-off leave of its year
+ * (waiting, approved or taken) is matched to the comp-offs the earliest to expire first, each day only to one not yet
+ * expired on it (compOffCover); what of this one no day on or before its expiry uses leaves the balance with an
+ * EXPIRED ledger entry. Never more than the balance has left.
  */
 async function expireOne(orgId: string, compOffId: string, today: string): Promise<number> {
   return db.runTransaction(async (tx) => {
@@ -177,17 +181,18 @@ async function expireOne(orgId: string, compOffId: string, today: string): Promi
     if (!req.exists || req.get('status') !== 'APPROVED' || (req.get('expiresOn') as string) >= today) return 0;
     const employeeId = req.get('employeeId') as string;
     const y = req.get('year') as string;
-    const [employee, balance, live] = await Promise.all([
+    const [employee, balance, comps, leave] = await Promise.all([
       tx.get(db.doc(`orgs/${orgId}/employees/${employeeId}`)),
       tx.get(balanceRef(orgId, employeeId, y)),
-      tx.get(compOffsCol(orgId).where('employeeId', '==', employeeId).where('status', '==', 'APPROVED')),
+      tx.get(compOffsCol(orgId).where('employeeId', '==', employeeId).where('year', '==', y)),
+      tx.get(requestsCol(orgId).where('employeeId', '==', employeeId).where('year', '==', y)),
     ]);
-    const mine = { expiresOn: req.get('expiresOn') as string, id: req.id };
-    const later = live.docs
-      .filter((c) => c.id !== req.id && c.get('year') === y)
-      .filter((c) => (c.get('expiresOn') as string) > mine.expiresOn || ((c.get('expiresOn') as string) === mine.expiresOn && c.id > mine.id))
-      .reduce((n, c) => n + (c.get('days') as number), 0);
-    const lapse = compOffLapse(req.get('days') as number, available(balance, COMP_OFF_TYPE), later);
+    const takings = leave.docs
+      .filter((r) => r.get('typeId') === COMP_OFF_TYPE && ['PENDING', 'APPROVED'].includes(r.get('status') as string))
+      .flatMap((r) => compOffTakings(r.get('dates') as string[], r.get('days') as number));
+    const { used } = compOffCover(comps.docs, balance, takings);
+    const unused = days2((req.get('days') as number) - (used.get(req.id) ?? 0));
+    const lapse = days2(Math.max(0, Math.min(unused, available(balance, COMP_OFF_TYPE))));
     tx.update(req.ref, { status: compOffMachine.assert(req.get('status'), 'EXPIRED'), lapsedDays: lapse, expiredAt: FieldValue.serverTimestamp() });
     if (lapse > 0 && employee.exists) {
       ledger(tx, `${req.id}_expired`, orgId, employee, { year: y, typeId: COMP_OFF_TYPE, kind: 'EXPIRED', days: -lapse, by: 'system', note: `Comp-off for ${req.get('date')} expired`, period: req.get('date') as string });

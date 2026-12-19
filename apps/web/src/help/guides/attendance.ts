@@ -62,6 +62,7 @@ export const guide: Guide = {
         'Open Staff → Holiday calendar and choose the branch. Requests waiting show Approve and Reject.',
         'Approving puts the day in the branch\'s calendar: attendance and new leave count it from then on. Rejecting needs a reason.',
         '"Undo" takes an approved change off the calendar again, with a reason, while its month is open.',
+        'Approving or undoing is refused while someone at the branch has leave or short leave on that day: the message names them. Cancel it first, then they apply again once the calendar is changed.',
         'Press "Export" for the year\'s calendar of the branch as Excel or CSV.',
       ],
     },
@@ -107,7 +108,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
-    'Late means checking in more than the grace minutes after the shift starts. A day with approved short leave is never marked late.',
+    'Late means checking in more than the grace minutes after the shift starts. Approved short leave at the start of the shift moves that time to its end. Coming in late on a weekly off or holiday never counts as a late mark.',
     'On a half working day, half the usual hours make a full day.',
     'A missing check-out counts as half a day when the month is finalized.',
     'Payable days are present days, half days counted as half, weekly offs, holidays and paid leave.',

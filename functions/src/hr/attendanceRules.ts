@@ -80,8 +80,8 @@ export interface DayResult {
  *
  * A half working day (the branch's calendar, `halfWorkingDay`): half the day's minutes make a full day, and the other
  * half is paid as a holiday, so every day there pays half a day more, up to one; a full day of leave on it counts half
- * a day. Approved short leave (`shortLeave`): its minutes count as worked, and the day is never marked late or as
- * leaving early.
+ * a day. Approved short leave (`shortLeave`): its minutes count as worked, and it excuses coming late or leaving
+ * early only as far as its window reaches (excusedBy).
  */
 export function evaluateDay(input: {
   date: string;
@@ -147,9 +147,11 @@ function evaluateWork(input: {
   let end = atIST(date, rules.end);
   if (end <= start) end += 86_400_000; // overnight shift
   const lateMinutes = Math.max(0, Math.floor((checkIn - start) / 60_000));
-  // Short leave is permission to be away for part of the day: no late mark, no early exit, its minutes count as worked.
+  // Short leave is permission to be away for part of the day: its minutes count as worked, and it excuses only what
+  // its window covers (see excusedBy).
   const excused = input.shortLeave ?? null;
-  const late = !excused && lateMinutes > rules.graceMinutes;
+  const { arriveBy, leaveFrom } = excusedBy(excused, date, start, end, rules.graceMinutes);
+  const late = Math.floor((checkIn - arriveBy) / 60_000) > rules.graceMinutes;
   if (checkOut === null) {
     if (!input.closing) return done('IN_PROGRESS', { lateMinutes, late });
     return done('HALF_DAY', { lateMinutes, late, missedCheckout: true });
@@ -158,7 +160,25 @@ function evaluateWork(input: {
   const workedMinutes = Math.max(0, span - (span > rules.breakMinutes ? rules.breakMinutes : 0));
   const counted = workedMinutes + (excused?.minutes ?? 0);
   const status: DayStatus = counted >= rules.fullDayMinutes ? 'PRESENT' : counted >= rules.halfDayMinutes ? 'HALF_DAY' : 'ABSENT';
-  return done(status, { workedMinutes, lateMinutes, late, earlyExit: !excused && checkOut < end });
+  return done(status, { workedMinutes, lateMinutes, late, earlyExit: checkOut < leaveFrom });
+}
+
+/**
+ * What a short leave excuses: it runs from its `from` time for its minutes. One that starts by the shift's start (with
+ * the grace) is for coming late, so arriving counts as late only from its end; one that runs to the shift's end is for
+ * leaving early, so leaving from its start is not an early exit. One in the middle of the day excuses neither.
+ * Returns the instant lateness is counted from and the earliest leaving that is not an early exit.
+ */
+function excusedBy(short: DayShortLeave | null, date: string, start: number, end: number, graceMinutes: number): { arriveBy: number; leaveFrom: number } {
+  if (!short) return { arriveBy: start, leaveFrom: end };
+  let from = atIST(date, short.from);
+  // A night shift's short leave after midnight is on the next calendar day.
+  if (from < start && from + 86_400_000 <= end) from += 86_400_000;
+  const until = from + short.minutes * 60_000;
+  return {
+    arriveBy: from <= start + graceMinutes * 60_000 ? Math.max(start, until) : start,
+    leaveFrom: until >= end ? Math.min(end, from) : end,
+  };
 }
 
 export interface MonthSummary {

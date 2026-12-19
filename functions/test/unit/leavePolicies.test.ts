@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
+import { applyLateRule } from '../../src/hr/attendance.js';
 import { atIST, evaluateDay, summarize } from '../../src/hr/attendanceRules.js';
 import { DEFAULT_LEAVE_TYPES } from '../../src/hr/leaveRules.js';
 import {
+  allocateCompOff,
+  choosePolicy,
   COMP_OFF_TYPE,
   compOffExpiry,
-  compOffLapse,
+  compOffTakings,
   dayKind,
+  factsIn,
   isWeeklyOff,
+  keepBefore,
   latePenalties,
   nextMonth,
+  type PersonPolicyFacts,
   type PolicyRules,
   requestDays,
   rulesIn,
@@ -142,11 +148,60 @@ describe('comp-off', () => {
     expect(compOffExpiry('2026-12-20', 30)).toBe('2026-12-31');
   });
 
-  it('lapses only what is left after the later comp-offs (the earliest is used first)', () => {
-    expect(compOffLapse(1, 2, 1)).toBe(1);
-    expect(compOffLapse(1, 1, 1)).toBe(0);
-    expect(compOffLapse(1, 1.5, 1)).toBe(0.5);
-    expect(compOffLapse(1, 0, 0)).toBe(0);
+  it('uses the comp-off that expires first among those not yet expired on each day', () => {
+    const a = { id: 'a', expiresOn: '2026-12-05', days: 1 };
+    const b = { id: 'b', expiresOn: '2026-12-20', days: 1 };
+    // Leave on the 15th and 16th: A has expired by then, so only B covers one of the two days.
+    const late = allocateCompOff([a, b], [{ date: '2026-12-15', days: 1 }, { date: '2026-12-16', days: 1 }]);
+    expect(late.short).toEqual([{ date: '2026-12-16', days: 1 }]);
+    expect(late.used.get('a')).toBe(0);
+    // Leave on the 3rd and the 15th: A covers the 3rd, B the 15th.
+    const fits = allocateCompOff([b, a], [{ date: '2026-12-15', days: 1 }, { date: '2026-12-03', days: 1 }]);
+    expect(fits.short).toEqual([]);
+    expect([fits.used.get('a'), fits.used.get('b')]).toEqual([1, 1]);
+    // Days HR added by hand never expire, and are used last.
+    expect(allocateCompOff([a], [{ date: '2026-12-15', days: 1 }], 1)).toMatchObject({ short: [] });
+    expect(allocateCompOff([a], [{ date: '2026-12-04', days: 0.5 }], 1).used.get('a')).toBe(0.5);
+  });
+
+  it('counts a request’s days by date, half days off its earliest dates', () => {
+    expect(compOffTakings(['2026-12-08', '2026-12-07'], 2)).toEqual([
+      { date: '2026-12-07', days: 1 },
+      { date: '2026-12-08', days: 1 },
+    ]);
+    expect(compOffTakings(['2026-12-07'], 0.5)).toEqual([{ date: '2026-12-07', days: 0.5 }]);
+    expect(compOffTakings(['2026-12-07', '2026-12-08', '2026-12-09'], 2.5)).toEqual([
+      { date: '2026-12-07', days: 0.5 },
+      { date: '2026-12-08', days: 1 },
+      { date: '2026-12-09', days: 1 },
+    ]);
+  });
+});
+
+describe('who follows which policy', () => {
+  const org = { jobTitles: { librarian: 'p-lib' }, defaultPolicyId: 'p-default' };
+
+  it('is HR’s pick, else the job title’s, else the default, else the standard policy', () => {
+    expect(choosePolicy({ leavePolicyId: 'p-own', designationId: 'librarian' }, org)).toBe('p-own');
+    expect(choosePolicy({ leavePolicyId: null, designationId: 'librarian' }, org)).toBe('p-lib');
+    expect(choosePolicy({ leavePolicyId: null, designationId: 'clerk' }, org)).toBe('p-default');
+    expect(choosePolicy({ leavePolicyId: null, designationId: null }, { jobTitles: {}, defaultPolicyId: null })).toBe('standard');
+  });
+
+  it('changes from the next month: the month of the change and those before keep what they started with', () => {
+    const before: PersonPolicyFacts = { leavePolicyId: null, designationId: 'librarian' };
+    const now: PersonPolicyFacts = { leavePolicyId: 'p-own', designationId: 'librarian' };
+    const kept = keepBefore([], before, '2026-12');
+    expect(kept).toEqual([{ ...before, until: '2026-12' }]);
+    expect(choosePolicy(factsIn(now, kept, '2026-11'), org)).toBe('p-lib');
+    expect(choosePolicy(factsIn(now, kept, '2026-12'), org)).toBe('p-lib');
+    expect(choosePolicy(factsIn(now, kept, '2027-01'), org)).toBe('p-own');
+    // A second change in the same month keeps the values the month started with.
+    expect(keepBefore(kept, now, '2026-12')).toEqual(kept);
+    // A change next month keeps its own: each month resolves to the values it started with.
+    const later = keepBefore(kept, now, '2027-01');
+    const latest: PersonPolicyFacts = { leavePolicyId: 'p-other', designationId: 'librarian' };
+    expect(['2026-12', '2027-01', '2027-02'].map((m) => choosePolicy(factsIn(latest, later, m), org))).toEqual(['p-lib', 'p-own', 'p-other']);
   });
 });
 
@@ -171,6 +226,30 @@ describe('the day with the newer rules', () => {
     expect(late).toMatchObject({ late: true, status: 'HALF_DAY' });
     const excused = evaluateDay({ ...base, checkIn: at('11:30'), checkOut: at('18:00'), shortLeave: { minutes: 120, from: '09:30' } });
     expect(excused).toMatchObject({ late: false, earlyExit: false, status: 'PRESENT', payable: 1 });
+  });
+
+  it('short leave excuses only what its window covers', () => {
+    // 15 minutes at 16:00 doesn't excuse arriving 45 minutes late in the morning.
+    expect(evaluateDay({ ...base, checkIn: at('10:15'), checkOut: at('18:00'), shortLeave: { minutes: 15, from: '16:00' } })).toMatchObject({ late: true, earlyExit: false });
+    // An hour from the start excuses up to an hour (with the grace), no more.
+    expect(evaluateDay({ ...base, checkIn: at('10:35'), checkOut: at('18:00'), shortLeave: { minutes: 60, from: '09:30' } })).toMatchObject({ late: false });
+    expect(evaluateDay({ ...base, checkIn: at('10:45'), checkOut: at('18:00'), shortLeave: { minutes: 60, from: '09:30' } })).toMatchObject({ late: true });
+    // One to the end of the day excuses leaving from its start, not earlier; nor does it excuse the morning.
+    expect(evaluateDay({ ...base, checkIn: at('09:30'), checkOut: at('17:00'), shortLeave: { minutes: 60, from: '17:00' } })).toMatchObject({ earlyExit: false, late: false });
+    expect(evaluateDay({ ...base, checkIn: at('09:30'), checkOut: at('16:30'), shortLeave: { minutes: 60, from: '17:00' } })).toMatchObject({ earlyExit: true });
+    expect(evaluateDay({ ...base, checkIn: at('10:30'), checkOut: at('17:00'), shortLeave: { minutes: 60, from: '17:00' } })).toMatchObject({ late: true });
+    // One in the middle of the day excuses neither; its minutes still count as worked.
+    expect(evaluateDay({ ...base, checkIn: at('09:30'), checkOut: at('17:00'), shortLeave: { minutes: 60, from: '13:00' } })).toMatchObject({ earlyExit: true, status: 'PRESENT' });
+  });
+
+  it('a late start on a weekly off or holiday worked by choice neither uses the allowance nor costs pay', () => {
+    const rule = rules({ late: { allowed: 1, every: 1 } });
+    const lateOn = (date: string, dayOff: boolean) => ({ ...evaluateDay({ ...base, date, checkIn: atIST(date, '10:30'), checkOut: atIST(date, '19:00'), weeklyOff: dayOff }), date, dayOff });
+    const days = [lateOn('2026-12-06', true), lateOn('2026-12-07', false), lateOn('2026-12-08', false)];
+    const hits = applyLateRule(days, rule);
+    // Sunday the 6th is a day off: Monday's late mark is the one allowed, Tuesday's costs half a day.
+    expect([...hits.keys()]).toEqual(['2026-12-08']);
+    expect(days.map((d) => d.payable)).toEqual([1, 1, 0.5]);
   });
 
   it('late penalties come off the month’s paid days', () => {

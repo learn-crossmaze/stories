@@ -103,6 +103,10 @@ const IDS: Record<string, string> = {
   vendorId: 'ven_1',
   orderId: 'po_1',
   billId: 'bill_1',
+  // 2026-12-19: a branch calendar request, a comp-off and a short leave, each someone else's and waiting.
+  changeId: 'chg_1',
+  compOffId: 'co_1',
+  shortLeaveId: 'sl_1',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -168,6 +172,9 @@ async function seed() {
     org(`depositAdjustments/${IDS.adjustmentId}`, { status: 'PENDING' }),
     org(`attendanceCorrections/${IDS.correctionId}`, { status: 'PENDING', employeeUid: 'someone-else' }),
     org(`leaveRequests/${IDS.leaveId}`, { status: 'PENDING', employeeUid: 'someone-else' }),
+    org(`calendarRequests/${IDS.changeId}`, { date: '2026-11-20', month: '2026-11', year: '2026', kind: 'HOLIDAY', reason: 'Probe reason', status: 'PENDING', requestedBy: 'someone-else' }),
+    org(`compOffs/${IDS.compOffId}`, { status: 'PENDING', employeeUid: 'someone-else', date: '2026-11-15', year: '2026', days: 1, expiresOn: '2099-01-01', requestedBy: 'someone-else' }),
+    org(`shortLeaves/${IDS.shortLeaveId}`, { status: 'PENDING', employeeUid: 'someone-else', date: '2026-11-20', month: '2026-11', from: '10:00', minutes: 60, appliedBy: 'someone-else' }),
     org(`offerLetters/${IDS.offerId}`, { status: 'RELEASED', employeeUid: 'someone-else' }),
     org(`members/${IDS.memberId}/notes/${IDS.noteId}`, { text: 'Probe note', authorUid: 'someone-else' }),
     org(`kiosks/${IDS.kioskId}`, { status: 'ACTIVE', sleep: 'HOURS' }),

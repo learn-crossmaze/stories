@@ -83,7 +83,7 @@ export function MyLeavePage() {
   const cancellable = (r: LeaveRequest) => r.status === 'PENDING' || (r.status === 'APPROVED' && r.from > today);
   const working = !!me.data && WORKING.includes(me.data.status);
   // Today's rules of one's own policy: which leave types, short leave and comp-off it offers (D60).
-  const rules = me.data && data.data ? rulesIn(policyOf(data.data.policies, me.data).policy, monthIST()) : null;
+  const rules = me.data && data.data ? rulesIn(policyOf(data.data.policies, me.data, monthIST()).policy, monthIST()) : null;
 
   return (
     <>

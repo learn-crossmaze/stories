@@ -455,6 +455,7 @@ export const ht = {
   leaveTypesEvery: 'Every leave type of the organization',
   leaveTypesAt: (branch: string) => `Leave types at ${branch}`,
   leaveTypesPickOne: 'Tick at least one leave type.',
+  leaveTypesCompOff: 'Comp-off isn’t on this list: each person’s leave policy decides whether they get it.',
   leaveTypeNew: 'New leave type',
   leaveTypeEdit: 'Edit leave type',
   leaveTypeName: 'Name',

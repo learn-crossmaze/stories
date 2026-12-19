@@ -29,7 +29,8 @@ import { attendanceConfigRef, rulesFrom } from './attendanceLimits.js';
 import { branchArea, position } from './attendancePlaces.js';
 import { holidayApplies } from './common.js';
 import { keyMatches, kioskOff, kioskPunch, kioskRoster, kiosksCol } from './kiosk.js';
-import { cardCodeOf, parseKioskKey, PIN, sleepNow, type SleepMode, WAKE_MINUTES } from './kioskRules.js';
+import { cardCodeOf, type DayOpen, parseKioskKey, PIN, sleepNow, type SleepMode, WAKE_MINUTES } from './kioskRules.js';
+import { calendarCol, calendarKindOf } from './policyStore.js';
 
 /**
  * Tries per clock hour: from one place (a branch's tablets share its address), by everyone together within one
@@ -80,17 +81,38 @@ async function kioskOf(req: Request) {
   return { orgId: key.orgId, org, kiosk, branchId };
 }
 
-/** The branch's holidays from today for two weeks, remembered a while per instance (every kiosk asks every few minutes). */
-function holidaysAhead(orgId: string, branchId: string, today: string): Promise<Set<string>> {
+/**
+ * The branch's days off and extra days from today for two weeks, remembered a while per instance (every kiosk asks
+ * every few minutes): the organization's holidays there, as the branch's own calendar changes them (D61).
+ */
+async function calendarAhead(orgId: string, branchId: string, today: string): Promise<(day: string) => DayOpen> {
   const last = new Date(Date.parse(`${today}T12:00:00Z`) + HOLIDAY_DAYS * 86_400_000).toISOString().slice(0, 10);
-  return remember(
-    `kiosk-holidays:${orgId}:${today}`,
-    async () => {
-      const snap = await db.collection(`orgs/${orgId}/holidays`).where('date', '>=', today).where('date', '<=', last).get();
-      return snap.docs.map((h) => ({ date: h.id, branchIds: (h.get('branchIds') as string[] | undefined) ?? [] }));
-    },
-    HOLIDAYS_MS,
-  ).then((list) => new Set(list.filter((h) => holidayApplies(h.branchIds, branchId)).map((h) => h.date)));
+  const [holidays, own] = await Promise.all([
+    remember(
+      `kiosk-holidays:${orgId}:${today}`,
+      async () => {
+        const snap = await db.collection(`orgs/${orgId}/holidays`).where('date', '>=', today).where('date', '<=', last).get();
+        return snap.docs.map((h) => ({ date: h.id, branchIds: (h.get('branchIds') as string[] | undefined) ?? [] }));
+      },
+      HOLIDAYS_MS,
+    ),
+    remember(
+      `kiosk-calendar:${orgId}:${branchId}:${today}`,
+      async () => {
+        const snap = await calendarCol(orgId).where('branchId', '==', branchId).where('date', '>=', today).where('date', '<=', last).get();
+        return snap.docs.map((c) => ({ date: c.get('date') as string, kind: calendarKindOf(c) }));
+      },
+      HOLIDAYS_MS,
+    ),
+  ]);
+  const closed = new Set(holidays.filter((h) => holidayApplies(h.branchIds, branchId)).map((h) => h.date));
+  const changed = new Map(own.map((c) => [c.date, c.kind]));
+  return (d) => {
+    const kind = changed.get(d);
+    if (kind === 'HOLIDAY') return 'CLOSED';
+    if (kind === 'WORKING_DAY' || kind === 'HALF_DAY') return 'OPEN';
+    return closed.has(d) ? 'CLOSED' : null;
+  };
 }
 
 /** GET: what the page shows, or (part=roster) the names it offers. */
@@ -99,13 +121,13 @@ async function show(req: Request, res: Res) {
   const now = Date.now();
   const today = businessDate(now);
   if (req.query.part === 'roster') return res.status(200).json({ ok: true, people: await kioskRoster(orgId, branchId, today) });
-  const [branch, holidays] = await Promise.all([db.doc(`orgs/${orgId}/branches/${branchId}`).get(), holidaysAhead(orgId, branchId, today)]);
+  const [branch, calendar] = await Promise.all([db.doc(`orgs/${orgId}/branches/${branchId}`).get(), calendarAhead(orgId, branchId, today)]);
   const mode = (kiosk.get('sleep') as SleepMode | undefined) ?? 'HOURS';
   const hours = {
     operatingHours: (branch.get('operatingHours') as { day: Weekday; open: string; close: string }[] | undefined) ?? [],
     weeklyOffs: (branch.get('weeklyOffs') as Weekday[] | undefined) ?? [],
   };
-  const sleep = sleepNow(mode, hours, now, (d) => holidays.has(d));
+  const sleep = sleepNow(mode, hours, now, calendar);
   // Whether the page sends its position with each punch (the branch checks where staff check in).
   const needsPosition = !!branchArea(rulesFrom(await cachedDoc(attendanceConfigRef(orgId)), branchId), branch);
   const seen = kiosk.get('lastSeenAt') as FirebaseFirestore.Timestamp | null | undefined;

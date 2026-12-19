@@ -1,4 +1,4 @@
-import { FieldValue, type Transaction } from 'firebase-admin/firestore';
+import { type DocumentSnapshot, FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
@@ -11,8 +11,10 @@ import { calendarRequestMachine } from '../machines/hr.js';
 import { isClosed, lockRef } from './attendance.js';
 import { businessDate, monthOf } from './attendanceRules.js';
 import { auditCtx, date } from './common.js';
+import { requestsCol as leaveRequestsCol } from './leave.js';
 import { CALENDAR_KINDS, type CalendarKind } from './policyRules.js';
 import { calendarRef } from './policyStore.js';
+import { shortLeavesCol } from './shortLeave.js';
 
 /**
  * A branch's own calendar (docs/HRMS.md §8, "Branch calendar"; docs/DECISIONS.md D61): a branch manager asks for a
@@ -23,6 +25,12 @@ import { calendarRef } from './policyStore.js';
  */
 
 export const requestsCol = (orgId: string) => db.collection(`orgs/${orgId}/calendarRequests`);
+/**
+ * The one open request (waiting or approved) of a branch on a date: `{branchId}_{date}`, holding its id. Made with the
+ * request and removed when it is rejected or withdrawn, in the same transaction, so two people asking at once can't
+ * both get one.
+ */
+export const openRef = (orgId: string, branchId: string, day: string) => db.doc(`orgs/${orgId}/calendarRequestIndex/${branchId}_${day}`);
 
 const KIND_WORDS: Record<CalendarKind, string> = { HOLIDAY: 'a holiday', WORKING_DAY: 'a working day', HALF_DAY: 'a half day' };
 const KIND_TITLE: Record<CalendarKind, string> = { HOLIDAY: 'Holiday', WORKING_DAY: 'Working day', HALF_DAY: 'Half day' };
@@ -39,6 +47,30 @@ async function ensureMonthOpen(tx: Transaction, orgId: string, branchId: string,
     throw errors.conflict('MONTH_FINALIZED', `Attendance for ${monthOf(day)} is finalized at this branch, so its calendar can no longer change.`, 'date');
 }
 
+/**
+ * Refuses a change to the calendar on a date someone at the branch has leave waiting or approved over (its dates, or the
+ * days off between them) or short leave: what that leave counts, and what their day pays, was worked out with the
+ * calendar as it is. Their leave is cancelled first and asked for again once the calendar is changed.
+ */
+async function ensureNoLeave(tx: Transaction, orgId: string, branchId: string, day: string) {
+  const [leave, short] = await Promise.all([
+    tx.get(leaveRequestsCol(orgId).where('branchId', '==', branchId).where('months', 'array-contains', monthOf(day))),
+    tx.get(shortLeavesCol(orgId).where('branchId', '==', branchId).where('date', '==', day)),
+  ]);
+  const open = (d: DocumentSnapshot) => ['PENDING', 'APPROVED'].includes(d.get('status') as string);
+  const names = [
+    ...leave.docs.filter((r) => open(r) && (r.get('from') as string) <= day && (r.get('to') as string) >= day),
+    ...short.docs.filter(open),
+  ].map((d) => (d.get('employeeName') as string | undefined) ?? '');
+  if (!names.length) return;
+  const list = [...new Set(names)].sort();
+  const shown = list.length > 5 ? `${list.slice(0, 5).join(', ')} and ${list.length - 5} more` : list.join(', ');
+  throw errors.conflict(
+    'LEAVE_ON_DATE',
+    `${shown} ${list.length === 1 ? 'has' : 'have'} leave waiting or approved on ${day}. Cancel ${list.length === 1 ? 'it' : 'those'} first, then apply again once the calendar is changed.`,
+  );
+}
+
 /** A branch manager asks for a change to their branch's calendar on one date. */
 export const request = command(
   'holidays-request',
@@ -48,14 +80,12 @@ export const request = command(
     const thisYear = Number(businessDate(Date.now()).slice(0, 4));
     const y = Number(input.date.slice(0, 4));
     if (y < thisYear - 1 || y > thisYear + 1) throw errors.invalid('Choose a date in this year or the next.', 'date');
-    const [branch, open] = await Promise.all([
-      branchOf(tx, input.orgId, input.branchId),
-      tx.get(requestsCol(input.orgId).where('branchId', '==', input.branchId).where('date', '==', input.date).where('status', 'in', ['PENDING', 'APPROVED'])),
-    ]);
+    const [branch, open] = await Promise.all([branchOf(tx, input.orgId, input.branchId), tx.get(openRef(input.orgId, input.branchId, input.date))]);
     await ensureMonthOpen(tx, input.orgId, input.branchId, input.date);
-    if (!open.empty)
-      throw errors.conflict('CALENDAR_EXISTS', `${input.date} already has ${KIND_WORDS[open.docs[0].get('kind') as CalendarKind]} ${open.docs[0].get('status') === 'PENDING' ? 'waiting for approval' : 'approved'} at this branch.`, 'date');
+    if (open.exists)
+      throw errors.conflict('CALENDAR_EXISTS', `${input.date} already has ${KIND_WORDS[open.get('kind') as CalendarKind]} ${open.get('status') === 'PENDING' ? 'waiting for approval' : 'approved'} at this branch.`, 'date');
     const ref = requestsCol(input.orgId).doc();
+    tx.create(open.ref, { orgId: input.orgId, branchId: input.branchId, date: input.date, changeId: ref.id, kind: input.kind, status: 'PENDING' });
     const data = {
       orgId: input.orgId,
       branchId: input.branchId,
@@ -108,8 +138,13 @@ export const decide = command(
     const approve = input.decision === 'APPROVE';
     const day = req.get('date') as string;
     if (approve) await ensureMonthOpen(tx, input.orgId, branchId, day);
-    const entry = approve ? await tx.get(calendarRef(input.orgId, branchId, day)) : null;
+    const [entry, open] = await Promise.all([approve ? tx.get(calendarRef(input.orgId, branchId, day)) : null, tx.get(openRef(input.orgId, branchId, day))]);
     if (entry?.exists) throw errors.conflict('CALENDAR_EXISTS', `${day} already has a change in this branch's calendar.`);
+    if (approve) await ensureNoLeave(tx, input.orgId, branchId, day);
+    if (open.exists && open.get('changeId') === req.id) {
+      if (approve) tx.update(open.ref, { status: 'APPROVED' });
+      else tx.delete(open.ref);
+    }
     if (approve)
       tx.set(calendarRef(input.orgId, branchId, day), {
         orgId: input.orgId,
@@ -177,8 +212,11 @@ export const cancel = command(
     const day = req.get('date') as string;
     // A waiting request never changed the calendar, so it can be withdrawn even once its month is finalized.
     if (status === 'APPROVED') await ensureMonthOpen(tx, input.orgId, branchId, day);
-    const entry = status === 'APPROVED' ? await tx.get(calendarRef(input.orgId, branchId, day)) : null;
+    const [entry, open] = await Promise.all([status === 'APPROVED' ? tx.get(calendarRef(input.orgId, branchId, day)) : null, tx.get(openRef(input.orgId, branchId, day))]);
+    // Undoing a change made on a date with leave would change what that leave counts: the leave goes first.
+    if (status === 'APPROVED') await ensureNoLeave(tx, input.orgId, branchId, day);
     if (entry?.exists && entry.get('changeId') === req.id) tx.delete(entry.ref);
+    if (open.exists && open.get('changeId') === req.id) tx.delete(open.ref);
     tx.update(req.ref, {
       status: calendarRequestMachine.assert(status, 'CANCELLED'),
       cancelledBy: actor.uid,

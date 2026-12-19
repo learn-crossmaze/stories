@@ -18,7 +18,7 @@ export const guide: Guide = {
         'Press "Make this device a kiosk", give it a name (like "Front door") and choose what it does at night.',
         'Where the branch checks where staff check in, do this at the branch and let the tablet use its location when asked: a kiosk is set up only inside the branch\'s check-in area, and keeps sending where it is with each check-in.',
         'The tablet signs out and shows the kiosk. Press "Full screen", or add it to the home screen to open it full screen every time.',
-        'Keep it on its charger and on the Wi-Fi. It sleeps outside the branch\'s opening hours (an hour either side) and on holidays; a tap wakes it for 10 minutes.',
+        'Keep it on its charger and on the Wi-Fi. It sleeps outside the branch\'s opening hours (an hour either side) and on holidays, and follows the branch\'s own calendar (a holiday there, or an extra working day); a tap wakes it for 10 minutes.',
       ],
     },
     {

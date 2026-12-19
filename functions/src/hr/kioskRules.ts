@@ -93,14 +93,31 @@ export interface BranchHours {
 
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
-/** When the kiosk is awake on a day (instants), or null: the branch is closed (a day without hours, a weekly off, a holiday). */
-export function awakeWindow(hours: BranchHours, day: string, holiday: (day: string) => boolean): [number, number] | null {
+/**
+ * What a day's calendar says of a branch, besides its usual week: CLOSED (a holiday of the organization's or the
+ * branch's own), OPEN (the branch's calendar made it a working or half working day, D61), or null (its usual week).
+ */
+export type DayOpen = 'CLOSED' | 'OPEN' | null;
+
+/**
+ * When the kiosk is awake on a day (instants), or null: the branch is closed (a day without hours, a weekly off, a
+ * holiday). A day the branch's calendar made working opens with the branch's hours of that weekday, or (a day it is
+ * usually closed) from its earliest opening to its latest closing.
+ */
+export function awakeWindow(hours: BranchHours, day: string, calendar: (day: string) => DayOpen): [number, number] | null {
   const wd = weekdayOf(day);
-  if (hours.weeklyOffs.includes(wd) || holiday(day)) return null;
-  const open = hours.operatingHours.find((h) => h.day === wd);
+  const kind = calendar(day);
+  if (kind === 'CLOSED' || (kind !== 'OPEN' && hours.weeklyOffs.includes(wd))) return null;
+  const own = hours.operatingHours.find((h) => h.day === wd);
+  const open = own ?? (kind === 'OPEN' && hours.operatingHours.length ? widest(hours.operatingHours) : null);
   if (!open) return null;
   return [atIST(day, open.open) - AWAKE_MARGIN_MINUTES * 60_000, atIST(day, open.close) + AWAKE_MARGIN_MINUTES * 60_000];
 }
+
+const widest = (all: BranchHours['operatingHours']) => ({
+  open: all.reduce((a, h) => (h.open < a ? h.open : a), all[0].open),
+  close: all.reduce((a, h) => (h.close > a ? h.close : a), all[0].close),
+});
 
 export interface SleepNow {
   asleep: boolean;
@@ -112,16 +129,16 @@ export interface SleepNow {
  * Whether a kiosk sleeps now, and until when. A branch with no opening hours set never sleeps (it would sleep all the
  * time). Looks up to two weeks ahead for the next open day.
  */
-export function sleepNow(mode: SleepMode, hours: BranchHours, now: number, holiday: (day: string) => boolean = () => false): SleepNow {
+export function sleepNow(mode: SleepMode, hours: BranchHours, now: number, calendar: (day: string) => DayOpen = () => null): SleepNow {
   if (mode === 'NEVER' || !hours.operatingHours.length) return { asleep: false, until: null };
   const today = businessDate(now);
   // Yesterday's window can run past midnight (an evening branch's margin).
   for (const d of [addDays(today, -1), today]) {
-    const w = awakeWindow(hours, d, holiday);
+    const w = awakeWindow(hours, d, calendar);
     if (w && now >= w[0] && now <= w[1]) return { asleep: false, until: null };
   }
   for (let i = 0; i <= 14; i++) {
-    const w = awakeWindow(hours, addDays(today, i), holiday);
+    const w = awakeWindow(hours, addDays(today, i), calendar);
     if (w && w[0] > now) return { asleep: true, until: w[0] };
   }
   return { asleep: true, until: null };

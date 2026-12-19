@@ -109,7 +109,7 @@ describe('the kiosk', () => {
     expect([...names.values()]).toEqual(['Asha K.', 'Asha R.', 'Ravi', 'Meena']);
   });
 
-  it("sleeps outside the branch's hours (an hour either side), on its days off and holidays, and never without hours", () => {
+  it("sleeps outside the branch's hours (an hour either side), on its days off and holidays, awake on days its calendar opens, and never without hours", () => {
     // Monday to Saturday 10:00-19:00; Sundays off.
     const hours = { operatingHours: (['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const).map((day) => ({ day, open: '10:00', close: '19:00' })), weeklyOffs: ['SUN' as const] };
     const friday = '2026-12-18';
@@ -120,7 +120,11 @@ describe('the kiosk', () => {
     // Saturday night sleeps through Sunday (off) to Monday.
     expect(sleepNow('HOURS', hours, atIST('2026-12-19', '21:00'))).toEqual({ asleep: true, until: atIST('2026-12-21', '09:00') });
     // A holiday on Monday: through to Tuesday.
-    expect(sleepNow('HOURS', hours, atIST('2026-12-19', '21:00'), (d) => d === '2026-12-21')).toEqual({ asleep: true, until: atIST('2026-12-22', '09:00') });
+    expect(sleepNow('HOURS', hours, atIST('2026-12-19', '21:00'), (d) => (d === '2026-12-21' ? 'CLOSED' : null))).toEqual({ asleep: true, until: atIST('2026-12-22', '09:00') });
+    // The branch's calendar: a Sunday made a working day wakes it (the branch's widest hours), its own holiday doesn't.
+    expect(sleepNow('HOURS', hours, atIST('2026-12-19', '21:00'), (d) => (d === '2026-12-20' ? 'OPEN' : null))).toEqual({ asleep: true, until: atIST('2026-12-20', '09:00') });
+    expect(sleepNow('HOURS', hours, atIST('2026-12-20', '12:00'), (d) => (d === '2026-12-20' ? 'OPEN' : null))).toEqual({ asleep: false, until: null });
+    expect(sleepNow('HOURS', hours, atIST(friday, '12:00'), (d) => (d === friday ? 'CLOSED' : null))).toEqual({ asleep: true, until: atIST('2026-12-19', '09:00') });
     expect(sleepNow('NEVER', hours, atIST(friday, '03:00'))).toEqual({ asleep: false, until: null });
     expect(sleepNow('HOURS', { operatingHours: [], weeklyOffs: [] }, atIST(friday, '03:00'))).toEqual({ asleep: false, until: null });
   });

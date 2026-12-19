@@ -45,6 +45,8 @@ export interface Employee {
   designationName: string | null;
   /** The leave policy HR picked for this person; none: their job title's (docs/DECISIONS.md D60). */
   leavePolicyId?: string | null;
+  /** Earlier values of `leavePolicyId` and the job title, kept for the months a change was made in (D60). */
+  leavePolicyBefore?: { until: string; leavePolicyId: string | null; designationId: string | null }[];
   departmentId: string | null;
   departmentName: string | null;
   branchId: string | null;

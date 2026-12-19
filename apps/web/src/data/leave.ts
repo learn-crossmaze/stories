@@ -112,10 +112,13 @@ export async function branchLeaveTypes(orgId: string): Promise<Record<string, st
   );
 }
 
-/** The types someone at a branch may use (head office, or a branch with no list of its own: all of them). */
+/**
+ * The types someone at a branch may use (head office, or a branch with no list of its own: all of them). Comp-off is
+ * never limited by a branch's list: the leave policy decides it (mirrors usedAt on the server).
+ */
 export const typesAt = (types: LeaveType[], byBranch: Record<string, string[]>, branchId: string | null | undefined) => {
   const ids = branchId ? byBranch[branchId] : undefined;
-  return ids ? types.filter((ty) => ids.includes(ty.id)) : types;
+  return ids ? types.filter((ty) => ty.id === COMP_OFF_TYPE || ids.includes(ty.id)) : types;
 };
 
 /** A branch's own list of leave types, or null to offer every type of the organization again. */
@@ -273,6 +276,8 @@ export interface LeavePolicies {
   defaultPolicyId: string | null;
   /** Job title id → policy id. */
   jobTitles: Record<string, string>;
+  /** Earlier values of the two above, kept for the months a change was made in: a change applies from the next month (D60). */
+  before: { until: string; jobTitles: Record<string, string>; defaultPolicyId: string | null }[];
 }
 
 export async function listPolicies(orgId: string): Promise<LeavePolicies> {
@@ -286,23 +291,41 @@ export async function listPolicies(orgId: string): Promise<LeavePolicies> {
     setUp,
     defaultPolicyId: typeof data.defaultPolicyId === 'string' ? data.defaultPolicyId : null,
     jobTitles: Object.fromEntries(Object.entries((data.jobTitles ?? {}) as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === 'string')),
+    before: Array.isArray(data.policyBefore) ? (data.policyBefore as LeavePolicies['before']) : [],
   };
 }
 
-/** The policy someone follows: their own, else their job title's, else the default, else the standard one. */
-export function policyOf(all: LeavePolicies, employee: { leavePolicyId?: string | null; designationId: string | null }): { policy: LeavePolicy; how: 'OWN' | 'JOB_TITLE' | 'DEFAULT' } {
-  const find = (id: string | null | undefined) => (id ? all.policies.find((p) => p.id === id) : undefined);
-  const own = find(employee.leavePolicyId);
+/** The values in effect in a month: those kept from before the first change after it, else the current ones (mirrors factsIn on the server). */
+function factsIn<T extends object>(current: T, before: readonly (T & { until: string })[] | undefined, month: string): T {
+  const kept = (before ?? []).filter((b) => b.until >= month).sort((a, b) => a.until.localeCompare(b.until))[0];
+  return kept ?? current;
+}
+
+/**
+ * The policy someone follows: their own, else their job title's, else the default, else the standard one. Without
+ * `month`, as chosen now (it applies from the next month when changed this month); with it, the one in effect then
+ * (mirrors policyIdFor on the server).
+ */
+export function policyOf(
+  all: LeavePolicies,
+  employee: { leavePolicyId?: string | null; designationId: string | null; leavePolicyBefore?: { until: string; leavePolicyId: string | null; designationId: string | null }[] },
+  month?: string,
+): { policy: LeavePolicy; how: 'OWN' | 'JOB_TITLE' | 'DEFAULT' } {
+  const person = { leavePolicyId: employee.leavePolicyId ?? null, designationId: employee.designationId };
+  const p = month ? factsIn(person, employee.leavePolicyBefore, month) : person;
+  const o = month ? factsIn({ jobTitles: all.jobTitles, defaultPolicyId: all.defaultPolicyId }, all.before, month) : all;
+  const find = (id: string | null | undefined) => (id ? all.policies.find((x) => x.id === id) : undefined);
+  const own = find(p.leavePolicyId);
   if (own) return { policy: own, how: 'OWN' };
-  const title = find(employee.designationId ? all.jobTitles[employee.designationId] : null);
+  const title = find(p.designationId ? o.jobTitles[p.designationId] : null);
   if (title) return { policy: title, how: 'JOB_TITLE' };
-  return { policy: find(all.defaultPolicyId) ?? find(STANDARD_POLICY_ID) ?? STANDARD, how: 'DEFAULT' };
+  return { policy: find(o.defaultPolicyId) ?? find(STANDARD_POLICY_ID) ?? STANDARD, how: 'DEFAULT' };
 }
 
 export const savePolicy = (input: { orgId: string; policyId?: string; name: string; rules: PolicyRules }) => command<{ policyId: string; from: string | null }>('leavePolicies-save', input);
 export const archivePolicy = (orgId: string, policyId: string, reason: string) => command('leavePolicies-archive', { orgId, policyId, reason });
-export const setJobTitlePolicy = (orgId: string, designationId: string | null, policyId: string | null) => command('leavePolicies-setJobTitle', { orgId, designationId, policyId });
-export const assignPolicy = (orgId: string, employeeId: string, policyId: string | null, reason: string) => command('leavePolicies-assign', { orgId, employeeId, policyId, reason });
+export const setJobTitlePolicy = (orgId: string, designationId: string | null, policyId: string | null) => command<{ from: string }>('leavePolicies-setJobTitle', { orgId, designationId, policyId });
+export const assignPolicy = (orgId: string, employeeId: string, policyId: string | null, reason: string) => command<{ from: string }>('leavePolicies-assign', { orgId, employeeId, policyId, reason });
 export const setUpPolicies = (orgId: string) => command<{ created: boolean; defaultSet: boolean }>('leavePolicies-backfill', { orgId });
 
 // ---------------------------------------------------------------- short leave (D62)

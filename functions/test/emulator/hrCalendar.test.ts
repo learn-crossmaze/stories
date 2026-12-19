@@ -86,10 +86,15 @@ describe('asking for a change to the branch calendar', () => {
     const { days } = await call<{ days: number }>(leave.apply, worker, { orgId: org, typeId: 'casual', from: f1, to: f3, reason: 'Trip' });
     expect(days).toBe(2);
 
-    // Approved: only HR undoes it, with a reason; the entry leaves the calendar.
+    // Approved: only HR undoes it, with a reason; the entry leaves the calendar. Not while leave over it waits: what
+    // that leave counts was worked out with the holiday.
     expect(await failure(call(calendar.cancel, bm, { orgId: org, changeId }))).toBe('FORBIDDEN');
     expect(await failure(call(calendar.cancel, hr, { orgId: org, changeId }))).toBe('INVALID_INPUT');
+    expect(await failure(call(calendar.cancel, hr, { orgId: org, changeId, note: 'Festival moved' }))).toBe('LEAVE_ON_DATE');
+    const trip = (await db.collection(`orgs/${org}/leaveRequests`).where('employeeId', '==', workerId).get()).docs[0].id;
+    await call(leave.cancel, worker, { orgId: org, leaveId: trip });
     await call(calendar.cancel, hr, { orgId: org, changeId, note: 'Festival moved' });
+    expect((await db.doc(`orgs/${org}/calendarRequestIndex/${central}_${f2}`).get()).exists).toBe(false);
     expect(await entry(f2)).toBeUndefined();
     expect(await failure(call(calendar.cancel, hr, { orgId: org, changeId, note: 'Again' }))).toBe('NOT_OPEN');
   });
@@ -106,12 +111,31 @@ describe('asking for a change to the branch calendar', () => {
     await ask(bm, f1, 'HOLIDAY');
   });
 
+  it('is not approved on a day someone at the branch has leave: the message names them; once it is cancelled, it is', async () => {
+    const { leaveId } = await call<{ leaveId: string }>(leave.apply, worker, { orgId: org, typeId: 'lop', from: f1, to: f1, reason: 'Wedding' });
+    const { changeId } = await ask(bm, f1, 'HOLIDAY');
+    const refused = await decide(hr, changeId, 'APPROVE').catch((e: { message?: string }) => e);
+    expect(await failure(Promise.reject(refused))).toBe('LEAVE_ON_DATE');
+    expect((refused as { message?: string }).message).toContain('worker has leave waiting or approved on');
+    expect(await entry(f1)).toBeUndefined();
+    expect((await db.doc(`orgs/${org}/calendarRequests/${changeId}`).get()).get('status')).toBe('PENDING');
+    await call(leave.cancel, worker, { orgId: org, leaveId });
+    await decide(hr, changeId, 'APPROVE');
+    expect(await entry(f1)).toMatchObject({ kind: 'HOLIDAY', changeId });
+    expect((await db.doc(`orgs/${org}/calendarRequestIndex/${central}_${f1}`).get()).data()).toMatchObject({ changeId, status: 'APPROVED' });
+  });
+
   it('two asking for the same day at once: one is kept', async () => {
     const [a, b] = await Promise.allSettled([ask(bm, f3, 'HOLIDAY'), ask(hr, f3, 'HALF_DAY')]);
     expect([a.status, b.status].sort()).toEqual(['fulfilled', 'rejected']);
     const refused = [a, b].find((r) => r.status === 'rejected') as PromiseRejectedResult;
     expect(await failure(Promise.reject(refused.reason))).toBe('CALENDAR_EXISTS');
     expect((await db.collection(`orgs/${org}/calendarRequests`).where('date', '==', f3).get()).size).toBe(1);
+    // The one kept holds the date until it is decided; rejected, the date is free again.
+    const kept = (await db.collection(`orgs/${org}/calendarRequests`).where('date', '==', f3).get()).docs[0];
+    expect((await db.doc(`orgs/${org}/calendarRequestIndex/${central}_${f3}`).get()).get('changeId')).toBe(kept.id);
+    await decide(kept.get('requestedBy') === hr.uid ? sa : hr, kept.id, 'REJECT', 'Not that day');
+    await ask(bm, f3, 'HALF_DAY');
   });
 });
 

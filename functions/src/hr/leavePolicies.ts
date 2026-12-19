@@ -10,14 +10,16 @@ import { businessDate, monthOf } from './attendanceRules.js';
 import { auditCtx } from './common.js';
 import { leaveTypes } from './leave.js';
 import { employeesCol, loadEmployee, requireFor } from './model.js';
-import { ACCRUALS, COMP_OFF_TYPE, type LeavePolicy, type PolicyRules, STANDARD_POLICY_ID, standardPolicy, withChange } from './policyRules.js';
-import { leaveConfigRef, policyIdFor, policyRef, policiesCol } from './policyStore.js';
+import { ACCRUALS, COMP_OFF_TYPE, keepBefore, type LeavePolicy, type OrgPolicyFacts, type PolicyBefore, type PolicyRules, nextMonth, STANDARD_POLICY_ID, standardPolicy, withChange } from './policyRules.js';
+import { keepPersonBefore, leaveConfigRef, orgFacts, policyIdFor, policyNameRef, policyRef, policiesCol } from './policyStore.js';
 
 /**
  * Leave policies (docs/HRMS.md §9, "Leave policies"; docs/DECISIONS.md D60): the leave types a group of staff gets
  * and on what terms, their working week, and the rules on late marks, short leave, the sandwich rule and comp-off.
  * Each job title follows a policy (the organization's default where none is chosen) and HR may pick another for one
- * person. A change applies from the next month (`withChange`): what was credited and finalized stays as it was. The
+ * person. A change to a policy applies from the next month (`withChange`), and so does a change of who follows which
+ * (`keepBefore`: the month it is made in, and those before, keep the policy they had): what was credited and
+ * finalized stays as it was, and so do the days already worked this month. The
  * standard policy is what Stories did before policies; until it is set up (`leavePolicies-backfill`) it applies as
  * built into the code, so nobody's leave changes.
  */
@@ -59,14 +61,13 @@ export const save = command(
   async ({ actor, input, requestId }, tx) => {
     await actor.require('hr.config', input.orgId, undefined, tx);
     const ref = input.policyId ? policyRef(input.orgId, input.policyId) : policiesCol(input.orgId).doc();
-    const [before, types, sameName] = await Promise.all([
-      input.policyId ? tx.get(ref) : null,
-      leaveTypes(input.orgId, tx),
-      tx.get(policiesCol(input.orgId).where('nameLower', '==', input.name.toLowerCase()).limit(2)),
-    ]);
+    const nameLower = input.name.toLowerCase();
+    const [before, types, sameName] = await Promise.all([input.policyId ? tx.get(ref) : null, leaveTypes(input.orgId, tx), tx.get(policyNameRef(input.orgId, nameLower))]);
     if (input.policyId && !before?.exists && input.policyId !== STANDARD_POLICY_ID) throw errors.notFound('Leave policy');
     if (before?.exists && before.get('status') === 'ARCHIVED') throw errors.conflict('ARCHIVED', 'This leave policy is archived.');
-    if (sameName.docs.some((d) => d.id !== ref.id)) throw errors.conflict('DUPLICATE', 'A leave policy with this name already exists.', 'name');
+    // The standard policy's name is taken even before it is set up: it is shown, built in, all the same.
+    const taken = sameName.exists ? sameName.get('policyId') !== ref.id : nameLower === standardPolicy().name.toLowerCase() && ref.id !== STANDARD_POLICY_ID;
+    if (taken) throw errors.conflict('DUPLICATE', 'A leave policy with this name already exists.', 'name');
     const unknown = Object.keys(input.rules.types).find((t) => types[t]?.status !== 'ACTIVE');
     if (unknown) throw errors.invalid('Choose from the leave types the organization offers now.', 'rules.types');
     if (!input.rules.otherTypes && !Object.keys(input.rules.types).length) throw errors.invalid('Choose at least one leave type.', 'rules.types');
@@ -74,10 +75,14 @@ export const save = command(
     const current = before?.exists ? (before.data() as LeavePolicy) : input.policyId === STANDARD_POLICY_ID ? standardPolicy() : null;
     // A new policy starts with its rules from the start; a change waits for the next month.
     const versions = current ? withChange(current.versions, rules, monthOf(businessDate(Date.now()))) : [{ from: null, rules }];
+    // The name is kept unique by its index document, moved with a rename in the same transaction.
+    const oldLower = before?.exists ? (before.get('nameLower') as string | undefined) : undefined;
+    if (oldLower && oldLower !== nameLower) tx.delete(policyNameRef(input.orgId, oldLower));
+    tx.set(sameName.ref, { orgId: input.orgId, policyId: ref.id });
     tx.set(ref, {
       orgId: input.orgId,
       name: input.name,
-      nameLower: input.name.toLowerCase(),
+      nameLower,
       status: 'ACTIVE',
       versions,
       updatedAt: FieldValue.serverTimestamp(),
@@ -141,9 +146,16 @@ export const setJobTitle = command(
       ? (((config.get('jobTitles') as Record<string, string> | undefined) ?? {})[input.designationId] ?? null)
       : ((config.get('defaultPolicyId') as string | undefined) ?? null);
     const value = input.policyId ?? FieldValue.delete();
+    // The change applies from next month: this month and those before keep what they started with.
+    const kept = (config.exists ? config.get('policyBefore') : undefined) as PolicyBefore<OrgPolicyFacts>[] | undefined;
     tx.set(
       leaveConfigRef(input.orgId),
-      { ...(input.designationId ? { jobTitles: { [input.designationId]: value } } : { defaultPolicyId: value }), updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid },
+      {
+        ...(input.designationId ? { jobTitles: { [input.designationId]: value } } : { defaultPolicyId: value }),
+        policyBefore: keepBefore(kept, orgFacts(config), monthOf(businessDate(Date.now()))),
+        updatedAt: FieldValue.serverTimestamp(),
+        updatedBy: actor.uid,
+      },
       { merge: true },
     );
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
@@ -153,7 +165,7 @@ export const setJobTitle = command(
       before: { designationId: input.designationId, policyId: before },
       after: { designationId: input.designationId, policyId: input.policyId, name: designation?.get('name') ?? null },
     });
-    return { designationId: input.designationId, policyId: input.policyId };
+    return { designationId: input.designationId, policyId: input.policyId, from: nextMonth(monthOf(businessDate(Date.now()))) };
   },
 );
 
@@ -168,7 +180,8 @@ export const assign = command(
     const config = await tx.get(leaveConfigRef(input.orgId));
     if (input.policyId) await activePolicy(tx, input.orgId, input.policyId);
     const before = (employee.get('leavePolicyId') as string | null | undefined) ?? null;
-    tx.update(employee.ref, { leavePolicyId: input.policyId, updatedAt: FieldValue.serverTimestamp() });
+    // From next month: this month and those before keep the policy they started with.
+    tx.update(employee.ref, { leavePolicyId: input.policyId, leavePolicyBefore: keepPersonBefore(employee), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
       action: 'employee.leavePolicy',
       entityType: 'employee',
@@ -178,7 +191,7 @@ export const assign = command(
       after: { policyId: input.policyId },
       reason: input.reason,
     });
-    return { employeeId: employee.id, policyId: input.policyId };
+    return { employeeId: employee.id, policyId: input.policyId, from: nextMonth(monthOf(businessDate(Date.now()))) };
   },
 );
 
@@ -189,11 +202,12 @@ export const assign = command(
  */
 export const backfill = command('leavePolicies-backfill', z.strictObject({ orgId: id }), async ({ actor, input, requestId }, tx) => {
   await actor.require('hr.config', input.orgId, undefined, tx);
-  const [snap, config] = await Promise.all([tx.get(policyRef(input.orgId, STANDARD_POLICY_ID)), tx.get(leaveConfigRef(input.orgId))]);
+  const std = standardPolicy();
+  const [snap, config, name] = await Promise.all([tx.get(policyRef(input.orgId, STANDARD_POLICY_ID)), tx.get(leaveConfigRef(input.orgId)), tx.get(policyNameRef(input.orgId, std.name.toLowerCase()))]);
   const created = !snap.exists;
   if (created) {
-    const p = standardPolicy();
-    tx.set(snap.ref, { orgId: input.orgId, ...p, nameLower: p.name.toLowerCase(), createdAt: FieldValue.serverTimestamp(), createdBy: actor.uid, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
+    if (!name.exists) tx.set(name.ref, { orgId: input.orgId, policyId: STANDARD_POLICY_ID });
+    tx.set(snap.ref, { orgId: input.orgId, ...std, nameLower: std.name.toLowerCase(), createdAt: FieldValue.serverTimestamp(), createdBy: actor.uid, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
   }
   const setDefault = !config.exists || !config.get('defaultPolicyId');
   if (setDefault) tx.set(leaveConfigRef(input.orgId), { defaultPolicyId: STANDARD_POLICY_ID, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, { merge: true });

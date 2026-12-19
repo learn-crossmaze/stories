@@ -164,6 +164,7 @@ export const REASONS = {
   NOT_IN_POLICY: { kind: "failed-precondition", message: "This leave type isn't part of the leave policy." },
   POLICY_IN_USE: { kind: "failed-precondition", message: "Job titles or people still follow this leave policy. Move them to another first." },
   CALENDAR_EXISTS: { kind: "failed-precondition", message: "This date already has a change asked for or approved at this branch." },
+  LEAVE_ON_DATE: { kind: "failed-precondition", message: "Someone at this branch has leave on this date. Cancel it first, then apply again once the calendar is changed." },
   NO_SHORT_LEAVE: { kind: "failed-precondition", message: "The leave policy has no short leave." },
   SHORT_LEAVE_LIMIT: { kind: "failed-precondition", message: "Short leave has been asked for as many times this month as allowed." },
   NO_COMP_OFF: { kind: "failed-precondition", message: "The leave policy has no comp-off." },

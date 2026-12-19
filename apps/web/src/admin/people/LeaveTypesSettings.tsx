@@ -2,7 +2,7 @@
 import { useState } from 'react';
 
 import { command } from '../../data/api';
-import { branchLeaveTypes, type LeaveType, listLeaveTypes, setBranchLeaveTypes } from '../../data/leave';
+import { branchLeaveTypes, COMP_OFF_TYPE, type LeaveType, listLeaveTypes, setBranchLeaveTypes } from '../../data/leave';
 import type { Branch } from '../../data/org';
 import { ErrorState, Icon, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
@@ -168,7 +168,8 @@ export function LeaveTypesSection({ orgId }: { orgId: string }) {
 
 /** One branch's leave types: a list of its own, or every type of the organization. */
 function BranchTypesDialog({ orgId, branch, types, own, onClose, onSaved }: { orgId: string; branch: Branch; types: LeaveType[]; own: string[] | undefined; onClose: () => void; onSaved: () => void }) {
-  const active = types.filter((ty) => ty.status === 'ACTIVE');
+  // Comp-off is not on a branch's list: each person's leave policy decides it.
+  const active = types.filter((ty) => ty.status === 'ACTIVE' && ty.id !== COMP_OFF_TYPE);
   const [mine, setMine] = useState(!!own);
   const [picked, setPicked] = useState<string[]>(own ?? active.map((ty) => ty.id));
   const [touched, setTouched] = useState(false);
@@ -196,6 +197,7 @@ function BranchTypesDialog({ orgId, branch, types, own, onClose, onSaved }: { or
               </label>
             ))}
             {touched && missing && <span className="field-error">{ht.leaveTypesPickOne}</span>}
+            <span className="muted small">{ht.leaveTypesCompOff}</span>
           </div>
         </OverrideField>
         <FormError error={error} />

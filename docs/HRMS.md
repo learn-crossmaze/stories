@@ -416,8 +416,9 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   reason (`holidays-request`): a **holiday** (the branch is closed: a paid day off for everyone there), an extra
   **working day** (a weekly off or the organization's holiday becomes a normal working day) or a **half day** (half
   the day's full-day minutes make a full day; the other half is paid). One open (waiting or approved) per branch and date
-  (`CALENDAR_EXISTS`, also for a date with an approved change: undo that first). HR finds it on the Holiday calendar
-  page.
+  (`CALENDAR_EXISTS`, also for a date with an approved change: undo that first; kept by one index document per branch
+  and date, `calendarRequestIndex/{branchId}_{date}`, so two asking at once make one). HR finds it on the Holiday
+  calendar page.
 - HR (`hr.config`, organization-wide) approves or rejects with a reason (`holidays-decide`). Approving writes the
   branch's calendar entry for the date (`branchCalendar/{branchId}_{date}`). The asker is told
   (`calendar.approved`, `calendar.rejected`; Notifications: *Branch calendar request decided*).
@@ -425,6 +426,9 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   with a reason), which takes the entry off the calendar.
 - **Nothing changes a finalized month:** asking, approving and undoing are refused while the date's month is
   finalized or being finalized at the branch (`MONTH_FINALIZED`); a waiting request there can still be withdrawn.
+- **Nor leave already asked for:** approving or undoing is refused while someone at the branch has leave or short
+  leave waiting or approved on that date (`LEAVE_ON_DATE`, naming up to five of them), since the days it counted
+  would no longer match; cancel it, change the calendar, then apply again.
 - **What reads it:** finalizing and the day's evaluation (`dayKind` in `policyRules.ts`: a working day turns a
   weekly off or holiday into a working day, a holiday closes the branch, a half day halves the minutes needed), leave
   counting (leave skips the branch's holidays and counts a half working day as half), and the register. Leave already
@@ -481,7 +485,9 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   answer (`KIOSK_OFF`, 401) and the page forgets it. An organization that isn't active gets `ORG_INACTIVE` (409): the
   page says check-in is paused and keeps its key for when the organization is active again.
 - It **sleeps** outside the branch's opening hours (an hour either side), on its weekly days off and holidays, unless
-  set to stay on; a branch without opening hours never sleeps. A tap wakes it for 10 minutes. It keeps the screen on
+  set to stay on; a branch without opening hours never sleeps. It follows the branch's own calendar too: a holiday
+  there sleeps all day, an extra working day or half day wakes it for that weekday's hours (or, on a weekly day off,
+  the branch's widest hours). A tap wakes it for 10 minutes. It keeps the screen on
   while awake where the browser allows.
 
 **Screens**
@@ -535,8 +541,9 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 | `orgs/{o}/leaveLedger/{id}` | append-only: `kind` (ACCRUAL, CARRY, CARRY_OUT, ADJUST, TAKEN, RETURNED, COMP_OFF, EXPIRED), `typeId`, `year`, `days` (+/−), `period`, `note`, `requestId`, who and when | as above |
 | `orgs/{o}/leaveRequests/{id}` | employee copies, type (name, code, paid), `from`, `to`, `halfDay` (NONE, FIRST, SECOND), `dates` (the working days it covers), `months`, `days`, `year`, `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), decision; since 2026-12-19 also `sandwich` (the days off the sandwich rule counted) and `policyId` | as above |
 | `orgs/{o}/leavePolicies/{id}` | `name`, `status` (ACTIVE, ARCHIVED), `versions` (each `from`: a month or null for the start, and `rules`: `types` (per leave type `annualQuota`, `accrual`, `carryForwardMax`, `encashable`; null fields: the type's own), `otherTypes`, `probationMonths`, `weeklyOffs` (null: the branch's), `saturdaysOff`, `late` (`allowed`, `every`), `shortLeave` (`maxMinutes`, `perMonth`), `sandwich`, `compOffDays`). The id `standard` is the Standard policy | anyone in the org |
-| `orgs/{o}/config/leave` (more) | `defaultPolicyId`, `jobTitles.{designationId}` (the policy a job title follows) | anyone in the org |
-| employee record | `leavePolicyId`: a policy HR picked for this person (null: their job title's) | as the record |
+| `orgs/{o}/config/leave` (more) | `defaultPolicyId`, `jobTitles.{designationId}` (the policy a job title follows), `policyBefore` (what they were before a change: `{until, jobTitles, defaultPolicyId}`, the last 24 months with a change) | anyone in the org |
+| `orgs/{o}/leavePolicyNames/n_{name}` | `orgId`, `policyId`: keeps policy names unique (lower case) | functions only |
+| employee record | `leavePolicyId`: a policy HR picked for this person (null: their job title's); `leavePolicyBefore`: what they followed before a change, each entry `{until, leavePolicyId, designationId}` (the last 24 months with a change) | as the record |
 | `orgs/{o}/shortLeaves/{id}` | employee copies, `branchId`, `date`, `month`, `from` (HH:MM), `minutes`, `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), decision and cancel notes | attendance viewers at the branch; the employee |
 | `orgs/{o}/compOffs/{employeeId}_{date}` | employee copies, `branchId`, `date` (the day worked), `dayOff` (WEEKLY_OFF, HOLIDAY), `workedMinutes`, `days` (1 or 0.5), `expiresOn`, `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED, EXPIRED), decision, `lapsedDays` | as above |
 
@@ -622,10 +629,14 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   none follows the organization's **default**; HR may pick another for one person (employee profile → Leave →
   **Change leave policy**, `leavePolicies-assign`, with a reason, never their own; audited `employee.leavePolicy`).
   Leave apply refuses a type the person's policy doesn't offer (`NOT_IN_POLICY`); accrual credits only those.
+  Comp-off is never held back by a branch's own list of leave types: where the policy gives comp-off, it can be taken.
 - **Changes never rewrite the past:** saving a policy in use (`leavePolicies-save`, `hr.config` organization-wide)
   adds a version from next month (`from`); a second change before then replaces the waiting one. Accrual, leave
   apply and finalize read the version of their month, so what was credited or finalized stays. Picking another
-  policy for a person or a job title applies to the next accrual and to months not yet finalized.
+  policy for a person, for a job title or as the default, and changing someone's job title, applies **from next
+  month**: what they followed this month is kept (`leavePolicyBefore` on the person, `policyBefore` in
+  `config/leave`), so this month's accrual, leave, short leave and finalize keep the policy the month started with.
+  The Leave tab shows the coming one ("From next month: …").
 - **Archive** (`leavePolicies-archive`, with a reason) once no job title, nobody and not the default follows it
   (`POLICY_IN_USE`).
 - **The Standard policy** is what Stories did before policies: every leave type on its own terms, the branch's weekly
@@ -637,7 +648,8 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 
 **Late marks** (D62): a policy may allow so many late marks a month; after them each further one (or every Nth: 1
 means each) takes half a day's pay. Worked out when the month is **finalized** (`applyLateRule` in `attendance.ts`),
-in date order; a day on leave or short leave is never marked late. The day keeps `latePenalty` and `lateMark` (the
+in date order; a day on leave or short leave is never marked late, and nor is a weekly off or holiday (even one
+the person came in on). The day keeps `latePenalty` and `lateMark` (the
 mark's number and how many are allowed), the summary `latePenaltyDays`, and payable days are lower by as much, so
 payroll pays for them as before. The register shows ₹ on the day with the reason.
 
@@ -645,7 +657,9 @@ payroll pays for them as before. The register shows ₹ on the day with the reas
 policy's minutes, so many times a month (waiting and approved count together; `SHORT_LEAVE_LIMIT`). Asked for by
 the person or recorded by a leave approver (`leave-shortApply`, 15 minutes to 4 hours, `NO_SHORT_LEAVE` where the
 policy has none); decided by a leave approver at the branch, never one's own (`leave-shortDecide`). Approved, it is
-kept on the day: its minutes count as worked and the day is not marked late or as leaving early. The person cancels
+kept on the day: its minutes count as worked, and it excuses only its own window: one that starts by the shift's start
+(and grace) lets the person arrive by its end, one that runs to the shift's end lets them leave from its start; one in
+the middle of the day excuses neither. The person cancels
 one waiting or not yet started, HR (`leave.adjust`) any outside a finalized month (`leave-shortCancel`). Audited
 `leave.short*`; moves in `machines/hr.ts`.
 
@@ -659,10 +673,11 @@ record: checked in and out, a full day's or half day's work) asks for it back (`
 approver may ask for them), within the policy's days and only where it sets them (`NO_COMP_OFF`, `NOT_DAY_OFF`,
 `NOT_WORKED`; one per day, `COMP_OFF_EXISTS`; not once it would already have expired, `COMP_OFF_LAPSED`). A leave approver at the branch approves (never their own; `leave-compOffDecide`): the day (or half)
 is credited to the **Comp-off** leave type (`compoff`, a default type, paid) of the work date's year with a COMP_OFF
-ledger entry. It is taken like any leave type, up to the latest expiry of the approved ones (`COMP_OFF_EXPIRED`). It
-expires after the policy's days, at the latest on 31 December; the daily leave job (`scheduled-accrueLeave`) lapses
-what is left of each expired one (an EXPIRED ledger entry; days taken use the comp-off that expires first) and audits
-it (`leave.compOffExpire`). The person may withdraw one still waiting (`leave-compOffCancel`).
+ledger entry. It is taken like any leave type, each day on or before the expiry of a comp-off not yet used: days waiting or
+approved are matched, in date order, to the comp-offs that expire first (days HR added by hand never expire); a day
+that finds none is refused (`COMP_OFF_EXPIRED`, naming it). It expires after the policy's days, at the latest on 31
+December; the daily leave job (`scheduled-accrueLeave`) lapses what of it the same matching left unused (an EXPIRED
+ledger entry) and audits it (`leave.compOffExpire`). The person may withdraw one still waiting (`leave-compOffCancel`).
 
 **Screens**
 

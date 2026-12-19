@@ -709,6 +709,13 @@ describe('HRMS leave', () => {
     await assertFails(getDoc(doc(alice(), `orgs/${CORP}/calendarRequests/c1`)));
     await assertFails(setDoc(doc(hrAdmin(), `orgs/${CORP}/branchCalendar/cen_2026-11-09`), { branchId: 'cen', kind: 'HOLIDAY' }));
     await assertFails(setDoc(doc(bmCen(), `orgs/${CORP}/calendarRequests/c2`), { branchId: 'cen', requestedBy: 'bina', status: 'PENDING' }));
+    // The index documents that keep one open request per branch and date, and policy names unique, are the functions' own.
+    for (const path of ['calendarRequestIndex/cen_2026-11-09', 'leavePolicyNames/n_standard']) {
+      for (const who of [hrAdmin(), bmCen(), as('root', claims({}, true))]) {
+        await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}`)));
+        await assertFails(setDoc(doc(who, `orgs/${CORP}/${path}`), { policyId: 'x', changeId: 'x' }));
+      }
+    }
   });
 
   it('leave types are readable in the org; nobody writes leave from a client', async () => {

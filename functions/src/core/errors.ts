@@ -227,6 +227,8 @@ export const REASONS = {
   POLICY_IN_USE: { kind: 'failed-precondition', message: 'Job titles or people still follow this leave policy. Move them to another first.' },
   /** A branch calendar date that already has a change asked for or approved (hr/calendar.ts; D61). */
   CALENDAR_EXISTS: { kind: 'failed-precondition', message: 'This date already has a change asked for or approved at this branch.' },
+  /** A branch calendar change on a date someone at the branch has leave or short leave waiting or approved (hr/calendar.ts; D61). */
+  LEAVE_ON_DATE: { kind: 'failed-precondition', message: 'Someone at this branch has leave on this date. Cancel it first, then apply again once the calendar is changed.' },
   /** Short leave where the leave policy has none, or beyond its times a month (hr/shortLeave.ts; D62). */
   NO_SHORT_LEAVE: { kind: 'failed-precondition', message: 'The leave policy has no short leave.' },
   SHORT_LEAVE_LIMIT: { kind: 'failed-precondition', message: 'Short leave has been asked for as many times this month as allowed.' },

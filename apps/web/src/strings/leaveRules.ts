@@ -46,11 +46,11 @@ export const lr = {
       .join(' · '),
   jobTitlesTitle: 'Which policy each job title follows',
   jobTitleCount: (n: number) => plural(n, 'job title'),
-  jobTitlesIntro: 'A change applies to the next accrual and to months not yet finalized. HR can still pick a policy for one person on their profile.',
+  jobTitlesIntro: 'A change applies from next month: this month and the months before keep the policy they started with. HR can still pick a policy for one person on their profile.',
   defaultPolicy: 'Default policy (job titles with none of their own)',
   followDefault: 'Follow the default',
   colJobTitle: 'Job title',
-  jobTitleSaved: (title: string) => `${title}: saved.`,
+  jobTitleSaved: (title: string) => `${title}: saved. It applies from next month; this month keeps the policy it started with.`,
   noJobTitles: 'No job titles yet. Add them under Job settings.',
 
   // ---- The policy form
@@ -99,8 +99,9 @@ export const lr = {
   changePolicy: 'Change leave policy',
   assignTitle: (name: string) => `Leave policy for ${name}`,
   assignFollow: 'Follow their job title’s policy',
-  assignHint: 'Applies to the next accrual and to months not yet finalized; what was credited stays.',
-  assignSaved: 'Leave policy changed.',
+  assignHint: 'Applies from next month: this month and the months before keep the policy they started with.',
+  assignSaved: 'Leave policy changed. It applies from next month.',
+  policyFromNext: (name: string) => `From next month: ${name}`,
 
   // ---- The branch calendar (People → Holiday calendar)
   navCalendar: 'Holiday calendar',

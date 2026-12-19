@@ -46,7 +46,9 @@ const lastSundays = datesOfMonth(lastMonth).filter((d) => weekdayOf(d) === 'SUN'
 const branchRules: PolicyRules = { ...standardRules(), late: { allowed: 2, every: 1 }, shortLeave: { maxMinutes: 120, perMonth: 2 }, sandwich: true, compOffDays: 60 };
 const usePolicy = async () => {
   const { policyId } = await call<{ policyId: string }>(policies.save, hr, { orgId: org, name: 'Branch staff', rules: branchRules });
-  await call(policies.setJobTitle, hr, { orgId: org, designationId: null, policyId });
+  // The default chosen long before the months these tests work in (one chosen now applies from next month, D60).
+  await db.doc(`orgs/${org}/config/leave`).set({ defaultPolicyId: policyId }, { merge: true });
+  return policyId;
 };
 const rec = async (day: string) => (await db.doc(`orgs/${org}/attendance/${workerId}_${day}`).get()).data();
 const kinds = async (u: TestUser) => (await db.collection(`users/${u.uid}/notifications`).get()).docs.map((d) => d.get('kind') as string).sort();
@@ -169,6 +171,20 @@ describe('finalizing the month with the policy’s rules, and payroll', () => {
   });
 });
 
+describe('a policy chosen now', () => {
+  it('applies from next month: a month already worked and not yet finalized keeps the rules it started with', async () => {
+    const { policyId } = await call<{ policyId: string }>(policies.save, hr, { orgId: org, name: 'Branch staff', rules: branchRules });
+    await call(policies.setJobTitle, hr, { orgId: org, designationId: null, policyId });
+    for (const d of [p1, p2, p3, p4]) await punch(d, '09:30', '17:30');
+    await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);
+    // Last month had no late-mark rule: four late days cost nothing.
+    expect(await rec(p4)).toMatchObject({ late: true, payable: 1, latePenalty: null });
+    expect((await db.doc(`orgs/${org}/attendanceSummaries/${workerId}_${lastMonth}`).get()).get('latePenaltyDays')).toBe(0);
+    expect(await failure(applyShort(worker, today))).toBe('NO_SHORT_LEAVE');
+    await applyShort(worker, f1);
+  });
+});
+
 describe('comp-off', () => {
   // The latest Sunday before today, and whether a comp-off for it is still in its year (not in the first week of January).
   const sunday = [1, 2, 3, 4, 5, 6, 7].map((n) => addDays(today, -n)).find((d) => weekdayOf(d) === 'SUN')!;
@@ -250,5 +266,58 @@ describe('comp-off', () => {
     expect(await failure(call(compOff.cancel, worker, { orgId: org, compOffId }))).toBe('NOT_PENDING');
     await ask(worker);
     expect((await db.doc(`orgs/${org}/compOffs/${compOffId}`).get()).get('status')).toBe('PENDING');
+  });
+  // Next year, so no month there is finalized and no day has passed: two comp-offs, A to take by 5 March, B by the 20th.
+  const Y = String(Number(today.slice(0, 4)) + 1);
+  const [A, B] = [`${Y}-03-05`, `${Y}-03-20`];
+  // Two working days in a row between the two expiries (no Sunday between them for the sandwich rule).
+  const d1 = datesOfMonth(`${Y}-03`).find((d) => d > `${Y}-03-10` && weekdayOf(d) !== 'SUN' && weekdayOf(addDays(d, 1)) !== 'SUN')!;
+  const d2 = addDays(d1, 1);
+  const giveTwo = async () => {
+    const given = (date: string, expiresOn: string) =>
+      db.doc(`orgs/${org}/compOffs/${workerId}_${date}`).set({ orgId: org, employeeId: workerId, employeeUid: worker.uid, branchId: central, date, year: Y, days: 1, expiresOn, status: 'APPROVED', lapsedDays: null });
+    await Promise.all([given(`${Y}-02-01`, A), given(`${Y}-02-08`, B)]);
+    await db.doc(`orgs/${org}/leaveBalances/${workerId}_${Y}`).set({ orgId: org, employeeId: workerId, branchId: central, year: Y, types: { compoff: { credited: 2 } } });
+  };
+  const take = (from: string, to = from) => call<{ leaveId: string }>(leave.apply, worker, { orgId: org, typeId: 'compoff', from, to, reason: 'Day back' });
+  const balanceIn = async () => (await db.doc(`orgs/${org}/leaveBalances/${workerId}_${Y}`).get()).get('types.compoff');
+
+  it('each day taken needs a comp-off not yet expired on it, the earliest to expire used first', async () => {
+    await usePolicy();
+    await giveTwo();
+    // A has expired by d1 and d2: only B is left for them, one day.
+    expect(await failure(take(d1, d2))).toBe('COMP_OFF_EXPIRED');
+    await take(d1);
+    expect(await failure(take(d2))).toBe('COMP_OFF_EXPIRED');
+    // A day before A expires uses A.
+    const early = datesOfMonth(`${Y}-03`).find((d) => d <= A && weekdayOf(d) !== 'SUN')!;
+    await take(early);
+    expect(await balanceIn()).toMatchObject({ credited: 2, pending: 2 });
+  });
+
+  it('a comp-off lapses whole when only days after its expiry were asked for', async () => {
+    await usePolicy();
+    await giveTwo();
+    await take(d1);
+    // On 6 March A expires: d1 is B's, so all of A lapses (and can't be taken after all).
+    const sixth = Date.parse(`${Y}-03-06T12:00:00+05:30`);
+    expect(await compOff.expireCompOffs(org, sixth)).toMatchObject({ expired: 1, days: 1 });
+    expect(await compOff.expireCompOffs(org, sixth)).toMatchObject({ expired: 0 });
+    expect((await db.doc(`orgs/${org}/compOffs/${workerId}_${Y}-02-01`).get()).data()).toMatchObject({ status: 'EXPIRED', lapsedDays: 1 });
+    expect(await balanceIn()).toMatchObject({ credited: 2, adjusted: -1, pending: 1 });
+    const early = datesOfMonth(`${Y}-03`).find((d) => d <= A && weekdayOf(d) !== 'SUN')!;
+    expect(await failure(take(early))).toBe('INSUFFICIENT_BALANCE');
+    // With a day before it asked for, it would have been used instead: B, once expired, lapses nothing.
+    const later = Date.parse(`${Y}-03-21T12:00:00+05:30`);
+    expect(await compOff.expireCompOffs(org, later)).toMatchObject({ expired: 1, days: 0 });
+  });
+
+  it('is offered even where a branch limits its leave types: the leave policy decides it', async () => {
+    await usePolicy();
+    await call(leave.setBranchTypes, hr, { orgId: org, branchId: central, typeIds: ['casual'] });
+    expect(await failure(call(leave.apply, worker, { orgId: org, typeId: 'sick', from: d1, to: d1, reason: 'Fever' }))).toBe('NOT_AT_BRANCH');
+    await giveTwo();
+    await take(d1);
+    expect(await balanceIn()).toMatchObject({ pending: 1 });
   });
 });

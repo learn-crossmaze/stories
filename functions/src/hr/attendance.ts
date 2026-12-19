@@ -147,6 +147,8 @@ export function recordFor(
     shortLeave,
     halfWorkingDay: ctx.halfDay,
     calendar: ctx.calendar,
+    // A weekly off or holiday (worked or not): its late marks don't count against the month's allowance (D62).
+    dayOff: ctx.weeklyOff || ctx.holiday,
     ...result,
     source,
     updatedAt: FieldValue.serverTimestamp(),
@@ -500,12 +502,13 @@ const COMMITS_AT_ONCE = 4;
 
 /**
  * The policy's late-mark rule over a month's evaluated days (docs/HRMS.md §8, "Leave policy rules"; D62): the late
- * marks beyond those allowed that cost half a day each lose half a day's pay (never below nothing). Changes the
- * results in place; returns the late mark's number by date for each day it took half a day from, so the register can
- * say why.
+ * marks beyond those allowed that cost half a day each lose half a day's pay (never below nothing). Only working days
+ * count: a late start on a weekly off or holiday worked by choice (`dayOff`) neither uses the allowance nor costs the
+ * day off's pay. Changes the results in place; returns the late mark's number by date for each day it took half a day
+ * from, so the register can say why.
  */
-export function applyLateRule(results: (DayResult & { date: string })[], rules: PolicyRules): Map<string, { n: number; allowed: number }> {
-  const late = results.filter((r) => r.late && r.status !== 'ON_LEAVE').map((r) => r.date);
+export function applyLateRule(results: (DayResult & { date: string; dayOff?: boolean })[], rules: PolicyRules): Map<string, { n: number; allowed: number }> {
+  const late = results.filter((r) => r.late && r.status !== 'ON_LEAVE' && !r.dayOff).map((r) => r.date);
   const hits = latePenalties(late, rules.late);
   const out = new Map<string, { n: number; allowed: number }>();
   for (const r of results) {

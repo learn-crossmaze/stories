@@ -18,7 +18,7 @@ import { businessDate, datesOfMonth, type DayLeave, monthOf } from './attendance
 import { auditCtx, date, holidayApplies, month, WORKING, year } from './common.js';
 import { DEFAULT_LEAVE_TYPES, days2, type LeaveType, monthlyCredit, yearlyCredit } from './leaveRules.js';
 import { canFor, employeesCol, isOwnRecord, loadEmployee, requireFor } from './model.js';
-import { COMP_OFF_TYPE, dayKind, isWeeklyOff, requestDays, typeUnder } from './policyRules.js';
+import { allocateCompOff, COMP_OFF_TYPE, type CompOffTaking, compOffTakings, dayKind, isWeeklyOff, requestDays, typeUnder } from './policyRules.js';
 import { calendarCol, calendarKindOf, calendarRef, employeePolicy, leaveConfigRef, policyBook, reader, weekOf } from './policyStore.js';
 
 /**
@@ -68,7 +68,11 @@ export function branchTypeIds(config: DocumentSnapshot | undefined, branchId: st
   const ids = branchValues(config, branchId).typeIds;
   return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : null;
 }
-export const usedAt = (ids: string[] | null, typeId: string) => ids === null || ids.includes(typeId);
+/**
+ * Whether a branch uses a type. Comp-off is never limited by a branch's list: whether someone may take it is the leave
+ * policy's (its comp-off rule, D63), and a list made before comp-off existed doesn't name it.
+ */
+export const usedAt = (ids: string[] | null, typeId: string) => ids === null || typeId === COMP_OFF_TYPE || ids.includes(typeId);
 
 export async function loadType(tx: Transaction, orgId: string, typeId: string): Promise<LeaveType> {
   const snap = await tx.get(typeRef(orgId, typeId));
@@ -99,6 +103,23 @@ export function bump(tx: Transaction, orgId: string, employee: DocumentSnapshot,
 export function available(balance: DocumentSnapshot, typeId: string): number {
   const t = (balance.get(`types.${typeId}`) as Record<string, number> | undefined) ?? {};
   return days2((t.credited ?? 0) + (t.adjusted ?? 0) - (t.used ?? 0) - (t.pending ?? 0) - (t.carriedOut ?? 0));
+}
+
+/**
+ * Comp-off leave matched to a year's comp-offs (D63): approved ones whole, expired ones with what was left of them
+ * (their lapsed days are gone), and days HR added to the balance by hand, which never expire. `comps` are the year's
+ * comp-off documents of one person; `balance` their balance of that year.
+ */
+export function compOffCover(comps: readonly DocumentSnapshot[], balance: DocumentSnapshot, takings: CompOffTaking[]) {
+  const grants = comps
+    .filter((c) => c.get('status') === 'APPROVED' || c.get('status') === 'EXPIRED')
+    .map((c) => ({ id: c.id, expiresOn: c.get('expiresOn') as string, days: days2((c.get('days') as number) - ((c.get('lapsedDays') as number | null) ?? 0)) }));
+  const t = (balance.get(`types.${COMP_OFF_TYPE}`) as Record<string, number> | undefined) ?? {};
+  // Credited + adjusted, less what expired (an adjustment too), is what comp-offs and HR together gave.
+  const lapsed = comps.reduce((n, c) => n + (c.get('status') === 'EXPIRED' ? ((c.get('lapsedDays') as number | null) ?? 0) : 0), 0);
+  const given = (t.credited ?? 0) + (t.adjusted ?? 0) + lapsed - (t.carriedOut ?? 0);
+  const fromComps = comps.reduce((n, c) => n + (c.get('status') === 'APPROVED' || c.get('status') === 'EXPIRED' ? (c.get('days') as number) : 0), 0);
+  return allocateCompOff(grants, takings, days2(given - fromComps));
 }
 
 export function ledger(tx: Transaction, entryId: string, orgId: string, employee: DocumentSnapshot, entry: { year: string; typeId: string; kind: string; days: number; by: string; note?: string | null; requestId?: string | null; period?: string | null }) {
@@ -465,7 +486,7 @@ export const apply = command(
       branchId ? tx.get(calendarCol(input.orgId).where('branchId', '==', branchId).where('date', '>=', lo).where('date', '<=', hi)) : null,
       tx.get(balanceRef(input.orgId, employee.id, y)),
       tx.get(requestsCol(input.orgId).where('employeeId', '==', employee.id).where('year', '==', y)),
-      input.typeId === COMP_OFF_TYPE ? tx.get(compOffsCol(input.orgId).where('employeeId', '==', employee.id).where('status', '==', 'APPROVED')) : null,
+      input.typeId === COMP_OFF_TYPE ? tx.get(compOffsCol(input.orgId).where('employeeId', '==', employee.id).where('year', '==', y)) : null,
     ]);
     const week = weekOf(employee, rules, branch);
     const calendarOn = new Map((calendar?.docs ?? []).map((c) => [c.get('date') as string, calendarKindOf(c)]));
@@ -489,9 +510,20 @@ export const apply = command(
     if (!type.unlimited && available(balance, input.typeId) < days)
       throw errors.conflict('INSUFFICIENT_BALANCE', `Only ${available(balance, input.typeId)} days of ${type.name} are available for ${y}.`);
     if (compOffs) {
-      // Comp-off days are taken before they expire (D63).
-      const last = compOffs.docs.reduce((a, c) => ((c.get('expiresOn') as string) > a ? (c.get('expiresOn') as string) : a), '');
-      if (input.to > last) throw errors.conflict('COMP_OFF_EXPIRED', last ? `Your comp-off days can be taken up to ${last}.` : 'You have no comp-off days to take.', 'to');
+      // Each comp-off day is taken before the comp-off it uses expires (D63): this request's days and the comp-off
+      // leave already waiting or approved, matched to the comp-offs the earliest to expire first.
+      const held = open.filter((r) => r.get('typeId') === COMP_OFF_TYPE).flatMap((r) => compOffTakings(r.get('dates') as string[], r.get('days') as number));
+      const { short } = compOffCover(compOffs.docs, balance, [...held, ...compOffTakings(dates, days)]);
+      if (short.length) {
+        const last = compOffs.docs.filter((c) => c.get('status') === 'APPROVED').reduce((a, c) => ((c.get('expiresOn') as string) > a ? (c.get('expiresOn') as string) : a), '');
+        throw errors.conflict(
+          'COMP_OFF_EXPIRED',
+          last
+            ? `${self ? 'Your' : `${employee.get('fullName')}'s`} comp-off days don't reach ${short[0].date}: each one must be taken before it expires, and the last expires on ${last}.`
+            : `${self ? 'You have' : `${employee.get('fullName')} has`} no comp-off days to take.`,
+          'to',
+        );
+      }
     }
 
     // Approving now: the days' attendance is read here, before the first write.
@@ -519,7 +551,7 @@ export const apply = command(
       sandwich,
       months: [...new Set(dates.map(monthOf))],
       days,
-      policyId: policy.policyId,
+      policyId: policy.idIn(monthOf(input.from)),
       year: y,
       reason: input.reason,
       status: leaveRequestMachine.start(approved ? 'APPROVED' : 'PENDING'),

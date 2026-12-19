@@ -24,33 +24,38 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 
 export const RELEASES: Release[] = [
   {
-    date: '2026-12-18',
+    date: '2026-12-19',
     title: 'Leave policies per job title',
     for: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
     lines: [
       'Master control → Leave policies: a policy gives leave types with their own days a year, how they are credited (monthly, yearly, after probation or by hand), how many carry forward and whether unused days may be paid out, and its own working week (weekdays off and alternate Saturdays).',
       'Each job title follows a policy, and the rest follow the default; HR can pick another for one person from their profile (Leave → Change leave policy).',
       'Press “Set up the Standard policy” once: it is exactly what everyone has today, so nobody’s leave changes until you change it. A change to a policy starts next month and never rewrites what was credited or finalized.',
+      'Moving a person or a job title to another policy, or giving someone a new job title, also starts next month: the days already worked this month keep the policy they started with. Their Leave tab shows the one coming.',
+      'A branch’s own list of leave types no longer hides Comp-off: the person’s policy decides it.',
     ],
   },
   {
-    date: '2026-12-18',
+    date: '2026-12-19',
     title: 'Holiday calendar for each branch',
     for: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
     lines: [
       'Staff → Holiday calendar shows a branch’s year: the organisation’s holidays and the branch’s own changes. Export it to Excel or CSV.',
       'A branch manager asks for a holiday, an extra working day or a half day at the branch, with the reason; HR approves or rejects it. Approved days count in attendance and leave.',
       'A month that is finalized can no longer change.',
+      'A change can’t be approved, or undone, on a day someone at the branch has leave or short leave waiting or approved: the message names them. Cancel their leave first and apply again after.',
+      'Check-in kiosks follow the calendar: awake on an extra working day, asleep on the branch’s own holiday.',
     ],
   },
   {
-    date: '2026-12-18',
+    date: '2026-12-19',
     title: 'Late marks, short leave, the sandwich rule and comp-offs',
     for: ['ALL_STAFF'],
     lines: [
       'Where your leave policy says so, My leave has “Ask for short leave” (a few hours of one day) and “Ask for a comp-off” (a day back for working on a weekly off or holiday). Both are approved like leave.',
-      'An approved comp-off adds a day to your Comp-off balance; use it before the date shown, or it expires.',
-      'Your policy may allow a number of late marks a month; beyond them, each further one (or every few) takes half a day when the month is finalized. The register shows the reason on the day.',
+      'An approved comp-off adds a day to your Comp-off balance; use it before the date shown, or it expires. Each day you take uses the comp-off that expires first, so leave after a day’s expiry date can’t use that day.',
+      'Your policy may allow a number of late marks a month; beyond them, each further one (or every few) takes half a day when the month is finalized. The register shows the reason on the day. Coming in late on a weekly off or holiday you chose to work doesn’t count.',
+      'Short leave excuses only the time it covers: short leave from the start of the day lets you come in later, short leave to the end of the day lets you leave earlier.',
       'With the sandwich rule on, weekly offs and holidays between two days of leave count as leave too; the request says which days.',
       'Leave approvers find short leave and comp-offs on their own tabs under Staff → Leave.',
     ],
