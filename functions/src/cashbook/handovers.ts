@@ -59,8 +59,9 @@ function handoverView(d: FirebaseFirestore.DocumentSnapshot) {
 }
 
 /**
- * A branch's handovers, newest first; without a branch, those waiting to be received anywhere in the organization,
- * for those who receive cash for it.
+ * A branch's handovers, newest first; without a branch, those waiting for the caller to receive them, from any branch
+ * (for those who receive cash for the organization). The query asks only for the caller's, so handovers waiting for
+ * someone else never fill the list before theirs.
  */
 export const list = query('cash-handovers', z.strictObject({ orgId: id, branchId: id.optional() }), async ({ actor, input }) => {
   if (input.branchId) {
@@ -69,7 +70,7 @@ export const list = query('cash-handovers', z.strictObject({ orgId: id, branchId
     return { handovers: snap.docs.map(handoverView) };
   }
   await actor.require('cash.manage', input.orgId, ALL_BRANCHES);
-  const snap = await handoversCol(input.orgId).where('status', '==', 'SUBMITTED').orderBy('createdAt', 'desc').limit(200).get();
+  const snap = await handoversCol(input.orgId).where('to.uid', '==', actor.uid).where('status', '==', 'SUBMITTED').orderBy('createdAt', 'desc').limit(200).get();
   return { handovers: snap.docs.map(handoverView) };
 });
 

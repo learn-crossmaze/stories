@@ -1929,6 +1929,10 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
+          "fieldPath": "to.uid",
+          "order": "ASCENDING"
+        },
+        {
           "fieldPath": "status",
           "order": "ASCENDING"
         },
@@ -2044,6 +2048,28 @@
       "fields": [
         {
           "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "submittedAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "expenses",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "approval.level",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "branchId",
           "order": "ASCENDING"
         },
         {

@@ -11,9 +11,11 @@ export const ENTRY_KINDS = ['PAYMENT', 'REFUND', 'OTHER_IN', 'OTHER_OUT', 'HANDO
 export type EntryKind = (typeof ENTRY_KINDS)[number];
 export type Direction = 'IN' | 'OUT';
 export type HandoverStatus = 'SUBMITTED' | 'RECEIVED' | 'RETURNED' | 'WITHDRAWN';
-/** Notes and coins counted at a close, in rupees (functions/src/cashbook/model.ts DENOMINATIONS). */
-export const DENOMINATIONS = ['2000', '500', '200', '100', '50', '20', '10', '5', '2', '1'] as const;
+/** Notes and coins counted at a close: rupees, and the 50-paise coin (functions/src/cashbook/model.ts DENOMINATIONS). */
+export const DENOMINATIONS = ['2000', '500', '200', '100', '50', '20', '10', '5', '2', '1', '50p'] as const;
 export type Denomination = (typeof DENOMINATIONS)[number];
+/** What one note or coin is worth, in paise. */
+export const paiseOfDenomination = (d: Denomination) => (d === '50p' ? 50 : Number(d) * 100);
 
 export interface BookState {
   drawerMinor: number;
@@ -186,7 +188,7 @@ export async function spendPetty(orgId: string, branchId: string, input: { amoun
 export const fetchReceipt = (orgId: string, entryId: string) => fetchFile('cash-receipt', { orgId, entryId });
 
 export const cashReceivers = (orgId: string, branchId: string) => call<{ receivers: Person[] }>('cash-receivers', { orgId, branchId }).then((r) => r.receivers);
-/** A branch's handovers; with no branch, those waiting to be received anywhere (for those who receive cash for the organization). */
+/** A branch's handovers; with no branch, those waiting for the caller to receive them, from any branch (for those who receive cash for the organization). */
 export const listHandovers = (orgId: string, branchId: string | null) => call<{ handovers: Handover[] }>('cash-handovers', { orgId, ...(branchId ? { branchId } : {}) }).then((r) => r.handovers);
 export const handOver = (orgId: string, branchId: string, amountMinor: number, toUid: string, note: string) =>
   command<{ handoverId: string; number: string }>('cash-handOver', { orgId, branchId, amountMinor, toUid, note });
@@ -198,11 +200,27 @@ export const closeDay = (orgId: string, branchId: string, input: { day: string; 
   command<{ day: string; differenceMinor: number }>('cash-closeDay', { orgId, branchId, ...input });
 export const listCloses = (orgId: string, branchId: string) => call<{ closes: Close[] }>('cash-closes', { orgId, branchId }).then((r) => r.closes);
 
+/** A delivery fee taken in cash at the door, still with the rider (docs/DELIVERY.md §3). */
+export interface FeeWithRider {
+  deliveryId: string;
+  memberName: string;
+  memberCode: string;
+  date: string;
+  amountMinor: number;
+  with: { uid: string | null; name: string };
+  reportedAt: string | null;
+}
+/** Delivery fees still with the riders at a branch (Home delivery's, read by those who see the cash book). */
+export const feesWithRiders = (orgId: string, branchId: string) => call<{ fees: FeeWithRider[]; totalMinor: number }>('deliveries-feesWithRiders', { orgId, branchId });
+/** The rider hands the cash in at the counter: each fee enters the drawer. */
+export const handInFees = (orgId: string, branchId: string, deliveryIds: string[]) =>
+  command<{ count: number; amountMinor: number; day: string | null }>('deliveries-handInFees', { orgId, branchId, deliveryIds });
+
 export const monthReport = (orgId: string, branchId: string, month: string) => call<MonthReport>('cash-month', { orgId, branchId, month });
 export const cashOverview = (orgId: string) => call<Overview>('cash-overview', { orgId });
 
 /** What a count of notes and coins adds up to, in paise. */
-export const countOf = (d: Partial<Record<Denomination, number>>) => Object.entries(d).reduce((sum, [value, n]) => sum + Number(value) * 100 * (n ?? 0), 0);
+export const countOf = (d: Partial<Record<Denomination, number>>) => DENOMINATIONS.reduce((sum, value) => sum + paiseOfDenomination(value) * (d[value] ?? 0), 0);
 
 /** An entry's amount as it moves its book: + in, − out. */
 export const signedOf = (e: Pick<Entry, 'direction' | 'amountMinor'>) => (e.direction === 'IN' ? e.amountMinor : -e.amountMinor);

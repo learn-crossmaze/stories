@@ -148,9 +148,36 @@ describe('raising an expense', () => {
     expect(await failure(list(seniorN))).toBe('FORBIDDEN');
     expect(await failure(ask('expenses-get', { expenseId: theirs.expenseId }, librarian))).toBe('FORBIDDEN');
     const got = await ask<{ can: Record<string, boolean> }>('expenses-get', { expenseId: mine.expenseId }, seniorC);
-    expect(got.can).toEqual({ edit: false, withdraw: false, decide: true, pay: false });
+    expect(got.can).toEqual({ edit: false, withdraw: false, decide: true, pay: false, payFromPetty: false });
     // Waiting for a decision: never one's own.
     expect((await ask<{ expenses: { expenseId: string }[] }>('expenses-toApprove', {}, seniorC)).expenses.map((e) => e.expenseId)).toEqual([mine.expenseId]);
+  });
+});
+
+describe('waiting for a decision', () => {
+  it('lists the caller’s own branches’ expenses even when other branches have a longer backlog', async () => {
+    // As if 300 expenses were waiting at North and above the limit (more than one list shows), all sent earlier.
+    const batch = db.batch();
+    for (let i = 0; i < 301; i++) {
+      batch.set(db.collection(`orgs/${org}/expenses`).doc(), {
+        branchId: nth, number: `EX-NTH-${i}`, kind: 'EXPENSE', category: { id: 'stationery', name: 'Stationery' }, vendor: 'Vendor', description: 'Old',
+        billNumber: '', billDate: TODAY, month: TODAY.slice(0, 7), amountMinor: 100, gstMinor: 0, dueOn: null, attachment: null, noBillReason: 'None',
+        status: 'SUBMITTED', approval: { level: i % 2 ? 'ORG' : 'BRANCH', limitMinor: 50 }, createdBy: { uid: seniorN.uid, name: 'North' },
+        createdAt: new Date(Date.now() - 86_400_000), submittedAt: new Date(Date.now() - 86_400_000 + i), decidedBy: null, decidedAt: null, decisionNote: '', paid: null,
+      });
+    }
+    await batch.commit();
+    const mine = await raise(librarian);
+    const waiting = async (by: TestUser) => (await ask<{ expenses: { expenseId: string }[] }>('expenses-toApprove', {}, by)).expenses.map((e) => e.expenseId);
+    expect(await waiting(seniorC)).toEqual([mine.expenseId]);
+    // Those for all branches see the oldest first, up to the list's size.
+    expect(await waiting(finance)).toHaveLength(300);
+    expect(await waiting(finance)).not.toContain(mine.expenseId);
+    // North's approver sees North's within its limit only (the ones above it are for all branches).
+    expect(await waiting(seniorN)).toEqual([]);
+    const branchApprover = await createUser('sln2@stories.test');
+    await give(branchApprover, ['SENIOR_LIBRARIAN'], [nth]);
+    expect(await waiting(branchApprover)).toHaveLength(151);
   });
 });
 
@@ -298,6 +325,29 @@ describe('paying', () => {
     await call(modules.set, sa, { orgId: org, branchId: cen, states: { cashbook: 'OFF' } });
     expect(await failure(api('expenses-pay', { expenseId: other.expenseId, method: 'PETTY_CASH' }, seniorC))).toBe('MODULE_OFF');
     await api('expenses-pay', { expenseId: other.expenseId, method: 'BANK', paidOn: TODAY, reference: 'UTR0010' }, seniorC);
+  });
+
+  it('from petty cash needs the cash book’s own right at the branch, and a branch still in use', async () => {
+    // A role of the organization's own that pays expenses but keeps no cash book (2026-12-19 review).
+    const payer = await createUser('payer@stories.test');
+    await db.doc(`users/${payer.uid}/memberships/${org}`).set({
+      orgId: org, orgName: 'Stories Corporate', orgType: 'CORPORATE', uid: payer.uid, email: payer.email, displayName: 'Bills Clerk',
+      roles: [], customRoles: ['role_bills'], customPerms: ['expenses.pay'], branchIds: [cen], status: 'ACTIVE',
+    });
+    const e = await approved(2000);
+    await api('cash-topUpPetty', { branchId: cen, amountMinor: 10000, from: 'OFFICE' }, librarian);
+    expect(await failure(api('expenses-pay', { expenseId: e.expenseId, method: 'PETTY_CASH' }, payer))).toBe('FORBIDDEN');
+    expect((await db.doc(`orgs/${org}/cashBooks/${cen}`).get()).get('pettyMinor')).toBe(10000);
+    expect((await expense(e.expenseId)).status).toBe('APPROVED');
+    // By bank needs no cash book.
+    await api('expenses-pay', { expenseId: e.expenseId, method: 'BANK', paidOn: TODAY, reference: 'UTR0011' }, payer);
+    expect((await expense(e.expenseId)).paid).toMatchObject({ method: 'BANK', by: { uid: payer.uid } });
+
+    // A branch archived after the expense was approved: its petty cash takes no more entries.
+    const late = await approved(1000);
+    await db.doc(`orgs/${org}/branches/${cen}`).update({ status: 'ARCHIVED' });
+    expect(await failure(api('expenses-pay', { expenseId: late.expenseId, method: 'PETTY_CASH' }, owner))).toBe('BRANCH_ARCHIVED');
+    expect((await db.doc(`orgs/${org}/cashBooks/${cen}`).get()).get('pettyMinor')).toBe(10000);
   });
 });
 

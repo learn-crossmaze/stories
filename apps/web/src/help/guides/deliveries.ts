@@ -35,7 +35,7 @@ export const guide: Guide = {
         'Open My deliveries on your phone. Each visit shows the address, the books and the fee due.',
         'Press "Report", then "Delivered": who received it, the books you collected and whether you took the fee.',
         'If you could not deliver, choose "Couldn\'t deliver" and give the reason.',
-        'Bring the books back to the branch.',
+        'Bring the books back to the branch. Where the branch keeps a cash book, a fee taken in cash shows as "Cash with" you on the visit until you hand the cash in at the counter.',
       ],
     },
     {
@@ -45,6 +45,7 @@ export const guide: Guide = {
         'Press "Receive books" on the visit. The books are returned as at the desk and go to Inspection.',
         'When one rider has several bags, "Receive all N bags" lists each bag ticked; untick a bag that is not back yet.',
         'A fee not taken at the door can be taken at the counter with "Record fee".',
+        'Cash fees a rider brings back are taken in on the Cash book’s Day tab, under "Delivery fees with riders".',
       ],
     },
   ],

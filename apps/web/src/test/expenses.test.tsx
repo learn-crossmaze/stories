@@ -58,7 +58,7 @@ const expense = (over: Partial<Expense> = {}): Expense => ({
   file: { fileName: 'bill.pdf', contentType: 'application/pdf' }, noBillReason: '', status: 'SUBMITTED', approval: { level: 'BRANCH', limitMinor: 500000 },
   createdBy: { uid: 'lib', name: 'Ravi' }, submittedAt: '2026-12-17T05:00:00Z', decidedBy: null, decidedAt: null, decisionNote: '', paid: null, createdAt: null, updatedAt: null, ...over,
 });
-const detail = (over: Partial<Expense> = {}, can: Partial<ExpenseDetail['can']> = {}): ExpenseDetail => ({ expense: expense(over), can: { edit: false, withdraw: false, decide: false, pay: false, ...can } });
+const detail = (over: Partial<Expense> = {}, can: Partial<ExpenseDetail['can']> = {}): ExpenseDetail => ({ expense: expense(over), can: { edit: false, withdraw: false, decide: false, pay: false, payFromPetty: false, ...can } });
 
 const route = (path: string) =>
   render(
@@ -146,13 +146,19 @@ describe('one expense', () => {
 
   it('pays by bank only with the day and the reference; from petty cash with neither', async () => {
     const user = userEvent.setup();
-    world.respond = ((d: Sent) => (d.action === 'expenses-get' ? detail({ status: 'APPROVED' }, { pay: true }) : {})) as never;
+    world.respond = ((d: Sent) => (d.action === 'expenses-get' ? detail({ status: 'APPROVED' }, { pay: true, payFromPetty: true }) : {})) as never;
     route(paths.adminExpense('x1'));
     await user.click(await screen.findByRole('button', { name: ex.pay }));
     let dialog = await screen.findByRole('dialog', { name: ex.payTitle('EX-CEN-00001') });
     await user.click(within(dialog).getByRole('button', { name: ex.paySave }));
     expect(within(dialog).getByLabelText(ex.bankReference)).toHaveAccessibleDescription(ex.bankReferenceError);
     expect(sent('expenses-pay')).toHaveLength(0);
+    // The server's minimum is 4: a shorter reference is stopped here, not refused after sending.
+    await user.type(within(dialog).getByLabelText(ex.bankReference), 'UTR');
+    await user.click(within(dialog).getByRole('button', { name: ex.paySave }));
+    expect(within(dialog).getByLabelText(ex.bankReference)).toHaveAccessibleDescription(ex.bankReferenceError);
+    expect(sent('expenses-pay')).toHaveLength(0);
+    await user.clear(within(dialog).getByLabelText(ex.bankReference));
     await user.type(within(dialog).getByLabelText(ex.bankReference), 'UTR0001');
     await user.click(within(dialog).getByRole('button', { name: ex.paySave }));
     await waitFor(() => expect(sent('expenses-pay')).toHaveLength(1));
@@ -165,6 +171,17 @@ describe('one expense', () => {
     await user.click(within(dialog).getByRole('button', { name: ex.paySave }));
     await waitFor(() => expect(sent('expenses-pay')).toHaveLength(2));
     expect(sent('expenses-pay')[1]).toMatchObject({ method: 'PETTY_CASH', paidOn: null, reference: '' });
+  });
+
+  it('offers only the bank to someone who keeps no cash book at the branch', async () => {
+    const user = userEvent.setup();
+    world.respond = ((d: Sent) => (d.action === 'expenses-get' ? detail({ status: 'APPROVED' }, { pay: true }) : {})) as never;
+    route(paths.adminExpense('x1'));
+    await user.click(await screen.findByRole('button', { name: ex.pay }));
+    const dialog = await screen.findByRole('dialog', { name: ex.payTitle('EX-CEN-00001') });
+    expect(within(dialog).queryByLabelText(ex.payHow)).toBeNull();
+    expect(within(dialog).getByText(ex.payBankOnly)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(ex.bankReference)).toBeInTheDocument();
   });
 });
 

@@ -8,8 +8,8 @@ right with a **correction**, a new entry. Everything is audited, and the **repor
 cash in hand at every branch, ready to export.
 
 - Server: `functions/src/cashbook/` — `model.ts` (what the documents hold, and `BookWriter`, the one writer every
-  entry goes through), `capture.ts` (cash payments from billing and delivery, and paying an expense from the petty
-  cash), `entries.ts` (the day, other cash in and out, corrections), `petty.ts` (top-ups, spends and their receipts),
+  entry goes through), `capture.ts` (cash payments from billing and delivery, a rider's cash handed in, and paying an
+  expense from the petty cash), `entries.ts` (the day, other cash in and out, corrections), `petty.ts` (top-ups, spends and their receipts),
   `files.ts` (receipts and bills: the uploads), `handovers.ts`, `close.ts`, `reports.ts`; the routes in `index.ts`. The
   handover's states: `functions/src/machines/cashbook.ts` ([STATE_MACHINES.md](STATE_MACHINES.md)).
 - Web: `apps/web/src/admin/cash/` — `CashBook.tsx` (the day, petty cash, handovers and closes), `CashReports.tsx`,
@@ -45,7 +45,8 @@ the **same transaction as the payment**:
 | Where | Entry |
 |---|---|
 | A plan sold at the counter with its payment (`subscriptions-create`), or a waiting plan paid at the counter (`payments-recordOffline`) | *Payment received*, at the member's home branch (a waiting plan: the plan's branch) |
-| A delivery fee paid at the door (`deliveries-report`) or later (`deliveries-recordFee`) | *Payment received*, at the delivery's branch |
+| A delivery fee paid at the counter (`deliveries-recordFee`) | *Payment received*, at the delivery's branch |
+| A delivery fee paid at the door (`deliveries-report`), **once the rider hands it in** (`deliveries-handInFees`, below) | *Payment received*, at the delivery's branch, on the day it is handed in |
 | A refund paid in cash (`payments-refund`) | *Refund paid*, at the payment's branch |
 | A deposit refunded in cash (`deposits-refund`) | *Refund paid*, at the member's home branch |
 
@@ -56,6 +57,17 @@ and the member, and is audited with the payment (whose own audit entry names it)
 moves no cash and is not entered. A **refund paid in cash is entered even when the book shows less** than it pays
 out: the cash has left, and the day's count will show it. UPI, card, bank transfer and online payments are not cash
 and never enter the book.
+
+**Cash a rider took at the door** is not in the drawer yet, so it is not entered when the visit is reported: the
+payment is recorded and the delivery holds the fee as **with the rider** (`feeCash`, [DELIVERY.md](DELIVERY.md) §3),
+so the day's count does not expect cash that is still on the road. The **Day** tab lists the fees still with the
+riders at the branch (`deliveries-feesWithRiders`, `cash.view`; shown where Home delivery is on), grouped by rider
+with their total. When the rider brings the cash to the counter, someone with `cash.manage` there ticks what was
+handed in and **enters it** (`deliveries-handInFees`, audited `cash.deliveryFees`): one *Payment received* per fee,
+with the payment's own id, on the open day, and the fee is no longer with the rider. A fee handed in already, or not
+taken in cash at the door, is refused (`NOT_WITH_RIDER`; of two people receiving the same cash at once, one stands).
+Where the module is off at the branch when the visit is reported, nothing is held or entered, as before; a fee held
+while it was on can be handed in only once it is on again (`MODULE_OFF`).
 
 ## 3. The day, other cash in and out, corrections
 
@@ -121,7 +133,8 @@ person handing it over. **Both people confirm**: the giver by handing it over, t
 `cashHandoverMachine`: waiting to be received → received, sent back or taken back. A handover already decided is
 refused (`ALREADY_DECIDED`). The **Handovers** tab lists the branch's (*Take back* on one still waiting); someone who
 receives cash for the organization also sees, above them, **those waiting for them** from every branch, to receive or
-send back.
+send back. The server asks only for the handovers waiting for the caller (`to.uid`), so many waiting for someone else
+never push theirs out of the list.
 
 **Two at once.** Two handovers (or a handover and a cash out) from the same drawer run in transactions on the same
 book: each is numbered once, and together they never take out more than the drawer holds (the second is refused,
@@ -130,8 +143,9 @@ book: each is numbered once, and together they never take out more than the draw
 
 ## 6. Closing the day
 
-**Close the day** (`cash-closeDay`) counts the drawer: the total, or **by notes and coins** (₹2,000 down to ₹1;
-optional, and they must add up to the total). The count is compared with the book:
+**Close the day** (`cash-closeDay`) counts the drawer: the total, or **by notes and coins** (₹2,000 down to ₹1, and
+the 50 paise coin, so a drawer holding paise can be counted to the paisa; optional, and they must add up to the
+total). The count is compared with the book:
 
 - the same: the day is closed;
 - **different**: a note saying what was found is needed, the **difference is entered on that day** (*Count
@@ -143,7 +157,9 @@ then, the notes and coins, who closed it), and the book remembers the last day c
 more is entered on it or any day before it** (`DAY_CLOSED`); a mistake is put right with a correction on the open day
 (§3). A day can't be closed twice, before it starts, or when a later day already has entries (`LATER_ENTRIES`: close
 the latest day instead). An earlier day that was never closed may be closed while nothing later is entered. The
-**Closes** tab lists the branch's closes, latest first (about two months).
+**Closes** tab lists the branch's closes, latest first (about two months). The day picker on the **Day** tab goes up
+to the open day, so when today is closed the next day (where new entries now go) can be shown, and a notice offers
+it.
 
 ## 7. Reports
 
@@ -177,10 +193,13 @@ figures, a few documents whatever the number of entries.
 | `cash-closes` | query | `cash.view` at the branch | `orgId, branchId` |
 | `cash-month` | query | `cash.view` at the branch | `orgId, branchId, month` |
 | `cash-overview` | query | `cash.view` (the branches it covers) | `orgId` |
+| `deliveries-feesWithRiders` | query | `cash.view` at the branch | `orgId, branchId` → the fees in cash still with the riders, oldest first, and their total |
+| `deliveries-handInFees` | command, audited `cash.deliveryFees` | `cash.manage` at the branch (each delivery's own) | `orgId, branchId, deliveryIds` (1 to 50) |
 
-Every `cash-*` action is in the `cashbook` module and takes a `requestId` (commands are replayed, never repeated).
+Every `cash-*` action is in the `cashbook` module and takes a `requestId` (commands are replayed, never repeated);
+the two `deliveries-*` ones are in Home delivery's, and handing in also needs the cash book On at the branch.
 Entries at an archived branch are refused (`BRANCH_ARCHIVED`). Refusals in plain words: `CASH_SHORT`, `PETTY_SHORT`,
-`DAY_CLOSED`, `LATER_ENTRIES`, `NOT_RECEIVER`, `ALREADY_DECIDED`.
+`DAY_CLOSED`, `LATER_ENTRIES`, `NOT_RECEIVER`, `ALREADY_DECIDED`, `NOT_WITH_RIDER`.
 
 | Where | Holds |
 |---|---|
@@ -194,7 +213,7 @@ Entries at an archived branch are refused (`BRANCH_ARCHIVED`). Refusals in plain
 
 All are read and written only by the functions (the rules deny clients; a rules test checks each collection).
 Composite indexes: `cashEntries` (`branchId`, `day`, `number`), `cashHandovers` (`branchId`, `createdAt` desc) and
-(`status`, `createdAt` desc), `cashCloses` (`branchId`, `day` desc), `cashDays` (`branchId`, `day`).
+(`to.uid`, `status`, `createdAt` desc), `cashCloses` (`branchId`, `day` desc), `cashDays` (`branchId`, `day`).
 
 **Audit.** Each change writes its audit entry in its own transaction; the details of `cash.*` entries are read with
 `cash.view` at the branch (`AUDIT_DETAIL_NEEDS`, D22). A cash payment's entry is audited with the payment.
@@ -203,12 +222,18 @@ Composite indexes: `cashEntries` (`branchId`, `day`, `number`), `cashHandovers` 
 sent back, to the giver), `cash_difference` (a close or a handover counted short or over, to those who receive cash
 for the organization). Each is sent once, keyed by the request.
 
-**Tests.** `functions/test/emulator/cashbook.test.ts`: cash payments entered once by the payment (a replay enters
-nothing more) and a cash refund taken out, nothing entered where the module is off; cash in and out with a reason,
-refused for a role without the right, at another branch and when the drawer holds less, audited; petty cash top-ups
-and spends with a receipt kept privately or a reason; a handover counted with a difference (flagged, both told), only
-by its receiver, taken back and sent back, **two handovers at once from one drawer**; closing by notes and coins, a
-difference entered with a note, nothing entered on a closed day, a correction instead, an earlier day refused once a
-later one has entries; the reports. `functions/test/unit/cashbook.test.ts` (the open day, the month's days, the
-amounts), `functions/test/emulator/routesClosed.test.ts` (every action refused to someone with no role),
-`apps/web/src/test/cashBook.test.tsx` (the day, cash out, closing by count, receiving a handover, the reports).
+**Tests.** `functions/test/emulator/cashbook.test.ts`: cash payments entered once by the payment (a replay, and two
+tries of one request at once, enter nothing more), a plan sold at the counter and a deposit refunded in cash entered
+at the member's home branch, a cash refund taken out, nothing entered where the module is off; cash in and out with a
+reason, refused for a role without the right, at another branch and when the drawer holds less, audited; petty cash
+top-ups and spends with a receipt kept privately or a reason; a handover counted with a difference (flagged, both
+told), only by its receiver, taken back and sent back, **two handovers at once from one drawer**, the waiting list of
+a receiver with many waiting for someone else; closing by notes and coins (50 paise too), a difference entered with a
+note, nothing entered on a closed day, a correction instead, an earlier day refused once a later one has entries; the
+reports. `functions/test/emulator/delivery.test.ts`: a fee taken in cash at the door held with the rider and entered
+only when handed in (refused to a rider, at another branch and once handed in, replayed, audited, two at once), a fee
+recorded at the counter entered at once, nothing held or entered where the module is off.
+`functions/test/unit/cashbook.test.ts` (the open day, the month's days, the amounts),
+`functions/test/emulator/routesClosed.test.ts` (every action refused to someone with no role),
+`apps/web/src/test/cashBook.test.tsx` (the day, the open day after today, cash out, closing by count with 50 paise,
+receiving a handover, handing in a rider's fees, the reports).

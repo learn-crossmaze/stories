@@ -32,7 +32,8 @@ export const guide: Guide = {
       title: 'Pay an approved expense',
       steps: [
         'Open the expense and press "Mark as paid".',
-        'Choose the branch’s petty cash (it is entered in the cash book at once, and the petty cash must hold enough) or the bank, with the day it was paid and the bank reference.',
+        'Choose the branch’s petty cash (it is entered in the cash book at once, and the petty cash must hold enough) or the bank, with the day it was paid and the bank reference (UTR or cheque number, at least 4 letters or numbers).',
+        'Petty cash is offered only to someone who also keeps the branch’s cash book, where the cash book is on; otherwise the expense is paid by bank.',
       ],
     },
     {

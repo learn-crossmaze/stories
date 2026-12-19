@@ -28,8 +28,14 @@ export const ENTRY_KINDS = ['PAYMENT', 'REFUND', 'OTHER_IN', 'OTHER_OUT', 'HANDO
 export type EntryKind = (typeof ENTRY_KINDS)[number];
 export type Direction = 'IN' | 'OUT';
 
-/** Notes and denominations counted when a day is closed (rupees). */
-export const DENOMINATIONS = ['2000', '500', '200', '100', '50', '20', '10', '5', '2', '1'] as const;
+/**
+ * Notes and coins counted when a day is closed: rupees, and the 50-paise coin ('50p'), still money, so a book that
+ * holds paise (a refund of ₹1,250.50) can be matched by a count.
+ */
+export const DENOMINATIONS = ['2000', '500', '200', '100', '50', '20', '10', '5', '2', '1', '50p'] as const;
+export type Denomination = (typeof DENOMINATIONS)[number];
+/** What one note or coin is worth, in paise. */
+export const paiseOfDenomination = (d: Denomination) => (d === '50p' ? 50 : Number(d) * 100);
 
 /** Largest single amount (₹1 crore, in paise): anything more is a typing mistake. */
 export const MAX_AMOUNT = 1_000_000_000;

@@ -2,7 +2,8 @@ import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 import { currentTerm } from '../billing/term.js';
-import { cashCapture } from '../cashbook/capture.js';
+import { keepsCashBook } from '../cashbook/capture.js';
+import { doerOf } from '../cashbook/model.js';
 import { checkLimit, readBorrower, readIssue, requireHomeBranch, type ReturnItem, returnItem, writeIssue, writeReturns } from '../circulation/circulation.js';
 import { recordAudit } from '../core/audit.js';
 import { type CallContext, command } from '../core/callable.js';
@@ -30,6 +31,7 @@ import {
   deliveriesCol,
   deliveryAddress,
   FEE_METHODS,
+  type FeeCash,
   istDate,
   type Item,
   KINDS,
@@ -329,15 +331,19 @@ export const report = command(
       if (!l.exists || l.get('memberId') !== d.memberId || l.get('status') !== 'ACTIVE') throw errors.conflict('NOT_ON_LOAN', 'One of the collected books is not on loan to this member.');
     }
     const payer = input.fee ? (await loadMember(tx, input.orgId, d.memberId)).member : null;
-    // A fee paid in cash at the door goes into the branch's cash book (the rider brings it to the counter).
-    const cash = input.fee?.method === 'OFFLINE_CASH' ? await cashCapture(tx, input.orgId, d.branchId, actor) : null;
+    // A fee paid in cash at the door is in the rider's pocket, not the drawer: where the branch keeps a cash book it is
+    // held as "with the rider" and entered when it is handed in at the counter (deliveries-handInFees).
+    const withRider = input.fee?.method === 'OFFLINE_CASH' && d.fee.amountMinor > 0 && (await keepsCashBook(input.orgId, d.branchId));
 
     const collected: Item[] = loans.map((l) => ({ loanId: l.id, copyId: l.get('copyId'), copyCode: l.get('copyCode'), bookTitle: l.get('bookTitle') }));
     const comingBack = collected.length + (delivered ? 0 : d.sent.length);
     const status = deliveryMachine.assert(d.status, comingBack ? 'RETURNING' : delivered ? 'COMPLETED' : 'FAILED');
-    const fee = input.fee ? collectFee(tx, input.orgId, input.deliveryId, d, payer!.code, input.fee.method, input.fee.reference, actor.uid, cash) : d.fee;
+    const fee = input.fee ? collectFee(tx, input.orgId, input.deliveryId, d, payer!.code, input.fee.method, input.fee.reference, actor.uid) : d.fee;
+    const feeCash: FeeCash | null = withRider
+      ? { status: 'WITH_RIDER', amountMinor: fee.amountMinor, paymentId: fee.paymentId!, with: d.rider ? { uid: d.rider.uid, name: d.rider.name } : { uid: null, name: d.courier?.name || doerOf(actor).name } }
+      : null;
     tx.update(ref, {
-      status, outcome: input.outcome, collected, fee, failReason: delivered ? null : input.failReason, handedTo: input.handedTo || null,
+      status, outcome: input.outcome, collected, fee, ...(feeCash ? { feeCash } : {}), failReason: delivered ? null : input.failReason, handedTo: input.handedTo || null,
       reportedAt: FieldValue.serverTimestamp(), reportedBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
       ...(status === 'RETURNING' ? {} : { closedAt: FieldValue.serverTimestamp() }),
     });
@@ -347,7 +353,7 @@ export const report = command(
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: delivered ? 'delivery.delivered' : 'delivery.failed', entityType: 'delivery', entityId: input.deliveryId, branchId: d.branchId, memberId: d.memberId,
       before: { status: 'OUT' },
-      after: { status, collected: collected.map((c) => c.copyCode), feePaid: !!input.fee, feePaymentId: fee.paymentId ?? null, reason: input.failReason || null },
+      after: { status, collected: collected.map((c) => c.copyCode), feePaid: !!input.fee, feePaymentId: fee.paymentId ?? null, feeWithRider: !!feeCash, reason: input.failReason || null },
     });
     return { status };
   },

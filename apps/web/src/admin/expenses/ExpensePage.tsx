@@ -40,7 +40,7 @@ function ApproveDialog({ orgId, e, onClose, onDone }: { orgId: string; e: Expens
   );
 }
 
-function PayDialog({ orgId, e, onClose, onDone }: { orgId: string; e: Expense; onClose: () => void; onDone: () => void }) {
+function PayDialog({ orgId, e, fromPetty, onClose, onDone }: { orgId: string; e: Expense; fromPetty: boolean; onClose: () => void; onDone: () => void }) {
   const [method, setMethod] = useState<PayMethod>('BANK');
   const [paidOn, setPaidOn] = useState(todayIST());
   const [reference, setReference] = useState('');
@@ -48,7 +48,8 @@ function PayDialog({ orgId, e, onClose, onDone }: { orgId: string; e: Expense; o
   const bank = method === 'BANK';
   const errors = {
     paidOn: bank && !(isDay(paidOn) && paidOn <= todayIST()) ? ex.paidOnError : undefined,
-    reference: bank && reference.trim().length < 2 ? ex.bankReferenceError : undefined,
+    // The server's own minimum (expenses-pay): a UTR or cheque number is never shorter.
+    reference: bank && reference.trim().length < 4 ? ex.bankReferenceError : undefined,
   };
   const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
@@ -61,16 +62,20 @@ function PayDialog({ orgId, e, onClose, onDone }: { orgId: string; e: Expense; o
     <Dialog title={ex.payTitle(e.number)} onClose={onClose} busy={busy} narrow>
       <Form onSubmit={submit} issues={issues}>
         <p className="muted">{ex.payBody(money(e.amountMinor), e.vendor)}</p>
-        <SelectField
-          name="method"
-          label={ex.payHow}
-          value={method}
-          onChange={setMethod}
-          options={[
-            { value: 'BANK', label: ex.payBank },
-            { value: 'PETTY_CASH', label: ex.payPetty },
-          ]}
-        />
+        {fromPetty ? (
+          <SelectField
+            name="method"
+            label={ex.payHow}
+            value={method}
+            onChange={setMethod}
+            options={[
+              { value: 'BANK', label: ex.payBank },
+              { value: 'PETTY_CASH', label: ex.payPetty },
+            ]}
+          />
+        ) : (
+          <p className="muted small">{ex.payBankOnly}</p>
+        )}
         {bank && (
           <>
             <TextField name="paidOn" label={ex.paidOn} type="date" value={paidOn} onChange={setPaidOn} error={touched ? errors.paidOn : undefined} />
@@ -234,7 +239,7 @@ export function ExpensePage() {
           }}
         />
       )}
-      {open === 'pay' && <PayDialog orgId={org.id} e={e} onClose={() => setOpen(null)} onDone={() => after(ex.paidDone)} />}
+      {open === 'pay' && <PayDialog orgId={org.id} e={e} fromPetty={data.can.payFromPetty} onClose={() => setOpen(null)} onDone={() => after(ex.paidDone)} />}
     </>
   );
 }

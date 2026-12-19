@@ -16,7 +16,15 @@ export const guide: Guide = {
       steps: [
         'Open Cash and bills → Cash book. The top shows the cash in hand (in the counter’s drawer), the petty cash, any cash on its way to the accountant and the last day closed.',
         'The Day tab lists the day’s entries, each with its running balance. Cash plan payments, delivery fees and cash refunds taken at the counter appear by themselves: don’t enter them again.',
-        'Use "Day before", "Day after" or the date to look at another day. "Export" saves the day’s entries as Excel or CSV.',
+        'Use "Day before", "Day after" or the date to look at another day. Once today is closed, new entries count towards tomorrow: press "Show" in the note at the top to see that day. "Export" saves the day’s entries as Excel or CSV.',
+      ],
+    },
+    {
+      title: 'Take in delivery fees from a rider',
+      steps: [
+        'A delivery fee a rider took in cash at the door is not in the drawer yet. Where home delivery is on, the Day tab lists "Delivery fees with riders": each rider, how many fees and how much.',
+        'When the rider brings the cash to the counter, count it and press Received beside their name.',
+        'Tick the fees the cash covers and press Received. Each fee is entered in the drawer as a payment received, and is no longer shown with the rider.',
       ],
     },
     {
@@ -45,7 +53,7 @@ export const guide: Guide = {
       title: 'Hand cash over to the accountant',
       steps: [
         'On the Day tab press "Hand cash over", choose who receives it (someone with the cash book for all branches) and type the amount. It leaves the drawer now and shows as on its way.',
-        'They are told. They open the Handovers tab, count the cash and press Receive, typing the amount they counted. A difference is flagged: both of you, and those who receive cash, are told.',
+        'They are told. They open the Handovers tab, where the handovers waiting for them are at the top, count the cash and press Receive, typing the amount they counted. A difference is flagged: both of you, and those who receive cash, are told.',
         'They can press "Send back" instead, and before it is received the branch can press "Take back": either way the cash returns to the drawer with a new entry.',
       ],
     },
@@ -53,7 +61,7 @@ export const guide: Guide = {
       title: 'Close the day',
       steps: [
         'At the end of the day count the drawer and press "Close the day". The page shows what the book says should be there.',
-        'Type the amount counted, or tick "Count by notes and coins" and type how many of each. If it differs from the book, say what you found: the difference is entered on that day and those who receive cash are told.',
+        'Type the amount counted, or tick "Count by notes and coins" and type how many of each, from ₹2,000 notes down to 50 paise coins. If it differs from the book, say what you found: the difference is entered on that day and those who receive cash are told.',
         'Once closed, nothing more is entered on that day. Cash taken later counts towards the next day. The Closes tab lists every close with its count.',
       ],
     },
@@ -78,6 +86,7 @@ export const guide: Guide = {
   ],
   tips: [
     'The cash book is switched on per branch in Master control → Modules. While it is off, cash payments are taken as before and nothing is entered.',
+    'Cash a rider takes at the door is entered on the day it is handed in, not the day of the visit, so the evening count only expects cash that is in the drawer.',
     'Every entry, handover and close is in the activity log.',
     'A receipt photo is made smaller before it is sent; a file over 5 MB is refused.',
   ],

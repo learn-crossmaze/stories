@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import * as deposits from '../../src/billing/deposits.js';
 import * as plans from '../../src/billing/plans.js';
 import * as refunds from '../../src/billing/refunds.js';
 import * as subs from '../../src/billing/subscriptions.js';
@@ -79,6 +80,27 @@ async function memberWithCashPlan(name: string, method = 'OFFLINE_CASH') {
   return { memberId, paymentId: pay.id, totalMinor: amountDue.totalMinor };
 }
 
+/** A plan sold and paid at the counter in one step (subscriptions-create with its payment). */
+async function soldAtCounter(name: string, branchId = cen, by: TestUser = librarian, method = 'OFFLINE_CASH') {
+  const phone = `98${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+  const { memberId } = await call<{ memberId: string }>(members.register, by, { orgId: org, homeBranchId: branchId, fullName: name, dob: '1990-05-01', phone, address });
+  // Monthly ₹300 and the ₹1,000 deposit.
+  const totalMinor = 130000;
+  await call(subs.create, by, { orgId: org, memberId, planId, payment: { method, amountMinor: totalMinor, ...(method === 'OFFLINE_CASH' ? {} : { reference: 'UTR123456' }) } });
+  const pay = (await db.collection(`orgs/${org}/payments`).where('memberId', '==', memberId).get()).docs[0];
+  return { memberId, paymentId: pay.id, totalMinor };
+}
+
+/** The member's plan ended and their deposit refunded in cash (deposits-refund). */
+async function refundDeposit(memberId: string) {
+  const subsOf = await db.collection(`orgs/${org}/subscriptions`).where('memberId', '==', memberId).get();
+  await Promise.all(subsOf.docs.map((d) => d.ref.update({ endAt: new Date(Date.now() - 1000) })));
+  await call(deposits.startSettlement, finance, { orgId: org, memberId });
+  await call(deposits.refund, finance, { orgId: org, memberId, method: 'OFFLINE_CASH' });
+  const out = (await db.collection(`orgs/${org}/payments`).where('memberId', '==', memberId).where('purpose', '==', 'DEPOSIT_REFUND').get()).docs[0];
+  return { paymentId: out.id };
+}
+
 beforeEach(async () => {
   await resetEmulators();
   sa = await createUser('sa@stories.test', { superAdmin: true });
@@ -128,9 +150,53 @@ describe('cash taken and paid at the counter', () => {
   it('is taken as before, with nothing entered, where the cash book is off', async () => {
     await call(modules.set, sa, { orgId: org, branchId: cen, states: { cashbook: 'OFF' } });
     await memberWithCashPlan('Meera Pillai');
+    // Sold and paid in one step, and a deposit refunded in cash: nothing entered either.
+    const sold = await soldAtCounter('Rohan Das');
+    await refundDeposit(sold.memberId);
     expect((await db.collection(`orgs/${org}/cashEntries`).get()).size).toBe(0);
+    expect((await db.collection(`orgs/${org}/cashBooks`).get()).size).toBe(0);
     expect(await failure(bookOf(cen))).toBe('MODULE_OFF');
     expect(await failure(cashIn(1000))).toBe('MODULE_OFF');
+  });
+
+  it('a payment replayed enters nothing more: one entry, and the drawer moved once', async () => {
+    const phone = `98${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+    const { memberId } = await call<{ memberId: string }>(members.register, librarian, { orgId: org, homeBranchId: cen, fullName: 'Kavya Iyer', dob: '1990-05-01', phone, address });
+    const { subscriptionId, amountDue } = await call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, librarian, { orgId: org, memberId, planId });
+    const requestId = randomUUID();
+    const pay = () => call<{ paymentId: string }>(subs.recordOfflinePayment, librarian, { orgId: org, subscriptionId, method: 'OFFLINE_CASH', amountMinor: amountDue.totalMinor }, requestId);
+    // Two tries of the same request at once (a double tap on a slow line), then a retry later.
+    const [first, second] = await Promise.all([pay(), pay()]);
+    expect(second).toEqual(first);
+    expect(await pay()).toEqual(first);
+    expect((await db.collection(`orgs/${org}/cashEntries`).where('payment.paymentId', '==', first.paymentId).get()).docs.map((d) => d.id)).toEqual([`p_${first.paymentId}`]);
+    const view = await bookOf(cen);
+    expect(view.book.drawerMinor).toBe(amountDue.totalMinor);
+    expect(view.figures).toMatchObject({ drawerInMinor: amountDue.totalMinor, entryCount: 1 });
+  });
+
+  it('a plan sold and paid in cash in one step is entered at the member’s home branch', async () => {
+    // North's member, sold at North: North's book, not Central's.
+    const sold = await soldAtCounter('Anil Menon', nth, seniorN);
+    const entry = (await db.doc(`orgs/${org}/cashEntries/p_${sold.paymentId}`).get()).data();
+    expect(entry).toMatchObject({ branchId: nth, book: 'DRAWER', kind: 'PAYMENT', direction: 'IN', amountMinor: sold.totalMinor, payment: { memberId: sold.memberId, purpose: 'SUBSCRIPTION' } });
+    expect((await bookOf(nth, seniorN)).book.drawerMinor).toBe(sold.totalMinor);
+    expect((await bookOf(cen)).entries).toEqual([]);
+    // By UPI in one step: nothing entered.
+    const upi = await soldAtCounter('Leela Thomas', cen, librarian, 'OFFLINE_UPI');
+    expect((await db.doc(`orgs/${org}/cashEntries/p_${upi.paymentId}`).get()).exists).toBe(false);
+  });
+
+  it('a deposit refunded in cash leaves the home branch’s drawer, even past what the book holds', async () => {
+    const paid = await memberWithCashPlan('Meera Pillai');
+    // ₹1,300 came in; ₹1,000 of it went to the bank, so the drawer holds less than the ₹1,000 deposit.
+    await api('cash-record', { branchId: cen, direction: 'OUT', amountMinor: 100000, reason: 'Taken to the bank' }, librarian);
+    const refunded = await refundDeposit(paid.memberId);
+    const entry = (await db.doc(`orgs/${org}/cashEntries/p_${refunded.paymentId}`).get()).data();
+    expect(entry).toMatchObject({ branchId: cen, book: 'DRAWER', kind: 'REFUND', direction: 'OUT', amountMinor: 100000, payment: { memberId: paid.memberId, purpose: 'DEPOSIT_REFUND' } });
+    // The cash left all the same: the book shows it short, and the day's count will show why.
+    expect((await bookOf(cen)).book.drawerMinor).toBe(paid.totalMinor - 200000);
+    expect((await bookOf(nth, seniorN)).entries).toEqual([]);
   });
 });
 
@@ -277,6 +343,23 @@ describe('a handover to the accountant', () => {
     expect(await auditEntries(org, 'cash.handoverReturn')).toHaveLength(1);
   });
 
+  it('lists those waiting for the receiver even when others have a longer backlog', async () => {
+    // As if 200 handovers were waiting for someone else (more than one list shows), all newer than the receiver's.
+    await cashIn(10000);
+    const mine = await handOver(5000, owner.uid);
+    const batch = db.batch();
+    for (let i = 0; i < 201; i++) {
+      batch.set(db.collection(`orgs/${org}/cashHandovers`).doc(), {
+        branchId: nth, branchName: 'North', number: `CH-NTH-${i}`, amountMinor: 100, status: 'SUBMITTED', from: { uid: seniorN.uid, name: 'North' },
+        to: { uid: finance.uid, name: 'Finance' }, note: '', day: TODAY, createdAt: new Date(Date.now() + 60_000 + i),
+      });
+    }
+    await batch.commit();
+    const waiting = await ask<{ handovers: { handoverId: string }[] }>('cash-handovers', {}, owner);
+    expect(waiting.handovers.map((h) => h.handoverId)).toEqual([mine.handoverId]);
+    expect((await ask<{ handovers: unknown[] }>('cash-handovers', {}, finance)).handovers).toHaveLength(200);
+  });
+
   it('two at once from one drawer: each is numbered once, and the drawer never pays out more than it holds', async () => {
     await cashIn(100000);
     const both = await Promise.allSettled([handOver(60000, finance.uid, librarian), handOver(60000, owner.uid, seniorC)]);
@@ -339,6 +422,13 @@ describe('closing the day', () => {
     const [audit] = await expectDetailsApart(org, 'cash.close', 'cash.view');
     expect(audit).toMatchObject({ branchId: cen, reason: 'Short by ₹10', after: { closedThrough: TODAY, countedMinor: 49000, differenceMinor: -1000 } });
     expect(await auditEntries(org, 'cash.correct')).toHaveLength(1);
+  });
+
+  it('matches a book holding paise with a count that has 50-paise coins', async () => {
+    await cashIn(125050);
+    const closed = await api('cash-closeDay', { branchId: cen, countedMinor: 125050, denominations: { '500': 2, '200': 1, '50': 1, '50p': 1 } }, librarian);
+    expect(closed).toMatchObject({ day: TODAY, differenceMinor: 0 });
+    expect((await db.doc(`orgs/${org}/cashCloses/${cen}_${TODAY}`).get()).get('denominations')).toEqual({ '500': 2, '200': 1, '50': 1, '50p': 1 });
   });
 
   it('refuses an earlier day once a later one has entries', async () => {

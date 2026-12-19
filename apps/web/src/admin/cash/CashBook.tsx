@@ -18,7 +18,10 @@ import {
   type Denomination,
   type Direction,
   type Entry,
+  feesWithRiders,
+  type FeeWithRider,
   fetchReceipt,
+  handInFees,
   handOver,
   type Handover,
   type HandoverStatus,
@@ -329,6 +332,127 @@ function CloseDialog({ orgId, branchId, day, expectedMinor, onClose, onDone }: {
   );
 }
 
+// ------------------------------------------------------------------ delivery fees with riders
+
+/** One rider's fees: who has the cash, and the deliveries it was taken at. */
+interface RiderGroup {
+  key: string;
+  name: string;
+  fees: FeeWithRider[];
+  totalMinor: number;
+}
+
+function byRider(fees: FeeWithRider[]): RiderGroup[] {
+  const groups = new Map<string, RiderGroup>();
+  for (const f of fees) {
+    const key = `${f.with.uid ?? ''}|${f.with.name}`;
+    const g = groups.get(key) ?? { key, name: f.with.name, fees: [], totalMinor: 0 };
+    g.fees.push(f);
+    g.totalMinor += f.amountMinor;
+    groups.set(key, g);
+  }
+  return [...groups.values()];
+}
+
+/** The cash a rider brings to the counter: the fees ticked are entered in the drawer as they are received. */
+function HandInDialog({ orgId, branchId, group, onClose, onDone }: { orgId: string; branchId: string; group: RiderGroup; onClose: () => void; onDone: (note: string) => void }) {
+  const [picked, setPicked] = useState<string[]>(group.fees.map((f) => f.deliveryId));
+  const totalMinor = group.fees.filter((f) => picked.includes(f.deliveryId)).reduce((sum, f) => sum + f.amountMinor, 0);
+  const { busy, error, issues, submit } = useSubmit(async () => {
+    if (!picked.length) return;
+    const r = await handInFees(orgId, branchId, picked);
+    onDone(cb.handedIn(money(r.amountMinor), group.name));
+    onClose();
+  });
+  return (
+    <Dialog title={cb.handInTitle(group.name)} onClose={onClose} busy={busy} narrow>
+      <Form onSubmit={submit} issues={issues}>
+        <p className="muted">{cb.handInBody}</p>
+        <fieldset className="checklist">
+          <legend>{cb.handInWhich}</legend>
+          {group.fees.map((f) => (
+            <label key={f.deliveryId} className="check">
+              <input
+                type="checkbox"
+                checked={picked.includes(f.deliveryId)}
+                onChange={(e) => setPicked((list) => (e.target.checked ? [...list, f.deliveryId] : list.filter((x) => x !== f.deliveryId)))}
+              />
+              {cb.riderFee(f.memberName, dayWords(f.date), money(f.amountMinor))}
+            </label>
+          ))}
+        </fieldset>
+        <p aria-live="polite">
+          <strong>{cb.handInTotal(money(totalMinor))}</strong>
+        </p>
+        <FormError error={error} />
+        <DialogActions busy={busy} submitLabel={cb.handInSave} onCancel={onClose} disabled={!picked.length} />
+      </Form>
+    </Dialog>
+  );
+}
+
+/**
+ * Delivery fees taken in cash at the door and not handed in yet: not in the drawer (the rider has the cash), so the
+ * close doesn't count them; received here, they are entered in the drawer.
+ */
+function RiderFees({ orgId, branchId, mayManage, onDone }: { orgId: string; branchId: string; mayManage: boolean; onDone: (note: string) => void }) {
+  const list = useAsync(() => feesWithRiders(orgId, branchId), [orgId, branchId]);
+  const [handing, setHanding] = useState<RiderGroup | null>(null);
+  const groups = byRider(list.data?.fees ?? []);
+  if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;
+  if (!groups.length) return null;
+  return (
+    <section className="section" aria-labelledby="cash-riders">
+      <h2 id="cash-riders">{cb.ridersTitle(money(list.data?.totalMinor ?? 0))}</h2>
+      <p className="muted">{cb.ridersHint}</p>
+      <TableWrap label={cb.ridersLabel}>
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col">{cb.colRider}</th>
+              <th scope="col">{cb.colFees}</th>
+              <th scope="col" className="num">
+                {cb.colAmount}
+              </th>
+              <th scope="col">
+                <span className="sr-only">{cb.colActions}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((g) => (
+              <tr key={g.key}>
+                <td>{g.name}</td>
+                <td className="small">{g.fees.map((f) => f.memberName).join(', ')}</td>
+                <td className="num">{money(g.totalMinor)}</td>
+                <td className="cell-actions">
+                  {mayManage && (
+                    <button type="button" className="btn btn-outlined" onClick={() => setHanding(g)} aria-label={cb.handInLabel(g.name)}>
+                      {cb.handIn}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableWrap>
+      {handing && (
+        <HandInDialog
+          orgId={orgId}
+          branchId={branchId}
+          group={handing}
+          onClose={() => setHanding(null)}
+          onDone={(note) => {
+            list.reload();
+            onDone(note);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
 // ------------------------------------------------------------------ the day's entries
 
 function EntryTable({ orgId, entries, showBook, onCorrect }: { orgId: string; entries: Entry[]; showBook: boolean; onCorrect: ((e: Entry) => void) | null }) {
@@ -409,14 +533,19 @@ function entriesSheet(branchName: string, day: string, entries: Entry[]) {
 
 type Dialogs = { kind: 'record'; direction: Direction } | { kind: 'correct'; entry: Entry } | { kind: 'topUp' } | { kind: 'spend' } | { kind: 'handOver' } | { kind: 'close' } | null;
 
-function DayPicker({ day, today, onChange }: { day: string; today: string; onChange: (d: string) => void }) {
+/**
+ * Moves between days, up to the open day: once today is closed, new entries go to tomorrow, and staff must be able to
+ * see them (and correct a mistake) that same evening.
+ */
+function DayPicker({ day, today, openDay, onChange }: { day: string; today: string; openDay: string; onChange: (d: string) => void }) {
+  const last = openDay > today ? openDay : today;
   return (
     <div className="toolbar">
       <button type="button" className="btn btn-text" onClick={() => onChange(addDays(day, -1))}>
         <Icon name="chevronLeft" /> {cb.prevDay}
       </button>
-      <TextField label={cb.dayLabel} type="date" value={day} onChange={(v) => isDay(v) && v <= today && onChange(v)} />
-      <button type="button" className="btn btn-text" disabled={day >= today} onClick={() => onChange(addDays(day, 1))}>
+      <TextField label={cb.dayLabel} type="date" value={day} onChange={(v) => isDay(v) && v <= last && onChange(v)} />
+      <button type="button" className="btn btn-text" disabled={day >= last} onClick={() => onChange(addDays(day, 1))}>
         {cb.nextDay} <Icon name="chevronRight" />
       </button>
       {day !== today && (
@@ -444,7 +573,8 @@ function DaySummary({ data, book }: { data: DayBook; book: 'DRAWER' | 'PETTY' })
 }
 
 function BranchCash({ orgId, branchId, branchName }: { orgId: string; branchId: string; branchName: string }) {
-  const { claims, user } = useAuth();
+  const { claims } = useAuth();
+  const { moduleState } = useWorkspace();
   const [params, setParams] = useSearchParams();
   const tab: Tab = TABS.includes(params.get('tab') as Tab) ? (params.get('tab') as Tab) : 'day';
   const askedDay = params.get('day');
@@ -483,12 +613,21 @@ function BranchCash({ orgId, branchId, branchName }: { orgId: string; branchId: 
           <Stat label={cb.lastClosed} value={d.book.closedThrough ? dayWords(d.book.closedThrough) : cb.notClosedYet} />
         </div>
       )}
-      {d && d.openDay !== d.today && <Notice tone="warn">{cb.openDayNote(dayWords(d.openDay))}</Notice>}
+      {d && d.openDay !== d.today && (
+        <Notice tone="warn">
+          {cb.openDayNote(dayWords(d.openDay))}{' '}
+          {shownDay !== d.openDay && (
+            <button type="button" className="btn btn-text" onClick={() => setDay(d.openDay)}>
+              {cb.showOpenDay(dayWords(d.openDay))}
+            </button>
+          )}
+        </Notice>
+      )}
       {done && <Notice tone="ok">{done}</Notice>}
       <Tabs idBase={idBase} label={cb.tabsLabel} value={tab} onChange={pick} tabs={TABS.map((v) => ({ value: v, label: cb.tabs[v] }))} />
       <TabPanel idBase={idBase} value={tab}>
         {tab === 'handovers' ? (
-          <HandoversTab key={round} orgId={orgId} branchId={branchId} receives={receives} mayManage={mayManage} me={user?.uid ?? ''} onDone={after} />
+          <HandoversTab key={round} orgId={orgId} branchId={branchId} receives={receives} mayManage={mayManage} onDone={after} />
         ) : tab === 'closes' ? (
           <ClosesTab key={round} orgId={orgId} branchId={branchId} />
         ) : data.loading && !d ? (
@@ -497,7 +636,7 @@ function BranchCash({ orgId, branchId, branchName }: { orgId: string; branchId: 
           <ErrorState message={data.error} onRetry={data.reload} />
         ) : d ? (
           <>
-            <DayPicker day={d.day} today={d.today} onChange={setDay} />
+            <DayPicker day={d.day} today={d.today} openDay={d.openDay} onChange={setDay} />
             {tab === 'day' ? (
               <>
                 {mayManage && (
@@ -511,7 +650,7 @@ function BranchCash({ orgId, branchId, branchName }: { orgId: string; branchId: 
                     <button type="button" className="btn btn-outlined" onClick={() => setDialog({ kind: 'handOver' })}>
                       <Icon name="wallet" /> {cb.handOver}
                     </button>
-                    {!closedDay && (
+                    {!closedDay && shownDay <= d.today && (
                       <button type="button" className="btn btn-filled" onClick={() => setDialog({ kind: 'close' })}>
                         <Icon name="check" /> {cb.closeDay}
                       </button>
@@ -519,6 +658,7 @@ function BranchCash({ orgId, branchId, branchName }: { orgId: string; branchId: 
                   </div>
                 )}
                 <DaySummary data={d} book="DRAWER" />
+                {moduleState('deliveries') === 'ON' && <RiderFees key={round} orgId={orgId} branchId={branchId} mayManage={mayManage} onDone={after} />}
                 {d.close && <Notice tone={d.close.differenceMinor ? 'warn' : 'ok'}>{cb.dayClosedBy(d.close.by, money(d.close.countedMinor), cb.diffText(d.close.differenceMinor, money))}</Notice>}
                 {closedDay && <p className="muted">{cb.closedDayNote}</p>}
                 <EntriesSection orgId={orgId} branchName={branchName} data={d} entries={d.entries} showBook onCorrect={mayManage ? (entry) => setDialog({ kind: 'correct', entry }) : null} />
@@ -620,7 +760,7 @@ function HandoverTable({ rows, actions, showBranch }: { rows: Handover[]; action
   );
 }
 
-function HandoversTab({ orgId, branchId, receives, mayManage, me, onDone }: { orgId: string; branchId: string; receives: boolean; mayManage: boolean; me: string; onDone: (note: string) => void }) {
+function HandoversTab({ orgId, branchId, receives, mayManage, onDone }: { orgId: string; branchId: string; receives: boolean; mayManage: boolean; onDone: (note: string) => void }) {
   const mine = useAsync(() => (receives ? listHandovers(orgId, null) : Promise.resolve([])), [orgId, receives]);
   const here = useAsync(() => listHandovers(orgId, branchId), [orgId, branchId]);
   const [receiving, setReceiving] = useState<Handover | null>(null);
@@ -630,7 +770,7 @@ function HandoversTab({ orgId, branchId, receives, mayManage, me, onDone }: { or
     here.reload();
     onDone(note);
   };
-  const waiting = (mine.data ?? []).filter((h) => h.to.uid === me);
+  const waiting = mine.data ?? [];
   return (
     <>
       {receives && (

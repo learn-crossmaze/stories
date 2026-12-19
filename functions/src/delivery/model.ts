@@ -138,6 +138,19 @@ export interface Item {
   bookTitle: string;
 }
 
+/** A fee taken in cash at the door, on its way to the branch's cash book (`Delivery.feeCash`). */
+export interface FeeCash {
+  status: 'WITH_RIDER' | 'HANDED_IN';
+  amountMinor: number;
+  paymentId: string;
+  /** Who took it at the door: the rider (their uid), or the courier or person who reported it (no uid). */
+  with: { uid: string | null; name: string };
+  /** Once handed in: its cash book entry, who received it and when. */
+  entryId?: string;
+  receivedBy?: { uid: string; name: string };
+  receivedAt?: Timestamp;
+}
+
 export interface Delivery {
   branchId: string;
   memberId: string;
@@ -155,6 +168,11 @@ export interface Delivery {
   sent: Item[];
   collected: Item[];
   fee: { amountMinor: number; status: 'FREE' | 'DUE' | 'PAID'; paymentId?: string | null; method?: string | null };
+  /**
+   * A fee paid in cash at the door where the branch keeps a cash book: with the rider (`WITH_RIDER`) until it is
+   * handed in at the counter (`HANDED_IN`, then in the drawer), docs/DELIVERY.md §3. Absent otherwise.
+   */
+  feeCash?: FeeCash | null;
   method: Method | null;
   rider: { uid: string; name: string; phone: string | null } | null;
   courier: { name: string; reference: string; trackingUrl: string | null } | null;

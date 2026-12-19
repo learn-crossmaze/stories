@@ -187,6 +187,7 @@ export const REASONS = {
   OWN_EXPENSE: { kind: "failed-precondition", message: "You can't approve or reject an expense you raised yourself. Someone else decides it." },
   ABOVE_LIMIT: { kind: "failed-precondition", message: "This amount is above the branch's approval limit, so someone who approves for all branches decides it." },
   NO_BILL: { kind: "failed-precondition", message: "Attach the bill or receipt, or say why there is none, before sending it for approval." },
+  NOT_WITH_RIDER: { kind: "failed-precondition", message: "No cash from this delivery is with the rider: it was handed in at the counter already, or the fee wasn't paid in cash at the door." },
   EMAIL_ERROR: { kind: "failed-precondition", message: "The email couldn't be sent. Please try again." },
   EMAIL_NOT_CONFIGURED: { kind: "failed-precondition", message: "Email is not set up yet. A Super Admin sets it up under Master control → Email." },
   NOTHING_TO_REVIEW: { kind: "failed-precondition", message: "There are no changes to review." },

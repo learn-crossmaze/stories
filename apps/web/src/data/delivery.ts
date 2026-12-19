@@ -44,6 +44,8 @@ export interface Delivery {
   sent: Item[];
   collected: Item[];
   fee: { amountMinor: number; status: 'FREE' | 'DUE' | 'PAID'; paymentId?: string | null; method?: string | null };
+  /** A fee taken in cash at the door where the branch keeps a cash book: with the rider until handed in at the counter. */
+  feeCash?: { status: 'WITH_RIDER' | 'HANDED_IN'; amountMinor: number; with: { uid: string | null; name: string } } | null;
   method: DeliveryMethod | null;
   rider: { uid: string; name: string; phone: string | null } | null;
   courier: { name: string; reference: string; trackingUrl: string | null } | null;

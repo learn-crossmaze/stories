@@ -13,7 +13,8 @@ Until the online gateway arrives (Phase 2, Razorpay), subscriptions and deposits
   active subscription is rejected (tested: exactly one payment, one activation).
 - **Cash** taken at the counter is also entered in the branch's **cash book**, in the same transaction, where the
   Cash book module is On there (docs/CASHBOOK.md §2): once per payment, so nobody enters it twice. So are cash
-  refunds (`payments-refund`, `deposits-refund`) and delivery fees paid in cash.
+  refunds (`payments-refund`, `deposits-refund`) and delivery fees paid in cash at the counter; a fee a rider took
+  in cash at the door is entered when the rider hands it in (`deliveries-handInFees`).
 - **Sold and paid in one step:** at the counter, `subscriptions-create` with `payment: {method, amountMinor,
   reference}` does the sale and the payment in the same transaction. The caller needs `subscriptions.manage` **and**
   `payments.recordOffline` at the member's branch, and the amount must equal the plan fee plus the deposit top-up the

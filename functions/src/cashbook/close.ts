@@ -11,7 +11,7 @@ import { errors } from '../core/errors.js';
 import { holdersInOrg, LINKS, notifyNew } from '../core/notify.js';
 import { id } from '../core/schemas.js';
 import { closeView } from './entries.js';
-import { closeRef, closesCol, day, DENOMINATIONS, doerOf, type NewEntry, openBook, readActiveBranch, rupees } from './model.js';
+import { closeRef, closesCol, day, type Denomination, DENOMINATIONS, doerOf, type NewEntry, openBook, paiseOfDenomination, readActiveBranch, rupees } from './model.js';
 
 const denominations = z
   .partialRecord(z.enum(DENOMINATIONS), z.number().int().min(0).max(100_000))
@@ -19,7 +19,7 @@ const denominations = z
   .default(null);
 
 /** The paise a count of notes and coins adds up to. */
-export const countOf = (d: Partial<Record<(typeof DENOMINATIONS)[number], number>>) => Object.entries(d).reduce((sum, [value, n]) => sum + Number(value) * 100 * (n ?? 0), 0);
+export const countOf = (d: Partial<Record<Denomination, number>>) => DENOMINATIONS.reduce((sum, value) => sum + paiseOfDenomination(value) * (d[value] ?? 0), 0);
 
 interface Closed {
   branchId: string;

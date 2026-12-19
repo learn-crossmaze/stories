@@ -54,7 +54,8 @@ export interface Expense {
 export interface ExpenseDetail {
   expense: Expense;
   /** What the caller may do with it now (the server checks again). */
-  can: { edit: boolean; withdraw: boolean; decide: boolean; pay: boolean };
+  /** `payFromPetty`: paying from the petty cash too (the cash book's right at the branch, where it is On). */
+  can: { edit: boolean; withdraw: boolean; decide: boolean; pay: boolean; payFromPetty: boolean };
 }
 
 /** Where a value in effect comes from (functions/src/core/overrides.ts). */

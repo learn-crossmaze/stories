@@ -41,6 +41,7 @@ export const cb = {
   lastClosed: 'Last day closed',
   notClosedYet: 'No day closed yet',
   openDayNote: (day: string) => `Today is closed: new entries count towards ${day}.`,
+  showOpenDay: (day: string) => `Show ${day}`,
 
   // ---- the day
   dayLabel: 'Day',
@@ -124,6 +125,22 @@ export const cb = {
   spent: (number: number) => `The spend was entered as no. ${number}.`,
   pettyEntries: 'Petty cash entries on this day',
 
+  // ---- delivery fees with riders
+  ridersTitle: (total: string) => `Delivery fees with riders: ${total}`,
+  ridersHint: 'Fees taken in cash at the door are not in the drawer until the rider hands them in. Receive them here when the cash reaches the counter: they are entered in the drawer then.',
+  ridersLabel: 'Delivery fees with riders',
+  colRider: 'Rider',
+  colFees: 'Deliveries',
+  handIn: 'Received',
+  handInLabel: (name: string) => `Received from ${name}`,
+  handInTitle: (name: string) => `Cash handed in by ${name}`,
+  handInBody: 'Count the cash, then tick the fees it covers. Each is entered in the drawer as a payment received.',
+  handInWhich: 'Fees handed in',
+  riderFee: (member: string, day: string, amount: string) => `${member}, ${day}: ${amount}`,
+  handInTotal: (amount: string) => `Into the drawer: ${amount}`,
+  handInSave: 'Received',
+  handedIn: (amount: string, name: string) => `${amount} received from ${name} and entered in the drawer.`,
+
   // ---- handovers
   handOver: 'Hand cash over',
   handOverTitle: 'Hand cash over to the accountant',
@@ -173,8 +190,8 @@ export const cb = {
   expected: (amount: string) => `The book says ${amount} should be in the drawer.`,
   byNotes: 'Count by notes and coins',
   byNotesHint: 'Optional: type how many of each, and the total is added up for you.',
-  denomination: (value: string) => `₹${value}`,
-  denominationCount: (value: string) => `How many ₹${value}`,
+  denomination: (value: string) => (value === '50p' ? '50 paise' : `₹${value}`),
+  denominationCount: (value: string) => (value === '50p' ? 'How many 50 paise coins' : `How many ₹${value}`),
   countTotal: (amount: string) => `Total counted: ${amount}`,
   closeDiffers: (diffMinor: number, money: (m: number) => string) =>
     `That is ${money(Math.abs(diffMinor))} ${diffMinor < 0 ? 'short' : 'over'}. Say what you found below: the difference is entered on this day, and those who receive cash for the organization are told.`,
@@ -197,7 +214,7 @@ export const cb = {
   denominationsText: (d: Partial<Record<string, number>>) =>
     Object.entries(d)
       .filter(([, c]) => (c ?? 0) > 0)
-      .map(([v, c]) => `₹${v} × ${c}`)
+      .map(([v, c]) => `${v === '50p' ? '50 paise' : `₹${v}`} × ${c}`)
       .join(', '),
 
   // ---- reports

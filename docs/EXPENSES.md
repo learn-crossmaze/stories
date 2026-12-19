@@ -23,7 +23,7 @@ Everything here is the **`expenses` module** (*Bills and expenses*, [MODULE_SWIT
 came after the switches, so it is **Off on the live project until a Super Admin switches it on** (`isNew`, D37), for
 the organization or for one branch to try first; it is On in the emulators. Where it is off at a branch its actions
 are refused there (`MODULE_OFF`) and its bills are not reminded. Paying from the petty cash also needs the **Cash
-book** module On at the branch.
+book** module On at the branch, and the cash book's own right there (`cash.manage`).
 
 | Permission | Who holds it | What it gives |
 |---|---|---|
@@ -80,7 +80,9 @@ the limit is told so in plain words (`ABOVE_LIMIT`). **Approve** (`expenses-appr
 decided, a second decision is refused (`ALREADY_DECIDED`): **two people deciding at once**, one stands.
 
 *Waiting for your decision* (`expenses-toApprove`) on the Expenses page lists those sent for approval at every branch
-the reader approves at (above the limit only for those who approve for all branches), never their own.
+the reader approves at (above the limit only for those who approve for all branches), never their own, the longest
+waiting first (at most 300). For someone who approves at some branches only, the server asks only for those within
+the limit at their branches, so expenses waiting at other branches never fill the list before theirs.
 
 **Who is asked.** Within the branch's limit, the **branch's own approvers** are told (`expense_submitted`); those for
 all branches may decide it too, but are told only when the branch has nobody else who can (its only approver raised
@@ -95,9 +97,13 @@ waiting → draft (taken back). Approving counts it in its month's figures (§6)
 An **approved** expense is paid (`expenses-pay`, `expenses.pay` at its branch):
 
 - **From the petty cash**: an *Expense paid* entry in the branch's cash book ([CASHBOOK.md](CASHBOOK.md) §4), in the
-  same transaction, on the cash book's open day, linked to the expense; refused when the petty cash holds less
-  (`PETTY_SHORT`) or where the Cash book module is not On at the branch (`MODULE_OFF`). The expense keeps the entry.
-- **By bank**: the **date it was paid** (not later than today) and the **bank's reference** (UTR or cheque number).
+  same transaction, on the cash book's open day, linked to the expense. Taking cash out of the petty cash is a cash
+  book entry like any other, so it also needs `cash.manage` at the branch (`FORBIDDEN` without it) and is refused at
+  an archived branch (`BRANCH_ARCHIVED`), when the petty cash holds less (`PETTY_SHORT`) and where the Cash book
+  module is not On at the branch (`MODULE_OFF`). The expense keeps the entry. `expenses-get` says whether the reader
+  may pay from it (`can.payFromPetty`); the page offers only the bank otherwise.
+- **By bank**: the **date it was paid** (not later than today) and the **bank's reference** (UTR or cheque number,
+  4 to 60 characters).
 
 A paid expense can't be paid again (`ALREADY_DECIDED`; one not approved: `NOT_PENDING`): **two payers at once**, one
 pays it. Paying counts it in its month's paid figures, by method.
@@ -154,7 +160,7 @@ organization's; the table shows where each branch's limit comes from (D31). The 
 | `expenses-save` | command, audited `expense.create`, `expense.update` or `expense.submit` | `expenses.submit` at the branch | `orgId, branchId, expenseId?, kind, categoryId, vendor, description, billNumber, billDate, amountMinor, gstMinor, dueOn, noBillReason, file?, removeFile, submit` |
 | `expenses-withdraw` | command, audited `expense.withdraw` | the person who raised it | `orgId, expenseId` |
 | `expenses-approve` / `expenses-reject` | command, audited `expense.approve` / `expense.reject` | `expenses.approve` at the branch (above its limit: for all branches); never one's own | `orgId, expenseId, note` / `orgId, expenseId, reason` |
-| `expenses-pay` | command, audited `expense.pay` (and the cash book's entry) | `expenses.pay` at the branch | `orgId, expenseId, method` (`PETTY_CASH`, `BANK`), `paidOn, reference` |
+| `expenses-pay` | command, audited `expense.pay` (and the cash book's entry) | `expenses.pay` at the branch; from the petty cash also `cash.manage` there | `orgId, expenseId, method` (`PETTY_CASH`, `BANK`), `paidOn, reference` |
 | `expenses-due` | query | `expenses.pay` or `expenses.approve` at the branch | `orgId, branchId` |
 | `expenses-report` | query | `expenses.approve` or `expenses.pay` (the branches they cover) | `orgId, month, branchId?` |
 | `expenses-settings` / `-saveSettings` / `-saveBranchSettings` | query / commands, audited `config.expenses` / `config.expenses.branch` | `config.manage` | `orgId[, branchId], categories, limitMinor, dueSoonDays` |
@@ -174,8 +180,8 @@ repeated). Refusals in plain words: `NO_BILL`, `NOT_DRAFT`, `OWN_EXPENSE`, `ABOV
 All are read and written only by the functions (the rules deny clients; `config/expenses` is readable in the
 organization, as every config document; a rules test checks the rest). Composite indexes: `expenses` (`branchId`,
 `createdAt` desc), (`branchId`, `status`, `createdAt` desc), (`branchId`, `createdBy.uid`, `createdAt` desc),
-(`branchId`, `createdBy.uid`, `status`, `createdAt` desc), (`status`, `submittedAt`) and (`branchId`, `status`,
-`dueOn`).
+(`branchId`, `createdBy.uid`, `status`, `createdAt` desc), (`status`, `submittedAt`), (`status`, `approval.level`,
+`branchId`, `submittedAt`) and (`branchId`, `status`, `dueOn`).
 
 **Audit.** Each change writes its audit entry in its own transaction; the details of `expense.*` entries are read with
 `expenses.approve` at the branch (`AUDIT_DETAIL_NEEDS`, D22).
@@ -184,8 +190,9 @@ organization, as every config document; a rules test checks the rest). Composite
 without the right), numbered per branch, the bill kept privately, a replay making nothing twice, the audit entries;
 who sees what; **approval thresholds** — the branch up to its limit (and its own limit where it has one), those for
 all branches above it, `ABOVE_LIMIT`, `OWN_EXPENSE`, the level kept when the limit changes, who is told; sending back
-with a reason and sending again; two deciding at once; paying from the petty cash (a cash book entry, `PETTY_SHORT`,
-refused where the cash book is off) and by bank (date and reference); two payers at once; the bills due and the
+with a reason and sending again; two deciding at once; the waiting list with more waiting at other branches than one
+list holds; paying from the petty cash (a cash book entry, `PETTY_SHORT`, refused where the cash book is off, without
+`cash.manage` and at an archived branch) and by bank (date and reference); two payers at once; the bills due and the
 morning reminder, once a day; the settings. `functions/test/unit/cashbook.test.ts` (the approval level, days between
 dates), `functions/test/emulator/routesClosed.test.ts`, `apps/web/src/test/expenses.test.tsx` (the form, a draft,
-sending back, paying, the bills due, the settings).
+sending back, paying, by bank only without the petty cash, a short reference refused, the bills due, the settings).

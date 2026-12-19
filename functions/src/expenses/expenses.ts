@@ -16,6 +16,7 @@ import { type AfterContext, command, query } from '../core/callable.js';
 import { pad, reserveCounter } from '../core/counters.js';
 import { errors } from '../core/errors.js';
 import { filePath } from '../core/files.js';
+import { cachedModules, stateAt } from '../core/modules.js';
 import { holdersAt, holdersInOrg, LINKS, type Notice, notifyNew } from '../core/notify.js';
 import { type Actor, ALL_BRANCHES, coversBranch } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
@@ -336,6 +337,7 @@ export const pay = command(
     const today = todayIST();
     let paid: NonNullable<Expense['paid']>;
     if (input.method === 'PETTY_CASH') {
+      // The petty cash is the branch's cash book: `pettyCash` also needs the cash book's own right there.
       const petty = await pettyCash(tx, input.orgId, e.branchId, actor);
       const entry = petty.pay({ expenseId: snap.id, number: e.number }, e.amountMinor, `${e.number}: ${e.description}`, e.vendor);
       paid = { method: 'PETTY_CASH', paidOn: entry.day, reference: `Cash book entry ${entry.number}`, entryId: entry.entryId, by: person(actor) };
@@ -398,13 +400,33 @@ export const list = query('expenses-list', z.strictObject({ orgId: id, branchId:
   return { seesAll, expenses: snap.docs.map(expenseView) };
 });
 
-/** Expenses waiting for the caller's decision, at every branch they approve at (never their own). */
+/** The most expenses waiting for a decision that one list shows (the oldest first). */
+const TO_APPROVE = 300;
+
+/**
+ * Expenses waiting for the caller's decision, at every branch they approve at (never their own), the oldest first.
+ * The query itself asks only for what the caller may decide (their branches, within the branch's limit; everything for
+ * those who approve for all branches), so a backlog at other branches never fills the list before theirs.
+ */
 export const toApprove = query('expenses-toApprove', z.strictObject({ orgId: id }), async ({ actor, input }) => {
   const { perms, branchIds } = await actor.permissions(input.orgId);
   if (!perms.has('expenses.approve')) throw errors.forbidden();
-  const snap = await expensesCol(input.orgId).where('status', '==', 'SUBMITTED').orderBy('submittedAt').limit(300).get();
-  const mine = (e: Expense) => (e.approval?.level === 'ORG' ? coversBranch(branchIds, ALL_BRANCHES) : coversBranch(branchIds, e.branchId)) && e.createdBy.uid !== actor.uid;
-  return { expenses: snap.docs.filter((d) => mine(d.data() as Expense)).map(expenseView) };
+  const waiting = expensesCol(input.orgId).where('status', '==', 'SUBMITTED');
+  let docs: FirebaseFirestore.QueryDocumentSnapshot[];
+  if (coversBranch(branchIds, ALL_BRANCHES)) {
+    docs = (await waiting.orderBy('submittedAt').limit(TO_APPROVE).get()).docs;
+  } else {
+    // Firestore takes up to 30 values in one `in`: a few queries for someone at more branches than that.
+    const chunks: string[][] = [];
+    for (let i = 0; i < branchIds.length; i += 30) chunks.push(branchIds.slice(i, i + 30));
+    const snaps = await Promise.all(chunks.map((c) => waiting.where('approval.level', '==', 'BRANCH').where('branchId', 'in', c).orderBy('submittedAt').limit(TO_APPROVE).get()));
+    const at = (d: FirebaseFirestore.QueryDocumentSnapshot) => (d.get('submittedAt') as FirebaseFirestore.Timestamp | null)?.toMillis() ?? 0;
+    docs = snaps
+      .flatMap((s) => s.docs)
+      .sort((a, b) => at(a) - at(b))
+      .slice(0, TO_APPROVE);
+  }
+  return { expenses: docs.filter((d) => (d.data() as Expense).createdBy.uid !== actor.uid).map(expenseView) };
 });
 
 /** One expense, with what the caller may do with it now. */
@@ -421,6 +443,12 @@ export const get = query('expenses-get', z.strictObject({ orgId: id, expenseId: 
       withdraw: own && e.status === 'SUBMITTED',
       decide: !own && e.status === 'SUBMITTED' && (await mayDecide(actor, input.orgId, e)),
       pay: e.status === 'APPROVED' && (await actor.can('expenses.pay', input.orgId, e.branchId)),
+      // From the petty cash as well: the cash book's own right at the branch, where the cash book is On.
+      payFromPetty:
+        e.status === 'APPROVED' &&
+        (await actor.can('expenses.pay', input.orgId, e.branchId)) &&
+        (await actor.can('cash.manage', input.orgId, e.branchId)) &&
+        stateAt(await cachedModules(input.orgId), 'cashbook', e.branchId) === 'ON',
     },
   };
 });
