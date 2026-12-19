@@ -103,6 +103,13 @@ const EnquiryPage = lazyPage(() => import('./enquiries/EnquiryPage'), 'EnquiryPa
 const EnquiriesOverviewPage = lazyPage(() => import('./enquiries/EnquiriesOverview'), 'EnquiriesOverviewPage');
 const EnquirySettingsPage = lazyPage(() => import('./enquiries/EnquirySettings'), 'EnquirySettingsPage');
 const FacebookLeadsPage = lazyPage(() => import('./enquiries/FacebookLeads'), 'FacebookLeadsPage');
+const CashBookPage = lazyPage(() => import('./cash/CashBook'), 'CashBookPage');
+const CashReportsPage = lazyPage(() => import('./cash/CashReports'), 'CashReportsPage');
+const ExpensesPage = lazyPage(() => import('./expenses/ExpensesPage'), 'ExpensesPage');
+const ExpensePage = lazyPage(() => import('./expenses/ExpensePage'), 'ExpensePage');
+const BillsDuePage = lazyPage(() => import('./expenses/BillsDue'), 'BillsDuePage');
+const ExpenseReportsPage = lazyPage(() => import('./expenses/ExpenseReports'), 'ExpenseReportsPage');
+const ExpenseSettingsPage = lazyPage(() => import('./expenses/ExpenseSettings'), 'ExpenseSettingsPage');
 
 /**
  * Guards a page with the rule of the menu item it belongs to, and with its module's switch where the person works
@@ -149,6 +156,12 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminEnquiries, guard(paths.adminEnquiries, <EnquiriesPage />)],
         [paths.adminEnquiry(':enquiryId'), guard(paths.adminEnquiries, <EnquiryPage />)],
         [paths.adminEnquiriesOverview, guard(paths.adminEnquiriesOverview, <EnquiriesOverviewPage />)],
+        [paths.adminCash, guard(paths.adminCash, <CashBookPage />)],
+        [paths.adminCashReports, guard(paths.adminCashReports, <CashReportsPage />)],
+        [paths.adminExpenses, guard(paths.adminExpenses, <ExpensesPage />)],
+        [paths.adminExpense(':expenseId'), guard(paths.adminExpenses, <ExpensePage />)],
+        [paths.adminBillsDue, guard(paths.adminBillsDue, <BillsDuePage />)],
+        [paths.adminExpenseReports, guard(paths.adminExpenseReports, <ExpenseReportsPage />)],
     ] as [string, ReactNode][]),
     ...([
         [paths.adminMyAttendance, inModule(paths.adminMyAttendance, <MyAttendancePage />)],
@@ -191,6 +204,7 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminSettingsWhatsApp, guard(paths.adminSettingsWhatsApp, <WhatsAppPage />)],
         [paths.adminSettingsDelivery, guard(paths.adminSettingsDelivery, <DeliverySettingsPage />)],
         [paths.adminSettingsEnquiries, guard(paths.adminSettingsEnquiries, <EnquirySettingsPage />)],
+        [paths.adminSettingsExpenses, guard(paths.adminSettingsExpenses, <ExpenseSettingsPage />)],
         [paths.adminFacebookLeads, guard(paths.adminFacebookLeads, <FacebookLeadsPage />)],
         [paths.adminSettings, guard(paths.adminSettings, <SettingsHubPage />)],
         [paths.adminBranding, guard(paths.adminBranding, <BrandingPage />)],

@@ -44,7 +44,8 @@ describe('the module list', () => {
   it('email came later: Off in production until a Super Admin switches it on, so nothing is emailed unasked', () => {
     // With the modules that came after it too (below), each Off on the live project until switched on.
     // 2026-12-18: Enquiries joined the list (Off on the live project until a Super Admin switches it on).
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual(['email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews']);
+    // 2026-12-18: so did the cash book and bills and expenses.
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual(['email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews', 'cashbook', 'expenses']);
     expect(standardState('email', true)).toBe('OFF');
     expect(standardState('email', false)).toBe('ON');
   });
@@ -58,6 +59,13 @@ describe('the module list', () => {
 
   it('feedback and the weekly reviews came later: Off on the live project until switched on, On in the emulators', () => {
     for (const key of ['feedback', 'reviews'] as const) {
+      expect(standardState(key, true), key).toBe('OFF');
+      expect(standardState(key, false), key).toBe('ON');
+    }
+  });
+
+  it('the cash book and bills and expenses came later: Off on the live project until switched on, On in the emulators', () => {
+    for (const key of ['cashbook', 'expenses'] as const) {
       expect(standardState(key, true), key).toBe('OFF');
       expect(standardState(key, false), key).toBe('ON');
     }
@@ -188,6 +196,9 @@ describe('which module each action belongs to', () => {
       enquiries: ['enquiries', 'me'],
       feedback: ['feedback', 'me'],
       reviews: ['reviews'],
+      // 2026-12-18: the branch cash book, and bills and expenses.
+      cashbook: ['cash'],
+      expenses: ['expenses'],
       training: ['training'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);

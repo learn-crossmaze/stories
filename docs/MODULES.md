@@ -26,6 +26,8 @@ work on one module. Who depends on whom today is generated: [MODULES_MAP.md](MOD
 | `feedback` | feedback forms, their answers (kept without who gave them) and results, the member area's and the website's ways to answer (docs/FEEDBACK.md); builds on `members` for who may answer for a membership |
 | `reviews` | weekly branch reviews and their action points (docs/REVIEWS.md); reads the week's figures through `insights` |
 | `enquiries` | people who may join, per branch: follow-ups and reminders, making them members, the overview, the website's membership enquiries taken in, members' referral codes and the public referral page, Facebook and Instagram lead ads and their webhook (docs/ENQUIRIES.md); builds on `members` to register and link members; the referrer's reward is `billing`'s (it writes only the rule on the new member's record, so `billing` never reads the enquiry settings) |
+| `cashbook` | each branch's cash book: entries (cash payments from `billing` and `delivery`, other cash in and out, petty cash, corrections), handovers to the accountant, closing the day, the cash reports (docs/CASHBOOK.md); builds on the core and `machines` only, so `billing`, `delivery` and `expenses` can build on it |
+| `expenses` | expenses and vendor bills, their approval by amount, paying them (from the petty cash through `cashbook`, or by bank), the bills due and their reminder, the monthly reports, Expense settings (docs/EXPENSES.md) |
 | `training` | each person's progress through the Training hub's slide decks, and a branch's for managers; knows nothing of the guides themselves, which are the web app's (docs/HELP.md) |
 | `tools` | scripts run by hand (seed, one-off migrations) and the help index generator (`npm run gen:help`); nothing imports them |
 

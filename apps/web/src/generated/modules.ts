@@ -33,6 +33,8 @@ export const MODULES = {
   enquiries: { label: "Enquiries", about: "People who may join, at each branch: where they heard of the library, follow-ups and the day's list, turning them into members, members' refer-a-friend links and rewards, the website's membership enquiries and Facebook and Instagram lead forms.", member: true, isNew: true },
   feedback: { label: "Feedback and QR posters", about: "Feedback forms published for chosen branches, answered by members in the member app or by anyone through a link or QR code, their results, and printable QR posters and flyers.", member: true, isNew: true },
   reviews: { label: "Weekly branch reviews", about: "One review per branch per week: an agenda filled from the week's figures, the minutes, and action points carried over until they are done.", isNew: true },
+  cashbook: { label: "Cash book", about: "Each branch's cash: cash payments taken at the counter flow in by themselves, other cash in and out with a reason, petty cash with receipts, handovers to the accountant, closing the day with the count, and the cash reports. While it is off, cash payments are still taken but not entered in the book.", isNew: true },
+  expenses: { label: "Bills and expenses", about: "Expenses and vendor bills raised at each branch with the bill attached, their approval by amount, paying them from petty cash or by bank, the bills due and the monthly expense reports.", isNew: true },
   training: { label: "Training hub", about: "Slide decks built from the Help guides, each person's progress through them, and their branch's progress for managers." },
 } as const satisfies Record<string, ModuleDef>;
 

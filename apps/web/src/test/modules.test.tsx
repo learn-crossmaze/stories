@@ -77,6 +77,9 @@ describe('the menu follows the switches where the person works', () => {
       'Website: Website overview, Blog',
       // Enquiries came on 2026-12-18 (docs/ENQUIRIES.md); Off, its group goes (below).
       'Enquiries: Enquiries, Enquiries overview',
+      // The cash book and expenses came on 2026-12-18 (docs/CASHBOOK.md, docs/EXPENSES.md): a Librarian keeps the
+      // branch's cash and raises expenses.
+      'Cash and bills: Cash book, Cash reports, Expenses',
       'My employment: My profile, My attendance, My leave, My payslips, Complete my profile',
       'Help and training: Help, Training hub',
     ]);
@@ -94,6 +97,8 @@ describe('the menu follows the switches where the person works', () => {
     expect(menu(web, { training: 'OFF' }).at(-1)).toBe('Help and training: Help');
     expect(menu(hr, { payroll: 'COMING_SOON', hrDocuments: 'OFF' })).toEqual([
       'Dashboard',
+      // 2026-12-18: HR raises expenses and approves those above a branch's limit (docs/EXPENSES.md).
+      'Cash and bills: Expenses, Bills due, Expense reports',
       'Staff: Overview, Employees, Attendance, Leave, Payroll (soon)',
       'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Payroll settings (soon)',

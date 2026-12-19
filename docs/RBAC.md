@@ -74,6 +74,9 @@ Two rules apply whatever role gives a permission:
 Maker-checker: `deposits.adjust` creates a *pending* adjustment; `deposits.approve` must be held by a **different**
 user above a configurable threshold (Master control → Library rules; a branch may keep its own, docs/DECISIONS.md
 D31). Same pattern for refunds and payroll approval.
+Expenses and bills (`expenses.approve`) are decided by amount: up to the branch's limit at the branch, above it only
+with all branches, and never by the person who raised them (docs/EXPENSES.md §3). Cash handed over by a branch is
+received only by someone with `cash.manage` for all branches, never by the person handing it over (docs/CASHBOOK.md §5).
 
 **Master control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
 branches), read-only; only a **Super Admin** changes the switches (`modules-set`). A module switched off is refused
@@ -253,6 +256,8 @@ opens that kind of record in the rules:
 | `feedback.*` (forms; answers are not audited, docs/FEEDBACK.md §3) | `feedback.manage` |
 | `review.*` (weekly reviews and their action points) | `reviews.manage` |
 | `enquiry.*` (a person's name, number and notes; the member they joined as; docs/ENQUIRIES.md) | `enquiries.view` |
+| `cash.*` (cash book entries, petty cash, handovers, closes; docs/CASHBOOK.md) | `cash.view` |
+| `expense.*` (amounts, vendors, how they were paid; docs/EXPENSES.md) | `expenses.approve` |
 | settings: `branch.*` (incl. gateway, delivery, WhatsApp, numbering), `whatsapp.*`, `plan.*`, `department.*`, `designation.*`, `documentType.*`, `leaveType.*`, `letterTemplate.*`, `shift.*`, `holiday.*`, `hr.*`, `payroll.settings`, `config.*`, `org.*`, `roles.*`, `site.*` | none: `audit.view` alone |
 
 An action that matches no key keeps its details for Super Admins (`org.manage`, which no role holds); a unit test
@@ -320,8 +325,8 @@ everything else                                        closed to every client
 ```
 
 Every file is written by an action that checks the right at the record's branch. Employees' documents and letters
-(`documents-open`, `offers-open`, audited) and CVs sent with the website's job form (`site-resume`) are opened only
-through an action too. Covers, website pictures, staff photos and organization logos are shown by a download address
+(`documents-open`, `offers-open`, audited), CVs sent with the website's job form (`site-resume`), petty cash receipts
+(`cash-receipt`) and the bills of expenses (`expenses-file`) are opened only through an action too. Covers, website pictures, staff photos and organization logos are shown by a download address
 with a random token, given only to those the action let save or read the record. Every place the app keeps files,
 and the record that owns each file there, is in the file register (`functions/src/core/files.ts`;
 docs/ARCHITECTURE.md §5, Stored files). `functions/test/unit/files.test.ts` fails when the rules name a folder the

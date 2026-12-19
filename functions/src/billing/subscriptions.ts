@@ -1,6 +1,7 @@
 import { FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
+import { cashCapture, type CashCapture } from '../cashbook/capture.js';
 import { recordAudit } from '../core/audit.js';
 import { queueEvent } from '../core/channels.js';
 import { type CallContext, command, query } from '../core/callable.js';
@@ -117,6 +118,8 @@ export async function startSubscription(
     const price = quote.priceMinor - (rewards?.discountMinor ?? 0);
     const depositDue = Math.max(0, plan.depositMinor - balanceOf(deposit));
     if (payment && payment.amountMinor !== price + depositDue) throw exactly(price + depositDue);
+    // Cash at the counter is entered in the branch's cash book (read now, before anything is written).
+    const cash = payment?.method === 'OFFLINE_CASH' ? await cashCapture(tx, input.orgId, member.homeBranchId, actor) : null;
     const ref = db.collection(`orgs/${input.orgId}/subscriptions`).doc();
     const sub = {
       memberId: input.memberId,
@@ -172,7 +175,7 @@ export async function startSubscription(
         kind, months: quote.months, planName: plan.name, upgrade: null, rewards,
         memberId: input.memberId, memberSnap, member, deposit, term,
       },
-      { method: payment.method, reference: payment.reference || null },
+      { method: payment.method, reference: payment.reference || null, cash },
       { uid: actor.uid, email: actor.email },
       requestId,
       created,
@@ -289,7 +292,8 @@ export const recordOfflinePayment = command(
     if (input.amountMinor !== s.due.totalMinor) throw exactly(s.due.totalMinor);
     // A link or QR code still open for it would let the member pay a second time.
     const open = await readOpenRequests(tx, input.orgId, [input.subscriptionId]);
-    const r = writeSettlement(tx, s, { method: input.method, reference: input.reference || null }, { uid: actor.uid, email: actor.email }, requestId);
+    const cash = input.method === 'OFFLINE_CASH' ? await cashCapture(tx, input.orgId, s.branchId, actor) : null;
+    const r = writeSettlement(tx, s, { method: input.method, reference: input.reference || null, cash }, { uid: actor.uid, email: actor.email }, requestId);
     markRequestsCancelled(tx, open, actor.uid, 'Paid at the counter');
     return { paymentId: r.paymentId, startAt: r.start.toISOString(), endAt: r.end.toISOString(), cancelledRequestIds: open.map((d) => d.id) };
   },
@@ -344,6 +348,8 @@ export interface SettlementPayment {
   reference: string | null;
   /** Online payments: provider ids, for reconciliation. */
   gateway?: { provider: 'razorpay'; requestId: string; paymentId: string; channel: string };
+  /** Cash at the counter: the branch's cash book, read before the first write (null: not kept at the branch). */
+  cash?: CashCapture | null;
 }
 
 /**
@@ -396,6 +402,7 @@ export function writeSettlement(
     recordedBy: actor.uid,
     at: FieldValue.serverTimestamp(),
   });
+  payment.cash?.received({ paymentId: payRef.id, memberId, memberCode: member.code, purpose: 'SUBSCRIPTION' }, due.totalMinor, `${planName}: ${member.fullName}`);
   const activation = {
     status: newSubscription ? subscriptionMachine.start('ACTIVE') : subscriptionMachine.assert(s.status ?? '', 'ACTIVE'),
     startAt: Timestamp.fromDate(start),

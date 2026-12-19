@@ -3,6 +3,7 @@
 import type { Guide } from '../kit';
 import { guide as activityLog } from './activity-log';
 import { guide as attendance } from './attendance';
+import { guide as cashBook } from './cash-book';
 import { guide as catalogue } from './catalogue';
 import { guide as dailySummary } from './daily-summary';
 import { guide as dashboard } from './dashboard';
@@ -11,6 +12,7 @@ import { guide as desk } from './desk';
 import { guide as emailNotifications } from './email-notifications';
 import { guide as employees } from './employees';
 import { guide as enquiries } from './enquiries';
+import { guide as expenses } from './expenses';
 import { guide as exportsFiles } from './exports-files';
 import { guide as feedback } from './feedback';
 import { guide as help } from './help';
@@ -48,6 +50,8 @@ export const GUIDES: readonly Guide[] = [
   enquiries,
   website,
   whatsapp,
+  cashBook,
+  expenses,
   employees,
   attendance,
   leave,

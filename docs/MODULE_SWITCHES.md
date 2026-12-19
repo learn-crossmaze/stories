@@ -33,6 +33,8 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `feedback` | Feedback and QR posters *(new: Off until switched on)* | Feedback forms for chosen branches, their results and export, and the printable QR posters (`feedback-*`, `me-feedback`, `me-feedbackAnswer`, and the website's feedback page, `/api/feedback`; docs/FEEDBACK.md). | yes |
 | `reviews` | Weekly branch reviews *(new: Off until switched on)* | One review per branch per week: the week's figures, agenda, minutes and action points carried over until done (`reviews-*`; docs/REVIEWS.md). | — |
 | `enquiries` | Enquiries *(new: Off until switched on)* | People who may join, per branch: follow-ups and the day's list, making them members, the overview per source and per member of staff, the website's membership enquiries made into enquiries, members' refer-a-friend links and rewards, and Facebook and Instagram lead forms (`enquiries-*`, `me-referral`, the website's referral page `/api/refer`, and Meta's webhook; docs/ENQUIRIES.md). Its hourly job (reminders, lead retries) skips a branch where it is not On. | yes |
+| `cashbook` | Cash book *(new: Off until switched on)* | Each branch's cash: cash payments taken at the counter entered by themselves, other cash in and out with a reason, petty cash with receipts, handovers to the accountant, closing the day with the count, corrections and the cash reports (`cash-*`; docs/CASHBOOK.md). While it is off at a branch, cash payments are still taken there but not entered, and expenses can't be paid from petty cash. | — |
+| `expenses` | Bills and expenses *(new: Off until switched on)* | Expenses and vendor bills raised at a branch with the bill attached, approval by amount, paying from petty cash or by bank, the bills due with their morning reminder (which skips a branch where it is not On), the monthly reports and Expense settings (`expenses-*`; docs/EXPENSES.md). | — |
 | `training` | Training hub | Slide decks built from the Help guides, each person's progress through them, and a branch's progress for those who see its staff (`training-*`; docs/HELP.md). On from the start (D38). Help itself is core. | — |
 
 Everything else is **core** and always on: the organization and its branches, staff access and roles, Master control,
@@ -46,7 +48,7 @@ module, so moving an action between modules is a decision someone reads.
 
 ### Adding a module later
 
-Planned next: cash book, expenses, purchasing, assets, tasks.
+Planned next: purchasing, assets, tasks.
 
 1. Add it to `MODULES` in `functions/src/core/modules.ts` with `isNew: true`, then `npm run gen:switches`.
 2. Declare its actions with `inModule('<key>', { … })` in its domain's `index.ts`, and add its prefixes to the
@@ -57,7 +59,7 @@ Planned next: cash book, expenses, purchasing, assets, tasks.
    deck are hidden where the module is not On; a guide with no module may not cover its pages (a test fails).
 
 **Defaults:** with nothing stored, every module that was there when the switches came in is **On**. A module marked
-`isNew` (today `email`, `insights`, `dailySummary`, `feedback`, `reviews` and `enquiries`, docs/DECISIONS.md D32, D37, D39, D50) is
+`isNew` (today `email`, `insights`, `dailySummary`, `feedback`, `reviews`, `enquiries`, `cashbook` and `expenses`, docs/DECISIONS.md D32, D37, D39, D50, D51) is
 **Off on the live project** until a Super Admin switches it on, and On in the emulators so it can be tried out. A
 later module that changes nothing anyone relies on may leave `isNew` out and be On from the start (`training`, D38).
 Removing `isNew` later does not change an organization that has a state stored for it.
@@ -113,8 +115,9 @@ switched off by head office.", "Payroll is coming soon. It can't be used yet.").
   a letter template for the whole organization), which follows the organization's own state; a branch trying the
   module doesn't make it On there;
 - else the record it names (a delivery, transfer, reservation, loan, subscription, payment request, employee, leave
-  request, correction, offer letter, letter template), read only when the module is not the same at every branch:
-  the record's branch (both branches of a transfer); a record with no branch (head office) follows the organization;
+  request, correction, offer letter, letter template, enquiry, cash handover, cash book entry, expense), read only
+  when the module is not the same at every branch: the record's branch (both branches of a transfer); a record with
+  no branch (head office) follows the organization;
 - else (a call about the whole organization: settings, lists across branches, a person's own records) the module
   must be On for the organization **or at one of its branches**, so a module tried at one branch can be used there.
   An action about the caller's own records that names no branch checks the module again at **their own branch** once it
@@ -148,10 +151,12 @@ the copy to the member it is held for, and when the hold runs out the copy goes 
 | Monthly leave credit (`accrueAll`) | leave | employees of that branch (head office: the organization's switch) get no credit; HR credits a missed month by hand (`leave-accrue`) once it is on |
 | WhatsApp sending (outbox) and the failure alerts | whatsapp | a queued message is dropped, not sent later (a reminder sent days late would mislead); no alerts for that branch |
 | Email sending (outbox) and the failure alert | email | a queued email is dropped where it is not On (its branch, else the organization), not sent later; no alert for the organization |
+| Bills due reminder (`billsDue`) | expenses | no reminder for that branch's bills |
 | The morning's daily summaries (`dailySummaries`) | dailySummary | an organization where it is On nowhere is skipped; someone whose branches all have it off gets none (a summary already written is no longer shown) |
 
 **Not switched:** the nightly payments check (`paymentsNightly`) keeps checking payments already taken and refunds
-under way while Online payments is off, so no money is left unrecorded.
+under way while Online payments is off, so no money is left unrecorded. A cash payment at a branch where the Cash book is not On is
+taken as before, with no entry in the book (docs/CASHBOOK.md §2).
 
 **The staff console** reads the switches when it opens (and again after a change on the Modules page) and follows the
 state **at the branch chosen in the top bar** (the organization's for someone with no branch); for the Website, head

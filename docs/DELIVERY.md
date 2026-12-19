@@ -24,7 +24,8 @@ to give the courier. Bookings and status updates fail until then.
 - **Offer home delivery**: switches the service on for the branch (the member app shows *Home delivery* on My Books).
 - **Fee per visit**: in rupees, 0 = free. The fee is recorded on each visit as *due* and collected at the door (cash,
   UPI or card, by the rider) or later at the counter (*Record fee*). It can be waived when dispatching or afterwards.
-  A collected fee is a payment with purpose `DELIVERY_FEE`, so it appears in Payments & refunds.
+  A collected fee is a payment with purpose `DELIVERY_FEE`, so it appears in Payments & refunds; one paid in cash is
+  entered in the branch's cash book too, where the Cash book module is On (docs/CASHBOOK.md §2).
 - **PIN codes**: the PIN codes the branch delivers to. Empty = any.
 - **Time slots**: e.g. `10:00–13:00`, one per line. Empty = no slots (the branch calls to fix a time).
 - **Branch map location**: paste a Google Maps link or `lat, lng`, or use the device's location. Courier apps need it

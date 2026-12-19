@@ -752,4 +752,26 @@ describe('default deny', () => {
     await assertFails(getDocs(collection(owner, 'referralCodes')));
     for (const k of ['enquiries', 'metaLeads']) await assertFails(setDoc(doc(root, `orgs/${CORP}/config/${k}`), { enabled: true }));
   });
+
+  it('the cash book and expenses are read and written only through their actions', async () => {
+    // docs/CASHBOOK.md, docs/EXPENSES.md: cash counts, handovers and bills (with who raised and decided them) reach a
+    // browser only through actions that check the branch, and nothing in them is written from a browser, not even by
+    // the owner or a Super Admin.
+    const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    const senior = as('senior', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
+    const root = as('root', claims({}, true));
+    for (const path of ['cashBooks', 'cashEntries', 'cashDays', 'cashHandovers', 'cashCloses', 'expenses', 'expenseStats']) {
+      for (const who of [owner, senior, root]) {
+        await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
+        await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
+      }
+      await assertFails(setDoc(doc(owner, `orgs/${CORP}/${path}/x`), { orgId: CORP, branchId: 'cen', amountMinor: 100 }));
+    }
+    await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/cashEntries`), where('branchId', '==', 'cen'))));
+    await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/expenses`), where('branchId', '==', 'cen'))));
+    // The expense settings (categories and approval limits) are read like other settings, and written only by
+    // expenses-saveSettings.
+    await assertFails(setDoc(doc(owner, `orgs/${CORP}/config/expenses`), { limitMinor: 1 }));
+    await assertFails(setDoc(doc(root, `orgs/${CORP}/config/expenses`), { limitMinor: 1 }));
+  });
 });

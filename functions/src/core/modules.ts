@@ -42,7 +42,7 @@ export interface ModuleDef {
  * Every module, in the staff menu's order. The web app gets a copy (apps/web/src/generated/modules.ts, written by
  * `npm run gen:switches`; a unit test fails when it is out of date).
  *
- * To add one (the cash book, expenses, purchasing, assets and tasks are to come): list
+ * To add one (purchasing, assets and tasks are to come): list
  * it here with `isNew: true`, run `npm run gen:switches`, declare its actions with `inModule` in its
  * domain's index.ts, give its menu items `module` (apps/web/src/admin/nav.ts), and gate its scheduled jobs with
  * `jobGate`. It stays Off in production until a Super Admin switches it on, for one branch to try or for everyone.
@@ -92,6 +92,17 @@ export const MODULES = {
   reviews: {
     label: 'Weekly branch reviews',
     about: "One review per branch per week: an agenda filled from the week's figures, the minutes, and action points carried over until they are done.",
+    isNew: true,
+  },
+  cashbook: {
+    label: 'Cash book',
+    about:
+      "Each branch's cash: cash payments taken at the counter flow in by themselves, other cash in and out with a reason, petty cash with receipts, handovers to the accountant, closing the day with the count, and the cash reports. While it is off, cash payments are still taken but not entered in the book.",
+    isNew: true,
+  },
+  expenses: {
+    label: 'Bills and expenses',
+    about: 'Expenses and vendor bills raised at each branch with the bill attached, their approval by amount, paying them from petty cash or by bank, the bills due and the monthly expense reports.',
     isNew: true,
   },
   // Came after the switches but On from the start (docs/DECISIONS.md D38): it shows each person only the slide decks
@@ -282,6 +293,9 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['actionId', 'reviewActions', ['branchId']],
   ['enquiryId', 'enquiries', ['branchId']],
   ['followUpId', 'enquiryFollowUps', ['branchId']],
+  ['handoverId', 'cashHandovers', ['branchId']],
+  ['entryId', 'cashEntries', ['branchId']],
+  ['expenseId', 'expenses', ['branchId']],
 ];
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);

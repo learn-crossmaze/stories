@@ -3,7 +3,7 @@
 //
 // Code is organized by domain, one folder each: platform, organization,
 // catalogue, inventory, members, billing, circulation, delivery, hr, insights,
-// training, feedback, reviews, enquiries (and messaging, site). Each domain's
+// training, feedback, reviews, enquiries, cashbook, expenses (and messaging, site). Each domain's
 // index.ts lists its actions, and routes.ts says where each action is, for the
 // one deployed function `api` (core/router.ts): one Cloud Run service that any
 // call from any screen keeps warm, instead of several that each go cold on their own.
@@ -185,6 +185,8 @@ export const scheduled = {
     { schedule: 'every 60 minutes', ...JOB, secrets: [SEALING_KEY] },
     lazily('job:enquiries', async () => (await import('./enquiries/index.js')).runEnquiriesJob(), 'now'),
   ),
+  /** 09:20 India time: bills due soon or overdue, to those who pay each branch's bills (docs/EXPENSES.md). */
+  billsDue: onSchedule({ schedule: 'every day 09:20', ...JOB }, lazily('job:billsDue', async () => (await import('./expenses/index.js')).runBillsDueJob(), 'now')),
   /** 09:45 India time: everyone's summary, ready for 10 am. */
   dailySummaries: onSchedule(
     { schedule: 'every day 09:45', ...JOB },

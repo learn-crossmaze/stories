@@ -29,7 +29,9 @@ export type TableName =
   | 'training'
   | 'feedback'
   | 'reviews'
-  | 'enquiries';
+  | 'enquiries'
+  | 'cashbook'
+  | 'expenses';
 
 /**
  * Every table of actions, by name, in the order `api` has always joined them: each loads its domain when first asked
@@ -56,6 +58,8 @@ const TABLES: Record<TableName, () => Promise<Routes>> = {
   feedback: async () => (await import('./feedback/index.js')).routes,
   reviews: async () => (await import('./reviews/index.js')).routes,
   enquiries: async () => (await import('./enquiries/index.js')).routes,
+  cashbook: async () => (await import('./cashbook/index.js')).routes,
+  expenses: async () => (await import('./expenses/index.js')).routes,
 };
 
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
@@ -119,17 +123,20 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   feedback: ['feedback'],
   reviews: ['reviews'],
   enquiries: ['enquiries'],
+  cash: ['cashbook'],
+  expenses: ['expenses'],
 };
 
 /**
  * The seven routers from before `api`, each with the tables it always served. Kept for one release so open tabs and a
  * web build older or newer than the backend keep working (apps/web/src/data/api.ts falls back to them); then remove.
- * Domains added since (the overviews and the daily summary, the Training hub, feedback, weekly reviews and enquiries) are listed
+ * Domains added since (the overviews and the daily summary, the Training hub, feedback, weekly reviews, enquiries, the cash
+ * book and expenses) are listed
  * in them too, so `api` and the routers serve the same actions (test/unit/routers.test.ts checks it), although only a
  * backend that has `api` ever had them.
  */
 export const ROUTERS = {
-  admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews', 'enquiries'],
+  admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews', 'enquiries', 'cashbook', 'expenses'],
   catalogue: ['catalogue'],
   inventory: ['inventory'],
   members: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries'],

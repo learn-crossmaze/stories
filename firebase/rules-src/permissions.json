@@ -167,6 +167,17 @@
       }
     },
     {
+      "key": "cash",
+      "name": "Cash and bills",
+      "permissions": {
+        "cash.view": "See the branch's cash book: cash in hand, the day's entries, petty cash, handovers, closes and the cash reports",
+        "cash.manage": "Record cash in and out, petty cash top-ups and spends, corrections, hand cash over and close the day; with all branches, receive handovers",
+        "expenses.submit": "Raise expenses and vendor bills for the branch, with the bill attached, and send them for approval",
+        "expenses.approve": "Approve or reject the branch's expenses and bills up to the branch's limit (never your own); with all branches, any amount",
+        "expenses.pay": "Pay approved expenses and bills, from petty cash or by bank, and see the bills due"
+      }
+    },
+    {
       "key": "delivery",
       "name": "Delivery",
       "permissions": {
@@ -377,6 +388,36 @@
       "OWN",
       "SLIB",
       "LIB"
+    ],
+    "cash.view": [
+      "OWN",
+      "SLIB",
+      "LIB",
+      "FIN"
+    ],
+    "cash.manage": [
+      "OWN",
+      "SLIB",
+      "LIB",
+      "FIN"
+    ],
+    "expenses.submit": [
+      "OWN",
+      "SLIB",
+      "LIB",
+      "HR",
+      "FIN"
+    ],
+    "expenses.approve": [
+      "OWN",
+      "SLIB",
+      "HR",
+      "FIN"
+    ],
+    "expenses.pay": [
+      "OWN",
+      "SLIB",
+      "FIN"
     ],
     "delivery.manage": [
       "OWN",

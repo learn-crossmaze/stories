@@ -88,6 +88,10 @@ const IDS: Record<string, string> = {
   followUpId: 'fu_1',
   submissionId: 'web_1',
   leadId: '1234567890',
+  // 2026-12-18: the cash book and expenses (a handover, an entry, an expense).
+  handoverId: 'hand_1',
+  entryId: 'ent_1',
+  expenseId: 'exp_1',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -103,6 +107,10 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'training-seen': { deck: 'desk', slides: [{ id: 'task:issue-books-to-a-member:1', hash: 'abc123' }] },
   // An answer that fits the probe form's one question, so only the check of who is answering can refuse it.
   'me-feedbackAnswer': { answers: { q1: 4 } },
+  // 2026-12-18: a petty cash spend needs a receipt or a reason why there is none.
+  'cash-spendPetty': { noReceiptReason: 'Probe reason' },
+  // 2026-12-18: the list of expense categories needs one in use.
+  'expenses-saveSettings': { categories: [{ id: null, name: 'Probe category', active: true }] },
   // A week is named by its Monday.
   ...Object.fromEntries(
     ['reviews-get', 'reviews-start', 'reviews-refreshFigures', 'reviews-save', 'reviews-close', 'reviews-reopen', 'reviews-addAction'].map((a) => [a, { week: '2026-11-16' }]),
@@ -160,6 +168,13 @@ async function seed() {
     org(`enquiryFollowUps/${IDS.followUpId}`, { enquiryId: IDS.enquiryId, dueOn: '2026-11-20', note: '', owner: null, status: 'OPEN', outcome: '', remindedOn: null }),
     at(`siteSubmissions/${IDS.submissionId}`, { form: 'MEMBERSHIP', phone: '+91 98765 43210', email: '', message: '', readers: 'Children', handled: false }),
     org(`metaLeads/${IDS.leadId}`, { status: 'FAILED', formId: '111', tries: 5 }),
+    org(`cashHandovers/${IDS.handoverId}`, { number: 'CH-PRB-0001', amountMinor: 1000, status: 'SUBMITTED', day: '2026-11-20', from: { uid: 'someone-else', name: 'Someone' }, to: { uid: 'someone-else', name: 'Someone' } }),
+    org(`cashEntries/${IDS.entryId}`, { book: 'PETTY', kind: 'SPEND', direction: 'OUT', amountMinor: 1000, day: '2026-11-20', number: 1, note: 'Probe spend', receipt: null }),
+    org(`expenses/${IDS.expenseId}`, {
+      number: 'EX-PRB-00001', kind: 'EXPENSE', category: { id: 'cat_1', name: 'Stationery' }, vendor: 'Probe vendor', description: 'Probe expense', billDate: '2026-11-20',
+      month: '2026-11', amountMinor: 1000, gstMinor: 0, dueOn: null, attachment: null, noBillReason: 'None', status: 'SUBMITTED',
+      approval: { level: 'BRANCH', limitMinor: 500000 }, createdBy: { uid: 'someone-else', name: 'Someone' }, paid: null,
+    }),
   ]);
 }
 

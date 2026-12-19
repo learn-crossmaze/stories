@@ -5,10 +5,12 @@
  * are listed in `UNDECLARED` (shown in the docs), so a reader knows which ones no machine guards.
  */
 import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, subscriptionMachine } from './billing.js';
+import { cashHandoverMachine } from './cashbook.js';
 import { loanMachine, reservationMachine, transferMachine } from './circulation.js';
 import { copyMachine } from './copies.js';
 import { courierMachine, deliveryMachine } from './delivery.js';
 import { enquiryMachine, followUpMachine, metaLeadMachine, referralRewardMachine } from './enquiries.js';
+import { expenseMachine } from './expenses.js';
 import { feedbackFormMachine } from './feedback.js';
 import { attendanceMonthMachine, correctionMachine, employeeMachine, hrDocumentMachine, leaveRequestMachine, letterMachine, payrollRunMachine } from './hr.js';
 import { memberMachine } from './members.js';
@@ -44,6 +46,8 @@ export const ALL_MACHINES = [
   followUpMachine,
   metaLeadMachine,
   referralRewardMachine,
+  cashHandoverMachine,
+  expenseMachine,
 ] as const;
 
 /** A status field no machine declares yet: its writes are checked by their commands alone. */

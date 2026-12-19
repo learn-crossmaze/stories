@@ -47,6 +47,8 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Follow-up (`enquiryFollowUp`) | `orgs/{orgId}/enquiryFollowUps` | 3 | 2 |
 | Lead (`metaLead`) | `orgs/{orgId}/metaLeads` | 3 | 3 |
 | Referral reward (`referralReward`) | `orgs/{orgId}/referralRewards` | 2 | 1 |
+| Cash handover (`cashHandover`) | `orgs/{orgId}/cashHandovers` | 4 | 3 |
+| Expense (`expense`) | `orgs/{orgId}/expenses` | 5 | 6 |
 
 ## Copy (`copy`)
 
@@ -1054,6 +1056,76 @@ stateDiagram-v2
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
 | `AVAILABLE` | `USED` | `payments.recordOffline`, the member (their own), Stories (automatic) | `payment.recordOffline`, `payment.online` | The plan it came off was paid (at the counter or online). |
+
+## Cash handover (`cashHandover`)
+
+Cash taken out of a branch's drawer for the person named to receive it (someone with the cash book for all branches, never the giver). It leaves the drawer when handed over and is in transit until the receiver counts it: received with the amount they counted (a difference is flagged), or sent back, or taken back by the branch before it was received. Sent back or taken back, it returns to the drawer with a new entry.
+
+- Kept in: `orgs/{orgId}/cashHandovers`, field `status`
+- A new cash handover starts as: `SUBMITTED`
+- Final (nothing leaves it): `RECEIVED`, `RETURNED`, `WITHDRAWN`
+
+```mermaid
+stateDiagram-v2
+  [*] --> SUBMITTED
+  SUBMITTED --> RECEIVED: cash.handoverReceive
+  SUBMITTED --> RETURNED: cash.handoverReturn
+  SUBMITTED --> WITHDRAWN: cash.handoverWithdraw
+  RECEIVED --> [*]
+  RETURNED --> [*]
+  WITHDRAWN --> [*]
+```
+
+| Status | Means the cash handover is |
+|---|---|
+| `SUBMITTED` | handed over, waiting for the receiver to count it |
+| `RECEIVED` | counted and confirmed by the receiver |
+| `RETURNED` | sent back by the receiver (back in the drawer) |
+| `WITHDRAWN` | taken back by the branch before it was received (back in the drawer) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `SUBMITTED` | `RECEIVED` | `cash.manage` | `cash.handoverReceive` | The receiver counted it and confirms the amount (a difference from what was handed over is flagged). |
+| `SUBMITTED` | `RETURNED` | `cash.manage` | `cash.handoverReturn` | The receiver sends it back, with a reason. |
+| `SUBMITTED` | `WITHDRAWN` | `cash.manage` | `cash.handoverWithdraw` | The branch takes it back before it was received, with a reason. |
+
+## Expense (`expense`)
+
+An expense or vendor bill of a branch, with its bill attached. Sent for approval, it is decided by amount: up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. The level and limit are kept when it is sent, so a later change of limit leaves it alone. Approved, it is paid from the branch’s petty cash (an entry in the cash book) or by bank (date and reference). Rejected, it can be changed and sent again.
+
+- Kept in: `orgs/{orgId}/expenses`, field `status`
+- A new expense starts as: `DRAFT` or `SUBMITTED`
+- Final (nothing leaves it): `PAID`
+
+```mermaid
+stateDiagram-v2
+  [*] --> DRAFT
+  [*] --> SUBMITTED
+  DRAFT --> SUBMITTED: expense.submit
+  REJECTED --> SUBMITTED: expense.submit
+  SUBMITTED --> DRAFT: expense.withdraw
+  SUBMITTED --> APPROVED: expense.approve
+  SUBMITTED --> REJECTED: expense.reject
+  APPROVED --> PAID: expense.pay
+  PAID --> [*]
+```
+
+| Status | Means the expense is |
+|---|---|
+| `DRAFT` | being written, not sent yet |
+| `SUBMITTED` | waiting for approval |
+| `APPROVED` | approved, to be paid |
+| `REJECTED` | rejected, with a reason |
+| `PAID` | paid (from petty cash or by bank) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `DRAFT` | `SUBMITTED` | `expenses.submit` | `expense.submit` | Sent for approval, with the bill attached or a reason why there is none. |
+| `REJECTED` | `SUBMITTED` | `expenses.submit` | `expense.submit` | Changed after a rejection and sent again. |
+| `SUBMITTED` | `DRAFT` | `expenses.submit` | `expense.withdraw` | Taken back by the person who raised it, before it was decided. |
+| `SUBMITTED` | `APPROVED` | `expenses.approve` | `expense.approve` | Approved: at the branch up to its limit, for all branches above it; never by the person who raised it. |
+| `SUBMITTED` | `REJECTED` | `expenses.approve` | `expense.reject` | Rejected with a reason, by someone who could approve it. |
+| `APPROVED` | `PAID` | `expenses.pay` | `expense.pay` | Paid from the petty cash (an entry in the cash book) or by bank, with the date and reference. |
 
 ## Statuses without a machine
 

@@ -2,6 +2,7 @@ import { FieldValue, type DocumentSnapshot, type Timestamp, type Transaction } f
 import { logger } from 'firebase-functions';
 import { z } from 'zod';
 
+import { cashCapture } from '../cashbook/capture.js';
 import { money } from '../catalogue/model.js';
 import { recordAudit } from '../core/audit.js';
 import { query, requestIdSchema } from '../core/callable.js';
@@ -145,6 +146,8 @@ export const refundPayment = query('payments-refund', refundSchema, async ({ act
       if (input.depositMinor > balanceOf(account)) throw errors.conflict('DEPOSIT_INSUFFICIENT', "The member's deposit balance is less than the deposit part.");
     }
 
+    // Cash paid back at the counter leaves the branch's cash book (read now, before anything is written).
+    const cash = input.method === 'OFFLINE_CASH' ? await cashCapture(tx, input.orgId, branchId, actor) : null;
     const offline = input.method !== 'RAZORPAY';
     const lines = [
       ...(input.amountMinor - input.depositMinor > 0 ? [{ type: 'REFUND', amountMinor: input.amountMinor - input.depositMinor }] : []),
@@ -160,6 +163,11 @@ export const refundPayment = query('payments-refund', refundSchema, async ({ act
       status: refundMachine.start(offline ? 'SUCCESS' : 'PROCESSING'), requestId: input.requestId, recordedBy: actor.uid, recordedByEmail: actor.email,
       at: FieldValue.serverTimestamp(),
     });
+    cash?.paidOut(
+      { paymentId: refundRef.id, memberId, memberCode: (pay.get('memberCode') as string | undefined) ?? null, purpose: 'REFUND' },
+      input.amountMinor,
+      `Refund: ${(member.get('fullName') as string | undefined) ?? ''}`,
+    );
     tx.update(payRef, {
       refundedMinor: FieldValue.increment(input.amountMinor),
       ...(input.depositMinor ? { refundedDepositMinor: FieldValue.increment(input.depositMinor) } : {}),

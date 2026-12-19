@@ -40,6 +40,7 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   area('whatsapp', paths.adminSettingsWhatsApp, 'messaging.manage'),
   area('delivery', paths.adminSettingsDelivery, 'delivery.configure'),
   area('enquiries', paths.adminSettingsEnquiries, 'config.manage'),
+  area('expenses', paths.adminSettingsExpenses, 'config.manage'),
   area('connections', paths.adminWebsiteConnections, 'website.manage'),
   area('branches', paths.adminBranches, 'branches.manage'),
   area('departments', paths.adminDepartments, 'departments.manage'),

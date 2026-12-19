@@ -96,6 +96,9 @@ describe('the file register', () => {
       hrFile: { orgId: 'o1', employeeId: 'e1', file: 'd1.pdf' },
       employeePhoto: { orgId: 'o1', employeeId: 'e1', file: 'p.png' },
       logo: { orgId: 'o1', file: 'l.png' },
+      // 2026-12-18: petty cash receipts and expense bills.
+      cashReceipt: { orgId: 'o1', entryId: 'c1', file: 'receipt.jpg' },
+      expenseFile: { orgId: 'o1', expenseId: 'x1', file: 'bill-1.pdf' },
     };
     expect(Object.keys(samples).sort()).toEqual([...FILE_AREA_KEYS].sort());
     for (const area of FILE_AREA_KEYS) {

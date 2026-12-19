@@ -8,6 +8,7 @@ import { auditNeedKey } from '../../src/core/audit.js';
 import { actionsOf, StateMachine } from '../../src/core/stateMachine.js';
 import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, subscriptionMachine } from '../../src/machines/billing.js';
 import { loanMachine, reservationMachine, transferMachine } from '../../src/machines/circulation.js';
+import { cashHandoverMachine } from '../../src/machines/cashbook.js';
 import { copyMachine } from '../../src/machines/copies.js';
 import { renderMachines } from '../../src/machines/docs.js';
 import { courierMachine, courierReportMoves, deliveryMachine } from '../../src/machines/delivery.js';
@@ -27,6 +28,7 @@ import {
 import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
 import { memberMachine } from '../../src/machines/members.js';
 import { emailMachine, whatsAppMachine } from '../../src/machines/messaging.js';
+import { expenseMachine } from '../../src/machines/expenses.js';
 import { reviewActionMachine, reviewMachine } from '../../src/machines/reviews.js';
 import { enquiryMachine, followUpMachine, metaLeadMachine, referralRewardMachine } from '../../src/machines/enquiries.js';
 import { porterReopened } from '../../src/delivery/couriers.js';
@@ -207,6 +209,13 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
   { machine: followUpMachine, initial: ['OPEN'], moves: ['OPEN>DONE', 'OPEN>CANCELLED'] },
   { machine: metaLeadMachine, initial: ['RECEIVED'], moves: ['RECEIVED>DONE', 'RECEIVED>FAILED', 'FAILED>RECEIVED'] },
   { machine: referralRewardMachine, initial: ['AVAILABLE'], moves: ['AVAILABLE>USED'] },
+  // 2026-12-18: the cash book's handovers and expenses (docs/CASHBOOK.md, docs/EXPENSES.md).
+  { machine: cashHandoverMachine, initial: ['SUBMITTED'], moves: ['SUBMITTED>RECEIVED', 'SUBMITTED>RETURNED', 'SUBMITTED>WITHDRAWN'] },
+  {
+    machine: expenseMachine,
+    initial: ['DRAFT', 'SUBMITTED'],
+    moves: ['DRAFT>SUBMITTED', 'REJECTED>SUBMITTED', 'SUBMITTED>DRAFT', 'SUBMITTED>APPROVED', 'SUBMITTED>REJECTED', 'APPROVED>PAID'],
+  },
 ];
 
 describe('the state machine helper', () => {

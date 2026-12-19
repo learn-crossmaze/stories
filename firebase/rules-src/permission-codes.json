@@ -71,5 +71,10 @@
   "targets.manage": "17",
   "reviews.manage": "18",
   "enquiries.view": "19",
-  "enquiries.manage": "1a"
+  "enquiries.manage": "1a",
+  "cash.view": "1b",
+  "cash.manage": "1c",
+  "expenses.submit": "1d",
+  "expenses.approve": "1e",
+  "expenses.pay": "1f"
 }

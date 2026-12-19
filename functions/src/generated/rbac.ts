@@ -191,6 +191,36 @@ export const PERMISSIONS = {
     "SLIB",
     "LIB"
   ],
+  "cash.view": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "cash.manage": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "expenses.submit": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "HR",
+    "FIN"
+  ],
+  "expenses.approve": [
+    "OWN",
+    "SLIB",
+    "HR",
+    "FIN"
+  ],
+  "expenses.pay": [
+    "OWN",
+    "SLIB",
+    "FIN"
+  ],
   "delivery.manage": [
     "OWN",
     "SLIB",
@@ -431,6 +461,11 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "feedback.manage": "16",
   "enquiries.view": "19",
   "enquiries.manage": "1a",
+  "cash.view": "1b",
+  "cash.manage": "1c",
+  "expenses.submit": "1d",
+  "expenses.approve": "1e",
+  "expenses.pay": "1f",
   "delivery.manage": "0m",
   "delivery.assign": "0n",
   "delivery.execute": "0o",
@@ -533,6 +568,17 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "feedback.manage": "Feedback forms for the branch (making, publishing, closing, results) and its QR posters",
       "enquiries.view": "See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview",
       "enquiries.manage": "Add and follow up enquiries, and turn them into members"
+    }
+  },
+  {
+    "key": "cash",
+    "name": "Cash and bills",
+    "permissions": {
+      "cash.view": "See the branch's cash book: cash in hand, the day's entries, petty cash, handovers, closes and the cash reports",
+      "cash.manage": "Record cash in and out, petty cash top-ups and spends, corrections, hand cash over and close the day; with all branches, receive handovers",
+      "expenses.submit": "Raise expenses and vendor bills for the branch, with the bill attached, and send them for approval",
+      "expenses.approve": "Approve or reject the branch's expenses and bills up to the branch's limit (never your own); with all branches, any amount",
+      "expenses.pay": "Pay approved expenses and bills, from petty cash or by bank, and see the bills due"
     }
   },
   {

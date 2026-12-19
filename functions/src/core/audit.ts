@@ -104,6 +104,10 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // Enquiries (enquiries/): a person's name, number and notes, for those who see the branch's enquiries. Linking one
   // to a member names the member too, which the enquiry's readers see on it anyway.
   'enquiry.': 'enquiries.view',
+  // The cash book (cashbook/): entries, petty cash, handovers and closes, for those who see the branch's cash book.
+  'cash.': 'cash.view',
+  // Bills and expenses (expenses/): amounts, vendors and how they were paid, for those who approve the branch's.
+  'expense.': 'expenses.approve',
   // The Facebook lead connection (Super Admins): the Page and which form goes to which branch, never the token.
   'config.metaLeads': null,
   'org.': null,

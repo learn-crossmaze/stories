@@ -126,6 +126,15 @@ export const ct = {
         ['Refer-a-friend reward', 'An amount off, or extra days on, a member’s next plan when a friend they referred joins and pays. Can differ by branch.'],
       ],
     },
+    expenses: {
+      title: 'Expense settings',
+      summary: 'The categories of expenses, how much a branch may approve, and when bills due are shown.',
+      settings: [
+        ['Categories', 'The list staff choose from when they raise an expense or a vendor bill; one can be put out of use.'],
+        ['Approval limit', 'Up to this amount the branch approves an expense; above it, someone who approves for all branches does. Can differ by branch.'],
+        ['Bills due soon', 'How many days before its due date a bill is shown as due soon, and those who pay are reminded.'],
+      ],
+    },
     facebookLeads: {
       title: 'Facebook leads',
       summary: 'The Facebook page whose lead ads come in as enquiries, and which branch each form goes to.',
@@ -509,6 +518,8 @@ export const ct = {
     cv: 'CVs sent from the website',
     hrFile: 'Staff documents and letters',
     employeePhoto: 'Staff photos',
+    cashReceipt: 'Receipts of petty cash spends',
+    expenseFile: 'Bills and receipts of expenses',
     logo: 'Organization logos',
   } as Record<string, string>,
   leftoverWhy: {

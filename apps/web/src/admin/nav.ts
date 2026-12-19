@@ -15,6 +15,8 @@ import { hp } from '../strings/help';
 import { fb } from '../strings/feedback';
 import { rv } from '../strings/reviews';
 import { eq } from '../strings/enquiries';
+import { cb } from '../strings/cash';
+import { ex } from '../strings/expenses';
 import type { IconName } from '../shared/ui';
 import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
 
@@ -131,6 +133,20 @@ export const MENU: NavEntry[] = [
       { to: paths.adminWebsiteCalls, label: st.navCalls, icon: 'insights', requires: 'website.manage' },
     ],
   },
+  // A branch's cash and the organization's spending (docs/CASHBOOK.md, docs/EXPENSES.md).
+  {
+    id: 'money',
+    label: cb.group,
+    icon: 'wallet',
+    items: [
+      { to: paths.adminCash, label: cb.nav, icon: 'wallet', requires: 'cash.view', module: 'cashbook' },
+      { to: paths.adminCashReports, label: cb.navReports, icon: 'insights', requires: 'cash.view', module: 'cashbook' },
+      // Everyone who raises, approves or pays expenses; each sees what is theirs to (the server decides).
+      { to: paths.adminExpenses, label: ex.nav, icon: 'payments', requires: ['expenses.submit', 'expenses.approve', 'expenses.pay'], module: 'expenses' },
+      { to: paths.adminBillsDue, label: ex.navDue, icon: 'calendar', requires: ['expenses.pay', 'expenses.approve'], module: 'expenses' },
+      { to: paths.adminExpenseReports, label: ex.navReports, icon: 'sheet', requires: ['expenses.approve', 'expenses.pay'], module: 'expenses' },
+    ],
+  },
   {
     id: 'staff',
     label: t.groupStaff,
@@ -198,6 +214,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminSettingsWhatsApp, label: wt.nav, icon: 'chat', requires: 'messaging.manage', module: 'whatsapp' },
       { to: paths.adminSettingsDelivery, label: dt.navSettings, icon: 'parcel', requires: 'delivery.configure', module: 'deliveries' },
       { to: paths.adminSettingsEnquiries, label: eq.navSettings, icon: 'chat', requires: 'config.manage', module: 'enquiries' },
+      { to: paths.adminSettingsExpenses, label: ex.navSettings, icon: 'payments', requires: 'config.manage', module: 'expenses' },
       { to: paths.adminWebsiteConnections, label: st.navConnections, icon: 'tune', requires: 'website.manage', module: 'website' },
       // Which build runs here and what changed in each release (admin/changelog.ts).
       // The one sender of every organization's email and its ZeptoMail key (docs/EMAIL.md).

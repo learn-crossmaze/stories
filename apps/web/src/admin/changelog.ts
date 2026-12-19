@@ -25,6 +25,31 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'Cash book: the cash at each branch',
+    for: [...COUNTER, 'FINANCE_ADMIN'],
+    lines: [
+      'A new page, Cash and bills → Cash book, shows the cash in hand at your branch, the petty cash and any cash on its way to the accountant, with the day’s entries. It is switched on branch by branch in Master control → Modules.',
+      'Cash plan payments, delivery fees and cash refunds taken at the counter enter the cash book by themselves: there is nothing to enter twice. Enter any other cash in or out with a reason.',
+      'Keep the petty cash apart: top it up from the drawer or with cash from head office, and enter each spend with a photo or PDF of its receipt.',
+      'Hand cash over to the accountant: it is on its way until they count it and confirm. A difference is flagged and both of you are told; they can send it back, and the branch can take it back before it is received.',
+      'Close each day with the count of the drawer, by notes and coins if you like. A difference is entered with your note. Nothing is ever changed after it is entered: a mistake is corrected with a new entry.',
+      'Cash and bills → Cash reports shows each day of a month and the cash at every branch, and both can be saved as Excel or CSV.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Bills and expenses',
+    for: [...COUNTER, 'HR_ADMIN', 'FINANCE_ADMIN'],
+    lines: [
+      'Raise an expense or a vendor bill under Cash and bills → Expenses, with a photo or PDF of the bill, its category, the GST in it and, for a bill, its due date. It is switched on branch by branch in Master control → Modules.',
+      'Up to the branch’s limit, the branch approves it; above it, someone who approves for all branches does. Nobody approves their own. Those who decide are told, and so is the person who raised it.',
+      'Pay an approved expense from the branch’s petty cash (entered in the cash book at once) or by bank, with the day and the reference.',
+      'Cash and bills → Bills due lists the bills still to pay, the soonest first, and those who pay are reminded each morning. Cash and bills → Expense reports shows each month by branch and by category, and saves as Excel or CSV.',
+      'Owners set the categories, the approval limit (with a branch’s own if needed) and when bills show as due soon in Master control → Expense settings.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Enquiries: follow up everyone who asks about joining',
     for: [...COUNTER, 'SUPER_ADMIN'],
     lines: [

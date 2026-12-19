@@ -1,6 +1,7 @@
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
+import { cashCapture, type CashCapture } from '../cashbook/capture.js';
 import { recordAudit } from '../core/audit.js';
 import { command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
@@ -26,7 +27,8 @@ export function checkFeeReference(method: string, reference: string) {
 /**
  * Write phase: records the delivery fee as a payment from the member
  * (purpose DELIVERY_FEE) and returns the delivery's new `fee`. The caller
- * audits the change in the same transaction.
+ * audits the change in the same transaction. Paid in cash, it is entered in
+ * the branch's cash book through `cash` (read before the first write).
  */
 export function collectFee(
   tx: Transaction,
@@ -37,6 +39,7 @@ export function collectFee(
   method: FeeMethod,
   reference: string,
   actorUid: string,
+  cash: CashCapture | null = null,
 ): Delivery['fee'] {
   const payRef = db.collection(`orgs/${orgId}/payments`).doc();
   tx.create(payRef, {
@@ -45,6 +48,7 @@ export function collectFee(
     currency: 'INR', method, reference: reference || null, gateway: null, status: 'SUCCESS', recordedBy: actorUid,
     at: FieldValue.serverTimestamp(),
   });
+  if (method === 'OFFLINE_CASH') cash?.received({ paymentId: payRef.id, memberId: d.memberId, memberCode, purpose: 'DELIVERY_FEE' }, d.fee.amountMinor, 'Delivery fee');
   return { ...d.fee, status: 'PAID', paymentId: payRef.id, method };
 }
 
@@ -67,7 +71,8 @@ export const recordFee = command(
       }
       checkFeeReference(input.method, input.reference);
       const { member } = await loadMember(tx, input.orgId, d.memberId);
-      fee = collectFee(tx, input.orgId, input.deliveryId, d, member.code, input.method, input.reference, actor.uid);
+      const cash = input.method === 'OFFLINE_CASH' ? await cashCapture(tx, input.orgId, d.branchId, actor) : null;
+      fee = collectFee(tx, input.orgId, input.deliveryId, d, member.code, input.method, input.reference, actor.uid, cash);
     }
     tx.update(ref, { fee, updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {

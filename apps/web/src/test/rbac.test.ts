@@ -63,8 +63,10 @@ describe('navigation', () => {
     // 67: so did the members, lending and catalogue overviews, the monthly report and branch targets (docs/INSIGHTS.md);
     // 69: and Help and the Training hub (docs/HELP.md);
     // 72: and Feedback, QR posters (docs/FEEDBACK.md) and Weekly reviews (docs/REVIEWS.md);
-    // 76: and Enquiries, Enquiries overview, Enquiry settings and Facebook leads (docs/ENQUIRIES.md), 2026-12-18.
-    expect(labels(claims({}, true))).toHaveLength(76);
+    // 76: and Enquiries, Enquiries overview, Enquiry settings and Facebook leads (docs/ENQUIRIES.md), 2026-12-18;
+    // 82: and Cash book, Cash reports (docs/CASHBOOK.md), Expenses, Bills due, Expense reports and Expense settings
+    // (docs/EXPENSES.md), 2026-12-18.
+    expect(labels(claims({}, true))).toHaveLength(82);
     expect(menu(emp)).toEqual(['Dashboard', MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
@@ -74,6 +76,8 @@ describe('navigation', () => {
       'Website: Website overview, Blog',
       // The counter staff follow up enquiries too (docs/ENQUIRIES.md, 2026-12-18).
       'Enquiries: Enquiries, Enquiries overview',
+      // The counter keeps the branch's cash book and raises expenses; approving and paying are for others (2026-12-18).
+      'Cash and bills: Cash book, Cash reports, Expenses',
       'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile',
       HELP,
     ]);
@@ -89,6 +93,8 @@ describe('navigation', () => {
     ]);
     expect(menu(hr)).toEqual([
       'Dashboard',
+      // HR raises and approves expenses for all branches; the cash book isn't theirs (2026-12-18).
+      'Cash and bills: Expenses, Bills due, Expense reports',
       'Staff: Overview, Employees, Documents, Letters, Attendance, Leave, Payroll',
       'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Document types, Letter templates, Payroll settings',
@@ -101,6 +107,8 @@ describe('navigation', () => {
       'Circulation: Lending overview',
       'Collection: Catalogue, Inventory, Catalogue overview',
       'Members: Members, Payments & refunds, Deposit approvals, Members overview',
+      // Finance receives the branches' cash and approves and pays expenses (2026-12-18).
+      'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports',
       'Staff: Payroll',
       'Organization: Monthly report, Audit log',
       MY,
@@ -111,6 +119,7 @@ describe('navigation', () => {
       expect.arrayContaining([
         'Website: Website overview, Branch pages, Blog',
         'Enquiries: Enquiries, Enquiries overview, Submissions',
+        'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports',
         'Staff: Overview, Employees, Letters, Attendance, Leave',
         'Master control: All settings, WhatsApp, Delivery',
       ]),
@@ -139,6 +148,9 @@ describe('navigation', () => {
     expect(labels(owner)).not.toContain('Enquiry settings');
     expect(labels(allOwner)).toContain('Enquiry settings');
     expect(labels(allOwner)).not.toContain('Facebook leads');
+    // Expense categories and the approval limits are the organization's, for an Owner of every branch (2026-12-18).
+    expect(labels(owner)).not.toContain('Expense settings');
+    expect(labels(allOwner)).toContain('Expense settings');
     expect(labels(claims({}, true))).toContain('Facebook leads');
   });
 
@@ -153,8 +165,9 @@ describe('navigation', () => {
   });
 
   it('drops a group when nothing in it is visible', () => {
-    // 'enquiries' since the counter staff follow up enquiries (2026-12-18); Staff, Organization and Master control stay dropped.
-    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'me', 'help']);
+    // 'enquiries' since the counter staff follow up enquiries, 'money' since they keep the cash book (both 2026-12-18);
+    // Staff, Organization and Master control stay dropped.
+    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'money', 'me', 'help']);
   });
 });
 

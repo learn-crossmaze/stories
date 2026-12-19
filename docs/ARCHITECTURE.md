@@ -162,7 +162,7 @@ stories/
 │     ├─ admin/                     # staff console (lazy-loaded chunk; each page its own chunk)
 │     │  ├─ AdminApp.tsx AdminShell.tsx Workspace.tsx nav.ts guards.tsx grants.ts
 │     │  ├─ components/             # Dialog, kit, CameraScanner, scan.ts, barcode (+ worker)
-│     │  ├─ dashboard/  catalogue/  inventory/  circulation/  members/  organization/  people/  feedback/  reviews/  enquiries/
+│     │  ├─ dashboard/  catalogue/  inventory/  circulation/  members/  organization/  people/  feedback/  reviews/  enquiries/  cash/  expenses/
 │     ├─ generated/rbac.ts          # generated from permissions.json (never edit)
 │     ├─ generated/errors.ts        # the server's error reasons, from functions/src/core/errors.ts (npm run gen:errors)
 │     ├─ help/                      # the Help guides as data (guides/<guide>.ts), their slide decks, the help index (docs/HELP.md)
@@ -186,6 +186,8 @@ stories/
 │  │  ├─ feedback/                  # feedback forms, answers (member area, the website's /api/feedback), results (docs/FEEDBACK.md)
 │  │  ├─ reviews/                   # weekly branch reviews and their action points (docs/REVIEWS.md)
 │  │  ├─ enquiries/                 # enquiries, follow-ups, making members, refer-a-friend (/api/refer), lead ads (docs/ENQUIRIES.md)
+│  │  ├─ cashbook/                  # the branch cash book: cash payments entered, petty cash, handovers, closes, reports (docs/CASHBOOK.md)
+│  │  ├─ expenses/                  # bills and expenses: approval by amount, paying, bills due, reports, settings (docs/EXPENSES.md)
 │  │  ├─ training/                  # Training hub progress (training-mine, -seen, -team; docs/HELP.md)
 │  │  └─ tools/                     # seed.ts (emulator demo data), stateMachineDocs.ts, errorReasons.ts, helpIndex.ts, one-off migrations
 │  └─ test/  unit/  emulator/
@@ -211,7 +213,8 @@ stories/
   those shared cores.
 - **One menu (as in LITMUS):** the staff console has a single sidebar, the same for everyone, showing only what
   each person's roles allow (no view switcher). In order: **Dashboard**; **Circulation**, **Collection** and
-  **Members** (a branch's daily work); **Website** and **Enquiries** (storiesforall.in); **Staff** (employees,
+  **Members** (a branch's daily work); **Website** and **Enquiries** (storiesforall.in); **Cash and bills** (the
+  cash book, cash reports, expenses, bills due, expense reports); **Staff** (employees,
   documents, letters, attendance, leave, payroll); **Organization** (organizations, branches, departments, staff
   access, website admins, audit log); **Master control** (Roles — the ready-made roles and roles of one's own,
   docs/RBAC.md §2.1 —, Library rules, Modules, then the HR, payroll, WhatsApp, delivery and website-connection settings); and **My employment** for every staff member (my profile,
@@ -520,7 +523,10 @@ so it undoes nothing the handler already did (see Fail closed below).
   `coverPath`. Website pictures are under `site/{month}/` and owned by any website item that shows them. CVs are under
   `submissions/{id}/` and owned by the enquiry's `resume.path`. Employees' documents and letters are under
   `hr/{orgId}/{employeeId}/` and owned by the document's `storagePath`. Staff photos are under
-  `employee-photos/{orgId}/{employeeId}/` and owned by the employee's `photoPath`. Logos are under `branding/{orgId}/`
+  `employee-photos/{orgId}/{employeeId}/` and owned by the employee's `photoPath`. Receipts of petty cash spends are
+  under `cash/{orgId}/{entryId}/` and owned by the cash book entry's `receipt.path` (docs/CASHBOOK.md); the bills of
+  expenses are under `expenses/{orgId}/{expenseId}/` and owned by the expense's `attachment.path` (docs/EXPENSES.md).
+  Logos are under `branding/{orgId}/`
   and owned by the organization's `branding.logoPath`. Paths are made with `filePath(area, parts)`, which refuses a
   part that could leave its folder, and saved with `saveFile` (`core/storage.ts`), which refuses a path the register
   doesn't know. `functions/test/unit/files.test.ts` fails in three cases: `storage.rules` names a folder the register

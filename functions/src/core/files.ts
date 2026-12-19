@@ -36,6 +36,10 @@ export const FILE_AREAS = {
   hrFile: { pattern: 'hr/{orgId}/{employeeId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/employees/{employeeId}/documents/{fileId}', field: 'storagePath' } },
   /** Staff photos (hr/employeePrivate.ts). */
   employeePhoto: { pattern: 'employee-photos/{orgId}/{employeeId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/employees/{employeeId}', field: 'photoPath' } },
+  /** Receipts of petty cash spends, a photo or PDF each (cashbook/petty.ts). */
+  cashReceipt: { pattern: 'cash/{orgId}/{entryId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/cashEntries/{entryId}', field: 'receipt.path' } },
+  /** The bill or receipt of an expense, a photo or PDF (expenses/expenses.ts). */
+  expenseFile: { pattern: 'expenses/{orgId}/{expenseId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/expenses/{expenseId}', field: 'attachment.path' } },
   /** Organization logos (organization/branding.ts). */
   logo: { pattern: 'branding/{orgId}/{file}', public: false, owner: { doc: 'orgs/{orgId}', field: 'branding.logoPath' } },
 } as const satisfies Record<string, FileArea>;

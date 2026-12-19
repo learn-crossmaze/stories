@@ -1,6 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
+import { cashCapture } from '../cashbook/capture.js';
 import { money } from '../catalogue/model.js';
 import { recordAudit } from '../core/audit.js';
 import { command } from '../core/callable.js';
@@ -149,6 +150,8 @@ export const refund = command(
     if (!account.exists || account.get('status') !== 'SETTLING') throw errors.conflict('NOT_SETTLING', 'Start the settlement first.');
     if (member.activeLoanCount > 0) throw errors.conflict('LOANS_OUTSTANDING', 'All borrowed books must be returned before a refund.');
     if (!pending.empty) throw errors.conflict('ADJUSTMENTS_PENDING', 'Approve or reject the pending deposit adjustments first.');
+    // Cash paid back at the counter leaves the branch's cash book (read now, before anything is written).
+    const cash = input.method === 'OFFLINE_CASH' ? await cashCapture(tx, input.orgId, member.homeBranchId, actor) : null;
     const amount = balanceOf(account);
     const payRef = db.collection(`orgs/${input.orgId}/payments`).doc();
     tx.create(payRef, {
@@ -156,6 +159,7 @@ export const refund = command(
       direction: 'OUT', lines: [{ type: 'DEPOSIT_REFUND', amountMinor: amount }], amountMinor: amount, currency: 'INR',
       method: input.method, reference: input.reference || null, status: 'SUCCESS', recordedBy: actor.uid, at: FieldValue.serverTimestamp(),
     });
+    cash?.paidOut({ paymentId: payRef.id, memberId: input.memberId, memberCode: member.code, purpose: 'DEPOSIT_REFUND' }, amount, `Deposit refund: ${member.fullName}`);
     if (amount > 0) {
       postLedger(tx, input.orgId, account, {
         memberId: input.memberId, branchId: member.homeBranchId, type: 'DEPOSIT_REFUND', deltaMinor: -amount, reason: 'Deposit refunded on settlement',

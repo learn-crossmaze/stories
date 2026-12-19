@@ -11,6 +11,9 @@ Until the online gateway arrives (Phase 2, Razorpay), subscriptions and deposits
   activates the subscription and posts DEPOSIT_COLLECTED to the deposit ledger, with an audit entry.
 - **Idempotent:** a retried request (same `requestId`) returns the first result; a second payment for an already
   active subscription is rejected (tested: exactly one payment, one activation).
+- **Cash** taken at the counter is also entered in the branch's **cash book**, in the same transaction, where the
+  Cash book module is On there (docs/CASHBOOK.md §2): once per payment, so nobody enters it twice. So are cash
+  refunds (`payments-refund`, `deposits-refund`) and delivery fees paid in cash.
 - **Sold and paid in one step:** at the counter, `subscriptions-create` with `payment: {method, amountMinor,
   reference}` does the sale and the payment in the same transaction. The caller needs `subscriptions.manage` **and**
   `payments.recordOffline` at the member's branch, and the amount must equal the plan fee plus the deposit top-up the
@@ -132,7 +135,7 @@ progress count). Nobody else needs to approve it.
   can't cover and the error is shown). Speed: *normal* (5–7 working days, no fee) or *instant* where the bank allows
   (Razorpay charges a fee). Full or partial; several partial refunds may add up to the payment.
 - **Counter payments** can't go back through Razorpay: the money is returned at the counter and recorded (cash,
-  UPI or bank transfer, with the reference for UPI and bank).
+  UPI or bank transfer, with the reference for UPI and bank); a cash refund leaves the branch's cash book, docs/CASHBOOK.md §2).
 
 **Records:** each refund is a payment with `direction: OUT`, `purpose: REFUND` and `refundOf` (the payment
 refunded), with the reason, who made it and the Razorpay refund id. The original payment keeps `refundedMinor`

@@ -69,6 +69,16 @@ Stories answers them ([RBAC.md](RBAC.md) §4.2).
 | `enquiries.view` | See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `enquiries.manage` | Add and follow up enquiries, and turn them into members | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 
+### Cash and bills
+
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `cash.view` | See the branch's cash book: cash in hand, the day's entries, petty cash, handovers, closes and the cash reports | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
+| `cash.manage` | Record cash in and out, petty cash top-ups and spends, corrections, hand cash over and close the day; with all branches, receive handovers | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
+| `expenses.submit` | Raise expenses and vendor bills for the branch, with the bill attached, and send them for approval | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |
+| `expenses.approve` | Approve or reject the branch's expenses and bills up to the branch's limit (never your own); with all branches, any amount | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
+| `expenses.pay` | Pay approved expenses and bills, from petty cash or by bank, and see the bills due | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
+
 ### Delivery
 
 | Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |

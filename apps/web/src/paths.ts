@@ -50,6 +50,15 @@ export const paths = {
   adminEnquiries: '/ops/enquiries',
   adminEnquiry: (id: string) => `/ops/enquiries/${id}`,
   adminEnquiriesOverview: '/ops/enquiries-overview',
+  // A branch's cash book and the cash reports (docs/CASHBOOK.md): `?tab=handovers`, `?day=YYYY-MM-DD` and `?branch=`
+  // open a tab, a day or a branch (functions/src/core/notify.ts LINKS.cash).
+  adminCash: '/ops/cash',
+  adminCashReports: '/ops/cash-reports',
+  // Expenses and vendor bills (docs/EXPENSES.md); notices link to an expense and to the bills due (`?branch=`).
+  adminExpenses: '/ops/expenses',
+  adminExpense: (id: string) => `/ops/expenses/${id}`,
+  adminBillsDue: '/ops/bills-due',
+  adminExpenseReports: '/ops/expense-reports',
   // Weekly branch reviews (docs/REVIEWS.md); functions/src/reviews/model.ts links notices here.
   adminReviews: '/admin/reviews',
   adminAppearance: '/me/appearance',
@@ -67,6 +76,7 @@ export const paths = {
   adminSettingsWhatsApp: '/admin/settings/whatsapp',
   adminSettingsDelivery: '/admin/settings/delivery',
   adminSettingsEnquiries: '/admin/settings/enquiries',
+  adminSettingsExpenses: '/admin/settings/expenses',
   adminFacebookLeads: '/admin/settings/facebook-leads',
   adminSettings: '/admin/settings',
   adminBranding: '/admin/settings/branding',
