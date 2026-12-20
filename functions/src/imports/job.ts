@@ -196,7 +196,9 @@ async function applyPage(ctx: CheckContext, batch: DocumentSnapshot, by: RunBy):
 async function verifyPage(ctx: CheckContext, batch: DocumentSnapshot, cursor: number): Promise<boolean> {
   const rows = await rowsCol(ctx.orgId, ctx.batchId).where('state', '==', 'DONE').orderBy('seq').startAfter(cursor).limit(CHECK_PAGE).get();
   if (rows.empty) {
-    const held = rowsCol(ctx.orgId, ctx.batchId).where('blocker', '!=', null);
+    // Only rows still to be undone: a row an earlier pass kept (a rollback a Super Admin stopped, now started again)
+    // keeps its reason for the record, and stays as it is.
+    const held = rowsCol(ctx.orgId, ctx.batchId).where('state', '==', 'DONE').where('blocker', '!=', null);
     const [count, sample] = await Promise.all([held.count().get(), held.limit(20).get()]);
     const blocked = count.data().count;
     if (blocked) {
@@ -210,16 +212,14 @@ async function verifyPage(ctx: CheckContext, batch: DocumentSnapshot, cursor: nu
       return false;
     }
     const total = (batch.get('counts.DONE') as number | undefined) ?? 0;
-    await batch.ref.update({ phase: 'UNDO', cursor: 0, progress: { done: 0, total }, heartbeatAt: FieldValue.serverTimestamp() });
-    return true;
+    return guarded(batch, (tx) => tx.update(batch.ref, { phase: 'UNDO', cursor: 0, progress: { done: 0, total }, heartbeatAt: FieldValue.serverTimestamp() }));
   }
   const blockers = await Promise.all(rows.docs.map((r) => rowBlocker(ctx.orgId, ctx.batchId, ctx.kind, r.get('result'))));
-  const w = db.batch();
-  rows.docs.forEach((r, i) => w.update(r.ref, { blocker: blockers[i] ?? FieldValue.delete() }));
   const last = rows.docs[rows.size - 1].get('seq') as number;
-  w.update(batch.ref, { cursor: last, 'progress.done': FieldValue.increment(rows.size), heartbeatAt: FieldValue.serverTimestamp() });
-  await w.commit();
-  return true;
+  return guarded(batch, (tx) => {
+    rows.docs.forEach((r, i) => tx.update(r.ref, { blocker: blockers[i] ?? FieldValue.delete() }));
+    tx.update(batch.ref, { cursor: last, 'progress.done': FieldValue.increment(rows.size), heartbeatAt: FieldValue.serverTimestamp() });
+  });
 }
 
 /** Rollback, second pass: each imported row undone, members under 18 before their guardians. */
@@ -229,7 +229,7 @@ async function undoPage(ctx: CheckContext, batch: DocumentSnapshot, by: RunBy): 
     await finish(ctx.orgId, batch, 'ROLLED_BACK');
     return false;
   }
-  for (const r of rows.docs) await undoRow(ctx.orgId, ctx.batchId, ctx.kind, by, r);
+  for (const r of rows.docs) await undoRow(ctx.orgId, ctx.batchId, ctx.kind, by, r, batch.get('run') as string | undefined);
   return true;
 }
 
@@ -247,20 +247,30 @@ export async function countRows(orgId: string, batchId: string, tx?: Transaction
 }
 
 /**
- * Moves the batch on from the status this slice found it in, in a transaction that reads it again: a batch a Super
- * Admin stopped meanwhile (`imports-stop`), whose lease is no longer this slice's, is left as it is: the stop took it
- * out of the job's list already, and a step started after it has an entry of its own there.
+ * Writes this slice's work only while the batch is as the slice found it: the same status, and still this slice's
+ * lease. A batch a Super Admin stopped meanwhile (`imports-stop`), or stopped and started again (a rollback started
+ * afresh, with a slice of its own), is left as it is. Resolves to whether it wrote, which is also whether the slice
+ * goes on.
+ */
+async function guarded(batch: DocumentSnapshot, write: (tx: Transaction) => void): Promise<boolean> {
+  return db.runTransaction(async (tx) => {
+    const now = await tx.get(batch.ref);
+    if (now.get('status') !== batch.get('status') || now.get('lease.by') !== batch.get('lease.by')) return false;
+    write(tx);
+    return true;
+  });
+}
+
+/**
+ * Moves the batch on from the status this slice found it in (`guarded`): the stop took a stopped batch out of the
+ * job's list already, and a step started after it has an entry of its own there.
  */
 async function settle(orgId: string, batch: DocumentSnapshot, to: ImportStatus, patch: Record<string, unknown>) {
   const from = batch.get('status') as string;
-  const moved = await db.runTransaction(async (tx) => {
-    const now = await tx.get(batch.ref);
-    if (now.get('status') !== from || now.get('lease.by') !== batch.get('lease.by')) return false;
+  return guarded(batch, (tx) => {
     tx.update(batch.ref, { ...patch, status: importBatchMachine.assert(from, to) });
     tx.delete(workingRef(orgId, batch.id));
-    return true;
   });
-  return moved;
 }
 
 /** The phase's end: the batch's counts, and its next status. */

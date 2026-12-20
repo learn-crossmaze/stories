@@ -57,8 +57,8 @@ export const guide: Guide = {
       steps: [
         'Only a Super Admin can do this, and only while an import or a rollback is running. Use it when Stories keeps failing on the same part and does not carry on by itself.',
         'Open the import, press "Stop" and give the reason. The import stops where it is: what it brought in stays, and nothing more is brought in or removed. It never starts again by itself.',
-        'The page then says who stopped it, when and why, with the rows that failed or were kept.',
-        'A stopped import that brought rows in can still be rolled back with "Roll back", as above. To bring in the rest, send the file again: rows already imported are left out.',
+        'The page then says who stopped it, when and why, how many rows it left ("Not imported (left)"), and the rows that failed or were kept.',
+        'A stopped import that brought rows in can still be rolled back with "Roll back", as above; rows an earlier rollback kept stay kept. To bring in the rows it left, send the file again: rows already imported are left out.',
       ],
     },
   ],

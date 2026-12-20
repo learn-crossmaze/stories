@@ -1,4 +1,4 @@
-import { type DocumentData, type DocumentReference, FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore';
+import { type DocumentData, type DocumentReference, type DocumentSnapshot, FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 
 import { postLedger } from '../billing/ledger.js';
@@ -46,7 +46,7 @@ export const MAX_TRIES = 3;
  * the row at once with it; anything else (contention that outlasted the transaction's own retries, a write Firestore
  * refused) leaves the row as it was, to be tried again on the job's next pass, until it has been tried MAX_TRIES
  * times: then it is settled with `plain`, so one row never holds up the rest of the file. Its own transaction, which
- * leaves the row alone once the batch is no longer `working` (a Super Admin stopped it).
+ * leaves the row alone once the batch is no longer `atWork` (a Super Admin stopped it, or a newer run started).
  */
 export async function rowThrew(
   orgId: string,
@@ -56,13 +56,13 @@ export async function rowThrew(
   state: readonly string[],
   settled: (why: string) => Record<string, unknown>,
   plain: string,
-  working: 'IMPORTING' | 'ROLLING_BACK',
+  atWork: (batch: DocumentSnapshot) => boolean,
 ): Promise<void> {
   const refusal = e instanceof AppError ? e.message : null;
   if (!refusal) logger.warn('imports: a row could not be written', { orgId, batchId, row: rowDoc.id, error: e instanceof Error ? e.message : String(e) });
   await db.runTransaction(async (tx) => {
     const [row, batch] = await Promise.all([tx.get(rowDoc), tx.get(batchRef(orgId, batchId))]);
-    if (!state.includes(row.get('state') as string) || batch.get('status') !== working) return;
+    if (!state.includes(row.get('state') as string) || !atWork(batch)) return;
     const tries = ((row.get('tries') as number | undefined) ?? 0) + 1;
     if (!refusal && tries < MAX_TRIES) {
       tx.update(rowDoc, { tries });
@@ -81,7 +81,7 @@ export async function applyRow(ctx: CheckContext, by: RunBy, n: number): Promise
   try {
     await writeRow(ctx, by, n, rowDoc);
   } catch (e) {
-    await rowThrew(ctx.orgId, ctx.batchId, rowDoc, e, ['OK', 'WARN'], (why) => ({ state: 'FAILED', error: why }), COULD_NOT_IMPORT, 'IMPORTING');
+    await rowThrew(ctx.orgId, ctx.batchId, rowDoc, e, ['OK', 'WARN'], (why) => ({ state: 'FAILED', error: why }), COULD_NOT_IMPORT, (b) => b.get('status') === 'IMPORTING');
   }
 }
 

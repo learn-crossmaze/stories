@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
@@ -26,9 +28,15 @@ async function loadBatch(tx: Transaction, orgId: string, batchId: string) {
   return snap;
 }
 
-/** Starts the job on a batch: the status it moves to, the phase it starts with, and the first slice queued. */
+/**
+ * Starts the job on a batch: the status it moves to, the phase it starts with, and the first slice queued. Each start
+ * is a new `run`: a row is undone only for the run it belongs to, so a slice of a rollback a Super Admin stopped, still
+ * running when the rollback is started again, touches nothing of the new one (imports/rollback.ts).
+ */
 function startJob(tx: Transaction, orgId: string, batchId: string, patch: Record<string, unknown>) {
-  tx.update(batchRef(orgId, batchId), { ...patch, cursor: 0, lease: FieldValue.delete(), heartbeatAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  tx.update(batchRef(orgId, batchId), {
+    ...patch, run: randomUUID(), cursor: 0, lease: FieldValue.delete(), heartbeatAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+  });
   tx.set(workingRef(orgId, batchId), { orgId, batchId, heartbeatAt: FieldValue.serverTimestamp() });
   tx.create(tasksCol(orgId).doc(), { batchId, at: FieldValue.serverTimestamp() });
 }

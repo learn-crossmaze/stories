@@ -134,7 +134,10 @@ never meets a time limit and the page can be closed:
   again after 5 minutes (`resumeStalledImports`).
 - The page asks how it is getting on (`imports-get`) every few seconds and shows `progress.done` of `progress.total`.
 - Each row is written or undone only while its batch is importing or rolling back (the row's transaction reads the
-  batch), and a slice stops at its next page once its lease is gone.
+  batch), and a slice stops at its next page once its lease is gone. Each start of a step is a new `run` on the batch:
+  a row is undone only for the rollback run that read it, and a page's cursor or a phase's end is written only while
+  the batch keeps the status and lease the slice found, so a slice of a stopped rollback still running when the
+  rollback is started again touches nothing of the new one.
 
 **Stopping (D86).** A failure outside any row (loading what the rows are checked against, finishing a phase) leaves
 a batch importing or rolling back, and the maintenance job queues it again every few minutes for ever. A **Super
@@ -142,8 +145,10 @@ Admin** stops it (`imports-stop`, with a reason; the page's **Stop** button, sho
 becomes **Stopped** (`STOPPED`), its rows are counted as they stand, its lease and working entry go, and the job never
 takes it up again (a slice still running writes no more rows). The rows imported (or rolled back) so far stay as they
 are; the others are left. A stopped batch can be **rolled back** like an imported one (`imports-rollback`), as far as
-nothing has happened to what it brought in; a rollback that is refused leaves it stopped, with the report. To bring in
-the rows it left, import the file again: rows already imported are left out. Two Super Admins stopping it at once: one
+nothing has happened to what it brought in; a rollback that is refused leaves it stopped, with the report. Only rows
+still to be undone can hold the rollback back: a row an earlier, stopped rollback kept stays kept, with its reason, and
+the rest are undone. The page counts the rows the stop left (**Not imported (left)**). To bring them in, import the
+file again: rows already imported are left out. Two Super Admins stopping it at once: one
 stops it, the other is told it is stopped already.
 
 ## 7. Records, limits and audit

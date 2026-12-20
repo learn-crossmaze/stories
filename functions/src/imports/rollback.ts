@@ -114,20 +114,29 @@ async function wardWaiting(orgId: string, batchId: string, memberId: string, tx:
 
 const COULD_NOT_UNDO = `Stories could not roll this row back (it was tried ${MAX_TRIES} times), so it was kept.`;
 
-/** Undoes one imported row (or keeps it, with why, when something happened to it since the check, or it can't be undone). */
-export async function undoRow(orgId: string, batchId: string, kind: ImportKind, by: RunBy, rowSnap: DocumentSnapshot): Promise<void> {
+/**
+ * Whether the batch is still being rolled back by the rollback `run` (the batch's `run` when the slice read it). A
+ * rollback a Super Admin stopped (imports-stop) undoes nothing more, and neither does it once started again: a slice
+ * of the old one still running leaves the rows to the new one, which checks them all first.
+ */
+const rollingBack = (batch: DocumentSnapshot, run: string | undefined) => batch.get('status') === 'ROLLING_BACK' && batch.get('run') === run;
+
+/**
+ * Undoes one imported row (or keeps it, with why, when something happened to it since the check, or it can't be
+ * undone), for the rollback `run` that read it.
+ */
+export async function undoRow(orgId: string, batchId: string, kind: ImportKind, by: RunBy, rowSnap: DocumentSnapshot, run: string | undefined): Promise<void> {
   try {
-    await undoOne(orgId, batchId, kind, by, rowSnap);
+    await undoOne(orgId, batchId, kind, by, rowSnap, run);
   } catch (e) {
-    await rowThrew(orgId, batchId, rowSnap.ref, e, ['DONE'], (why) => ({ state: 'KEPT', blocker: why }), COULD_NOT_UNDO, 'ROLLING_BACK');
+    await rowThrew(orgId, batchId, rowSnap.ref, e, ['DONE'], (why) => ({ state: 'KEPT', blocker: why }), COULD_NOT_UNDO, (b) => rollingBack(b, run));
   }
 }
 
-async function undoOne(orgId: string, batchId: string, kind: ImportKind, by: RunBy, rowSnap: DocumentSnapshot): Promise<void> {
+async function undoOne(orgId: string, batchId: string, kind: ImportKind, by: RunBy, rowSnap: DocumentSnapshot, run: string | undefined): Promise<void> {
   await db.runTransaction(async (tx) => {
     const [row, batch] = await Promise.all([tx.get(rowSnap.ref), tx.get(batchRef(orgId, batchId))]);
-    // A rollback a Super Admin stopped (imports-stop) undoes nothing more: a slice still running leaves its rows.
-    if (row.get('state') !== 'DONE' || batch.get('status') !== 'ROLLING_BACK') return;
+    if (row.get('state') !== 'DONE' || !rollingBack(batch, run)) return;
     const res = row.get('result') as RowResult;
     const n = row.get('n') as number;
     const cells = (row.get('cells') ?? {}) as Cells;

@@ -134,6 +134,7 @@ export const im = {
   stoppedIntro: (by: string | null, at: string, reason: string) => `Stopped${by ? ` by ${by}` : ''} on ${at}: ${reason}`,
   stoppedRollBack: 'Roll back what it brought in, or leave it as it is. To bring in the rows it left, import the file again: rows already imported are left out.',
   stoppedNothing: 'Nothing it brought in is left to roll back.',
+  stoppedLeft: 'Not imported (left)',
   stoppedRowsTitle: 'Rows that failed, or were kept by a rollback',
   keptIntro: 'Kept, because they were changed while the rollback ran:',
   report: 'Download the report',

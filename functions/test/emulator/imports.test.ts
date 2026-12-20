@@ -407,8 +407,9 @@ describe('rolling back', () => {
     // its rows then undone by hand in the order the job takes them.
     await act(batches.rollback, owner, people, { reason: 'Test' });
     const by = { uid: owner.uid, email: owner.email };
-    await undoRow(org, people, 'MEMBERS', by, rowDocs[1]);
-    await undoRow(org, people, 'MEMBERS', by, rowDocs[0]);
+    const { run } = await batch(people);
+    await undoRow(org, people, 'MEMBERS', by, rowDocs[1], run);
+    await undoRow(org, people, 'MEMBERS', by, rowDocs[0], run);
     const after = await rowsOf(people);
     expect(after.map((r) => r.state)).toEqual(['KEPT', 'KEPT']);
     expect((await db.doc(`orgs/${org}/imports/${people}/importRows/000001`).get()).get('blocker')).toBe(
@@ -445,7 +446,7 @@ describe('a family is rolled back and retried together', () => {
     const rowDocs = (await db.collection(`orgs/${org}/imports/${people}/importRows`).orderBy('n').get()).docs;
     await act(batches.rollback, owner, people, { reason: 'Wrong file' });
     // The child's row is still waiting (its undo threw, say): the guardian's turn leaves the guardian as they are.
-    await undoRow(org, people, 'MEMBERS', { uid: owner.uid, email: owner.email }, rowDocs[0]);
+    await undoRow(org, people, 'MEMBERS', { uid: owner.uid, email: owner.email }, rowDocs[0], (await batch(people)).run);
     expect((await rowsOf(people)).map((r) => r.state)).toEqual(['DONE', 'DONE']);
     expect((await asha.ref.get()).exists).toBe(true);
     // The job's next pass removes the child, then the guardian.
@@ -542,16 +543,47 @@ describe('stopping an import the job is stuck on', () => {
     await act(batches.rollback, owner, people, { reason: 'Wrong file' });
     // The child undone (row 2) before the job stopped moving.
     const rowDocs = (await db.collection(`orgs/${org}/imports/${people}/importRows`).orderBy('n').get()).docs;
-    await undoRow(org, people, 'MEMBERS', { uid: owner.uid, email: owner.email }, rowDocs[1]);
+    const by = { uid: owner.uid, email: owner.email };
+    const first = (await batch(people)).run as string;
+    await undoRow(org, people, 'MEMBERS', by, rowDocs[1], first);
     await act(batches.stop, sa, people, { reason: 'Rollback stuck' });
     expect(await batch(people)).toMatchObject({ status: 'STOPPED', counts: { DONE: 2, ROLLED_BACK: 1 }, stopped: { from: 'ROLLING_BACK' } });
     // A slice still running undoes nothing more.
-    await undoRow(org, people, 'MEMBERS', { uid: owner.uid, email: owner.email }, rowDocs[2]);
+    await undoRow(org, people, 'MEMBERS', by, rowDocs[2], first);
     expect((await membersByLegacy('OLD-3')).length).toBe(1);
     await act(batches.rollback, owner, people, { reason: 'Wrong file' });
+    // 2026-12-20 (review): nor once the rollback is started again, while the new one still checks every row first.
+    expect((await batch(people)).run).not.toBe(first);
+    await undoRow(org, people, 'MEMBERS', by, rowDocs[2], first);
+    expect((await membersByLegacy('OLD-3')).length).toBe(1);
+    expect((await rowsOf(people)).map((r) => r.state)).toEqual(['DONE', 'ROLLED_BACK', 'DONE']);
     await drain(people);
     expect((await batch(people)).status).toBe('ROLLED_BACK');
     expect((await db.collection(`orgs/${org}/members`).get()).size).toBe(0);
+  });
+
+  it('a row an earlier, stopped rollback kept stays kept; started again, the rollback undoes the rest', async () => {
+    const people = await importFile('MEMBERS', FAMILY);
+    const [meera] = await membersByLegacy('OLD-3');
+    const rowDocs = (await db.collection(`orgs/${org}/imports/${people}/importRows`).orderBy('n').get()).docs;
+    await act(batches.rollback, owner, people, { reason: 'Wrong file' });
+    // Between the check and the undo a note is written on Meera: her row is kept. The child goes; then the job sticks.
+    await call(notes.add, owner, { orgId: org, memberId: meera.id, text: 'Prefers large print.' });
+    const by = { uid: owner.uid, email: owner.email };
+    const { run } = await batch(people);
+    await undoRow(org, people, 'MEMBERS', by, rowDocs[2], run);
+    await undoRow(org, people, 'MEMBERS', by, rowDocs[1], run);
+    await act(batches.stop, sa, people, { reason: 'Rollback stuck' });
+    expect((await batch(people)).counts).toMatchObject({ DONE: 1, ROLLED_BACK: 1, KEPT: 1 });
+    // Started again: the kept row's reason doesn't refuse it; the guardian still to be undone goes.
+    await act(batches.rollback, owner, people, { reason: 'Wrong file' });
+    await drain(people);
+    const b = await batch(people);
+    expect(b.status).toBe('ROLLED_BACK');
+    expect(b.rollbackRefused).toBeUndefined();
+    expect((await rowsOf(people)).map((r) => r.state)).toEqual(['ROLLED_BACK', 'ROLLED_BACK', 'KEPT']);
+    expect((await db.doc(`orgs/${org}/imports/${people}/importRows/000003`).get()).get('blocker')).toBe(`Notes were written on member ${meera.get('code') as string} since the import.`);
+    expect((await db.collection(`orgs/${org}/members`).get()).docs.map((m) => m.id)).toEqual([meera.id]);
   });
 
   it('two Super Admins stopping it at once: one stops it, the other is told it is stopped already', async () => {

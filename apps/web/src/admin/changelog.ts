@@ -28,7 +28,7 @@ export const RELEASES: Release[] = [
     title: 'Import: stopping a stuck import, and safer checks and rollbacks',
     for: ['BRANCH_OWNER'],
     lines: [
-      'A Super Admin can now stop an import or a rollback that is stuck, with a reason. What it brought in stays and it never starts again by itself; the page says who stopped it and why, and a stopped import can still be rolled back.',
+      'A Super Admin can now stop an import or a rollback that is stuck, with a reason. What it brought in stays and it never starts again by itself; the page says who stopped it and why, and how many rows it left to import, and a stopped import can still be rolled back.',
       'Checking a file of books on loan again, after part of it was imported, no longer counts the same book twice in the "more books than the plan lends" warning.',
       'A child is no longer brought in while their parent or guardian’s row is still being tried, and a rollback keeps a guardian only while a child of theirs is really staying.',
     ],

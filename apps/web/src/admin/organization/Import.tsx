@@ -413,6 +413,8 @@ function Counts({ batch: b }: { batch: ImportBatch }) {
     b.status === 'CHECKED'
       ? ([['OK', 'good'], ['WARN', 'warn'], ['PROBLEM', 'bad'], ['SKIPPED', 'muted']] as const)
       : ([['DONE', 'good'], ['SKIPPED', 'muted'], ['FAILED', 'bad'], ['PROBLEM', 'muted'], ['ROLLED_BACK', 'muted'], ['KEPT', 'warn']] as const);
+  // A stopped import's rows it never reached: still ready, to bring in by importing the file again.
+  const left = b.status === 'STOPPED' ? (c.OK ?? 0) + (c.WARN ?? 0) : 0;
   return (
     <div className="stats">
       {shown
@@ -420,6 +422,7 @@ function Counts({ batch: b }: { batch: ImportBatch }) {
         .map(([s, tone]) => (
           <Stat key={s} value={(c[s] ?? 0).toLocaleString('en-IN')} label={im.rowState[s]} tone={tone} />
         ))}
+      {left > 0 && <Stat value={left.toLocaleString('en-IN')} label={im.stoppedLeft} tone="warn" />}
     </div>
   );
 }

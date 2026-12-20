@@ -149,13 +149,16 @@ describe('importing from an old system', () => {
     const user = userEvent.setup();
     world.respond = ((d: Sent) =>
       d.action === 'imports-get'
-        ? batch({ status: 'STOPPED', counts: { DONE: 1, OK: 1 }, stopped: { from: 'IMPORTING', reason: 'Stuck since Monday', byEmail: 'sa@stories.test', at: Date.parse('2026-12-20T05:00:00Z') } })
+        ? batch({ status: 'STOPPED', counts: { DONE: 1, OK: 1200, WARN: 34 }, stopped: { from: 'IMPORTING', reason: 'Stuck since Monday', byEmail: 'sa@stories.test', at: Date.parse('2026-12-20T05:00:00Z') } })
         : d.action === 'imports-rows' ? { rows: [], next: null }
         : d.action === 'imports-rollback' ? { status: 'ROLLING_BACK' }
         : {}) as never;
     route(`${paths.adminImport}?import=b1`);
     expect(await screen.findByText(/Stopped by sa@stories\.test on .*: Stuck since Monday/)).toBeInTheDocument();
     expect(screen.getByText(im.stoppedRollBack)).toBeInTheDocument();
+    // The rows the stop left (still ready) are counted, to bring in by importing the file again.
+    expect(screen.getByText(im.stoppedLeft)).toBeInTheDocument();
+    expect(screen.getByText('1,234')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: im.rollBack }));
     await user.type(screen.getByLabelText(/reason/i), 'Half a file');
     await user.click(screen.getAllByRole('button', { name: im.rollBack }).at(-1)!);
