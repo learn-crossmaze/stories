@@ -4,15 +4,16 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 import { amount, day, doerOf, readActiveBranch, todayIST } from '../cashbook/model.js';
+import { heldAssetDocs } from '../core/assetHolders.js';
 import { recordAudit } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import { cachedModules, stateAt } from '../core/modules.js';
 import { DEFAULT_PATTERNS, reserveCodes } from '../core/numbering.js';
 import { type Actor, ALL_BRANCHES, coversBranch } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { type EmployeeStatus, employeesCol, WORKING_STATUSES } from '../hr/model.js';
+import { writtenOffAtExit } from '../hr/resignations.js';
 import { assetMachine, type AssetStatus } from '../machines/branchOps.js';
 import { vendorsCol } from '../purchasing/model.js';
 import {
@@ -148,10 +149,16 @@ export const get = query('assets-get', z.strictObject({ orgId: id, assetId: id }
   if (!snap.exists) throw errors.notFound('Asset');
   const a = snap.data() as Asset;
   const manager = await requireViewer(actor, input.orgId, a.branchId);
-  const [events, documents] = await Promise.all([eventsCol(input.orgId).where('assetId', '==', snap.id).orderBy('at', 'desc').limit(200).get(), documentsCol(input.orgId, snap.id).orderBy('at').get()]);
+  const [events, documents, writtenOff] = await Promise.all([
+    eventsCol(input.orgId).where('assetId', '==', snap.id).orderBy('at', 'desc').limit(200).get(),
+    documentsCol(input.orgId, snap.id).orderBy('at').get(),
+    // Still with someone who has left, written off by their exit checklist: disposed of without taking it back.
+    a.status === 'ASSIGNED' && a.holder ? writtenOffAtExit((r) => r.get(), input.orgId, a.holder.employeeId, snap.id) : null,
+  ]);
   const status: AssetStatus = a.status;
   return {
     asset: assetView(snap, todayIST()),
+    writtenOff,
     events: events.docs.map((e) => {
       const ev = e.data() as AssetEvent & { at?: FirebaseFirestore.Timestamp };
       return { eventId: e.id, kind: ev.kind, name: ev.name, condition: ev.condition, note: ev.note, costMinor: ev.costMinor, fromBranchId: ev.fromBranchId, toBranchId: ev.toBranchId, by: ev.by.name, at: ev.at?.toDate().toISOString() ?? null };
@@ -168,7 +175,7 @@ export const get = query('assets-get', z.strictObject({ orgId: id, assetId: id }
       sendForRepair: manager && status === 'IN_STORE',
       backFromRepair: manager && status === 'IN_REPAIR',
       logRepair: manager && status !== 'DISPOSED',
-      dispose: manager && (status === 'IN_STORE' || status === 'IN_REPAIR'),
+      dispose: manager && (status === 'IN_STORE' || status === 'IN_REPAIR' || !!writtenOff),
       documents: manager && status !== 'DISPOSED',
     },
   };
@@ -188,9 +195,9 @@ export const held = query('assets-held', z.strictObject({ orgId: id, holderId: i
   const own = !!employee.get('uid') && employee.get('uid') === actor.uid;
   if (!own && !(await actor.can('assets.view', input.orgId, at)) && !(await actor.can('employees.lifecycle', input.orgId, at))) throw errors.forbidden();
   actor.recordDecision();
-  const [snap, switches] = await Promise.all([assetsCol(input.orgId).where('holder.employeeId', '==', input.holderId).get(), cachedModules(input.orgId)]);
+  // The same reading of what someone holds as their exit checklist's (core/assetHolders.ts).
+  const inUse = (await heldAssetDocs(input.orgId, input.holderId)) ?? [];
   const today = todayIST();
-  const inUse = snap.docs.filter((d) => stateAt(switches, 'assets', (d.get('branchId') as string | null) ?? null) === 'ON');
   return { assets: inUse.map((d) => assetView(d, today)).map(({ assetId, tag, name, category, serial, branchId, holder, condition }) => ({ assetId, tag, name, category, serial, branchId, since: holder?.since ?? null, condition })) };
 });
 

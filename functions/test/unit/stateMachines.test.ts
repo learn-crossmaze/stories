@@ -287,10 +287,11 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
   },
   { machine: checklistRunMachine, initial: ['OPEN', 'MISSED'], moves: ['OPEN>SUBMITTED', 'OPEN>MISSED'] },
   { machine: circularMachine, initial: ['DRAFT', 'PUBLISHED'], moves: ['DRAFT>PUBLISHED', 'PUBLISHED>WITHDRAWN', 'DRAFT>WITHDRAWN'] },
+  // 2026-12-20: ASSIGNED>DISPOSED for an asset written off on its holder's exit checklist, once they have left.
   {
     machine: assetMachine,
     initial: ['IN_STORE'],
-    moves: ['IN_STORE>ASSIGNED', 'ASSIGNED>IN_STORE', 'IN_STORE>IN_REPAIR', 'IN_REPAIR>IN_STORE', 'IN_STORE>DISPOSED', 'IN_REPAIR>DISPOSED'],
+    moves: ['IN_STORE>ASSIGNED', 'ASSIGNED>IN_STORE', 'IN_STORE>IN_REPAIR', 'IN_REPAIR>IN_STORE', 'IN_STORE>DISPOSED', 'IN_REPAIR>DISPOSED', 'ASSIGNED>DISPOSED'],
   },
   // 2026-12-19: importing from an old system (imports/) and invitations by email (organization/invites.ts).
   {

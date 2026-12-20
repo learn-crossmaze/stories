@@ -2,6 +2,7 @@ import { logger } from 'firebase-functions';
 
 import { retryAfterSteps } from '../core/afterSteps.js';
 import { syncStaleClaims } from '../core/claims.js';
+import { markInterviewers } from '../hiring/index.js';
 import { resumeStalledImports } from '../imports/index.js';
 import { finishPendingLetters } from '../memberLetters/index.js';
 import { alertEmailFailures, reapEmailOutbox } from '../messaging/email.js';
@@ -28,6 +29,8 @@ import { markForSecondStep } from './secondStep.js';
  * - Member letters and certificates whose sending a call left unfinished (memberLetters/): sent once.
  * - A value sealed with the functions' key, written once, for the one-off migration to check its key against
  *   (platform/sealingCheck.ts).
+ * - Once: the profiles of staff booked to interview before booking marked them, so their menu offers My interviews
+ *   (hiring/interviews.ts `markInterviewers`).
  * Each step is independent; one failing never stops the others.
  */
 export async function runMaintenance() {
@@ -47,7 +50,7 @@ export async function runMaintenance() {
     await syncStaleClaims();
     if (failed) throw failed;
   };
-  const steps = await Promise.allSettled([claims(), retryAfterSteps(), whatsapp(), email(), refreshShowcaseIfStale(), writeSealingCheck(), resumeStalledImports(), finishPendingLetters()]);
+  const steps = await Promise.allSettled([claims(), retryAfterSteps(), whatsapp(), email(), refreshShowcaseIfStale(), writeSealingCheck(), resumeStalledImports(), finishPendingLetters(), markInterviewers()]);
   const failed = steps.filter((s) => s.status === 'rejected');
   for (const f of failed) logger.error('maintenance: a step failed', { error: String((f as PromiseRejectedResult).reason) });
   if (failed.length) throw new Error('maintenance: a step failed (see the log above)');

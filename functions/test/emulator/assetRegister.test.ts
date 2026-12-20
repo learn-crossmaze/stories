@@ -313,6 +313,47 @@ describe('leaving, and deleting an employee added by mistake', () => {
     await call(emp.transition, hr, { orgId: org, employeeId, transition: 'COMPLETE_OFFBOARDING' });
     expect((await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('status')).toBe('OFFBOARDED');
     expect((await asset(assetId)).holder).toMatchObject({ employeeId });
+    // To be recovered, not written off: still to take back before it can be disposed of.
+    expect(await failure(api('assets-dispose', { assetId, on: TODAY, reason: 'Not coming back' }, seniorC))).toBe('ASSET_BUSY');
+  });
+
+  // Review 2026-12-20: written off at the exit, the asset is disposed of from the register without a made-up return,
+  // and nobody holds it any more (docs/BRANCH_OPS.md §4).
+  it('an asset written off at the exit is disposed of without taking it back, and is then with nobody', async () => {
+    const { assetId } = await add(seniorC);
+    const employeeId = await employeeOf(worker);
+    await handOut(assetId, employeeId);
+    const { resignationId } = await call<{ resignationId: string }>(resignations.submit, worker, { orgId: org, lastDay: inDays(30), reason: 'Moving to Pune' });
+    await call(resignations.accept, hr, { orgId: org, resignationId, lastDay: inDays(30) });
+    await call(resignations.checkItem, hr, { orgId: org, resignationId, key: 'assets', done: true, waiver: 'WRITE_OFF', note: 'Laptop lost in transit' });
+    const dispose = (by: TestUser, requestId?: string) => api<{ status: string }>('assets-dispose', { assetId, on: TODAY, reason: 'Written off at the exit' }, by, requestId);
+    // Not before they have left: until then it can still come back.
+    expect(await refusal(dispose(seniorC))).toEqual({ reason: 'ASSET_BUSY', message: 'Someone has this asset. Take it back first.' });
+
+    await db.doc(`orgs/${org}/resignations/${resignationId}`).update({ agreedLastDay: inDays(-1) });
+    await resignations.completeResignationsOrg(org);
+    for (const key of ['handover', 'documents']) await call(resignations.checkItem, hr, { orgId: org, resignationId, key, done: true });
+    await call(resignations.checkItem, hr, { orgId: org, resignationId, key: 'settlement', done: true, note: 'Nothing recovered' });
+    const offboarding = (await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('offboarding') as { key: string; required: boolean }[];
+    for (const i of offboarding) if (i.required) await call(emp.checkItem, hr, { orgId: org, employeeId, list: 'offboarding', key: i.key, done: true });
+    await call(emp.transition, hr, { orgId: org, employeeId, transition: 'COMPLETE_OFFBOARDING' });
+
+    const page = await ask<{ can: { dispose: boolean; takeBack: boolean }; writtenOff: { name: string; note: string | null } | null }>('assets-get', { assetId }, seniorC);
+    expect(page.writtenOff).toEqual({ name: expect.any(String), note: 'Laptop lost in transit' });
+    expect(page.can).toMatchObject({ dispose: true, takeBack: true });
+    // Only those who manage the asset's branch.
+    expect(await failure(dispose(seniorN))).toBe('FORBIDDEN');
+    expect(await failure(dispose(librarian))).toBe('FORBIDDEN');
+    const requestId = randomUUID();
+    expect(await dispose(seniorC, requestId)).toMatchObject({ status: 'DISPOSED' });
+    expect(await dispose(seniorC, requestId)).toMatchObject({ status: 'DISPOSED' });
+    expect(await asset(assetId)).toMatchObject({ status: 'DISPOSED', holder: null, disposal: expect.objectContaining({ reason: 'Written off at the exit' }) });
+    expect((await events(assetId)).filter((e) => e.kind === 'DISPOSED')).toEqual([expect.objectContaining({ employeeId, note: 'Written off at the exit' })]);
+    const audits = await auditEntries(org, 'asset.dispose');
+    expect(audits).toHaveLength(1);
+    expect(audits[0].after).toMatchObject({ status: 'DISPOSED', writtenOffAtExit: true });
+    expect((await ask<{ assets: unknown[] }>('assets-held', { holderId: employeeId }, hr)).assets).toEqual([]);
+    expect(await failure(dispose(seniorC))).toBe('NOT_OPEN');
   });
 
   it('with the register off everywhere, the exit checklist has no assets item', async () => {

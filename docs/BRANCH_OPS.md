@@ -123,7 +123,8 @@ and its status:
 - **IN_REPAIR** — *Send for repair* (where and what is wrong) from the store; *Back from repair* with what it cost and
   its condition. A repair done where it stands is logged without a state change.
 - **DISPOSED** — *Dispose of* with the day, the reason (needed) and what it fetched. Final: nothing more is done with it,
-  and its record stays.
+  and its record stays. Also from ASSIGNED, for an asset still with someone who has left when their exit checklist
+  wrote it off (`WRITE_OFF`; see *Leaving* below): nobody holds it after.
 
 *Move to another branch* needs `assets.manage` at both branches and the asset in store. Something it can't do in its
 state is refused (`ASSET_BUSY`). Every step is an event in its history (`assetEvents/{eventId}`, naming the employee
@@ -140,6 +141,10 @@ asked) gives the totals, what they cost, the warranties and AMCs ending within 3
 they hold any (`ASSETS_HELD`, `hr/employees.ts`) unless their resignation's exit checklist records why they stay
 with them. Handing out and taking back an asset keeps that checklist's *Assets returned* item in step in the same
 transaction (ticked once nothing is held, opened again when something new is handed out; docs/HRMS.md §16, D85).
+What someone holds is worked out in one place, `core/assetHolders.ts`, which `assets-held`, the exit checklist and the
+exit's check all use (HR never imports this module, D27). An asset the exit checklist *wrote off* stays with the person
+who left until it is disposed of: its page says so, and *Dispose of* works without taking it back (review 2026-12-20).
+One *to be recovered later* is taken back as usual when it comes back.
 An asset counts by its own branch, not the employee's: both look
 wherever the module is On, so someone of head office, or of a branch without the register, who holds an asset of a
 branch trying it out is still asked to hand it back. Deleting a mistaken employee record is

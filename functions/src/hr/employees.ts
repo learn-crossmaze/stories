@@ -1,6 +1,7 @@
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
+import { heldAssets } from '../core/assetHolders.js';
 import { recordAudit } from '../core/audit.js';
 import { command, type CallContext } from '../core/callable.js';
 import { markClaimsStale, syncClaims } from '../core/claims.js';
@@ -34,7 +35,7 @@ import {
   startChecklist,
 } from './model.js';
 import { keepPersonBefore } from './policyStore.js';
-import { assetsWaived, heldAssets, heldText, resignationForMove, resignationsCol } from './resignations.js';
+import { assetsWaived, heldText, resignationForMove, resignationsCol } from './resignations.js';
 
 /**
  * Employee records and their lifecycle (docs/HRMS.md §2–5). Personal, bank
@@ -313,7 +314,8 @@ export const transition = command(
         const open = requiredOpen(snap.get('offboarding'));
         if (open.length) throw errors.conflict('CHECKLIST_OPEN', `Finish the offboarding checklist first: ${open.map((i) => i.label).join(', ')}.`);
         // 2026-12-18: assets of the organization still with them are taken back first, where the asset register is in
-        // use (docs/BRANCH_OPS.md §4). Read by path: the asset register depends on HR, never the other way round.
+        // use (docs/BRANCH_OPS.md §4). Asked of core/assetHolders.ts: the asset register depends on HR, never the
+        // other way round.
         // Review 2026-12-20: an asset is judged by its own branch, not the employee's (someone of head office, or of a
         // branch without the register, may hold one handed out where it is On), so the search runs wherever it is On.
         // 2026-12-20: unless their resignation's exit checklist says why they stay with them (written off, or to be

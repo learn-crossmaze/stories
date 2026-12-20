@@ -68,7 +68,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Upkeep task (`upkeepTask`) | `orgs/{orgId}/upkeepTasks` | 5 | 6 |
 | Checklist run (`checklistRun`) | `orgs/{orgId}/checklistRuns` | 3 | 2 |
 | Policy circular (`circular`) | `orgs/{orgId}/circulars` | 3 | 3 |
-| Asset (`asset`) | `orgs/{orgId}/assets` | 4 | 6 |
+| Asset (`asset`) | `orgs/{orgId}/assets` | 4 | 7 |
 | Import (`importBatch`) | `orgs/{orgId}/imports` | 8 | 10 |
 | Invitation (`invite`) | `invites` | 3 | 2 |
 | Partner tie-up (`partner`) | `orgs/{orgId}/partners` | 3 | 4 |
@@ -1804,6 +1804,7 @@ stateDiagram-v2
   IN_REPAIR --> IN_STORE: asset.repairBack
   IN_STORE --> DISPOSED: asset.dispose
   IN_REPAIR --> DISPOSED: asset.dispose
+  ASSIGNED --> DISPOSED: asset.dispose
   DISPOSED --> [*]
 ```
 
@@ -1822,6 +1823,7 @@ stateDiagram-v2
 | `IN_REPAIR` | `IN_STORE` | `assets.manage` | `asset.repairBack` | Back from repair, with what it cost and its condition. |
 | `IN_STORE` | `DISPOSED` | `assets.manage` | `asset.dispose` | Disposed of, with the date and the reason. |
 | `IN_REPAIR` | `DISPOSED` | `assets.manage` | `asset.dispose` | Disposed of from repair (not worth repairing), with the date and the reason. |
+| `ASSIGNED` | `DISPOSED` | `assets.manage` | `asset.dispose` | Disposed of while still with someone who has left, when their exit checklist wrote it off (docs/HRMS.md §16); nobody holds it any more. |
 
 ## Import (`importBatch`)
 

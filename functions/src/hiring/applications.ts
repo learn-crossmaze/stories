@@ -435,6 +435,12 @@ export const makeOffer = command(
   },
 );
 
+/** The joining email's `access_note` (core/notifyRegistry.ts), true to each path: who links the sign-in, and when. */
+const JOINING_NOTE = {
+  invited: 'This link is your invitation: accepting it links your sign-in to your employee record.',
+  signUp: 'If you have no Stories sign-in yet, sign up there first. Once you have signed up, HR links your sign-in to your employee record.',
+};
+
 /**
  * Joined: the candidate's employee record starts onboarding with the joining date (the organization's onboarding
  * checklist), the opening counts the place filled (and closes when the last one is), and the candidate is emailed how
@@ -529,9 +535,10 @@ export const joined = command(
     if (!w || result.welcomeEmail !== 'SENDING') return;
     const vars = { name: w.name.split(/\s+/)[0] ?? w.name, job_title: w.jobTitle, joining_date: w.joiningDate };
     // With access given, the joining email carries the invitation's link: sent from Invite (organization/invites.ts),
-    // which keeps no link, only its digest. Without, it is queued with where to sign up.
+    // which keeps no link, only its digest. Without, it is queued with where to sign up. Each says what happens to
+    // their sign-in on that path (`access_note`): nothing links it without the invitation until HR gives access.
     if (result.invited) {
-      await sendJoiningInvite(result.invited.inviteId, result.invited.linkNo, vars);
+      await sendJoiningInvite(result.invited.inviteId, result.invited.linkNo, { ...vars, access_note: JOINING_NOTE.invited });
       return;
     }
     await queueEventsNow([
@@ -541,7 +548,7 @@ export const joined = command(
         branchId: w.branchId,
         event: 'joining_welcome',
         to: { email: w.email, name: w.name },
-        vars: { ...vars, link: '/me/complete-profile' },
+        vars: { ...vars, link: '/me/complete-profile', access_note: JOINING_NOTE.signUp },
         ref: { applicationId: result.applicationId, employeeId: result.employeeId },
       },
     ]);

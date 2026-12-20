@@ -2,6 +2,7 @@
 // their own notes and rating once the interview has started. Interviewers need no hiring permission: being chosen for
 // an interview is what lets them see it, the candidate's application and CV, and give feedback.
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { logger } from 'firebase-functions';
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
@@ -220,3 +221,34 @@ export const interviewFeedback = command(
     return { interviewId: interview.id, done };
   },
 );
+
+/** Raise when the profiles must be marked again (a new reading of who "has or had an interview to take"). */
+const INTERVIEWERS_MARK = 1;
+const interviewersMarkRef = () => db.doc('platform/interviewersMarked');
+
+/**
+ * Once (platform/maintenance.ts): marks the profile of everyone booked to interview before booking started doing it
+ * (`users/{uid}.interviewsIn`, docs/HIRING.md §3), so their menu keeps offering My interviews after the release that
+ * hid it from everyone else. Interviews still booked or done count; a cancelled one gave no interview to take.
+ * Safe to repeat; returns how many profiles it marked.
+ */
+export async function markInterviewers(): Promise<number> {
+  if ((await interviewersMarkRef().get()).get('version') === INTERVIEWERS_MARK) return 0;
+  const orgs = await db.collection('orgs').select().get();
+  let marked = 0;
+  // An update, not a set: an interviewer whose profile is gone must not get a profile made of this flag alone.
+  const missing = (e: unknown) => {
+    if ((e as { code?: unknown }).code !== 5) throw e;
+  };
+  for (const org of orgs.docs) {
+    const snap = await interviewsCol(org.id).where('status', 'in', ['BOOKED', 'DONE']).select('interviewerUids').get();
+    const uids = [...new Set(snap.docs.flatMap((d) => (d.get('interviewerUids') as string[] | undefined) ?? []))];
+    for (let i = 0; i < uids.length; i += 50) {
+      await Promise.all(uids.slice(i, i + 50).map((uid) => db.doc(`users/${uid}`).update({ interviewsIn: FieldValue.arrayUnion(org.id) }).catch(missing)));
+    }
+    marked += uids.length;
+  }
+  await interviewersMarkRef().set({ version: INTERVIEWERS_MARK, marked, at: FieldValue.serverTimestamp() });
+  if (marked) logger.info('hiring: marked earlier interviewers so their menu offers My interviews', { marked });
+  return marked;
+}

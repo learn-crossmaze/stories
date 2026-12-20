@@ -117,5 +117,12 @@ export const assetMachine = new StateMachine<AssetStatus>({
     { from: 'IN_REPAIR', to: 'IN_STORE', note: 'Back from repair, with what it cost and its condition.', permission: 'assets.manage', action: 'asset.repairBack' },
     { from: 'IN_STORE', to: 'DISPOSED', note: 'Disposed of, with the date and the reason.', permission: 'assets.manage', action: 'asset.dispose' },
     { from: 'IN_REPAIR', to: 'DISPOSED', note: 'Disposed of from repair (not worth repairing), with the date and the reason.', permission: 'assets.manage', action: 'asset.dispose' },
+    {
+      from: 'ASSIGNED',
+      to: 'DISPOSED',
+      note: 'Disposed of while still with someone who has left, when their exit checklist wrote it off (docs/HRMS.md §16); nobody holds it any more.',
+      permission: 'assets.manage',
+      action: 'asset.dispose',
+    },
   ],
 });

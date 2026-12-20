@@ -4,6 +4,8 @@ import * as applications from './applications.js';
 import * as interviews from './interviews.js';
 import * as openings from './openings.js';
 
+export { markInterviewers } from './interviews.js';
+
 /** Each action's module (core/modules.ts). */
 export const routes = {
   ...inModule('hiring', {

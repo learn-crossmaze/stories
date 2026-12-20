@@ -38,7 +38,7 @@ export const guide: Guide = {
         '"Book interview" asks for the day, time, how long, where, and one to five interviewers who work at the branch. They are told, and see it under My employment → My interviews.',
         '"Reject" asks for the reason. A booked interview is cancelled and its interviewers are told.',
         'When an interview is cancelled, its interviewers no longer see it, the candidate or the CV, unless they interview them again.',
-        'Rejected after "Make offer", the draft employee record made for the offer is removed too, unless something else is already kept on it (attendance, documents, payroll, letters other than the offer). Then the page says so: a Super Admin deletes it from the employee’s page ("added by mistake") if it is not wanted.',
+        'Rejected after "Make offer", the draft employee record made for the offer is removed too, unless something else is already kept on it (attendance, documents, payroll, letters other than the offer). Then the page says so: a Super Admin deletes it from the employee’s page ("added by mistake") if it is not wanted. If attendance or payroll is being worked out at that very moment, you are asked to try again in a few minutes, and nothing changes until you do.',
       ],
     },
     {

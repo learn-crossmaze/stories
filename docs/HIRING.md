@@ -36,8 +36,9 @@ items are hidden.
   interviews asks for those (2026-12-20).
 - **My interviews in the menu** shows only to those who have been booked to interview in the organization: booking
   adds the organization to the interviewer's profile (`users/{uid}.interviewsIn`), which the console already watches,
-  so the menu needs no look through the interviews. Interviews booked before 2026-12-20 didn't mark it; their
-  notices still open the page.
+  so the menu needs no look through the interviews. Those booked to interview before 2026-12-20, on an interview
+  still booked or done, are marked once by the maintenance job (`markInterviewers`, within 15 minutes of the
+  release; `platform/interviewersMarked` records that it ran).
 - **Openings** (**Hiring → Job openings**, `/admin/hiring`; `hiring-saveOpening`, `hiring-setOpeningStatus`): a title
   at one branch, with its department and job title (both optional), the number of places (1 to 50), notes, and the
   website job (Website → Jobs) whose applications are for it. Statuses: OPEN (taking applications), ON_HOLD, CLOSED.
@@ -95,6 +96,8 @@ items are hidden.
   DRAFT → ONBOARDING with the joining date and the organization's onboarding checklist; the opening counts the place
   filled (and closes at the last one); and the candidate is emailed, once, how to sign up and fill in their details
   (`joining_welcome`, off until the organization switches that email on under Notifications, like every email, D33).
+  Its `{{access_note}}` says who links their sign-in on each path: without an invitation, HR, once they have signed
+  up; with one, the invitation itself.
   The answer says what happened to the email (`welcomeEmail`: SENDING, OFF, or NO_EMAIL when the record has no
   email), and the screen says so: when it is not sent, HR tells the candidate to sign up and then gives them access
   from People (*Give access*). From there it is self-onboarding (docs/HRMS.md §14).
@@ -113,7 +116,9 @@ items are hidden.
   hangs off it: no attendance, leave, pay, documents of its own, letters other than the offer, or details the person
   filled in, and the one rejecting may remove employee records at the branch (`employees.add`). Otherwise it stays,
   and the answer says why in plain words and that a Super Admin deletes it from the profile ("added by mistake",
-  docs/HRMS.md §2).
+  docs/HRMS.md §2). While attendance at its branch is being finalized, or payroll prepared from it, at that moment,
+  the rejection itself is refused (`RECORD_IN_USE`, "try again in a few minutes") and nothing changes, so trying
+  again a little later removes the draft as usual.
 
 ## 5. Data
 

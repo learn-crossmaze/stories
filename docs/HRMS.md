@@ -1136,13 +1136,14 @@ People hand in their resignation from their own login; HR agrees the last workin
 - **Exit checklist** (`resignations-checkItem`, `employees.lifecycle` at the branch, never one's own): work handed
   over; documents returned and letters issued; final settlement worked out (ticking it needs a note of what is paid
   or recovered); and, while the asset register is On at a branch, **assets of the organization returned**
-  (2026-12-20, D85; `hr/resignations.ts`, the register's own data read through its collection, so HR never imports
-  the assets module). Accepting the resignation lists what the person holds then (`held`); with nothing held the item
+  (2026-12-20, D85; `hr/resignations.ts`, what someone holds asked of `core/assetHolders.ts`, the same reading as the
+  register's own `assets-held`, so HR never imports the assets module). Accepting the resignation lists what the person holds then (`held`); with nothing held the item
   is ticked by Stories. Handing out or taking back an asset (`assets-handOut`, `assets-return`) updates it in the
   same transaction: ticked once nothing is held, opened again when something new is handed to them. HR ticks it while
   something is still held only by saying why (`waiver`: WRITE_OFF or RECOVER_LATER, with a note of at least three
   characters; else `ASSETS_HELD` or `INVALID_INPUT`), audited with what was held, and *Complete offboarding* then
-  goes ahead with the assets still recorded against them. With the register Off everywhere the item is not added,
+  goes ahead with the assets still recorded against them. A written-off asset is then disposed of from the asset
+  register without taking it back (docs/BRANCH_OPS.md §4); one to be recovered later is taken back when it comes. With the register Off everywhere the item is not added,
   and one already there no longer holds the offboarding.
   *Complete offboarding* is refused while a required item is open (`CHECKLIST_OPEN`).
 - **After the last day.** The day after the agreed last working day the hourly job (`runResignations`) starts the

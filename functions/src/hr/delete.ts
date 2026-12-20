@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
+import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { employeeNumbering, planCounterRollback } from '../core/numbering.js';
 import type { Actor } from '../core/rbac.js';
@@ -55,11 +56,14 @@ async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, 
   await actor.require('records.delete', orgId, undefined, tx);
   const snap = await loadEmployee(tx, orgId, employeeId);
   await requireFor(actor, 'records.delete', orgId, (snap.get('branchId') as string | null) ?? null, tx);
-  return readEmployeeDelete(tx, orgId, snap);
+  return (await readEmployeeDelete(tx, orgId, snap)).d;
 }
 
-/** What deleting an employee removes and what refuses it (reads only; the callers decide who may). */
-async function readEmployeeDelete(tx: Transaction, orgId: string, snap: DocumentSnapshot): Promise<RecordDelete> {
+/**
+ * What deleting an employee removes and what refuses it (reads only; the callers decide who may). `busy` is the first
+ * refusal that passes by itself in a few minutes (attendance being finalized, payroll being prepared), when there is one.
+ */
+async function readEmployeeDelete(tx: Transaction, orgId: string, snap: DocumentSnapshot): Promise<{ d: RecordDelete; busy: string | null }> {
   const employeeId = snap.id;
   const branchId = (snap.get('branchId') as string | null) ?? null;
   const code = (snap.get('code') as string | undefined) ?? employeeId;
@@ -110,13 +114,17 @@ async function readEmployeeDelete(tx: Transaction, orgId: string, snap: Document
   // no longer hold the delete up.
   const now = Date.now();
   const busySince = (at: unknown, timeout: number) => now - (ms(at) ?? 0) < timeout;
+  let busy: string | null = null;
   const closing = finalizing.docs.filter((l) => busySince(l.get('finalizingAt'), FINALIZING_TIMEOUT_MS));
   if (closing.length) {
-    d.block('RECORD_IN_USE', 'attendance', closing.length, "Attendance at this employee's branch is being finalized right now. Try again in a few minutes.");
+    busy = "Attendance at this employee's branch is being finalized right now. Try again in a few minutes.";
+    d.block('RECORD_IN_USE', 'attendance', closing.length, busy);
   }
   const preparing = runs.filter((r) => r.get('status') === 'PREPARING' && busySince(r.get('preparingAt'), PREPARING_TIMEOUT_MS));
   if (preparing.length) {
-    d.block('RECORD_IN_USE', 'payroll', preparing.length, "Payroll is being prepared from this employee's attendance right now. Try again in a few minutes.");
+    const why = "Payroll is being prepared from this employee's attendance right now. Try again in a few minutes.";
+    busy ??= why;
+    d.block('RECORD_IN_USE', 'payroll', preparing.length, why);
   }
 
   d.remove('employee', [snap.ref]);
@@ -150,7 +158,7 @@ async function readEmployeeDelete(tx: Transaction, orgId: string, snap: Document
     const { pattern, values } = employeeNumbering(branchId ? place : null, branchId ? null : place);
     d.numberCounter(await planCounterRollback(tx, { kind: 'employee', pattern, values, base: `orgs/${orgId}/counters`, at: created.toDate(), code }));
   }
-  return d;
+  return { d, busy };
 }
 
 /** What may go with a draft made by Hiring's Make offer: the record, its history, its employee ID, and its offer letters. */
@@ -160,7 +168,8 @@ const OFFER_ONLY = new Set(['employee', 'history', 'employeeId', 'offerLetters',
  * A candidate rejected after Make offer (hiring/applications.ts `move`, 2026-12-20): their DRAFT employee record goes
  * in the same change, as a delete would take it, while nothing else hangs off it yet: no attendance, leave, salary or
  * payroll, no sign-in with roles, no private details or documents of their own, and no letter but the offer (whose PDF
- * is one of the record's documents). Otherwise it stays, and `keep` says in plain words why and what to do instead.
+ * is one of the record's documents). Otherwise it stays, and `keep` says in plain words why and what to do instead;
+ * while attendance or payroll is being worked out at that moment, the whole rejection is refused to be tried again.
  * Reads only; `write` is the write phase (with the files to delete after the commit).
  */
 export async function planDraftRemoval(tx: Transaction, actor: Actor, orgId: string, employeeId: string): Promise<{ write: () => RecordDeleted & { code: string } } | { keep: string }> {
@@ -171,7 +180,10 @@ export async function planDraftRemoval(tx: Transaction, actor: Actor, orgId: str
   if (snap.get('status') !== 'DRAFT' || snap.get('source') !== 'HIRING') return keep('it is no longer a draft made by the offer.');
   // Removing an employee record is HR's: those who add people at the branch, as Make offer needed.
   if (!(await canFor(actor, 'employees.add', orgId, (snap.get('branchId') as string | null) ?? null, tx))) return keep('you may not remove employee records at this branch.');
-  const d = await readEmployeeDelete(tx, orgId, snap);
+  const { d, busy } = await readEmployeeDelete(tx, orgId, snap);
+  // Something that passes in a few minutes refuses the rejection itself, so HR tries it again and the draft goes as
+  // usual, rather than keeping a record a Super Admin would have to delete.
+  if (busy) throw errors.conflict('RECORD_IN_USE', `${name}'s draft employee record can't be removed just now, so nothing was changed. ${busy}`);
   const letters = await tx.get(db.collection(`orgs/${orgId}/offerLetters`).where('employeeId', '==', employeeId).limit(MAX_LINKED));
   const plan = d.plan();
   const letterDocs = new Set(letters.docs.map((l) => l.get('documentId') as string | null).filter((x): x is string => !!x));

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { type DocumentSnapshot, FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { discardFile, placeIsFree, readUpload, savedAs, storedFile, type Upload } from '../cashbook/files.js';
 import type { Doer, Receipt } from '../cashbook/model.js';
+import { assetsCol } from '../core/assetHolders.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { filePath } from '../core/files.js';
@@ -11,7 +12,8 @@ import type { Actor } from '../core/rbac.js';
 import { saveFile } from '../core/storage.js';
 import type { AssetStatus } from '../machines/branchOps.js';
 
-export const assetsCol = (orgId: string) => db.collection(`orgs/${orgId}/assets`);
+// The collection is named in core/assetHolders.ts, which answers HR what someone holds (D27).
+export { assetsCol };
 /** What happened to each asset, newest last: one record per event, naming the employee when there is one. */
 export const eventsCol = (orgId: string) => db.collection(`orgs/${orgId}/assetEvents`);
 // Not "documents": the rules open every collection of that name to HR as employees' documents ({path=**}/documents).

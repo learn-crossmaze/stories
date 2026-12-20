@@ -12,7 +12,7 @@ import { LINKS, notifyNew } from '../core/notify.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { type EmployeeStatus, employeesCol, WORKING_STATUSES } from '../hr/model.js';
-import { followExitAssets } from '../hr/resignations.js';
+import { followExitAssets, writtenOffAtExit } from '../hr/resignations.js';
 import { assetMachine } from '../machines/branchOps.js';
 import { CONDITIONS, type Holder, writeEvent } from './model.js';
 import { readManaged } from './register.js';
@@ -174,27 +174,43 @@ export const repair = command('assets-repair', repairSchema, async ({ actor, inp
   return { assetId: snap.id, status: a.status };
 });
 
-/** Disposes of an asset not with anyone, with the date, the reason and what it fetched. Its record stays. */
+/**
+ * Disposes of an asset not with anyone, with the date, the reason and what it fetched. Its record stays. 2026-12-20:
+ * also one still with someone who has left when their exit checklist wrote it off (hr/resignations.ts
+ * `writtenOffAtExit`): there is nothing to take back, and nobody holds it afterwards.
+ */
 export const dispose = command(
   'assets-dispose',
   z.strictObject({ orgId: id, assetId: id, on: day, reason, valueMinor: amount.nullable().default(null) }),
   async ({ actor, input, requestId }, tx) => {
     const { snap, a } = await readManaged(actor, input.orgId, input.assetId, tx);
-    if (a.status === 'ASSIGNED') throw errors.conflict('ASSET_BUSY', 'Someone has this asset. Take it back first.');
+    const writtenOff = a.status === 'ASSIGNED' && a.holder ? await writtenOffAtExit((r) => tx.get(r), input.orgId, a.holder.employeeId, snap.id) : null;
+    if (a.status === 'ASSIGNED' && !writtenOff) throw errors.conflict('ASSET_BUSY', 'Someone has this asset. Take it back first.');
     if (a.status === 'DISPOSED') throw errors.conflict('NOT_OPEN', 'This asset was already disposed of.');
     if (input.on > todayIST()) throw errors.invalid("The date can't be in the future.", 'on');
     const status = assetMachine.assert(a.status, 'DISPOSED');
     const by = doerOf(actor);
-    tx.update(snap.ref, { status, disposal: { on: input.on, reason: input.reason, valueMinor: input.valueMinor, by }, updatedAt: FieldValue.serverTimestamp() });
-    writeEvent(tx, input.orgId, snap.id, a, { kind: 'DISPOSED', note: input.reason, costMinor: input.valueMinor, by });
+    tx.update(snap.ref, {
+      status,
+      disposal: { on: input.on, reason: input.reason, valueMinor: input.valueMinor, by },
+      ...(writtenOff ? { holder: null } : {}),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    writeEvent(tx, input.orgId, snap.id, a, {
+      kind: 'DISPOSED',
+      note: input.reason,
+      costMinor: input.valueMinor,
+      by,
+      ...(writtenOff && a.holder ? { employeeId: a.holder.employeeId, name: a.holder.name } : {}),
+    });
     recordAudit(tx, audit(actor, requestId), input.orgId, {
       action: 'asset.dispose',
       entityType: 'asset',
       entityId: snap.id,
       branchId: a.branchId,
       reason: input.reason,
-      before: { status: a.status },
-      after: { status, on: input.on, valueMinor: input.valueMinor },
+      before: { status: a.status, ...(writtenOff ? { holder: a.holder?.name ?? null } : {}) },
+      after: { status, on: input.on, valueMinor: input.valueMinor, ...(writtenOff ? { writtenOffAtExit: true } : {}) },
     });
     return { assetId: snap.id, status };
   },

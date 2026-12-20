@@ -308,6 +308,7 @@ export function AssetPage() {
       </header>
       {done && <Notice tone="ok">{done}</Notice>}
       {opening.error && <Notice tone="error">{opening.error}</Notice>}
+      {data.writtenOff && !asset.disposal && <Notice tone="warn">{ar.writtenOff(data.writtenOff.name, data.writtenOff.note)}</Notice>}
       {asset.disposal && (
         <Notice tone="warn">
           {ar.disposal(dayWords(asset.disposal.on), asset.disposal.reason)}

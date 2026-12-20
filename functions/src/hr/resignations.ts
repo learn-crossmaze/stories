@@ -3,16 +3,17 @@
 // another (a different one needs the reason) and the person serves notice through the employee lifecycle as before.
 // The day after the last working day the hourly job starts their offboarding and ends their sign-in in the
 // organization; HR completes the offboarding once its checklist and the exit checklist here are done.
-import { type DocumentData, type DocumentSnapshot, FieldValue, type Transaction } from 'firebase-admin/firestore';
+import { type DocumentData, type DocumentReference, type DocumentSnapshot, FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { z } from 'zod';
 
+import { type HeldAsset, heldAssets } from '../core/assetHolders.js';
 import { recordAudit } from '../core/audit.js';
 import { markClaimsStale, syncClaims } from '../core/claims.js';
 import { command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import { cachedModules, jobGate, onSomewhere, stateAt } from '../core/modules.js';
+import { cachedModules, jobGate, onSomewhere } from '../core/modules.js';
 import { holdersAt, holdersInOrg, LINKS, type Notice, notifyNew } from '../core/notify.js';
 import type { Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
@@ -46,13 +47,6 @@ const MAX_AHEAD_DAYS = 365;
 
 /** A resignation that still asks something of HR or the person (one per person at a time). */
 export const OPEN_RESIGNATION: readonly ResignationStatus[] = ['SUBMITTED', 'ACCEPTED'];
-
-/** An asset of the organization someone holds, as the exit checklist lists it. */
-export interface HeldAsset {
-  assetId: string;
-  tag: string;
-  name: string;
-}
 
 /** Why the assets item is ticked while assets are still held: written off, or to be recovered later (with the note). */
 export const ASSET_WAIVERS = ['WRITE_OFF', 'RECOVER_LATER'] as const;
@@ -100,21 +94,6 @@ function assetsItem(item: ExitItem, held: HeldAsset[], now: string): ExitItem {
 export const exitOpen = (items: ExitItem[] | null | undefined, assetsOn = true) =>
   (items ?? []).filter((i) => i.required && !i.done && (assetsOn || i.key !== ASSETS_ITEM));
 
-/**
- * The organization's assets someone holds at branches where the asset register is On (an asset is judged by its own
- * branch, wherever the person works), or null when it is On nowhere. Read by path: the asset register depends on HR,
- * never the other way round (docs/MODULES.md).
- */
-export async function heldAssets(tx: Transaction, orgId: string, employeeId: string): Promise<HeldAsset[] | null> {
-  const switches = await cachedModules(orgId);
-  if (!onSomewhere(switches, 'assets')) return null;
-  const snap = await tx.get(db.collection(`orgs/${orgId}/assets`).where('holder.employeeId', '==', employeeId));
-  return snap.docs
-    .filter((a) => stateAt(switches, 'assets', (a.get('branchId') as string | null) ?? null) === 'ON')
-    .map((a) => ({ assetId: a.id, tag: a.get('tag') as string, name: a.get('name') as string }))
-    .sort((a, b) => a.tag.localeCompare(b.tag));
-}
-
 /** "Take back first: …" for a refusal naming what is still held. */
 export const heldText = (held: HeldAsset[]) => held.slice(0, 20).map((a) => `${a.tag} ${a.name}`).join(', ');
 
@@ -142,6 +121,26 @@ export async function followExitAssets(
   const now = new Date().toISOString();
   const next = items.map((i) => (i.key === ASSETS_ITEM ? assetsItem(i, held, now) : i));
   return (w) => w.update(r.ref, { exit: next, updatedAt: FieldValue.serverTimestamp() });
+}
+
+/**
+ * Whether an asset still with someone who has left was written off by their exit checklist (the assets item ticked
+ * with WRITE_OFF while it listed this asset), with the note HR gave: the asset register then lets it be disposed of
+ * without taking it back first (assets/moves.ts `dispose`). Reads only; `read` is the transaction's get, or a plain one.
+ */
+export async function writtenOffAtExit(
+  read: (ref: DocumentReference) => Promise<DocumentSnapshot>,
+  orgId: string,
+  employeeId: string,
+  assetId: string,
+): Promise<{ name: string; note: string | null } | null> {
+  const employee = await read(employeeRef(orgId, employeeId));
+  const rid = (employee.get('resignationId') as string | null | undefined) ?? null;
+  if (!employee.exists || employee.get('status') !== 'OFFBOARDED' || !rid) return null;
+  const r = await read(resignationRef(orgId, rid));
+  const item = ((r.get('exit') as ExitItem[] | null | undefined) ?? []).find((i) => i.key === ASSETS_ITEM);
+  if (!item?.done || item.waiver !== 'WRITE_OFF' || !(item.held ?? []).some((a) => a.assetId === assetId)) return null;
+  return { name: employee.get('fullName') as string, note: item.note ?? null };
 }
 
 /**

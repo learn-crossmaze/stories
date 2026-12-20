@@ -30,7 +30,8 @@ export const RELEASES: Release[] = [
     lines: [
       'When you mark a candidate Joined, you can invite them to sign in to Stories in the same step, with the role and branch you choose. Their joining email carries the sign-in link. If email is off, you are told plainly and nothing is saved.',
       'An opening never takes more people than its places, even when two people mark candidates Joined at the same moment.',
-      'Rejecting a candidate after "Make offer" removes the draft employee record it made, unless something else already hangs off it: then you are told so, and how to remove it ("added by mistake").',
+      'Rejecting a candidate after "Make offer" removes the draft employee record it made, unless something else already hangs off it: then you are told so, and how to remove it ("added by mistake"). If attendance or payroll is being worked out at that moment, you are asked to try again in a few minutes.',
+      'The joining email says who links their sign-in: their invitation, or, without one, HR once they have signed up.',
       'The website applications inbox opens faster.',
     ],
   },
@@ -40,16 +41,17 @@ export const RELEASES: Release[] = [
     for: ['ALL_STAFF'],
     lines: [
       'Once an interview is cancelled, the interviewer no longer sees it or the candidate.',
-      '"My interviews" shows in your menu only once you have been asked to interview someone.',
+      '"My interviews" shows in your menu only once you have been asked to interview someone, including for interviews booked before this change.',
     ],
   },
   {
     date: '2026-12-20',
     title: 'Leaving: assets on the exit checklist',
-    for: ['BRANCH_OWNER', 'HR_ADMIN'],
+    for: ['BRANCH_OWNER', 'HR_ADMIN', 'SENIOR_LIBRARIAN', 'FINANCE_ADMIN'],
     lines: [
       'Where the asset register is on, the exit checklist has "Assets of the organization returned", listing what the person still holds. It ticks itself once everything is taken back.',
       'To finish the exit while something is still with them, choose why (written off, or to be recovered later) and write a note.',
+      'Once they have left, an asset written off on their exit checklist says so on its page and can be disposed of without taking it back.',
     ],
   },
   {

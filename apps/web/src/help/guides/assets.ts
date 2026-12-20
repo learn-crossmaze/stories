@@ -33,6 +33,7 @@ export const guide: Guide = {
         'Press "Move to another branch" and choose one where you manage assets. Take it back first if someone holds it.',
         'Press "Send for repair" and say where it went and what is wrong; "Back from repair" when it returns, with what it cost and its condition. A repair done where it stands is "Log a repair".',
         'Press "Dispose of" with the day, the reason and what it fetched, if anything. The record stays, marked disposed of, and nothing more can be done with it.',
+        'An asset written off when someone left (on their exit checklist) says so on its page. Press "Dispose of": there is nothing to take back, and it is then with nobody.',
         'Every step is kept in its History.',
       ],
     },

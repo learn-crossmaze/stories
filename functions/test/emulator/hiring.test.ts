@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { db } from '../../src/core/firebase.js';
@@ -11,6 +11,7 @@ import { saveFile } from '../../src/core/storage.js';
 import * as applications from '../../src/hiring/applications.js';
 import * as interviews from '../../src/hiring/interviews.js';
 import * as openings from '../../src/hiring/openings.js';
+import { deliverEmail } from '../../src/messaging/email.js';
 import { logOnlyEmail } from '../../src/messaging/emailProvider.js';
 import * as emailSettings from '../../src/messaging/emailSettings.js';
 import * as notifications from '../../src/messaging/notifications.js';
@@ -234,6 +235,31 @@ describe('interviews', () => {
     expect(await interviewsIn(worker)).toEqual([org]);
   });
 
+  // 2026-12-20: those booked before booking marked them are marked once by the maintenance job, so the release that
+  // hides My interviews from everyone else doesn't hide it from them (docs/HIRING.md §1).
+  it('of earlier interviews are marked once by the maintenance job; a cancelled interview marks no one', async () => {
+    const interviewsIn = async (u: TestUser) => (await db.doc(`users/${u.uid}`).get()).get('interviewsIn') as string[] | undefined;
+    const { openingId } = await addOpening(bm);
+    const first = await addApplication(bm, openingId);
+    const second = await addApplication(bm, openingId, { name: 'Ravi Kumar', phone: '+91 98765 43211', email: 'ravi@example.test' });
+    await move(bm, first.applicationId, 'SHORTLISTED');
+    await move(bm, second.applicationId, 'SHORTLISTED');
+    await book(bm, first.applicationId, [worker.uid]);
+    const { interviewId } = await book(bm, second.applicationId, [worker2.uid, lib.uid]);
+    await call(interviews.cancelInterview, bm, { orgId: org, interviewId, reason: 'Candidate withdrew' });
+    // As before the release: nobody's profile marked.
+    await Promise.all([worker, worker2, lib].map((u) => db.doc(`users/${u.uid}`).update({ interviewsIn: FieldValue.delete() })));
+    expect(await interviews.markInterviewers()).toBe(1);
+    expect(await interviewsIn(worker)).toEqual([org]);
+    expect(await interviewsIn(worker2)).toBeUndefined();
+    expect(await interviewsIn(lib)).toBeUndefined();
+    expect((await db.doc('platform/interviewersMarked').get()).get('marked')).toBe(1);
+    // Done once: a later run reads nothing more.
+    await db.doc(`users/${worker.uid}`).update({ interviewsIn: FieldValue.delete() });
+    expect(await interviews.markInterviewers()).toBe(0);
+    expect(await interviewsIn(worker)).toBeUndefined();
+  });
+
   it('take feedback from each interviewer once it has started; the last one moves the application on', async () => {
     const { applicationId } = await shortlisted();
     const { interviewId } = await book(bm, applicationId, [worker.uid, worker2.uid]);
@@ -389,6 +415,7 @@ describe('joining with an invitation', () => {
     expect(sent.subject).toBe('Welcome to Stories Corporate: your joining details');
     expect((await db.collection(`orgs/${org}/emailOutbox`).get()).size).toBe(0);
     const text = sent.text;
+    expect(text).toContain('This link is your invitation: accepting it links your sign-in to your employee record.');
     const url = new URL(/https:\/\/\S+\/invite\?\S+/.exec(text)![0]);
     expect(url.searchParams.get('i')).toBe(r.invited!.inviteId);
     expect((await auditEntries(org, 'invite.create'))[0].after).toMatchObject({ email: MEERA, source: 'HIRING', employeeId });
@@ -400,6 +427,20 @@ describe('joining with an invitation', () => {
     // One person, one record: the employee made by the offer is theirs now; no second record.
     expect((await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('uid')).toBe(meera.uid);
     expect((await db.collection(`orgs/${org}/employees`).where('email', '==', MEERA).get()).size).toBe(1);
+  });
+
+  // 2026-12-20: without the invitation nothing links their sign-in until HR gives access, and the email says so.
+  it('without access, emails where to sign up and that HR links the sign-in afterwards', async () => {
+    await emailOn();
+    const { applicationId } = await offered();
+    expect(await joined(hr, applicationId, { access: null })).toMatchObject({ invited: null, welcomeEmail: 'SENDING' });
+    expect((await db.collection('invites').get()).size).toBe(0);
+    await deliverEmail(org, `joining_${applicationId}`);
+    const sent = logOnlyEmail.sent.filter((m) => m.to === MEERA);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].text).toContain('/me/complete-profile');
+    expect(sent[0].text).toContain('If you have no Stories sign-in yet, sign up there first. Once you have signed up, HR links your sign-in to your employee record.');
+    expect(sent[0].text).not.toContain('invitation');
   });
 
   it('refuses someone who is staff already, or has an invitation waiting, and needs their email', async () => {
@@ -473,6 +514,26 @@ describe('rejected after the offer', () => {
     expect((await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('status')).toBe('DRAFT');
     expect(await application(applicationId)).toMatchObject({ stage: 'REJECTED', employeeId });
     expect(await auditEntries(org, 'employee.delete')).toEqual([]);
+  });
+
+  // Review 2026-12-20: what passes in a few minutes refuses the rejection, to be tried again, rather than keeping the
+  // record for a Super Admin to delete.
+  it('is refused, changing nothing, while attendance at the branch is being finalized; tried again, the draft goes', async () => {
+    const { applicationId, employeeId } = await offered('+91 98765 20004');
+    const lock = db.doc(`orgs/${org}/attendanceLocks/2026-11_${central}`);
+    await lock.set({ orgId: org, month: '2026-11', branchId: central, status: 'FINALIZING', finalizeId: 'f1', finalizingAt: Timestamp.now() });
+    const reject = () => call<Moved>(applications.move, hr, { orgId: org, applicationId, to: 'REJECTED', reason: 'Took another job' });
+    const refused = await reject().then(
+      () => null,
+      (e: { details?: { reason?: string }; message: string }) => e,
+    );
+    expect(refused?.details?.reason).toBe('RECORD_IN_USE');
+    expect(refused?.message).toMatch(/nothing was changed.*being finalized right now\. Try again in a few minutes\./);
+    expect(await application(applicationId)).toMatchObject({ stage: 'OFFERED', employeeId });
+    expect((await db.doc(`orgs/${org}/employees/${employeeId}`).get()).exists).toBe(true);
+    await lock.update({ status: 'FINALIZED' });
+    expect((await reject()).draft).toMatchObject({ removed: true });
+    expect((await db.doc(`orgs/${org}/employees/${employeeId}`).get()).exists).toBe(false);
   });
 
   it('leaves an employee who has started onboarding alone (only an offered application can be rejected that way)', async () => {

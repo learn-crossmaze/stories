@@ -83,6 +83,7 @@ export const ar = {
   holder: (name: string, since: string) => `${name}, since ${since}`,
   pricePaid: 'Price',
   disposal: (on: string, reason: string) => `Disposed of on ${on}: ${reason}`,
+  writtenOff: (name: string, note: string | null) => `Written off when ${name} left${note ? `: ${note}` : ''}. Dispose of it to close its record; there is nothing to take back.`,
   disposalValue: (amount: string) => `Fetched ${amount}`,
   edit: 'Change details',
   handOut: 'Hand out',

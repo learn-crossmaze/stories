@@ -75,6 +75,8 @@ export interface AssetDetail {
   asset: Asset;
   events: AssetEvent[];
   documents: AssetDocument[];
+  /** Still with someone who has left, written off by their exit checklist (may be disposed of without taking it back). */
+  writtenOff: { name: string; note: string | null } | null;
   can: { edit: boolean; handOut: boolean; takeBack: boolean; move: boolean; sendForRepair: boolean; backFromRepair: boolean; logRepair: boolean; dispose: boolean; documents: boolean };
 }
 
