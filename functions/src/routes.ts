@@ -43,7 +43,10 @@ export type TableName =
   | 'memberAlbums'
   | 'stock'
   | 'shop'
-  | 'memberShop';
+  | 'memberShop'
+  | 'incidents'
+  | 'vault'
+  | 'printkit';
 
 /**
  * Every table of actions, by name, in the order `api` has always joined them: each loads its domain when first asked
@@ -84,6 +87,9 @@ const TABLES: Record<TableName, () => Promise<Routes>> = {
   stock: async () => (await import('./stock/index.js')).routes,
   shop: async () => (await import('./shop/index.js')).routes,
   memberShop: async () => (await import('./shop/index.js')).memberRoutes,
+  incidents: async () => (await import('./incidents/index.js')).routes,
+  vault: async () => (await import('./vault/index.js')).routes,
+  printkit: async () => (await import('./printkit/index.js')).routes,
 };
 
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
@@ -163,19 +169,22 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   albums: ['albums'],
   stock: ['stock'],
   shop: ['shop'],
+  incidents: ['incidents'],
+  vault: ['vault'],
+  printkit: ['printkit'],
 };
 
 /**
  * The seven routers from before `api`, each with the tables it always served. Kept for one release so open tabs and a
  * web build older or newer than the backend keep working (apps/web/src/data/api.ts falls back to them); then remove.
  * Domains added since (the overviews and the daily summary, the Training hub, feedback, weekly reviews, enquiries, the cash
- * book and expenses, purchasing, GST invoices, records missing details, imports from an old system, albums, stock and
- * the shop) are listed
+ * book and expenses, purchasing, GST invoices, records missing details, imports from an old system, albums, stock,
+ * the shop, the incident register, the password vault and the print kit) are listed
  * in them too, so `api` and the routers serve the same actions (test/unit/routers.test.ts checks it), although only a
  * backend that has `api` ever had them.
  */
 export const ROUTERS = {
-  admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews', 'records', 'enquiries', 'cashbook', 'expenses', 'purchasing', 'invoices', 'imports', 'stock'],
+  admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews', 'records', 'enquiries', 'cashbook', 'expenses', 'purchasing', 'invoices', 'imports', 'stock', 'incidents', 'vault', 'printkit'],
   catalogue: ['catalogue'],
   inventory: ['inventory'],
   members: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries', 'memberLetterSelf', 'partners', 'memberLetters', 'memberAlbums', 'memberShop', 'albums', 'shop'],

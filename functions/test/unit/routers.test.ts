@@ -155,6 +155,8 @@ describe('routers', () => {
       'deliveries-searchAddress': { perUser: 300 },
       'deliveries-placeAddress': { perUser: 120 },
       'deliveries-planRun': { perUser: 30 },
+      // 2026-12-20: showing a password from the vault is bounded per person (docs/VAULT.md, D82).
+      'vault-show': { perUser: 30 },
     });
     const selfService = Object.keys(API_ROUTES).filter((action) => action.startsWith('me-'));
     expect(Object.keys(limits).sort()).toEqual([
@@ -162,6 +164,7 @@ describe('routers', () => {
       ...['create', 'addRows', 'check', 'run', 'rollback', 'cancel'].map((a) => `imports-${a}`),
       ...['create', 'createOwner', 'resend', 'accept'].map((a) => `invites-${a}`),
       ...['searchAddress', 'placeAddress', 'planRun'].map((a) => `deliveries-${a}`),
+      'vault-show',
     ].sort());
   });
 

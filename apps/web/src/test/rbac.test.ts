@@ -49,6 +49,7 @@ describe('navigation', () => {
   const MY = 'My employment: My profile, My attendance, My leave, My payslips, Complete my profile';
   // Everyone on staff has Help and the Training hub, last in the menu (docs/HELP.md).
   const HELP = 'Help and training: Help, Training hub';
+  const VAULT = 'Organization: Password vault';
 
   it('starts people who only use their own pages on My profile, everyone else on the Dashboard', () => {
     expect(staffHome(claims({}, true))).toBe('/admin');
@@ -73,9 +74,11 @@ describe('navigation', () => {
     // (both lanes met on 2026-12-19); 95: and Import from old system (docs/IMPORT.md), 2026-12-18.
     // 99: and Partners (docs/PARTNERS.md), Letters and certificates and Letter templates (docs/MEMBER_LETTERS.md) and
     // Maps (docs/DELIVERY.md §8, Super Admins), 2026-12-19. 102: and Stock (docs/STOCK.md), Event photos (docs/ALBUMS.md)
-    // and Shop orders (docs/SHOP.md), 2026-12-19.
-    expect(labels(claims({}, true))).toHaveLength(102);
-    expect(menu(emp)).toEqual(['Dashboard', MY, HELP]);
+    // and Shop orders (docs/SHOP.md), 2026-12-19. 105: and Incidents (docs/INCIDENTS.md), Password vault (docs/VAULT.md)
+    // and Print kit (docs/PRINT_KIT.md), 2026-12-20.
+    expect(labels(claims({}, true))).toHaveLength(105);
+    // The password vault is in every menu: anyone at a branch can be named on an entry (docs/VAULT.md, 2026-12-20).
+    expect(menu(emp)).toEqual(['Dashboard', VAULT, MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
       'Circulation: Circulation desk, Reservations, Transfers, Deliveries, Lending overview',
@@ -91,6 +94,8 @@ describe('navigation', () => {
       'Cash and bills: Cash book, Cash reports, Expenses, Tax invoices',
       // The counter sees the branch's purchase orders and receives books against them (2026-12-19).
       'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
+      // The counter records the branch's incidents (docs/INCIDENTS.md, 2026-12-20).
+      'Organization: Incidents, Password vault',
       'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile',
       HELP,
     ]);
@@ -99,7 +104,8 @@ describe('navigation', () => {
       'Collection: Catalogue, Inventory, Catalogue overview',
       'Website: Website overview, Site settings, Page sections, Branch pages, Offers, Jobs, Blog, Festival greetings, Testimonials',
       'Enquiries: Submissions, Calls',
-      'Organization: Website admins',
+      // Website editors keep head office's print and brand kit (docs/PRINT_KIT.md, 2026-12-20).
+      'Organization: Website admins, Password vault, Print kit',
       'Master control: All settings, Connections',
       MY,
       HELP,
@@ -111,7 +117,8 @@ describe('navigation', () => {
       // HR raises and approves expenses for all branches; the cash book isn't theirs (2026-12-18).
       'Cash and bills: Expenses, Bills due, Expense reports',
       'Staff: Overview, Employees, Documents, Letters, Attendance, Kiosks, Leave, Payroll',
-      'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
+      // HR handles incidents, sensitive ones too (docs/INCIDENTS.md, 2026-12-20).
+      'Organization: Branches, Departments, Staff access, Monthly report, Incidents, Password vault, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Document types, Letter templates, Payroll settings',
       MY,
       HELP,
@@ -131,7 +138,7 @@ describe('navigation', () => {
       // Finance approves purchase orders for all branches and keeps the vendors (2026-12-19).
       'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
       'Staff: Payroll',
-      'Organization: Monthly report, Audit log',
+      'Organization: Monthly report, Password vault, Audit log',
       // Finance keeps the GST registration members' invoices are issued under (2026-12-19).
       'Master control: All settings, GST invoices',
       MY,
@@ -154,7 +161,7 @@ describe('navigation', () => {
     // Riders see their deliveries among their own pages.
     expect(labels(del)).toContain('My deliveries');
     // Roles in another organization don't show here (the menu follows the chosen organization).
-    expect(menu(claims({ fran: { r: ['OWN'], b: ['*'] } }))).toEqual(['Dashboard', MY, HELP]);
+    expect(menu(claims({ fran: { r: ['OWN'], b: ['*'] } }))).toEqual(['Dashboard', VAULT, MY, HELP]);
     // Members (no staff role) get no console menu at all: they use the member area.
     expect(visibleMenu(claims({}), 'corp')).toEqual([]);
   });
@@ -184,7 +191,7 @@ describe('navigation', () => {
   it('follows a role of the organization’s own exactly (permissions in the token, no ready-made role)', () => {
     const p = (perms: Permission[]) => perms.map((x) => PERMISSION_CODES[x]).join('');
     const shelver = claims({ corp: { r: [], b: ['cen'], p: p(['books.view', 'copies.manage']) } });
-    expect(menu(shelver)).toEqual(['Dashboard', 'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview', MY, HELP]);
+    expect(menu(shelver)).toEqual(['Dashboard', 'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview', VAULT, MY, HELP]);
     expect(staffHome(shelver)).toBe('/admin');
     expect(can(shelver, 'copies.manage', 'corp', 'cen')).toBe(true);
     expect(can(shelver, 'loans.issue', 'corp')).toBe(false);
@@ -193,9 +200,9 @@ describe('navigation', () => {
 
   it('drops a group when nothing in it is visible', () => {
     // 'enquiries' since the counter staff follow up enquiries, 'money' since they keep the cash book (both 2026-12-18);
-    // 'purchasing' since they see the branch's purchase orders (2026-12-19). Staff, Organization and Master control stay
-    // dropped.
-    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'money', 'purchasing', 'me', 'help']);
+    // 'purchasing' since they see the branch's purchase orders (2026-12-19); 'organization' since they record
+    // incidents and anyone may be shown a password (2026-12-20). Staff and Master control stay dropped.
+    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'money', 'purchasing', 'organization', 'me', 'help']);
   });
 });
 

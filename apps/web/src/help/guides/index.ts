@@ -20,6 +20,7 @@ import { guide as feedback } from './feedback';
 import { guide as help } from './help';
 import { guide as hrDocuments } from './hr-documents';
 import { guide as importFromOld } from './import';
+import { guide as incidents } from './incidents';
 import { guide as inventory } from './inventory';
 import { guide as kiosks } from './kiosks';
 import { guide as leave } from './leave';
@@ -32,6 +33,7 @@ import { guide as myEmployment } from './my-employment';
 import { guide as partners } from './partners';
 import { guide as payroll } from './payroll';
 import { guide as plansPayments } from './plans-payments';
+import { guide as printKit } from './print-kit';
 import { guide as purchasing } from './purchasing';
 import { guide as reports } from './reports';
 import { guide as reservations } from './reservations';
@@ -43,6 +45,7 @@ import { guide as stock } from './stock';
 import { guide as taxInvoices } from './tax-invoices';
 import { guide as training } from './training';
 import { guide as transfers } from './transfers';
+import { guide as vault } from './vault';
 import { guide as website } from './website';
 import { guide as whatsapp } from './whatsapp';
 
@@ -81,6 +84,9 @@ export const GUIDES: readonly Guide[] = [
   payroll,
   hrDocuments,
   reviews,
+  incidents,
+  vault,
+  printKit,
   myEmployment,
   masterControl,
   importFromOld,

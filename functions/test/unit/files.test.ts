@@ -108,6 +108,9 @@ describe('the file register', () => {
       // 2026-12-19: an event album's photos and their small copies (albums/photos.ts), read only with a pass.
       albumPhoto: { orgId: 'o1', albumId: 'a1', file: 'p1.jpg' },
       albumThumb: { orgId: 'o1', albumId: 'a1', file: 'p1.jpg' },
+      // 2026-12-20: an incident's photos and files (incidents/files.ts) and the print kit's files (printkit/items.ts).
+      incidentFile: { orgId: 'o1', incidentId: 'i1', file: 'f1.jpg' },
+      printKitFile: { itemId: 'k1', file: 'v1.pdf' },
     };
     expect(Object.keys(samples).sort()).toEqual([...FILE_AREA_KEYS].sort());
     for (const area of FILE_AREA_KEYS) {

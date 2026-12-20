@@ -99,7 +99,13 @@ checked at the branch whose stock moves (both branches of a transfer: the sender
 it in); the list of items (`stock.items`) belongs to no branch and is changed only with all branches. Shop orders are
 checked at the order's branch: `shop.sell` sells at the counter, gets orders ready and hands them over; `shop.cancel`
 cancels a paid order so it can be refunded; either lists the branch's orders and marks one refunded (2026-12-19;
-docs/ALBUMS.md §1, docs/STOCK.md §1, docs/SHOP.md §1).
+docs/ALBUMS.md §1, docs/STOCK.md §1, docs/SHOP.md §1). Incidents (`incidents.record`, `incidents.view`,
+`incidents.manage`, `incidents.restricted`) are checked at the incident's branch, and the people handling one (who
+recorded it, its handler, the owners of its actions) see it whatever their permissions; a restricted one needs
+`incidents.restricted` (D83, docs/INCIDENTS.md §1). The password vault (`vault.manage`) is checked at the entry's
+branch; an entry is shown to the roles and people chosen for it there, after the second sign-in step where asked
+(D82, docs/VAULT.md §3). The print kit is taken with `printkit.use` at the branch and kept by head office with
+`printkit.manage` for all branches (`orgWide`, `corporateOnly`; D84, docs/PRINT_KIT.md §1).
 
 **Master control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
 branches), read-only; only a **Super Admin** changes the switches (`modules-set`). A module switched off is refused
@@ -319,6 +325,9 @@ opens that kind of record in the rules:
 | `album.*` (albums, photos added and removed, members tagged, publishing; docs/ALBUMS.md) | `albums.view` |
 | `stock.*` (moves, transfers, counts, low-stock levels; docs/STOCK.md) | `stock.view` |
 | `shop.*` (shop orders: who bought what, paid, handed over, cancelled; docs/SHOP.md) | `shop.sell` |
+| `incident.*` (incidents: number, kind, severity, day and status, never the account or names; each opening; docs/INCIDENTS.md) | `incidents.view` |
+| `incident.restricted.*` (the same for restricted incidents, and marking one restricted or lifting it) | `incidents.restricted` |
+| `vault.*` (vault entries: name, kind, who may see them, whether the password changed, never the password; each showing has no details; docs/VAULT.md) | `vault.manage` |
 | `album.settings`, `stock.item*` (when old albums are archived; the list of items and their prices) | none: `audit.view` alone |
 | `discount.*`, `config.discounts`, `config.invoices*` (the discount list and the GST registration, printed on every invoice anyway; docs/INVOICES.md) | none: `audit.view` alone |
 | settings: `branch.*` (incl. gateway, delivery, WhatsApp, numbering), `whatsapp.*`, `plan.*`, `department.*`, `designation.*`, `documentType.*`, `leaveType.*`, `letterTemplate.*`, `shift.*`, `holiday.*`, `hr.*`, `payroll.settings`, `config.*`, `org.*`, `roles.*`, `site.*` | none: `audit.view` alone |

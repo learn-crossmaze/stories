@@ -189,6 +189,25 @@ export const MODULES = {
     member: true,
     isNew: true,
   },
+  incidents: {
+    label: 'Incident register',
+    about:
+      "Incidents at each branch (an injury, damage, theft, complaint or safety problem): who was involved, what happened and what was done, photos and files, follow-up actions with owners and due dates, closing with an outcome, sensitive ones restricted to owners and HR, and the reports per branch and kind.",
+    isNew: true,
+  },
+  vault: {
+    label: 'Password vault',
+    about:
+      "Each branch's passwords for its devices, Wi-Fi and website accounts, kept sealed; each shown one at a time to the people or roles chosen for it, every showing recorded, and a report for owners of who looked at what. While it is off, nobody can see a password.",
+    isNew: true,
+  },
+  printkit: {
+    label: 'Print and brand kit',
+    about:
+      "Head office's library of print-ready files (posters, standees, visiting and ID card templates, social media templates, logos) with their sizes and versions, for branch managers to browse and download, some filled in with the branch's name, address, phone and a QR code, with the organization's logo and colour.",
+    isNew: true,
+    headOffice: true,
+  },
   // Came after the switches but On from the start (docs/DECISIONS.md D38): it shows each person only the slide decks
   // of the Help guides, which are there for everyone anyway, and their own progress.
   training: {
@@ -391,6 +410,8 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['photoId', 'albumPhotos', ['branchId']],
   ['stockTransferId', 'stockTransfers', ['fromBranchId', 'toBranchId']],
   ['shopOrderId', 'shopOrders', ['branchId']],
+  ['incidentId', 'incidents', ['branchId']],
+  ['vaultEntryId', 'vaultEntries', ['branchId']],
 ];
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);

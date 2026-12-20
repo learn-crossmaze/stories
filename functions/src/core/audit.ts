@@ -148,6 +148,14 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // prices is a setting ('stock.item').
   'stock.': 'stock.view',
   'stock.item': null,
+  // Incidents (incidents/): what happened, who was involved, the actions and outcome, for those who see the branch's
+  // incidents; those of an incident marked restricted are recorded as 'incident.restricted.*', for those who see
+  // restricted incidents.
+  'incident.': 'incidents.view',
+  'incident.restricted.': 'incidents.restricted',
+  // The password vault (vault/): an entry's name, kind and who may see it, never a password (a change says only that
+  // it changed; a showing has no details at all: its line says who and when).
+  'vault.': 'vault.manage',
   // The members' shop (shop/): who ordered or bought what, for those who sell at the branch ('shop.sell', 'shop.paid', …).
   'shop.': 'shop.sell',
   'roles.': null,

@@ -50,9 +50,10 @@ describe('the module list', () => {
     // 2026-12-19: and Import from an old system (docs/DECISIONS.md D70).
     // 2026-12-19: and Delivery maps, Partner tie-ups and Member letters and certificates (docs/DECISIONS.md D72-D74).
     // 2026-12-19: and Event photo albums, Stock of items and the Members' shop (docs/DECISIONS.md D76-D80).
+    // 2026-12-20: and the Incident register, the Password vault and the Print and brand kit (docs/DECISIONS.md D82-D84).
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual([
       'email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews', 'birthdays', 'missingDetails', 'kiosk', 'cashbook', 'expenses', 'purchasing', 'invoices', 'discounts',
-      'imports', 'deliveryMaps', 'partners', 'memberLetters', 'albums', 'stock', 'shop',
+      'imports', 'deliveryMaps', 'partners', 'memberLetters', 'albums', 'stock', 'shop', 'incidents', 'vault', 'printkit',
     ]);
     expect(standardState('email', true)).toBe('OFF');
     expect(standardState('email', false)).toBe('ON');
@@ -117,8 +118,9 @@ describe('the module list', () => {
     expect(stateAt(configOf({ states: {} }), 'desk', null, true)).toBe('ON');
   });
 
-  it('only the website is head office’s alone (one switch, theirs)', () => {
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { headOffice?: true }).headOffice)).toEqual(['website']);
+  it('only the website and the print kit are head office’s alone (one switch, theirs)', () => {
+    // 2026-12-20: the print and brand kit is head office's library, kept by them for every organization (D84).
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { headOffice?: true }).headOffice)).toEqual(['website', 'printkit']);
   });
 
   it('the member features are reservations, home delivery, online payments, refer-a-friend (enquiries) and feedback', () => {
@@ -257,6 +259,10 @@ describe('which module each action belongs to', () => {
       albums: ['albums', 'me'],
       stock: ['stock'],
       shop: ['me', 'shop'],
+      // 2026-12-20: the incident register, the password vault and the print kit (docs/INCIDENTS.md, VAULT.md, PRINT_KIT.md).
+      incidents: ['incidents'],
+      vault: ['vault'],
+      printkit: ['printkit'],
       training: ['training'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);

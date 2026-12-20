@@ -64,6 +64,9 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Photo album (`album`) | `orgs/{orgId}/albums` | 3 | 4 |
 | Stock transfer (`stockTransfer`) | `orgs/{orgId}/stockTransfers` | 3 | 2 |
 | Shop order (`shopOrder`) | `orgs/{orgId}/shopOrders` | 6 | 9 |
+| Incident (`incident`) | `orgs/{orgId}/incidents` | 3 | 4 |
+| Vault entry (`vaultEntry`) | `orgs/{orgId}/vaultEntries` | 2 | 2 |
+| Print kit item (`printItem`) | `printKitItems` | 2 | 2 |
 
 ## Copy (`copy`)
 
@@ -1639,6 +1642,86 @@ stateDiagram-v2
 | `PAID` | `CANCELLED` | `shop.cancel` | `shop.cancel` | Cancelled after payment: the stock goes back and the payment is to be refunded. |
 | `READY` | `CANCELLED` | `shop.cancel` | `shop.cancel` | Cancelled after payment: the stock goes back and the payment is to be refunded. |
 | `CANCELLED` | `REFUNDED` | `shop.sell`, Stories (automatic) | `shop.refunded` | The payment was refunded in full on Payments. |
+
+## Incident (`incident`)
+
+Something that happened at a branch: an injury, damage, theft, complaint or safety problem. Recorded by staff, given to someone to handle, followed up with actions that have owners and due dates, and closed with an outcome once those are done. A closed incident can be opened again with a reason. Sensitive ones can be restricted to owners and HR at any status.
+
+- Kept in: `orgs/{orgId}/incidents`, field `status`
+- A new incident starts as: `REPORTED`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> REPORTED
+  REPORTED --> IN_HAND: incident.assign
+  REPORTED --> CLOSED: incident.close
+  IN_HAND --> CLOSED: incident.close
+  CLOSED --> IN_HAND: incident.reopen
+```
+
+| Status | Means the incident is |
+|---|---|
+| `REPORTED` | recorded, waiting for someone to handle it |
+| `IN_HAND` | being handled |
+| `CLOSED` | closed with an outcome |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `REPORTED` | `IN_HAND` | `incidents.manage` | `incident.assign` | Given to someone to handle. |
+| `REPORTED` | `CLOSED` | `incidents.manage` | `incident.close` | Closed with an outcome, nothing more to follow up. |
+| `IN_HAND` | `CLOSED` | `incidents.manage`, the employee (their own) | `incident.close` | Closed with an outcome by its handler or a manager, once its actions are done. |
+| `CLOSED` | `IN_HAND` | `incidents.manage` | `incident.reopen` | Opened again with a reason. |
+
+## Vault entry (`vaultEntry`)
+
+A device, Wi-Fi network or account of a branch with its password, kept sealed. In use while active; archived (with a reason) once the device or account is gone, when nobody can see its password; brought back if it was archived by mistake.
+
+- Kept in: `orgs/{orgId}/vaultEntries`, field `status`
+- A new vault entry starts as: `ACTIVE`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> ARCHIVED: vault.archive
+  ARCHIVED --> ACTIVE: vault.restore
+```
+
+| Status | Means the vault entry is |
+|---|---|
+| `ACTIVE` | in use |
+| `ARCHIVED` | archived (its password is not shown) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `ARCHIVED` | `vault.manage` | `vault.archive` | No longer in use (with a reason). |
+| `ARCHIVED` | `ACTIVE` | `vault.manage` | `vault.restore` | Brought back. |
+
+## Print kit item (`printItem`)
+
+One thing branches print (a poster, a standee, a card template, a logo), with its versions. Shown to branch managers while active; archived by head office (with a reason) once it is out of date, and brought back if needed. Its files are kept either way; each move is in the platform audit log.
+
+- Kept in: `printKitItems`, field `status`
+- A new print kit item starts as: `ACTIVE`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> ARCHIVED
+  ARCHIVED --> ACTIVE
+```
+
+| Status | Means the print kit item is |
+|---|---|
+| `ACTIVE` | in the kit |
+| `ARCHIVED` | archived (not shown to branches) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `ARCHIVED` | `printkit.manage` | — | Taken out of the kit (with a reason). |
+| `ARCHIVED` | `ACTIVE` | `printkit.manage` | — | Brought back. |
 
 ## Statuses without a machine
 

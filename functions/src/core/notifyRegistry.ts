@@ -649,6 +649,36 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     channels: staffNotice,
   },
   {
+    key: 'incident_reported',
+    group: 'STAFF',
+    label: 'Incident recorded',
+    audience: 'STAFF',
+    when: 'Someone records an incident at the branch (an injury, damage, theft, complaint or safety problem).',
+    to: holders('incidents.manage', "Those who handle the branch's incidents (for a restricted one, only those who see restricted incidents)"),
+    variables: STAFF,
+    channels: staffNotice,
+  },
+  {
+    key: 'incident_assigned',
+    group: 'STAFF',
+    label: 'Incident to handle or follow up',
+    audience: 'STAFF',
+    when: 'Someone else gives a member of staff an incident to handle, or makes them the owner of a follow-up action.',
+    to: { kind: 'chosen', who: "The incident's new handler, or the action's owner" },
+    variables: STAFF,
+    channels: staffNotice,
+  },
+  {
+    key: 'printkit_new',
+    group: 'STAFF',
+    label: 'New in the print kit',
+    audience: 'STAFF',
+    when: 'Head office adds an item to the print and brand kit, or a new version of one.',
+    to: holders('printkit.use', 'Branch managers who use the print kit'),
+    variables: STAFF,
+    channels: { inApp: { on: true }, whatsapp: { on: false } },
+  },
+  {
     key: 'website_enquiry',
     group: 'STAFF',
     label: 'Website enquiry',
@@ -911,6 +941,10 @@ export const NOTICE_KINDS = {
   'partner.renewalDue': 'partner_renewal',
   'partner.lapsed': 'partner_renewal',
   'stock.low': 'stock_low',
+  'incident.reported': 'incident_reported',
+  'incident.assigned': 'incident_assigned',
+  'incident.action': 'incident_assigned',
+  'printkit.new': 'printkit_new',
 } as const;
 
 export type NoticeKind = keyof typeof NOTICE_KINDS;

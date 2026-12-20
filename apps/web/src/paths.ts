@@ -91,6 +91,12 @@ export const paths = {
   adminInvoices: '/ops/invoices',
   adminDiscounts: '/ops/discounts',
   adminDiscountApprovals: '/ops/discount-approvals',
+  // The incident register (docs/INCIDENTS.md; notices link to an incident, functions/src/core/notify.ts LINKS.incidents),
+  // the password vault (docs/VAULT.md) and head office's print and brand kit (docs/PRINT_KIT.md; LINKS.printKit).
+  adminIncidents: '/ops/incidents',
+  adminIncident: (id: string) => `/ops/incidents/${id}`,
+  adminVault: '/ops/vault',
+  adminPrintKit: '/ops/print-kit',
   // Weekly branch reviews (docs/REVIEWS.md); functions/src/reviews/model.ts links notices here.
   adminReviews: '/admin/reviews',
   adminAppearance: '/me/appearance',

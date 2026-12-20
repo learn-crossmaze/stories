@@ -99,5 +99,12 @@
   "stock.writeOff": "1z",
   "stock.items": "1A",
   "shop.sell": "1B",
-  "shop.cancel": "1C"
+  "shop.cancel": "1C",
+  "incidents.record": "1D",
+  "incidents.view": "1E",
+  "incidents.manage": "1F",
+  "incidents.restricted": "1G",
+  "vault.manage": "1H",
+  "printkit.use": "1I",
+  "printkit.manage": "1J"
 }

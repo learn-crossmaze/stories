@@ -367,6 +367,16 @@ export const REASONS = {
   NO_OPEN_DELIVERY: { kind: 'failed-precondition', message: 'This member has no home delivery waiting to go out. Book one first, or hand the order over at the branch.' },
   ON_DELIVERY: { kind: 'failed-precondition', message: 'This order is out with a home delivery. Wait until the visit is reported, then try again.' },
 
+  // ---- The incident register, the password vault and the print and brand kit (incidents/, vault/, printkit/).
+  INCIDENT_CLOSED: { kind: 'failed-precondition', message: 'This incident is closed. Open it again first to change it.' },
+  INCIDENT_ACTIONS_OPEN: { kind: 'failed-precondition', message: 'Some follow-up actions are not done yet. Mark them done (or remove them) before closing the incident.' },
+  INCIDENT_TOO_MANY: { kind: 'failed-precondition', message: 'This incident has as many of these as one incident can hold.' },
+  VAULT_ARCHIVED: { kind: 'failed-precondition', message: 'This entry is archived. Bring it back first.' },
+  VAULT_UNREADABLE: { kind: 'failed-precondition', message: 'This password can’t be opened: it was saved under another key or changed outside Stories. The branch owner has to enter it again.' },
+  PRINT_ITEM_ARCHIVED: { kind: 'failed-precondition', message: 'This item of the print kit is archived. Head office can bring it back.' },
+  PRINT_ITEM_NOT_FILLABLE: { kind: 'failed-precondition', message: 'This item doesn’t take the branch’s details: download it as it is.' },
+  NOT_ARCHIVED: { kind: 'failed-precondition', message: 'This is in use already: there is nothing to bring back.' },
+
   // ---- The website, WhatsApp and email.
   EMAIL_ERROR: { kind: 'failed-precondition', message: "The email couldn't be sent. Please try again." },
   EMAIL_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Email is not set up yet. A Super Admin sets it up under Master control → Email.' },

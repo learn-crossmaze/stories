@@ -109,6 +109,11 @@ const IDS: Record<string, string> = {
   itemId: 'item_1',
   stockTransferId: 'st_1',
   shopOrderId: 'so_1',
+  // 2026-12-20: an incident and one of its files, a vault entry and an item of the print kit.
+  incidentId: 'inc_1',
+  fileId: 'incf_1',
+  vaultEntryId: 'vault_1',
+  printItemId: 'pki_1',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -147,6 +152,10 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   // 2026-12-19: a new album names its branch; stock goes from one branch to another.
   'albums-save': { branchId: A },
   'stock-transfer': { fromBranchId: A, toBranchId: B },
+  // 2026-12-20: a new vault entry needs its password; an incident happened in the past.
+  'vault-save': { vaultEntryId: null, value: 'probe-value' },
+  'incidents-record': { occurredOn: '2026-11-20' },
+  'incidents-update': { occurredOn: '2026-11-20' },
   // A week is named by its Monday.
   ...Object.fromEntries(
     ['reviews-get', 'reviews-start', 'reviews-refreshFigures', 'reviews-save', 'reviews-close', 'reviews-reopen', 'reviews-addAction'].map((a) => [a, { week: '2026-11-16' }]),
@@ -230,6 +239,22 @@ async function seed() {
       number: 'PRB-SO2627-00001', status: 'PLACED', channel: 'ONLINE', fulfilment: 'COLLECT', memberCode: 'PRB-1', memberName: 'Probe Person',
       lines: [{ itemId: IDS.itemId, sku: 'PRB-1', name: 'Probe item', unit: 'piece', qty: 1, unitPriceMinor: 100, gstRateBps: 0, hsn: '', amountMinor: 100 }],
       totalMinor: 100, held: false, holdUntil: null, pay: null, paymentId: null, deliveryId: null, refund: null, cancelReason: null, placedBy: 'someone-else',
+    }),
+    org(`incidents/${IDS.incidentId}`, {
+      number: 'INC-PRB-00001', occurredOn: '2026-11-20', occurredAt: '', place: 'Reading room', kind: 'OTHER', severity: 'LOW', people: [], memberIds: [], employeeIds: [],
+      description: 'Probe incident', actionTaken: '', restricted: false, status: 'REPORTED', reportedBy: { uid: 'someone-else', name: 'Someone' }, handler: null,
+      actions: [{ id: IDS.actionId, text: 'Probe action', owner: { uid: 'someone-else', name: 'Someone' }, dueOn: '2026-11-20', done: false, doneAt: null, doneBy: null }],
+      involved: ['someone-else'], outcome: '', closedAt: null, closedBy: null, fileCount: 1,
+    }),
+    org(`incidentFiles/${IDS.fileId}`, { incidentId: IDS.incidentId, path: 'incidents/probe/probe.png', bucket: 'probe', contentType: 'image/png', size: 1, fileName: 'probe.png', addedBy: { uid: 'someone-else', name: 'Someone' } }),
+    org(`vaultEntries/${IDS.vaultEntryId}`, {
+      kind: 'WIFI', username: '', url: '', notes: '', roles: ['LIBRARIAN'], people: [], peopleUids: [], shown: 0, lastShownBy: null,
+      valueChangedBy: { uid: 'someone-else', name: 'Someone' }, createdBy: { uid: 'someone-else', name: 'Someone' },
+    }),
+    at(`printKitItems/${IDS.printItemId}`, {
+      title: 'Probe poster', category: 'POSTER', size: 'A3', description: '', version: 1, fill: { place: 'BOTTOM', qr: 'JOIN' }, downloads: 0, fills: 0,
+      current: { versionId: 'v1', number: 1, path: 'printkit/probe/v1.pdf', bucket: 'probe', contentType: 'application/pdf', size: 1, fileName: 'probe.pdf', note: '', by: { uid: 'someone-else', name: 'Someone' }, at: new Date() },
+      createdBy: { uid: 'someone-else', name: 'Someone' },
     }),
     org(`vendorBills/${IDS.billId}`, {
       orderId: IDS.orderId, orderNumber: 'PO-2026-00001', vendor: { id: IDS.vendorId, name: 'Probe vendor' }, billNumber: 'INV-1', billDate: '2026-11-20', month: '2026-11', dueOn: '2026-12-20',

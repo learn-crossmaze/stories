@@ -48,6 +48,9 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `albums` | Event photo albums *(new: Off until switched on)* | Albums of a branch's events: photos made smaller in the browser, members tagged, the check of who said no to photos, publishing to the branch's members or chosen plans, taking back, deleting, members' answers about photos, and archiving old albums by the nightly job, which skips a branch where it is not On (`albums-*`, `me-albums`, `me-album`, `me-photoConsent`; docs/ALBUMS.md, D76, D77). | yes |
 | `stock` | Stock *(new: Off until switched on)* | Items besides books with SKU, price and GST rate; each branch's stock and every move (received, sent to a branch, used, sold, written off, counted), low levels and the hourly low-stock notice, which skips a branch where it is not On (`stock-*`; docs/STOCK.md, D78). The shop uses its items and stock. | — |
 | `shop` | Members' shop *(new: Off until switched on)* | Members ordering and paying online, selling at the counter, getting orders ready, adding them to a home delivery, handing over, cancelling and refunds, and its 15-minute job, which finishes open orders even where the shop is Off (lapsed holds given back, deliveries followed, refunds marked; D81) (`shop-*`, `me-shopItems`, `me-shopOrders`, `me-shopOrder`, `me-shopPay`, `me-shopCheck`, `me-shopCancel`; docs/SHOP.md, D79, D80, D81). Needs Stock On too. | yes |
+| `incidents` | Incident register *(new: Off until switched on)* | Incidents at a branch, the people involved, follow-up actions, photos and files, restricted incidents, closing with an outcome, the report per branch and kind (`incidents-*`; docs/INCIDENTS.md). | — |
+| `vault` | Password vault *(new: Off until switched on)* | A branch's passwords, sealed, each shown to the roles and people chosen for it and every showing recorded (`vault-*`; docs/VAULT.md). While it is off nobody can have a password shown. | — |
+| `printkit` | Print and brand kit *(new: Off until switched on)* | Head office's print-ready files for the branches, downloads and items filled in with a branch's details (`printkit-*`; docs/PRINT_KIT.md). Head office's alone (`headOffice`), like the website (§2). | — |
 | `training` | Training hub | Slide decks built from the Help guides, each person's progress through them, and a branch's progress for those who see its staff (`training-*`; docs/HELP.md). On from the start (D38). Help itself is core. | — |
 
 Everything else is **core** and always on: the organization and its branches, staff access and roles, Master control,
@@ -74,8 +77,8 @@ Planned next: assets, tasks.
 **Defaults:** with nothing stored, every module that was there when the switches came in is **On**. A module marked
 `isNew` (today `email`, `insights`, `dailySummary`, `enquiries`, `feedback`, `reviews`, `birthdays`, `missingDetails`,
 `kiosk`, `cashbook`, `expenses`, `purchasing`, `invoices`, `discounts`, `imports`, `deliveryMaps`, `partners`,
-`memberLetters`, `albums`, `stock` and `shop`, docs/DECISIONS.md D32, D37, D39, D45, D50, D51, D52, D53, D55, D57, D70,
-D72, D73, D74, D76–D80) is
+`memberLetters`, `albums`, `stock`, `shop`, `incidents`, `vault` and `printkit`, docs/DECISIONS.md D32, D37, D39, D45, D50,
+D51, D52, D53, D55, D57, D70, D72, D73, D74, D76–D80, D82–D84) is
 **Off on the live project** until a Super Admin switches it on, and On in the emulators so it can be tried out. A
 later module that changes nothing anyone relies on may leave `isNew` out and be On from the start (`training`, D38).
 Removing `isNew` later does not change an organization that has a state stored for it.
@@ -95,7 +98,8 @@ state **for the organization** (a call about no branch) is the organization's, e
 states (written by a newer build) are ignored. The organization's staff and Super Admins read the document through
 the rules (`orgs/{o}/config/{k}`: `inOrg`); only `modules-set` writes it.
 
-**Head office's modules** (`headOffice` in the list: the Website, which belongs to the corporate organization) have one
+**Head office's modules** (`headOffice` in the list: the Website and the Print kit, which belong to the corporate
+organization) have one
 switch: head office's own state for the whole organization, whatever organization a call names. They have no branch
 overrides and other organizations have no switch for them. `modules-set` copies head office's state of them to
 **`config/modules`** (`{ website: 'OFF', updatedAt }`, a module left out has its standard state), which every signed-in

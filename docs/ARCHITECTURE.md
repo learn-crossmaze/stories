@@ -195,6 +195,9 @@ stories/
 │  │  ├─ albums/                    # event photo albums, photos and tags, members' answers about photos, passes to the photos, archiving (docs/ALBUMS.md)
 │  │  ├─ stock/                     # stock items, each branch's ledger of moves, transfers, counts, low stock (docs/STOCK.md)
 │  │  ├─ shop/                      # the members' shop: orders, paying online, counter sales, ready, delivery, handover, cancelling (docs/SHOP.md)
+│  │  ├─ incidents/                 # the incident register: recording, handling, follow-up actions, files, closing, reports (docs/INCIDENTS.md)
+│  │  ├─ vault/                     # the password vault: entries sealed at rest, who may see each, Show, the access report (docs/VAULT.md)
+│  │  ├─ printkit/                  # the print and brand kit: items and versions, downloads, filled PDFs with branch details (docs/PRINT_KIT.md)
 │  │  ├─ training/                  # Training hub progress (training-mine, -seen, -team; docs/HELP.md)
 │  │  ├─ records/                   # birthdays and records missing details across members and staff, birthday wishes (docs/LIBRARY.md §Members)
 │  │  └─ tools/                     # seed.ts (emulator demo data), stateMachineDocs.ts, errorReasons.ts, helpIndex.ts, one-off migrations

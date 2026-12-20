@@ -852,4 +852,28 @@ describe('default deny', () => {
     await assertFails(setDoc(doc(owner, `orgs/${CORP}/config/purchasing`), { selfApproveMinor: 1 }));
     await assertFails(setDoc(doc(root, `orgs/${CORP}/config/purchasing`), { selfApproveMinor: 1 }));
   });
+
+  it('incidents, the password vault and the print kit are read and written only through their actions', async () => {
+    // docs/INCIDENTS.md, VAULT.md, PRINT_KIT.md (2026-12-20): an incident's account names people and each opening is
+    // audited; a vault value is sealed apart (vaultSecrets) and leaves only through vault-show; the kit's files and
+    // counts go through printkit-download and -fill. Nobody reads them from a browser, not even an owner or a Super Admin.
+    const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    const hr = as('hr', claims({ [CORP]: { r: ['HR'], b: ['*'] } }));
+    const senior = as('senior', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
+    const root = as('root', claims({}, true));
+    for (const path of ['incidents', 'incidentFiles', 'incidentStats', 'vaultEntries', 'vaultSecrets', 'vaultShows', 'printKitUse']) {
+      for (const who of [owner, hr, senior, root]) {
+        await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
+        await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
+      }
+      await assertFails(setDoc(doc(owner, `orgs/${CORP}/${path}/x`), { branchId: 'cen' }));
+    }
+    await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/incidents`), where('branchId', '==', 'cen'))));
+    for (const who of [owner, senior, root]) {
+      await assertFails(getDocs(collection(who, 'printKitItems')));
+      await assertFails(getDoc(doc(who, 'printKitItems/x')));
+      await assertFails(getDocs(collection(who, 'printKitItems/x/versions')));
+    }
+    await assertFails(setDoc(doc(root, 'printKitItems/x'), { title: 'Poster' }));
+  });
 });

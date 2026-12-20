@@ -117,7 +117,14 @@ service cloud.firestore {
         'reviews.manage': '18',
         'org.manage': '14',
         'records.delete': '15',
-        'records.import': '1p'
+        'records.import': '1p',
+        'incidents.record': '1D',
+        'incidents.view': '1E',
+        'incidents.manage': '1F',
+        'incidents.restricted': '1G',
+        'vault.manage': '1H',
+        'printkit.use': '1I',
+        'printkit.manage': '1J'
       };
     }
 

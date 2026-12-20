@@ -536,6 +536,38 @@ export const PERMISSIONS = {
   "records.delete": [],
   "records.import": [
     "OWN"
+  ],
+  "incidents.record": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "DEL",
+    "HR"
+  ],
+  "incidents.view": [
+    "OWN",
+    "SLIB",
+    "HR"
+  ],
+  "incidents.manage": [
+    "OWN",
+    "SLIB",
+    "HR"
+  ],
+  "incidents.restricted": [
+    "OWN",
+    "HR"
+  ],
+  "vault.manage": [
+    "OWN"
+  ],
+  "printkit.use": [
+    "OWN",
+    "SLIB"
+  ],
+  "printkit.manage": [
+    "OWN",
+    "WEB"
   ]
 } as const satisfies Record<string, readonly string[]>;
 
@@ -643,14 +675,21 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "reviews.manage": "18",
   "org.manage": "14",
   "records.delete": "15",
-  "records.import": "1p"
+  "records.import": "1p",
+  "incidents.record": "1D",
+  "incidents.view": "1E",
+  "incidents.manage": "1F",
+  "incidents.restricted": "1G",
+  "vault.manage": "1H",
+  "printkit.use": "1I",
+  "printkit.manage": "1J"
 };
 
 /** Count only for someone whose access covers all branches. */
-export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage","invoices.configure","memberLetters.manage","discounts.manage","records.import","stock.items"];
+export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage","invoices.configure","memberLetters.manage","discounts.manage","records.import","stock.items","printkit.manage"];
 
 /** Count only in the corporate organization (head office: the shared catalogue, the website). */
-export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete","website.manage"];
+export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete","website.manage","printkit.manage"];
 
 /** Never in a role of one's own. */
 export const SUPER_ADMIN_ONLY: readonly Permission[] = ["org.manage","records.delete"];
@@ -834,6 +873,19 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "stock.items": "Keep the list of items: SKU, category, unit, price and GST rate (for every branch)",
       "shop.sell": "Sell items at the counter and look after members' shop orders: get them ready and hand them over",
       "shop.cancel": "Cancel a paid shop order (its stock goes back) so its payment can be refunded"
+    }
+  },
+  {
+    "key": "safety",
+    "name": "Incidents, passwords and print kit",
+    "permissions": {
+      "incidents.record": "Record an incident at the branch (an injury, damage, theft, complaint or safety problem), with photos and files, and follow the ones they recorded",
+      "incidents.view": "See the branch's incidents (not those marked restricted), and the reports per branch and kind",
+      "incidents.manage": "Handle the branch's incidents: give them to someone to handle, add follow-up actions with owners and due dates, close them with an outcome and open them again",
+      "incidents.restricted": "See and handle incidents marked restricted (sensitive ones), and mark an incident restricted or not",
+      "vault.manage": "Keep the branch's password vault: add devices, Wi-Fi and accounts with their passwords, say who may see each, and see who looked at them",
+      "printkit.use": "Browse and download head office's print and brand kit, and make the branch's own copy of items that take its details",
+      "printkit.manage": "Keep head office's print and brand kit: add items and new versions of their files, archive them (head office only)"
     }
   }
 ];

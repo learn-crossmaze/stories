@@ -154,8 +154,9 @@ describe('finding guides', () => {
     const shelver = keys({ roles: [], perms: new Set<string>(['books.view', 'copies.manage']) });
     expect(shelver).toEqual(expect.arrayContaining(['catalogue', 'inventory']));
     expect(shelver).not.toContain('payroll');
-    // Whatever their roles, everyone on staff gets the guides for the pages every menu has and those for everyone.
-    const forAll = ['dashboard', 'daily-summary', 'my-employment', 'exports-files', 'help', 'training'];
+    // Whatever their roles, everyone on staff gets the guides for the pages every menu has and those for everyone
+    // (the password vault is in every menu: anyone at a branch can be named on an entry).
+    const forAll = ['dashboard', 'daily-summary', 'my-employment', 'exports-files', 'help', 'training', 'vault'];
     for (const g of forAll) expect(entry(g).roles, g).toEqual(EVERYONE);
     expect(shelver).toEqual(expect.arrayContaining(forAll));
     const nothing = keys({ roles: [], perms: new Set() });

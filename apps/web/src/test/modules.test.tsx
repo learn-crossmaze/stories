@@ -87,6 +87,8 @@ describe('the menu follows the switches where the person works', () => {
       'Cash and bills: Cash book, Cash reports, Expenses, Tax invoices',
       // Purchasing came on 2026-12-19 (docs/PURCHASING.md): a Librarian sees the branch's purchase orders.
       'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
+      // The incident register and the password vault came on 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md).
+      'Organization: Incidents, Password vault',
       'My employment: My profile, My attendance, My leave, My payslips, Complete my profile',
       'Help and training: Help, Training hub',
     ]);
@@ -98,9 +100,13 @@ describe('the menu follows the switches where the person works', () => {
   });
 
   it('drops a group with nothing left in it, and the module’s pages in other groups', () => {
-    expect(menu(web, { website: 'OFF' })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory, Catalogue overview', expect.stringMatching(/^My employment: /), expect.stringMatching(/^Help and training: /)]);
+    // Organization keeps the password vault and the print kit (2026-12-20) when the Website is off; with them off too,
+    // the group goes.
+    expect(menu(web, { website: 'OFF' })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory, Catalogue overview', 'Organization: Password vault, Print kit', expect.stringMatching(/^My employment: /), expect.stringMatching(/^Help and training: /)]);
+    const kitOff = { vault: 'OFF', printkit: 'OFF' } as const;
+    expect(menu(web, { website: 'OFF', ...kitOff })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory, Catalogue overview', expect.stringMatching(/^My employment: /), expect.stringMatching(/^Help and training: /)]);
     // The overviews are a module of their own: off, each leaves its group, and a group keeps its other pages.
-    expect(menu(web, { website: 'OFF', insights: 'OFF' })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory', expect.stringMatching(/^My employment: /), expect.stringMatching(/^Help and training: /)]);
+    expect(menu(web, { website: 'OFF', insights: 'OFF', ...kitOff })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory', expect.stringMatching(/^My employment: /), expect.stringMatching(/^Help and training: /)]);
     // Birthdays and Missing details are modules of their own: off, the group goes for someone who sees only them
     // (2026-12-19: HR's Cash and bills group, which came with the expenses, follows it).
     expect(menu(hr, { birthdays: 'OFF', missingDetails: 'OFF' }).slice(1, 3)).toEqual([expect.stringMatching(/^Cash and bills: /), expect.stringMatching(/^Staff: /)]);
@@ -114,7 +120,7 @@ describe('the menu follows the switches where the person works', () => {
       'Cash and bills: Expenses, Bills due, Expense reports',
       // Kiosks came on 2026-12-19 (module `kiosk`, docs/HRMS.md §8), for those who manage a branch's kiosks.
       'Staff: Overview, Employees, Attendance, Kiosks, Leave, Payroll (soon)',
-      'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
+      'Organization: Branches, Departments, Staff access, Monthly report, Incidents, Password vault, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Payroll settings (soon)',
       'My employment: My profile, My attendance, My leave, My payslips (soon), Complete my profile',
       'Help and training: Help, Training hub',
@@ -227,13 +233,17 @@ describe('Master control → Modules', () => {
   });
 
   it('the Website is switched on head office’s list for the whole organization only', async () => {
+    // The Print and brand kit came on 2026-12-20 (docs/PRINT_KIT.md): head office's too.
+    const HEAD_OFFICE = ['Website', 'Print and brand kit'];
     render(<ModulesPage />);
     expect(await screen.findByRole('combobox', { name: ct.stateFor('Website') })).toBeTruthy();
-    expect(screen.queryByText(ct.modulesHeadOffice('Website'))).toBeNull();
+    expect(screen.getByRole('combobox', { name: ct.stateFor('Print and brand kit') })).toBeTruthy();
+    expect(screen.queryByText(ct.modulesHeadOffice(HEAD_OFFICE))).toBeNull();
     // A branch of head office: no Website row.
     await userEvent.selectOptions(screen.getByRole('combobox', { name: ct.modulesWhere }), 'nth');
     expect(screen.queryByRole('combobox', { name: ct.stateFor('Website') })).toBeNull();
-    expect(screen.getByText(ct.modulesHeadOffice('Website'))).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: ct.stateFor('Print and brand kit') })).toBeNull();
+    expect(screen.getByText(ct.modulesHeadOffice(HEAD_OFFICE))).toBeTruthy();
     cleanup();
 
     // A franchise: no Website row either, and saving never sends it.
@@ -241,7 +251,7 @@ describe('Master control → Modules', () => {
     render(<ModulesPage />);
     const desk = await screen.findByRole('combobox', { name: ct.stateFor('Desk and lending') });
     expect(screen.queryByRole('combobox', { name: ct.stateFor('Website') })).toBeNull();
-    expect(screen.getByText(ct.modulesHeadOffice('Website'))).toBeTruthy();
+    expect(screen.getByText(ct.modulesHeadOffice(HEAD_OFFICE))).toBeTruthy();
     await userEvent.selectOptions(desk, 'OFF');
     await userEvent.click(screen.getByRole('button', { name: ct.modulesSave }));
     expect(world.sent).toEqual([['corp', null, { desk: 'OFF' }]]);

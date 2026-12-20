@@ -34,6 +34,9 @@ import { partnerMachine } from '../../src/machines/partners.js';
 import { albumMachine } from '../../src/machines/albums.js';
 import { shopOrderMachine } from '../../src/machines/shop.js';
 import { stockTransferMachine } from '../../src/machines/stock.js';
+import { incidentMachine } from '../../src/machines/incidents.js';
+import { printItemMachine } from '../../src/machines/printkit.js';
+import { vaultEntryMachine } from '../../src/machines/vault.js';
 import { memberMachine } from '../../src/machines/members.js';
 import { emailMachine, whatsAppMachine } from '../../src/machines/messaging.js';
 import { discountMachine, memberDiscountMachine } from '../../src/machines/discounts.js';
@@ -272,6 +275,10 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     initial: ['PLACED', 'PAID', 'HANDED_OVER'],
     moves: ['PLACED>PAID', 'PLACED>CANCELLED', 'PAID>READY', 'PAID>HANDED_OVER', 'READY>HANDED_OVER', 'READY>PAID', 'PAID>CANCELLED', 'READY>CANCELLED', 'CANCELLED>REFUNDED'],
   },
+  // Added 2026-12-20: the incident register, the password vault and the print kit.
+  { machine: incidentMachine, initial: ['REPORTED'], moves: ['REPORTED>IN_HAND', 'REPORTED>CLOSED', 'IN_HAND>CLOSED', 'CLOSED>IN_HAND'] },
+  { machine: vaultEntryMachine, initial: ['ACTIVE'], moves: ['ACTIVE>ARCHIVED', 'ARCHIVED>ACTIVE'] },
+  { machine: printItemMachine, initial: ['ACTIVE'], moves: ['ACTIVE>ARCHIVED', 'ARCHIVED>ACTIVE'] },
 ];
 
 describe('the state machine helper', () => {

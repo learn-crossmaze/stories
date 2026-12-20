@@ -28,6 +28,9 @@ import { pt } from '../strings/partners';
 import { al } from '../strings/albums';
 import { sh } from '../strings/shop';
 import { sk } from '../strings/stock';
+import { inc } from '../strings/incidents';
+import { vt } from '../strings/vault';
+import { pk } from '../strings/printkit';
 import type { IconName } from '../shared/ui';
 import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
 
@@ -232,6 +235,13 @@ export const MENU: NavEntry[] = [
       { to: paths.adminBranchReport, label: rt.navReport, icon: 'print', requires: 'reports.view', module: 'insights' },
       // A branch's week: its figures, the meeting's agenda and minutes, and action points until done (docs/REVIEWS.md).
       { to: paths.adminReviews, label: rv.nav, icon: 'calendar', requires: 'reviews.manage', module: 'reviews' },
+      // Incidents at the branches: those who record or handle them; anyone given one to handle opens it from its notice
+      // (the page is open to all staff, AdminApp.tsx; docs/INCIDENTS.md).
+      { to: paths.adminIncidents, label: inc.nav, icon: 'alert', requires: ['incidents.record', 'incidents.view', 'incidents.manage', 'incidents.restricted'], module: 'incidents' },
+      // The branch's passwords: everyone on staff, who sees only those shared with them (docs/VAULT.md).
+      { to: paths.adminVault, label: vt.nav, icon: 'key', requires: null, module: 'vault' },
+      // Head office's print-ready files for the branches (docs/PRINT_KIT.md).
+      { to: paths.adminPrintKit, label: pk.nav, icon: 'print', requires: ['printkit.use', 'printkit.manage'], module: 'printkit' },
       { to: paths.adminAudit, label: t.navAudit, icon: 'history', requires: 'audit.view' },
     ],
   },

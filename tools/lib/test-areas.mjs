@@ -64,6 +64,11 @@ export const AREAS = {
   albums: ['album', 'photo'],
   stock: ['stock', 'shop'],
   shop: ['shop', 'stock'],
+  // 2026-12-20: the incident register (docs/INCIDENTS.md), the password vault (docs/VAULT.md) and head office's print and
+  // brand kit with its filled PDFs and QR codes (docs/PRINT_KIT.md).
+  incidents: ['incident'],
+  vault: ['vault'],
+  printkit: ['print', 'qr'],
   site: { match: ['site', 'website', 'blog'], site: true },
   console: [
     'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',

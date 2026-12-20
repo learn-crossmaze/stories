@@ -174,6 +174,12 @@ describe('deleting a member added by mistake', () => {
     await db.collection(`orgs/${org}/shopOrders`).add({ memberId: shopper.memberId, status: 'CANCELLED', branchId: central });
     expect(blockedBy(await memberPlan(shopper.memberId))).toEqual([['RECORD_IN_USE', 'shopOrders']]);
     expect(await failure(deleteMember(shopper.memberId, shopper.code))).toBe('RECORD_IN_USE');
+
+    // 2026-12-20: an incident that names them (incidents/) keeps the record it names.
+    const named = await register('Named');
+    await db.collection(`orgs/${org}/incidents`).add({ memberIds: [named.memberId], employeeIds: [], status: 'CLOSED', branchId: central });
+    expect(blockedBy(await memberPlan(named.memberId))).toEqual([['RECORD_IN_USE', 'incidents']]);
+    expect(await failure(deleteMember(named.memberId, named.code))).toBe('RECORD_IN_USE');
   });
 
   it('takes the member’s tags off event photos, which stay', async () => {
@@ -344,6 +350,12 @@ describe('deleting an employee added by mistake', () => {
     const manager = await newEmployee('Manager');
     await call(emp.create, sa, { orgId: org, fullName: 'Report', email: '', phone: '+91 98765 43211', employeeId: '', branchId: central, managerId: manager.employeeId });
     expect(blockedBy(await employeePlan(manager.employeeId))).toEqual([['RECORD_IN_USE', 'reports']]);
+
+    // 2026-12-20: an incident that names them (incidents/) keeps the record it names.
+    const named = await newEmployee('Named');
+    await db.collection(`orgs/${org}/incidents`).add({ memberIds: [], employeeIds: [named.employeeId], status: 'REPORTED', branchId: central });
+    expect(blockedBy(await employeePlan(named.employeeId))).toEqual([['RECORD_IN_USE', 'incidents']]);
+    expect(await failure(deleteEmployee(named.employeeId, named.code))).toBe('RECORD_IN_USE');
 
     const staffer = await createUser('staffer@stories.test');
     await call(staff.setRoles, sa, { orgId: org, email: staffer.email, roles: ['LIBRARIAN'], branchIds: [central] });

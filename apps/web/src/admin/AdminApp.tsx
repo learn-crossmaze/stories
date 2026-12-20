@@ -102,6 +102,10 @@ const FeedbackPage = lazyPage(() => import('./feedback/FeedbackPage'), 'Feedback
 const AlbumsPage = lazyPage(() => import('./albums/AlbumsPage'), 'AlbumsPage');
 const AlbumPage = lazyPage(() => import('./albums/AlbumPage'), 'AlbumPage');
 const StockPage = lazyPage(() => import('./stock/StockPage'), 'StockPage');
+const IncidentsPage = lazyPage(() => import('./incidents/IncidentsPage'), 'IncidentsPage');
+const IncidentPage = lazyPage(() => import('./incidents/IncidentPage'), 'IncidentPage');
+const VaultPage = lazyPage(() => import('./vault/VaultPage'), 'VaultPage');
+const PrintKitPage = lazyPage(() => import('./printkit/PrintKitPage'), 'PrintKitPage');
 const ShopPage = lazyPage(() => import('./shop/ShopPage'), 'ShopPage');
 const FeedbackResultsPage = lazyPage(() => import('./feedback/FeedbackResults'), 'FeedbackResultsPage');
 const PostersPage = lazyPage(() => import('./feedback/Posters'), 'PostersPage');
@@ -182,6 +186,12 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminAlbums, guard(paths.adminAlbums, <AlbumsPage />)],
         [paths.adminAlbum(':albumId'), guard(paths.adminAlbums, <AlbumPage />)],
         [paths.adminStock, guard(paths.adminStock, <StockPage />)],
+        // Anyone on staff may be given an incident to handle, whatever their permissions: they open it from its notice,
+        // and see the ones they handle under Mine (the server decides what each person sees).
+        [paths.adminIncidents, inModule(paths.adminIncidents, <IncidentsPage />)],
+        [paths.adminIncident(':incidentId'), inModule(paths.adminIncidents, <IncidentPage />)],
+        [paths.adminVault, guard(paths.adminVault, <VaultPage />)],
+        [paths.adminPrintKit, guard(paths.adminPrintKit, <PrintKitPage />)],
         [paths.adminShop, guard(paths.adminShop, <ShopPage />)],
         [paths.adminFeedbackForm(':formId'), guard(paths.adminFeedback, <FeedbackResultsPage />)],
         [paths.adminPosters, guard(paths.adminPosters, <PostersPage />)],

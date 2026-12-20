@@ -426,7 +426,10 @@ export const ct = {
   modulesSaved: (n: number) => (n ? `Saved. ${n} module${n === 1 ? '' : 's'} changed. Everyone sees it within a minute.` : 'Nothing to change.'),
   modulesNote:
     'Scheduled work (documents expiring, leave credits, WhatsApp messages) waits where a module is not on, and carries on once it is switched on again. Books already held for members still go back on the shelf when the hold runs out, and payments already made are still checked every night.',
-  modulesHeadOffice: (modules: string) => `${modules} belongs to head office: it is switched on or off for everyone on head office’s list for the whole organization.`,
+  modulesHeadOffice: (modules: readonly string[]) =>
+    modules.length === 1
+      ? `${modules[0]} belongs to head office: it is switched on or off for everyone on head office’s list for the whole organization.`
+      : `${modules.slice(0, -1).join(', ')} and ${modules.at(-1)} belong to head office: they are switched on or off for everyone on head office’s list for the whole organization.`,
   moduleState: { ON: 'On', COMING_SOON: 'Coming soon', OFF: 'Off' } as Record<string, string>,
   stateFor: (module: string) => `${module}: state`,
 
@@ -592,6 +595,8 @@ export const ct = {
     memberLetterPdf: 'Letters and certificates emailed to members',
     albumPhoto: 'Event photos',
     albumThumb: 'Small copies of event photos',
+    incidentFile: 'Photos and files kept with incidents',
+    printKitFile: 'Print kit files',
     logo: 'Organization logos',
   } as Record<string, string>,
   leftoverWhy: {

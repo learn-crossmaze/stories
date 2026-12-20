@@ -25,6 +25,41 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-20',
+    title: 'Incident register',
+    for: ['ALL_STAFF'],
+    lines: [
+      'Organization → Incidents: record anything that went wrong at a branch (an injury, damage, a theft, a complaint, a safety problem) with when and where, how serious it is, the people involved, what happened and what was done at once.',
+      'Give an incident to someone to handle, add follow-up actions with an owner and a due date, add photos or a PDF, and close it with the outcome once every action is done. Those involved are told.',
+      'Owners and HR can mark a sensitive incident restricted: then only they and the people handling it see it. Each opening of an incident or its files is recorded in the activity log.',
+      'The Report tab counts incidents by branch and kind over the months you choose.',
+      'A member or employee named on an incident is kept: close the membership or offboard them instead of deleting the record.',
+      'A Super Admin switches it on (Master control → Modules).',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    title: 'Password vault',
+    for: ['ALL_STAFF'],
+    lines: [
+      'Organization → Password vault: Branch Owners keep the branch’s passwords for its devices, Wi-Fi and website accounts, and choose the roles and people who may see each.',
+      'Those it is shared with press Show to see one password at a time (after the second sign-in step, where their role asks for it) and can copy it. Every showing is recorded, and owners see who looked under "Who looked".',
+      'Passwords are kept sealed: lists, exports and the activity log never show them, and a changed password leaves no copy of the old one.',
+      'A Super Admin switches it on (Master control → Modules); while it is off, nobody can have a password shown.',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    title: 'Print and brand kit',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'WEBSITE_EDITOR'],
+    lines: [
+      'Organization → Print kit: posters, standees, visiting and ID card templates, social media templates and logos from head office, by category, ready to download.',
+      'Some items can be filled in for your branch: you get a PDF with its name, address, phone and a QR code to the page where people join, in your organization’s colour with its logo.',
+      'Head office adds items and new versions of their files (branch managers are told), archives what is out of date and sees how often each organization took each item.',
+      'Head office switches it on for every organization (Master control → Modules).',
+    ],
+  },
+  {
+    date: '2026-12-20',
     title: 'Event photo albums',
     for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'MEMBERS'],
     lines: [

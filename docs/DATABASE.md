@@ -115,6 +115,8 @@ Global catalogue: Book ─N:M─ Author, Book ─N:1─ Publisher, Book ─N:M�
 | `inviteIndex/{orgId \| owners}_{email digest}` | One invitation waiting per address and organization (or per address for owners) | inviteId | created with the invitation, deleted when it is accepted or cancelled; no client access |
 | `platform/maps` | The Google Maps key for home delivery (docs/DELIVERY.md §8) | enabled, apiKey (sealed), updatedAt, updatedBy | `platform-saveMapsSettings` (Super Admins) |
 | `letterCodes/{code}` | A member letter's or certificate's check code, unique across Stories (docs/MEMBER_LETTERS.md §3) | orgId, letterId | created with the document |
+| `printKitItems/{itemId}` | An item of head office's print and brand kit (docs/PRINT_KIT.md §2; 2026-12-20) | title, category (POSTER, STANDEE, VISITING_CARD, ID_CARD, SOCIAL, LOGO, OTHER), size, description, status (ACTIVE, ARCHIVED; [moves](STATE_MACHINES.md#print-kit-item-printitem)), version, current (the newest version: versionId, number, path, bucket, contentType, size, fileName, note, by, at), fill (null, or place TOP/BOTTOM and qr JOIN/WEBSITE/NONE), downloads, fills, createdBy | `printkit-*` (head office's `printkit.manage`), platform audit `printkit.*`; no client access |
+| `printKitItems/{itemId}/versions/{versionId}` | One version of an item's file | number, path, bucket, contentType, size, fileName, note, by, at | `printkit-addVersion`; no client access |
 
 > The catalogue is global so titles aren't duplicated per franchise; **copies, availability and all circulation
 > are tenant-scoped.** A future "org-private title" is a `visibility: ORG` field, not a restructure.
@@ -250,6 +252,13 @@ gets the branding without the path). Each part is null until set.
 | `stockTransfers/{id}` | fromBranchId, toBranchId, toBranchName, lines[{itemId, sku, name, qty}], status (SENT, RECEIVED, CANCELLED; [moves](STATE_MACHINES.md#stock-transfer-stocktransfer)), note, sentBy, sentAt, receivedBy, receivedAt, cancelReason (docs/STOCK.md §3) | function-only; audited `stock.transfer*` |
 | `stockCounts/{id}` | branchId, lines[{itemId, sku, name, expected, counted, difference}], differences (how many lines differ), reason, by, at (docs/STOCK.md §3) | function-only; audited `stock.count` |
 | `shopOrders/{orderId}` | number (`{BRANCH}-SO{FY}-00001`), branchId, memberId, memberCode, memberName, channel (ONLINE, COUNTER), fulfilment (COLLECT, DELIVERY), lines[{itemId, sku, name, unit, qty, unitPriceMinor, gstRateBps, hsn, amountMinor}], totalMinor, status (PLACED, PAID, READY, HANDED_OVER, CANCELLED, REFUNDED; [moves](STATE_MACHINES.md#shop-order-shoporder)), held, holdUntil, pay {gatewayId, url, expiresAt}, paymentId, deliveryId, refund (DUE, DONE), cancelReason, placedBy (docs/SHOP.md; 2026-12-19) | function-only; audited `shop.*` |
+| `incidents/{incidentId}` | branchId, number (`INC-{BRANCH}-00001`), occurredOn, occurredAt, place, kind (INJURY, DAMAGE, THEFT, COMPLAINT, SAFETY, OTHER), severity (LOW, MEDIUM, HIGH, SERIOUS), people[{kind MEMBER/STAFF/VISITOR, name, memberId, employeeId}], memberIds, employeeIds, description, actionTaken, restricted, status (REPORTED, IN_HAND, CLOSED; [moves](STATE_MACHINES.md#incident-incident)), reportedBy, handler, actions[{id, text, owner, dueOn, done, doneAt, doneBy}], involved (uids of the people handling it), outcome, closedAt, closedBy, fileCount (docs/INCIDENTS.md; 2026-12-20) | function-only; audited `incident.*` / `incident.restricted.*`, each opening too |
+| `incidentFiles/{fileId}` | incidentId, branchId, path, bucket, contentType, size, fileName, addedBy, addedAt | function-only; read through `incidents-file` (audited) |
+| `incidentStats/{branchId}_{YYYY-MM}` | branchId, month, total, kind {KIND: n}, severity {SEVERITY: n}: the report's counts, kept in each change's transaction | function-only |
+| `vaultEntries/{entryId}` | branchId, name, kind (DEVICE, WIFI, WEBSITE, OTHER), username, url, notes, roles (ready-made roles or the organization's own role ids), people[{uid, name}], peopleUids, status (ACTIVE, ARCHIVED; [moves](STATE_MACHINES.md#vault-entry-vaultentry)), valueChangedBy, valueChangedAt, shown, lastShownBy, lastShownAt, createdBy — **never the password** (docs/VAULT.md; D82) | function-only; audited `vault.*` |
+| `vaultSecrets/{entryId}` | value (sealed, `core/secrets.ts`), branchId, updatedAt: the entry's password, overwritten whole when it changes | function-only; read only by `vault-show` |
+| `vaultShows/{showId}` | entryId, entryName, branchId, uid, by, at: one showing of a password | `vault-show`, in the same transaction as the showing; read by `vault-report` |
+| `printKitUse/{itemId}` | downloads, fills: what this organization took of a print kit item (docs/PRINT_KIT.md §4) | `printkit-download`, `printkit-fill` |
 | top-level `referralCodes/{code}` | orgId, memberId: a member's refer-a-friend code, unique across Stories (docs/ENQUIRIES.md §5) | function-only; created with the member's `referralCode`, removed when a mistaken member is deleted |
 
 ### 3.3 Stored files (Cloud Storage)
@@ -272,6 +281,8 @@ each file there (docs/ARCHITECTURE.md §5, Stored files). Files are saved only t
 | `member-letters/{orgId}/{letterId}/{number}.pdf` | `orgs/{orgId}/memberLetters/{letterId}.pdfPath` (the document emailed to the member) | the *Letter or certificate issued* email only |
 | `albums/{orgId}/{albumId}/{file}` | `orgs/{orgId}/albumPhotos/{photoId}.path` (an event photo, at most 1600 pixels a side) | someone signed in with a pass to the album (`orgs/{orgId}/albumPasses/{uid}_{albumId}`, read by `storage.rules`); never public (docs/ALBUMS.md §4) |
 | `album-thumbs/{orgId}/{albumId}/{file}` | `orgs/{orgId}/albumPhotos/{photoId}.thumbPath` (its small copy, kept when the album is archived) | the same pass |
+| `incidents/{orgId}/{incidentId}/{fileId}.{ext}` | `orgs/{orgId}/incidentFiles/{fileId}.path` (a photo or PDF kept with an incident) | `incidents-file` only (audited) |
+| `printkit/{itemId}/{versionId}-{random}.{ext}` | `printKitItems/{itemId}/versions/{versionId}.path` | `printkit-download`, `printkit-fill` only |
 | `branding/{orgId}/{random}.{ext}` | `orgs/{orgId}.branding.logoPath` | its download address |
 
 Payslips and letter previews are made when they are opened and never stored. A file no record owns any more (its
@@ -302,6 +313,7 @@ and letters, and anything else under their two folders, after the commit.
 | `cashEntries`, `cashHandovers`, `cashCloses`, `cashDays`, `expenses` | the cash book's day and lists; expenses by branch, person and status, waiting for approval, bills due | `firebase/firestore.indexes.json`; listed in docs/CASHBOOK.md §8 and docs/EXPENSES.md §8 |
 | `vendors`, `purchaseOrders`, `vendorBills` | vendors by name; orders by branch and status, waiting for approval, open orders for the reports; bills by branch, status and due date | `firebase/firestore.indexes.json`; listed in docs/PURCHASING.md §10 |
 | several | the overviews', report's and side-by-side counts | `firebase/firestore.indexes.json`; listed in docs/INSIGHTS.md §8 |
+| `incidents`, `incidentFiles`, `incidentStats`, `vaultEntries`, `vaultShows` | a branch's open or closed incidents, the caller's own (`involved CONTAINS`), an incident's files, the report's months; a branch's vault entries by name, the showings of an entry or a branch | `firebase/firestore.indexes.json` |
 
 Single-field exemptions for large text fields (`synopsis`, `before`/`after` in audit) to avoid index write costs.
 

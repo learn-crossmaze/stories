@@ -92,6 +92,8 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
   // (albums/): the photo stays, their tag goes.
   const shopOrders = await byMember(db.collection(`orgs/${orgId}/shopOrders`));
   const tagged = await tx.get(db.collection(`orgs/${orgId}/albumPhotos`).where('memberIds', 'array-contains', memberId).limit(MAX_LINKED));
+  // Incidents that name them (incidents/): a record of what happened, kept with the people it names.
+  const incidents = await tx.get(db.collection(`orgs/${orgId}/incidents`).where('memberIds', 'array-contains', memberId).limit(MAX_LINKED));
   const number = (snap.get('code') as string | undefined) ?? memberId;
   const d = new RecordDelete(number, (snap.get('fullName') as string | undefined) ?? number, branchId);
 
@@ -132,6 +134,7 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
   if (snap.get('partner.partnerId')) d.block('RECORD_IN_USE', 'partner', 1, 'This member is linked to a partner. Unlink them on the member page first, then delete.');
   if (!letters.empty) d.block('RECORD_IN_USE', 'letters', letters.size, 'A letter or certificate was issued to this member, so the record is kept. Close the membership instead.');
   if (!shopOrders.empty) d.block('RECORD_IN_USE', 'shopOrders', shopOrders.size, 'This member ordered from the shop, so the record is kept. Close the membership instead.');
+  if (!incidents.empty) d.block('RECORD_IN_USE', 'incidents', incidents.size, 'An incident names this member, so the record is kept. Close the membership instead.');
   const sending = [...whatsapp.docs, ...email.docs].filter((m) => m.get('status') === 'SENDING');
   if (sending.length) d.block('RECORD_IN_USE', 'messages', sending.length, 'A message to this member is being sent right now. Try again in a minute.');
   // The claims held while Razorpay is asked for a payment link (billing/online.ts `requestOnlinePayment`), named by

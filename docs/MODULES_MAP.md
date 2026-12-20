@@ -21,16 +21,18 @@ composition root) and are left out too.
 | `feedback` | `machines`, `members` | - |
 | `hr` | `catalogue`, `machines` | `organization`, `records`, `tools` |
 | `imports` | `billing`, `catalogue`, `inventory`, `machines`, `members` | `platform` |
+| `incidents` | `machines` | - |
 | `insights` | `delivery`, `messaging` | `reviews` |
 | `inventory` | `catalogue`, `circulation`, `machines`, `purchasing` | `circulation`, `delivery`, `imports`, `tools` |
 | `invoices` | - | `billing`, `members` |
-| `machines` | - | `albums`, `billing`, `cashbook`, `circulation`, `delivery`, `enquiries`, `expenses`, `feedback`, `hr`, `imports`, `inventory`, `members`, `messaging`, `organization`, `partners`, `purchasing`, `reviews`, `shop`, `stock`, `tools` |
+| `machines` | - | `albums`, `billing`, `cashbook`, `circulation`, `delivery`, `enquiries`, `expenses`, `feedback`, `hr`, `imports`, `incidents`, `inventory`, `members`, `messaging`, `organization`, `partners`, `printkit`, `purchasing`, `reviews`, `shop`, `stock`, `tools`, `vault` |
 | `memberLetters` | `members`, `messaging` | `platform` |
 | `members` | `billing`, `catalogue`, `circulation`, `delivery`, `invoices`, `machines`, `messaging` | `albums`, `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `imports`, `memberLetters`, `partners`, `records`, `shop`, `tools` |
 | `messaging` | `machines` | `billing`, `circulation`, `delivery`, `insights`, `memberLetters`, `members`, `organization`, `platform`, `purchasing`, `shop` |
 | `organization` | `billing`, `circulation`, `hr`, `machines`, `messaging` | `catalogue` |
 | `partners` | `machines`, `members` | - |
 | `platform` | `imports`, `memberLetters`, `messaging`, `site` | `tools` |
+| `printkit` | `machines` | - |
 | `purchasing` | `machines`, `messaging` | `inventory` |
 | `records` | `hr`, `members` | - |
 | `reviews` | `insights`, `machines` | - |
@@ -39,6 +41,7 @@ composition root) and are left out too.
 | `stock` | `machines` | `shop` |
 | `tools` | `billing`, `catalogue`, `circulation`, `delivery`, `hr`, `inventory`, `machines`, `members`, `platform` | - |
 | `training` | - | - |
+| `vault` | `machines` | - |
 
 ## Loops still to undo
 
@@ -92,6 +95,7 @@ flowchart LR
   imports --> inventory
   imports --> machines
   imports --> members
+  incidents --> machines
   insights --> delivery
   insights --> messaging
   inventory -.-> catalogue
@@ -119,6 +123,7 @@ flowchart LR
   platform --> memberLetters
   platform --> messaging
   platform --> site
+  printkit --> machines
   purchasing --> machines
   purchasing --> messaging
   records --> hr
@@ -144,4 +149,5 @@ flowchart LR
   tools --> machines
   tools --> members
   tools --> platform
+  vault --> machines
 ```
