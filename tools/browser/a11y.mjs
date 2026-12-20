@@ -1,16 +1,18 @@
 // `npm run a11y` (docs/TESTING.md, "Browser checks"): opens every page of the staff console (its menu as a Super Admin
-// and as a Branch Owner of one branch, and a record page of each kind), every page of the member area and every page
-// of the website, at desktop (1366x900) and phone (390x844) size, and runs axe-core on each. It fails on a serious or
-// critical violation, and on a page wider than the phone's screen, unless tools/browser/a11y-allowlist.json allows it
-// for now (with a reason and a date it ends). Prints a plain report (page, size, rule, element) and keeps it in
-// .browser-checks/out/a11y.txt.
+// and as a Branch Owner of one branch, every other route of AdminApp.tsx as each of them whose menu has the page that
+// guards it: a record page of every kind with a record of the demo data, and the pages the menu doesn't name; and the
+// pages outside the console's shell), every page of the member area and every page of the website, at desktop
+// (1366x900) and phone (390x844) size, and runs axe-core on each. It fails on a serious or critical violation, on a
+// page wider than the phone's screen, on a menu page neither role was offered and on a kind of record the demo data has
+// none of, unless tools/browser/a11y-allowlist.json allows it for now (with a reason and a date it ends). Prints a plain
+// report (page, size, rule, element) and keeps it in .browser-checks/out/a11y.txt.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 import { a11yReport, allowed, allowlistProblems, axeFindings, overflowFinding, SIZES } from '../lib/browser.mjs';
 import { dismissGreetings, launch, OUT, root, settle, windowFor } from './kit.mjs';
-import { MENU_PATHS, memberPages, menuOf, recordPages, websitePages } from './pages.mjs';
+import { MENU_PATHS, memberPages, menuOf, otherConsolePages, OUTSIDE_PAGES, websitePages } from './pages.mjs';
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const ALLOWLIST = 'tools/browser/a11y-allowlist.json';
@@ -23,8 +25,9 @@ const STAFF = ['super', 'owner'];
 async function inspect(page) {
   await page.addScriptTag({ content: AXE });
   const results = await page.evaluate(async () => {
-    // Only what fails the check is kept; best practices are not rules of WCAG.
-    const r = await axe.run(document, { resultTypes: ['violations'], runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
+    // axe-core's own set: the WCAG 2.x A and AA rules and its best practices (a dialog with no name, a positive
+    // tabindex), all but the experimental ones. Only violations are kept; axeFindings keeps the serious and critical.
+    const r = await axe.run(document, { resultTypes: ['violations'] });
     return { violations: r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => ({ target: n.target, html: n.html })) })) };
   });
   const overflow = await page.evaluate(() => {
@@ -58,23 +61,32 @@ export async function run(s, { chosen }) {
   const notes = [];
   const failures = [];
 
-  // The staff console: each role's own menu, and the record pages, signed in.
-  const records = await recordPages(s);
+  // The staff console: each role's own menu, and the console's other pages where that menu has the page guarding them.
+  const others = await otherConsolePages(s);
+  for (const m of others.missing) failures.push(`staff: the demo data has no record for ${m}, so its page was not checked`);
+  const menus = {};
   for (const who of STAFF) {
     const w = await windowFor(browser, s, { who });
-    const menu = await menuOf(w.page, s);
+    menus[who] = await menuOf(w.page, s);
     await w.context.close();
     // An empty menu is a sign-in that did not reach the console: every page of it would go unchecked.
-    if (!menu.length) failures.push(`staff (${who}): the menu offered no page, so none of theirs was checked`);
-    if (who === 'super') {
-      const missing = MENU_PATHS.filter((p) => !menu.includes(p));
-      if (missing.length) notes.push(`The Super Admin's menu did not offer ${missing.join(', ')} (checked as the Branch Owner only, if theirs does).`);
-    }
-    for (const page of [...menu, ...records]) visits.push({ where: 'staff', role: who, who, origin: s.app, page });
+    if (!menus[who].length) failures.push(`staff (${who}): the menu offered no page, so none of theirs was checked`);
+    const own = others.pages.filter((o) => !o.under || menus[who].includes(o.under)).map((o) => o.page);
+    for (const page of [...menus[who], ...own]) visits.push({ where: 'staff', role: who, who, origin: s.app, page });
+  }
+  // A page no role checked was offered goes unchecked: that fails, unless the allow-list says why for now.
+  const reached = new Set(Object.values(menus).flat());
+  const unreached = [...MENU_PATHS.filter((p) => !reached.has(p)), ...others.pages.filter((o) => o.under && !reached.has(o.under)).map((o) => o.page)];
+  for (const page of unreached) {
+    if (allowed(allowlist, { rule: 'not-offered', page, size: '' })) notes.push(`${page}: offered to no role checked, allowed for now by ${ALLOWLIST}.`);
+    else failures.push(`staff ${page}: neither ${STAFF.join(' nor ')} was offered it (rule not-offered), so it was not checked`);
   }
   visits.push({ where: 'staff', role: 'signed out', who: null, origin: s.app, page: '/sign-in' });
+  for (const o of OUTSIDE_PAGES) visits.push({ where: 'staff', role: o.who ?? 'signed out', who: o.who, origin: s.app, page: o.page });
   // The member area, as a member, and its sign-in page signed out.
-  for (const page of memberPages()) visits.push({ where: 'member', role: 'member', who: 'member', origin: s.site, page });
+  const member = await memberPages(s);
+  for (const m of member.missing) failures.push(`member: the demo data has no ${m}, so its page was not checked`);
+  for (const page of member.pages) visits.push({ where: 'member', role: 'member', who: 'member', origin: s.site, page });
   visits.push({ where: 'member', role: 'signed out', who: null, origin: s.site, page: '/account/sign-in' });
   // The website, signed out, with a branch's own page.
   const branches = await (await fetch(`${s.site}/branches`)).text();

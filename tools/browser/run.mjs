@@ -6,7 +6,7 @@
 import { spawnSync } from 'node:child_process';
 
 import { chosen, parseBrowserArgs } from '../lib/browser.mjs';
-import { root, stack } from './kit.mjs';
+import { findDocs, root, stack } from './kit.mjs';
 
 const args = parseBrowserArgs(process.argv.slice(2));
 if (!args.check) {
@@ -19,15 +19,26 @@ if (!s.running.functions || !s.running.auth || !s.running.hosting) {
   process.exit(1);
 }
 
-// The demo data (functions/src/tools/seed.ts), then every module On (functions/src/tools/browserSeed.ts).
+// The demo data (functions/src/tools/seed.ts), then every module On and a record of each kind (functions/src/tools/browserSeed.ts).
 for (const [label, script] of [
   ['Seed the demo data', 'seed'],
-  ['Switch every module On', 'seed:browser'],
+  ['Switch every module On and add a record of each kind', 'seed:browser'],
 ]) {
   console.log(`\n> ${label}`);
   const r = spawnSync('npm', ['--prefix', 'functions', 'run', script], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
   if (r.status !== 0) {
     console.error(`\n${label} failed (exit ${r.status ?? r.signal}).`);
+    process.exit(1);
+  }
+}
+
+// A message through the website's contact form, as a visitor sends it (the console's page of a website submission
+// needs one); once, like the rest of the seed.
+if (!(await findDocs(s, '', 'siteSubmissions', {}, 1)).length) {
+  const body = { form: 'CONTACT', name: 'Asha Rao', phone: '98765 00001', message: 'Do you have Kannada books for children?' };
+  const res = await fetch(`${s.site}/api/submit`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) {
+    console.error(`The website's contact form answered ${res.status}: ${await res.text()}`);
     process.exit(1);
   }
 }

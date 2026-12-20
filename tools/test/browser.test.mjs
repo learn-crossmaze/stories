@@ -15,11 +15,15 @@ import {
   budgetProblems,
   buildEnv,
   chosen,
+  consoleRoutes,
   CHECKS,
   DEVICE_SCALE,
+  dynamicPaths,
   indiaToday,
   ListenReads,
   menuPaths,
+  RECORD_KINDS,
+  recordPath,
   overflowFinding,
   parseBrowserArgs,
   siteOrigins,
@@ -105,6 +109,42 @@ describe('the pages', () => {
     const pages = menuPaths(read('apps/web/src/admin/nav.ts'), read('apps/web/src/paths.ts'));
     assert.ok(pages.length > 20, `only ${pages.length} menu pages`);
     assert.ok(pages.includes('/ops/desk'));
+  });
+  it('reads the console routes: which are made from ids and which menu page guards each', () => {
+    const app = `[paths.desk, guard(paths.desk, <Desk />)],
+        [paths.member(':memberId'), guard(paths.members, <Member />)],
+        [paths.branch(':orgId', ':branchId'), guard(paths.branches, <Branch />)],
+        [paths.myLeave, inModule(paths.myLeave, <MyLeave />)],
+        [
+          paths.appearance,
+          <Appearance />,
+        ],
+        [paths.desk, guard(paths.desk, <Desk />)],`;
+    assert.deepEqual(consoleRoutes(app), [
+      { key: 'desk', record: false, under: 'desk' },
+      { key: 'member', record: true, under: 'members' },
+      { key: 'branch', record: true, under: 'branches' },
+      { key: 'myLeave', record: false, under: 'myLeave' },
+      { key: 'appearance', record: false, under: null },
+    ]);
+  });
+  it('makes a record page from its path as paths.ts writes it', () => {
+    const written = dynamicPaths("  member: (id: string) => `/ops/members/${id}`,\n  branch: (orgId: string, branchId: string) => `/website/branches/${orgId}/${branchId}`,\n  desk: '/ops/desk',");
+    assert.deepEqual(written, { member: '/ops/members/${id}', branch: '/website/branches/${orgId}/${branchId}' });
+    assert.equal(recordPath(written.member, { orgId: 'o1', id: 'm1' }), '/ops/members/m1');
+    assert.equal(recordPath(written.branch, { orgId: 'o1', id: 'b1' }), '/website/branches/o1/b1');
+  });
+  it('knows where to find a record for every page of the real console made from ids', () => {
+    const routes = consoleRoutes(read('apps/web/src/admin/AdminApp.tsx'));
+    const written = dynamicPaths(read('apps/web/src/paths.ts'));
+    const records = routes.filter((r) => r.record);
+    assert.ok(records.length >= 20, `only ${records.length} record pages`);
+    for (const r of records) {
+      assert.ok(RECORD_KINDS[r.key], `${r.key} has a page but no line in RECORD_KINDS (tools/lib/browser.mjs)`);
+      assert.ok(written[r.key], `${r.key} has no path made from ids in paths.ts`);
+    }
+    assert.ok(routes.some((r) => r.key === 'adminLabels' && r.under === 'adminInventory'), 'the label sheet is guarded by the inventory');
+    assert.ok(routes.some((r) => r.key === 'adminAppearance' && r.under === null), 'appearance is open to all staff');
   });
   it("lists the website's built and drawn pages, without the template, the not-found page or catch-alls", () => {
     const vite = "const PAGES = ['index.html', 'books/index.html', '404.html', '_t/page.html', 'refer.html'];";

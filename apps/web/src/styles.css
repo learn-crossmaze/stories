@@ -525,9 +525,11 @@ main h1[tabindex='-1']:focus { outline: none; }
 .book-facts { flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: 8px; }
 .book-by { font-size: 17px; margin: 0; }
 .synopsis { max-width: 65ch; }
-.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 20px; margin: 8px 0; font-size: 14px; }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; margin: 8px 0; font-size: 14px; }
 .facts dt { color: var(--on-surface-muted); }
-.facts dd { margin: 0; }
+/* A long value (a file's name on its button, an address) wraps rather than pushing a phone's page sideways. */
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.facts dd .btn { white-space: normal; text-align: start; line-height: 1.3; }
 .avail { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .avail li { display: flex; flex-direction: column; background: var(--surface-raised); border: 1px solid var(--outline); border-radius: var(--radius-md); padding: 12px 14px; }
 
@@ -1025,6 +1027,8 @@ main h1[tabindex='-1']:focus { outline: none; }
 .admin .btn-outlined:hover:not(:disabled) { background: var(--primary-container); color: var(--on-primary-container); }
 .admin .btn-text { padding: 0 10px; border-radius: var(--l-radius-sm); color: var(--primary); }
 .admin .btn-text:hover:not(:disabled) { background: var(--primary-container); }
+/* The accent on its own light tint falls short of AA contrast (about 4.1:1): the darker ink of the tint instead. */
+.admin .btn-text:not(.danger):hover:not(:disabled) { color: var(--on-primary-container); }
 .admin .btn-text.danger { color: var(--danger); }
 .admin .btn-danger { background: var(--l-danger-soft); color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
 .admin .btn-danger:hover:not(:disabled) { background: var(--danger); color: var(--surface-raised); }

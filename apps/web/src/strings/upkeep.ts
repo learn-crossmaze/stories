@@ -72,7 +72,6 @@ export const uk = {
   photosTitle: 'Photos',
   noPhotos: 'No photos yet.',
   photoStage: { REPORTED: 'Of the problem', DONE: 'Of the work done' } satisfies Record<'REPORTED' | 'DONE', string>,
-  openPhoto: (name: string) => `Open photo ${name}`,
   addPhoto: 'Add a photo',
   photoAdded: 'Photo added.',
 

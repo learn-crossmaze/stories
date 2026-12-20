@@ -107,6 +107,67 @@ export function menuPaths(navSource, pathsSource) {
   return out;
 }
 
+/** The paths of apps/web/src/paths.ts made from ids (`key: (id: string) => `/ops/members/${id}``), by key, as written. */
+export function dynamicPaths(pathsSource) {
+  const out = {};
+  for (const m of pathsSource.matchAll(/^\s*(\w+): \([^)]*\) => `(\/[^`]*)`,/gm)) out[m[1]] = m[2];
+  return out;
+}
+
+/**
+ * Every page of the staff console (apps/web/src/admin/AdminApp.tsx, its `[paths.x, …]` and `[paths.x(':id'), …]`
+ * routes), in its order: `key` names the path in paths.ts, `record` says it is made from ids, and `under` is the menu
+ * page whose rule guards it (`guard(paths.y, …)` or `inModule(paths.y, …)`; null for a page open to all staff).
+ */
+export function consoleRoutes(adminAppSource) {
+  const out = [];
+  for (const m of adminAppSource.matchAll(/\[\s*paths\.(\w+)/g)) {
+    const rest = adminAppSource.slice(m.index + m[0].length, m.index + m[0].length + 400);
+    const record = rest.startsWith('(');
+    const after = (record ? rest.slice(rest.indexOf(')') + 1) : rest).trimStart();
+    // `[paths.x, …]` is a route; anything else that starts the same way is not.
+    if (!after.startsWith(',')) continue;
+    const under = /^,\s*(?:guard|inModule)\(paths\.(\w+)/.exec(after)?.[1] ?? null;
+    if (!out.some((r) => r.key === m[1])) out.push({ key: m[1], record, under });
+  }
+  return out;
+}
+
+/**
+ * Where the browser checks find a record for each console page made from ids (`npm run a11y` opens one of each): its
+ * Firestore collection, under the organization's document (`org`) or at the top. The demo data plus
+ * functions/src/tools/browserSeed.ts make at least one of each. A new page made from ids needs its line here (a test
+ * reads AdminApp.tsx and fails without it).
+ */
+export const RECORD_KINDS = {
+  adminMember: { collection: 'members', org: true },
+  adminBook: { collection: 'books', org: false },
+  adminCopy: { collection: 'copies', org: true },
+  adminEmployee: { collection: 'employees', org: true },
+  adminPartner: { collection: 'partners', org: true },
+  adminAlbum: { collection: 'albums', org: true },
+  adminIncident: { collection: 'incidents', org: true },
+  adminFeedbackForm: { collection: 'feedbackForms', org: true },
+  adminEnquiry: { collection: 'enquiries', org: true },
+  adminExpense: { collection: 'expenses', org: true },
+  adminPurchaseOrder: { collection: 'purchaseOrders', org: true },
+  opsUpkeepTask: { collection: 'upkeepTasks', org: true },
+  opsChecklistRun: { collection: 'checklistRuns', org: true },
+  opsAsset: { collection: 'assets', org: true },
+  adminCircular: { collection: 'circulars', org: true },
+  adminOpening: { collection: 'jobOpenings', org: true },
+  adminApplication: { collection: 'jobApplications', org: true },
+  adminWebsiteBranch: { collection: 'branches', org: true },
+  adminWebsitePromotion: { collection: 'sitePromotions', org: false },
+  adminWebsiteJob: { collection: 'siteJobs', org: false },
+  adminWebsitePost: { collection: 'sitePosts', org: false },
+  adminWebsiteTestimonial: { collection: 'siteTestimonials', org: false },
+  adminWebsiteSubmission: { collection: 'siteSubmissions', org: false },
+};
+
+/** A path of paths.ts as written (`/website/branches/${orgId}/${branchId}`) for a record: `orgId` is the organization's, every other part the record's id. */
+export const recordPath = (written, { orgId, id }) => written.replace(/\$\{(\w+)\}/g, (_, name) => (name === 'orgId' ? orgId : id));
+
 /**
  * The website's pages: those apps/site builds (one HTML file each, from its vite.config.ts PAGES), as the address
  * people open, and the ones the `sitePages` function draws (firebase.json's rewrites to it, `*` and `**` left out).

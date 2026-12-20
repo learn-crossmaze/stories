@@ -46,13 +46,13 @@ export async function stack() {
   };
 }
 
-/** Chromium: Playwright's own when installed, else the one at PLAYWRIGHT_CHROMIUM (or /opt/pw-browsers). */
+/** Chromium: Playwright's own when installed, else the one at PLAYWRIGHT_CHROMIUM (or /opt/pw-browsers/chromium). */
 export async function launch() {
   try {
     return await chromium.launch();
   } catch (e) {
-    const fallback = process.env.PLAYWRIGHT_CHROMIUM ?? '/opt/pw-browsers/chromium/chrome-linux/chrome';
-    if (!existsSync(fallback)) throw new Error(`Chromium is not installed for Playwright: run \`npx playwright-core install chromium\` once. (${e instanceof Error ? e.message.split('\n')[0] : e})`);
+    const fallback = process.env.PLAYWRIGHT_CHROMIUM ?? '/opt/pw-browsers/chromium';
+    if (!existsSync(fallback)) throw new Error(`Chromium is not installed for Playwright: run \`npx playwright-core install chromium\` once, or set PLAYWRIGHT_CHROMIUM to a Chromium of your own. (${e instanceof Error ? e.message.split('\n')[0] : e})`);
     return chromium.launch({ executablePath: fallback });
   }
 }
@@ -115,14 +115,15 @@ export async function signIn(page, s, who) {
 }
 
 /**
- * Closes what greets someone after signing in (the day's summary, the reminder to complete one's profile), the way
- * people do, so the pages the checks open next show what they are for. Each remembers that it was seen.
+ * Closes what greets someone after signing in or opening the console (the day's summary, the reminder to complete
+ * one's profile, circulars waiting to be read), the way people do, so the pages the checks open next show what they
+ * are for.
  */
 export async function dismissGreetings(page) {
   for (let i = 0; i < 5; i++) {
     const dialog = page.getByRole('dialog').last();
     if (!(await dialog.isVisible().catch(() => false))) return;
-    const answer = dialog.getByRole('button', { name: /^(Got it|Remind me later|Close this window)$/ }).first();
+    const answer = dialog.getByRole('button', { name: /^(Got it|Remind me later|Later|Close this window)$/ }).first();
     if (!(await answer.count())) return;
     await answer.click();
     await page.waitForTimeout(300);

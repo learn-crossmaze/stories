@@ -24,6 +24,12 @@
 .row-buttons { display: inline-flex; gap: 2px; margin-left: auto; }
 .list-editor > .list-row { display: flex; gap: 8px; align-items: flex-start; padding: 12px; border: 1px dashed var(--outline); border-radius: var(--radius-md); }
 .list-row-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+/* A fieldset is as wide as its content by default: it fits the page, and on a phone a row's buttons go under its fields. */
+.list-editor { min-width: 0; }
+@media (max-width: 600px) {
+  .list-editor > .list-row { flex-direction: column; align-items: stretch; }
+  .list-editor .row-buttons { align-self: flex-end; }
+}
 .design-picks { display: flex; flex-direction: column; gap: 6px; }
 .design-pick { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--outline); border-radius: var(--radius-md); cursor: pointer; }
 .design-pick input { grid-row: span 2; accent-color: var(--primary); }
