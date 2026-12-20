@@ -161,4 +161,18 @@ describe('the incident register', () => {
     // Only owners and HR restrict.
     expect(screen.queryByRole('button', { name: inc.restrict })).toBeNull();
   });
+
+  // 2026-12-20 (review): a handler who doesn't manage incidents chooses an action's owner from the incident's branch.
+  it('its handler (a Librarian) adds an action with an owner chosen from the branch’s staff', async () => {
+    world.incident = incident({ handler: { uid: 'me', name: 'Me' } });
+    world.can = rights({ edit: true, handle: true, addFile: true });
+    page();
+    await userEvent.click(await screen.findByRole('button', { name: inc.addAction }));
+    const dialog = await screen.findByRole('dialog');
+    expect(sent('incidents-staff')).toEqual([expect.objectContaining({ orgId: 'corp', incidentId: 'i1' })]);
+    await userEvent.type(within(dialog).getByRole('textbox', { name: inc.actionText }), 'Call the parent back');
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: inc.owner }), await within(dialog).findByRole('option', { name: 'Me' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: inc.addAction }));
+    expect(sent('incidents-addAction')).toEqual([expect.objectContaining({ orgId: 'corp', incidentId: 'i1', text: 'Call the parent back', ownerUid: 'me' })]);
+  });
 });

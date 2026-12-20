@@ -89,7 +89,10 @@ function checkDay(occurredOn: string) {
   if (occurredOn > dateKeyIST(new Date())) throw errors.invalid("The day it happened can't be in the future.", 'occurredOn');
 }
 
-/** What the audit keeps of an incident: never the people's names or the account of what happened. */
+/**
+ * What the audit keeps of an incident: never the people's names, the account of what happened, the outcome or any
+ * other text typed about it (D83). A change says what changed by ids, counts and status.
+ */
 const auditView = (i: Pick<Incident, 'number' | 'kind' | 'severity' | 'occurredOn' | 'status'>) => ({ number: i.number, kind: i.kind, severity: i.severity, occurredOn: i.occurredOn, status: i.status });
 
 // ------------------------------------------------------------------ notices after the commit
@@ -215,7 +218,7 @@ export const assign = command(
     tx.update(ref, { handler, status, involved: involvedOf(next), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
       action: incident.restricted ? 'incident.restricted.assign' : 'incident.assign', entityType: 'incident', entityId: input.incidentId, branchId: incident.branchId,
-      before: { handler: incident.handler?.name ?? null, status: incident.status }, after: { handler: handler.name, status },
+      before: { handlerUid: incident.handler?.uid ?? null, status: incident.status }, after: { handlerUid: handler.uid, status },
     });
     const tell: Tell = { orgId: input.orgId, incidentId: input.incidentId, branchId: incident.branchId, number: incident.number, restricted: incident.restricted, to: [handler.uid], kind: 'incident.assigned', title: 'An incident was given to you to handle' };
     return { incidentId: input.incidentId, status, tell };
@@ -263,7 +266,7 @@ export const close = command(
     tx.update(ref, { status, outcome: input.outcome, closedAt: FieldValue.serverTimestamp(), closedBy: staffOf(actor), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
       action: incident.restricted ? 'incident.restricted.close' : 'incident.close', entityType: 'incident', entityId: input.incidentId, branchId: incident.branchId,
-      before: { status: incident.status }, after: { status, outcome: input.outcome },
+      before: { status: incident.status }, after: { status, actions: incident.actions.length },
     });
     return { incidentId: input.incidentId, status };
   },
@@ -283,7 +286,7 @@ export const reopen = command(
     tx.update(ref, { status, closedAt: null, closedBy: null, updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
       action: incident.restricted ? 'incident.restricted.reopen' : 'incident.reopen', entityType: 'incident', entityId: input.incidentId, branchId: incident.branchId, reason: input.reason,
-      before: { status: incident.status, outcome: incident.outcome }, after: { status },
+      before: { status: incident.status }, after: { status },
     });
     return { incidentId: input.incidentId, status };
   },
@@ -321,10 +324,13 @@ export const mine = query(
   z.strictObject({ orgId: id }),
   async ({ actor, input }) => {
     // Staff of the organization only; their own part in each is what lets them see it: an ownership decision.
-    if (!(await actor.membership(input.orgId)) && !actor.isSuperAdmin) throw errors.forbidden();
+    const m = await actor.membership(input.orgId);
+    if (!m && !actor.isSuperAdmin) throw errors.forbidden();
     actor.recordDecision();
+    const branchIds = actor.isSuperAdmin || !m ? [ALL_BRANCHES] : m.branchIds;
     const snap = await incidentsCol(input.orgId).where('involved', 'array-contains', actor.uid).orderBy('occurredOn', 'desc').limit(100).get();
-    return { incidents: snap.docs.map(incidentRow) };
+    // Only at the branches they are staff of now (as rightsOver: someone moved elsewhere no longer handles them).
+    return { incidents: snap.docs.filter((d) => coversBranch(branchIds, d.get('branchId') as string)).map(incidentRow) };
   },
 );
 
@@ -359,10 +365,16 @@ export const get = query('incidents-get', z.strictObject({ orgId: id, incidentId
   };
 });
 
-/** The staff of a branch, for choosing a handler or an action's owner (names only), for those who handle its incidents. */
-export const staff = query('incidents-staff', z.strictObject({ orgId: id, branchId: id }), async ({ actor, input }) => {
-  await actor.require('incidents.manage', input.orgId, input.branchId);
-  return { staff: (await branchStaff(input.orgId, input.branchId)).map(({ uid, name }) => ({ uid, name })) };
+/**
+ * The staff of an incident's branch, for choosing its handler or an action's owner (names only): for those who handle
+ * the branch's incidents, and for its handler (who may be anyone at the branch, and adds follow-up actions).
+ */
+export const staff = query('incidents-staff', z.strictObject({ orgId: id, incidentId: id }), async ({ actor, input }) => {
+  const { incident } = await loadIncident(null, input.orgId, input.incidentId);
+  const r = await rightsOver(actor, input.orgId, incident);
+  requireSee(r);
+  if (!r.manage && !r.handler) throw errors.forbidden();
+  return { staff: (await branchStaff(input.orgId, incident.branchId)).map(({ uid, name }) => ({ uid, name })) };
 });
 
 /** Months from `from` to `to` (YYYY-MM), at most MAX_REPORT_MONTHS. */

@@ -21,6 +21,7 @@ import { discardFile, FILE_TYPES, placeIsFree, readStored, readUpload, savedAs, 
 import { printItemMachine } from '../machines/printkit.js';
 import {
   CATEGORIES,
+  countsFor,
   FILL_PLACES,
   itemRow,
   itemsCol,
@@ -214,11 +215,14 @@ export const versions = query('printkit-versions', z.strictObject({ printItemId:
   };
 });
 
-/** Counts a download or a filled copy for the item and the organization, once the file is on its way. */
-export async function countUse(orgId: string, itemId: string, what: 'downloads' | 'fills') {
+/**
+ * Counts a download or a filled copy for the item and, when the caller took it as its staff (`countsFor`), the
+ * organization, once the file is on its way.
+ */
+export async function countUse(orgId: string | null, itemId: string, what: 'downloads' | 'fills') {
   const batch = db.batch();
   batch.update(itemsCol().doc(itemId), { [what]: FieldValue.increment(1) });
-  batch.set(useRef(orgId, itemId), { itemId, [what]: FieldValue.increment(1), lastAt: FieldValue.serverTimestamp() }, { merge: true });
+  if (orgId) batch.set(useRef(orgId, itemId), { itemId, [what]: FieldValue.increment(1), lastAt: FieldValue.serverTimestamp() }, { merge: true });
   await batch.commit();
 }
 
@@ -244,7 +248,7 @@ export const download = query(
     if (!file) throw errors.notFound('File');
     actor.assertDecided();
     const out = await readStored(file);
-    await countUse(input.orgId, input.printItemId, 'downloads');
+    await countUse(await countsFor(actor, input.orgId), input.printItemId, 'downloads');
     return out;
   },
 );

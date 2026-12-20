@@ -36,8 +36,8 @@ import { useWorkspace } from '../Workspace';
 import { IncidentDialog } from './IncidentForm';
 import { SEVERITY_TONE, STATUS_TONE } from './IncidentsPage';
 
-function StaffPick({ orgId, branchId, value, onChange, label, error, name }: { orgId: string; branchId: string; value: string; onChange: (v: string) => void; label: string; error?: string; name: string }) {
-  const staff = useAsync(() => incidentStaff(orgId, branchId), [orgId, branchId]);
+function StaffPick({ orgId, incidentId, value, onChange, label, error, name }: { orgId: string; incidentId: string; value: string; onChange: (v: string) => void; label: string; error?: string; name: string }) {
+  const staff = useAsync(() => incidentStaff(orgId, incidentId), [orgId, incidentId]);
   return (
     <SelectField
       name={name}
@@ -63,7 +63,7 @@ function AssignDialog({ orgId, incident, onClose, onDone }: { orgId: string; inc
   return (
     <Dialog title={inc.assignTitle} subtitle={inc.assignIntro} onClose={onClose} busy={busy} narrow>
       <Form onSubmit={submit} issues={issues}>
-        <StaffPick name="handlerUid" orgId={orgId} branchId={incident.branchId} value={uid} onChange={setUid} label={inc.handler} error={touched && !uid ? inc.pickStaffError : undefined} />
+        <StaffPick name="handlerUid" orgId={orgId} incidentId={incident.id} value={uid} onChange={setUid} label={inc.handler} error={touched && !uid ? inc.pickStaffError : undefined} />
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={inc.assign} onCancel={onClose} />
       </Form>
@@ -91,7 +91,7 @@ function ActionDialog({ orgId, incident, onClose, onDone }: { orgId: string; inc
     <Dialog title={inc.addActionTitle} onClose={onClose} busy={busy} narrow>
       <Form onSubmit={submit} issues={issues}>
         <TextField name="text" label={inc.actionText} value={f.text} onChange={(text) => setF((s) => ({ ...s, text }))} error={err('text')} />
-        <StaffPick name="ownerUid" orgId={orgId} branchId={incident.branchId} value={f.ownerUid} onChange={(ownerUid) => setF((s) => ({ ...s, ownerUid }))} label={inc.owner} error={err('ownerUid')} />
+        <StaffPick name="ownerUid" orgId={orgId} incidentId={incident.id} value={f.ownerUid} onChange={(ownerUid) => setF((s) => ({ ...s, ownerUid }))} label={inc.owner} error={err('ownerUid')} />
         <TextField name="dueOn" type="date" label={inc.dueOn} value={f.dueOn} onChange={(dueOn) => setF((s) => ({ ...s, dueOn }))} error={err('dueOn')} />
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={inc.addAction} onCancel={onClose} />

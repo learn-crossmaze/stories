@@ -57,7 +57,10 @@ Nothing is stored: the PDF is made for each request.
 ## 4. Counting
 
 Each download and fill adds one to the item (`downloads`, `fills`) and to the organization's own count
-(`orgs/{o}/printKitUse/{itemId}`); head office sees, per item, how much each organization took ("Versions and use").
+(`orgs/{o}/printKitUse/{itemId}`) when the person takes it as that organization's staff (`printkit.use` there):
+head office's keepers looking at the kit for another organization, and Super Admins, count for the item only, so no
+organization's count changes from outside it. Head office sees, per item, how much each organization took
+("Versions and use").
 
 ## 5. Data and actions
 

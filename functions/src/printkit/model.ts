@@ -77,6 +77,17 @@ export async function mayUse(actor: Actor, orgId: string, branchId?: string): Pr
   return (await actor.can('printkit.use', orgId, branchId)) || (await keepsKit(actor));
 }
 
+/**
+ * The organization a download or fill counts for: the one asked about, only when the caller takes the kit's items
+ * there as its staff (`printkit.use` in an active membership). Head office's keepers looking at the kit for another
+ * organization, and Super Admins, count for the item alone: no organization's use is changed by someone outside it,
+ * nor kept for one that doesn't exist.
+ */
+export async function countsFor(actor: Actor, orgId: string): Promise<string | null> {
+  if (actor.isSuperAdmin) return null;
+  return (await actor.can('printkit.use', orgId)) ? orgId : null;
+}
+
 const iso = (t: unknown) => (t && typeof (t as Timestamp).toDate === 'function' ? (t as Timestamp).toDate().toISOString() : null);
 
 /** An item as the kit's page shows it (never where its files are kept). */

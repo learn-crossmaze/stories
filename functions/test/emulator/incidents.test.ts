@@ -116,6 +116,30 @@ describe('who sees an incident', () => {
     expect(await failure(call(incidents.mine, await createUser('stranger@stories.test'), { orgId: org }, null))).toBe('FORBIDDEN');
   });
 
+  // 2026-12-20 (review): someone's part in an incident counts only while they are still staff at its branch.
+  it('the people handling one no longer see it once they leave or move to another branch', async () => {
+    const { incidentId } = await record({ restricted: true });
+    const { fileId } = await call<{ fileId: string }>(files.addFile, lib, { orgId: org, incidentId, file: { fileName: 'floor.png', content: PNG } });
+    // A senior librarian is made its handler, then moved to North.
+    const handler = await createUser('handler@stories.test');
+    await call(staff.setRoles, sa, { orgId: org, email: handler.email, roles: ['LIBRARIAN'], branchIds: [central] });
+    await call(incidents.assign, owner, { orgId: org, incidentId, handlerUid: handler.uid });
+    expect((await get(incidentId, handler)).can.handle).toBe(true);
+    await call(staff.setRoles, sa, { orgId: org, email: handler.email, roles: ['LIBRARIAN'], branchIds: [north] });
+    // Whoever recorded it leaves.
+    await call(staff.revoke, sa, { orgId: org, uid: lib.uid, reason: 'Left the library' });
+    for (const gone of [lib, handler]) {
+      expect(await failure(get(incidentId, gone))).toBe('NOT_FOUND');
+      expect(await failure(call(files.file, gone, { orgId: org, incidentId, fileId }, null))).toBe('NOT_FOUND');
+      expect(await failure(call(files.addFile, gone, { orgId: org, incidentId, file: { fileName: 'more.png', content: PNG } }))).toBe('NOT_FOUND');
+      expect(await failure(call(incidents.update, gone, { orgId: org, incidentId, ...fields() }))).toBe('NOT_FOUND');
+    }
+    expect((await call<{ incidents: unknown[] }>(incidents.mine, handler, { orgId: org }, null)).incidents).toEqual([]);
+    expect(await failure(call(incidents.mine, lib, { orgId: org }, null))).toBe('FORBIDDEN');
+    // Those who see restricted incidents at the branch still do.
+    expect((await get(incidentId, owner)).incident.restricted).toBe(true);
+  });
+
   it('a restricted one only by owners and HR (and the people handling it); marking it is theirs, with a reason', async () => {
     const { incidentId } = await record();
     expect(await refusal(call(incidents.restrict, bm, { orgId: org, incidentId, restricted: true, reason: 'Concerns a member of staff' }))).toEqual({
@@ -165,10 +189,35 @@ describe('handling an incident', () => {
     expect(await failure(call(incidents.reopen, lib, { orgId: org, incidentId, reason: 'More turned up' }))).toBe('FORBIDDEN');
     expect(await call(incidents.reopen, bm, { orgId: org, incidentId, reason: 'The parent wrote again' })).toMatchObject({ status: 'IN_HAND' });
     expect(await failure(call(incidents.reopen, bm, { orgId: org, incidentId, reason: 'Twice' }))).toBe('NOT_OPEN');
+    // The audit keeps what changed by ids and status, never the outcome, an action's text or anyone's name (D83).
     const [closed] = await expectDetailsApart(org, 'incident.close', 'incidents.view');
-    expect(closed.after).toMatchObject({ status: 'CLOSED', outcome: 'Mat replaced; parent satisfied.' });
-    await expectDetailsApart(org, 'incident.addAction', 'incidents.view');
+    expect(closed.after).toMatchObject({ status: 'CLOSED' });
+    const [addedEntry] = await expectDetailsApart(org, 'incident.addAction', 'incidents.view');
+    expect(addedEntry.after).toMatchObject({ actionId: added.actionId, ownerUid: bm.uid, dueOn: '2026-12-10' });
+    const [assigned] = await expectDetailsApart(org, 'incident.assign', 'incidents.view');
+    expect(assigned.after).toMatchObject({ handlerUid: lib.uid, status: 'IN_HAND' });
+    for (const action of ['incident.close', 'incident.reopen', 'incident.addAction', 'incident.actionDone', 'incident.assign']) {
+      for (const entry of await auditEntries(org, action)) {
+        const text = JSON.stringify(entry);
+        for (const words of ['Mat replaced', 'loose mat', 'grazed', 'visiting parent']) expect(text).not.toContain(words);
+      }
+    }
     expect((await auditEntries(org, 'incident.reopen'))[0]).toMatchObject({ reason: 'The parent wrote again' });
+  });
+
+  // 2026-12-20 (review): a handler without incidents.manage chooses an action's owner from the branch's staff too.
+  it('a handler who doesn’t manage incidents lists the branch’s staff and adds an action; others may not list them', async () => {
+    const { incidentId } = await record();
+    const staffOfIncident = (by: TestUser) => call<{ staff: { uid: string; name: string }[] }>(incidents.staff, by, { orgId: org, incidentId }, null);
+    expect(await failure(staffOfIncident(lib))).toBe('FORBIDDEN');
+    expect(await failure(staffOfIncident(northLib))).toBe('NOT_FOUND');
+    expect((await staffOfIncident(bm)).staff.map((s) => s.uid)).toContain(lib.uid);
+    await call(incidents.assign, bm, { orgId: org, incidentId, handlerUid: lib.uid });
+    const people = (await staffOfIncident(lib)).staff;
+    expect(people.map((s) => s.uid)).toEqual(expect.arrayContaining([lib.uid, bm.uid]));
+    expect(people.map((s) => s.uid)).not.toContain(northLib.uid);
+    await call(actions.addAction, lib, { orgId: org, incidentId, text: 'Call the parent back', ownerUid: bm.uid, dueOn: '2026-12-12' });
+    expect((await get(incidentId, lib)).incident.actions).toHaveLength(1);
   });
 
   it('two closing it at once: it is closed once', async () => {
@@ -228,5 +277,25 @@ describe('reports', () => {
   it('off at a branch, the router refuses', async () => {
     await call(modules.set, sa, { orgId: org, branchId: central, states: { incidents: 'OFF' } });
     expect(await failure(call(fns.api, bm, { action: 'incidents-list', orgId: org, branchId: central }, null))).toBe('MODULE_OFF');
+  });
+
+  // 2026-12-20 (review): a call naming an incident and one of its actions is decided at the incident's branch.
+  it('on at one branch only, marking and removing an incident’s actions follows the incident’s branch', async () => {
+    const { incidentId } = await record();
+    const { actionId } = await call<{ actionId: string }>(actions.addAction, bm, { orgId: org, incidentId, text: 'Fix the loose mat', ownerUid: bm.uid, dueOn: '2026-12-10' });
+    // Off for the organization, on at Central.
+    await call(modules.set, sa, { orgId: org, branchId: null, states: { incidents: 'OFF' } });
+    await call(modules.set, sa, { orgId: org, branchId: central, states: { incidents: 'ON' } });
+    const viaRouter = (action: string, extra: Record<string, unknown>) => call(fns.api, bm, { action, orgId: org, incidentId, actionId, ...extra });
+    await viaRouter('incidents-setActionDone', { done: true });
+    await viaRouter('incidents-setActionDone', { done: false });
+    // On for the organization, off at Central: refused.
+    await call(modules.set, sa, { orgId: org, branchId: null, states: { incidents: 'ON' } });
+    await call(modules.set, sa, { orgId: org, branchId: central, states: { incidents: 'OFF' } });
+    expect(await failure(viaRouter('incidents-setActionDone', { done: true }))).toBe('MODULE_OFF');
+    expect(await failure(viaRouter('incidents-removeAction', { reason: 'Not needed after all' }))).toBe('MODULE_OFF');
+    await call(modules.set, sa, { orgId: org, branchId: central, states: { incidents: 'ON' } });
+    await viaRouter('incidents-removeAction', { reason: 'Not needed after all' });
+    expect((await get(incidentId, bm)).incident.actions).toEqual([]);
   });
 });

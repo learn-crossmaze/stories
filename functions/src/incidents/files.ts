@@ -42,7 +42,8 @@ export const addFile = command<typeof addSchema, { incidentId: string; fileId: s
     tx.update(ref, { fileCount: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
       action: incident.restricted ? 'incident.restricted.addFile' : 'incident.addFile', entityType: 'incident', entityId: input.incidentId, branchId: incident.branchId,
-      before: null, after: { file: staged.file.fileName, size: staged.file.size },
+      // The file's id, type and size, never its name (a name can say who is in the photo: D83).
+      before: null, after: { fileId: staged.fileId, contentType: staged.file.contentType, size: staged.file.size },
     });
     return { incidentId: input.incidentId, fileId: staged.fileId };
   },
@@ -81,7 +82,7 @@ export const removeFile = command(
     tx.update(ref, { fileCount: FieldValue.increment(-1), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
       action: incident.restricted ? 'incident.restricted.removeFile' : 'incident.removeFile', entityType: 'incident', entityId: input.incidentId, branchId: incident.branchId, reason: input.reason,
-      before: { file: f.fileName, size: f.size }, after: null,
+      before: { fileId: input.fileId, contentType: f.contentType, size: f.size }, after: null,
     });
     return { incidentId: input.incidentId, removed: { path: f.path, bucket: f.bucket } };
   },

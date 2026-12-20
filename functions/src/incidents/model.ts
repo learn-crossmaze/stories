@@ -103,11 +103,11 @@ export async function loadIncident(tx: Pick<Transaction, 'get'> | null, orgId: s
 
 /** What the caller may do with an incident at its branch. */
 export interface Rights {
-  /** Sees it: with the branch's incidents (restricted ones: restricted incidents), or as one of the people handling it. */
+  /** Sees it: with the branch's incidents (restricted ones: restricted incidents), or as one of the people handling it while still staff there. */
   see: boolean;
   /** Handles the branch's incidents (for a restricted one: and sees restricted ones). */
   manage: boolean;
-  /** Its handler. */
+  /** Its handler, while still staff at its branch. */
   handler: boolean;
   /** Sees restricted incidents at the branch (and so may mark one restricted). */
   restricted: boolean;
@@ -120,13 +120,15 @@ export interface Rights {
 export async function rightsOver(actor: Actor, orgId: string, incident: Pick<Incident, 'branchId' | 'restricted' | 'involved' | 'handler'>, tx?: Transaction): Promise<Rights> {
   const { perms, branchIds } = await actor.permissions(orgId, tx);
   const [view, manage, restricted] = [perms.has('incidents.view'), perms.has('incidents.manage'), perms.has('incidents.restricted')];
+  // No active membership gives no branches: someone who has left, or was suspended, is covered nowhere.
   const here = coversBranch(branchIds, incident.branchId);
   const seesRestricted = here && restricted;
-  const involved = (incident.involved ?? []).includes(actor.uid);
+  // Their part in it counts only while they are still staff at its branch (not once they leave, or move elsewhere).
+  const involved = here && (incident.involved ?? []).includes(actor.uid);
   return {
     see: involved || (incident.restricted ? seesRestricted : here && (view || manage)),
     manage: here && manage && (!incident.restricted || seesRestricted),
-    handler: incident.handler?.uid === actor.uid,
+    handler: here && incident.handler?.uid === actor.uid,
     restricted: seesRestricted,
   };
 }

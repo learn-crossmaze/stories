@@ -125,6 +125,13 @@ describe('branches take items', () => {
     expect((await db.doc(`orgs/${fr}/printKitUse/${itemId}`).get()).get('downloads')).toBe(1);
     const use = await call<{ use: { orgId: string; downloads: number }[] }>(items.versions, hoOwner, { printItemId: itemId }, null);
     expect(use.use).toEqual(expect.arrayContaining([expect.objectContaining({ orgId: fr, downloads: 1 }), expect.objectContaining({ orgId: ho, downloads: 1 })]));
+    // 2026-12-20 (review): head office's keeper taking an item for a franchise, or naming an organization that doesn't
+    // exist, counts for the item alone: no organization's use changes from outside it.
+    await call(items.download, web, { orgId: fr, printItemId: itemId }, null);
+    await call(items.download, sa, { orgId: 'no-such-org', printItemId: itemId }, null);
+    expect((await db.doc(`printKitItems/${itemId}`).get()).get('downloads')).toBe(4);
+    expect((await db.doc(`orgs/${fr}/printKitUse/${itemId}`).get()).get('downloads')).toBe(1);
+    expect((await db.doc(`orgs/no-such-org/printKitUse/${itemId}`).get()).exists).toBe(false);
     // Not fillable: plain words.
     expect(await failure(call(fill.fillItem, frSenior, { orgId: fr, branchId: frBranch, printItemId: itemId }, null))).toBe('PRINT_ITEM_NOT_FILLABLE');
   });

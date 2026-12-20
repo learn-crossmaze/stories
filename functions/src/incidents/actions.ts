@@ -30,7 +30,8 @@ export const addAction = command(
     tx.update(ref, { actions, involved: involvedOf({ ...incident, actions }), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
       action: incident.restricted ? 'incident.restricted.addAction' : 'incident.addAction', entityType: 'incident', entityId: input.incidentId, branchId: incident.branchId,
-      before: null, after: { text: action.text, owner: owner.name, dueOn: action.dueOn },
+      // The action's id, owner and day, never what it says (it may name the people involved: D83).
+      before: null, after: { actionId: action.id, ownerUid: owner.uid, dueOn: action.dueOn },
     });
     const tell = owner.uid === actor.uid
       ? null
@@ -58,7 +59,7 @@ export const setActionDone = command(
     tx.update(ref, { actions, updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
       action: incident.restricted ? 'incident.restricted.actionDone' : 'incident.actionDone', entityType: 'incident', entityId: input.incidentId, branchId: incident.branchId,
-      before: { text: action.text, done: action.done }, after: { text: action.text, done: input.done },
+      before: { actionId: action.id, done: action.done }, after: { actionId: action.id, done: input.done },
     });
     return { incidentId: input.incidentId, done: input.done };
   },
@@ -80,7 +81,7 @@ export const removeAction = command(
     tx.update(ref, { actions, involved: involvedOf({ ...incident, actions }), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
       action: incident.restricted ? 'incident.restricted.removeAction' : 'incident.removeAction', entityType: 'incident', entityId: input.incidentId, branchId: incident.branchId, reason: input.reason,
-      before: { text: action.text, owner: action.owner.name, dueOn: action.dueOn, done: action.done }, after: null,
+      before: { actionId: action.id, ownerUid: action.owner.uid, dueOn: action.dueOn, done: action.done }, after: null,
     });
     return { incidentId: input.incidentId };
   },

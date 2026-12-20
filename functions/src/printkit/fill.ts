@@ -15,7 +15,7 @@ import { makeQr } from '../core/qr.js';
 import { id } from '../core/schemas.js';
 import { readStored } from '../core/uploads.js';
 import { countUse } from './items.js';
-import { type Fill, loadItem } from './model.js';
+import { countsFor, type Fill, loadItem } from './model.js';
 
 /** The website (docs/CONFIGURATION.md, STORIES_SITE_URL); the member area is under /account. */
 const siteUrl = () => (process.env.STORIES_SITE_URL || 'https://storiesforall.in').replace(/\/$/, '');
@@ -138,7 +138,7 @@ export const fillItem = query(
       // Checked when the version was added; a file changed since, or one pdf-lib can't redraw, is refused plainly.
       throw errors.conflict('PRINT_ITEM_NOT_FILLABLE', 'This item’s file can’t be filled in. Ask head office to add it again.');
     }
-    await countUse(input.orgId, input.printItemId, 'fills');
+    await countUse(await countsFor(actor, input.orgId), input.printItemId, 'fills');
     return { fileName: fileNameOf(item.title, (branch.get('code') as string | undefined) ?? input.branchId), contentType: 'application/pdf', content: Buffer.from(out).toString('base64') };
   },
 );

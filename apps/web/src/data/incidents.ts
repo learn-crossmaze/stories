@@ -117,7 +117,8 @@ export const listIncidents = (orgId: string, branchId: string, show: 'OPEN' | 'C
 export const myIncidents = (orgId: string) => call<{ incidents: IncidentRow[] }>('incidents-mine', { orgId }).then((r) => r.incidents);
 /** One incident in full: each opening is recorded in the audit log (who and when). */
 export const getIncident = (orgId: string, incidentId: string) => call<{ incident: Incident; files: IncidentFile[]; can: IncidentRights }>('incidents-get', { orgId, incidentId });
-export const incidentStaff = (orgId: string, branchId: string) => call<{ staff: StaffRef[] }>('incidents-staff', { orgId, branchId }).then((r) => r.staff);
+/** The staff of an incident's branch, to choose its handler or an action's owner from. */
+export const incidentStaff = (orgId: string, incidentId: string) => call<{ staff: StaffRef[] }>('incidents-staff', { orgId, incidentId }).then((r) => r.staff);
 export const incidentReport = (orgId: string, branchId: string | null, from: string, to: string) =>
   call<{ rows: ReportRow[]; kinds: IncidentKind[]; severities: Severity[] }>('incidents-report', { orgId, branchId, from, to }).then((r) => r.rows);
 

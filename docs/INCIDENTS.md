@@ -28,8 +28,10 @@ The module is `incidents` (Off on live until switched on).
 
 Every permission is checked at the incident's own branch. **The people handling an incident** — whoever recorded it,
 its handler and the owners of its actions (`involved`) — see it whatever their permissions, and find it under
-*Mine*; anyone at the branch may be chosen as handler or owner. Someone who may not see an incident is told it was
-not found. Whoever recorded it may change it while nobody has taken it in hand; after that its handler and those who
+*Mine*, while they are still staff at its branch: once their membership ends or is suspended, or they move to another
+branch, their part in it no longer counts. Anyone at the branch may be chosen as handler or owner; the handler
+chooses an action's owner from the branch's staff as a manager does (`incidents-staff`, asked about the incident).
+Someone who may not see an incident is told it was not found. Whoever recorded it may change it while nobody has taken it in hand; after that its handler and those who
 manage the branch's incidents may.
 
 ## 2. An incident
@@ -57,8 +59,12 @@ Whoever records an incident may mark it restricted at once; those with `incident
 later, with a reason. A restricted incident is seen only by them and the people handling it, managed only by
 managers who also see restricted ones, and its notices go only to them. Its audit entries are filed under
 `incident.restricted.*`, whose details need `incidents.restricted` to read (`AUDIT_DETAIL_NEEDS`, D22); the others
-under `incident.*` need `incidents.view`. Audit details never hold the account of what happened or the people's
-names: only the number, kind, severity, day and status.
+under `incident.*` need `incidents.view`. Audit details never hold the account of what happened, the outcome, an
+action's text, a file's name or the people's names: an entry keeps the number, kind, severity, day and status, and
+for a change the ids and counts it touched (the handler's and an action owner's user id, an action's id, due day and
+whether it is done, a file's id, type and size). The reason a change asks for (opening again, removing an action or a
+file, restricting) is on the line every audit reader sees, as for every audited change, so it is written without
+names.
 
 ## 4. Notices
 

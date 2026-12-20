@@ -395,6 +395,8 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['kioskId', 'kiosks', ['branchId']],
   ['offerId', 'offerLetters', ['branchId']],
   ['templateId', 'letterTemplates', ['branchId']],
+  // Before actionId: an incident's follow-up action is named by both, and the incident is what has the branch.
+  ['incidentId', 'incidents', ['branchId']],
   ['actionId', 'reviewActions', ['branchId']],
   ['enquiryId', 'enquiries', ['branchId']],
   ['followUpId', 'enquiryFollowUps', ['branchId']],
@@ -410,7 +412,6 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['photoId', 'albumPhotos', ['branchId']],
   ['stockTransferId', 'stockTransfers', ['fromBranchId', 'toBranchId']],
   ['shopOrderId', 'shopOrders', ['branchId']],
-  ['incidentId', 'incidents', ['branchId']],
   ['vaultEntryId', 'vaultEntries', ['branchId']],
 ];
 
