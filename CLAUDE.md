@@ -68,7 +68,7 @@ Read first: `README.md`, then `docs/ARCHITECTURE.md`, `docs/BUSINESS_RULES.md`, 
 
 ## Checks
 
-`npm run ci` runs everything GitHub runs: lint (with the security rules), `typecheck`, `secrets:check`,
+`npm run ci` runs everything GitHub runs: `format` (Prettier; `npm run format:fix` fixes it), lint (with the security rules), `typecheck`, `secrets:check`,
 `audit:deps`, `gen:rbac -- --check`, `docs:links`, `modules:check`, the generated-file checks (`docs:check`,
 `errors:check`, `switches:check`, `help:check`), `test:tools`, the web, site, functions and rules tests, the
 builds, and last `smoke` (`npm run smoke -- --no-build`: the whole stack on the emulators, docs/TESTING.md). While working on one area: `npm run test:module -- <area>` (`--list` shows the areas;

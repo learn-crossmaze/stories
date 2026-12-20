@@ -6,7 +6,7 @@
 // record of each kind the demo data has none of and the console has a page for (tools/lib/browser.mjs RECORD_KINDS),
 // at Central, so `npm run a11y` opens each record page: an album published to the branch's members, a feedback form,
 // an enquiry, an expense, a vendor and a purchase order, a partner, an upkeep task, a checklist run, an asset, an
-// incident, a job opening with an application, a circular, and the website's offer, job, blog post and testimonial.
+// incident, a job opening with an application and an interview the Branch Owner takes, a circular, and the website's offer, job, blog post and testimonial.
 // Through the real actions (the `api` function, as the console calls it), as the Super Admin, like the rest of the
 // seed; each only while its collection is empty, so running it again changes nothing.
 //
@@ -161,9 +161,15 @@ await once('an incident', `${org}/incidents`, () =>
     actionTaken: 'First aid given at the desk.',
   }),
 );
-await once('a job opening with an application', `${org}/jobApplications`, async () => {
+await once('a job opening with an application and an interview', `${org}/jobApplications`, async () => {
   const { openingId } = await act('hiring-saveOpening', { branchId: CENTRAL, title: 'Children’s librarian', positions: 1 });
-  await act('hiring-addApplication', { openingId, name: 'Meera Iyer', phone: '+91 98765 43210', email: 'meera@example.test' });
+  const { applicationId } = await act('hiring-addApplication', { openingId, name: 'Meera Iyer', phone: '+91 98765 43210', email: 'meera@example.test' });
+  // An interview with the Branch Owner on the panel: the menu offers "My interviews" only to people who interview,
+  // and the Branch Owner is one of the two whose menus `npm run a11y` opens.
+  await act('hiring-move', { applicationId, to: 'SHORTLISTED' });
+  const ownerUid = (await auth.getUserByEmail('owner@stories.test')).uid;
+  const at = new Date(Date.parse(`${inDays(2)}T05:30:00Z`)).toISOString();
+  await act('hiring-bookInterview', { applicationId, at, place: 'Stories Central, first floor', interviewerUids: [ownerUid] });
 });
 await once('a circular', `${org}/circulars`, () =>
   act('circulars-save', {
