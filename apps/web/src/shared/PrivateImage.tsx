@@ -17,7 +17,7 @@ function storageApi() {
     const app = services().app;
     if (!app) throw new Error('Firebase is not set up');
     const s = getStorage(app);
-    if (env.useEmulators) connectStorageEmulator(s, env.emulatorHost, 9199);
+    if (env.useEmulators) connectStorageEmulator(s, env.emulatorHost, env.emulatorPorts.storage);
     return { load: (path: string) => getBlob(ref(s, path)) };
   });
   return storage;
@@ -53,11 +53,12 @@ export function PrivateImage({ path, alt, className, width, height }: { path: st
   const shown = state.path === path ? state : { url: null, failed: false };
   if (shown.failed) {
     return (
-      <span className={`private-image private-image-missing ${className ?? ''}`} role="img" aria-label={`${alt} (${t.imageNotLoaded})`}>
+      <span className={`private-image private-image-missing ${className ?? ''}`} {...(alt ? { role: 'img', 'aria-label': `${alt} (${t.imageNotLoaded})` } : {})}>
         {t.imageNotLoaded}
       </span>
     );
   }
-  if (!shown.url) return <span className={`private-image private-image-loading ${className ?? ''}`} role="img" aria-label={alt} aria-busy="true" />;
+  // An image with no words of its own (alt="": the text beside it says it) stays out of what screen readers read.
+  if (!shown.url) return <span className={`private-image private-image-loading ${className ?? ''}`} {...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': true })} aria-busy="true" />;
   return <img src={shown.url} alt={alt} className={className} width={width} height={height} loading="lazy" decoding="async" />;
 }

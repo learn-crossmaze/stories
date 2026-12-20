@@ -684,6 +684,7 @@ export const ht = {
     `${x.start}–${x.end}, break ${x.breakMinutes} min, late after ${x.graceMinutes} min`,
   shiftAtBranchesButton: 'At branches',
   shiftAtBranches: (shift: string) => `${shift} at each branch`,
+  shiftAtBranchesFor: (shift: string) => `At branches: ${shift}`,
   shiftAtBranchesIntro: 'A branch can keep its own timings for this shift; staff there are timed by them from the next day recorded.',
   shiftTimingsAt: (branch: string) => `Timings at ${branch}`,
   shiftArchiveTitle: (n: string) => `Archive ${n}?`,

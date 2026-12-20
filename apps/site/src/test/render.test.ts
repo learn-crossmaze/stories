@@ -136,7 +136,7 @@ describe('branches', () => {
     expect(one).toContain('class="branch-solo"');
     expect(one).toContain('<iframe class="map" title="Map showing Central" loading="lazy"');
     expect(branchesSection(snapshot({ branches: [branch, { ...branch, id: 'b2' }] }))).not.toContain('iframe');
-    expect(contactsSection(snapshot({ branches: [branch] }))).toContain('Call +91 72599 21508');
+    expect(contactsSection(snapshot({ branches: [branch] }))).toContain('>Call <span class="visually-hidden">Central, </span>+91 72599 21508</a>');
   });
 
   it('summarizes titles and branches', () => {

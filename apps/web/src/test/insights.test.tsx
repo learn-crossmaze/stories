@@ -200,8 +200,8 @@ describe('charts', () => {
         />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: rt.stageOpen('Paid up', 4) }).getAttribute('href')).toBe('/admin/members?renewal=ACTIVE');
-    expect(screen.getByRole('link', { name: rt.stageOpen('Lapsed', 1) }).getAttribute('href')).toBe('/admin/members?renewal=EXPIRED');
+    expect(screen.getByRole('link', { name: /^Paid up.*Open the list$/ }).getAttribute('href')).toBe('/admin/members?renewal=ACTIVE');
+    expect(screen.getByRole('link', { name: /^Lapsed.*Open the list$/ }).getAttribute('href')).toBe('/admin/members?renewal=EXPIRED');
   });
 
   it('keeps apart two rows with the same name (two books with one title)', () => {

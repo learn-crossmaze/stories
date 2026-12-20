@@ -33,7 +33,7 @@ composition root) and are left out too.
 | `memberLetters` | `members`, `messaging` | `platform` |
 | `members` | `billing`, `catalogue`, `circulation`, `delivery`, `invoices`, `machines`, `messaging` | `albums`, `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `imports`, `memberLetters`, `partners`, `records`, `shop`, `tools` |
 | `messaging` | `machines` | `billing`, `circulation`, `delivery`, `insights`, `memberLetters`, `members`, `organization`, `platform`, `purchasing`, `shop` |
-| `organization` | `billing`, `circulation`, `hr`, `machines`, `messaging` | `catalogue`, `hiring` |
+| `organization` | `billing`, `circulation`, `hr`, `machines`, `messaging` | `catalogue`, `hiring`, `tools` |
 | `partners` | `machines`, `members` | - |
 | `platform` | `hiring`, `imports`, `memberLetters`, `messaging`, `site` | `tools` |
 | `printkit` | `machines` | - |
@@ -43,7 +43,7 @@ composition root) and are left out too.
 | `shop` | `billing`, `cashbook`, `delivery`, `machines`, `members`, `messaging`, `stock` | - |
 | `site` | `billing`, `catalogue` | `platform` |
 | `stock` | `machines` | `shop` |
-| `tools` | `billing`, `catalogue`, `circulation`, `delivery`, `hr`, `inventory`, `machines`, `members`, `platform` | - |
+| `tools` | `billing`, `catalogue`, `circulation`, `delivery`, `hr`, `inventory`, `machines`, `members`, `organization`, `platform` | - |
 | `training` | - | - |
 | `upkeep` | `cashbook`, `machines` | - |
 | `vault` | `machines` | - |
@@ -167,6 +167,7 @@ flowchart LR
   tools --> inventory
   tools --> machines
   tools --> members
+  tools --> organization
   tools --> platform
   upkeep --> cashbook
   upkeep --> machines

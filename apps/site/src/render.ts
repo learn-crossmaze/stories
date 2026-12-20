@@ -170,7 +170,7 @@ export function plansSection(s: PublicSnapshot, appUrl: string, limit?: number) 
 function branchActions(b: PublicBranch) {
   const wa = b.phone ? whatsappUrl(b.phone, `Hello ${b.name}, I'd like to know about membership.`) : null;
   return `<p class="actions">
-    ${b.phone ? `<a class="btn btn-outlined" href="${esc(telHref(b.phone))}" aria-label="Call ${esc(b.name)}, ${esc(formatPhone(b.phone))}">Call ${esc(formatPhone(b.phone))}</a>` : ''}
+    ${b.phone ? `<a class="btn btn-outlined" href="${esc(telHref(b.phone))}">Call <span class="visually-hidden">${esc(b.name)}, </span>${esc(formatPhone(b.phone))}</a>` : ''}
     ${wa ? `<a class="btn btn-outlined btn-wa" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
     <a class="btn btn-outlined" href="${esc(mapsUrl(b.address))}" target="_blank" rel="noopener">Directions</a>
   </p>
@@ -272,14 +272,17 @@ function coverArt(book: ShowcaseBook, eager = false) {
     : `<span class="drawn-cover c-${coverColour(book.id)}" aria-hidden="true"><span class="drawn-title">${esc(book.title)}</span>${by ? `<span class="drawn-author">${esc(by)}</span>` : ''}</span>`;
 }
 
-/** A book on a shelf: a button that opens its quick view (see bookDialog). */
+/**
+ * A book on a shelf: a button that opens its quick view (see bookDialog). It is named by the words it shows, not an
+ * aria-label, so someone who speaks to their computer can say what they see (WCAG 2.5.3).
+ */
 export function bookCard(book: ShowcaseBook, kind: ShelfKind, index: number, _appUrl?: string) {
   const by = authorsOf(book);
   return `<li class="book">
-  <button type="button" class="book-open" data-book="${esc(book.id)}" data-kind="${esc(kind)}" data-index="${index}" aria-haspopup="dialog" aria-label="${esc(`${book.title}${by ? ` by ${by}` : ''}. ${reason(kind, book)}. Show details`)}">
+  <button type="button" class="book-open" data-book="${esc(book.id)}" data-kind="${esc(kind)}" data-index="${index}" aria-haspopup="dialog">
     <span class="cover">${coverArt(book)}<span class="ribbon">${esc(ribbon(kind, book, index))}</span></span>
     <span class="book-title">${esc(book.title)}</span>
-    ${by ? `<span class="book-author">${esc(by)}</span>` : ''}
+    ${by ? `<span class="book-author"><span class="visually-hidden">by </span>${esc(by)}</span>` : ''}
     <span class="book-reason">${esc(reason(kind, book))}</span>
   </button>
 </li>`;

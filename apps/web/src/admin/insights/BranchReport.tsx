@@ -8,7 +8,7 @@ import { type Attention, branchReport, type BranchReport, type MonthFigures } fr
 import { paths } from '../../paths';
 import { monthIST } from '../../shared/dates';
 import { money, when } from '../../shared/format';
-import { Icon, NoOrgState, ErrorState, SkeletonRows } from '../../shared/ui';
+import { Icon, NoOrgState, ErrorState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { rt } from '../../strings/insights';
@@ -151,50 +151,53 @@ function Report({ report }: { report: BranchReport }) {
         )}
       </section>
 
-      <table className="table report-table">
-        <caption className="sr-only">{rt.reportTitle(report.branch.name, longMonth(report.month))}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{rt.colWhat}</th>
-            <th scope="col" className="num">
-              {longMonth(report.month)}
-            </th>
-            <th scope="col" className="num">
-              {longMonth(report.previous)}
-            </th>
-            {report.complete && (
+      {/* Months side by side don't fold into cards: on a phone the table scrolls sideways in its own box. */}
+      <TableWrap cards={false}>
+        <table className="table report-table">
+          <caption className="sr-only">{rt.reportTitle(report.branch.name, longMonth(report.month))}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{rt.colWhat}</th>
               <th scope="col" className="num">
-                {rt.colChange}
+                {longMonth(report.month)}
               </th>
-            )}
-            <th scope="col" className="num">
-              {rt.colTarget}
-            </th>
-          </tr>
-        </thead>
-        {parts.map((s) => (
-          <tbody key={s.title}>
-            <tr className="report-section">
-              <th scope="colgroup" colSpan={report.complete ? 5 : 4}>
-                {s.title}
-                {s.note && <span className="muted small"> · {s.note}</span>}
+              <th scope="col" className="num">
+                {longMonth(report.previous)}
+              </th>
+              {report.complete && (
+                <th scope="col" className="num">
+                  {rt.colChange}
+                </th>
+              )}
+              <th scope="col" className="num">
+                {rt.colTarget}
               </th>
             </tr>
-            {s.rows.map((r) => {
-              const show = (v: number | null | undefined) => (v === null || v === undefined ? '—' : r.format ? r.format(v) : String(v));
-              return (
-                <tr key={r.label}>
-                  <th scope="row">{r.label}</th>
-                  <td className="num">{show(r.now)}</td>
-                  <td className="num">{show(r.before)}</td>
-                  {report.complete && <td className="num">{changeText(r)}</td>}
-                  <td className="num">{r.target === undefined || r.target === null ? '' : show(r.target)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        ))}
-      </table>
+          </thead>
+          {parts.map((s) => (
+            <tbody key={s.title}>
+              <tr className="report-section">
+                <th scope="colgroup" colSpan={report.complete ? 5 : 4}>
+                  {s.title}
+                  {s.note && <span className="muted small"> · {s.note}</span>}
+                </th>
+              </tr>
+              {s.rows.map((r) => {
+                const show = (v: number | null | undefined) => (v === null || v === undefined ? '—' : r.format ? r.format(v) : String(v));
+                return (
+                  <tr key={r.label}>
+                    <th scope="row">{r.label}</th>
+                    <td className="num">{show(r.now)}</td>
+                    <td className="num">{show(r.before)}</td>
+                    {report.complete && <td className="num">{changeText(r)}</td>}
+                    <td className="num">{r.target === undefined || r.target === null ? '' : show(r.target)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          ))}
+        </table>
+      </TableWrap>
       {hidden && <p className="muted small">{rt.notShown}</p>}
     </article>
   );

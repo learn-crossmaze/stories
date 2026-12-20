@@ -125,10 +125,12 @@ function AlbumBody({ m, albumId }: { m: Membership; albumId: string }) {
       <ul className="album-grid">
         {shown.map((p, i) => (
           <li key={p.id}>
-            <button type="button" className="album-tile" onClick={() => setOpen(i)} aria-label={alm.openFull(i + 1)} disabled={!p.path}>
-              <PrivateImage path={p.thumbPath} alt={p.caption || alm.full(a.title, i + 1)} width={240} height={240} />
+            {/* Named by what it shows (its caption, else the photo's alt text), then what it does, for voice control. */}
+            <button type="button" className="album-tile" onClick={() => setOpen(i)} disabled={!p.path}>
+              <PrivateImage path={p.thumbPath} alt={p.caption ? '' : alm.full(a.title, i + 1)} width={240} height={240} />
               {p.caption && <span className="album-caption">{p.caption}</span>}
               {p.you && <span className="badge badge-info">{alm.you}</span>}
+              <span className="sr-only">{alm.openFull(i + 1)}</span>
             </button>
           </li>
         ))}

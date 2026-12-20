@@ -189,7 +189,7 @@ export const ex = {
   allBranchLimits: 'Every branch',
   ownBranchLimits: 'Branches with their own limit',
   colLimit: 'Approves up to',
-  setLimit: (branch: string) => `Limit at ${branch}`,
+  setLimit: (branch: string) => `Edit the limit at ${branch}`,
   branchLimitTitle: (branch: string) => `Approval limit at ${branch}`,
   branchLimitLabel: 'Approves up to',
 

@@ -17,9 +17,9 @@ export function initFirebase() {
   const fns = getFunctions(app, FUNCTIONS_REGION);
 
   if (env.useEmulators) {
-    connectAuthEmulator(auth, `http://${env.emulatorHost}:9099`, { disableWarnings: true });
-    connectFirestoreEmulator(db, env.emulatorHost, 8080);
-    connectFunctionsEmulator(fns, env.emulatorHost, 5001);
+    connectAuthEmulator(auth, `http://${env.emulatorHost}:${env.emulatorPorts.auth}`, { disableWarnings: true });
+    connectFirestoreEmulator(db, env.emulatorHost, env.emulatorPorts.firestore);
+    connectFunctionsEmulator(fns, env.emulatorHost, env.emulatorPorts.functions);
   } else if (env.appCheckKey) {
     initializeAppCheck(app, {
       provider: new ReCaptchaEnterpriseProvider(env.appCheckKey),

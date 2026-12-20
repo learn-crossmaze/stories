@@ -366,7 +366,7 @@ export function UpkeepTaskPage() {
           <ul className="plain-list">
             {data.photos.map((p) => (
               <li key={p.photoId}>
-                <button type="button" className="btn btn-text" onClick={() => openPhoto(p.photoId)} aria-label={uk.openPhoto(p.fileName)}>
+                <button type="button" className="btn btn-text" onClick={() => openPhoto(p.photoId)}>
                   {uk.photoStage[p.stage]}: {p.fileName}
                 </button>{' '}
                 <span className="muted small">{p.by}</span>

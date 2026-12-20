@@ -15,6 +15,10 @@
     "test:site": "npm run test -w apps/site",
     "test:module": "node tools/test-module.mjs",
     "test:tools": "node --test \"tools/test/*.test.mjs\"",
+    "smoke": "node tools/smoke.mjs",
+    "e2e": "node tools/browser.mjs e2e",
+    "a11y": "node tools/browser.mjs a11y",
+    "reads": "node tools/browser.mjs reads",
     "emulators": "npm --prefix functions run build && node tools/emulator-key.mjs && firebase emulators:start --project demo-stories",
     "test:rules": "firebase emulators:exec --project demo-stories --only firestore \"vitest run\"",
     "deploy": "npm run build && npm run build:site && firebase deploy --only hosting,firestore,functions,storage --project stories-for-all",
@@ -41,10 +45,11 @@
     "modules:check": "node tools/check-modules.mjs --check",
     "functions:package": "node tools/check-functions-package.mjs",
     "modules:map": "node tools/check-modules.mjs",
-    "ci": "npm run lint && npm run typecheck && npm run secrets:check && npm run audit:deps && npm run gen:rbac -- --check && npm run docs:links && npm run modules:check && npm run docs:check && npm run errors:check && npm run switches:check && npm run help:check && npm run test:tools && npm run test:web && npm run test:site && npm run test:functions && npm run test:rules && npm run build && npm run build:site && npm --prefix functions run build && npm run functions:package"
+    "ci": "npm run lint && npm run typecheck && npm run secrets:check && npm run audit:deps && npm run gen:rbac -- --check && npm run docs:links && npm run modules:check && npm run docs:check && npm run errors:check && npm run switches:check && npm run help:check && npm run test:tools && npm run test:web && npm run test:site && npm run test:functions && npm run test:rules && npm run build && npm run build:site && npm --prefix functions run build && npm run functions:package && npm run smoke -- --no-build"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",
+    "axe-core": "^4.14.1",
     "eslint": "^10.17.0",
     "eslint-plugin-no-unsanitized": "^4.1.5",
     "eslint-plugin-react-hooks": "^7.1.1",
@@ -52,6 +57,7 @@
     "eslint-plugin-security": "^4.2.1",
     "firebase": "^12.19.0",
     "firebase-tools": "^15.31.0",
+    "playwright-core": "1.63.0",
     "secretlint": "^14.1.0",
     "typescript-eslint": "^8.75.0",
     "vitest": "^5.0.2"

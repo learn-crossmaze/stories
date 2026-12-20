@@ -111,6 +111,13 @@ builds run on your computer: GitHub has done them. Options: `--dry-run`, `--no-p
 
 If a deploy would delete a function, Firebase asks first: answer **yes** when the function was removed on purpose.
 
+**Before a release, the whole stack runs once on the emulators:** `npm run smoke` (docs/TESTING.md, Smoke test). It
+builds the staff console, the website with the member area and the functions, starts the emulators with
+`firebase.json` as it is deployed and checks the pages, their security headers, every rewrite to a function, the
+`api` function signed out and in, and a public limit, stopping at the first problem. GitHub runs it with the other
+tests (the *Smoke test* job, so the deploy guard waits for it too); run it yourself after changing `firebase.json`,
+a rewrite, a header or the build, before the pull request.
+
 To publish a site from your computer instead (if GitHub's Deploy job failed after the tests passed): `npm run build
 && npx firebase deploy --only hosting:app --project stories-for-all`, and `npm run deploy:site` for the website.
 
