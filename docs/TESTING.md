@@ -40,6 +40,9 @@ All run in CI (`.github/workflows/ci.yml`) on every pull request and push to `ma
   byte with what the generator writes), the HTML pages and partials (`firebase.json` allows their inline scripts
   by hash, and the site's tests and the server's page filling read their lines as written), the lock files, the
   builds and the static files served as they are.
+  The one commit that formatted the whole code is listed in `.git-blame-ignore-revs`, so `git blame` shows who wrote
+  a line rather than the formatting; turn that on once in each copy with
+  `git config blame.ignoreRevsFile .git-blame-ignore-revs` (GitHub's blame view reads the file by itself).
 
 ## Smoke test (the whole stack on the emulators)
 
