@@ -9,6 +9,10 @@ import { gstinCheck } from '../../src/core/gst.js';
 import * as fns from '../../src/index.js';
 import * as me from '../../src/members/me.js';
 import * as members from '../../src/members/members.js';
+import { istDate } from '../../src/delivery/model.js';
+import * as dlists from '../../src/delivery/orderQueries.js';
+import * as dorders from '../../src/delivery/orders.js';
+import * as dsettings from '../../src/delivery/settings.js';
 import { clearSwitchboardCache } from '../../src/messaging/whatsapp.js';
 import * as branches from '../../src/organization/branches.js';
 import * as modules from '../../src/organization/modules.js';
@@ -360,24 +364,109 @@ describe('at the counter', () => {
     expect(await balance(bookmark)).toMatchObject({ onHand: 18, held: 0 });
   });
 
-  it('a paid order goes with the member’s next home delivery and is handed over when it is delivered', async () => {
+  // Home delivery on at Central (no slots or PIN codes to match), and a visit booked for Asha as staff do.
+  const deliveryOn = () =>
+    call(dsettings.saveSettings, bm, { orgId: org, branchId: central, enabled: true, feeMinor: 0, pincodes: [], slots: [], location: null, methods: { OWN: true, MANUAL: true }, couriers: {} });
+  const bookVisit = () =>
+    call<{ deliveryId: string }>(dorders.create, lib, { orgId: org, branchId: central, memberId: asha, kind: 'DELIVER', date: istDate(1), address, note: 'Any two adventure books' }).then((r) => r.deliveryId);
+  // Dispatch issues books, which this file has none of: the visit is sent out with another courier by hand.
+  const sendOut = (deliveryId: string) =>
+    db.doc(`orgs/${org}/deliveries/${deliveryId}`).update({ status: 'OUT', method: 'MANUAL', courier: { name: 'Quick Runners', reference: '', trackingUrl: null } });
+  const report = (deliveryId: string, extra: Record<string, unknown> = {}) => call(dorders.report, lib, { orgId: org, deliveryId, outcome: 'DELIVERED', ...extra });
+
+  it('a paid order goes on the member’s next home delivery: the visit lists it, and it is handed over once the report says so', async () => {
+    await deliveryOn();
     const sold = await sell({ handOver: false });
     expect(await failure(call(counter.addToDelivery, lib, { orgId: org, shopOrderId: sold.shopOrderId }))).toBe('NO_OPEN_DELIVERY');
-    const delivery = db.collection(`orgs/${org}/deliveries`).doc();
-    await delivery.set({ memberId: asha, branchId: central, status: 'REQUESTED' });
-    expect(await call(counter.addToDelivery, lib, { orgId: org, shopOrderId: sold.shopOrderId })).toMatchObject({ status: 'READY', deliveryId: delivery.id });
+    const visit = await bookVisit();
+    expect(await call(counter.addToDelivery, lib, { orgId: org, shopOrderId: sold.shopOrderId })).toMatchObject({ status: 'READY', deliveryId: visit });
+    // The visit lists the order for packing and for the rider: on the board and in the dispatch and report dialogs.
+    const shopOrders = [{ orderId: sold.shopOrderId, number: sold.number, items: '2 × Bookmark set', outcome: null }];
+    expect((await get(`deliveries/${visit}`)).shopOrders).toEqual(shopOrders);
+    expect((await call<{ delivery: { shopOrders: unknown } }>(dlists.get, lib, { orgId: org, deliveryId: visit }, null)).delivery.shopOrders).toEqual(shopOrders);
+    expect((await call<{ open: { id: string; shopOrders: unknown }[] }>(dlists.list, lib, { orgId: org, branchId: central }, null)).open[0].shopOrders).toEqual(shopOrders);
+    const [added] = await expectDetailsApart(org, 'shop.ready', 'shop.sell');
+    expect(added.after).toMatchObject({ how: 'DELIVERY', deliveryId: visit });
+
+    // Out with the courier: it can't be handed over at the counter or cancelled until the visit is reported.
+    await sendOut(visit);
     expect(await runShopOrg(org)).toMatchObject({ delivered: 0 });
-    // The visit failed: back to paid, still held.
-    await delivery.update({ status: 'FAILED' });
+    expect(await failure(call(counter.handOver, lib, { orgId: org, shopOrderId: sold.shopOrderId }))).toBe('ON_DELIVERY');
+    expect(await failure(call(counter.cancel, finance, { orgId: org, shopOrderId: sold.shopOrderId, reason: 'Changed their mind' }))).toBe('ON_DELIVERY');
+    // The report names only orders on the visit, and none on a visit that didn't happen.
+    expect(await refusal(report(visit, { shopHanded: ['someOtherOrder'] }))).toMatchObject({ reason: 'INVALID_INPUT', message: 'One of the shop orders is not on this visit.' });
+    expect(await failure(report(visit, { outcome: 'FAILED', failReason: 'Nobody at home', shopHanded: [sold.shopOrderId] }))).toBe('INVALID_INPUT');
+
+    await report(visit, { shopHanded: [sold.shopOrderId] });
+    expect((await get(`deliveries/${visit}`)).shopOrders).toEqual([{ ...shopOrders[0], outcome: 'DELIVERED' }]);
+    const [reported] = await expectDetailsApart(org, 'delivery.delivered', 'delivery.manage');
+    expect(reported.after).toMatchObject({ shopOrders: [{ number: sold.number, outcome: 'DELIVERED' }] });
+    // Handed to the member at the door: it can't be cancelled now, and the job hands it over, sold from the hold.
+    expect(await refusal(call(counter.cancel, finance, { orgId: org, shopOrderId: sold.shopOrderId, reason: 'Changed their mind' }))).toMatchObject({ reason: 'ORDER_STATE' });
+    expect(await runShopOrg(org)).toMatchObject({ delivered: 1 });
+    expect(await order(sold.shopOrderId)).toMatchObject({ status: 'HANDED_OVER', held: false, handedOverBy: 'system' });
+    expect(await balance(bookmark)).toMatchObject({ onHand: 18, held: 0 });
+    expect(await runShopOrg(org)).toMatchObject({ delivered: 0 });
+  });
+
+  it('an order the visit didn’t hand over comes back to paid, and can go on the next visit (the member is told again)', async () => {
+    await deliveryOn();
+    await db.doc(`orgs/${org}/config/whatsapp`).set({ branches: { [central]: ['shop_order_ready'] } });
+    clearSwitchboardCache();
+    const sold = await sell({ handOver: false });
+
+    // A visit cancelled before it went out.
+    const first = await bookVisit();
+    await call(counter.addToDelivery, lib, { orgId: org, shopOrderId: sold.shopOrderId });
+    await call(dorders.cancel, lib, { orgId: org, deliveryId: first, reason: 'Member asked to move it' });
     expect(await runShopOrg(org)).toMatchObject({ delivered: 1 });
     expect(await order(sold.shopOrderId)).toMatchObject({ status: 'PAID', deliveryId: null, held: true });
-    // On the next visit, delivered: handed over and sold.
-    await delivery.update({ status: 'REQUESTED' });
+    const [back] = await expectDetailsApart(org, 'shop.offDelivery', 'shop.sell');
+    expect(back.before).toMatchObject({ deliveryId: first });
+
+    // Put on the next visit: allowed again, and the member is told again (a message of its own per visit).
+    const second = await bookVisit();
     await call(counter.addToDelivery, lib, { orgId: org, shopOrderId: sold.shopOrderId });
-    await delivery.update({ status: 'COMPLETED', outcome: 'DELIVERED' });
+    const told = await db.collection(`orgs/${org}/whatsappOutbox`).where('event', '==', 'shop_order_ready').get();
+    expect(told.size).toBe(2);
+    expect(told.docs.map((d) => d.get('vars.how'))).toEqual(['It comes with your next home delivery', 'It comes with your next home delivery']);
+
+    // Delivered, but the rider didn't tick the order (it wasn't in the bag): not handed over, back to paid.
+    await sendOut(second);
+    await report(second);
+    expect((await get(`deliveries/${second}`)).shopOrders).toEqual([expect.objectContaining({ orderId: sold.shopOrderId, outcome: 'NOT_DELIVERED' })]);
     expect(await runShopOrg(org)).toMatchObject({ delivered: 1 });
-    expect(await order(sold.shopOrderId)).toMatchObject({ status: 'HANDED_OVER', held: false });
+    expect(await order(sold.shopOrderId)).toMatchObject({ status: 'PAID', deliveryId: null, held: true });
+    expect(await balance(bookmark)).toMatchObject({ onHand: 20, held: 2 });
+
+    // Collected at the counter in the end, while on a third visit that hasn't gone out: taken off that visit.
+    const third = await bookVisit();
+    await call(counter.addToDelivery, lib, { orgId: org, shopOrderId: sold.shopOrderId });
+    await call(counter.handOver, lib, { orgId: org, shopOrderId: sold.shopOrderId });
+    expect((await get(`deliveries/${third}`)).shopOrders).toEqual([]);
+    expect(await order(sold.shopOrderId)).toMatchObject({ status: 'HANDED_OVER' });
     expect(await balance(bookmark)).toMatchObject({ onHand: 18, held: 0 });
+  });
+
+  it('a paid order cancelled while its visit hasn’t gone out is taken off the visit', async () => {
+    await deliveryOn();
+    const sold = await sell({ handOver: false });
+    const visit = await bookVisit();
+    await call(counter.addToDelivery, lib, { orgId: org, shopOrderId: sold.shopOrderId });
+    await call(counter.cancel, finance, { orgId: org, shopOrderId: sold.shopOrderId, reason: 'Changed their mind' });
+    expect((await get(`deliveries/${visit}`)).shopOrders).toEqual([]);
+    expect(await order(sold.shopOrderId)).toMatchObject({ status: 'CANCELLED', deliveryId: null, refund: 'DUE' });
+    expect(await balance(bookmark)).toMatchObject({ onHand: 20, held: 0 });
+  });
+
+  it('the shop job gives lapsed holds back even where the shop was switched off meanwhile', async () => {
+    const { shopOrderId } = await place([{ itemId: bag, qty: 1 }]);
+    await pay(shopOrderId);
+    await call(modules.set, sa, { orgId: org, branchId: central, states: { shop: 'OFF' } });
+    await db.doc(`orgs/${org}/shopOrders/${shopOrderId}`).update({ holdUntil: Timestamp.fromMillis(Date.now() - 60_000) });
+    expect(await runShopOrg(org)).toMatchObject({ lapsed: 1 });
+    expect(await balance(bag)).toMatchObject({ onHand: 1, held: 0 });
+    expect(await order(shopOrderId)).toMatchObject({ status: 'PLACED', held: false, pay: null });
   });
 
   it('lists a branch’s orders for its staff only', async () => {

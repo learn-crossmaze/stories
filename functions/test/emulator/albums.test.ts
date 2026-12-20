@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import * as albums from '../../src/albums/albums.js';
 import { archiveOld, runAlbumsJob } from '../../src/albums/job.js';
 import * as mine from '../../src/albums/member.js';
+import { issuePass } from '../../src/albums/passes.js';
 import * as photos from '../../src/albums/photos.js';
 import * as plans from '../../src/billing/plans.js';
 import { db } from '../../src/core/firebase.js';
@@ -233,6 +234,25 @@ describe('in the member area', () => {
     expect(await readAs(asha.uid, photo.path)).toBe(403);
     await publish(albumId, bm, { planIds: [planId] });
     expect((await list()).albums).toEqual([]);
+  });
+
+  it('a member opening an album just as it is taken back is left no pass', async () => {
+    const ashaId = await register('Asha Rao', { email: 'asha@stories.test' });
+    const asha = await createUser('asha@stories.test');
+    await call(me.overview, asha, {}, null);
+    const albumId = await newAlbum();
+    await addPhoto(albumId);
+    await publish(albumId);
+    const stillPublished = (a: { status: string }) => a.status === 'PUBLISHED';
+    // The member's read saw it published; it is taken back before the pass is written: no pass, and "not found".
+    await db.doc(`orgs/${org}/albums/${albumId}`).update({ status: 'DRAFT' });
+    expect(await failure(issuePass(org, asha.uid, albumId, central, stillPublished))).toBe('NOT_FOUND');
+    expect((await db.doc(`orgs/${org}/albumPasses/${asha.uid}_${albumId}`).get()).exists).toBe(false);
+    // Opening it and taking it back at once: whichever comes first, no pass is left once both are done.
+    await db.doc(`orgs/${org}/albums/${albumId}`).update({ status: 'PUBLISHED' });
+    await Promise.allSettled([call(mine.one, asha, { orgId: org, memberId: ashaId, albumId }, null), call(albums.unpublish, bm, { orgId: org, albumId })]);
+    expect((await get(`albums/${albumId}`)).status).toBe('DRAFT');
+    expect((await db.doc(`orgs/${org}/albumPasses/${asha.uid}_${albumId}`).get()).exists).toBe(false);
   });
 
   it('a member (or the parent for a child) says no to photos, once per change, audited', async () => {

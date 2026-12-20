@@ -5,14 +5,30 @@
 // see a photo is decided here, in one place, and stops a few hours after it was last decided.
 import { Timestamp } from 'firebase-admin/firestore';
 
+import { errors } from '../core/errors.js';
 import { sweep } from '../core/sweep.js';
 import { db } from '../core/firebase.js';
-import { PASS_HOURS, passesCol, passRef } from './model.js';
+import { type Album, albumsCol, PASS_HOURS, passesCol, passRef } from './model.js';
 
-/** Gives `uid` a pass to an album's photos for PASS_HOURS from now (after the caller decided they may see it). */
-export async function issuePass(orgId: string, uid: string, albumId: string, branchId: string): Promise<Date> {
+/**
+ * Gives `uid` a pass to an album's photos for PASS_HOURS from now (after the caller decided they may see it). With
+ * `stillOpen` the pass is written in a transaction that reads the album again and refuses (as not found) one that no
+ * longer passes: an album taken back while a member was opening it never leaves them a pass, since either this
+ * transaction reads it taken back, or the pass is written before the take-back commits and its after-step
+ * (`revokePasses`) ends it with the others (D77).
+ */
+export async function issuePass(orgId: string, uid: string, albumId: string, branchId: string, stillOpen?: (album: Album) => boolean): Promise<Date> {
   const expiresAt = new Date(Date.now() + PASS_HOURS * 3_600_000);
-  await passRef(orgId, uid, albumId).set({ uid, albumId, branchId, expiresAt: Timestamp.fromDate(expiresAt) });
+  const pass = { uid, albumId, branchId, expiresAt: Timestamp.fromDate(expiresAt) };
+  if (!stillOpen) {
+    await passRef(orgId, uid, albumId).set(pass);
+    return expiresAt;
+  }
+  await db.runTransaction(async (tx) => {
+    const now = await tx.get(albumsCol(orgId).doc(albumId));
+    if (!now.exists || !stillOpen(now.data() as Album)) throw errors.notFound('Album');
+    tx.set(passRef(orgId, uid, albumId), pass);
+  });
   return expiresAt;
 }
 

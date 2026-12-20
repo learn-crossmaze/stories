@@ -3,7 +3,8 @@
 Bookmarks, bags, stationery, merchandise and the branch's own supplies: the organization's **items**, their **stock at
 each branch**, and every **move** of it — received (from a purchase order or not), sent to another branch, used at
 the branch, sold in the members' shop (docs/SHOP.md), written off with a reason, and corrected by a **count**. Stock
-never goes below zero, nor below what paid shop orders hold, without a reason (D78). Each branch is told once when an
+never goes below zero, nor below what shop orders hold (being paid for, or paid and not handed over), without a
+reason (D78). Each branch is told once when an
 item falls to its **low level**.
 
 - Server: `functions/src/stock/` — `model.ts` (items, balances, moves, limits), `ledger.ts` (every change to a
@@ -30,8 +31,8 @@ An item has a SKU (2–24 capitals, digits or dashes, unique in the organization
 kind, what it is counted in, a price in paise including GST, a GST rate and HSN code (for tax invoices,
 docs/INVOICES.md), whether it is for sale, and a low level. Archived items take no new moves.
 
-Each item's stock at a branch is a balance (`stock/{branchId}_{itemId}`): **on hand** and **held** (paid shop
-orders not yet handed over). Free stock is on hand less held. Every change goes through `BranchStock` in `ledger.ts`,
+Each item's stock at a branch is a balance (`stock/{branchId}_{itemId}`): **on hand** and **held** (shop
+orders being paid for, for up to 20 minutes while the member pays (D79), and paid orders not yet handed over). Free stock is on hand less held. Every change goes through `BranchStock` in `ledger.ts`,
 which reads the balances first, applies the changes, and writes each balance with a move recording what was there
 after. A change that would leave on hand below zero, or below what is held, is refused (`STOCK_SHORT`, in plain words
 naming the item) unless it carries a `shortReason`, which only those with `stock.writeOff` may give; the move keeps
@@ -39,14 +40,16 @@ it.
 
 ## 3. Moves
 
-- **Received** at a branch, with a purchase order's reference when purchasing is on.
+- **Received** at a branch, with a purchase order's reference when purchasing is on: an approved, sent or partly
+  received order of the branch (purchasing's own receiving statuses); one received in full or closed is refused.
 - **Used** at the branch (`stock.manage`) or **written off** with a reason (`stock.writeOff`).
 - **Transfers**: sending takes the items out at once (`TRANSFER_OUT`); the other branch marks it received
   (`TRANSFER_IN`), or the sender cancels it on the way and the items come back (`TRANSFER_BACK`). A transfer is
   `SENT`, `RECEIVED` or `CANCELLED` and moves once: two people receiving at once, one is refused (`TRANSFER_NOT_SENT`).
 - **Counts**: the counted numbers for some items; each difference from on hand is a `COUNT` move, and the count is
-  kept with what was expected and found. A difference needs a reason. A count below what paid orders hold is refused
-  (`STOCK_COUNT_BELOW_HELD`): cancel those orders first.
+  kept with what was expected and found. A difference needs a reason. A count below what shop orders hold is refused
+  (`STOCK_COUNT_BELOW_HELD`): wait a few minutes for payments under way to finish (an unpaid hold lapses by itself),
+  or hand over or cancel the paid orders, then count again.
 - **Sold**: from the shop, when an order is handed over (docs/SHOP.md).
 
 ## 4. Low stock

@@ -13,6 +13,8 @@ import { db } from '../core/firebase.js';
 import { DEFAULT_PATTERNS, reserveCodes } from '../core/numbering.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
+import { deliveriesCol, type Delivery } from '../delivery/model.js';
+import { putShopOrder, shopOnVisit, takeShopOrderOff } from '../delivery/shopOrders.js';
 import { SHOP_ORDER_STATUSES, shopOrderMachine } from '../machines/shop.js';
 import { BranchStock } from '../stock/ledger.js';
 import { loadItems } from '../stock/model.js';
@@ -138,13 +140,34 @@ async function heldStock(tx: FirebaseFirestore.Transaction, orgId: string, order
   return stock;
 }
 
-/** Tells the member their order is ready (WhatsApp and email where the branch sends them), once per order and way. */
-function tellReady(tx: FirebaseFirestore.Transaction, orgId: string, orderId: string, order: ShopOrder, how: 'COLLECT' | 'DELIVERY') {
+/**
+ * Tells the member their order is ready (WhatsApp and email where the branch sends them): once to collect, and once
+ * per home delivery it is put on (an order whose visit failed comes back to paid and may go on the next one).
+ */
+function tellReady(tx: FirebaseFirestore.Transaction, orgId: string, orderId: string, order: ShopOrder, deliveryId: string | null) {
   queueEvent(tx, {
-    id: `shop_ready_${orderId}_${how}`, orgId, branchId: order.branchId, event: 'shop_order_ready', memberId: order.memberId,
-    vars: { order_number: order.number, items: itemsText(order.lines), how: how === 'COLLECT' ? 'Collect it at the counter' : 'It comes with your next home delivery' },
+    id: `shop_ready_${orderId}_${deliveryId ?? 'COLLECT'}`, orgId, branchId: order.branchId, event: 'shop_order_ready', memberId: order.memberId,
+    vars: { order_number: order.number, items: itemsText(order.lines), how: deliveryId ? 'It comes with your next home delivery' : 'Collect it at the counter' },
     ref: { shopOrderId: orderId },
   });
+}
+
+/**
+ * The home delivery a ready order is on (read before any write). Refused while the visit is out: the order is in the
+ * rider's bag until the visit is reported. Otherwise says whether it was handed over at the door, and `takeOff` takes
+ * it off a visit that hasn't gone out yet.
+ */
+async function readVisit(tx: Transaction, orgId: string, orderId: string, order: ShopOrder) {
+  if (order.status !== 'READY' || !order.deliveryId) return null;
+  const ref = deliveriesCol(orgId).doc(order.deliveryId);
+  const snap = await tx.get(ref);
+  if (!snap.exists) return null;
+  const d = snap.data() as Delivery;
+  if (d.status === 'OUT') throw errors.conflict('ON_DELIVERY');
+  return {
+    delivered: shopOnVisit(d).some((e) => e.orderId === orderId && e.outcome === 'DELIVERED'),
+    takeOff: () => (d.status === 'REQUESTED' ? takeShopOrderOff(tx, ref, d, orderId) : undefined),
+  };
 }
 
 /** A paid order is ready to collect at the branch: the member is told. */
@@ -155,7 +178,7 @@ export const ready = command('shop-ready', z.strictObject({ orgId: id, shopOrder
   const stock = await heldStock(tx, input.orgId, order);
   stock.write(tx);
   tx.update(ref, { status: shopOrderMachine.assert(order.status, 'READY', { action: 'shop.ready' }), held: true, fulfilment: 'COLLECT', readyAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-  tellReady(tx, input.orgId, ref.id, order, 'COLLECT');
+  tellReady(tx, input.orgId, ref.id, order, null);
   recordAudit(tx, doer(actor, requestId), input.orgId, {
     action: 'shop.ready', entityType: 'shopOrder', entityId: ref.id, branchId: order.branchId, memberId: order.memberId, before: { status: 'PAID' }, after: { status: 'READY', how: 'COLLECT' },
   });
@@ -163,8 +186,9 @@ export const ready = command('shop-ready', z.strictObject({ orgId: id, shopOrder
 });
 
 /**
- * A paid order goes with the member's next home delivery from the branch (one not out yet): it is handed over when
- * that visit is reported delivered, and comes back to paid if the visit fails or is cancelled (the shop job).
+ * A paid order goes with the member's next home delivery from the branch (one not out yet): the visit lists it for
+ * packing and for the rider (delivery/shopOrders.ts), it is handed over once the visit reports it handed to the member,
+ * and comes back to paid otherwise (the shop job).
  */
 export const addToDelivery = command('shop-addToDelivery', z.strictObject({ orgId: id, shopOrderId: id }), async ({ actor, input, requestId }, tx) => {
   const { ref, order } = await loadOrder(tx, input.orgId, input.shopOrderId);
@@ -175,25 +199,31 @@ export const addToDelivery = command('shop-addToDelivery', z.strictObject({ orgI
   if (!next) throw errors.conflict('NO_OPEN_DELIVERY');
   const stock = await heldStock(tx, input.orgId, order);
   stock.write(tx);
+  putShopOrder(tx, next.ref, next.data() as Delivery, { orderId: ref.id, number: order.number, items: itemsText(order.lines) });
   tx.update(ref, {
     status: shopOrderMachine.assert(order.status, 'READY', { action: 'shop.ready' }), held: true, fulfilment: 'DELIVERY', deliveryId: next.id,
     readyAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
   });
-  tellReady(tx, input.orgId, ref.id, order, 'DELIVERY');
+  tellReady(tx, input.orgId, ref.id, order, next.id);
   recordAudit(tx, doer(actor, requestId), input.orgId, {
     action: 'shop.ready', entityType: 'shopOrder', entityId: ref.id, branchId: order.branchId, memberId: order.memberId, before: { status: 'PAID' }, after: { status: 'READY', how: 'DELIVERY', deliveryId: next.id },
   });
   return { shopOrderId: ref.id, status: 'READY' as const, deliveryId: next.id };
 });
 
-/** The member has the order: its held items leave the stock as sold. */
+/**
+ * The member has the order (at the counter): its held items leave the stock as sold. One put on a home delivery that
+ * hasn't gone out is taken off it; one out with the rider waits for the visit's report.
+ */
 export const handOver = command('shop-handOver', z.strictObject({ orgId: id, shopOrderId: id }), async ({ actor, input, requestId }, tx) => {
   const { ref, order } = await loadOrder(tx, input.orgId, input.shopOrderId);
   await actor.require('shop.sell', input.orgId, order.branchId, tx);
   if (order.status !== 'PAID' && order.status !== 'READY') throw errors.conflict('ORDER_STATE');
+  const visit = await readVisit(tx, input.orgId, ref.id, order);
   const stock = await heldStock(tx, input.orgId, order);
   sellHeld(stock, order, ref.id, actor);
   stock.write(tx);
+  visit?.takeOff();
   tx.update(ref, {
     status: shopOrderMachine.assert(order.status, 'HANDED_OVER', { action: 'shop.handOver' }), held: false,
     handedOverAt: FieldValue.serverTimestamp(), handedOverBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
@@ -206,7 +236,9 @@ export const handOver = command('shop-handOver', z.strictObject({ orgId: id, sho
 
 /**
  * Cancels an order, with a reason: one waiting for payment (whoever sells at the branch), or a paid one (those who may
- * cancel paid orders), whose items go back into the stock and whose payment is then to be refunded on Payments.
+ * cancel paid orders), whose items go back into the stock and whose payment is then to be refunded on Payments. One on
+ * a home delivery is taken off it before the visit goes out; while it is out, or once it was handed over at the door,
+ * it can't be cancelled.
  */
 export const cancel = command(
   'shop-cancel',
@@ -216,11 +248,14 @@ export const cancel = command(
     const paid = order.status === 'PAID' || order.status === 'READY';
     await actor.require(paid ? 'shop.cancel' : 'shop.sell', input.orgId, order.branchId, tx);
     if (order.status !== 'PLACED' && !paid) throw errors.conflict('ORDER_STATE');
+    const visit = await readVisit(tx, input.orgId, ref.id, order);
+    if (visit?.delivered) throw errors.conflict('ORDER_STATE', 'This order was handed to the member with their home delivery, so it can’t be cancelled.');
     const stock = order.held ? await orderStock(tx, input.orgId, order) : null;
     if (stock) {
       releaseItems(stock, order);
       stock.write(tx);
     }
+    visit?.takeOff();
     tx.update(ref, {
       status: shopOrderMachine.assert(order.status, 'CANCELLED', { action: 'shop.cancel' }), held: false, holdUntil: null, deliveryId: null,
       refund: paid ? 'DUE' : null, cancelReason: input.reason, cancelledAt: FieldValue.serverTimestamp(), cancelledBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),

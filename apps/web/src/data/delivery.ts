@@ -71,9 +71,18 @@ export interface Delivery {
   handedTo?: string | null;
   cancelReason?: string | null;
   requestedBy: 'MEMBER' | 'STAFF';
+  /** Paid shop orders going out with the visit, and whether each was handed over at the door (null until reported). */
+  shopOrders?: ShopOnVisit[];
   requestedAt: string;
   dispatchedAt?: string;
   closedAt?: string;
+}
+
+export interface ShopOnVisit {
+  orderId: string;
+  number: string;
+  items: string;
+  outcome: 'DELIVERED' | 'NOT_DELIVERED' | null;
 }
 
 export type HandoverStatus = 'WAITING' | 'VERIFIED' | 'LOCKED' | 'CONFIRMED';
@@ -227,7 +236,7 @@ export const syncDeliveries = (orgId: string, branchId: string, deliveryId: stri
 export const reportDelivery = (
   orgId: string,
   deliveryId: string,
-  r: { outcome: 'DELIVERED' | 'FAILED'; collectedLoanIds: string[]; failReason: string; handedTo: string; fee: { method: string; reference: string } | null },
+  r: { outcome: 'DELIVERED' | 'FAILED'; collectedLoanIds: string[]; failReason: string; handedTo: string; fee: { method: string; reference: string } | null; shopHanded: string[] },
 ) => command<{ status: DeliveryStatus }>('deliveries-report', { orgId, deliveryId, ...r });
 export const receiveDelivery = (orgId: string, deliveryId: string) => command<{ status: DeliveryStatus; returned: number }>('deliveries-receive', { orgId, deliveryId });
 export const cancelDelivery = (orgId: string, deliveryId: string, reason: string) => command('deliveries-cancel', { orgId, deliveryId, reason });

@@ -105,12 +105,25 @@ function Books({ d }: { d: Delivery }) {
           <strong>{dt.booksBack}:</strong> {back.join(', ')}
         </p>
       )}
+      <ShopOrders d={d} />
       {d.note && (
         <p className="small muted">
           <strong>{dt.note}:</strong> {d.note}
         </p>
       )}
     </>
+  );
+}
+
+/** Paid shop orders going out with the visit (docs/DELIVERY.md §10), and what the report said of each. */
+function ShopOrders({ d }: { d: Delivery }) {
+  const list = d.shopOrders ?? [];
+  if (!list.length) return null;
+  return (
+    <p className="small">
+      <strong>{dt.shopOrders}:</strong>{' '}
+      {list.map((o) => `${o.number} (${o.items})${o.outcome ? ` · ${dt.shopOutcome[o.outcome]}` : ''}`).join('; ')}
+    </p>
   );
 }
 
@@ -408,6 +421,11 @@ function DispatchDialog({
         {delivery.slot && `, ${delivery.slot}`} · {oneLine(delivery.address)}
       </p>
       {delivery.note && <p className="small muted">{delivery.note}</p>}
+      {(delivery.shopOrders ?? []).length > 0 && (
+        <Notice tone="warn">
+          <strong>{dt.shopPack}:</strong> {delivery.shopOrders!.map((o) => `${o.number} (${o.items})`).join('; ')}
+        </Notice>
+      )}
       {sends && (
         <>
           <ScanInput
@@ -559,6 +577,8 @@ function ReportForm({
   const [reason, setReason] = useState('');
   const [feeMethod, setFeeMethod] = useState<string>('');
   const [feeRef, setFeeRef] = useState('');
+  const shopOrders = delivery.shopOrders ?? [];
+  const [shopHanded, setShopHanded] = useState<string[]>(shopOrders.map((o) => o.orderId));
   const collects = delivery.kind !== 'DELIVER';
   // "Try again" goes away when pressed: focus moves to the group it was in, where the books then appear.
   const books = useRef<HTMLFieldSetElement>(null);
@@ -575,6 +595,7 @@ function ReportForm({
       failReason: outcome === 'FAILED' ? reason.trim() : '',
       handedTo: handedTo.trim(),
       fee: outcome === 'DELIVERED' && feeMethod ? { method: feeMethod, reference: feeRef.trim() } : null,
+      shopHanded: outcome === 'DELIVERED' ? shopHanded : [],
     });
     onSaved();
     onClose();
@@ -629,6 +650,22 @@ function ReportForm({
                   </label>
                 ))
               )}
+            </fieldset>
+          )}
+          {shopOrders.length > 0 && (
+            <fieldset className="checklist">
+              <legend>{dt.shopHanded}</legend>
+              <p className="muted small">{dt.shopHandedHint}</p>
+              {shopOrders.map((o) => (
+                <label key={o.orderId} className="check">
+                  <input
+                    type="checkbox"
+                    checked={shopHanded.includes(o.orderId)}
+                    onChange={(e) => setShopHanded(e.target.checked ? [...shopHanded, o.orderId] : shopHanded.filter((x) => x !== o.orderId))}
+                  />
+                  {o.number} <span className="small">{o.items}</span>
+                </label>
+              ))}
             </fieldset>
           )}
           {delivery.fee.status === 'DUE' && (

@@ -76,10 +76,12 @@ export const one = query(
     const member = await ownMember(actor, input.orgId, input.memberId);
     const { album } = await loadAlbum(null, input.orgId, input.albumId);
     // An album that does not reach the member reads as not there, whatever it is.
-    if (!reaches(album, member, await currentPlan(input.orgId, member))) throw errors.notFound('Album');
+    const planId = await currentPlan(input.orgId, member);
+    if (!reaches(album, member, planId)) throw errors.notFound('Album');
     const photos = await photosCol(input.orgId).where('albumId', '==', input.albumId).orderBy('addedAt').limit(MAX_PHOTOS).get();
     actor.assertDecided();
-    const pass = await issuePass(input.orgId, actor.uid, input.albumId, album.branchId);
+    // Checked again as the pass is written: an album taken back meanwhile leaves no pass behind.
+    const pass = await issuePass(input.orgId, actor.uid, input.albumId, album.branchId, (now) => reaches(now, member, planId));
     return {
       album: { id: input.albumId, title: album.title, eventDate: album.eventDate, description: album.description, photoCount: album.photoCount },
       photos: photos.docs.map((p) => {

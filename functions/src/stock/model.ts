@@ -45,8 +45,9 @@ export interface StockItem {
 }
 
 /**
- * An item's stock at a branch. `onHand` is what is on the shelf; `held` is how much of it paid shop orders hold, so
- * what can still be sold or used is `onHand - held`. Low is judged on that.
+ * An item's stock at a branch. `onHand` is what is on the shelf; `held` is how much of it shop orders hold (while the
+ * member pays, and once paid until handed over), so what can still be sold or used is `onHand - held`. Low is judged
+ * on that.
  */
 export interface Balance {
   branchId: string;
@@ -101,7 +102,7 @@ export async function loadItems(tx: Transaction, orgId: string, itemIds: string[
   return new Map(snaps.map((s) => [s.id, s.data() as StockItem]));
 }
 
-/** What can still be sold or used: on the shelf and not held for a paid order. */
+/** What can still be sold or used: on the shelf and not held for a shop order. */
 export const available = (b: Pick<Balance, 'onHand' | 'held'>) => b.onHand - b.held;
 
 /** The level below which an item is low at a branch (0: never). */

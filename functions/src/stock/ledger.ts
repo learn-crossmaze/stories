@@ -1,7 +1,8 @@
 // Moving stock (docs/STOCK.md §2): every action that changes an item's stock at a branch goes through here, so each
 // change writes its balance and a move with what was there after, and the rules hold everywhere: stock never goes
-// below zero, nor below what paid shop orders hold, unless whoever moves it gives a reason (and may write stock off);
-// low stock is marked once each time it falls to its level, for the stock job to tell staff.
+// below zero, nor below what shop orders hold (being paid for, or paid and not handed over), unless whoever moves it
+// gives a reason (and may write stock off); low stock is marked once each time it falls to its level, for the stock
+// job to tell staff.
 import { FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore';
 
 import { errors, type RuleReason } from '../core/errors.js';
@@ -31,7 +32,7 @@ export interface Change {
   kind: MoveKind | null;
   /** The change to what is on the shelf (negative: out). */
   onHand: number;
-  /** The change to what paid shop orders hold (negative: released or sold from the hold). */
+  /** The change to what shop orders hold (negative: released or sold from the hold). */
   held?: number;
   note?: string;
   ref?: MoveRef;

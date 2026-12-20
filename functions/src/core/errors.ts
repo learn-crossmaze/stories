@@ -355,7 +355,7 @@ export const REASONS = {
   SKU_TAKEN: { kind: 'failed-precondition', message: 'Another item already has this SKU. Choose another.' },
   ITEM_INACTIVE: { kind: 'failed-precondition', message: 'This item is archived. Make it active again under Items first.' },
   STOCK_SHORT: { kind: 'failed-precondition', message: 'There isn’t that much in stock at this branch. Check the numbers, or count the stock first.' },
-  STOCK_COUNT_BELOW_HELD: { kind: 'failed-precondition', message: 'Fewer were counted than are held for paid shop orders. Cancel or hand over those orders first, or count again.' },
+  STOCK_COUNT_BELOW_HELD: { kind: 'failed-precondition', message: 'Fewer were counted than are held for shop orders (being paid for, or paid and not handed over yet). Wait a few minutes for payments under way to finish, or hand over or cancel those orders, then count again.' },
   TRANSFER_NOT_SENT: { kind: 'failed-precondition', message: 'This transfer was already received or cancelled.' },
   SOLD_OUT: { kind: 'failed-precondition', message: 'Sorry, not enough of this item is left at your branch. Change the quantity or choose something else.' },
   NOT_FOR_SALE: { kind: 'failed-precondition', message: 'This item isn’t for sale in the shop.' },
@@ -365,6 +365,7 @@ export const REASONS = {
   NOT_HELD: { kind: 'failed-precondition', message: 'Not enough stock is held for this order yet. Receive or count the stock, then try again.' },
   REFUND_NOT_DONE: { kind: 'failed-precondition', message: 'This order’s payment hasn’t been refunded in full yet. Refund it on Payments first.' },
   NO_OPEN_DELIVERY: { kind: 'failed-precondition', message: 'This member has no home delivery waiting to go out. Book one first, or hand the order over at the branch.' },
+  ON_DELIVERY: { kind: 'failed-precondition', message: 'This order is out with a home delivery. Wait until the visit is reported, then try again.' },
 
   // ---- The website, WhatsApp and email.
   EMAIL_ERROR: { kind: 'failed-precondition', message: "The email couldn't be sent. Please try again." },

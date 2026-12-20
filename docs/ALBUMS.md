@@ -66,7 +66,9 @@ The files have no download token and no public address. Opening an album (`album
 signed-in person read the album's files only while their pass has not expired. The browser reads each photo with the
 Storage SDK as the person (`PrivateImage`), so a copied address does not work for anyone else or after the pass ends.
 Taking an album back from members or deleting it ends every pass to it at once (staff get a new one when they reopen
-it).
+it). A member's pass is written in a transaction that reads the album again, so a member opening it just as it is
+taken back is refused, or gets a pass written before the take-back commits, which the take-back's own step then ends:
+either way no pass is left.
 Storage rules reading Firestore needs the Storage service agent to have Firestore read access (granted when the rules
 are first deployed; docs/DEPLOYMENT.md).
 

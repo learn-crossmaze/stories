@@ -246,6 +246,20 @@ export interface Delivery {
   outcome: 'DELIVERED' | 'FAILED' | null;
   failReason: string | null;
   requestedBy: 'MEMBER' | 'STAFF';
+  /** Paid shop orders that go out with this visit (delivery/shopOrders.ts; absent: none). */
+  shopOrders?: ShopOnVisit[];
+}
+
+/**
+ * A members' shop order that goes with a visit (docs/DELIVERY.md §10): what to pack, and what the rider or courier
+ * reported (null until then). The shop hands the order over only once it reads DELIVERED here.
+ */
+export interface ShopOnVisit {
+  orderId: string;
+  number: string;
+  /** What to pack, in words: "2 × Bookmark set, 1 × Tote bag". */
+  items: string;
+  outcome: 'DELIVERED' | 'NOT_DELIVERED' | null;
 }
 
 /**

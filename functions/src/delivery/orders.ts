@@ -47,6 +47,7 @@ import {
   feeFor,
 } from './model.js';
 import { handedOver, newHandover } from './handover.js';
+import { reportShopOrders } from './shopOrders.js';
 import { prepareBooking, type PreparedPlace } from './maps.js';
 
 // Home delivery orders (docs/DELIVERY.md §2–3): request, dispatch, the
@@ -339,6 +340,8 @@ export const report = command(
     failReason: z.string().trim().max(200).default(''),
     handedTo: z.string().trim().max(80).default(''),
     fee: z.strictObject({ method: z.enum(FEE_METHODS), reference: z.string().trim().max(60).default('') }).nullable().default(null),
+    /** The shop orders on the visit that were handed to the member (the rest were not): delivery/shopOrders.ts. */
+    shopHanded: z.array(id).max(20).default([]),
   }),
   async ({ actor, input, requestId }, tx) => {
     const { ref, d } = await loadDelivery(tx, input.orgId, input.deliveryId);
@@ -353,6 +356,7 @@ export const report = command(
     if (!collects(d.kind) && input.collectedLoanIds.length) throw errors.invalid('This delivery does not collect books.');
     if (input.fee && (!delivered || d.fee.status !== 'DUE')) throw errors.invalid('There is no delivery fee to collect.');
     if (input.fee) checkFeeReference(input.fee.method, input.fee.reference);
+    const shopOrders = reportShopOrders(d, delivered, input.shopHanded);
     const loans = await Promise.all(input.collectedLoanIds.map((l) => tx.get(db.doc(`orgs/${input.orgId}/loans/${l}`))));
     for (const l of loans) {
       if (!l.exists || l.get('memberId') !== d.memberId || l.get('status') !== 'ACTIVE') throw errors.conflict('NOT_ON_LOAN', 'One of the collected books is not on loan to this member.');
@@ -374,7 +378,8 @@ export const report = command(
       ? { status: 'WITH_RIDER', amountMinor: fee.amountMinor, paymentId: fee.paymentId!, with: d.rider ? { uid: d.rider.uid, name: d.rider.name } : { uid: null, name: d.courier?.name || doerOf(actor).name } }
       : null;
     tx.update(ref, {
-      status, outcome: input.outcome, collected, fee, ...(feeCash ? { feeCash } : {}), failReason: delivered ? null : input.failReason, handedTo: input.handedTo || null,
+      status, outcome: input.outcome, collected, fee, ...(feeCash ? { feeCash } : {}), ...(shopOrders ? { shopOrders } : {}),
+      failReason: delivered ? null : input.failReason, handedTo: input.handedTo || null,
       reportedAt: FieldValue.serverTimestamp(), reportedBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
       ...(status === 'RETURNING' ? {} : { closedAt: FieldValue.serverTimestamp() }),
     });
@@ -384,7 +389,10 @@ export const report = command(
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: delivered ? 'delivery.delivered' : 'delivery.failed', entityType: 'delivery', entityId: input.deliveryId, branchId: d.branchId, memberId: d.memberId,
       before: { status: 'OUT' },
-      after: { status, collected: collected.map((c) => c.copyCode), feePaid: !!input.fee, feePaymentId: fee.paymentId ?? null, feeWithRider: !!feeCash, reason: input.failReason || null },
+      after: {
+        status, collected: collected.map((c) => c.copyCode), feePaid: !!input.fee, feePaymentId: fee.paymentId ?? null, feeWithRider: !!feeCash, reason: input.failReason || null,
+        ...(shopOrders ? { shopOrders: shopOrders.map((o) => ({ number: o.number, outcome: o.outcome })) } : {}),
+      },
     });
     return { status, paymentId: input.fee ? (fee.paymentId ?? null) : null };
   },

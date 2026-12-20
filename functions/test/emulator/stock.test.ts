@@ -108,6 +108,18 @@ describe('moving stock', () => {
     expect(await failure(call(items.moves, northLib, { orgId: org, branchId: central }, null))).toBe('FORBIDDEN');
   });
 
+  it('is received against a purchase order still to be received, never one received in full', async () => {
+    const po = db.collection(`orgs/${org}/purchaseOrders`).doc();
+    await po.set({ branchId: central, number: 'CEN-PO-00001', status: 'RECEIVED' });
+    const fromPo = () => call<{ lines: { onHand: number }[] }>(moves.receive, lib, { orgId: org, branchId: central, lines: [{ itemId: bookmark, qty: 4 }], purchaseOrderId: po.id });
+    expect(await refusal(fromPo())).toMatchObject({ reason: 'INVALID_INPUT', message: 'Stock is received against an approved or sent order.' });
+    expect((await balance(central))?.onHand ?? 0).toBe(0);
+    await po.update({ status: 'PARTLY_RECEIVED' });
+    expect((await fromPo()).lines[0].onHand).toBe(4);
+    const fromOrder = await db.collection(`orgs/${org}/stockMoves`).where('ref.purchaseOrderId', '==', po.id).get();
+    expect(fromOrder.docs.map((d) => d.get('ref.purchaseOrderNumber'))).toEqual(['CEN-PO-00001']);
+  });
+
   it('an archived item is not received; off at a branch, the router refuses', async () => {
     await item({ itemId: bookmark, status: 'ARCHIVED' });
     expect(await failure(receive(5))).toBe('ITEM_INACTIVE');

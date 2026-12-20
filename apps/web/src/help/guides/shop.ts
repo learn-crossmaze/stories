@@ -24,6 +24,8 @@ export const guide: Guide = {
       steps: [
         'Members order in their account and pay online. The items are kept for them for 20 minutes while they pay; if two people pay for the last one, the second is told it is sold out.',
         'Paid orders show "Paid". Press "Ready to collect": the member is told it waits at the branch. Or "Add to home delivery" when they asked for it with their next delivery.',
+        'An order on a home delivery is listed on that visit on the Deliveries board and in its dispatch window, so it goes in the bag. It is handed over when the rider ticks it in their report; if the visit fails, is cancelled, or the rider leaves it unticked, it comes back as "Paid" to collect or put on the next visit.',
+        'While the visit is out, the order can\'t be handed over at the counter or cancelled: wait for the report. Handing it over or cancelling it before the visit goes out takes it off the visit.',
         'Press "Hand over" when they collect it. The items then leave the branch’s stock.',
       ],
     },
@@ -41,7 +43,7 @@ export const guide: Guide = {
       'A shop order',
       start('Ordered in the member app, or sold at the counter', WHO.member),
       step('Paid: the items are held', WHO.stories),
-      ask('Collect or delivery?', { label: 'Delivery', text: 'Added to the next home delivery', to: 'delivery' }, { yes: 'Collect' }),
+      ask('Collect or delivery?', { label: 'Delivery', text: 'Added to the next home delivery; the rider ticks it in the report', to: 'delivery' }, { yes: 'Collect' }),
       step('Ready to collect: the member is told', WHO.counter),
       end('Handed over: the items leave the stock', 'delivery'),
     ),

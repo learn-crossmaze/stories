@@ -15,7 +15,7 @@ composition root) and are left out too.
 | `cashbook` | `machines` | `billing`, `delivery`, `expenses`, `shop` |
 | `catalogue` | `organization` | `billing`, `hr`, `imports`, `inventory`, `members`, `site`, `tools` |
 | `circulation` | `billing`, `inventory`, `machines`, `members`, `messaging` | `delivery`, `inventory`, `members`, `organization`, `tools` |
-| `delivery` | `billing`, `cashbook`, `circulation`, `inventory`, `machines`, `members`, `messaging` | `insights`, `members`, `tools` |
+| `delivery` | `billing`, `cashbook`, `circulation`, `inventory`, `machines`, `members`, `messaging` | `insights`, `members`, `shop`, `tools` |
 | `enquiries` | `machines`, `members` | - |
 | `expenses` | `cashbook`, `machines` | - |
 | `feedback` | `machines`, `members` | - |
@@ -34,7 +34,7 @@ composition root) and are left out too.
 | `purchasing` | `machines`, `messaging` | `inventory` |
 | `records` | `hr`, `members` | - |
 | `reviews` | `insights`, `machines` | - |
-| `shop` | `billing`, `cashbook`, `machines`, `members`, `messaging`, `stock` | - |
+| `shop` | `billing`, `cashbook`, `delivery`, `machines`, `members`, `messaging`, `stock` | - |
 | `site` | `billing`, `catalogue` | `platform` |
 | `stock` | `machines` | `shop` |
 | `tools` | `billing`, `catalogue`, `circulation`, `delivery`, `hr`, `inventory`, `machines`, `members`, `platform` | - |
@@ -127,6 +127,7 @@ flowchart LR
   reviews --> machines
   shop --> billing
   shop --> cashbook
+  shop --> delivery
   shop --> machines
   shop --> members
   shop --> messaging

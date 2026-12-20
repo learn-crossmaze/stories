@@ -28,6 +28,7 @@ export const guide: Guide = {
         'On "To dispatch", press "Dispatch" on the visit. The ready reservations are filled in; scan any other books going out.',
         'Choose the way: Own staff (pick the rider), Other courier (its name, reference and tracking link) or Porter ("Get fare" shows the quote).',
         'Tick "Waive the delivery fee for this visit" if it is free this time, then dispatch. The books are issued to the member and they are told who is coming.',
+        'Where the shop is on, a visit can carry the member\'s paid shop orders: the board and the dispatch window list them ("Pack these shop orders in the bag too"). Put them in the bag with the books.',
         'To send several visits with one rider, tick them on "To dispatch", choose the rider and press "Send N with …".',
       ],
     },
@@ -36,6 +37,7 @@ export const guide: Guide = {
       steps: [
         'Open My deliveries on your phone. Each visit shows the address, the books and the fee due.',
         'Press "Report", then "Delivered": who received it, the books you collected and whether you took the fee.',
+        'A visit with shop orders lists them under "Shop orders handed over", ticked. Untick any the member didn\'t get (not in the bag, or refused): only the ticked ones count as handed over; the others go back to the branch\'s Shop orders.',
         'Where the branch asks for a handover code, ask the member for the 4-digit code in their app, type it and press "Check code" before choosing Delivered. After 5 wrong codes it locks: call the branch.',
         'If you could not deliver, choose "Couldn\'t deliver" and give the reason.',
         'Bring the books back to the branch. Where the branch keeps a cash book, a fee taken in cash shows as "Cash with" you on the visit until you hand the cash in at the counter.',

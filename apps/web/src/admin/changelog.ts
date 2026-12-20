@@ -24,6 +24,46 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-20',
+    title: 'Event photo albums',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'MEMBERS'],
+    lines: [
+      'Members → Event photos: make an album for an event at your branch (title, date, a few words), add its photos (they are made smaller before they upload), write captions and tag the members in them.',
+      'Publish an album to the members of the branch, or only to members on chosen plans. Take it back or delete it whenever you need to.',
+      'Members and parents can say no to photos in their account, and you can record what they tell you on the member’s page. Tagging such a member shows a warning, and publishing an album that has them asks you to confirm you have permission for it.',
+      'Photos open only for someone signed in who may see the album: a photo’s address alone shows nothing.',
+      'To save space, albums are archived 12 months after their event (a Branch Owner can change this): the full-size photos are removed and the small copies stay.',
+      'Members: published albums are under Photos in your account.',
+      'A Super Admin switches it on (Master control → Modules).',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    title: 'Stock of bookmarks, bags and supplies',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
+    lines: [
+      'Collection → Stock keeps count of what each branch has that isn’t a book: bookmarks, bags, stationery, merchandise and supplies.',
+      'Keep the list of items (SKU, category, unit, price and GST rate) once for every branch. At each branch, record stock received (from a purchase order too), sent to another branch, used, and written off with a reason.',
+      'Count the stock now and then: Stories records each difference with the reason you give.',
+      'Stock never goes below zero unless a senior librarian or owner gives a reason.',
+      'Set a low level for an item and the branch’s staff get a notice when the stock falls to it.',
+      'A Super Admin switches it on (Master control → Modules).',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    title: 'The members’ shop',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'FINANCE_ADMIN', 'MEMBERS'],
+    lines: [
+      'Members can buy the branch’s items in their account (Shop) and pay online, then collect them at the branch or have them come with their next home delivery.',
+      'Members → Shop orders: sell at the counter, get online orders ready, put them on a home delivery and hand them over. The member gets a message when their order is ready.',
+      'An order put on a home delivery shows on the Deliveries board and in the dispatch window, so it goes in the bag; the rider ticks it as handed over when reporting the visit. It counts as handed over only then, and comes back to Shop orders if the visit fails or the rider leaves it unticked.',
+      'Paid items are kept aside for the order, so two members can’t buy the last one; cancelling an order puts its items back. A paid order cancelled is marked for a refund, made on Payments as usual.',
+      'Every sale has its receipt, and a tax invoice where your branch issues them.',
+      'A Super Admin switches it on (Master control → Modules).',
+    ],
+  },
+  {
     date: '2026-12-19',
     title: 'Import from your old system',
     for: ['SUPER_ADMIN', 'BRANCH_OWNER'],
@@ -52,45 +92,6 @@ export const RELEASES: Release[] = [
     for: ['SUPER_ADMIN'],
     lines: [
       'Organization → Organizations → Invite a franchise owner: when they accept, their franchise organization is made with Stories’ standard settings and them as its owner (with their record in People), ready for their branches and plans.',
-    ],
-  },
-  {
-    date: '2026-12-18',
-    title: 'Event photo albums',
-    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'MEMBERS'],
-    lines: [
-      'Members → Event photos: make an album for an event at your branch (title, date, a few words), add its photos (they are made smaller before they upload), write captions and tag the members in them.',
-      'Publish an album to the members of the branch, or only to members on chosen plans. Take it back or delete it whenever you need to.',
-      'Members and parents can say no to photos in their account, and you can record what they tell you on the member’s page. Tagging such a member shows a warning, and publishing an album that has them asks you to confirm you have permission for it.',
-      'Photos open only for someone signed in who may see the album: a photo’s address alone shows nothing.',
-      'To save space, albums are archived 12 months after their event (a Branch Owner can change this): the full-size photos are removed and the small copies stay.',
-      'Members: published albums are under Photos in your account.',
-      'A Super Admin switches it on (Master control → Modules).',
-    ],
-  },
-  {
-    date: '2026-12-18',
-    title: 'Stock of bookmarks, bags and supplies',
-    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
-    lines: [
-      'Collection → Stock keeps count of what each branch has that isn’t a book: bookmarks, bags, stationery, merchandise and supplies.',
-      'Keep the list of items (SKU, category, unit, price and GST rate) once for every branch. At each branch, record stock received (from a purchase order too), sent to another branch, used, and written off with a reason.',
-      'Count the stock now and then: Stories records each difference with the reason you give.',
-      'Stock never goes below zero unless a senior librarian or owner gives a reason.',
-      'Set a low level for an item and the branch’s staff get a notice when the stock falls to it.',
-      'A Super Admin switches it on (Master control → Modules).',
-    ],
-  },
-  {
-    date: '2026-12-18',
-    title: 'The members’ shop',
-    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN', 'MEMBERS'],
-    lines: [
-      'Members can buy the branch’s items in their account (Shop) and pay online, then collect them at the branch or have them come with their next home delivery.',
-      'Members → Shop orders: sell at the counter, get online orders ready, put them on a home delivery and hand them over. The member gets a message when their order is ready.',
-      'Paid items are kept aside for the order, so two members can’t buy the last one; cancelling an order puts its items back. A paid order cancelled is marked for a refund, made on Payments as usual.',
-      'Every sale has its receipt, and a tax invoice where your branch issues them.',
-      'A Super Admin switches it on (Master control → Modules).',
     ],
   },
   {

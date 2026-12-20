@@ -10,6 +10,7 @@ import { db } from '../core/firebase.js';
 import { requireModuleAt } from '../core/modules.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
+import { RECEIVING } from '../machines/purchasing.js';
 import { stockTransferMachine } from '../machines/stock.js';
 import { BranchStock } from './ledger.js';
 import { countsCol, iso, lines, loadItems, MAX_COUNT_LINES, MAX_LINES, MAX_QTY, qty, type StockItem, transfersCol } from './model.js';
@@ -17,8 +18,8 @@ import { countsCol, iso, lines, loadItems, MAX_COUNT_LINES, MAX_LINES, MAX_QTY, 
 const doer = (actor: Actor, requestId: string) => ({ actorUid: actor.uid, actorEmail: actor.email, requestId });
 const note = z.string().trim().max(300).default('');
 
-/** Purchase orders stock can be received against: approved, sent, or partly received (purchasing/). */
-const RECEIVABLE = new Set(['APPROVED', 'SENT', 'PARTLY_RECEIVED', 'RECEIVED']);
+/** Purchase orders stock can be received against: purchasing's own (approved, sent, or partly received; never one received in full). */
+const RECEIVABLE = new Set<string>(RECEIVING);
 
 /** Refuses an archived item for a move that brings stock in or sends it on (using up or writing off what is left is fine). */
 function requireActive(items: Map<string, StockItem>) {
@@ -214,7 +215,7 @@ export const count = command(
     const differences = counted.filter((c) => c.difference !== 0);
     if (differences.length && !input.reason) throw errors.invalid('Some numbers differ from the stock on record. Say why (a reason).', 'reason');
     const below = counted.find((c) => c.counted < c.held);
-    if (below) throw errors.conflict('STOCK_COUNT_BELOW_HELD', `${below.counted} of ${below.name} were counted, but ${below.held} are held for paid shop orders. Cancel or hand over those orders first, or count again.`);
+    if (below) throw errors.conflict('STOCK_COUNT_BELOW_HELD', `${below.counted} of ${below.name} were counted, but ${below.held} are held for shop orders (being paid for, or paid and not handed over yet). Wait a few minutes for payments under way to finish, or hand over or cancel those orders, then count again.`);
     for (const c of differences) stock.apply({ itemId: c.itemId, kind: 'COUNT', onHand: c.difference, note: input.reason, ref: { countId: ref.id }, shortReason: input.reason ?? null }, actor);
     stock.write(tx);
     tx.create(ref, {

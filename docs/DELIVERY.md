@@ -228,7 +228,8 @@ checked the location with Google, §8), `date`, `slot`, `note`, `holdIds` +
 at the door where the branch keeps a cash book: `status` WITH_RIDER/HANDED_IN, `amountMinor`, `paymentId`, `with`
 {uid, name}, then `entryId`, `receivedBy`, `receivedAt`), `method` (OWN, MANUAL, PORTER),
 `rider`, `courier`, `provider` (`key`, `orderId`, `status`, `raw`, `trackingUrl`, `fareMinor`, `partner`, `error`,
-`attempts`, `requestNo`, `requestSpent`, `syncedAt`), `outcome`, `failReason`, `handedTo`, `requestedBy` and timestamps (`requestedAt`,
+`attempts`, `requestNo`, `requestSpent`, `syncedAt`), `outcome`, `failReason`, `handedTo`, `requestedBy`, `shopOrders`
+(§10: `orderId`, `number`, `items`, `outcome` null/DELIVERED/NOT_DELIVERED) and timestamps (`requestedAt`,
 `dispatchedAt`, `reportedAt`, `receivedAt`, `cancelledAt`, `closedAt`). Indexes: member + status, member +
 requestedAt, branch + status + requestedAt, branch + closedAt, rider + status.
 
@@ -239,7 +240,8 @@ quote, book, sync, report, receive, cancel, recordFee, feesWithRiders, handInFee
 checkCode, confirmHandover); `me-requestDelivery`, `me-cancelDelivery`, `me-searchAddress`, `me-placeAddress` and
 `me-handoverCode` on the `members` router; `platform-mapsSettings`, `platform-saveMapsSettings` and `platform-testMaps`
 on the `platform` router. `platform/maps` holds the Maps key, sealed.
-Code (`functions/src/delivery/`): `orders.ts` (request, dispatch, report, receive, cancel), `courierBooking.ts`
+Code (`functions/src/delivery/`): `orders.ts` (request, dispatch, report, receive, cancel), `shopOrders.ts` (shop
+orders on a visit, §10), `courierBooking.ts`
 (book, quote, track, sync, cancel at the courier), `fees.ts` (the fee), `orderQueries.ts` (board, counts, rider's run, one
 delivery), `messages.ts` (what the member is told), `model.ts` (types, settings and shared helpers), `couriers.ts`
 (courier adapters), `member.ts` (member app), `webhook.ts`.
@@ -306,3 +308,24 @@ delivered (`HANDOVER_NEEDED` otherwise). Courier apps and other couriers don't u
   open the app, or the code was locked); it is audited (`delivery.handoverConfirmed`). Each try is audited too
   (`delivery.handover`, whether it was right, never the code).
 - The visit keeps how it was handed over: `handover.status` VERIFIED (with who and when) or CONFIRMED (with who and why).
+
+## 10. Shop orders on a visit
+
+Where the members' shop is on (docs/SHOP.md), staff can put a member's paid order on the member's next visit that
+hasn't gone out (`shop-addToDelivery`). The order is written on the visit (`shopOrders`, D81), in the same
+transaction, so the visit carries what to pack (`delivery/shopOrders.ts`; the shop depends on delivery, never the
+other way round).
+
+- **Board and dispatch**: the visit's card shows *Shop orders to take* with each order's number and items, and the
+  dispatch window says *Pack these shop orders in the bag too*. The rider's *My deliveries* shows them the same way.
+- **The report** (`deliveries-report`, `shopHanded`: the orders handed over): a delivered visit lists its shop orders,
+  ticked; the rider unticks one the member didn't get. Each is stored `DELIVERED` or `NOT_DELIVERED`; a visit that
+  couldn't be done stores them all `NOT_DELIVERED` (naming any is refused), and an order not on the visit is refused.
+  The audit entry keeps each order's number and outcome.
+- **Courier apps**: when the courier drops a delivery's bag at the member, its shop orders read `DELIVERED`; a pickup's
+  bag goes to the branch, so they read `NOT_DELIVERED`.
+- **What the shop does with it**: the shop job hands an order over (its items leave the stock as sold) only once its
+  entry reads `DELIVERED`; once the visit is over without that (not handed over, failed, cancelled), the order comes
+  back to *Paid* with its items still held, to collect or put on the next visit. While the visit is out, the order
+  can't be handed over at the counter or cancelled (`ON_DELIVERY`); before it goes out, handing it over or cancelling
+  it takes it off the visit.
