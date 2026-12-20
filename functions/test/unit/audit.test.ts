@@ -12,8 +12,7 @@ import { PERMISSIONS, SUPER_ADMIN_ONLY } from '../../src/generated/rbac.js';
 // found in the source and must have its own line in the list, so a new action can't fall to the default unnoticed.
 const SRC = fileURLToPath(new URL('../../src/', import.meta.url));
 
-const files = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []));
+const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []));
 
 /** The actions an expression can give, as written: `*` for a part filled in at run time. */
 function actionsOf(e: ts.Expression, where: string): string[] {
@@ -131,7 +130,10 @@ describe('who may read audit details', () => {
     expect(auditDetails({ action: 'member.revealAadhaar', branchId: 'b1' })).toBeNull();
     expect(auditDetails({ action: 'member.revealAadhaar', branchId: 'b1', before: null, after: undefined })).toBeNull();
     expect(auditDetails({ action: 'salary.save', branchId: null, after: { monthlyGross: 30000 } })).toEqual({
-      branchId: null, need: 'salary.view', before: null, after: { monthlyGross: 30000 },
+      branchId: null,
+      need: 'salary.view',
+      before: null,
+      after: { monthlyGross: 30000 },
     });
   });
 });

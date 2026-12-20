@@ -4,13 +4,13 @@ One Firebase project, `stories-for-all` (alias of the permanent project ID `stor
 Blaze plan, region `asia-south1`. The app is at `https://app.storiesforall.in`, the public website at
 `https://storiesforall.in` (docs/SITE.md).
 
-| What | How | When |
-|---|---|---|
-| Tests | `.github/workflows/ci.yml` | every pull request, and as the first step of every deploy |
-| Backend: Cloud Functions, Firestore rules, indexes and TTL policies, Storage rules | `deploy.yml` → *Backend* job once `DEPLOY_BACKEND` is on (§1); otherwise `npm run publish:all` from your computer (§2) | every push to `main` |
-| Web app (Hosting target `app`) | `deploy.yml` → *Web app* job | every push to `main`, **after** the tests pass and the backend deployed |
-| Public website (Hosting target `site`) | `deploy.yml` → *Public website* job, once `DEPLOY_SITE` is on (docs/SITE.md); or `npm run deploy:site` (§2) | every push to `main`, after the tests and the backend |
-| PR previews | `ci.yml` → *Preview channel* job, after every test passed | every pull request from this repo (not forks or Dependabot) |
+| What                                                                               | How                                                                                                                    | When                                                                    |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Tests                                                                              | `.github/workflows/ci.yml`                                                                                             | every pull request, and as the first step of every deploy               |
+| Backend: Cloud Functions, Firestore rules, indexes and TTL policies, Storage rules | `deploy.yml` → _Backend_ job once `DEPLOY_BACKEND` is on (§1); otherwise `npm run publish:all` from your computer (§2) | every push to `main`                                                    |
+| Web app (Hosting target `app`)                                                     | `deploy.yml` → _Web app_ job                                                                                           | every push to `main`, **after** the tests pass and the backend deployed |
+| Public website (Hosting target `site`)                                             | `deploy.yml` → _Public website_ job, once `DEPLOY_SITE` is on (docs/SITE.md); or `npm run deploy:site` (§2)            | every push to `main`, after the tests and the backend                   |
+| PR previews                                                                        | `ci.yml` → _Preview channel_ job, after every test passed                                                              | every pull request from this repo (not forks or Dependabot)             |
 
 `deploy.yml` runs one deploy at a time (a newer merge waits for the running one) and never publishes a site whose tests
 failed or whose backend deploy failed, so the site can't get ahead of the backend ("the server is out of date").
@@ -36,13 +36,13 @@ npx firebase functions:secrets:get STORIES_SEALING_KEY --project stories-for-all
 
 Don't keep the key anywhere else (a note, a chat, a file): the functions read it from Secret Manager, and the one-off
 migration below reads it from there too. The first deploy after this grants the functions' runtime service account
-access to it (*Secret Manager Secret Accessor*, on that secret only).
+access to it (_Secret Manager Secret Accessor_, on that secret only).
 
 **Never change the key** (no second `functions:secrets:set`, no new version, no "rotation"): secrets sealed with the
 old key would no longer open, and Aadhaar index entries keyed with it would no longer match, so duplicate numbers
 would get through. Payments, WhatsApp messages and courier bookings then stop until each branch enters its keys
-again: *Settings → WhatsApp* and *Settings → Delivery* say which keys can't be read and ask for them on the next
-save, and *Branches → Payments* asks for the Razorpay secrets when it is saved. The WhatsApp verify token and the
+again: _Settings → WhatsApp_ and _Settings → Delivery_ say which keys can't be read and ask for them on the next
+save, and _Branches → Payments_ asks for the Razorpay secrets when it is saved. The WhatsApp verify token and the
 delivery webhook URL are made anew on that save (give the courier the new URL). The maintenance job logs an error
 ("sealing check") within 15 minutes of a deploy with another key. If the key ever leaks, ask for a planned change of
 key: it needs code that opens with the old key and seals with the new one.
@@ -52,21 +52,21 @@ uses the key: see §1, step 1.
 
 ## 1. Turning on automatic backend deploys (once)
 
-Until this is done the *Backend* job is skipped and the owner deploys the backend by hand (next section) **before**
+Until this is done the _Backend_ job is skipped and the owner deploys the backend by hand (next section) **before**
 merging web changes that depend on it.
 
 1. Google Cloud console → IAM → the service account in the GitHub secret `FIREBASE_SERVICE_ACCOUNT_STORIES_BY_CROSSMAZE`
    (it ends in `@stories-by-crossmaze.iam.gserviceaccount.com`; today it can only deploy Hosting) → add the roles
-   *Cloud Functions Admin*, *Cloud Run Admin*, *Service Account User*, *Cloud Scheduler Admin*, *Firebase Rules Admin*,
-   *Cloud Datastore Index Admin*, *Cloud Datastore Owner* (TTL policies), *Artifact Registry Administrator*,
-   *Secret Manager Viewer*, *Firebase Extensions Viewer* and *Service Usage Consumer*.
+   _Cloud Functions Admin_, _Cloud Run Admin_, _Service Account User_, _Cloud Scheduler Admin_, _Firebase Rules Admin_,
+   _Cloud Datastore Index Admin_, _Cloud Datastore Owner_ (TTL policies), _Artifact Registry Administrator_,
+   _Secret Manager Viewer_, _Firebase Extensions Viewer_ and _Service Usage Consumer_.
 
-   The functions use a secret (`STORIES_SEALING_KEY`, §0). *Secret Manager Viewer* lets a deploy check that it
+   The functions use a secret (`STORIES_SEALING_KEY`, §0). _Secret Manager Viewer_ lets a deploy check that it
    exists, but a deploy that binds a function to it for the first time (the first deploy with the key, or a later
    one that adds a function using it) also reads the secret's access policy and grants the functions' runtime
    service account access to it, which Viewer can't. So also give this account **Secret Manager Admin on that one
    secret** (not on the project), once the secret exists: Google Cloud console → Security → Secret Manager →
-   `STORIES_SEALING_KEY` → Permissions → Grant access → the same service account, role *Secret Manager Admin*. Or,
+   `STORIES_SEALING_KEY` → Permissions → Grant access → the same service account, role _Secret Manager Admin_. Or,
    with the Google Cloud CLI:
 
    ```bash
@@ -74,14 +74,15 @@ merging web changes that depend on it.
      --member="serviceAccount:<the account's email>" --role="roles/secretmanager.admin"
    ```
 
-   Without it such a *Backend* job fails with a permission error on `secretmanager.secrets.getIamPolicy`. (Deploying
+   Without it such a _Backend_ job fails with a permission error on `secretmanager.secrets.getIamPolicy`. (Deploying
    from your own computer, `npm run publish:all`, needs nothing more: an Owner can already do this.)
+
 2. Only if you keep private settings in a local `functions/.env.stories-for-all` (e.g. `GOOGLE_BOOKS_API_KEY=…`, and
    after App Check `ENFORCE_APP_CHECK=true`): GitHub → Settings → Secrets and variables → Actions → **Secrets** →
    `FUNCTIONS_ENV` = that file's whole content, so CI deploys keep them. `BOOTSTRAP_SUPER_ADMIN_EMAIL` is committed in
    `functions/.env` and needs nothing.
 3. Same page → **Variables** → `DEPLOY_BACKEND` = `true`.
-4. Run it once by hand: Actions → *Deploy* → *Run workflow*. If it fails on a missing permission, the error names the
+4. Run it once by hand: Actions → _Deploy_ → _Run workflow_. If it fails on a missing permission, the error names the
    role to add.
 
 The job deploys without `--force`: if a change removes a function, the deploy stops and asks for confirmation — run
@@ -93,7 +94,7 @@ so a deploy that touches only the web app adds about a minute.
 The same routine as the crossmaze-website project:
 
 - **The staff app and the website deploy from GitHub by themselves** after every merge to `main` (Actions →
-  *Deploy*): GitHub runs all the tests, builds, and publishes. Nothing to do on your computer. For the website,
+  _Deploy_): GitHub runs all the tests, builds, and publishes. Nothing to do on your computer. For the website,
   set the repository variable `DEPLOY_SITE` = `true` once (GitHub → Settings → Secrets and variables → Actions →
   Variables); the staff app already deploys this way.
 - **The backend deploys from your computer**, when a change touches the functions or the Firestore/Storage rules
@@ -115,7 +116,7 @@ If a deploy would delete a function, Firebase asks first: answer **yes** when th
 builds the staff console, the website with the member area and the functions, starts the emulators with
 `firebase.json` as it is deployed and checks the pages, their security headers, every rewrite to a function, the
 `api` function signed out and in, and a public limit, stopping at the first problem. GitHub runs it with the other
-tests (the *Smoke test* job, so the deploy guard waits for it too); run it yourself after changing `firebase.json`,
+tests (the _Smoke test_ job, so the deploy guard waits for it too); run it yourself after changing `firebase.json`,
 a rewrite, a header or the build, before the pull request.
 
 To publish a site from your computer instead (if GitHub's Deploy job failed after the tests passed): `npm run build
@@ -130,7 +131,7 @@ refuses unless:
 
 1. the copy has no changes and no new files (`git status` is empty);
 2. it is on `main`, at the same commit as GitHub's `main` (it fetches `origin/main` to compare);
-3. GitHub's tests passed for that commit: the `ci / …` jobs of the *Deploy* run in Actions (a skipped job, such as
+3. GitHub's tests passed for that commit: the `ci / …` jobs of the _Deploy_ run in Actions (a skipped job, such as
    the PR preview on a push to `main`, counts as passed). This needs the GitHub CLI, signed in, once per computer:
    install it from cli.github.com, then `gh auth login`. `tools/ci-status.mjs` asks; a pass is remembered in
    `.firebase/ci-passed.json`, so a deploy of several parts asks GitHub once.
@@ -154,13 +155,13 @@ request straight after, so `main` matches production again.
 **Once, before the first deploy that seals secrets:** create the sealing key (§0), then run the one-off migration
 15 minutes or more after that deploy ("One-off: sealing stored secrets", below).
 
-**Once, before the first deploy that includes Storage** (book covers): Firebase console → **Storage** → *Get started* →
-location **asia-south1** (or the default), *production mode*. This creates the default bucket
+**Once, before the first deploy that includes Storage** (book covers): Firebase console → **Storage** → _Get started_ →
+location **asia-south1** (or the default), _production mode_. This creates the default bucket
 (`stories-by-crossmaze.firebasestorage.app`); the backend deploy then publishes `firebase/storage.rules` and fails with
 "Firebase Storage has not been set up" until this is done.
 
 **Once, with the first deploy of the album rules** (2026-12-19, docs/ALBUMS.md §4): `storage.rules` read Firestore
-(the album passes), which needs the Storage service agent to hold the *Firebase Rules Firestore Service Agent* role.
+(the album passes), which needs the Storage service agent to hold the _Firebase Rules Firestore Service Agent_ role.
 `firebase deploy --only storage` asks to grant it the first time; if the deploy ran without asking, grant it once:
 
 ```bash
@@ -207,7 +208,7 @@ follow-ups from 9 am and fetches Facebook leads again, docs/ENQUIRIES.md; `bills
 bills at 09:20 which are due, docs/EXPENSES.md; `staffHourly` reminds managers of requests waiting for them and opens
 those not decided in time to everyone who approves, docs/HRMS.md §15, then starts the offboarding of those whose last
 working day has passed, §16; `albums` at 03:20 archives old photo albums and sweeps ended album
-passes, docs/ALBUMS.md §5; `stock` sends the *Stock running low* notices, docs/STOCK.md §4; `shop` checks unpaid orders with
+passes, docs/ALBUMS.md §5; `stock` sends the _Stock running low_ notices, docs/STOCK.md §4; `shop` checks unpaid orders with
 Razorpay and gives back the items of those whose hold lapsed, docs/SHOP.md §5). `maintenance` finishes interrupted work: token updates
 after role changes (users marked `claimsStale`), commands' steps after the commit that failed (docs/API.md), WhatsApp
 messages and emails whose send never ran, was cut off or is due to be tried again (and tells a branch's WhatsApp
@@ -256,17 +257,17 @@ To add address search, checked locations, the fee by road distance and Google's 
 
 1. Google Cloud console (the project the key will belong to; Stories' own is fine) → make sure **billing** is on.
 2. **APIs & Services → Library** → enable **Places API (New)**, **Geocoding API** and **Routes API**.
-3. **Credentials → Create credentials → API key**. Edit it: *API restrictions* → *Restrict key* → tick only those
-   three APIs. Leave *Application restrictions* at *None* (the calls come from Cloud Functions, which have no fixed
+3. **Credentials → Create credentials → API key**. Edit it: _API restrictions_ → _Restrict key_ → tick only those
+   three APIs. Leave _Application restrictions_ at _None_ (the calls come from Cloud Functions, which have no fixed
    address or referrer; the key never reaches a browser).
 4. **Quotas**: a daily cap on each of the three APIs, and a **budget alert** on the billing account.
-5. In Stories, signed in as a Super Admin: **Master control → Maps** → paste the key, tick *Use Google Maps*, save,
+5. In Stories, signed in as a Super Admin: **Master control → Maps** → paste the key, tick _Use Google Maps_, save,
    then **Try the key**. The key is sealed on the server (D23); it is not an environment variable and needs no deploy.
 6. **Master control → Modules** → switch **Delivery maps** on for the organization or the branches that should use
    it (it is Off on the live project until then).
 7. For the fee by distance: each branch sets its map location and fee bands in **Settings → Delivery**.
 
-To stop, untick *Use Google Maps* (the key is kept) or switch the module off. To change the key, paste the new one,
+To stop, untick _Use Google Maps_ (the key is kept) or switch the module off. To change the key, paste the new one,
 save, and delete the old one in Google Cloud.
 
 ## One-time console steps after the first backend deploy
@@ -278,7 +279,7 @@ save, and delete the old one in Google Cloud.
    counters before `rateLimits`; nothing writes there any more, so its policy can go once the last ones have
    expired), all on `expireAt`. Nothing to do by hand; Firestore → TTL shows them a few minutes after the deploy.
 2. **Claim Super Admin:** sign in to the site as `learn@crossmaze.in` (email verified), open `/setup`, click
-   *Become Super Admin*. This works once; afterwards grant roles from *Staff & roles*.
+   _Become Super Admin_. This works once; afterwards grant roles from _Staff & roles_.
 3. **App Check (before launch):** register the web app with reCAPTCHA Enterprise, put the site key in
    `apps/web/.env.production`, then set `ENFORCE_APP_CHECK=true` in `functions/.env.stories-for-all` (and in the
    `FUNCTIONS_ENV` secret, §1) and redeploy.
@@ -299,19 +300,19 @@ save, and delete the old one in Google Cloud.
 Lead ads come in only after these steps at Meta and Master control → Facebook leads is switched on
 (docs/ENQUIRIES.md §7). The Enquiries module must be On for the branches the leads go to. Per organization:
 
-1. **A Meta app** (developers.facebook.com → My Apps → Create app, type *Business*), owned by the library's Business
+1. **A Meta app** (developers.facebook.com → My Apps → Create app, type _Business_), owned by the library's Business
    account. Add the **Webhooks** product. Its **App secret** is under App settings → Basic.
 2. **Permissions:** the app needs `leads_retrieval`, `pages_manage_metadata`, `pages_show_list` and
    `pages_read_engagement` (and `ads_management` where Meta asks for it). For leads from people who are not the
    app's own admins or testers, the app must pass **App Review** for `leads_retrieval` and be switched to **Live**.
 3. **A page access token** that does not expire: in Business Settings → System users, add a system user, give it the
-   page and the app, and *Generate new token* for the app with the permissions above. The library's page must give
+   page and the app, and _Generate new token_ for the app with the permissions above. The library's page must give
    the app access to its leads (Page settings → Leads access → CRM: allow the app).
 4. **Master control → Facebook leads** (a Super Admin): paste the page id, the page token, the app secret and a
-   verify token you make up (any long random text), choose a default branch, *Check with Facebook*, give each lead
+   verify token you make up (any long random text), choose a default branch, _Check with Facebook_, give each lead
    form its branch, and save. Copy the **webhook address** the page shows:
    `https://asia-south1-stories-by-crossmaze.cloudfunctions.net/metaLeadsWebhook?o=<orgId>`.
-5. **The webhook at Meta:** the app → Webhooks → *Page* → *Subscribe to this object*: the callback URL from step 4 and
+5. **The webhook at Meta:** the app → Webhooks → _Page_ → _Subscribe to this object_: the callback URL from step 4 and
    the same verify token (Meta calls it once to check), then subscribe to the **`leadgen`** field.
 6. **Subscribe the page to the app** (once, with the page token):
 
@@ -320,8 +321,9 @@ Lead ads come in only after these steps at Meta and Master control → Facebook 
    ```
 
    (or Business Settings → Integrations → Leads access). Then switch **Leads come in** on and save.
+
 7. **Test** with Meta's Lead Ads Testing Tool (developers.facebook.com/tools/lead-ads-testing): the lead appears under
-   *Recent leads* and as an enquiry at the form's branch within a minute.
+   _Recent leads_ and as an enquiry at the form's branch within a minute.
 
 Changing the app secret or the token later: paste the new one in Master control → Facebook leads (a blank field keeps
 the saved one). Never put these keys anywhere else.
@@ -396,15 +398,15 @@ still looks for the old unkeyed ids (`legacyAadhaarKey` in `functions/src/core/a
 
 ## Monitoring
 
-Create these log-based alerts once (Cloud Logging → Logs Explorer → *Create alert*), sending to the owner's email:
+Create these log-based alerts once (Cloud Logging → Logs Explorer → _Create alert_), sending to the owner's email:
 
-| Alert | Query |
-|---|---|
-| Unexpected errors in actions | `resource.type="cloud_run_revision" severity>=ERROR jsonPayload.fn:*` |
-| A scheduled job skipped documents or ran out of time | `severity>=WARNING jsonPayload.job:*` |
-| WhatsApp webhook signature failures | `jsonPayload.message="whatsapp webhook: bad signature"` |
-| Facebook lead webhook signature failures | `jsonPayload.message="meta leads webhook: bad signature"` |
-| The functions' sealing key changed (§0) | `jsonPayload.job="sealing-check"` |
+| Alert                                                | Query                                                                 |
+| ---------------------------------------------------- | --------------------------------------------------------------------- |
+| Unexpected errors in actions                         | `resource.type="cloud_run_revision" severity>=ERROR jsonPayload.fn:*` |
+| A scheduled job skipped documents or ran out of time | `severity>=WARNING jsonPayload.job:*`                                 |
+| WhatsApp webhook signature failures                  | `jsonPayload.message="whatsapp webhook: bad signature"`               |
+| Facebook lead webhook signature failures             | `jsonPayload.message="meta leads webhook: bad signature"`             |
+| The functions' sealing key changed (§0)              | `jsonPayload.job="sealing-check"`                                     |
 
 Also set a **budget alert** (Billing → Budgets) if not done yet.
 
@@ -414,7 +416,7 @@ Also set a **budget alert** (Billing → Budgets) if not done yet.
   `/sw.js`, production builds only). Pages always come from the network (so a release shows at once and old code is
   never served); without a connection the worker shows `public/offline.html`, which tries again by itself. Only the
   offline page and the build's hashed files (`/assets/…`) are cached, in caches named after the build, which the
-  next release clears. Firebase, `/__/` and `/version.json` are never touched. *Install app* is in the account menu
+  next release clears. Firebase, `/__/` and `/version.json` are never touched. _Install app_ is in the account menu
   where the browser offers it (Chrome, Edge, Android); on an iPhone or iPad it shows Safari's steps (Share → Add to
   Home Screen). The member area has the same button in its header (`docs/SITE.md`).
 - **Which build is running:** `apps/web/buildStamp.ts` records the commit (`STORIES_COMMIT` if set, else git, else
@@ -425,7 +427,7 @@ Also set a **budget alert** (Billing → Budgets) if not done yet.
   loading their pages and the service worker keeps its caches. The app shows the version in the account menu; Super
   Admins see it in full on **Master control → Versions**, with every release from `apps/web/src/admin/changelog.ts`.
 - **A release while a tab is open:** open tabs read `/version.json` every ten minutes and when they come back into
-  view, and show *A new version is ready* with Reload when its id differs from their own (a new commit with the same
+  view, and show _A new version is ready_ with Reload when its id differs from their own (a new commit with the same
   app offers nothing). Nothing reloads by itself, except a page whose code is gone (`shared/staleChunks.ts`).
 - `firebase.json` serves `/sw.js`, `/version.json`, `/offline.html` and the manifest with `Cache-Control: no-cache`;
   the policy below already allows the worker (`worker-src 'self'`) and the version file (`connect-src 'self'`).
@@ -447,15 +449,15 @@ replaces the site-wide values for the member area. `apps/site/src/test/hosting.t
 
 What the policies allow, and why:
 
-| Directive | Allows | For |
-|---|---|---|
-| `script-src` | `'self'`, one `sha256-…` per inline script; apps also `apis.google.com` and reCAPTCHA | The theme/appearance script in each page's head; Google sign-in; App Check if turned on |
-| `connect-src` | site: `'self'` only. Apps: `'self'`, Identity Toolkit, Secure Token, Firestore, `*.cloudfunctions.net`, Firebase Storage, App Check; staff also `ifsc.razorpay.com` | `/api/public`; `/api/client-error` (both apps' error reports, docs/SITE.md); Firebase; the bank-branch lookup |
-| `frame-src` | site: Google Maps embeds. Apps: `stories-by-crossmaze.firebaseapp.com` (sign-in), reCAPTCHA; staff also Firebase Storage (document previews) | |
-| `img-src` | `'self' data: blob: https:` | Book covers come from Google Books, Open Library (and archive.org) and Firebase Storage |
-| `style-src` | `'self' 'unsafe-inline'` | A few inline `style` attributes (and React styles); inline styles can't run code |
-| `font-src` | `'self' data:` | Poppins and Nunito are self-hosted (`@fontsource`) |
-| `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` | | No framing (as `X-Frame-Options: DENY`), no plugins |
+| Directive                                                                              | Allows                                                                                                                                                              | For                                                                                                           |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `script-src`                                                                           | `'self'`, one `sha256-…` per inline script; apps also `apis.google.com` and reCAPTCHA                                                                               | The theme/appearance script in each page's head; Google sign-in; App Check if turned on                       |
+| `connect-src`                                                                          | site: `'self'` only. Apps: `'self'`, Identity Toolkit, Secure Token, Firestore, `*.cloudfunctions.net`, Firebase Storage, App Check; staff also `ifsc.razorpay.com` | `/api/public`; `/api/client-error` (both apps' error reports, docs/SITE.md); Firebase; the bank-branch lookup |
+| `frame-src`                                                                            | site: Google Maps embeds. Apps: `stories-by-crossmaze.firebaseapp.com` (sign-in), reCAPTCHA; staff also Firebase Storage (document previews)                        |                                                                                                               |
+| `img-src`                                                                              | `'self' data: blob: https:`                                                                                                                                         | Book covers come from Google Books, Open Library (and archive.org) and Firebase Storage                       |
+| `style-src`                                                                            | `'self' 'unsafe-inline'`                                                                                                                                            | A few inline `style` attributes (and React styles); inline styles can't run code                              |
+| `font-src`                                                                             | `'self' data:`                                                                                                                                                      | Poppins and Nunito are self-hosted (`@fontsource`)                                                            |
+| `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` |                                                                                                                                                                     | No framing (as `X-Frame-Options: DENY`), no plugins                                                           |
 
 JSON-LD (`<script type="application/ld+json">`) is data, not code, so it needs no hash.
 

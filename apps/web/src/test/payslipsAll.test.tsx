@@ -53,9 +53,40 @@ const { monthIST } = await import('../shared/dates');
 
 const month = previousMonth(monthIST());
 const run = (over: Partial<PayrollRun> = {}) =>
-  ({ id: `${month}_b1`, month, branchId: 'b1', status: 'APPROVED', stale: false, employees: 2, totals: { gross: 60000, deductions: 4000, net: 56000, employerCost: 66000 }, problems: [], problemCount: 0, settingsFrom: '2000-01', preparedBy: 'someone', preparedByEmail: 'hr@stories.test', submittedBy: 'someone', submittedByEmail: null, approvedByEmail: 'fin@stories.test', rejectNote: null, preparedAt: null, ...over }) as PayrollRun;
+  ({
+    id: `${month}_b1`,
+    month,
+    branchId: 'b1',
+    status: 'APPROVED',
+    stale: false,
+    employees: 2,
+    totals: { gross: 60000, deductions: 4000, net: 56000, employerCost: 66000 },
+    problems: [],
+    problemCount: 0,
+    settingsFrom: '2000-01',
+    preparedBy: 'someone',
+    preparedByEmail: 'hr@stories.test',
+    submittedBy: 'someone',
+    submittedByEmail: null,
+    approvedByEmail: 'fin@stories.test',
+    rejectNote: null,
+    preparedAt: null,
+    ...over,
+  }) as PayrollRun;
 const slip = (employeeId: string, employeeName: string) =>
-  ({ id: `${employeeId}_${month}`, employeeId, employeeName, employeeUid: null, month, days: { inMonth: 30, payable: 30 }, gross: 30000, deductions: 2000, net: 28000, tds: 0, missingSalary: false }) as Payslip;
+  ({
+    id: `${employeeId}_${month}`,
+    employeeId,
+    employeeName,
+    employeeUid: null,
+    month,
+    days: { inMonth: 30, payable: 30 },
+    gross: 30000,
+    deductions: 2000,
+    net: 28000,
+    tds: 0,
+    missingSalary: false,
+  }) as Payslip;
 
 const open = () =>
   render(
@@ -74,7 +105,7 @@ beforeEach(() => {
 });
 
 describe('Download all payslips', () => {
-  it("saves every payslip of the approved month in one file, for the place chosen, and says so", async () => {
+  it('saves every payslip of the approved month in one file, for the place chosen, and says so', async () => {
     const user = userEvent.setup();
     open();
     await user.click(await screen.findByRole('button', { name: rc.payslipsAll }));

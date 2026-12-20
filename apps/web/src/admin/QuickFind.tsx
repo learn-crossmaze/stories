@@ -27,8 +27,7 @@ const MEMBERS = 8;
 /** Keys closer together than this come from a scanner, not from a hand. */
 const SCAN_GAP_MS = 80;
 
-const inField = (target: EventTarget | null) =>
-  target instanceof Element && !!target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"]');
+const inField = (target: EventTarget | null) => target instanceof Element && !!target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"]');
 const dialogOpen = () => !!document.querySelector('[role="dialog"][aria-modal="true"]');
 
 interface Found {
@@ -102,11 +101,7 @@ export function QuickFind() {
         <kbd aria-hidden="true">{mac ? '⌘K' : 'Ctrl K'}</kbd>
       </button>
       {/* Beside the page like any page's dialog (in the console, so it is dressed as one), not inside the sticky header. */}
-      {open &&
-        createPortal(
-          <FindDialog orgId={orgId} branchId={branch?.id ?? null} scope={scope} onClose={() => setOpen(false)} />,
-          document.querySelector('.admin') ?? document.body,
-        )}
+      {open && createPortal(<FindDialog orgId={orgId} branchId={branch?.id ?? null} scope={scope} onClose={() => setOpen(false)} />, document.querySelector('.admin') ?? document.body)}
     </>
   );
 }
@@ -222,9 +217,7 @@ function FindDialog({ orgId, branchId, scope, onClose }: { orgId: string; branch
     next.focus();
   };
 
-  const kinds = [(scope.copies || scope.locate) && lt.findKindCopy, scope.members && branchId && lt.findKindMember, scope.titles && lt.findKindTitle].filter(
-    (k): k is string => !!k,
-  );
+  const kinds = [(scope.copies || scope.locate) && lt.findKindCopy, scope.members && branchId && lt.findKindMember, scope.titles && lt.findKindTitle].filter((k): k is string => !!k);
   const nothing = !!found && !found.members.length && !found.titles.length && !found.elsewhere;
   return (
     <Dialog title={lt.find} onClose={onClose} narrow>

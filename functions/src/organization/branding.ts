@@ -26,24 +26,20 @@ async function loadOrg(actor: Actor, orgId: string, tx: Transaction) {
 }
 
 /** The short name and brand colour (an empty short name or a null colour: Stories' own). */
-export const setBranding = command(
-  'orgs-setBranding',
-  z.strictObject({ orgId: id, shortName: brandShortName, color: brandColor.nullable() }),
-  async ({ actor, input, requestId }, tx) => {
-    const snap = await loadOrg(actor, input.orgId, tx);
-    const { shortName, color } = brandingOf(snap);
-    const after = { shortName: input.shortName || null, color: input.color };
-    tx.update(snap.ref, { 'branding.shortName': after.shortName, 'branding.color': after.color, updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'org.branding',
-      entityType: 'org',
-      entityId: input.orgId,
-      before: { shortName, color },
-      after,
-    });
-    return { orgId: input.orgId, ...after };
-  },
-);
+export const setBranding = command('orgs-setBranding', z.strictObject({ orgId: id, shortName: brandShortName, color: brandColor.nullable() }), async ({ actor, input, requestId }, tx) => {
+  const snap = await loadOrg(actor, input.orgId, tx);
+  const { shortName, color } = brandingOf(snap);
+  const after = { shortName: input.shortName || null, color: input.color };
+  tx.update(snap.ref, { 'branding.shortName': after.shortName, 'branding.color': after.color, updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'org.branding',
+    entityType: 'org',
+    entityId: input.orgId,
+    before: { shortName, color },
+    after,
+  });
+  return { orgId: input.orgId, ...after };
+});
 
 /**
  * Sets (image: base64 PNG or JPEG) or removes (image: null) the logo. The file is checked by its first bytes and its
@@ -53,7 +49,13 @@ export const setBranding = command(
  */
 export const setLogo = stagedCommand(
   'orgs-setLogo',
-  z.strictObject({ orgId: id, image: z.string().max(Math.ceil((MAX_LOGO_BYTES * 4) / 3) + 4).nullable() }),
+  z.strictObject({
+    orgId: id,
+    image: z
+      .string()
+      .max(Math.ceil((MAX_LOGO_BYTES * 4) / 3) + 4)
+      .nullable(),
+  }),
   async ({ actor, input }) => {
     // Checked first, also for a removal that stages nothing: a step before the transaction must decide who is asking.
     await db.runTransaction((tx) => loadOrg(actor, input.orgId, tx), { readOnly: true });

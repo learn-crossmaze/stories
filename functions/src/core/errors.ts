@@ -200,7 +200,7 @@ export const REASONS = {
   // Delivery maps and the handover code (core/maps.ts, delivery/maps.ts, delivery/handover.ts; docs/DELIVERY.md §8–9).
   MAPS_OFF: { kind: 'failed-precondition', message: 'Address search needs Google Maps, which is not set up here. Type the address instead.' },
   MAPS_ERROR: { kind: 'failed-precondition', message: "Google Maps couldn't answer just now. Type the address, or try again in a moment." },
-  HANDOVER_NEEDED: { kind: 'failed-precondition', message: "Ask the member for the 4-digit handover code and enter it before marking the visit delivered." },
+  HANDOVER_NEEDED: { kind: 'failed-precondition', message: 'Ask the member for the 4-digit handover code and enter it before marking the visit delivered.' },
   HANDOVER_LOCKED: { kind: 'failed-precondition', message: 'The code was entered wrongly too many times. Call the branch: someone who manages deliveries can confirm the handover.' },
   NO_HANDOVER_CODE: { kind: 'failed-precondition', message: 'This visit has no handover code to check.' },
 
@@ -268,7 +268,7 @@ export const REASONS = {
   OVERLAPS: { kind: 'failed-precondition', message: 'Leave already covers some of these dates.' },
   /** Reporting lines (hr/approvalLine.ts; D64): a request still with the person's manager, or a manager who would close a loop. */
   WITH_MANAGER: { kind: 'failed-precondition', message: "This request is with the person's manager first. It comes to you if it isn't decided in time." },
-  MANAGER_LOOP: { kind: 'failed-precondition', message: "This would make a loop in the reporting lines: the manager reports, directly or through others, to this person." },
+  MANAGER_LOOP: { kind: 'failed-precondition', message: 'This would make a loop in the reporting lines: the manager reports, directly or through others, to this person.' },
   /** Resignations (hr/resignations.ts; D65): one already waiting, or one no longer open to the change asked. */
   RESIGNATION_OPEN: { kind: 'failed-precondition', message: 'A resignation is already waiting for HR. Withdraw it first, or ask HR.' },
   NOT_RESIGNABLE: { kind: 'failed-precondition', message: 'Only someone working here, and not already leaving, can resign.' },
@@ -339,7 +339,10 @@ export const REASONS = {
   ORDER_NOT_OPEN: { kind: 'failed-precondition', message: "This purchase order isn't open for deliveries: it isn't approved yet, or it was closed or cancelled." },
   ORDER_LINE_MISMATCH: { kind: 'failed-precondition', message: "This book isn't the one on that line of the purchase order. Pick the right line, or receive it without the order." },
   MORE_THAN_ORDERED: { kind: 'failed-precondition', message: 'That is more than was ordered. Say why more came, or receive only what was ordered.' },
-  ORDER_HAS_DELIVERIES: { kind: 'failed-precondition', message: 'Something was already received or billed against this order, so it can’t be cancelled. Close it instead, saying why the rest won’t come.' },
+  ORDER_HAS_DELIVERIES: {
+    kind: 'failed-precondition',
+    message: 'Something was already received or billed against this order, so it can’t be cancelled. Close it instead, saying why the rest won’t come.',
+  },
   NOTHING_TO_CLOSE: { kind: 'failed-precondition', message: 'Nothing came or was billed against this order yet, so cancel it instead of closing it.' },
   BILL_DIFFERENCE: { kind: 'failed-precondition', message: 'The bill differs from what was received at the order’s prices. Say why, or correct the amounts.' },
   NO_VENDOR_EMAIL: { kind: 'failed-precondition', message: 'This vendor has no email address. Type one in, add one under Vendors, or download the order and send it yourself.' },
@@ -348,10 +351,17 @@ export const REASONS = {
   // ---- Receipts, GST invoices and member discounts (billing/receipts.ts, invoices/, billing/discounts.ts; docs/INVOICES.md).
   NO_RECEIPT: { kind: 'failed-precondition', message: 'This payment has no receipt: it is a refund, or money that couldn’t be applied, received before receipts were given for it.' },
   DISCOUNT_NOT_USABLE: { kind: 'failed-precondition', message: 'This discount can’t be given for this plan today: it isn’t offered any more, hasn’t started or has ended, or doesn’t cover the plan.' },
-  DISCOUNT_NEEDS_APPROVAL: { kind: 'failed-precondition', message: 'This discount is above the amount staff may give, so a second person approves it before the payment is taken. Save the plan unpaid and ask them.' },
+  DISCOUNT_NEEDS_APPROVAL: {
+    kind: 'failed-precondition',
+    message: 'This discount is above the amount staff may give, so a second person approves it before the payment is taken. Save the plan unpaid and ask them.',
+  },
   OWN_DISCOUNT: { kind: 'failed-precondition', message: 'You can’t approve or reject a discount you gave yourself. Someone else decides it.' },
   DISCOUNT_DECIDED: { kind: 'failed-precondition', message: 'This discount isn’t waiting for approval any more: someone decided it, or the plan was paid or cancelled.' },
-  GST_TERMS_CHANGED: { kind: 'failed-precondition', message: 'GST was added to this plan’s price when it was sold, but this branch doesn’t issue tax invoices now. Cancel the plan and sell it again, or switch GST invoices back on, before the payment is taken.' },
+  GST_TERMS_CHANGED: {
+    kind: 'failed-precondition',
+    message:
+      'GST was added to this plan’s price when it was sold, but this branch doesn’t issue tax invoices now. Cancel the plan and sell it again, or switch GST invoices back on, before the payment is taken.',
+  },
 
   // ---- Hiring: job openings, applications and interviews (hiring/; docs/HIRING.md).
   OPENING_CLOSED: { kind: 'failed-precondition', message: 'This job opening is closed or on hold. Open it again first.' },
@@ -365,7 +375,7 @@ export const REASONS = {
   // ---- Branch upkeep, checklists, circulars and assets (upkeep/, checklists/, circulars/, assets/; docs/BRANCH_OPS.md).
   PHOTO_NEEDED: { kind: 'failed-precondition', message: 'Add a photo of the finished work before marking it done.' },
   NOT_ASSIGNEE: { kind: 'failed-precondition', message: 'This task was given to someone else. Only they, or a manager of the branch, can mark it done.' },
-  OWN_WORK: { kind: 'failed-precondition', message: "You marked this work done yourself, so someone else signs it off: the person who reported it or a manager." },
+  OWN_WORK: { kind: 'failed-precondition', message: 'You marked this work done yourself, so someone else signs it off: the person who reported it or a manager.' },
   CHECKLIST_NOT_TODAY: { kind: 'failed-precondition', message: 'Only a checklist due today can be filled in. One from an earlier day that was not filled stays missed.' },
   CHECKLIST_SUBMITTED: { kind: 'failed-precondition', message: 'This checklist was already submitted. Nothing changes after it is submitted.' },
   CHECKLIST_INCOMPLETE: { kind: 'failed-precondition', message: 'Answer every item first: tick it, or say why it could not be done, and add the photos asked for.' },
@@ -393,13 +403,20 @@ export const REASONS = {
   ALBUM_NOT_PUBLISHED: { kind: 'failed-precondition', message: 'This album isn’t published.' },
   ALBUM_EMPTY: { kind: 'failed-precondition', message: 'Add at least one photo before publishing the album.' },
   ALBUM_FULL: { kind: 'failed-precondition', message: 'This album has as many photos as one album can hold. Start another album for the rest.' },
-  NO_PHOTO_CONSENT: { kind: 'failed-precondition', message: 'Some members tagged in these photos said no to photos. Remove those photos or tags, or confirm that you have their permission for this album.' },
+  NO_PHOTO_CONSENT: {
+    kind: 'failed-precondition',
+    message: 'Some members tagged in these photos said no to photos. Remove those photos or tags, or confirm that you have their permission for this album.',
+  },
 
   // ---- Stock of items and the members' shop (stock/, shop/; docs/STOCK.md, docs/SHOP.md).
   SKU_TAKEN: { kind: 'failed-precondition', message: 'Another item already has this SKU. Choose another.' },
   ITEM_INACTIVE: { kind: 'failed-precondition', message: 'This item is archived. Make it active again under Items first.' },
   STOCK_SHORT: { kind: 'failed-precondition', message: 'There isn’t that much in stock at this branch. Check the numbers, or count the stock first.' },
-  STOCK_COUNT_BELOW_HELD: { kind: 'failed-precondition', message: 'Fewer were counted than are held for shop orders (being paid for, or paid and not handed over yet). Wait a few minutes for payments under way to finish, or hand over or cancel those orders, then count again.' },
+  STOCK_COUNT_BELOW_HELD: {
+    kind: 'failed-precondition',
+    message:
+      'Fewer were counted than are held for shop orders (being paid for, or paid and not handed over yet). Wait a few minutes for payments under way to finish, or hand over or cancel those orders, then count again.',
+  },
   TRANSFER_NOT_SENT: { kind: 'failed-precondition', message: 'This transfer was already received or cancelled.' },
   SOLD_OUT: { kind: 'failed-precondition', message: 'Sorry, not enough of this item is left at your branch. Change the quantity or choose something else.' },
   NOT_FOR_SALE: { kind: 'failed-precondition', message: 'This item isn’t for sale in the shop.' },
@@ -462,8 +479,7 @@ export class AppError extends HttpsError {
 }
 
 /** The one problem of a refusal about the field at `path` ("" for the input as a whole); none without a path. */
-const issueAt = (path: string | undefined, message: string): FieldIssue[] | undefined =>
-  path === undefined ? undefined : [{ path, label: fieldLabel(path ? path.split('.') : []), message }];
+const issueAt = (path: string | undefined, message: string): FieldIssue[] | undefined => (path === undefined ? undefined : [{ path, label: fieldLabel(path ? path.split('.') : []), message }]);
 
 export const errors = {
   unauthenticated: () => new AppError('UNAUTHENTICATED'),

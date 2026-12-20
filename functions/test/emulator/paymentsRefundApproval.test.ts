@@ -69,8 +69,7 @@ async function paidAtCounter() {
   return (await db.collection(`orgs/${org}/payments`).where('memberId', '==', memberId).get()).docs[0].id;
 }
 
-const setLimit = (by: TestUser, branchId: string | null, amountMinor: number | null, requestId?: string) =>
-  call(approvals.setRefundLimit, by, { orgId: org, branchId, amountMinor }, requestId);
+const setLimit = (by: TestUser, branchId: string | null, amountMinor: number | null, requestId?: string) => call(approvals.setRefundLimit, by, { orgId: org, branchId, amountMinor }, requestId);
 const refundNow = (paymentId: string, extra: Record<string, unknown>, by = lib) =>
   call<{ refundId: string; status: string }>(refunds.refundPayment, by, { orgId: org, paymentId, reason: 'Member moved away', requestId: randomUUID(), ...extra }, null);
 const ask = (paymentId: string, extra: Record<string, unknown>, by = lib, requestId?: string) =>
@@ -80,7 +79,11 @@ const decide = (refundRequestId: string, decision: 'APPROVE' | 'REJECT', by: Tes
 const request = async (id: string) => (await db.doc(`orgs/${org}/refundRequests/${id}`).get()).data()!;
 const paymentOf = async (id: string) => (await db.doc(`orgs/${org}/payments/${id}`).get()).data()!;
 const deposit = async () => (await db.doc(`orgs/${org}/depositAccounts/${memberId}`).get()).get('balanceMinor') as number;
-const kinds = async (u: TestUser) => (await db.collection(`users/${u.uid}/notifications`).get()).docs.map((d) => d.get('kind') as string).filter((k) => k.startsWith('refund.')).sort();
+const kinds = async (u: TestUser) =>
+  (await db.collection(`users/${u.uid}/notifications`).get()).docs
+    .map((d) => d.get('kind') as string)
+    .filter((k) => k.startsWith('refund.'))
+    .sort();
 
 beforeEach(async () => {
   await resetEmulators();
@@ -93,12 +96,26 @@ beforeEach(async () => {
   await call(staff.setRoles, sa, { orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: [central] });
   await call(staff.setRoles, sa, { orgId: org, email: fin.email, roles: ['FINANCE_ADMIN'], branchIds: ['*'] });
   await call(staff.setRoles, sa, { orgId: org, email: northOwner.email, roles: ['BRANCH_OWNER'], branchIds: [north] });
-  const planId = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 2, audiences: ['ADULTS'],
-  })).planId;
-  memberId = (await call<{ memberId: string }>(members.register, lib, {
-    orgId: org, homeBranchId: central, fullName: 'Asha Rao', dob: '1990-05-01', phone: '9876500001', email: 'asha@example.com',
-  })).memberId;
+  const planId = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Monthly Two',
+      options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+      depositMinor: 100000,
+      maxSimultaneousBooks: 2,
+      audiences: ['ADULTS'],
+    })
+  ).planId;
+  memberId = (
+    await call<{ memberId: string }>(members.register, lib, {
+      orgId: org,
+      homeBranchId: central,
+      fullName: 'Asha Rao',
+      dob: '1990-05-01',
+      phone: '9876500001',
+      email: 'asha@example.com',
+    })
+  ).memberId;
   const s = await call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, lib, { orgId: org, memberId, planId });
   subscriptionId = s.subscriptionId;
   due = s.amountDue.totalMinor;
@@ -177,7 +194,12 @@ describe('a refund waiting for a second person', () => {
     expect(await decide(refundRequestId, 'APPROVE', owner, '', decision)).toEqual(approved);
     expect(approved).toMatchObject({ status: 'APPROVED', refundId: `rf_${refundRequestId}` });
     expect(await paymentOf(`rf_${refundRequestId}`)).toMatchObject({
-      status: 'SUCCESS', direction: 'OUT', refundOf: paymentId, amountMinor: 80_000, depositTakenMinor: 60_000, recordedBy: owner.uid,
+      status: 'SUCCESS',
+      direction: 'OUT',
+      refundOf: paymentId,
+      amountMinor: 80_000,
+      depositTakenMinor: 60_000,
+      recordedBy: owner.uid,
       approval: { refundRequestId, requestedBy: lib.uid, approvedBy: owner.uid },
     });
     expect((await paymentOf(paymentId)).refundedMinor).toBe(80_000);
@@ -185,7 +207,11 @@ describe('a refund waiting for a second person', () => {
     // Cash paid back leaves the branch's cash book, as a refund made directly does (docs/CASHBOOK.md; 2026-12-19, when
     // refund approvals met the cash book).
     expect((await db.doc(`orgs/${org}/cashEntries/p_rf_${refundRequestId}`).get()).data()).toMatchObject({
-      branchId: central, book: 'DRAWER', kind: 'REFUND', direction: 'OUT', amountMinor: 80_000,
+      branchId: central,
+      book: 'DRAWER',
+      kind: 'REFUND',
+      direction: 'OUT',
+      amountMinor: 80_000,
       payment: { paymentId: `rf_${refundRequestId}`, memberId, purpose: 'REFUND' },
     });
     expect(await request(refundRequestId)).toMatchObject({ status: 'APPROVED', decidedBy: owner.uid, refundId: `rf_${refundRequestId}` });

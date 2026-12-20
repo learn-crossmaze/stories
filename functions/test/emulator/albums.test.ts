@@ -42,7 +42,9 @@ const exists = async (path: string) => (await bucket().file(path).exists())[0];
 const register = async (fullName: string, extra: Record<string, unknown> = {}, by = lib, branchId = central) =>
   (await call<{ memberId: string }>(members.register, by, { orgId: org, homeBranchId: branchId, fullName, dob: '1990-05-01', phone: phone(), address, ...extra })).memberId;
 const newAlbum = (extra: Record<string, unknown> = {}, by = lib, requestId?: string) =>
-  call<{ albumId: string }>(albums.save, by, { orgId: org, branchId: central, title: 'Summer story week', eventDate: '2026-12-10', description: 'Readings and crafts', ...extra }, requestId).then((r) => r.albumId);
+  call<{ albumId: string }>(albums.save, by, { orgId: org, branchId: central, title: 'Summer story week', eventDate: '2026-12-10', description: 'Readings and crafts', ...extra }, requestId).then(
+    (r) => r.albumId,
+  );
 const addPhoto = (albumId: string, by = lib, extra: Record<string, unknown> = {}) =>
   call<{ photoId: string; photoCount: number }>(photos.add, by, { orgId: org, albumId, image: jpeg(), thumb: jpeg(3, 500), width: 1600, height: 1200, ...extra });
 const publish = (albumId: string, by = bm, extra: Record<string, unknown> = {}) => call<{ status: string }>(albums.publish, by, { orgId: org, albumId, ...extra });
@@ -52,7 +54,13 @@ async function readAs(uid: string | null, path: string) {
   const now = Math.floor(Date.now() / 1000);
   const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const token = `${enc({ alg: 'none', typ: 'JWT' })}.${enc({
-    iss: 'https://securetoken.google.com/demo-stories', aud: 'demo-stories', sub: uid, user_id: uid, iat: now, exp: now + 3600, auth_time: now,
+    iss: 'https://securetoken.google.com/demo-stories',
+    aud: 'demo-stories',
+    sub: uid,
+    user_id: uid,
+    iat: now,
+    exp: now + 3600,
+    auth_time: now,
     firebase: { sign_in_provider: 'password' },
   })}.`;
   const url = `http://${process.env.FIREBASE_STORAGE_EMULATOR_HOST}/v0/b/${bucket().name}/o/${encodeURIComponent(path)}?alt=media`;
@@ -202,7 +210,7 @@ describe('in the member area', () => {
     expect(await failure(call(mine.one, asha, { orgId: org, memberId: ashaId, albumId }, null))).toBe('NOT_FOUND');
 
     await publish(albumId);
-    expect((await list())).toMatchObject({ photosAllowed: true, albums: [{ id: albumId }] });
+    expect(await list()).toMatchObject({ photosAllowed: true, albums: [{ id: albumId }] });
     const opened = await call<{ photos: Record<string, unknown>[] }>(mine.one, asha, { orgId: org, memberId: ashaId, albumId }, null);
     // Members see whether they are in a photo, never who else is.
     expect(opened.photos).toEqual([expect.objectContaining({ id: photoId, you: true, caption: 'Story circle' })]);
@@ -223,9 +231,16 @@ describe('in the member area', () => {
     expect(await readAs(asha.uid, photo.path)).toBe(403);
 
     // Published to a plan Asha isn't on: it no longer reaches her.
-    const planId = (await call<{ planId: string }>(plans.create, sa, {
-      orgId: org, name: 'Reader Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 0, maxSimultaneousBooks: 2, audiences: ['ADULTS'],
-    })).planId;
+    const planId = (
+      await call<{ planId: string }>(plans.create, sa, {
+        orgId: org,
+        name: 'Reader Two',
+        options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+        depositMinor: 0,
+        maxSimultaneousBooks: 2,
+        audiences: ['ADULTS'],
+      })
+    ).planId;
     // Taken back, it closes at once for everyone who opened it (a pass would otherwise last its hours).
     await call(mine.one, asha, { orgId: org, memberId: ashaId, albumId }, null);
     expect(await readAs(asha.uid, photo.path)).toBe(200);

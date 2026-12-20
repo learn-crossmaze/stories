@@ -101,8 +101,13 @@ function setAnswer(tx: Transaction, actor: Actor, requestId: string, orgId: stri
   if (before === allowed) return { memberId, photosAllowed: allowed, changed: false };
   tx.update(db.doc(`orgs/${orgId}/members/${memberId}`), { photosAllowed: allowed, photosAnsweredAt: FieldValue.serverTimestamp(), photosAnsweredBy: by, updatedAt: FieldValue.serverTimestamp() });
   recordAudit(tx, doer(actor, requestId), orgId, {
-    action: 'member.photoConsent', entityType: 'member', entityId: memberId, branchId: member.homeBranchId, reason: why,
-    before: { photosAllowed: before }, after: { photosAllowed: allowed, by },
+    action: 'member.photoConsent',
+    entityType: 'member',
+    entityId: memberId,
+    branchId: member.homeBranchId,
+    reason: why,
+    before: { photosAllowed: before },
+    after: { photosAllowed: allowed, by },
   });
   return { memberId, photosAllowed: allowed, changed: true };
 }
@@ -125,16 +130,12 @@ export const setMine = command(
 );
 
 /** Staff record a member's answer about photos given at the counter or on a form (at the member's home branch). */
-export const setForMember = command(
-  'albums-setConsent',
-  z.strictObject({ orgId: id, memberId: id, allowed: z.boolean(), reason: reason.optional() }),
-  async ({ actor, input, requestId }, tx) => {
-    const ref = db.doc(`orgs/${input.orgId}/members/${input.memberId}`);
-    const snap = await tx.get(ref);
-    if (!snap.exists) throw errors.notFound('Member');
-    const member = snap.data() as Member;
-    await actor.require('albums.manage', input.orgId, member.homeBranchId, tx);
-    await requireModuleAt(input.orgId, 'albums', member.homeBranchId);
-    return setAnswer(tx, actor, requestId, input.orgId, input.memberId, member, input.allowed, 'STAFF', input.reason ?? null);
-  },
-);
+export const setForMember = command('albums-setConsent', z.strictObject({ orgId: id, memberId: id, allowed: z.boolean(), reason: reason.optional() }), async ({ actor, input, requestId }, tx) => {
+  const ref = db.doc(`orgs/${input.orgId}/members/${input.memberId}`);
+  const snap = await tx.get(ref);
+  if (!snap.exists) throw errors.notFound('Member');
+  const member = snap.data() as Member;
+  await actor.require('albums.manage', input.orgId, member.homeBranchId, tx);
+  await requireModuleAt(input.orgId, 'albums', member.homeBranchId);
+  return setAnswer(tx, actor, requestId, input.orgId, input.memberId, member, input.allowed, 'STAFF', input.reason ?? null);
+});

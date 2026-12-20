@@ -97,7 +97,9 @@ describe('the menu follows the switches where the person works', () => {
       'My employment: My profile, My attendance, My leave, My payslips, Complete my profile, My circulars, My assets, Resignation',
       'Help and training: Help, Training hub',
     ]);
-    expect(menu(lib, { hiring: 'OFF' }).find((g) => g.startsWith('My employment'))).toBe('My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile, My circulars, My assets, Resignation');
+    expect(menu(lib, { hiring: 'OFF' }).find((g) => g.startsWith('My employment'))).toBe(
+      'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile, My circulars, My assets, Resignation',
+    );
     expect(menu(lib, { enquiries: 'OFF' }).filter((g) => g.startsWith('Enquiries'))).toEqual([]);
     // Each of Branch upkeep's pages follows its own module; all three Off, the group goes (2026-12-18, D67).
     expect(menu(lib, { assets: 'OFF' }).find((g) => g.startsWith('Branch upkeep'))).toBe('Branch upkeep: Upkeep tasks, Branch checklists');
@@ -112,11 +114,27 @@ describe('the menu follows the switches where the person works', () => {
   it('drops a group with nothing left in it, and the module’s pages in other groups', () => {
     // Organization keeps the password vault and the print kit (2026-12-20) when the Website is off; with them off too,
     // the group goes.
-    expect(menu(web, { website: 'OFF' })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory, Catalogue overview', 'Organization: Password vault, Print kit', expect.stringMatching(/^My employment: /), expect.stringMatching(/^Help and training: /)]);
+    expect(menu(web, { website: 'OFF' })).toEqual([
+      'Dashboard',
+      'Collection: Catalogue, Inventory, Catalogue overview',
+      'Organization: Password vault, Print kit',
+      expect.stringMatching(/^My employment: /),
+      expect.stringMatching(/^Help and training: /),
+    ]);
     const kitOff = { vault: 'OFF', printkit: 'OFF' } as const;
-    expect(menu(web, { website: 'OFF', ...kitOff })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory, Catalogue overview', expect.stringMatching(/^My employment: /), expect.stringMatching(/^Help and training: /)]);
+    expect(menu(web, { website: 'OFF', ...kitOff })).toEqual([
+      'Dashboard',
+      'Collection: Catalogue, Inventory, Catalogue overview',
+      expect.stringMatching(/^My employment: /),
+      expect.stringMatching(/^Help and training: /),
+    ]);
     // The overviews are a module of their own: off, each leaves its group, and a group keeps its other pages.
-    expect(menu(web, { website: 'OFF', insights: 'OFF', ...kitOff })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory', expect.stringMatching(/^My employment: /), expect.stringMatching(/^Help and training: /)]);
+    expect(menu(web, { website: 'OFF', insights: 'OFF', ...kitOff })).toEqual([
+      'Dashboard',
+      'Collection: Catalogue, Inventory',
+      expect.stringMatching(/^My employment: /),
+      expect.stringMatching(/^Help and training: /),
+    ]);
     // Birthdays and Missing details are modules of their own: off, the group goes for someone who sees only them
     // (2026-12-19: HR's Cash and bills group, which came with the expenses, follows it; 2026-12-18: then Branch upkeep,
     // where HR reports problems and sees the assets, D67).

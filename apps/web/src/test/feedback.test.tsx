@@ -62,7 +62,16 @@ vi.mock('../data/feedback', async (importOriginal) => ({
 vi.mock('../data/me', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/me')>()),
   loadJoinOptions: async () => ({
-    organizations: [{ orgId: 'corp', orgName: 'Corp Libraries', branches: [{ id: 'cen', name: 'Central', code: 'CEN', city: 'Pune' }, { id: 'nor', name: 'North', code: 'NOR', city: 'Pune' }] }],
+    organizations: [
+      {
+        orgId: 'corp',
+        orgName: 'Corp Libraries',
+        branches: [
+          { id: 'cen', name: 'Central', code: 'CEN', city: 'Pune' },
+          { id: 'nor', name: 'North', code: 'NOR', city: 'Pune' },
+        ],
+      },
+    ],
   }),
 }));
 vi.mock('../member/memberData', () => ({ useMemberData: () => ({ overview: { reload: () => undefined }, select: () => undefined }) }));
@@ -74,13 +83,34 @@ const { FeedbackForms, feedbackOn } = await import('../member/Feedback');
 const { JoinMembership } = await import('../member/JoinMembership');
 
 const summary = (over: Partial<FormSummary> = {}): FormSummary => ({
-  id: 'f1', title: 'How was your visit?', status: 'DRAFT', open: false, audience: 'ANYONE', closesOn: null, branchIds: ['cen'], questions: 2, answers: 0, canEdit: true, version: 3, updatedAt: null,
+  id: 'f1',
+  title: 'How was your visit?',
+  status: 'DRAFT',
+  open: false,
+  audience: 'ANYONE',
+  closesOn: null,
+  branchIds: ['cen'],
+  questions: 2,
+  answers: 0,
+  canEdit: true,
+  version: 3,
+  updatedAt: null,
   ...over,
 });
 
 const results = (over: Partial<Results['form']> = {}): Results => ({
   form: {
-    id: 'f1', title: 'How was your visit?', intro: '', audience: 'ANYONE', closesOn: null, branchIds: ['cen', 'nor'], status: 'PUBLISHED', open: true, version: 4, canEdit: true, publishedAt: null,
+    id: 'f1',
+    title: 'How was your visit?',
+    intro: '',
+    audience: 'ANYONE',
+    closesOn: null,
+    branchIds: ['cen', 'nor'],
+    status: 'PUBLISHED',
+    open: true,
+    version: 4,
+    canEdit: true,
+    publishedAt: null,
     questions: [
       { key: 'q1', kind: 'RATING', label: 'How was the service?', required: true, options: [] },
       { key: 'q2', kind: 'CHOICE', label: 'How did you hear of us?', required: false, options: ['A friend', 'The website'] },
@@ -96,7 +126,12 @@ const results = (over: Partial<Results['form']> = {}): Results => ({
 });
 
 const member = (over: Partial<Membership['branch']> = {}) =>
-  ({ orgId: 'corp', memberId: 'm1', member: { status: 'ACTIVE' }, branch: { id: 'cen', name: 'Central', modules: { reservations: true, deliveries: true, onlinePayments: true, feedback: true }, ...over } }) as unknown as Membership;
+  ({
+    orgId: 'corp',
+    memberId: 'm1',
+    member: { status: 'ACTIVE' },
+    branch: { id: 'cen', name: 'Central', modules: { reservations: true, deliveries: true, onlinePayments: true, feedback: true }, ...over },
+  }) as unknown as Membership;
 
 beforeEach(() => {
   cleanup();
@@ -345,7 +380,11 @@ describe("a form's results", () => {
 
 describe('QR posters', () => {
   it("wears the organization's colour and name, and the Stories look where it has none", () => {
-    expect(posterBrand({ name: 'Corp Libraries', branding: { color: '#225588', shortName: 'Corp', logoUrl: 'https://x/logo.png' } })).toMatchObject({ color: '#225588', name: 'Corp', logoUrl: 'https://x/logo.png' });
+    expect(posterBrand({ name: 'Corp Libraries', branding: { color: '#225588', shortName: 'Corp', logoUrl: 'https://x/logo.png' } })).toMatchObject({
+      color: '#225588',
+      name: 'Corp',
+      logoUrl: 'https://x/logo.png',
+    });
     expect(posterBrand({ name: 'Corp Libraries', branding: null })).toMatchObject({ color: STORIES_BRAND.color, name: 'Corp Libraries', logoUrl: STORIES_BRAND.logoUrl });
     expect(posterBrand({ name: '', branding: { color: 'red' } })).toMatchObject({ color: STORIES_BRAND.color, name: STORIES_BRAND.name });
   });

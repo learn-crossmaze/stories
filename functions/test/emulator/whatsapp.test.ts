@@ -51,8 +51,14 @@ function fakeMeta(routes: Record<string, (body: Record<string, unknown>) => Answ
 const connect = (extra: Record<string, unknown> = {}, by = bm) => call(settings.saveConnection, by, { orgId: org, branchId: central, enabled: true, ...CONN, ...extra });
 const template = (event: string, extra: Record<string, unknown> = {}, by = bm) =>
   call(settings.saveTemplate, by, {
-    orgId: org, branchId: central, event, enabled: true, name: `stories_${event}`, language: 'en',
-    body: 'Hello {{member_name}}, welcome to {{branch_name}}! Your member ID is {{member_code}}. Show it at the counter.', ...extra,
+    orgId: org,
+    branchId: central,
+    event,
+    enabled: true,
+    name: `stories_${event}`,
+    language: 'en',
+    body: 'Hello {{member_name}}, welcome to {{branch_name}}! Your member ID is {{member_code}}. Show it at the counter.',
+    ...extra,
   });
 const outbox = async () => (await db.collection(`orgs/${org}/whatsappOutbox`).get()).docs;
 
@@ -163,7 +169,9 @@ describe('WhatsApp settings', () => {
     expect(await call(settings.submitTemplate, bm, { orgId: org, branchId: central, event: 'member_welcome' }, null)).toEqual({ status: 'PENDING' });
     const sent = calls.find((c) => c.path === `/${CONN.wabaId}/message_templates` && c.method === 'POST')!;
     expect(sent.body).toMatchObject({
-      name: 'stories_member_welcome', language: 'en', category: 'UTILITY',
+      name: 'stories_member_welcome',
+      language: 'en',
+      category: 'UTILITY',
       components: [{ type: 'BODY', text: 'Hello {{1}}, welcome to {{2}}! Your member ID is {{3}}. Show it at the counter.', example: { body_text: [['Asha Rao', 'Stories Central', 'CEN-M000123']] } }],
     });
     await call(settings.syncTemplates, bm, { orgId: org, branchId: central }, null);
@@ -205,8 +213,23 @@ describe('sending', () => {
     expect(await deliver(org, queued.id)).toBe('SENT');
     const message = calls.find((c) => c.path === `/${CONN.phoneNumberId}/messages`)!;
     expect(message.body).toMatchObject({
-      messaging_product: 'whatsapp', to: '919876543210', type: 'template',
-      template: { name: 'stories_member_welcome', language: { code: 'en' }, components: [{ type: 'body', parameters: [{ type: 'text', text: 'Asha' }, { type: 'text', text: 'Central' }, { type: 'text', text: expect.stringMatching(/^CEN-M/) }] }] },
+      messaging_product: 'whatsapp',
+      to: '919876543210',
+      type: 'template',
+      template: {
+        name: 'stories_member_welcome',
+        language: { code: 'en' },
+        components: [
+          {
+            type: 'body',
+            parameters: [
+              { type: 'text', text: 'Asha' },
+              { type: 'text', text: 'Central' },
+              { type: 'text', text: expect.stringMatching(/^CEN-M/) },
+            ],
+          },
+        ],
+      },
     });
     expect((await queued.ref.get()).data()).toMatchObject({ status: 'SENT', toMasked: '+91 ••••• 3210', recipientName: 'Asha Rao' });
     // Running again never sends twice.
@@ -236,7 +259,10 @@ describe('sending', () => {
     for (const m of messages) expect(await deliver(org, m.id)).toBe('SENT');
     const status = (wamid: string, s: string) => ({ entry: [{ changes: [{ value: { statuses: [{ id: wamid, status: s }] } }] }] });
     // Meta sends each report as its own call, and two can run at the same moment, in either order.
-    for (const [m, order] of [[messages[0], ['read', 'delivered']], [messages[1], ['delivered', 'read']]] as const) {
+    for (const [m, order] of [
+      [messages[0], ['read', 'delivered']],
+      [messages[1], ['delivered', 'read']],
+    ] as const) {
       const wamid = (await m.ref.get()).get('wamid') as string;
       const answers = await Promise.all(order.map((s) => webhook('POST', status(wamid, s))));
       expect(answers.map((a) => a.status)).toEqual([200, 200]);
@@ -314,7 +340,11 @@ describe('sending', () => {
     await template('member_welcome');
     await call(settings.submitTemplate, bm, { orgId: org, branchId: central, event: 'member_welcome' }, null);
     const update = (event: string, reason: string) => ({
-      entry: [{ changes: [{ field: 'message_template_status_update', value: { event, message_template_id: 777, message_template_name: 'stories_member_welcome', message_template_language: 'en', reason } }] }],
+      entry: [
+        {
+          changes: [{ field: 'message_template_status_update', value: { event, message_template_id: 777, message_template_name: 'stories_member_welcome', message_template_language: 'en', reason } }],
+        },
+      ],
     });
     expect((await webhook('POST', update('REJECTED', 'INCORRECT_CATEGORY'))).status).toBe(200);
     const ref = db.doc(`orgs/${org}/branches/${central}/whatsappTemplates/member_welcome`);
@@ -347,7 +377,9 @@ describe('sending', () => {
   it('queues each renewal reminder once, however often or overlapping the job runs', async () => {
     fakeMeta();
     await connect();
-    await template('renewal_reminder', { body: 'Hello {{member_name}}, your {{plan_name}} plan at {{branch_name}} ends on {{valid_until}} ({{days_left}} days left). Renew at the counter or in the Stories app to keep borrowing books.' });
+    await template('renewal_reminder', {
+      body: 'Hello {{member_name}}, your {{plan_name}} plan at {{branch_name}} ends on {{valid_until}} ({{days_left}} days left). Renew at the counter or in the Stories app to keep borrowing books.',
+    });
     clearSwitchboardCache();
     const memberRef = db.collection(`orgs/${org}/members`).doc();
     const subRef = db.collection(`orgs/${org}/subscriptions`).doc();
@@ -434,7 +466,10 @@ describe('sending', () => {
     const [queued] = await outbox();
     expect(await deliver(org, queued.id)).toBe('FAILED');
     expect((await queued.ref.get()).data()).toMatchObject({
-      status: 'FAILED', attempts: 1, error: "WhatsApp (Meta) didn't answer in time. It was not sent again, in case the message went out.", failedAt: expect.any(Timestamp),
+      status: 'FAILED',
+      attempts: 1,
+      error: "WhatsApp (Meta) didn't answer in time. It was not sent again, in case the message went out.",
+      failedAt: expect.any(Timestamp),
     });
     expect(await reapOutbox(Date.now() + 86_400_000)).toEqual({ resent: 0, closed: 0 });
     expect(calls.filter((c) => c.path === `/${CONN.phoneNumberId}/messages`)).toHaveLength(1);
@@ -450,7 +485,11 @@ describe('sending', () => {
     const [queued] = await outbox();
     expect(await deliver(org, queued.id)).toBe('FAILED');
     expect((await queued.ref.get()).data()).toMatchObject({
-      status: 'FAILED', attempts: 1, error: 'Template name does not exist in the translation.', failedAt: expect.any(Timestamp), recipientName: 'Asha Rao',
+      status: 'FAILED',
+      attempts: 1,
+      error: 'Template name does not exist in the translation.',
+      failedAt: expect.any(Timestamp),
+      recipientName: 'Asha Rao',
     });
     expect(await deliver(org, queued.id, Date.now() + 86_400_000)).toBe('NOT_QUEUED');
     expect(calls.filter((c) => c.path === `/${CONN.phoneNumberId}/messages`)).toHaveLength(1);
@@ -463,7 +502,14 @@ describe('sending', () => {
       Promise.all(
         Array.from({ length: n }, (_, i) =>
           db.collection(`orgs/${org}/whatsappOutbox`).add({
-            branchId, event: 'member_welcome', memberId: `m${i}`, uid: null, vars: {}, status: 'FAILED', at: new Date(), failedAt: new Date(Date.now() - i * 60_000),
+            branchId,
+            event: 'member_welcome',
+            memberId: `m${i}`,
+            uid: null,
+            vars: {},
+            status: 'FAILED',
+            at: new Date(),
+            failedAt: new Date(Date.now() - i * 60_000),
             error: i === 0 ? 'Meta rejected the access token (it may have expired).' : 'Older failure.',
           }),
         ),
@@ -480,7 +526,10 @@ describe('sending', () => {
     expect(await alertFailures(now)).toEqual({ alerts: 1 });
     const [notice] = await notices(bm);
     expect(notice.data()).toMatchObject({
-      orgId: org, title: '5 WhatsApp messages could not be sent at Central today', link: '/admin/settings/whatsapp', read: false,
+      orgId: org,
+      title: '5 WhatsApp messages could not be sent at Central today',
+      link: '/admin/settings/whatsapp',
+      read: false,
       body: expect.stringContaining('Meta rejected the access token'),
     });
     expect(await notices(lib)).toHaveLength(0); // no messaging.manage
@@ -501,7 +550,12 @@ describe('sending', () => {
     expect(linked).toHaveLength(1);
     await linked[0].ref.update({ fullName: 'Lata Iyer', phone: '98765 43210', branchId: central });
     const notice = (kind: Notice['kind']): Notice => ({ orgId: org, kind, title: 'An update for you', body: 'Open Stories.', key: 'n1', branchId: central });
-    expect(await notifyNew([{ uid: lib.uid, notice: notice('letter.issued') }, { uid: lib.uid, notice: notice('leave.rejected') }])).toBe(2);
+    expect(
+      await notifyNew([
+        { uid: lib.uid, notice: notice('letter.issued') },
+        { uid: lib.uid, notice: notice('leave.rejected') },
+      ]),
+    ).toBe(2);
     const copies = (await outbox()).filter((d) => d.get('event') === 'staff_alert');
     // Each copy carries its notice's event and branch.
     expect(copies.map((d) => d.get('notice')).sort((a, b) => String(a.event).localeCompare(String(b.event)))).toEqual([

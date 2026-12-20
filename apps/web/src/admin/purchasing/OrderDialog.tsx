@@ -35,7 +35,19 @@ interface Draft {
 }
 
 let nextKey = 1;
-const blank = (kind: LineInput['kind']): Draft => ({ key: nextKey++, kind, bookId: null, isbn: '', title: '', author: '', quantity: '1', price: '', discount: '', gstBp: kind === 'BOOK' ? 0 : 1800, looked: null });
+const blank = (kind: LineInput['kind']): Draft => ({
+  key: nextKey++,
+  kind,
+  bookId: null,
+  isbn: '',
+  title: '',
+  author: '',
+  quantity: '1',
+  price: '',
+  discount: '',
+  gstBp: kind === 'BOOK' ? 0 : 1800,
+  looked: null,
+});
 const fromLine = (l: Order['lines'][number]): Draft => ({
   key: nextKey++,
   kind: l.kind,
@@ -182,13 +194,23 @@ export function OrderDialog({
 
           <fieldset className="span-2 choices">
             <legend>{pu.linesLegend}</legend>
-            <BookPicker label={pu.findTitle} onPick={(b) => setLines((ls) => [...ls, { ...blank('BOOK'), bookId: b.id, isbn: b.isbn ?? '', title: b.title, author: b.authorNames.join(', '), looked: 'catalogue' }])} />
+            <BookPicker
+              label={pu.findTitle}
+              onPick={(b) => setLines((ls) => [...ls, { ...blank('BOOK'), bookId: b.id, isbn: b.isbn ?? '', title: b.title, author: b.authorNames.join(', '), looked: 'catalogue' }])}
+            />
             {parsed.map((p, i) => (
               <div key={p.d.key} className="order-line" role="group" aria-label={pu.lineLabel(i + 1)}>
                 <div className="form-grid">
                   {p.d.kind === 'BOOK' && !p.d.bookId && (
                     <div className="row">
-                      <TextField name={`lines.${i}.isbn`} label={pu.isbnLabel} hint={pu.isbnHint} value={p.d.isbn} onChange={(v) => patch(p.d.key, { isbn: v, looked: null })} error={show(p.problems.isbn)} />
+                      <TextField
+                        name={`lines.${i}.isbn`}
+                        label={pu.isbnLabel}
+                        hint={pu.isbnHint}
+                        value={p.d.isbn}
+                        onChange={(v) => patch(p.d.key, { isbn: v, looked: null })}
+                        error={show(p.problems.isbn)}
+                      />
                       <button type="button" className="btn btn-outlined" disabled={looking === p.d.key} onClick={() => void lookUp(p.d)}>
                         {looking === p.d.key ? pu.lookingUp : pu.lookUp}
                       </button>
@@ -205,7 +227,13 @@ export function OrderDialog({
                     </div>
                   ) : (
                     <>
-                      <TextField name={`lines.${i}.title`} label={p.d.kind === 'BOOK' ? pu.titleLabel : pu.itemLabel} value={p.d.title} onChange={(v) => patch(p.d.key, { title: v })} error={show(p.problems.title)} />
+                      <TextField
+                        name={`lines.${i}.title`}
+                        label={p.d.kind === 'BOOK' ? pu.titleLabel : pu.itemLabel}
+                        value={p.d.title}
+                        onChange={(v) => patch(p.d.key, { title: v })}
+                        error={show(p.problems.title)}
+                      />
                       {p.d.kind === 'BOOK' && <TextField name={`lines.${i}.author`} label={pu.authorLabel} value={p.d.author} onChange={(v) => patch(p.d.key, { author: v })} />}
                     </>
                   )}

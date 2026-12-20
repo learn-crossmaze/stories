@@ -34,8 +34,15 @@ import type { Decoded, Mode } from './scan';
 export type { Decoded, Mode } from './scan';
 
 const ONE_D = [
-  BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.CODE_93, BarcodeFormat.CODABAR,
-  BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E, BarcodeFormat.ITF,
+  BarcodeFormat.CODE_128,
+  BarcodeFormat.CODE_39,
+  BarcodeFormat.CODE_93,
+  BarcodeFormat.CODABAR,
+  BarcodeFormat.EAN_13,
+  BarcodeFormat.EAN_8,
+  BarcodeFormat.UPC_A,
+  BarcodeFormat.UPC_E,
+  BarcodeFormat.ITF,
 ];
 
 function reader(formats: BarcodeFormat[], tryHarder: boolean) {
@@ -213,7 +220,11 @@ export function createDecoder() {
     for (const Binarizer of binarizers) {
       try {
         const res = r.decodeWithState(new BinaryBitmap(new Binarizer(source)));
-        return { text: res.getText(), format: BarcodeFormat[res.getBarcodeFormat()], pass: `${pass}/${Binarizer === LocalRowBinarizer ? 'local' : Binarizer === HybridBinarizer ? 'hybrid' : 'global'}` };
+        return {
+          text: res.getText(),
+          format: BarcodeFormat[res.getBarcodeFormat()],
+          pass: `${pass}/${Binarizer === LocalRowBinarizer ? 'local' : Binarizer === HybridBinarizer ? 'hybrid' : 'global'}`,
+        };
       } catch {
         // nothing found this way
       }
@@ -245,10 +256,7 @@ export function createDecoder() {
       attempt(quick1D, lum(sharpen(gray, w, h), w, h), 'sharp', [LocalRowBinarizer]) ??
       attempt(quick1D, lum(rotate90(gray, w, h), h, w), 'upright', [LocalRowBinarizer]) ??
       // Strongly tilted labels: straighten by a couple of angles per frame.
-      TILTS.slice(start, start + TILTS_PER_FRAME).reduce<Decoded | null>(
-        (hit, deg) => hit ?? attempt(quick1D, lum(rotateSmall(gray, w, h, deg), w, h), `tilt${deg}`, [LocalRowBinarizer]),
-        null,
-      )
+      TILTS.slice(start, start + TILTS_PER_FRAME).reduce<Decoded | null>((hit, deg) => hit ?? attempt(quick1D, lum(rotateSmall(gray, w, h, deg), w, h), `tilt${deg}`, [LocalRowBinarizer]), null)
     );
   };
 }

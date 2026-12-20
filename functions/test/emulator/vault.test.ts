@@ -34,9 +34,22 @@ const refusal = (p: Promise<unknown>) =>
     (e: { details?: { reason?: string }; message: string }) => ({ reason: e.details?.reason, message: e.message }),
   );
 const save = (extra: Record<string, unknown> = {}, by = owner, requestId?: string) =>
-  call<{ vaultEntryId: string }>(entries.save, by, {
-    orgId: org, branchId: central, name: 'Reading room Wi-Fi', kind: 'WIFI', username: 'Stories-Central', roles: ['SENIOR_LIBRARIAN'], peopleUids: [lib.uid], value: WIFI, ...extra,
-  }, requestId);
+  call<{ vaultEntryId: string }>(
+    entries.save,
+    by,
+    {
+      orgId: org,
+      branchId: central,
+      name: 'Reading room Wi-Fi',
+      kind: 'WIFI',
+      username: 'Stories-Central',
+      roles: ['SENIOR_LIBRARIAN'],
+      peopleUids: [lib.uid],
+      value: WIFI,
+      ...extra,
+    },
+    requestId,
+  );
 const reveal = (vaultEntryId: string, by: TestUser) => call<{ value: string }>(show.show, by, { orgId: org, vaultEntryId }, null);
 const list = (by: TestUser, branchId = central) => call<{ entries: Record<string, unknown>[]; canManage: boolean }>(entries.list, by, { orgId: org, branchId }, null);
 /** Every document under the organization and the idempotency records, as text. */
@@ -102,7 +115,13 @@ describe('keeping a password', () => {
     const first = await save({}, owner, requestId);
     expect(await save({}, owner, requestId)).toEqual(first);
     expect(Object.keys(first)).toEqual(['vaultEntryId']);
-    expect(await db.collection(`orgs/${org}/vaultEntries`).count().get().then((c) => c.data().count)).toBe(1);
+    expect(
+      await db
+        .collection(`orgs/${org}/vaultEntries`)
+        .count()
+        .get()
+        .then((c) => c.data().count),
+    ).toBe(1);
 
     const entry = (await db.doc(`orgs/${org}/vaultEntries/${first.vaultEntryId}`).get()).data()!;
     expect(entry).not.toHaveProperty('value');

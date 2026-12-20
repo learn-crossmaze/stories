@@ -21,7 +21,10 @@ export function parseIcs(ics) {
     const summary = /\nSUMMARY:(.*)/.exec(block);
     if (!date || !summary) continue;
     // "Ramzan Id (tentative)" and "Ramzan Id" are the same festival.
-    const name = summary[1].replace(/\\,/g, ',').replace(/\s*\(tentative\)\s*$/i, '').trim();
+    const name = summary[1]
+      .replace(/\\,/g, ',')
+      .replace(/\s*\(tentative\)\s*$/i, '')
+      .trim();
     (events[name] ??= []).push(`${date[1]}-${date[2]}-${date[3]}`);
   }
   for (const name of Object.keys(events)) events[name] = [...new Set(events[name])].sort();
@@ -53,7 +56,11 @@ async function main() {
     const years = new Set(dates.map((d) => d.slice(0, 4)));
     merged[name] = [...(merged[name] ?? []).filter((d) => !years.has(d.slice(0, 4))), ...dates].sort();
   }
-  const sorted = Object.fromEntries(Object.keys(merged).sort().map((k) => [k, merged[k]]));
+  const sorted = Object.fromEntries(
+    Object.keys(merged)
+      .sort()
+      .map((k) => [k, merged[k]]),
+  );
   writeFileSync(FILE, `${JSON.stringify({ source: SOURCE, updated: new Date().toISOString().slice(0, 10), events: sorted }, null, 1)}\n`);
   const last = Object.values(events).flat().sort().at(-1);
   console.log(`Festival dates: ${count} events from Google's calendar, up to ${last}.`);

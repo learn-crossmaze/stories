@@ -145,10 +145,14 @@ export function DashboardPage() {
   });
 
   const verifier = !!org && can(claims, 'documents.verify', org.id) && usable(paths.adminDocuments);
-  const docs = useAsync(async () => {
-    if (!org || !verifier) return null;
-    return documentQueue(org.id, branchScope(claims, org.id), await listDocumentTypes(org.id));
-  }, [org?.id, verifier], { cache: 'dash.docs' });
+  const docs = useAsync(
+    async () => {
+      if (!org || !verifier) return null;
+      return documentQueue(org.id, branchScope(claims, org.id), await listDocumentTypes(org.id));
+    },
+    [org?.id, verifier],
+    { cache: 'dash.docs' },
+  );
 
   const attendanceOn = usable(paths.adminAttendance);
   const correctionsApprover = !!org && can(claims, 'corrections.approve', org.id) && attendanceOn;
@@ -156,22 +160,26 @@ export function DashboardPage() {
   const leaveApprover = !!org && can(claims, 'leave.approve', org.id) && usable(paths.adminLeave);
   const payrollApprover = !!org && can(claims, 'payroll.approve', org.id) && usable(paths.adminPayroll);
   // Waits for the branch: asked while it is still loading, this would run once without it and again with it.
-  const att = useAsync(async () => {
-    if (!org || branchesLoading) return null;
-    const scope = branchScope(claims, org.id);
-    const [corrections, lock, leave, runs] = await Promise.all([
-      approverOk(correctionsApprover, () => waiting.corrections(uid, org.id, scope)),
-      finalizer && branch ? waiting.lock(uid, org.id, previousMonth(monthIST()), branch.id) : Promise.resolve(undefined),
-      approverOk(leaveApprover, () => waiting.leave(uid, org.id, scope)),
-      approverOk(payrollApprover, () => waiting.payroll(uid, org.id, scope)),
-    ]);
-    return {
-      corrections: corrections?.filter((c) => c.employeeUid !== user?.uid).length ?? 0,
-      unfinalized: lock !== undefined && lock?.status !== 'FINALIZED',
-      leave: leave?.filter((r) => r.employeeUid !== user?.uid).length ?? 0,
-      payroll: runs?.filter((r) => r.preparedBy !== user?.uid && r.submittedBy !== user?.uid).length ?? 0,
-    };
-  }, [org?.id, branch?.id, branchesLoading, uid, correctionsApprover, finalizer, leaveApprover, payrollApprover], { cache: 'dash.att' });
+  const att = useAsync(
+    async () => {
+      if (!org || branchesLoading) return null;
+      const scope = branchScope(claims, org.id);
+      const [corrections, lock, leave, runs] = await Promise.all([
+        approverOk(correctionsApprover, () => waiting.corrections(uid, org.id, scope)),
+        finalizer && branch ? waiting.lock(uid, org.id, previousMonth(monthIST()), branch.id) : Promise.resolve(undefined),
+        approverOk(leaveApprover, () => waiting.leave(uid, org.id, scope)),
+        approverOk(payrollApprover, () => waiting.payroll(uid, org.id, scope)),
+      ]);
+      return {
+        corrections: corrections?.filter((c) => c.employeeUid !== user?.uid).length ?? 0,
+        unfinalized: lock !== undefined && lock?.status !== 'FINALIZED',
+        leave: leave?.filter((r) => r.employeeUid !== user?.uid).length ?? 0,
+        payroll: runs?.filter((r) => r.preparedBy !== user?.uid && r.submittedBy !== user?.uid).length ?? 0,
+      };
+    },
+    [org?.id, branch?.id, branchesLoading, uid, correctionsApprover, finalizer, leaveApprover, payrollApprover],
+    { cache: 'dash.att' },
+  );
 
   // Short leave and comp-off waiting for those who decide leave, and calendar change requests for HR (who decides them
   // for every branch): count() reads only, each where its module is on (docs/HRMS.md §8, §9).
@@ -324,8 +332,7 @@ export function DashboardPage() {
   const orgWide = !!org && branchScope(claims, org.id) === 'ALL';
   const where = branch?.name ?? org?.name;
   // Branches side by side: for those who see reports for every branch, once the overviews are On at one of them.
-  const sideBySide =
-    orgWide && can(claims, 'reports.view', org.id) && activeBranches.some((b) => moduleStateAt(modules, 'insights', b.id) === 'ON');
+  const sideBySide = orgWide && can(claims, 'reports.view', org.id) && activeBranches.some((b) => moduleStateAt(modules, 'insights', b.id) === 'ON');
 
   // Quick actions (as LITMUS's): the most used pages this person's menu has, the main one last.
   const menu = visibleNav(claims, org?.id ?? null, moduleState);

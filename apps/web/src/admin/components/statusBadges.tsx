@@ -10,7 +10,4 @@ export const CopyStatusBadge = makeStatusBadge<CopyStatus>(
   label,
 );
 
-export const EmployeeStatusBadge = makeStatusBadge<string>(
-  { DRAFT: 'muted', ONBOARDING: 'info', ACTIVE: 'ok', NOTICE_PERIOD: 'warn', OFFBOARDING: 'warn', OFFBOARDED: 'muted' },
-  ht.status,
-);
+export const EmployeeStatusBadge = makeStatusBadge<string>({ DRAFT: 'muted', ONBOARDING: 'info', ACTIVE: 'ok', NOTICE_PERIOD: 'warn', OFFBOARDING: 'warn', OFFBOARDED: 'muted' }, ht.status);

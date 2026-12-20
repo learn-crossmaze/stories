@@ -113,8 +113,16 @@ export class BranchStock {
     if (c.kind) {
       this.moves.push({
         data: {
-          branchId: this.branchId, itemId: c.itemId, sku: row.item.sku, name: row.item.name, kind: c.kind, qty: c.onHand,
-          onHandAfter: onHand, note: c.note ?? '', shortReason: short ? (c.shortReason ?? null) : null, ref: c.ref ?? {},
+          branchId: this.branchId,
+          itemId: c.itemId,
+          sku: row.item.sku,
+          name: row.item.name,
+          kind: c.kind,
+          qty: c.onHand,
+          onHandAfter: onHand,
+          note: c.note ?? '',
+          shortReason: short ? (c.shortReason ?? null) : null,
+          ref: c.ref ?? {},
           by: actor?.uid ?? 'system',
         },
       });

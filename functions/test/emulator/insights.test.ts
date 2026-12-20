@@ -137,7 +137,8 @@ describe('branches side by side', () => {
       put('attendance/a2', { branchId: cen, employeeId: 'e2', date: today, month: today.slice(0, 7), status: 'ON_LEAVE', late: false }),
       put(`holidays/${today}`, { date: today, name: 'Founders day', branchIds: [] }),
     ]);
-    const working = (await db.collection(`orgs/${org}/employees`).where('branchId', '==', cen).where('status', 'in', ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING']).count().get()).data().count;
+    const working = (await db.collection(`orgs/${org}/employees`).where('branchId', '==', cen).where('status', 'in', ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING']).count().get()).data()
+      .count;
 
     const view = await sideBy(owner);
     expect(view.day).toBe(today);
@@ -190,10 +191,7 @@ describe('branch targets', () => {
   });
 
   it('two Owners setting two branches at once both keep theirs', async () => {
-    await Promise.all([
-      call(setTargets, owner, { orgId: org, branchId: cen, ...targets }),
-      call(setTargets, owner2, { orgId: org, branchId: nth, newMembers: 9, renewalRate: 60, issues: 90 }),
-    ]);
+    await Promise.all([call(setTargets, owner, { orgId: org, branchId: cen, ...targets }), call(setTargets, owner2, { orgId: org, branchId: nth, newMembers: 9, renewalRate: 60, issues: 90 })]);
     const stored = (await db.doc(`orgs/${org}/config/targets`).get()).get('branches') as Record<string, unknown>;
     expect(stored).toEqual({ [cen]: targets, [nth]: { newMembers: 9, renewalRate: 60, issues: 90 } });
     expect(await auditEntries(org, 'config.targets')).toHaveLength(2);
@@ -522,8 +520,7 @@ describe('daily summary', () => {
     const none = { emailed: 0, failed: 0 };
     /** Five past eleven today, India time: when the job runs. */
     const at11 = () => new Date(emailTime(dateKeyIST(new Date())).getTime() + 5 * 60_000);
-    const setUpEmail = () =>
-      call(emailSettings.saveSettings, sa, { enabled: true, fromName: 'Stories', fromAddress: 'notifications@stories.test', apiKey: 'zm-send-mail-token-123' });
+    const setUpEmail = () => call(emailSettings.saveSettings, sa, { enabled: true, fromName: 'Stories', fromAddress: 'notifications@stories.test', apiKey: 'zm-send-mail-token-123' });
     /** Master control → Notifications: the daily summary's email for the organization, or a branch (null: follow it). */
     const choose = (email: boolean | null, branchId: string | null = null) => call(notifications.set, owner, { orgId: org, branchId, events: { daily_summary: { email } } });
     const outbox = async () => (await db.collection(`orgs/${org}/emailOutbox`).get()).docs;

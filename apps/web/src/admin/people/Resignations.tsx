@@ -158,7 +158,8 @@ export function ResignationsPage() {
   const [exit, setExit] = useState<Resignation | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   if (!org) return <NoOrgState />;
-  const mayDecide = (r: Resignation) => r.employeeUid !== user?.uid && (r.branchId ? can(claims, 'employees.lifecycle', org.id, r.branchId) : can(claims, 'employees.lifecycle', org.id) && scope === 'ALL');
+  const mayDecide = (r: Resignation) =>
+    r.employeeUid !== user?.uid && (r.branchId ? can(claims, 'employees.lifecycle', org.id, r.branchId) : can(claims, 'employees.lifecycle', org.id) && scope === 'ALL');
   const rows = (list.data ?? []).filter((r) => inView(r, view));
   return (
     <>
@@ -331,7 +332,7 @@ export function MyResignationPage() {
   const d = data.data;
   const current = d?.mine.find(isOpen) ?? null;
   const earlier = d?.mine.filter((r) => r !== current) ?? [];
-  const noticeDays = d?.me ? (d.me.designationId ? d.config.notice.byDesignation[d.me.designationId] : undefined) ?? d.config.notice.defaultDays : 0;
+  const noticeDays = d?.me ? ((d.me.designationId ? d.config.notice.byDesignation[d.me.designationId] : undefined) ?? d.config.notice.defaultDays) : 0;
   const withdraw = async (r: Resignation) => {
     if (!(await confirmAsk({ title: rz.withdrawConfirm, message: rz.withdrawConfirmBody, confirmLabel: rz.withdraw }))) return;
     if (await act.run(() => withdrawResignation(org.id, r.id), r.id)) {

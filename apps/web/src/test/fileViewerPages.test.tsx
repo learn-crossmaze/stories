@@ -30,9 +30,28 @@ vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: true, o: {} }, user: { uid: 'me' } }) }));
 vi.mock('../admin/Workspace', () => ({ useWorkspace: () => ({ org: { id: 'o1' }, branchName: () => 'Central' }) }));
 const doc = (id: string): EmployeeDocument => ({
-  id, orgId: 'o1', employeeId: 'e1', employeeName: 'Asha Rao', employeeCode: 'EMP-1', employeeUid: 'u1', branchId: 'b1', typeId: id, typeName: `Paper ${id}`,
-  fileName: `${id}.jpg`, contentType: 'image/jpeg', size: 10, number: '', issuedOn: null, expiresOn: null, status: 'VERIFIED', uploadedBy: 'u1',
-  uploadedByEmail: 'asha@example.test', selfUploaded: true, verifiedByEmail: null, rejectReason: null, uploadedAt: null,
+  id,
+  orgId: 'o1',
+  employeeId: 'e1',
+  employeeName: 'Asha Rao',
+  employeeCode: 'EMP-1',
+  employeeUid: 'u1',
+  branchId: 'b1',
+  typeId: id,
+  typeName: `Paper ${id}`,
+  fileName: `${id}.jpg`,
+  contentType: 'image/jpeg',
+  size: 10,
+  number: '',
+  issuedOn: null,
+  expiresOn: null,
+  status: 'VERIFIED',
+  uploadedBy: 'u1',
+  uploadedByEmail: 'asha@example.test',
+  selfUploaded: true,
+  verifiedByEmail: null,
+  rejectReason: null,
+  uploadedAt: null,
 });
 vi.mock('../data/hrDocuments', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/hrDocuments')>()),
@@ -51,9 +70,28 @@ const { SubmissionPage } = await import('../admin/website/Submissions');
 const { resetBackendState } = await import('../data/api');
 
 const slip = (month: string): Payslip => ({
-  id: `e1_${month}`, employeeId: 'e1', employeeName: 'Asha Rao', employeeCode: 'EMP-1', employeeUid: 'u1', branchId: 'b1', month,
-  days: { inMonth: 30, payable: 30, present: 30, leave: 0, absent: 0 }, earnings: [], otherEarnings: [], otherDeductions: [], gross: 30000, pfEmployee: 0,
-  esiEmployee: 0, pt: 0, tds: 0, deductions: 0, net: 30000, employerCost: 30000, missingSalary: false, problems: [], published: true,
+  id: `e1_${month}`,
+  employeeId: 'e1',
+  employeeName: 'Asha Rao',
+  employeeCode: 'EMP-1',
+  employeeUid: 'u1',
+  branchId: 'b1',
+  month,
+  days: { inMonth: 30, payable: 30, present: 30, leave: 0, absent: 0 },
+  earnings: [],
+  otherEarnings: [],
+  otherDeductions: [],
+  gross: 30000,
+  pfEmployee: 0,
+  esiEmployee: 0,
+  pt: 0,
+  tds: 0,
+  deductions: 0,
+  net: 30000,
+  employerCost: 30000,
+  missingSalary: false,
+  problems: [],
+  published: true,
 });
 const pdf = (name: string) => ({ fileName: name, contentType: 'application/pdf', content: btoa('%PDF-1.4') });
 const opened = (action: string) => calls.filter((c) => c.action === action);
@@ -132,8 +170,23 @@ describe('CVs', () => {
   it('View CV opens it in the viewer (a Word file offers its download there), and Download CV saves it', async () => {
     const user = userEvent.setup();
     world.submission = {
-      id: 's1', form: 'JOB', name: 'Ravi Kumar', phone: '9876543210', email: '', message: '', city: '', readers: '', experience: '', branchId: 'b1', branchName: 'Central',
-      jobId: 'j1', jobTitle: 'Librarian', page: '/careers', resume: { name: 'ravi-cv.docx' }, handled: false, createdAt: '2026-11-12T10:00:00.000Z',
+      id: 's1',
+      form: 'JOB',
+      name: 'Ravi Kumar',
+      phone: '9876543210',
+      email: '',
+      message: '',
+      city: '',
+      readers: '',
+      experience: '',
+      branchId: 'b1',
+      branchName: 'Central',
+      jobId: 'j1',
+      jobTitle: 'Librarian',
+      page: '/careers',
+      resume: { name: 'ravi-cv.docx' },
+      handled: false,
+      createdAt: '2026-11-12T10:00:00.000Z',
     } satisfies Submission;
     world.respond = (d: Sent) => (d.action === 'site-resume' ? { name: 'ravi-cv.docx', type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', data: btoa('PK') } : {});
     render(

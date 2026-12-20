@@ -117,7 +117,9 @@ async function answer(req: Request, res: Res) {
     throw e;
   }
   // Once only per letter, so a retry after a failed notice tells nobody twice.
-  await tellHr(body.o, answered, `offer-answer-${answered.offerId}`).catch((e: unknown) => logger.error('offer link: could not tell HR', { orgId: body.o, offerId: answered.offerId, error: e instanceof Error ? e.message : String(e) }));
+  await tellHr(body.o, answered, `offer-answer-${answered.offerId}`).catch((e: unknown) =>
+    logger.error('offer link: could not tell HR', { orgId: body.o, offerId: answered.offerId, error: e instanceof Error ? e.message : String(e) }),
+  );
   return res.status(200).json({ ok: true, acceptance: answered.acceptance });
 }
 

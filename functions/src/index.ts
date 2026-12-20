@@ -139,10 +139,16 @@ export const sitePublic = onRequest(SITE, (req, res) => {
  * what a kiosk shows and the check-ins at it (hr/kioskPublic.ts; docs/HRMS.md §8). Bound to the sealing key: the
  * kiosk's key is kept sealed and PINs as keyed digests. Capped like a webhook: it answers devices, not staff browsers.
  */
-export const kiosk = onRequest(WEBHOOK, answering('kiosk:public', async (req, res) => (await import('./hr/kioskPublic.js')).handleKioskPublic(req, res)));
+export const kiosk = onRequest(
+  WEBHOOK,
+  answering('kiosk:public', async (req, res) => (await import('./hr/kioskPublic.js')).handleKioskPublic(req, res)),
+);
 
 /** The website's server-rendered pages (blog, branch pages, About, previews): /blog/**, /branches/*, /about, /preview/** through Hosting rewrites. */
-export const sitePages = onRequest(SITE, answering('site:pages', async (req, res) => (await import('./site/pages.js')).handleSitePages(req, res)));
+export const sitePages = onRequest(
+  SITE,
+  answering('site:pages', async (req, res) => (await import('./site/pages.js')).handleSitePages(req, res)),
+);
 
 /** Sends each queued WhatsApp message (orgs/{o}/whatsappOutbox); opens the branch's sealed token. */
 export const whatsapp = {
@@ -199,10 +205,19 @@ export const scheduled = {
     { schedule: 'every 15 minutes', ...JOB },
     lazily('job:expireHolds', async () => (await import('./circulation/index.js')).expireHolds(), 'now'),
   ),
-  expireDocuments: onSchedule({ schedule: 'every day 00:30', ...JOB }, lazily('job:expireDocuments', async () => (await import('./hr/index.js')).expireDocuments(), 'now')),
-  accrueLeave: onSchedule({ schedule: 'every day 00:45', ...JOB }, lazily('job:accrueLeave', async () => (await import('./hr/index.js')).accrueLeave(), 'now')),
+  expireDocuments: onSchedule(
+    { schedule: 'every day 00:30', ...JOB },
+    lazily('job:expireDocuments', async () => (await import('./hr/index.js')).expireDocuments(), 'now'),
+  ),
+  accrueLeave: onSchedule(
+    { schedule: 'every day 00:45', ...JOB },
+    lazily('job:accrueLeave', async () => (await import('./hr/index.js')).accrueLeave(), 'now'),
+  ),
   // Reporting lines' reminders and escalations, and resignations whose last working day has passed (docs/HRMS.md §15–16).
-  staffHourly: onSchedule({ schedule: 'every 60 minutes', ...JOB }, lazily('job:staffHourly', async () => (await import('./hr/index.js')).staffHourly(), 'now')),
+  staffHourly: onSchedule(
+    { schedule: 'every 60 minutes', ...JOB },
+    lazily('job:staffHourly', async () => (await import('./hr/index.js')).staffHourly(), 'now'),
+  ),
   maintenance: onSchedule(
     { schedule: 'every 15 minutes', ...JOB, secrets: [SEALING_KEY] },
     lazily('job:maintenance', async () => (await import('./platform/maintenance.js')).runMaintenance(), 'now'),
@@ -217,25 +232,27 @@ export const scheduled = {
     lazily('job:enquiries', async () => (await import('./enquiries/index.js')).runEnquiriesJob(), 'now'),
   ),
   /** 09:20 India time: bills due soon or overdue, to those who pay each branch's bills (docs/EXPENSES.md). */
-  billsDue: onSchedule({ schedule: 'every day 09:20', ...JOB }, lazily('job:billsDue', async () => (await import('./expenses/index.js')).runBillsDueJob(), 'now')),
+  billsDue: onSchedule(
+    { schedule: 'every day 09:20', ...JOB },
+    lazily('job:billsDue', async () => (await import('./expenses/index.js')).runBillsDueJob(), 'now'),
+  ),
   /**
    * 08:40 India time: the branches' morning (docs/BRANCH_OPS.md): upkeep tasks overdue, checklists missed the day
    * before, circulars still to acknowledge, and warranties and AMCs about to end. Each part is gated by its own module.
    */
   branchMorning: onSchedule(
     { schedule: 'every day 08:40', ...JOB },
-    lazily('job:branchMorning', async () => {
-      const [upkeep, checklists, circulars, assets] = await Promise.all([
-        import('./upkeep/index.js'),
-        import('./checklists/index.js'),
-        import('./circulars/index.js'),
-        import('./assets/index.js'),
-      ]);
-      // One part failing leaves the others to finish; the run then fails with its error (and is logged).
-      const parts = await Promise.allSettled([upkeep.runUpkeepJob(), checklists.runChecklistsJob(), circulars.runCircularsJob(), assets.runAssetsJob()]);
-      const failed = parts.find((p): p is PromiseRejectedResult => p.status === 'rejected');
-      if (failed) throw failed.reason;
-    }, 'now'),
+    lazily(
+      'job:branchMorning',
+      async () => {
+        const [upkeep, checklists, circulars, assets] = await Promise.all([import('./upkeep/index.js'), import('./checklists/index.js'), import('./circulars/index.js'), import('./assets/index.js')]);
+        // One part failing leaves the others to finish; the run then fails with its error (and is logged).
+        const parts = await Promise.allSettled([upkeep.runUpkeepJob(), checklists.runChecklistsJob(), circulars.runCircularsJob(), assets.runAssetsJob()]);
+        const failed = parts.find((p): p is PromiseRejectedResult => p.status === 'rejected');
+        if (failed) throw failed.reason;
+      },
+      'now',
+    ),
   ),
   /** 09:45 India time: everyone's summary, ready for 10 am. */
   dailySummaries: onSchedule(
@@ -248,16 +265,25 @@ export const scheduled = {
     lazily('job:summaryEmails', async () => (await import('./insights/index.js')).emailDailySummaries(), 'now'),
   ),
   /** 09:25 India time: partner tie-ups due for renewal, and those whose date passed unrenewed (docs/PARTNERS.md §4). */
-  partners: onSchedule({ schedule: 'every day 09:25', ...JOB }, lazily('job:partners', async () => (await import('./partners/index.js')).runPartnersJob(), 'now')),
+  partners: onSchedule(
+    { schedule: 'every day 09:25', ...JOB },
+    lazily('job:partners', async () => (await import('./partners/index.js')).runPartnersJob(), 'now'),
+  ),
   /** 09:15 India time: the day's birthday wishes, where an organization switched them on (records/birthdays.ts). */
   birthdayWishes: onSchedule(
     { schedule: 'every day 09:15', ...JOB },
     lazily('job:birthdayWishes', async () => (await import('./records/index.js')).sendBirthdayWishes(), 'now'),
   ),
   /** 03:20 India time: event albums past the organization's keeping time archived, lapsed photo passes cleared (docs/ALBUMS.md §5). */
-  albums: onSchedule({ schedule: 'every day 03:20', ...JOB }, lazily('job:albums', async () => (await import('./albums/index.js')).runAlbumsJob(), 'now')),
+  albums: onSchedule(
+    { schedule: 'every day 03:20', ...JOB },
+    lazily('job:albums', async () => (await import('./albums/index.js')).runAlbumsJob(), 'now'),
+  ),
   /** Every hour: items that fell to their low-stock level, to those who look after the branch's stock (docs/STOCK.md §5). */
-  stock: onSchedule({ schedule: 'every 60 minutes', ...JOB }, lazily('job:stock', async () => (await import('./stock/index.js')).runStockJob(), 'now')),
+  stock: onSchedule(
+    { schedule: 'every 60 minutes', ...JOB },
+    lazily('job:stock', async () => (await import('./stock/index.js')).runStockJob(), 'now'),
+  ),
   /** Every 15 minutes: shop payments the webhook missed, lapsed holds, orders on deliveries and refunds (docs/SHOP.md §5); asks Razorpay. */
   shop: onSchedule(
     { schedule: 'every 15 minutes', ...JOB, secrets: [SEALING_KEY] },

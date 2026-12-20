@@ -10,19 +10,7 @@ import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { type Actor, ALL_BRANCHES } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
-import {
-  FREQUENCIES,
-  KINDS,
-  MAX_ITEMS,
-  type Schedule,
-  schedulesCol,
-  scheduleView,
-  STANDARD_ITEMS,
-  type Template,
-  templatesCol,
-  templateView,
-  WEEKDAYS,
-} from './model.js';
+import { FREQUENCIES, KINDS, MAX_ITEMS, type Schedule, schedulesCol, scheduleView, STANDARD_ITEMS, type Template, templatesCol, templateView, WEEKDAYS } from './model.js';
 
 const audit = (actor: Actor, requestId: string) => ({ actorUid: actor.uid, actorEmail: actor.email, requestId });
 
@@ -75,7 +63,7 @@ export const saveTemplate = command('checklists-saveTemplate', saveTemplateSchem
   const old = before?.data() as (Template & { branchId: string | null }) | undefined;
   if (old) {
     await requireOwner(actor, input.orgId, old.branchId ?? null, tx);
-    if ((old.branchId ?? null) !== input.branchId) throw errors.invalid("A checklist stays with the branch (or every branch) it was made for.", 'branchId');
+    if ((old.branchId ?? null) !== input.branchId) throw errors.invalid('A checklist stays with the branch (or every branch) it was made for.', 'branchId');
     if (old.status !== 'ACTIVE') throw errors.conflict('NOT_OPEN', 'This checklist is archived.');
   } else {
     await requireOwner(actor, input.orgId, input.branchId, tx);

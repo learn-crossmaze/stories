@@ -123,8 +123,16 @@ export function BookLookup({ onPick, pristine = false }: { onPick: (c: Candidate
         />
       )}
       <p className="muted small">{lt.lookupHint}</p>
-      {error && <p className="field-error" role="alert">{error}</p>}
-      {applied !== null && <p className="small" role="status">{lt.lookupApplied(applied)}</p>}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+      {applied !== null && (
+        <p className="small" role="status">
+          {lt.lookupApplied(applied)}
+        </p>
+      )}
       {results && results.length === 0 && <p className="muted">{lt.lookupNone}</p>}
       {results && results.length > 0 && (
         <ul className="lookup-results">
@@ -146,9 +154,7 @@ export function BookLookup({ onPick, pristine = false }: { onPick: (c: Candidate
                 <strong>{c.title}</strong>
                 {c.subtitle && <span className="muted"> · {c.subtitle}</span>}
                 <div className="small">{c.authors.join(', ') || lt.lookupNoAuthor}</div>
-                <div className="muted small">
-                  {[c.publisher, c.year, c.isbn && `ISBN ${c.isbn}`, c.genres.map(label).join(', ')].filter(Boolean).join(' · ')}
-                </div>
+                <div className="muted small">{[c.publisher, c.year, c.isbn && `ISBN ${c.isbn}`, c.genres.map(label).join(', ')].filter(Boolean).join(' · ')}</div>
                 <div className="muted small">{c.source === 'catalogue' ? lt.catalogueTitle : c.source}</div>
               </div>
               {c.existingBookId ? (

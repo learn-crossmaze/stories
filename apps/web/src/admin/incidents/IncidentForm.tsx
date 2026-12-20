@@ -105,14 +105,23 @@ export function IncidentDialog({
   const [f, setF] = useState<IncidentInput>(() =>
     incident
       ? {
-          occurredOn: incident.occurredOn, occurredAt: incident.occurredAt, place: incident.place, kind: incident.kind, severity: incident.severity,
-          people: incident.people, description: incident.description, actionTaken: incident.actionTaken,
+          occurredOn: incident.occurredOn,
+          occurredAt: incident.occurredAt,
+          place: incident.place,
+          kind: incident.kind,
+          severity: incident.severity,
+          people: incident.people,
+          description: incident.description,
+          actionTaken: incident.actionTaken,
         }
       : blank(),
   );
   const [restricted, setRestricted] = useState(false);
   const [touched, setTouched] = useState(false);
-  const set = <K extends keyof IncidentInput>(k: K) => (v: IncidentInput[K]) => setF((s) => ({ ...s, [k]: v }));
+  const set =
+    <K extends keyof IncidentInput>(k: K) =>
+    (v: IncidentInput[K]) =>
+      setF((s) => ({ ...s, [k]: v }));
   const problems = incidentProblems(f);
   const err = (k: keyof typeof problems) => (touched ? problems[k] : undefined);
   const { busy, error, issues, submit } = useSubmit(async () => {

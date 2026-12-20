@@ -71,10 +71,12 @@ describe('the changelog', () => {
     expect(days.map((d) => d.date)).toEqual([...new Set(RELEASES.map((r) => r.date))]);
     expect(days.flatMap((d) => d.releases)).toEqual(RELEASES);
     for (const d of days) expect(new Set(d.releases.map((r) => r.title)).size).toBe(d.releases.length);
-    expect(releasesByDay([{ date: '2026-01-01', title: 'b', for: ['MEMBERS'], lines: ['B.'] }, { date: '2026-02-01', title: 'a', for: ['MEMBERS'], lines: ['A.'] }]).map((d) => d.date)).toEqual([
-      '2026-02-01',
-      '2026-01-01',
-    ]);
+    expect(
+      releasesByDay([
+        { date: '2026-01-01', title: 'b', for: ['MEMBERS'], lines: ['B.'] },
+        { date: '2026-02-01', title: 'a', for: ['MEMBERS'], lines: ['A.'] },
+      ]).map((d) => d.date),
+    ).toEqual(['2026-02-01', '2026-01-01']);
   });
 
   it('names who a release is for by the role names people know', () => {
@@ -106,7 +108,11 @@ describe('the Versions page', () => {
     const payments = screen.getByRole('heading', { level: 4, name: 'Payments' }).closest('article')!;
     expect(within(payments).getByText(ROLES.LIBRARIAN.label)).toBeInTheDocument();
     expect(within(payments).getByText(ROLES.FINANCE_ADMIN.label)).toBeInTheDocument();
-    expect(within(payments).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['No paying twice.', 'Email changes are recorded.']);
+    expect(
+      within(payments)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['No paying twice.', 'Email changes are recorded.']);
     expect(within(screen.getByRole('heading', { level: 4, name: 'Tables on phones' }).closest('article')!).getByText(ct.audience.ALL_STAFF)).toBeInTheDocument();
   });
 

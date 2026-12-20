@@ -112,51 +112,43 @@ async function managedKiosk(tx: Transaction, actor: Actor, orgId: string, kioskI
 }
 
 /** Renames a kiosk, or changes when it sleeps. */
-export const update = command(
-  'kiosk-update',
-  z.strictObject({ orgId: id, kioskId: id, name, sleep: z.enum(SLEEP_MODES) }),
-  async ({ actor, input, requestId }, tx) => {
-    const snap = await managedKiosk(tx, actor, input.orgId, input.kioskId);
-    if (snap.get('status') !== 'ACTIVE') throw errors.conflict('NOT_OPEN', 'This kiosk was switched off.');
-    tx.update(snap.ref, { name: input.name, sleep: input.sleep, updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: 'kiosk.update',
-      entityType: 'kiosk',
-      entityId: snap.id,
-      branchId: snap.get('branchId') as string,
-      before: { name: snap.get('name'), sleep: snap.get('sleep') ?? 'HOURS' },
-      after: { name: input.name, sleep: input.sleep },
-    });
-    return { kioskId: snap.id };
-  },
-);
+export const update = command('kiosk-update', z.strictObject({ orgId: id, kioskId: id, name, sleep: z.enum(SLEEP_MODES) }), async ({ actor, input, requestId }, tx) => {
+  const snap = await managedKiosk(tx, actor, input.orgId, input.kioskId);
+  if (snap.get('status') !== 'ACTIVE') throw errors.conflict('NOT_OPEN', 'This kiosk was switched off.');
+  tx.update(snap.ref, { name: input.name, sleep: input.sleep, updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: 'kiosk.update',
+    entityType: 'kiosk',
+    entityId: snap.id,
+    branchId: snap.get('branchId') as string,
+    before: { name: snap.get('name'), sleep: snap.get('sleep') ?? 'HOURS' },
+    after: { name: input.name, sleep: input.sleep },
+  });
+  return { kioskId: snap.id };
+});
 
 /** Switches a kiosk off (lost, broken, replaced): its sealed key is deleted, so the device's key stops working at once. */
-export const revoke = command(
-  'kiosk-revoke',
-  z.strictObject({ orgId: id, kioskId: id, reason }),
-  async ({ actor, input, requestId }, tx) => {
-    const snap = await managedKiosk(tx, actor, input.orgId, input.kioskId);
-    if (snap.get('status') !== 'ACTIVE') throw errors.conflict('NOT_OPEN', 'This kiosk is already switched off.');
-    tx.update(snap.ref, {
-      status: kioskMachine.assert(snap.get('status'), 'REVOKED'),
-      token: FieldValue.delete(),
-      revokedAt: FieldValue.serverTimestamp(),
-      revokedBy: actor.uid,
-      revokeReason: input.reason,
-    });
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: 'kiosk.revoke',
-      entityType: 'kiosk',
-      entityId: snap.id,
-      branchId: snap.get('branchId') as string,
-      before: { status: 'ACTIVE' },
-      after: { status: 'REVOKED' },
-      reason: input.reason,
-    });
-    return { kioskId: snap.id, status: 'REVOKED' };
-  },
-);
+export const revoke = command('kiosk-revoke', z.strictObject({ orgId: id, kioskId: id, reason }), async ({ actor, input, requestId }, tx) => {
+  const snap = await managedKiosk(tx, actor, input.orgId, input.kioskId);
+  if (snap.get('status') !== 'ACTIVE') throw errors.conflict('NOT_OPEN', 'This kiosk is already switched off.');
+  tx.update(snap.ref, {
+    status: kioskMachine.assert(snap.get('status'), 'REVOKED'),
+    token: FieldValue.delete(),
+    revokedAt: FieldValue.serverTimestamp(),
+    revokedBy: actor.uid,
+    revokeReason: input.reason,
+  });
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: 'kiosk.revoke',
+    entityType: 'kiosk',
+    entityId: snap.id,
+    branchId: snap.get('branchId') as string,
+    before: { status: 'ACTIVE' },
+    after: { status: 'REVOKED' },
+    reason: input.reason,
+  });
+  return { kioskId: snap.id, status: 'REVOKED' };
+});
 
 /** The kiosks of a branch (or of every branch the caller manages kiosks at), in use first. */
 export const list = query('kiosk-list', z.strictObject({ orgId: id, branchId: id.optional() }), async ({ actor, input }) => {
@@ -232,35 +224,36 @@ export const BRANCH_STAFF_MAX = 1000;
  * `employeeId`) that one person gets a new one, and their old card stops working (a lost card). The code goes on the
  * card's QR the next time it is printed.
  */
-export const cardCodes = command(
-  'kiosk-cardCodes',
-  z.strictObject({ orgId: id, branchId: id, employeeId: id.optional() }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('kiosks.manage', input.orgId, input.branchId, tx);
-    let people: DocumentSnapshot[];
-    if (input.employeeId) {
-      const e = await tx.get(employeesCol(input.orgId).doc(input.employeeId));
-      if (!e.exists || e.get('branchId') !== input.branchId) throw errors.notFound('Employee');
-      ensureWorking(e);
-      people = [e];
-    } else {
-      // Only those at work are read (a branch's past staff would otherwise fill the read); those who have a code
-      // are left out here, as a record without the field can't be asked for in the query.
-      const all = await tx.get(employeesCol(input.orgId).where('branchId', '==', input.branchId).where('status', 'in', [...WORKING]).limit(BRANCH_STAFF_MAX));
-      // A transaction writes at most 500 documents: a very large branch gives the rest theirs on the next press.
-      people = all.docs.filter((e) => !e.get('cardCode')).slice(0, CODES_AT_ONCE);
-    }
-    for (const e of people) tx.update(e.ref, { cardCode: cardCodeFrom(randomBytes(12)), cardCodeAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: input.employeeId ? 'kiosk.cardRenewed' : 'kiosk.cardCodes',
-      entityType: input.employeeId ? 'employee' : 'branch',
-      entityId: input.employeeId ?? input.branchId,
-      branchId: input.branchId,
-      after: { people: people.length },
-    });
-    return { issued: people.length };
-  },
-);
+export const cardCodes = command('kiosk-cardCodes', z.strictObject({ orgId: id, branchId: id, employeeId: id.optional() }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('kiosks.manage', input.orgId, input.branchId, tx);
+  let people: DocumentSnapshot[];
+  if (input.employeeId) {
+    const e = await tx.get(employeesCol(input.orgId).doc(input.employeeId));
+    if (!e.exists || e.get('branchId') !== input.branchId) throw errors.notFound('Employee');
+    ensureWorking(e);
+    people = [e];
+  } else {
+    // Only those at work are read (a branch's past staff would otherwise fill the read); those who have a code
+    // are left out here, as a record without the field can't be asked for in the query.
+    const all = await tx.get(
+      employeesCol(input.orgId)
+        .where('branchId', '==', input.branchId)
+        .where('status', 'in', [...WORKING])
+        .limit(BRANCH_STAFF_MAX),
+    );
+    // A transaction writes at most 500 documents: a very large branch gives the rest theirs on the next press.
+    people = all.docs.filter((e) => !e.get('cardCode')).slice(0, CODES_AT_ONCE);
+  }
+  for (const e of people) tx.update(e.ref, { cardCode: cardCodeFrom(randomBytes(12)), cardCodeAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: input.employeeId ? 'kiosk.cardRenewed' : 'kiosk.cardCodes',
+    entityType: input.employeeId ? 'employee' : 'branch',
+    entityId: input.employeeId ?? input.branchId,
+    branchId: input.branchId,
+    after: { people: people.length },
+  });
+  return { issued: people.length };
+});
 
 // ---------------------------------------------------------------- the kiosk itself (its key; kioskPublic.ts)
 
@@ -287,15 +280,17 @@ export function keyMatches(kiosk: DocumentSnapshot, secret: string): boolean {
 export async function kioskRoster(orgId: string, branchId: string, today: string) {
   const [own, visiting] = await Promise.all([
     // Only those at work, in the query: past staff must not fill the read and push current staff off the list.
-    employeesCol(orgId).where('branchId', '==', branchId).where('status', 'in', [...WORKING]).limit(BRANCH_STAFF_MAX).get(),
+    employeesCol(orgId)
+      .where('branchId', '==', branchId)
+      .where('status', 'in', [...WORKING])
+      .limit(BRANCH_STAFF_MAX)
+      .get(),
     db.collection(`orgs/${orgId}/fieldDays`).where('date', '==', today).where('atBranchId', '==', branchId).limit(200).get(),
   ]);
   const visitors = visiting.docs.length ? await db.getAll(...visiting.docs.map((f) => employeesCol(orgId).doc(f.get('employeeId') as string))) : [];
   const people = [...own.docs, ...visitors].filter((e, i, all) => e.exists && WORKING.includes(e.get('status') as string) && all.findIndex((x) => x.id === e.id) === i);
   const names = kioskNames(people.map((e) => ({ id: e.id, fullName: (e.get('fullName') as string) ?? '' })));
-  return people
-    .map((e) => ({ id: e.id, name: names.get(e.id) ?? '', photoUrl: (e.get('photoUrl') as string | null | undefined) ?? null }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  return people.map((e) => ({ id: e.id, name: names.get(e.id) ?? '', photoUrl: (e.get('photoUrl') as string | null | undefined) ?? null })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Who a kiosk punch is for, and how they proved it. */
@@ -355,7 +350,11 @@ export async function kioskPunch(orgId: string, kioskId: string, proof: KioskPro
         const locks = failures >= PIN_TRIES;
         tx.update(pin.ref, { failures: locks ? 0 : failures, lockedUntil: locks ? Timestamp.fromMillis(now + PIN_LOCK_MS) : (pin.get('lockedUntil') ?? null), lastWrongAt: Timestamp.fromMillis(now) });
         const filled = tally.count();
-        return { punched: null, refused: locks ? new AppError('PIN_LOCKED') : new AppError('PIN_WRONG', `That PIN isn't right. ${PIN_TRIES - failures} ${PIN_TRIES - failures === 1 ? 'try' : 'tries'} left.`), filled };
+        return {
+          punched: null,
+          refused: locks ? new AppError('PIN_LOCKED') : new AppError('PIN_WRONG', `That PIN isn't right. ${PIN_TRIES - failures} ${PIN_TRIES - failures === 1 ? 'try' : 'tries'} left.`),
+          filled,
+        };
       }
     }
     // The person's own branch decides whether attendance is on for them.

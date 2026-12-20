@@ -110,9 +110,7 @@ export async function listLeaveTypes(orgId: string): Promise<LeaveType[]> {
 export async function branchLeaveTypes(orgId: string): Promise<Record<string, string[]>> {
   const snap = await getDoc(doc(db(), `orgs/${orgId}/config/leave`));
   const branches = (snap.data()?.branches ?? {}) as Record<string, { typeIds?: unknown } | undefined>;
-  return Object.fromEntries(
-    Object.entries(branches).flatMap(([branchId, v]) => (Array.isArray(v?.typeIds) ? [[branchId, v.typeIds.filter((x): x is string => typeof x === 'string')]] : [])),
-  );
+  return Object.fromEntries(Object.entries(branches).flatMap(([branchId, v]) => (Array.isArray(v?.typeIds) ? [[branchId, v.typeIds.filter((x): x is string => typeof x === 'string')]] : [])));
 }
 
 /**
@@ -152,9 +150,7 @@ export async function pendingLeave(orgId: string, scope: string[] | 'ALL'): Prom
 
 /** Approved leave touching a month (for "who's away"). */
 export async function approvedLeaveIn(orgId: string, month: string, scope: string[] | 'ALL'): Promise<LeaveRequest[]> {
-  const snap = await getDocs(
-    query(collection(db(), `orgs/${orgId}/leaveRequests`), where('months', 'array-contains', month), where('status', '==', 'APPROVED'), ...branchFilter(scope), limit(500)),
-  );
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/leaveRequests`), where('months', 'array-contains', month), where('status', '==', 'APPROVED'), ...branchFilter(scope), limit(500)));
   return snap.docs.map((d) => toRequest(d.id, d.data())).sort((a, b) => a.from.localeCompare(b.from));
 }
 
@@ -262,7 +258,10 @@ const STANDARD: LeavePolicy = { id: STANDARD_POLICY_ID, name: 'Standard', status
 
 /** The rules of a policy in effect in a month: its latest version from that month or before. */
 export function rulesIn(policy: Pick<LeavePolicy, 'versions'>, month: string): PolicyRules {
-  const best = [...policy.versions].filter((v) => v.from === null || v.from <= month).sort((a, b) => (a.from ?? '').localeCompare(b.from ?? '')).at(-1);
+  const best = [...policy.versions]
+    .filter((v) => v.from === null || v.from <= month)
+    .sort((a, b) => (a.from ?? '').localeCompare(b.from ?? ''))
+    .at(-1);
   return { ...standardRules(), ...(best ?? policy.versions[0])?.rules };
 }
 
@@ -362,9 +361,7 @@ export async function pendingShortLeaves(orgId: string, scope: string[] | 'ALL')
  * soonest first.
  */
 export async function approvedShortLeaves(orgId: string, scope: string[] | 'ALL', from: string): Promise<ShortLeave[]> {
-  const snap = await getDocs(
-    query(collection(db(), `orgs/${orgId}/shortLeaves`), where('status', '==', 'APPROVED'), ...branchFilter(scope), where('date', '>=', from), orderBy('date'), limit(300)),
-  );
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/shortLeaves`), where('status', '==', 'APPROVED'), ...branchFilter(scope), where('date', '>=', from), orderBy('date'), limit(300)));
   return snap.docs.map((d) => toShort(d.id, d.data()));
 }
 
@@ -384,7 +381,8 @@ export async function myShortLeaves(orgId: string, uid: string): Promise<ShortLe
   return snap.docs.map((d) => toShort(d.id, d.data())).sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export const applyShortLeave = (input: { orgId: string; employeeId?: string; date: string; from: string; minutes: number; reason: string }) => command<{ shortLeaveId: string }>('leave-shortApply', input);
+export const applyShortLeave = (input: { orgId: string; employeeId?: string; date: string; from: string; minutes: number; reason: string }) =>
+  command<{ shortLeaveId: string }>('leave-shortApply', input);
 export const decideShortLeave = (orgId: string, shortLeaveId: string, decision: 'APPROVE' | 'REJECT', note = '') => command('leave-shortDecide', { orgId, shortLeaveId, decision, note });
 export const cancelShortLeave = (orgId: string, shortLeaveId: string, note = '') => command('leave-shortCancel', { orgId, shortLeaveId, note });
 
@@ -421,6 +419,7 @@ export async function myCompOffs(orgId: string, uid: string): Promise<CompOff[]>
   return snap.docs.map((d) => toCompOff(d.id, d.data())).sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export const requestCompOff = (input: { orgId: string; employeeId?: string; date: string; reason: string }) => command<{ compOffId: string; days: number; expiresOn: string }>('leave-compOffRequest', input);
+export const requestCompOff = (input: { orgId: string; employeeId?: string; date: string; reason: string }) =>
+  command<{ compOffId: string; days: number; expiresOn: string }>('leave-compOffRequest', input);
 export const decideCompOff = (orgId: string, compOffId: string, decision: 'APPROVE' | 'REJECT', note = '') => command('leave-compOffDecide', { orgId, compOffId, decision, note });
 export const cancelCompOff = (orgId: string, compOffId: string) => command('leave-compOffCancel', { orgId, compOffId });

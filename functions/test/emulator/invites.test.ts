@@ -28,8 +28,7 @@ let org: string, central: string, north: string;
 
 const NEW = 'lata@stories.test';
 
-const setUpEmail = () =>
-  call(emailSettings.saveSettings, sa, { enabled: true, fromName: 'Stories', fromAddress: 'notifications@stories.test', apiKey: 'zm-send-mail-token-123' });
+const setUpEmail = () => call(emailSettings.saveSettings, sa, { enabled: true, fromName: 'Stories', fromAddress: 'notifications@stories.test', apiKey: 'zm-send-mail-token-123' });
 const invite = (by: TestUser, extra: Record<string, unknown> = {}, requestId?: string) =>
   call<{ inviteId: string; linkNo: number }>(invites.create, by, { orgId: org, name: 'Lata Iyer', email: NEW, roles: ['LIBRARIAN'], branchIds: [central], ...extra }, requestId);
 /** The invitation link in the last email sent to `to`. */
@@ -39,8 +38,7 @@ function linkSentTo(to: string) {
   const url = new URL(/https:\/\/\S+\/invite\?\S+/.exec(email!.text)![0]);
   return { inviteId: url.searchParams.get('i')!, token: url.searchParams.get('t')! };
 }
-const accept = (by: TestUser, link: { inviteId: string; token: string }, requestId?: string) =>
-  call<{ uid: string; orgId: string; orgName: string }>(invites.accept, by, link, requestId);
+const accept = (by: TestUser, link: { inviteId: string; token: string }, requestId?: string) => call<{ uid: string; orgId: string; orgName: string }>(invites.accept, by, link, requestId);
 const membershipOf = async (u: TestUser, orgId = org) => (await db.doc(`users/${u.uid}/memberships/${orgId}`).get()).data();
 const inviteDoc = async (inviteId: string) => (await db.doc(`invites/${inviteId}`).get()).data()!;
 

@@ -9,7 +9,7 @@ export const printItemMachine = new StateMachine<PrintItemStatus>({
   title: 'print kit item',
   collection: 'printKitItems',
   summary:
-    "One thing branches print (a poster, a standee, a card template, a logo), with its versions. Shown to branch managers while active; " +
+    'One thing branches print (a poster, a standee, a card template, a logo), with its versions. Shown to branch managers while active; ' +
     'archived by head office (with a reason) once it is out of date, and brought back if needed. Its files are kept either way; each move is in the platform audit log.',
   states: { ACTIVE: 'in the kit', ARCHIVED: 'archived (not shown to branches)' },
   initial: ['ACTIVE'],

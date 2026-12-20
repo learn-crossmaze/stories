@@ -5,7 +5,7 @@ export const guide: Guide = {
   title: 'The daily summary',
   summary:
     'From 10 am each day, a short summary of what is waiting for you and what happened yesterday at your branches. It stays on the Dashboard for the rest of the day, and if you have not read it by 11 am, it can come to you by email.',
-  where: 'Opens by itself from 10 am; Dashboard → Today\'s summary',
+  where: "Opens by itself from 10 am; Dashboard → Today's summary",
   roles: EVERYONE,
   // It has no page of its own: it opens over the page you are on, and its card is on the Dashboard.
   routes: [],

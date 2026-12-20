@@ -37,7 +37,17 @@ export function useAudienceText(orgId: string) {
 }
 
 /** A new circular, or changes to one (a published one is replaced by a new version). */
-export function CircularDialog({ orgId, existing, onClose, onSaved }: { orgId: string; existing?: Circular; onClose: () => void; onSaved: (r: { circularId: string; version: number; status: CircularStatus }) => void }) {
+export function CircularDialog({
+  orgId,
+  existing,
+  onClose,
+  onSaved,
+}: {
+  orgId: string;
+  existing?: Circular;
+  onClose: () => void;
+  onSaved: (r: { circularId: string; version: number; status: CircularStatus }) => void;
+}) {
   const { branches } = useWorkspace();
   const departments = useAsync(() => listDepartments(orgId), [orgId], { cache: 'circulars.departments' });
   const [title, setTitle] = useState(existing?.title ?? '');
@@ -87,7 +97,13 @@ export function CircularDialog({ orgId, existing, onClose, onSaved }: { orgId: s
             <input type="checkbox" checked={dropPdf} onChange={(e) => setDropPdf(e.target.checked)} /> {cc.dropPdf}
           </label>
         )}
-        <MultiPick name="audience.branchIds" legend={`${cc.branchesLegend} (${cc.branchesHint})`} options={branches.map((b) => ({ value: b.id, label: b.name }))} value={branchIds} onChange={setBranchIds} />
+        <MultiPick
+          name="audience.branchIds"
+          legend={`${cc.branchesLegend} (${cc.branchesHint})`}
+          options={branches.map((b) => ({ value: b.id, label: b.name }))}
+          value={branchIds}
+          onChange={setBranchIds}
+        />
         <MultiPick name="audience.roles" legend={`${cc.rolesLegend} (${cc.rolesHint})`} options={AUDIENCE_ROLES.map((r) => ({ value: r, label: ROLES[r].label }))} value={roles} onChange={setRoles} />
         <MultiPick
           name="audience.departmentIds"

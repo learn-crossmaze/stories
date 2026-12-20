@@ -80,7 +80,11 @@ const rows = () =>
   within(screen.getByRole('table'))
     .getAllByRole('row')
     .slice(1)
-    .map((r) => within(r).getAllByRole('cell').map((c) => c.textContent));
+    .map((r) =>
+      within(r)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    );
 
 describe('Master control → Leftover files', () => {
   it('looks only when asked, through every place and page, and lists what it found', async () => {
@@ -91,11 +95,7 @@ describe('Master control → Leftover files', () => {
 
     await user.click(screen.getByRole('button', { name: ct.leftoversLook }));
     expect(await screen.findByText(ct.leftoversSummary(3, '3 KB', 10, 1))).toBeInTheDocument();
-    expect(sent('platform-leftoverFiles').map((c) => [c.area, c.pageToken])).toEqual([
-      ['cover', null],
-      ['cover', '1'],
-      ...FILE_AREAS.slice(1).map((a) => [a, null]),
-    ]);
+    expect(sent('platform-leftoverFiles').map((c) => [c.area, c.pageToken])).toEqual([['cover', null], ['cover', '1'], ...FILE_AREAS.slice(1).map((a) => [a, null])]);
     expect(rows()).toEqual([
       [ct.fileAreas.cover, ct.leftoverWhy.NOT_USED, OLD_COVER.path, '1 KB', '2026-11-01 10:00'],
       [ct.fileAreas.cover, ct.leftoverWhy.RECORD_GONE, GONE_COVER.path, '1 KB', '2026-11-01 10:00'],

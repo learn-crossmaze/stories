@@ -25,7 +25,12 @@ function cameraProblem(e: unknown): string {
  * closes after the first code. A code counts only after two matching reads
  * within 1.5 s, and the same code isn't reported again while it stays in view.
  */
-export function CameraScanner({ onDetect, onClose, continuous = true, hint = lt.camHint }: {
+export function CameraScanner({
+  onDetect,
+  onClose,
+  continuous = true,
+  hint = lt.camHint,
+}: {
   onDetect: (text: string) => void;
   onClose: () => void;
   continuous?: boolean;

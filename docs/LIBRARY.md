@@ -12,15 +12,15 @@ ones too), archives and restores them (`books-restore`), and permanently deletes
 `books.delete`) only if no library ever stocked or reserved it — otherwise it stays archived to keep history. The
 Catalogue page filters by Active / Archived.
 
-| Field | Notes |
-|---|---|
-| `code` | `BOOK-000001…` from `counters/books`, allocated inside the create transaction; pattern configurable ([NUMBERING.md](NUMBERING.md)) |
-| `isbn` | optional; ISBN-10 or ISBN-13 accepted, stored as ISBN-13 digits; unique via `isbnIndex/{isbn}` |
-| `authorIds` / `authorNames` | 1–5 authors; names denormalized for display and search, refreshed when an author (publisher, category) is renamed: after the rename commits, every book referring to it is updated page by page in write batches of 400 (no transaction; each write applies only if the book is unchanged since it was read, and a page with a book edited meanwhile is redone from fresh reads). A failure is logged and never fails the rename |
-| `genres` | 1–3 of FICTION, FANTASY, MYSTERY, ADVENTURE, SCIENCE, BIOGRAPHY, SELF_HELP, CLASSICS, COMICS, EDUCATIONAL |
-| `ageGroup`, `minAge`, `readingLevel` | CHILDREN / TEENS / ADULTS; EARLY_READER … ADVANCED |
-| `replacementPriceMinor` | paise; charged against the deposit if a copy is lost (else the copy's cost) |
-| `status` | ACTIVE / ARCHIVED (soft delete — history and copies stay) |
+| Field                                | Notes                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `code`                               | `BOOK-000001…` from `counters/books`, allocated inside the create transaction; pattern configurable ([NUMBERING.md](NUMBERING.md))                                                                                                                                                                                                                                                                                               |
+| `isbn`                               | optional; ISBN-10 or ISBN-13 accepted, stored as ISBN-13 digits; unique via `isbnIndex/{isbn}`                                                                                                                                                                                                                                                                                                                                   |
+| `authorIds` / `authorNames`          | 1–5 authors; names denormalized for display and search, refreshed when an author (publisher, category) is renamed: after the rename commits, every book referring to it is updated page by page in write batches of 400 (no transaction; each write applies only if the book is unchanged since it was read, and a page with a book edited meanwhile is redone from fresh reads). A failure is logged and never fails the rename |
+| `genres`                             | 1–3 of FICTION, FANTASY, MYSTERY, ADVENTURE, SCIENCE, BIOGRAPHY, SELF_HELP, CLASSICS, COMICS, EDUCATIONAL                                                                                                                                                                                                                                                                                                                        |
+| `ageGroup`, `minAge`, `readingLevel` | CHILDREN / TEENS / ADULTS; EARLY_READER … ADVANCED                                                                                                                                                                                                                                                                                                                                                                               |
+| `replacementPriceMinor`              | paise; charged against the deposit if a copy is lost (else the copy's cost)                                                                                                                                                                                                                                                                                                                                                      |
+| `status`                             | ACTIVE / ARCHIVED (soft delete — history and copies stay)                                                                                                                                                                                                                                                                                                                                                                        |
 
 **Search** (`functions/src/catalogue/search.ts`): `searchTokens` holds normalized words of title, subtitle, authors,
 ISBN, code and keywords plus their 2–12 character prefixes. The same scheme powers member search (name, member
@@ -31,7 +31,7 @@ narrows by **every** typed word. The database is asked for one word with `array-
 filters, ordered by title, 25 at a time; the other words are matched against each title's own `searchTokens`. A
 search of several words reads on until it has 25 matches, the titles end, or it has read 4 pages (8 while nothing
 has matched), and returns every match it met; the paging cursor is the last title read. When it stops with nothing
-found and more to read, the Catalogue and the member's Explore page say "Nothing found yet" with a *Keep looking*
+found and more to read, the Catalogue and the member's Explore page say "Nothing found yet" with a _Keep looking_
 button instead of "No books match". An ISBN typed in any form (ISBN-10, hyphens, spaces) is first looked up exactly
 (`isbn ==`, one read; status and age group applied to the result) and falls back to the word search when we have no
 such title. Lists stay alphabetical; only the short pickers with no "Load more" (the reserve dialog's title picker
@@ -45,7 +45,7 @@ branch can number members `{YYYY}-{SEQ:6}`), so they are looked up both ways at 
 code's separate words. On the Members page, Enter (a scanned member card ends with
 one) opens the member whose code was typed in full, or the only match.
 
-**Find box** (`apps/web/src/admin/QuickFind.tsx`): a *Find* button in the console header (icon only on phones) opens
+**Find box** (`apps/web/src/admin/QuickFind.tsx`): a _Find_ button in the console header (icon only on phones) opens
 a dialog with one field, from any page. It also opens with Ctrl+K / ⌘K, or with `/` when no field has the keyboard,
 no dialog is open and no scan is arriving; it never opens or takes focus by itself, so each page still lands on its
 own scan or search field. Nothing is looked up until Enter. Then, side by side and each only if the person's menu
@@ -54,7 +54,7 @@ barcode at the branch (`findCopy`), the branch's members (`searchMembers`) and t
 which finds an ISBN exactly). Where the answer leads, in this order: the exact copy opens the copy page; else the
 member whose code was typed in full opens that member; else the title with that ISBN opens (for ten digits, which
 are often a mobile number, only when no member matched and every lookup answered); else a single match opens and
-several are listed as links under *Members* and *Titles*. Only when nothing matched and the text looks like a copy
+several are listed as links under _Members_ and _Titles_. Only when nothing matched and the text looks like a copy
 code is the server asked where the copy is (`copies-locate`): the copy opens if the person may open it, otherwise
 the line "… is at <branch>" with a link to the book is shown. With no working branch only titles and
 `copies-locate` are used. One failed lookup does not blank the others (a warning says something may be missing),
@@ -62,8 +62,8 @@ and answers that arrive after a newer search or after closing are dropped. The d
 the move, so the arriving page takes focus itself. The reads are the same rule-guarded queries the three pages
 make; there is no new action, rule or index. The Catalogue's search box is the field that page lands on.
 
-**Find book details (new books):** type a title (optionally with the author) or an ISBN at the top of the *New book*
-form and press *Search*. An ISBN is looked for in **our own catalogue first** (one read, no outside lookup): a title
+**Find book details (new books):** type a title (optionally with the author) or an ISBN at the top of the _New book_
+form and press _Search_. An ISBN is looked for in **our own catalogue first** (one read, no outside lookup): a title
 we already have is shown at once with a link to its record, also when the public catalogues are down. Otherwise
 `books-lookup` searches **Open Library** (no key) and **Google Books** (needs an API key in production, see
 DEPLOYMENT.md) at the same time and returns up to 10 matches, one per ISBN; titles already in the catalogue are
@@ -72,38 +72,38 @@ goes out as soon as Google Books has that very ISBN (the record the merge would 
 is not waited for (`sources` reports it as `skipped`); in every other case both are waited for. Each match carries
 suggested genres and, when its subject headings name the audience ("Juvenile Fiction", "Young Adult Fiction",
 "Children's stories", "Picture books"), a suggested `ageGroup` (the older group when both are named, otherwise
-`null`; never from a bare "children" or "teen", which also head books about them). *Use this* fills title, subtitle,
+`null`; never from a bare "children" or "teen", which also head books about them). _Use this_ fills title, subtitle,
 ISBN, authors and publisher, language, year, synopsis, suggested genres, age group and keywords; staff check
 everything before saving. A suggested age group belongs to its match: using another match that suggests none puts
 back the age group the form had before, unless someone has chosen one in the select meanwhile. When an ISBN search
 has exactly one match with that ISBN, the title is not ours and nothing has been typed into the form yet, that match is filled in without a click (the other matches stay listed). Filling
 the form sends nothing: authors and a publisher we have are chosen from the loaded lists (names compared as the
 server compares them, so case and accents don't count), the others stay in the form **by name** (so do authors
-typed with *+ name*) and `books-create` matches or adds them in the same transaction as the book (`newAuthors`,
+typed with _+ name_) and `books-create` matches or adds them in the same transaction as the book (`newAuthors`,
 `newPublisher`; the names it added are listed in the `book.create` audit entry). A complete ISBN typed or scanned
 into the form's own ISBN field is checked against our catalogue too, and a title we have is linked under the field
 (saving would be refused with `DUPLICATE_ISBN`). If both sources are unreachable, the form says so and works as
 before.
 
-**After Create (new books):** someone who can add copies at the branch in use (`copies.manage`) gets *Create and add
-copies*, which saves the title and opens its page with *Add copies* ready (`?acquire=1`, dropped from the address
+**After Create (new books):** someone who can add copies at the branch in use (`copies.manage`) gets _Create and add
+copies_, which saves the title and opens its page with _Add copies_ ready (`?acquire=1`, dropped from the address
 once used; the page opens the dialog only for someone who may add copies to that title; closing it leaves focus on
-the page's *Add copies* button), and *Create only*, which stays on the catalogue. Everyone else, and anyone with no
-branch in use, gets plain *Create*. The match's cover is
+the page's _Add copies_ button), and _Create only_, which stays on the catalogue. Everyone else, and anyone with no
+branch in use, gets plain _Create_. The match's cover is
 imported after the book is saved, without anyone waiting for it (`books-setCover` with `imageUrl`, allowed only from
 Google Books / Open Library hosts): the list or the book page shows it when it lands, and one that can't be fetched
 can be added from a photo. A new book starts from the age group and reading level last chosen in this browser
 (genres always start empty so that someone chooses them).
 
-**Receive books (a delivery):** *Collection → Receive books* (`/ops/books/bulk`, or the button on Inventory and on
+**Receive books (a delivery):** _Collection → Receive books_ (`/ops/books/bulk`, or the button on Inventory and on
 the catalogue) takes a delivery in one pass, for staff who look after copies at the branch in use (`copies.manage`):
 
 - **Scan each book** as it comes out of the box. The row shows the title from **our catalogue first** (by ISBN, no
   outside lookup, so restocking works offline and for everyone), otherwise the public-catalogue match as below.
   Scanning a book already on the list **adds a copy to that row** (the scan field stays ready for the next book), so
-  a stack of 5 copies is 5 scans or one row with *Copies* = 5.
+  a stack of 5 copies is 5 scans or one row with _Copies_ = 5.
 - **Scan-ready:** the page opens with the cursor in the first ISBN field (the field carries `data-autofocus`, see
-  ARCHITECTURE.md), a delivery that was saved puts it in the next empty row, and *Clear list* in the first row of
+  ARCHITECTURE.md), a delivery that was saved puts it in the next empty row, and _Clear list_ in the first row of
   the fresh list; after a delivery that could not be saved it stays where it is. Rows already received stay listed
   and no longer count as repeats, so the same title in the next carton is a new line. **Scan ISBNs with the
   camera** reads the ISBN barcode on the back cover (for a laptop or phone without a hand scanner): a new ISBN goes
@@ -118,10 +118,10 @@ the catalogue) takes a delivery in one pass, for staff who look after copies at 
   is typed over the row.
 - **This delivery:** shelf location, condition and price per copy are set once (price can be changed per row). The
   **shelf** last picked is offered again at that branch in this browser (only while it is still an active shelf
-  there), and is named beside the *Receive* button ("going on shelf A-01"). The condition and the price are never
-  remembered: a stale one would be written to every copy. The choices under *For new titles* (age group, reading
-  level, genre) are the ones last made in this browser, shared with the *New book* form.
-- **One click** (*Receive N copies*, `copies-receive`) adds the new titles to the catalogue and every copy to the
+  there), and is named beside the _Receive_ button ("going on shelf A-01"). The condition and the price are never
+  remembered: a stale one would be written to every copy. The choices under _For new titles_ (age group, reading
+  level, genre) are the ones last made in this browser, shared with the _New book_ form.
+- **One click** (_Receive N copies_, `copies-receive`) adds the new titles to the catalogue and every copy to the
   branch in one transaction per batch of up to 25 titles / 100 copies: copy codes from the branch's pattern
   (copies of several titles sharing one counter get consecutive numbers), barcodes, `ACQUIRED` events, and members
   already waiting for a title get the new copies first. An ISBN that turns out to be in the catalogue just gets
@@ -135,28 +135,28 @@ the catalogue) takes a delivery in one pass, for staff who look after copies at 
   them ("Adding covers 6 of 20…"), and they keep coming while the label sheet or another page is open. A cover that
   can't be fetched leaves the generated one. Closing or reloading the tab while covers are still waiting asks first,
   because the rest would be lost (the book page takes a photo, not a link).
-- **Labels:** *Print N labels* covers every copy received since the page was opened or cleared (a second carton,
-  or a retry after a batch failed, adds to it; *Clear list* starts again). The labels travel with the link, so the
-  sheet shows at once and takes any number; see *Labels* under Inventory.
+- **Labels:** _Print N labels_ covers every copy received since the page was opened or cleared (a second carton,
+  or a retry after a batch failed, adds to it; _Clear list_ starts again). The labels travel with the link, so the
+  sheet shows at once and takes any number; see _Labels_ under Inventory.
 - **Label sizes:** the Labels page offers one label per page for a 4-inch (100 mm) thermal label printer, such as the
   Shreyans 4-inch thermal transfer printer, in the roll sizes sold for it (100 × 50 mm, the default; 100 × 75 mm;
   100 × 100 mm; 100 × 150 mm with a 3.5-inch QR code), or an A4 sheet of 24 stickers for an ordinary printer. Each
   label carries the QR code (the copy's barcode), the copy number, the shelf number when the copy stands on a shelf,
   and the title, all in black. The size chosen is remembered in that browser and sets the paper size in the print
   dialog. In the dialog: the label printer, paper = the roll size, margins None, scale 100%, headers and footers off.
-- **Labels for new stock:** the Labels page (also *Labels for new stock* on Inventory and Receive books) prints every
+- **Labels for new stock:** the Labels page (also _Labels for new stock_ on Inventory and Receive books) prints every
   copy that came into stock at the branch between two dates (India time, both days included, up to 1,000 at a time),
   with shelf numbers. Copies since sent to another branch are not included.
-- **Order sheets:** *Upload order (Excel or CSV)* on Receive books reads an .xlsx or .csv file in the browser and fills
+- **Order sheets:** _Upload order (Excel or CSV)_ on Receive books reads an .xlsx or .csv file in the browser and fills
   the rows: the column headed ISBN, and Quantity / Qty / Copies and Price / MRP / Rate / Cost when present (no headings:
   the column holding the ISBNs). Repeated ISBNs are added together (at most 50 copies a row); rows without a readable
-  ISBN are counted and left out. Nothing is received until staff check the rows and confirm. *Download a blank order
-  sheet* gives the headings. Old .xls files must be saved as .xlsx first.
+  ISBN are counted and left out. Nothing is received until staff check the rows and confirm. _Download a blank order
+  sheet_ gives the headings. Old .xls files must be saved as .xlsx first.
 - **Send to branches** (staff with `books.transfer` at this branch, when another branch is open): type how many
   copies of each title go to each branch, and one click makes one transfer per branch, already on its way
   (`transfers-create` with the copy ids and `dispatch: true`; a branch that gets more than 50 copies gets several
   transfers). Nothing is scanned again: copies of a title are alike until labelled, so each branch gets the next
-  ones in code order. Send **before** sticking labels on: afterwards there is one *Print N labels for <branch>*
+  ones in code order. Send **before** sticking labels on: afterwards there is one _Print N labels for <branch>_
   per branch and one for the books staying. Copies held for members waiting at this branch are never offered
   (when the delivery served someone, the copies of titles we already had are read first to see which). If a copy
   was taken meanwhile (reserved, issued), that branch's transfer is refused whole and named with the reason, the
@@ -165,20 +165,20 @@ the catalogue) takes a delivery in one pass, for staff who look after copies at 
   branch that received the delivery.
 - **Against a purchase order** (where the Purchasing module is On at the branch, for those who see its purchasing;
   docs/PURCHASING.md §5): under the delivery, pick one of the branch's orders still open for deliveries (an order's
-  page links here with it picked). *Fill in what is still to come* fills the rows with the order's books, the
+  page links here with it picked). _Fill in what is still to come_ fills the rows with the order's books, the
   quantity still to come and the price after its discount. Each row whose title (or, for a title new to the
   catalogue, its ISBN) is on a line of the order is received against that line, in the same transaction as its copies: it must be the book on the line, and more than is still to
   come needs a reason (refused whole otherwise, with how many are still to come). The order becomes partly or fully
   received, and the copies remember it (`purchaseOrder`); such a copy can't be deleted as a mistake, only retired.
 - `copies-receive` shares its code with `books-bulkCreate` (planning new titles) and `copies-acquire` (planning
-  copies), so receiving, "Add by ISBN" and *Add copies* on a book page number and record copies the same way.
+  copies), so receiving, "Add by ISBN" and _Add copies_ on a book page number and record copies the same way.
 
 **Add books by ISBN (titles only):** the same page, for catalogue managers without a branch, is a
 list of rows. Type, scan or paste ISBNs (pasting several fills several rows); each one is checked as soon as it is a
 valid ISBN-10/13, looked up with `books-lookup`, and the row shows the cover, title, authors and year, or says the
 ISBN is not valid, repeated, not found or already in the catalogue. Rows whose match has no author ask for one. Age
 group, reading level and a genre fallback are set once for the whole list (genre and age group can be changed per
-row). One *Add N books* sends the ready rows with `books-bulkCreate` (up to 25 per call, in one transaction each;
+row). One _Add N books_ sends the ready rows with `books-bulkCreate` (up to 25 per call, in one transaction each;
 ISBNs already in the catalogue are skipped, authors and publishers are reused by name); their covers are imported
 behind the scenes, as for a delivery. Scan-ready rows, the camera, the age-group guess and the remembered choices
 for new titles work the same here.
@@ -204,7 +204,7 @@ Physical copies live under the owning organization: `orgs/{o}/copies/{copyId}` w
   for that title at the branch, who are told the book is ready (as when any copy comes back to the shelf).
 - **Shelf locations:** `orgs/{o}/branches/{b}/locations` (code, label, kind). Leave the code blank to number it with the
   branch's shelf pattern. Creating and archiving a shelf are audited (`location.create` / `location.archive`).
-- **Shelve books** (Collection → *Shelve books*, `/ops/inventory/shelve`, `copies-shelve`, `copies.manage` at the
+- **Shelve books** (Collection → _Shelve books_, `/ops/inventory/shelve`, `copies-shelve`, `copies.manage` at the
   branch): lists every copy at the branch that is **available but not on a shelf** (`locationId == null`): new stock
   received without a shelf, transfers received without a shelf (a shelf can be picked on receipt, see
   [CIRCULATION.md §Transfers](CIRCULATION.md#transfers)), and returned books that passed inspection (issuing clears
@@ -212,7 +212,7 @@ Physical copies live under the owning organization: `orgs/{o}/copies/{copyId}` w
   tick the books or scan them (scanning also brings in a copy already on another shelf, to move it), and one click
   puts them all there: one transaction per 100 copies, all or none, with a `SHELVED` event per copy. Copies on loan,
   in transit, lost or retired, or at another branch, are refused; copies already on that shelf are left alone.
-  Inventory shows these copies as *Not on a shelf*, and its **Shelve books (N)** button opens the page.
+  Inventory shows these copies as _Not on a shelf_, and its **Shelve books (N)** button opens the page.
   - **Usual shelf:** a returned book shows the shelf it was last issued from (`lastLocationId`, kept on issue), and
     the list is in the order of those shelves. **Put N back on their usual shelves** sends the ticked books that
     have one, one `copies-shelve` per shelf, all at once: each shelf is all or none on its own, with its own audit
@@ -232,12 +232,12 @@ Physical copies live under the owning organization: `orgs/{o}/copies/{copyId}` w
   - **Print labels for ticked (N)** prints labels for the ticked books from what is on the page (no shelf needed):
     a lost or never-printed label of anything not yet shelved. Copies received straight onto a shelf, or held for
     a member, are not in this list; their labels print from the book page.
-- **Condition:** NEW, GOOD, FAIR, POOR (changes are recorded as events). DAMAGED/LOST/RETIRED are *statuses*.
+- **Condition:** NEW, GOOD, FAIR, POOR (changes are recorded as events). DAMAGED/LOST/RETIRED are _statuses_.
 - **State machine** — see [CIRCULATION.md](CIRCULATION.md). Retired copies never return, and are kept with their
   history. The one exception is a copy added by mistake that nothing has happened to with members (D36): a Super
   Admin may delete it, retired or not (below).
 - **Delete a copy added by mistake** (Super Admins only; `copies-deletePlan`, `copies-delete`, `inventory/delete.ts`;
-  docs/ARCHITECTURE.md §5): *Delete* on the copy's page, for a copy received twice or under the wrong title. Only a
+  docs/ARCHITECTURE.md §5): _Delete_ on the copy's page, for a copy received twice or under the wrong title. Only a
   copy nothing has happened to with members may go. It must never have been lent, held for a member or sent to
   another branch, must not be lent, held or in transit now, and must not be in a transfer being drawn up; otherwise
   it is refused (`RECORD_IN_USE`) and is retired or marked lost instead. The dialog lists what goes: the copy, its
@@ -251,16 +251,16 @@ Physical copies live under the owning organization: `orgs/{o}/copies/{copyId}` w
   elsewhere, catalogue search shows every branch holding each title (`Central 2/3` = 2 of 3 in-stock copies on the
   shelf; their branch first), the book page lists availability per branch, and scanning a copy held at another branch
   in Inventory says which branch has it and its status (`copies-locate`).
-- **Finding copies:** Inventory's *Find a copy* takes a scanned or typed copy code or barcode; *Search by title*
+- **Finding copies:** Inventory's _Find a copy_ takes a scanned or typed copy code or barcode; _Search by title_
   lists the branch's copies of every title matching the word typed (the catalogue's title search), with the status
   filter still applied. A scan asks for the barcode and the code together (a barcode match wins). The copy page
   opened from a scan or a list row shows the copy just read while it reads it afresh (never once that read has
-  answered), so its shelves and book load alongside. Its *Record condition* and *Inspect* dialogs start from the
-  copy's condition (*Repaired* from Good), and *Move* starts on the copy's shelf and saves only a real move. The
+  answered), so its shelves and book load alongside. Its _Record condition_ and _Inspect_ dialogs start from the
+  copy's condition (_Repaired_ from Good), and _Move_ starts on the copy's shelf and saves only a real move. The
   action buttons wait for the page's own read, so a dialog never starts from the copy that was carried there.
 - **Export** (Excel or CSV) on Inventory: every copy at the branch with the status picked (read again 500 at a time,
   up to 5,000, saying so when there are more), or the copies a title search found; on a title's page, that title's
-  copies at the branch. Columns: copy code, barcode, title, status, condition, shelf (by its code; *Not on a shelf*
+  copies at the branch. Columns: copy code, barcode, title, status, condition, shelf (by its code; _Not on a shelf_
   for an available copy without one) and loans. Files are named `copies-<branch>[-<status>]-<date>` and
   `copies-<branch>-<title>-<date>`.
 - **Bulk actions** on Inventory (docs/UI.md §Page actions, D47): a tick box on each copy (and one in the heading for
@@ -269,8 +269,8 @@ Physical copies live under the owning organization: `orgs/{o}/copies/{copyId}` w
 - **Labels:** the console prints A4 sheets (3 × 8). Stories prints **QR codes only** (no 1-D barcodes): each label
   has the QR code of the copy code with the copy code and the book title (small type) beside it; the copy page shows
   the same QR tag, and member ID cards carry a QR code of the member code. Older labels with Code 128 bars and books'
-  ISBN barcodes still scan (below). The links that lead to the sheet (Receive books, a book's page, *Print labels
-  for ticked* on Shelve books) hand it the labels they already hold (`labelsLink` in
+  ISBN barcodes still scan (below). The links that lead to the sheet (Receive books, a book's page, _Print labels
+  for ticked_ on Shelve books) hand it the labels they already hold (`labelsLink` in
   `apps/web/src/admin/inventory/Inventory.tsx`, router state): no copy is read, and any number prints. The address
   also carries the first 120 copy ids (`?copies=`), which is what a new tab or a pasted link reads instead; a copy
   that can't be read there is left out and counted, not a blank sheet. The page says how many labels and sheets.
@@ -281,7 +281,7 @@ Physical copies live under the owning organization: `orgs/{o}/copies/{copyId}` w
   threshold turns blurred gaps black on a grey desk), QR is tried with both binarizers and at ×2 / ×¾ scale, and
   frames alternate a quick look inside the framing guide with a thorough one over the whole picture (bands, sharpened,
   rotated 90° and tilted ±10–18°). RSS/DataBar is off (its readers invent numbers across frames). A code counts after
-  two matching reads within 1.5 s and isn't reported again while it stays in view (2 s). The *Find book details* box
+  two matching reads within 1.5 s and isn't reported again while it stays in view (2 s). The _Find book details_ box
   has a camera button that reads a book's ISBN barcode and searches. Hold labels 20–30 cm away in good light; Codabar
   is rarely read by a webcam. The browser asks for camera permission once per site; it needs https (the live site)
   or localhost.
@@ -296,23 +296,23 @@ active member, make a paused one active again, or close either; asking for the s
 changing a closed membership, is refused.
 
 - Registered at the counter (`members-register`, `members.manage`); self-service sign-up is Phase 2.
-- **Aadhaar number** (optional): typed at registration, on *Edit*, or by the member at sign-up; checked as 12 digits
+- **Aadhaar number** (optional): typed at registration, on _Edit_, or by the member at sign-up; checked as 12 digits
   with the Verhoeff check digit. The member record keeps only `aadhaarLast4` (pages show `XXXX XXXX 1234`); the full
   number is in `members/{m}/private/aadhaar`, which no client can read. Staff who manage members at the branch can
   press **Show** (`members-revealAadhaar`, audited as `member.revealAadhaar`). One Aadhaar number per member in an
   organization (`DUPLICATE_AADHAAR`), checked through `orgs/{o}/aadhaarIndex/{id}`, where the id is a keyed digest
   (HMAC-SHA-256 with the sealing key, `core/aadhaar.ts`): the index holds no numbers, and nobody without the key can
   find one by trying them all. Entries written before the digest was keyed (a plain SHA-256) still count as
-  duplicates; typing the member's number again on *Edit* moves theirs to the keyed id (a save with the field left
+  duplicates; typing the member's number again on _Edit_ moves theirs to the keyed id (a save with the field left
   empty leaves it as it is), and the one-off migration moves them all (docs/DEPLOYMENT.md).
-  Leaving the field empty on *Edit* keeps the number on file.
+  Leaving the field empty on _Edit_ keeps the number on file.
 - **Guardians (D8):** anyone under 18 must name an ACTIVE adult member as guardian (stored on the child as
   `guardian: {memberId, name, relationship}`); the guardian's page lists their children. Family membership is not
   built; `householdId` is reserved for it.
 - **Mobile numbers are unique** per organization (`orgs/{o}/phoneIndex/{e164}`); adults must have one.
 - **Closing** a membership requires every book returned and the deposit refunded.
 - **Delete a member added by mistake** (Super Admins only; `members-deletePlan`, `members-delete`, `members/delete.ts`;
-  docs/ARCHITECTURE.md §5): *More → Delete* on the member's page, for a duplicate or a member registered at the wrong branch.
+  docs/ARCHITECTURE.md §5): _More → Delete_ on the member's page, for a duplicate or a member registered at the wrong branch.
   Only a member nothing has happened to yet may go. It is refused with `MONEY_MOVED` once a payment was received, a
   payment link was paid or a deposit was taken or adjusted. It is refused with `RECORD_IN_USE` once a plan started,
   a payment link is still open (or cancelled but not yet closed at Razorpay, so it could still be paid) or being made
@@ -324,7 +324,7 @@ changing a closed membership, is refused.
   number can be registered again), their refer-a-friend code, plans never paid for with their lapsed payment-link
   claims and cancelled payment links, an empty deposit account, and the messages queued for them. It also says whether the member code will be issued again (only when no later member code
   was issued after it). The member code is typed to confirm, with a reason; audited as `member.delete`.
-- **Notes** (DECISIONS D42): at the foot of the member's *Overview*, dated and signed notes for the next person at
+- **Notes** (DECISIONS D42): at the foot of the member's _Overview_, dated and signed notes for the next person at
   the counter ("prefers large print", "called about the lost book on 3 Dec"), newest first (the latest 50). Anyone
   who may see the member (`members.view` at their home branch) may add one (`members-addNote`, 2 to 2,000
   characters). Its author may **change** or **remove** it for 15 minutes after writing it (`members-editNote`,
@@ -335,21 +335,20 @@ changing a closed membership, is refused.
   server. Every add, correction, change and removal is audited with the text (`member.note.add`, `.correct`,
   `.edit`, `.remove`; the text is read with `members.view`, D22). Deleting a member added by mistake takes its notes
   with it (they are listed in the plan).
-- **Member profile** (console): *Overview* (current subscription, books held, deposit, reservations, notes), *History*
-  (every subscription, payments in and out, returned books) and *Audit trail* (who did what and when, for staff with
+- **Member profile** (console): _Overview_ (current subscription, books held, deposit, reservations, notes), _History_
+  (every subscription, payments in and out, returned books) and _Audit trail_ (who did what and when, for staff with
   `audit.view`). Every audit entry about a member carries `memberId` (register, edits, status, subscriptions,
   payments, issues, returns — one entry per member —, exchanges, lost books, reservations, deposits); entries written
   before that field existed still show when they were recorded against the member itself. If a section can't load,
   the page says so (and explains when a database index is still building) instead of showing it empty.
-  Right after *Register member* the new member's page opens with the plan chooser already open (once: not on reload
-  or Back, and only where the *Subscribe* button would show). *Current books* reads only the loans still out, and the
+  Right after _Register member_ the new member's page opens with the plan chooser already open (once: not on reload
+  or Back, and only where the _Subscribe_ button would show). _Current books_ reads only the loans still out, and the
   deposit card reads the account and the pending adjustments together, then the latest 8 ledger entries.
   The page keeps **Edit** as its button (for those who manage members) and puts the rest in **More ▾**
-  (docs/UI.md §Page actions, D47): *Issue / return* (opens the desk with the member chosen; listed but greyed out
-  with "You can't do this at this branch" away from their home branch), *Library ID card*, *Suspend* or *Reactivate*,
-  *Close membership* and, for Super Admins, *Delete*. For a closed membership each is listed with "Not for a closed
+  (docs/UI.md §Page actions, D47): _Issue / return_ (opens the desk with the member chosen; listed but greyed out
+  with "You can't do this at this branch" away from their home branch), _Library ID card_, _Suspend_ or _Reactivate_,
+  _Close membership_ and, for Super Admins, _Delete_. For a closed membership each is listed with "Not for a closed
   membership" instead.
-
 
 **Member list** (Members page): every member at the branch, 50 at a time, with plan, renewal date ("in 6 days",
 "ended yesterday"), books out and status. Chips filter by subscription with counts — active, renewal due within 15
@@ -430,7 +429,7 @@ The Dashboard (`admin/dashboard/Dashboard.tsx`) answers "what do I need to do
 now?". Each part shows only when the person may see it:
 
 - **Needs attention:** inspections, books to put back on the shelf (new or returned, for staff who look after
-  copies; opens *Shelve books*), incoming transfers, deposit approvals, memberships to renew in the next 15 days,
+  copies; opens _Shelve books_), incoming transfers, deposit approvals, memberships to renew in the next 15 days,
   and the HR items (documents, corrections, leave, payroll runs, last month's attendance). Each links to its page.
 - **Today at the branch:** issued, exchanges, holds ready, members waiting, awaiting inspection, not on a shelf,
   incoming transfers.
@@ -489,10 +488,11 @@ Every member has a credit-card-size ID card (85.6 × 54 mm): library and branch,
 plan valid-until date, branch phone, and a **QR code of the member code**. At the desk, scanning it into **Find member**
 (USB scanner or the camera button) opens the member, like typing the code. The desk opens in that field and comes back
 to it after each member, so a visit is: scan the card, scan the books, press Enter (see [CIRCULATION.md](CIRCULATION.md),
-*The desk*).
+_The desk_).
 The band at the top is in the organization's look when it has one (Master control → Branding: its colour, logo and
 short name, with text dark or white, whichever reads on the colour; docs/CONFIGURATION.md §Branding), otherwise
 Stories' own. The card saved on a member's phone for offline use keeps the same look.
+
 - Staff: member page → **More → Library ID card** → Print (only the card prints, at real size) or Download (PNG, 300 dpi).
 - Many at once: Members → tick the members (or none, for everyone listed) → **Bulk actions → ID cards (PDF)**: one A4
   PDF, ten cards a page with lines to cut along, at most 100 a file (§Members, Bulk actions; D48). Staff have a card

@@ -42,7 +42,9 @@ async function memberBlocker(orgId: string, batchId: string, res: RowResult, r: 
   const code = snap.get('code') as string;
   if (fingerprint(snap.data(), SERVER_TIMES) !== res.fp) return `Member ${code} was changed since the import (details, plan, loans or status).`;
   const linked = await Promise.all(
-    ['payments', 'paymentRequests', 'subscriptions', 'loans', 'reservations', 'deliveries', 'exchanges', 'depositAdjustments'].map(async (col) => [col, (await r.query(byMember(orgId, col, res.memberId))).empty] as const),
+    ['payments', 'paymentRequests', 'subscriptions', 'loans', 'reservations', 'deliveries', 'exchanges', 'depositAdjustments'].map(
+      async (col) => [col, (await r.query(byMember(orgId, col, res.memberId))).empty] as const,
+    ),
   );
   const used = linked.find(([, empty]) => !empty);
   if (used) return `Member ${code} has ${used[0].replace(/([A-Z])/g, ' $1').toLowerCase()} in Stories since the import.`;
@@ -129,7 +131,16 @@ export async function undoRow(orgId: string, batchId: string, kind: ImportKind, 
   try {
     await undoOne(orgId, batchId, kind, by, rowSnap, run);
   } catch (e) {
-    await rowThrew(orgId, batchId, rowSnap.ref, e, ['DONE'], (why) => ({ state: 'KEPT', blocker: why }), COULD_NOT_UNDO, (b) => rollingBack(b, run));
+    await rowThrew(
+      orgId,
+      batchId,
+      rowSnap.ref,
+      e,
+      ['DONE'],
+      (why) => ({ state: 'KEPT', blocker: why }),
+      COULD_NOT_UNDO,
+      (b) => rollingBack(b, run),
+    );
   }
 }
 
@@ -157,8 +168,10 @@ async function undoOne(orgId: string, batchId: string, kind: ImportKind, by: Run
     }
     const ctx = { actorUid: by.uid, actorEmail: by.email };
     const entry = {
-      branchId: (member.get('homeBranchId') as string | undefined) ?? null, memberId: res.memberId,
-      before: { batchId, row: n, ...(res.code ? { code: res.code } : {}) }, after: { removed: true },
+      branchId: (member.get('homeBranchId') as string | undefined) ?? null,
+      memberId: res.memberId,
+      before: { batchId, row: n, ...(res.code ? { code: res.code } : {}) },
+      after: { removed: true },
     };
     switch (kind) {
       case 'MEMBERS':
@@ -179,9 +192,18 @@ async function undoOne(orgId: string, batchId: string, kind: ImportKind, by: Run
       case 'LOANS':
         tx.delete(db.doc(`orgs/${orgId}/loans/${res.loanId}`));
         // Back where it was before the import: on its usual shelf, if it had one.
-        transition(tx, copy!, 'AVAILABLE', { activeLoanId: null, locationId: (copy!.get('lastLocationId') as string | undefined) ?? null, lifetimeLoans: FieldValue.increment(-1) }, {
-          type: 'IMPORT_UNDONE', actorUid: by.uid, note: 'Its imported loan was rolled back.', ref: { loanId: res.loanId ?? null, memberId: res.memberId, importBatchId: batchId },
-        });
+        transition(
+          tx,
+          copy!,
+          'AVAILABLE',
+          { activeLoanId: null, locationId: (copy!.get('lastLocationId') as string | undefined) ?? null, lifetimeLoans: FieldValue.increment(-1) },
+          {
+            type: 'IMPORT_UNDONE',
+            actorUid: by.uid,
+            note: 'Its imported loan was rolled back.',
+            ref: { loanId: res.loanId ?? null, memberId: res.memberId, importBatchId: batchId },
+          },
+        );
         tx.update(member.ref, { activeLoanCount: FieldValue.increment(-1), lifetimeLoans: FieldValue.increment(-1), updatedAt: FieldValue.serverTimestamp() });
         recordAudit(tx, ctx, orgId, { ...entry, action: 'loan.importUndone', entityType: 'loan', entityId: res.loanId! });
         break;

@@ -83,7 +83,12 @@ function People({ title, people, from, loading, error, retry }: { title: string;
                         <When md={p.birthMD} />
                       </td>
                       <td className="nowrap">
-                        <PhoneLink number={phone} name={p.guardian ? p.guardian.name : p.fullName} message={rc.birthdayWish(firstName(p.fullName), from)} empty={<span className="muted">{rc.birthdayNoPhone}</span>} />
+                        <PhoneLink
+                          number={phone}
+                          name={p.guardian ? p.guardian.name : p.fullName}
+                          message={rc.birthdayWish(firstName(p.fullName), from)}
+                          empty={<span className="muted">{rc.birthdayNoPhone}</span>}
+                        />
                       </td>
                     </tr>
                   );

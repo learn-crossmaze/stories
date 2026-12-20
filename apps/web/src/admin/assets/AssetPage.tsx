@@ -64,7 +64,13 @@ function HandOutDialog({ orgId, asset, onClose, onDone }: { orgId: string; asset
         ) : !list.length ? (
           <p className="muted">{ar.employeeNone}</p>
         ) : (
-          <SelectField name="employeeId" label={ar.employee} value={chosen} onChange={setEmployeeId} options={list.map((e) => ({ value: e.employeeId, label: e.code ? `${e.name} (${e.code})` : e.name }))} />
+          <SelectField
+            name="employeeId"
+            label={ar.employee}
+            value={chosen}
+            onChange={setEmployeeId}
+            options={list.map((e) => ({ value: e.employeeId, label: e.code ? `${e.name} (${e.code})` : e.name }))}
+          />
         )}
         <SelectField name="condition" label={ar.conditionNow} value={condition} onChange={setCondition} options={conditionOptions} />
         <TextArea name="note" label={ar.note} value={note} onChange={setNote} />
@@ -108,7 +114,11 @@ function MoveDialog({ orgId, asset, targets, onClose, onDone }: { orgId: string;
   return (
     <Dialog title={ar.moveTitle(asset.tag)} onClose={onClose} busy={busy} narrow>
       <Form onSubmit={submit} issues={issues}>
-        {targets.length ? <SelectField name="toBranchId" label={ar.toBranch} value={to} onChange={setTo} options={targets.map((b) => ({ value: b.id, label: b.name }))} /> : <p className="muted">{ar.noOtherBranch}</p>}
+        {targets.length ? (
+          <SelectField name="toBranchId" label={ar.toBranch} value={to} onChange={setTo} options={targets.map((b) => ({ value: b.id, label: b.name }))} />
+        ) : (
+          <p className="muted">{ar.noOtherBranch}</p>
+        )}
         <TextArea name="note" label={ar.note} value={note} onChange={setNote} />
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={ar.move} onCancel={onClose} disabled={!to} />
@@ -139,7 +149,13 @@ function RepairDialog({ orgId, asset, step, onClose, onDone }: { orgId: string; 
   return (
     <Dialog title={ar.repairTitle(asset.tag)} onClose={onClose} busy={busy} narrow>
       <Form onSubmit={submit} issues={issues}>
-        <TextArea name="note" label={step === 'SENT' ? ar.repairSentNote : step === 'BACK' ? ar.repairBackNote : ar.repairNote} value={note} onChange={setNote} error={touched ? errors.note : undefined} />
+        <TextArea
+          name="note"
+          label={step === 'SENT' ? ar.repairSentNote : step === 'BACK' ? ar.repairBackNote : ar.repairNote}
+          value={note}
+          onChange={setNote}
+          error={touched ? errors.note : undefined}
+        />
         {step !== 'SENT' && (
           <>
             <TextField name="costMinor" label={ar.repairCost} value={cost} onChange={setCost} error={touched ? errors.cost : undefined} />

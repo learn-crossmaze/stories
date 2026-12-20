@@ -124,7 +124,13 @@ export function AuditPage() {
                       {record || !e.entityId ? (
                         <span className="muted mono small">{e.entityId}</span>
                       ) : (
-                        <button type="button" className="btn btn-text btn-inline mono small" title={t.auditOnlyThis} aria-label={`${t.auditOnlyThis}: ${e.entityId}`} onClick={() => filter('record', e.entityId)}>
+                        <button
+                          type="button"
+                          className="btn btn-text btn-inline mono small"
+                          title={t.auditOnlyThis}
+                          aria-label={`${t.auditOnlyThis}: ${e.entityId}`}
+                          onClick={() => filter('record', e.entityId)}
+                        >
                           {e.entityId}
                         </button>
                       )}
@@ -139,7 +145,11 @@ export function AuditPage() {
               </tbody>
             </table>
           </TableWrap>
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           {list.hasMore && (
             <button type="button" className="btn btn-outlined load-more" disabled={loading} onClick={list.loadMore}>
               {loading ? t.loading : t.loadMore}

@@ -3,15 +3,7 @@
 import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 
-import {
-  applyShortLeave,
-  assignPolicy,
-  type CompOff,
-  type LeavePolicy,
-  type PolicyRules,
-  requestCompOff,
-  type ShortLeave,
-} from '../../data/leave';
+import { applyShortLeave, assignPolicy, type CompOff, type LeavePolicy, type PolicyRules, requestCompOff, type ShortLeave } from '../../data/leave';
 import { paths } from '../../paths';
 import { todayIST } from '../../shared/dates';
 import { makeStatusBadge, TableWrap } from '../../shared/ui';
@@ -96,7 +88,7 @@ export function ShortLeaveDialog({
   const errors = {
     date: isDate(date) ? undefined : t.required,
     from: isTime(from) ? undefined : t.required,
-    minutes: Number.isInteger(n) && n >= 15 && n <= max ? undefined : (rules ? lr.shortMinutesHint(rules.maxMinutes, rules.perMonth) : t.required),
+    minutes: Number.isInteger(n) && n >= 15 && n <= max ? undefined : rules ? lr.shortMinutesHint(rules.maxMinutes, rules.perMonth) : t.required,
     reason: reason.trim().length >= 3 ? undefined : t.required,
   };
   const { busy, error, issues, submit } = useSubmit(async () => {
@@ -114,7 +106,15 @@ export function ShortLeaveDialog({
           <TextField name="date" label={lr.shortDate} type="date" value={date} onChange={setDate} error={e('date')} />
           <TextField name="from" label={lr.shortFrom} type="time" value={from} onChange={setFrom} error={e('from')} />
         </div>
-        <TextField name="minutes" label={lr.shortMinutes} type="number" value={minutes} onChange={setMinutes} error={e('minutes')} hint={rules ? lr.shortMinutesHint(rules.maxMinutes, rules.perMonth) : undefined} />
+        <TextField
+          name="minutes"
+          label={lr.shortMinutes}
+          type="number"
+          value={minutes}
+          onChange={setMinutes}
+          error={e('minutes')}
+          hint={rules ? lr.shortMinutesHint(rules.maxMinutes, rules.perMonth) : undefined}
+        />
         <TextField name="reason" label={ht.leaveReason} value={reason} onChange={setReason} error={e('reason')} />
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={lr.askShort} onCancel={onClose} />

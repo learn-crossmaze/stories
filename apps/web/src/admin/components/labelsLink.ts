@@ -21,7 +21,10 @@ export const LABELS_IN_LINK = 120;
  */
 export function labelsLink(copies: (LabelData & { id: string })[]) {
   return {
-    to: `${paths.adminLabels}?copies=${copies.slice(0, LABELS_IN_LINK).map((c) => c.id).join(',')}`,
+    to: `${paths.adminLabels}?copies=${copies
+      .slice(0, LABELS_IN_LINK)
+      .map((c) => c.id)
+      .join(',')}`,
     state: { labels: copies.map(({ barcode, title, locationId }): LabelData => ({ barcode, title, locationId: locationId ?? null })) },
   };
 }

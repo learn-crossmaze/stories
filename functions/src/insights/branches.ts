@@ -78,11 +78,7 @@ export const sideBySide = query('insights-branches', z.strictObject({ orgId: id 
   const today = dateKeyIST(now);
   const month = today.slice(0, 7);
   const o = input.orgId;
-  const [branchSnap, targets, switches] = await Promise.all([
-    db.collection(`orgs/${o}/branches`).where('status', '==', 'ACTIVE').limit(MAX_BRANCHES).get(),
-    targetsRef(o).get(),
-    cachedModules(o),
-  ]);
+  const [branchSnap, targets, switches] = await Promise.all([db.collection(`orgs/${o}/branches`).where('status', '==', 'ACTIVE').limit(MAX_BRANCHES).get(), targetsRef(o).get(), cachedModules(o)]);
   const on = (key: ModuleKey, branchId: string) => stateAt(switches, key, branchId) === 'ON';
   const branches = branchSnap.docs.filter((d) => on('insights', d.id)).map((d) => ({ id: d.id, name: String(d.get('name') ?? d.id) }));
   const rows: BranchRow[] = [];
@@ -125,7 +121,13 @@ export const sideBySide = query('insights-branches', z.strictObject({ orgId: id 
     month,
     sees,
     branches: rows,
-    week: sees.members ? await thisWeek(o, today, branches.filter((b) => lends(b.id)).map((b) => b.id)) : null,
+    week: sees.members
+      ? await thisWeek(
+          o,
+          today,
+          branches.filter((b) => lends(b.id)).map((b) => b.id),
+        )
+      : null,
     mayEditTargets: perms.has('targets.manage'),
   };
 });
@@ -149,7 +151,13 @@ async function thisWeek(orgId: string, today: string, lending: string[]) {
         return { issued: out, returned: back };
       }),
     ),
-    db.collection(`orgs/${orgId}/holidays`).where('date', '>=', monday).where('date', '<=', addDays(monday, 6 + COMING_DAYS)).orderBy('date').limit(40).get(),
+    db
+      .collection(`orgs/${orgId}/holidays`)
+      .where('date', '>=', monday)
+      .where('date', '<=', addDays(monday, 6 + COMING_DAYS))
+      .orderBy('date')
+      .limit(40)
+      .get(),
   ]);
   const holiday = holidays.docs.map((h) => ({ day: String(h.get('date')), name: String(h.get('name') ?? '') }));
   return {

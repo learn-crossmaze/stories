@@ -87,17 +87,19 @@ export function OrgChartPage() {
   const people = useAsync(() => (org ? listEmployees(org.id, scope) : Promise.resolve([])), [org?.id, JSON.stringify(scope)]);
   const departments = useAsync(() => (org ? listDepartments(org.id) : Promise.resolve([])), [org?.id]);
   const shownPeople = useMemo(
-    () =>
-      (people.data ?? []).filter(
-        (p) => WORKING.includes(p.status) && (where === ALL || (where === HEAD_OFFICE ? !p.branchId : p.branchId === where)) && (dept === ALL || p.departmentId === dept),
-      ),
+    () => (people.data ?? []).filter((p) => WORKING.includes(p.status) && (where === ALL || (where === HEAD_OFFICE ? !p.branchId : p.branchId === where)) && (dept === ALL || p.departmentId === dept)),
     [people.data, where, dept],
   );
   const tree = useMemo(() => buildTree(shownPeople), [shownPeople]);
   const shownIds = useMemo(() => new Set(shownPeople.map((p) => p.id)), [shownPeople]);
   if (!org) return <NoOrgState />;
   const branchOptions = [
-    ...(scope === 'ALL' ? [{ value: ALL, label: rz.allBranches }, { value: HEAD_OFFICE, label: rz.headOffice }] : []),
+    ...(scope === 'ALL'
+      ? [
+          { value: ALL, label: rz.allBranches },
+          { value: HEAD_OFFICE, label: rz.headOffice },
+        ]
+      : []),
     ...myBranches.map((b) => ({ value: b.id, label: b.name })),
   ];
   const deptOptions = [

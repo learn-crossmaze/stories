@@ -192,7 +192,10 @@ const assignSchema = z.strictObject({
     z.strictObject({
       kind: z.literal('HANDYMAN'),
       name: z.string().trim().min(2, "Enter the handyman's name.").max(80),
-      phone: z.string().trim().regex(/^\+?[0-9 ]{8,16}$/, "Enter the handyman's phone number."),
+      phone: z
+        .string()
+        .trim()
+        .regex(/^\+?[0-9 ]{8,16}$/, "Enter the handyman's phone number."),
     }),
   ]),
   dueOn: day,
@@ -464,7 +467,15 @@ export const list = query('upkeep-list', z.strictObject({ orgId: id, branchId: i
     ]);
     const byId = new Map([...reported.docs, ...given.docs].map((d) => [d.id, d]));
     const fits = (s: UpkeepStatus, d: FirebaseFirestore.QueryDocumentSnapshot) =>
-      input.view === 'OPEN' ? OPEN_STATUSES.includes(s) : input.view === 'OVERDUE' ? s === 'ASSIGNED' && (d.get('dueOn') as string) < today : input.view === 'DONE' ? s === 'DONE' : input.view === 'CLOSED' ? s === 'CLOSED' || s === 'CANCELLED' : true;
+      input.view === 'OPEN'
+        ? OPEN_STATUSES.includes(s)
+        : input.view === 'OVERDUE'
+          ? s === 'ASSIGNED' && (d.get('dueOn') as string) < today
+          : input.view === 'DONE'
+            ? s === 'DONE'
+            : input.view === 'CLOSED'
+              ? s === 'CLOSED' || s === 'CANCELLED'
+              : true;
     docs = [...byId.values()].filter((d) => fits(d.get('status') as UpkeepStatus, d));
     const at = (d: FirebaseFirestore.QueryDocumentSnapshot) => (d.get('createdAt') as FirebaseFirestore.Timestamp | null)?.toMillis() ?? 0;
     docs.sort((a, b) => at(b) - at(a));

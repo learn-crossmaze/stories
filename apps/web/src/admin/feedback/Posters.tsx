@@ -130,9 +130,22 @@ function PosterMaker({ org, branches }: { org: Org; branches: Branch[] }) {
   return (
     <div className="poster-maker">
       <div className="poster-controls no-print">
-        <SelectField label={fb.posterKind} value={kind} onChange={setKind} options={KINDS.map((k) => ({ value: k, label: { join: fb.kindJoin, feedback: fb.kindFeedback, contact: fb.kindContact }[k] }))} />
+        <SelectField
+          label={fb.posterKind}
+          value={kind}
+          onChange={setKind}
+          options={KINDS.map((k) => ({ value: k, label: { join: fb.kindJoin, feedback: fb.kindFeedback, contact: fb.kindContact }[k] }))}
+        />
         <SelectField label={fb.colBranch} value={branch.id} onChange={setBranchId} options={branches.map((b) => ({ value: b.id, label: b.name }))} />
-        <SelectField label={fb.size} value={size} onChange={setSize} options={[{ value: 'A4', label: fb.sizeA4 }, { value: 'A5', label: fb.sizeA5 }]} />
+        <SelectField
+          label={fb.size}
+          value={size}
+          onChange={setSize}
+          options={[
+            { value: 'A4', label: fb.sizeA4 },
+            { value: 'A5', label: fb.sizeA5 },
+          ]}
+        />
         <TextField label={fb.headline} value={headline} onChange={setHeadline} />
         <TextField label={fb.line} value={line} onChange={setLine} />
         {kind === 'contact' && <TextField label={fb.whatsapp} hint={fb.whatsappHint} type="tel" value={phone} onChange={setPhone} />}

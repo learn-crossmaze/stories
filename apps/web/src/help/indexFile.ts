@@ -52,7 +52,7 @@ export function renderHelpIndex(entries: readonly HelpEntry[]): string {
     '// then run `npm run gen:help`.',
     "import type { HelpEntry } from '../help/indexFile';",
     '',
-    '/** Every Help guide, in the Help page\'s order: what it covers and its deck\'s slides (docs/HELP.md). */',
+    "/** Every Help guide, in the Help page's order: what it covers and its deck's slides (docs/HELP.md). */",
     'export const HELP_INDEX: readonly HelpEntry[] = [',
     ...entries.map((e) => `  ${JSON.stringify(e)},`),
     '];',

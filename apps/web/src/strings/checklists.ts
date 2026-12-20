@@ -13,7 +13,8 @@ export const ck = {
   weekdayShort: { SUN: 'Sun', MON: 'Mon', TUE: 'Tue', WED: 'Wed', THU: 'Thu', FRI: 'Fri', SAT: 'Sat' } satisfies Record<Weekday, string>,
   status: { NOT_STARTED: 'Not started', OPEN: 'Being filled in', SUBMITTED: 'Submitted', MISSED: 'Missed' } satisfies Record<RunStatus | 'NOT_STARTED', string>,
 
-  intro: 'The checklists your branch fills in on duty: opening, closing, the monthly safety check and your own. Tick each item, say why when one could not be done, and add the photos asked for. Once submitted a checklist never changes.',
+  intro:
+    'The checklists your branch fills in on duty: opening, closing, the monthly safety check and your own. Tick each item, say why when one could not be done, and add the photos asked for. Once submitted a checklist never changes.',
   tabToday: 'Today',
   tabHistory: 'History',
   tabFlagged: 'Late and missed',

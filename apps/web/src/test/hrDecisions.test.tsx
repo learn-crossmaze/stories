@@ -176,12 +176,18 @@ describe('useHidden and useTicks', () => {
 
   it('a tick does not pass to another request that comes back under the same id', () => {
     type Asked = Row & { at: number };
-    const first: Asked[] = [{ id: 'a', at: 1 }, { id: 'b', at: 1 }];
+    const first: Asked[] = [
+      { id: 'a', at: 1 },
+      { id: 'b', at: 1 },
+    ];
     const { result, rerender } = renderHook(({ rows }) => useTicks(rows, (r) => r.at), { initialProps: { rows: first } });
     act(() => result.current.toggleAll(true));
     expect(result.current.all).toBe(true);
     // The list is read again: "a" is the same request, "b" was rejected and asked again.
-    const again: Asked[] = [{ id: 'a', at: 1 }, { id: 'b', at: 2 }];
+    const again: Asked[] = [
+      { id: 'a', at: 1 },
+      { id: 'b', at: 2 },
+    ];
     rerender({ rows: again });
     expect(result.current.chosen).toEqual([{ id: 'a', at: 1 }]);
     expect(result.current.has('a')).toBe(true);

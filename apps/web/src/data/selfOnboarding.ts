@@ -49,8 +49,7 @@ export const FIELD_LABELS: Record<ProfileField, string> = {
 };
 
 /** Everyone still working here fills in their details (not once they are leaving). */
-export const needsSelfOnboarding = (e: Pick<Employee, 'status' | 'uid'> | null) =>
-  !!e?.uid && ['DRAFT', 'ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD'].includes(e.status);
+export const needsSelfOnboarding = (e: Pick<Employee, 'status' | 'uid'> | null) => !!e?.uid && ['DRAFT', 'ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD'].includes(e.status);
 
 /** The personal details HR made mandatory (config/hr), or the defaults. */
 export async function requiredFields(orgId: string): Promise<ProfileField[]> {
@@ -62,7 +61,15 @@ export async function requiredFields(orgId: string): Promise<ProfileField[]> {
 export const saveRequiredFields = (orgId: string, fields: ProfileField[]) => command('hr-setSelfOnboarding', { orgId, requiredFields: fields });
 
 export const hasField = (p: PrivateProfile, f: ProfileField, e?: Pick<Employee, 'photoUrl'>) =>
-  f === 'photo' ? !!e?.photoUrl : f === 'emergency' ? !!(p.emergencyName && p.emergencyPhone) : f === 'bank' ? !!p.bank?.last4 : f === 'aadhaar' ? !!p.aadhaarLast4 : !!(p as Record<string, unknown>)[f];
+  f === 'photo'
+    ? !!e?.photoUrl
+    : f === 'emergency'
+      ? !!(p.emergencyName && p.emergencyPhone)
+      : f === 'bank'
+        ? !!p.bank?.last4
+        : f === 'aadhaar'
+          ? !!p.aadhaarLast4
+          : !!(p as Record<string, unknown>)[f];
 
 export interface OnboardingItem {
   key: string;

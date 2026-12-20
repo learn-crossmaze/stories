@@ -229,8 +229,7 @@ export async function punchTarget(tx: Transaction, orgId: string, employee: Docu
   if (ctx.locked) throw errors.conflict('MONTH_FINALIZED', 'Attendance for this month is finalized. Ask HR to reopen it.');
   const checkIn = ms(current.get('checkIn'));
   const checkOut = ms(current.get('checkOut'));
-  if (punch === 'AUTO' && day === today && inToday && !outToday && now - inToday < DOUBLE_TAP_MS)
-    throw errors.conflict('ALREADY_IN', `You checked in a moment ago, at ${clockOf(inToday)}.`);
+  if (punch === 'AUTO' && day === today && inToday && !outToday && now - inToday < DOUBLE_TAP_MS) throw errors.conflict('ALREADY_IN', `You checked in a moment ago, at ${clockOf(inToday)}.`);
   if (direction === 'IN' && checkIn) throw errors.conflict('ALREADY_IN', 'Already checked in today.');
   if (direction === 'OUT' && !checkIn) throw errors.conflict('NOT_IN', 'Check in first.');
   if (direction === 'OUT' && checkOut) throw errors.conflict('ALREADY_OUT', `Already checked out today${punch === 'AUTO' ? `, at ${clockOf(checkOut)}` : ''}.`);
@@ -374,9 +373,29 @@ export const adjust = command(
     write({ adjustedBy: actor.uid, adjustReason: input.reason });
     countChange(tx, check.counts, employee, monthOf(input.date), 'edits');
     const exceptionId = check.beyond.length
-      ? recordException(tx, input.orgId, employee, check, { date: input.date, checkIn: input.checkIn, checkOut: input.checkOut, status: record.status, reason: input.reason, exception: input.exception! }, actor)
+      ? recordException(
+          tx,
+          input.orgId,
+          employee,
+          check,
+          { date: input.date, checkIn: input.checkIn, checkOut: input.checkOut, status: record.status, reason: input.reason, exception: input.exception! },
+          actor,
+        )
       : null;
-    notify(tx, employee.get('uid'), { orgId: input.orgId, kind: 'attendance.adjusted', title: `Your attendance for ${input.date} was changed`, body: input.reason, link: LINKS.myAttendance, key: requestId, branchId: (employee.get('branchId') as string | null | undefined) ?? null }, actor.uid);
+    notify(
+      tx,
+      employee.get('uid'),
+      {
+        orgId: input.orgId,
+        kind: 'attendance.adjusted',
+        title: `Your attendance for ${input.date} was changed`,
+        body: input.reason,
+        link: LINKS.myAttendance,
+        key: requestId,
+        branchId: (employee.get('branchId') as string | null | undefined) ?? null,
+      },
+      actor.uid,
+    );
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
       action: 'attendance.adjust',
       entityType: 'employee',
@@ -559,159 +578,158 @@ function evaluationOf(record: ReturnType<typeof recordFor>) {
  * and leave on a record are never touched. Safe to repeat after a reopen:
  * summaries of people the month no longer covers are removed.
  */
-export const finalize = query(
-  'attendance-finalize',
-  z.strictObject({ orgId: id, month, branchId: id.nullable() }),
-  async ({ actor, input }) => {
-    const { orgId, branchId } = input;
-    const m = input.month;
-    const ref = lockRef(orgId, m, branchId);
-    const finalizeId = randomUUID();
-    const previous = await db.runTransaction(async (tx) => {
-      await requireFor(actor, 'attendance.finalize', orgId, branchId, tx);
-      actor.assertDecided();
-      if (m >= monthOf(businessDate(Date.now()))) throw errors.invalid('A month can be finalized once it is over.');
-      const [lock, pending, leave] = await Promise.all([
-        tx.get(ref),
-        tx.get(db.collection(`orgs/${orgId}/attendanceCorrections`).where('month', '==', m).where('branchId', '==', branchId).where('status', '==', 'PENDING')),
-        tx.get(db.collection(`orgs/${orgId}/leaveRequests`).where('months', 'array-contains', m).where('branchId', '==', branchId).where('status', '==', 'PENDING')),
-      ]);
-      const status = (lock.get('status') as string | undefined) ?? null;
-      if (status === 'FINALIZED') throw errors.conflict('MONTH_FINALIZED', 'This month is already finalized.');
-      if (status === 'FINALIZING' && Date.now() - (ms(lock.get('finalizingAt')) ?? 0) < FINALIZING_TIMEOUT_MS)
-        throw errors.conflict('MONTH_FINALIZING', 'This month is being finalized. Try again in a few minutes.');
-      if (!pending.empty) throw errors.conflict('CORRECTIONS_PENDING', `Decide the ${pending.size} correction${pending.size === 1 ? '' : 's'} waiting for approval first.`);
-      if (!leave.empty) throw errors.conflict('LEAVE_PENDING', `Decide the ${leave.size} leave request${leave.size === 1 ? '' : 's'} waiting for approval first.`);
-      // What to go back to if this run fails (taking over a stalled run: what that run would have gone back to).
-      const before = status === 'FINALIZING' ? ((lock.get('previousStatus') as string | null | undefined) ?? null) : status;
-      const finalizing = lock.exists ? attendanceMonthMachine.assert(status ?? '', 'FINALIZING') : attendanceMonthMachine.start('FINALIZING');
-      tx.set(ref, { orgId, month: m, branchId, status: finalizing, finalizeId, previousStatus: before, finalizingBy: actor.uid, finalizingAt: FieldValue.serverTimestamp() }, { merge: true });
-      return before;
+export const finalize = query('attendance-finalize', z.strictObject({ orgId: id, month, branchId: id.nullable() }), async ({ actor, input }) => {
+  const { orgId, branchId } = input;
+  const m = input.month;
+  const ref = lockRef(orgId, m, branchId);
+  const finalizeId = randomUUID();
+  const previous = await db.runTransaction(async (tx) => {
+    await requireFor(actor, 'attendance.finalize', orgId, branchId, tx);
+    actor.assertDecided();
+    if (m >= monthOf(businessDate(Date.now()))) throw errors.invalid('A month can be finalized once it is over.');
+    const [lock, pending, leave] = await Promise.all([
+      tx.get(ref),
+      tx.get(db.collection(`orgs/${orgId}/attendanceCorrections`).where('month', '==', m).where('branchId', '==', branchId).where('status', '==', 'PENDING')),
+      tx.get(db.collection(`orgs/${orgId}/leaveRequests`).where('months', 'array-contains', m).where('branchId', '==', branchId).where('status', '==', 'PENDING')),
+    ]);
+    const status = (lock.get('status') as string | undefined) ?? null;
+    if (status === 'FINALIZED') throw errors.conflict('MONTH_FINALIZED', 'This month is already finalized.');
+    if (status === 'FINALIZING' && Date.now() - (ms(lock.get('finalizingAt')) ?? 0) < FINALIZING_TIMEOUT_MS)
+      throw errors.conflict('MONTH_FINALIZING', 'This month is being finalized. Try again in a few minutes.');
+    if (!pending.empty) throw errors.conflict('CORRECTIONS_PENDING', `Decide the ${pending.size} correction${pending.size === 1 ? '' : 's'} waiting for approval first.`);
+    if (!leave.empty) throw errors.conflict('LEAVE_PENDING', `Decide the ${leave.size} leave request${leave.size === 1 ? '' : 's'} waiting for approval first.`);
+    // What to go back to if this run fails (taking over a stalled run: what that run would have gone back to).
+    const before = status === 'FINALIZING' ? ((lock.get('previousStatus') as string | null | undefined) ?? null) : status;
+    const finalizing = lock.exists ? attendanceMonthMachine.assert(status ?? '', 'FINALIZING') : attendanceMonthMachine.start('FINALIZING');
+    tx.set(ref, { orgId, month: m, branchId, status: finalizing, finalizeId, previousStatus: before, finalizingBy: actor.uid, finalizingAt: FieldValue.serverTimestamp() }, { merge: true });
+    return before;
+  });
+
+  let covered = 0;
+  let totalPayable = 0;
+  try {
+    const days = datesOfMonth(m);
+    const [employees, shifts, holidays, branch, oldSummaries, book, calendar] = await Promise.all([
+      employeesFor(orgId, branchId, m),
+      db.collection(`orgs/${orgId}/shifts`).get(),
+      db.collection(`orgs/${orgId}/holidays`).where('date', '>=', days[0]).where('date', '<=', days.at(-1)!).get(),
+      branchId ? db.doc(`orgs/${orgId}/branches/${branchId}`).get() : null,
+      db.collection(`orgs/${orgId}/attendanceSummaries`).where('month', '==', m).where('branchId', '==', branchId).get(),
+      policyBook(orgId),
+      branchId ? calendarCol(orgId).where('branchId', '==', branchId).where('month', '==', m).get() : null,
+    ]);
+    covered = employees.length;
+    const shiftById = new Map(shifts.docs.map((s) => [s.id, s]));
+    const holidayOn = new Map(holidays.docs.map((h) => [h.id, h.get('branchIds') as string[] | undefined]));
+    const calendarOn = new Map((calendar?.docs ?? []).map((c) => [c.get('date') as string, calendarKindOf(c)]));
+
+    // Each person's days, read by employee (not by branch: someone who moved here keeps the days recorded at the old branch), a few people at a time.
+    const employedDays = (e: DocumentSnapshot) => {
+      const joined = (e.get('joiningDate') as string | null) ?? null;
+      const exit = (e.get('exitDate') as string | null) ?? null;
+      return days.filter((day) => !((joined && day < joined) || (exit && day > exit)));
+    };
+    const recordsOf = new Map<string, DocumentSnapshot[]>();
+    await inChunks(employees, READ_AT_ONCE, async (e) => {
+      const employed = employedDays(e);
+      recordsOf.set(e.id, employed.length ? await db.getAll(...employed.map((day) => recordRef(orgId, e.id, day))) : []);
     });
 
-    let covered = 0;
-    let totalPayable = 0;
-    try {
-      const days = datesOfMonth(m);
-      const [employees, shifts, holidays, branch, oldSummaries, book, calendar] = await Promise.all([
-        employeesFor(orgId, branchId, m),
-        db.collection(`orgs/${orgId}/shifts`).get(),
-        db.collection(`orgs/${orgId}/holidays`).where('date', '>=', days[0]).where('date', '<=', days.at(-1)!).get(),
-        branchId ? db.doc(`orgs/${orgId}/branches/${branchId}`).get() : null,
-        db.collection(`orgs/${orgId}/attendanceSummaries`).where('month', '==', m).where('branchId', '==', branchId).get(),
-        policyBook(orgId),
-        branchId ? calendarCol(orgId).where('branchId', '==', branchId).where('month', '==', m).get() : null,
-      ]);
-      covered = employees.length;
-      const shiftById = new Map(shifts.docs.map((s) => [s.id, s]));
-      const holidayOn = new Map(holidays.docs.map((h) => [h.id, h.get('branchIds') as string[] | undefined]));
-      const calendarOn = new Map((calendar?.docs ?? []).map((c) => [c.get('date') as string, calendarKindOf(c)]));
-
-      // Each person's days, read by employee (not by branch: someone who moved here keeps the days recorded at the old branch), a few people at a time.
-      const employedDays = (e: DocumentSnapshot) => {
-        const joined = (e.get('joiningDate') as string | null) ?? null;
-        const exit = (e.get('exitDate') as string | null) ?? null;
-        return days.filter((day) => !((joined && day < joined) || (exit && day > exit)));
-      };
-      const recordsOf = new Map<string, DocumentSnapshot[]>();
-      await inChunks(employees, READ_AT_ONCE, async (e) => {
-        const employed = employedDays(e);
-        recordsOf.set(e.id, employed.length ? await db.getAll(...employed.map((day) => recordRef(orgId, e.id, day))) : []);
-      });
-
-      // Every write is built first, in batches; nothing is committed inside the loop.
-      const batches: WriteBatch[] = [db.batch()];
-      let ops = 0;
-      const put = (write: (b: WriteBatch) => void) => {
-        if (ops >= BATCH) {
-          batches.push(db.batch());
-          ops = 0;
-        }
-        write(batches.at(-1)!);
-        ops += 1;
-      };
-      for (const e of employees) {
-        const shift = e.get('shiftId') ? shiftById.get(e.get('shiftId')) : undefined;
-        // The month's rules of the person's leave policy: their working week and the late-mark rule (D60, D62).
-        const rules = book.of(e).rulesIn(m);
-        const week = weekOf(e, rules, branch);
-        const employed = employedDays(e);
-        const records = recordsOf.get(e.id)!;
-        const results: ReturnType<typeof recordFor>[] = [];
-        for (const [i, day] of employed.entries()) {
-          const calendarKind = calendarOn.get(day) ?? null;
-          const ctx: DayContext = {
-            rules: shift ? shiftRules(shift, branchId) : DEFAULT_RULES,
-            shiftId: shift ? shift.id : null,
-            shiftName: shift ? (shift.get('name') as string) : null,
-            ...dayKind(isWeeklyOff(week, day), holidayOn.has(day) && holidayApplies(holidayOn.get(day), branchId), calendarKind),
-            calendar: calendarKind,
-            locked: false,
-          };
-          const prior = records[i].exists ? records[i] : undefined;
-          results.push(recordFor(orgId, e, day, ctx, ms(prior?.get('checkIn')), ms(prior?.get('checkOut')), (prior?.get('source') as string | undefined) ?? 'FINALIZE', leaveOf(prior), true, shortLeaveOf(prior)));
-        }
-        const penalties = applyLateRule(results, rules);
-        for (const [i, record] of results.entries()) put((b) => b.set(records[i].ref, { ...evaluationOf(record), latePenalty: record.latePenalty ?? null, lateMark: penalties.get(record.date) ?? null, finalized: true }, { merge: true }));
-        const summary = summarize(results);
-        totalPayable += summary.payableDays;
-        put((b) =>
-          b.set(db.doc(`orgs/${orgId}/attendanceSummaries/${e.id}_${m}`), {
-            orgId,
-            employeeId: e.id,
-            employeeName: e.get('fullName'),
-            employeeCode: e.get('code'),
-            employeeUid: e.get('uid') ?? null,
-            branchId,
-            month: m,
-            ...summary,
-            stale: false,
-            finalizeId,
-            finalizedAt: FieldValue.serverTimestamp(),
-          }),
+    // Every write is built first, in batches; nothing is committed inside the loop.
+    const batches: WriteBatch[] = [db.batch()];
+    let ops = 0;
+    const put = (write: (b: WriteBatch) => void) => {
+      if (ops >= BATCH) {
+        batches.push(db.batch());
+        ops = 0;
+      }
+      write(batches.at(-1)!);
+      ops += 1;
+    };
+    for (const e of employees) {
+      const shift = e.get('shiftId') ? shiftById.get(e.get('shiftId')) : undefined;
+      // The month's rules of the person's leave policy: their working week and the late-mark rule (D60, D62).
+      const rules = book.of(e).rulesIn(m);
+      const week = weekOf(e, rules, branch);
+      const employed = employedDays(e);
+      const records = recordsOf.get(e.id)!;
+      const results: ReturnType<typeof recordFor>[] = [];
+      for (const [i, day] of employed.entries()) {
+        const calendarKind = calendarOn.get(day) ?? null;
+        const ctx: DayContext = {
+          rules: shift ? shiftRules(shift, branchId) : DEFAULT_RULES,
+          shiftId: shift ? shift.id : null,
+          shiftName: shift ? (shift.get('name') as string) : null,
+          ...dayKind(isWeeklyOff(week, day), holidayOn.has(day) && holidayApplies(holidayOn.get(day), branchId), calendarKind),
+          calendar: calendarKind,
+          locked: false,
+        };
+        const prior = records[i].exists ? records[i] : undefined;
+        results.push(
+          recordFor(orgId, e, day, ctx, ms(prior?.get('checkIn')), ms(prior?.get('checkOut')), (prior?.get('source') as string | undefined) ?? 'FINALIZE', leaveOf(prior), true, shortLeaveOf(prior)),
         );
       }
-      // People this month no longer covers here (moved to another branch, or not employed in it after all).
-      const keep = new Set(employees.map((e) => e.id));
-      for (const s of oldSummaries.docs) if (!keep.has(s.get('employeeId'))) put((b) => b.delete(s.ref));
-      // The batches touch different documents, so a few go at once. Every one that was started is waited for
-      // before a failure is reported: none may still be landing when the lock is put back.
-      const filled = ops ? batches : batches.slice(0, -1);
-      for (let i = 0; i < filled.length; i += COMMITS_AT_ONCE) {
-        const done = await Promise.allSettled(filled.slice(i, i + COMMITS_AT_ONCE).map((b) => b.commit()));
-        const failed = done.find((d) => d.status === 'rejected');
-        if (failed) throw (failed as PromiseRejectedResult).reason;
-      }
-
-      await db.runTransaction(async (tx) => {
-        const lock = await tx.get(ref);
-        if (lock.get('status') !== 'FINALIZING' || lock.get('finalizeId') !== finalizeId)
-          throw errors.conflict('FINALIZE_INTERRUPTED', 'Someone else finalized this month meanwhile. Check it before trying again.');
-        tx.update(ref, {
-          status: attendanceMonthMachine.assert(lock.get('status'), 'FINALIZED'),
-          employees: employees.length,
-          finalizedBy: actor.uid,
-          finalizedByEmail: actor.email,
+      const penalties = applyLateRule(results, rules);
+      for (const [i, record] of results.entries())
+        put((b) => b.set(records[i].ref, { ...evaluationOf(record), latePenalty: record.latePenalty ?? null, lateMark: penalties.get(record.date) ?? null, finalized: true }, { merge: true }));
+      const summary = summarize(results);
+      totalPayable += summary.payableDays;
+      put((b) =>
+        b.set(db.doc(`orgs/${orgId}/attendanceSummaries/${e.id}_${m}`), {
+          orgId,
+          employeeId: e.id,
+          employeeName: e.get('fullName'),
+          employeeCode: e.get('code'),
+          employeeUid: e.get('uid') ?? null,
+          branchId,
+          month: m,
+          ...summary,
+          stale: false,
+          finalizeId,
           finalizedAt: FieldValue.serverTimestamp(),
-          previousStatus: FieldValue.delete(),
-          finalizingBy: FieldValue.delete(),
-          finalizingAt: FieldValue.delete(),
-        });
-      });
-    } catch (e) {
-      await restoreLock(ref, finalizeId, previous);
-      throw e;
+        }),
+      );
     }
-    await recordAuditNow(auditCtx(actor), orgId, {
-      action: 'attendance.finalize',
-      entityType: 'attendanceMonth',
-      entityId: lockId(m, branchId),
-      branchId,
-      after: { month: m, employees: covered, payableDays: totalPayable },
+    // People this month no longer covers here (moved to another branch, or not employed in it after all).
+    const keep = new Set(employees.map((e) => e.id));
+    for (const s of oldSummaries.docs) if (!keep.has(s.get('employeeId'))) put((b) => b.delete(s.ref));
+    // The batches touch different documents, so a few go at once. Every one that was started is waited for
+    // before a failure is reported: none may still be landing when the lock is put back.
+    const filled = ops ? batches : batches.slice(0, -1);
+    for (let i = 0; i < filled.length; i += COMMITS_AT_ONCE) {
+      const done = await Promise.allSettled(filled.slice(i, i + COMMITS_AT_ONCE).map((b) => b.commit()));
+      const failed = done.find((d) => d.status === 'rejected');
+      if (failed) throw (failed as PromiseRejectedResult).reason;
+    }
+
+    await db.runTransaction(async (tx) => {
+      const lock = await tx.get(ref);
+      if (lock.get('status') !== 'FINALIZING' || lock.get('finalizeId') !== finalizeId)
+        throw errors.conflict('FINALIZE_INTERRUPTED', 'Someone else finalized this month meanwhile. Check it before trying again.');
+      tx.update(ref, {
+        status: attendanceMonthMachine.assert(lock.get('status'), 'FINALIZED'),
+        employees: employees.length,
+        finalizedBy: actor.uid,
+        finalizedByEmail: actor.email,
+        finalizedAt: FieldValue.serverTimestamp(),
+        previousStatus: FieldValue.delete(),
+        finalizingBy: FieldValue.delete(),
+        finalizingAt: FieldValue.delete(),
+      });
     });
-    return { month: m, employees: covered };
-  },
-);
+  } catch (e) {
+    await restoreLock(ref, finalizeId, previous);
+    throw e;
+  }
+  await recordAuditNow(auditCtx(actor), orgId, {
+    action: 'attendance.finalize',
+    entityType: 'attendanceMonth',
+    entityId: lockId(m, branchId),
+    branchId,
+    after: { month: m, employees: covered, payableDays: totalPayable },
+  });
+  return { month: m, employees: covered };
+});
 
 /** Puts back the lock of a month whose finalization failed (unless another run has taken it over). */
 async function restoreLock(ref: DocumentReference, finalizeId: string, previous: string | null) {
@@ -720,7 +738,13 @@ async function restoreLock(ref: DocumentReference, finalizeId: string, previous:
       const lock = await tx.get(ref);
       if (lock.get('status') !== 'FINALIZING' || lock.get('finalizeId') !== finalizeId) return;
       if (previous === null) tx.delete(ref);
-      else tx.update(ref, { status: attendanceMonthMachine.assert(lock.get('status'), previous as AttendanceMonthStatus), previousStatus: FieldValue.delete(), finalizingBy: FieldValue.delete(), finalizingAt: FieldValue.delete() });
+      else
+        tx.update(ref, {
+          status: attendanceMonthMachine.assert(lock.get('status'), previous as AttendanceMonthStatus),
+          previousStatus: FieldValue.delete(),
+          finalizingBy: FieldValue.delete(),
+          finalizingAt: FieldValue.delete(),
+        });
     });
   } catch (e) {
     logger.error(`attendance-finalize: could not restore ${ref.path} after a failure`, e);
@@ -728,30 +752,27 @@ async function restoreLock(ref: DocumentReference, finalizeId: string, previous:
 }
 
 /** Reopens a finalized month so days can be corrected; summaries are marked out of date until it is finalized again. */
-export const reopen = command(
-  'attendance-reopen',
-  z.strictObject({ orgId: id, month, branchId: id.nullable(), reason }),
-  async ({ actor, input, requestId }, tx) => {
-    await requireFor(actor, 'attendance.finalize', input.orgId, input.branchId, tx);
-    const ref = lockRef(input.orgId, input.month, input.branchId);
-    const lock = await tx.get(ref);
-    if (!lock.exists || lock.get('status') !== 'FINALIZED') throw errors.conflict('NOT_FINALIZED', 'This month is not finalized.');
-    const summaries = await tx.get(db.collection(`orgs/${input.orgId}/attendanceSummaries`).where('month', '==', input.month).where('branchId', '==', input.branchId));
-    // Payroll is worked out from this month: an approved or submitted run fixes it; a draft must be prepared again.
-    const run = await tx.get(db.doc(`orgs/${input.orgId}/payrollRuns/${ref.id}`));
-    if (run.exists && ['SUBMITTED', 'APPROVED'].includes(run.get('status'))) throw errors.conflict('PAYROLL_LOCKED', `Payroll for ${input.month} is ${run.get('status') === 'APPROVED' ? 'approved' : 'waiting for approval'}, so attendance can no longer change.`);
-    if (run.exists) tx.update(run.ref, { stale: true, version: FieldValue.increment(1) });
-    tx.update(ref, { status: attendanceMonthMachine.assert(lock.get('status'), 'REOPENED'), reopenedBy: actor.uid, reopenReason: input.reason, reopenedAt: FieldValue.serverTimestamp() });
-    for (const s of summaries.docs) tx.update(s.ref, { stale: true });
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: 'attendance.reopen',
-      entityType: 'attendanceMonth',
-      entityId: ref.id,
-      branchId: input.branchId,
-      before: { status: 'FINALIZED' },
-      after: { status: 'REOPENED' },
-      reason: input.reason,
-    });
-    return { month: input.month };
-  },
-);
+export const reopen = command('attendance-reopen', z.strictObject({ orgId: id, month, branchId: id.nullable(), reason }), async ({ actor, input, requestId }, tx) => {
+  await requireFor(actor, 'attendance.finalize', input.orgId, input.branchId, tx);
+  const ref = lockRef(input.orgId, input.month, input.branchId);
+  const lock = await tx.get(ref);
+  if (!lock.exists || lock.get('status') !== 'FINALIZED') throw errors.conflict('NOT_FINALIZED', 'This month is not finalized.');
+  const summaries = await tx.get(db.collection(`orgs/${input.orgId}/attendanceSummaries`).where('month', '==', input.month).where('branchId', '==', input.branchId));
+  // Payroll is worked out from this month: an approved or submitted run fixes it; a draft must be prepared again.
+  const run = await tx.get(db.doc(`orgs/${input.orgId}/payrollRuns/${ref.id}`));
+  if (run.exists && ['SUBMITTED', 'APPROVED'].includes(run.get('status')))
+    throw errors.conflict('PAYROLL_LOCKED', `Payroll for ${input.month} is ${run.get('status') === 'APPROVED' ? 'approved' : 'waiting for approval'}, so attendance can no longer change.`);
+  if (run.exists) tx.update(run.ref, { stale: true, version: FieldValue.increment(1) });
+  tx.update(ref, { status: attendanceMonthMachine.assert(lock.get('status'), 'REOPENED'), reopenedBy: actor.uid, reopenReason: input.reason, reopenedAt: FieldValue.serverTimestamp() });
+  for (const s of summaries.docs) tx.update(s.ref, { stale: true });
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: 'attendance.reopen',
+    entityType: 'attendanceMonth',
+    entityId: ref.id,
+    branchId: input.branchId,
+    before: { status: 'FINALIZED' },
+    after: { status: 'REOPENED' },
+    reason: input.reason,
+  });
+  return { month: input.month };
+});

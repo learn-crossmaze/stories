@@ -36,8 +36,7 @@ export function internationalDigits(number: string): string | null {
  */
 const typedAsLandline = (number: string) => /^0(?!0)/.test(number.trim());
 
-const indianMobile = (number: string, international: string | null): international is string =>
-  !!international && !typedAsLandline(number) && /^91[6-9]\d{9}$/.test(international);
+const indianMobile = (number: string, international: string | null): international is string => !!international && !typedAsLandline(number) && /^91[6-9]\d{9}$/.test(international);
 
 /**
  * Whether WhatsApp can be offered: an Indian mobile (10 digits starting 6 to 9, with or without +91), or a number
@@ -65,8 +64,7 @@ export function telLink(number: string): string {
 }
 
 /** wa.me with the chat opened on the number, and `text` typed in when given. */
-export const whatsappLink = (number: string, text?: string) =>
-  `https://wa.me/${internationalDigits(number) ?? number.replace(/\D/g, '')}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+export const whatsappLink = (number: string, text?: string) => `https://wa.me/${internationalDigits(number) ?? number.replace(/\D/g, '')}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 
 /** WhatsApp's own mark, so the button is recognised at a glance (lucide has no brand icons). */
 function WhatsAppMark() {
@@ -85,19 +83,7 @@ function WhatsAppMark() {
  * screen readers ("Call Asha Rao, 98765 43210"); `message` is typed into the WhatsApp chat. Without a number it shows
  * `empty` (nothing, or "—" in a table).
  */
-export function PhoneLink({
-  number,
-  name,
-  message,
-  empty = null,
-  className,
-}: {
-  number: string | null | undefined;
-  name?: string | null;
-  message?: string;
-  empty?: ReactNode;
-  className?: string;
-}) {
+export function PhoneLink({ number, name, message, empty = null, className }: { number: string | null | undefined; name?: string | null; message?: string; empty?: ReactNode; className?: string }) {
   if (!number?.trim()) return <>{empty}</>;
   const shown = phoneText(number);
   const whose = name?.trim() || null;

@@ -2,11 +2,11 @@
 
 Branches take books to members' homes and collect them back. A visit goes out in one of three ways:
 
-| Way | What happens | Set up |
-|---|---|---|
-| **Own staff** | A staff member with the *Delivery person* role (or a librarian or manager) rides out. They report the visit in **Staff → My deliveries** on their phone. | Grant the *Delivery person* role at the branch (Roles & access). |
-| **Other courier** | Any courier or local runner. Staff enter its name, reference/AWB and an optional tracking link, then report the outcome by hand. | Nothing. |
-| **Courier app (Porter)** | Stories books a rider through the courier's API, follows the order and closes the visit when the courier drops the books. | An API key from the courier (§4). |
+| Way                      | What happens                                                                                                                                             | Set up                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| **Own staff**            | A staff member with the _Delivery person_ role (or a librarian or manager) rides out. They report the visit in **Staff → My deliveries** on their phone. | Grant the _Delivery person_ role at the branch (Roles & access). |
+| **Other courier**        | Any courier or local runner. Staff enter its name, reference/AWB and an optional tracking link, then report the outcome by hand.                         | Nothing.                                                         |
+| **Courier app (Porter)** | Stories books a rider through the courier's API, follows the order and closes the visit when the courier drops the books.                                | An API key from the courier (§4).                                |
 
 Code: `functions/src/delivery` (orders, settings, couriers, webhook, member actions) and
 `apps/web/src/admin/circulation/Deliveries.tsx`, `admin/organization/DeliverySettings.tsx`, `member/HomeDelivery.tsx`.
@@ -23,9 +23,9 @@ key, or copied from elsewhere), the page says so (`secretsUnreadable`) instead o
 the key of each courier that is switched on, drops the unreadable key of one that is off, and makes a new webhook URL
 to give the courier. Bookings and status updates fail until then.
 
-- **Offer home delivery**: switches the service on for the branch (the member app shows *Home delivery* on My Books).
-- **Fee per visit**: in rupees, 0 = free. The fee is recorded on each visit as *due* and collected at the door (cash,
-  UPI or card, by the rider) or later at the counter (*Record fee*). It can be waived when dispatching or afterwards.
+- **Offer home delivery**: switches the service on for the branch (the member app shows _Home delivery_ on My Books).
+- **Fee per visit**: in rupees, 0 = free. The fee is recorded on each visit as _due_ and collected at the door (cash,
+  UPI or card, by the rider) or later at the counter (_Record fee_). It can be waived when dispatching or afterwards.
   A collected fee is a payment with purpose `DELIVERY_FEE`, so it appears in Payments & refunds, with its receipt
   and, where the branch issues GST invoices, a tax invoice (the fee includes GST; docs/INVOICES.md). Where the Cash book
   module is On at the branch (docs/CASHBOOK.md §2), one paid in cash at the counter is entered in its drawer at once;
@@ -35,7 +35,7 @@ to give the courier. Bookings and status updates fail until then.
 - **Time slots**: e.g. `10:00–13:00`, one per line. Empty = no slots (the branch calls to fix a time).
 - **Branch map location**: paste a Google Maps link or `lat, lng`, or use the device's location. Courier apps need it
   as the pickup point.
-- **Ways to deliver**: own staff, other couriers, and each courier app (with its API key and *Live*/*Test* account).
+- **Ways to deliver**: own staff, other couriers, and each courier app (with its API key and _Live_/_Test_ account).
 - **Fee by road distance** (Delivery maps, §8): up to 10 bands, each "up to N km by road: this fee". The first band a visit's
   road distance from the branch falls in sets its fee; further than every band, the last one. Needs the branch map
   location. Used only where Maps is on at the branch and the address has a location; otherwise the flat fee above, and
@@ -47,18 +47,18 @@ to give the courier. Bookings and status updates fail until then.
 
 A visit is a **Delivery** (books to the member), a **Pickup** (books back) or an **Exchange** (both in one visit).
 
-- **At the branch**: Operations → Circulation → **Deliveries** → *New delivery*: find the member, choose the type,
+- **At the branch**: Operations → Circulation → **Deliveries** → _New delivery_: find the member, choose the type,
   date, time slot, the ready reservations to bring, the borrowed books to collect, the address (with an optional map
   pin) and a note ("any two adventure books").
-- **In the member app** (My Books → *Home delivery*): the member (or a guardian for a child) books from their home
-  branch. Members may book only when their **plan includes home delivery** (Plans → *home delivery*): a delivery or
+- **In the member app** (My Books → _Home delivery_): the member (or a guardian for a child) books from their home
+  branch. Members may book only when their **plan includes home delivery** (Plans → _home delivery_): a delivery or
   exchange needs an active plan with delivery; a pickup needs the current or latest plan to include it. Staff may
   book for anyone.
 
 Rules (both): the branch delivers (switched on, PIN code accepted), the date is today to 14 days ahead, the slot is one
 of the branch's, the reservations are the member's and ready at this branch, the books to collect are on loan to the
 member, and the member has **no other visit open**. Members may cancel until it is dispatched. Nothing moves until
-dispatch; the member gets the *Home delivery booked* WhatsApp message.
+dispatch; the member gets the _Home delivery booked_ WhatsApp message.
 
 The form does part of the work (the server rules above still decide):
 
@@ -85,30 +85,30 @@ The declared machines, with who may make each move, are in [STATE_MACHINES.md](S
 move is refused with `INVALID_TRANSITION` before anything is written.
 
 - **Dispatch** (`delivery.assign`: librarian, manager, owner): scan the books going out (ready reservations are filled
-  in), choose the way (own staff → who; other courier → name, reference, tracking link; courier app → *Get fare* shows
+  in), choose the way (own staff → who; other courier → name, reference, tracking link; courier app → _Get fare_ shows
   Porter's quote), optionally waive the fee. In one transaction the books are **issued to the member** with the
   desk's own rules (active plan, plan limit, a reserved copy only to its member; the loans carry `channel: DELIVERY`
   and the `deliveryId`). For an exchange, the books being collected count as already returned for the plan limit.
-  The member gets *Books on the way* (or *Pickup on the way*) with who is coming.
+  The member gets _Books on the way_ (or _Pickup on the way_) with who is coming.
   The dialog opens at once from the board's row: the ready reservations are read behind it (`deliveries-get`) and
-  added to whatever was scanned meanwhile, and *Dispatch* waits for that read so that no ready book is left behind.
+  added to whatever was scanned meanwhile, and _Dispatch_ waits for that read so that no ready book is left behind.
   A pickup sends no books and reads nothing. The method, rider and courier name of the branch's last dispatch are
   the starting choices (kept in the browser, per branch); a courier app is never a remembered default, and a rider
   who no longer works at the branch falls back to the first on the list.
-- **Several visits with one rider**: on *To dispatch*, staff with `delivery.assign` tick pickups and visits whose
-  books were all reserved, choose the rider and press *Send N with …*; one confirmation names the rider and the
+- **Several visits with one rider**: on _To dispatch_, staff with `delivery.assign` tick pickups and visits whose
+  books were all reserved, choose the rider and press _Send N with …_; one confirmation names the rider and the
   members (a visit can't be moved to another rider afterwards). Each visit is still its own `deliveries-dispatch`
   (own transaction, audit entry and WhatsApp message), three at a time. For a visit that sends books, the member's
   ready reservations are read just before: they must be exactly the ones the visit was booked with, each with its
-  copy set aside; otherwise the visit is left out with a note on its card to open *Dispatch*. A refused visit never
+  copy set aside; otherwise the visit is left out with a note on its card to open _Dispatch_. A refused visit never
   holds up the others, and the board is read again once at the end. A request by note, another courier, a courier
   app, a fee waiver or extra books need the single dialog.
 - **The visit**: the rider (only the one assigned, while they still hold `delivery.execute` or `delivery.manage` at
   the delivery's branch, or anyone with `delivery.manage` there) reports **Delivered** — who
   received it, which borrowed books they collected, and the fee if collected — or **Couldn't deliver** with the
-  reason. The member gets *Delivery completed* or *Delivery not completed*.
+  reason. The member gets _Delivery completed_ or _Delivery not completed_.
 - **Back at the branch**: when books come back (collected ones, or books that could not be delivered), the visit
-  waits in *Coming back*. **Receive books** returns them through the desk's return code: loans close, copies go to
+  waits in _Coming back_. **Receive books** returns them through the desk's return code: loans close, copies go to
   inspection, the member's count drops. Books from a failed delivery are marked `returnReason: DELIVERY_FAILED`.
   A reservation filled by a failed delivery is not restored: the member reserves again.
   When one rider or courier has two or more bags waiting, **Receive all N bags** lists each bag with its books,
@@ -123,20 +123,20 @@ move is refused with `INVALID_TRANSITION` before anything is written.
   visit can't be charged (`NOT_DELIVERED`). Waiving is always possible. The fee payment is written by one helper
   (`delivery/fees.ts`) whether it is taken at the door or at the counter.
 - **Cash from the door** (where the Cash book module is On at the branch): a fee the rider took in cash is recorded as
-  paid and kept on the visit as `feeCash` *with the rider* (who took it: the rider, or the courier or person who
-  reported it), so the drawer's count doesn't expect it yet; the board shows *Cash with {name}* on the visit. The
+  paid and kept on the visit as `feeCash` _with the rider_ (who took it: the rider, or the courier or person who
+  reported it), so the drawer's count doesn't expect it yet; the board shows _Cash with {name}_ on the visit. The
   Cash book's Day tab lists what each rider holds (`deliveries-feesWithRiders`, `cash.view`), and when the rider
   brings it in, staff with `cash.manage` at the branch tick what was handed in (`deliveries-handInFees`, audited
-  `cash.deliveryFees`): each fee enters the drawer as *Payment received* with the payment's id, and `feeCash` becomes
+  `cash.deliveryFees`): each fee enters the drawer as _Payment received_ with the payment's id, and `feeCash` becomes
   `HANDED_IN` with its entry, who received it and when. A fee not with the rider is refused (`NOT_WITH_RIDER`).
 
 The Operations dashboard and the menu show how many visits wait to be dispatched and how many bags wait to be
 received; `deliveries-counts` gives those two numbers from two count queries, without reading the visits. The board
 reads the open visits
-(`deliveries-list`) and reads what closed in the last 14 days only while the *Done* tab is showing, afresh each
-time it is opened. It opens on *To dispatch*, or on *Coming back* when nothing waits to go out; `?tab=RETURNING`
+(`deliveries-list`) and reads what closed in the last 14 days only while the _Done_ tab is showing, afresh each
+time it is opened. It opens on _To dispatch_, or on _Coming back_ when nothing waits to go out; `?tab=RETURNING`
 (or any other tab's name) in the address opens that tab. From the report of a plain delivery nothing is read; for
-a pickup or exchange the form opens at once and the member's books arrive behind it (*Delivered* can be saved
+a pickup or exchange the form opens at once and the member's books arrive behind it (_Delivered_ can be saved
 once they have).
 
 ## 4. Courier apps (Porter)
@@ -148,40 +148,40 @@ Porter's business API books two-wheelers within its cities. Ask Porter for API a
    the **API key**, choose **Live** (or **Test** for Porter's UAT environment), Save.
 2. Open **Status updates (webhook)** and send the URL to Porter's API team so rider updates reach Stories instantly.
    Without it, Stories asks Porter when the Deliveries board is opened (at most once a minute per order, Porter's limit)
-   and when staff press *Refresh status*. The board asks only when it shows a courier order that is out; up to ten
+   and when staff press _Refresh status_. The board asks only when it shows a courier order that is out; up to ten
    orders are asked about together, each updated on its own, so one slow order does not hold up the rest.
-3. Members' addresses need a **map pin** (they can use *Use my current location* in the app; staff can paste a Google
+3. Members' addresses need a **map pin** (they can use _Use my current location_ in the app; staff can paste a Google
    Maps link).
 
 How it works (`functions/src/delivery/couriers.ts` talks to Porter; `courierBooking.ts` books, tracks and cancels
 for a delivery):
 
-| Call | Porter API v1 (`x-api-key` header) |
-|---|---|
-| Fare | `GET /v1/get_quote` with pickup and drop coordinates and the customer's mobile; Stories shows each vehicle's fare and pickup time |
-| Book | `POST /v1/orders/create` with `request_id` = the delivery id, pickup and drop addresses with coordinates and contacts, and instructions. The request id is the idempotency key: a retry after no answer or a server error **reuses it** (Porter may have booked the first time); only after Porter refused the booking (4xx) or cancelled the order does the next booking use `<id>-2`, `-3`… (`provider.requestNo`, `provider.requestSpent`) |
-| Track | `GET /v1/orders/{order_id}`: status, rider (name, phone, vehicle), fare |
-| Cancel | `POST /v1/orders/{order_id}/cancel` |
+| Call   | Porter API v1 (`x-api-key` header)                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fare   | `GET /v1/get_quote` with pickup and drop coordinates and the customer's mobile; Stories shows each vehicle's fare and pickup time                                                                                                                                                                                                                                                                                                             |
+| Book   | `POST /v1/orders/create` with `request_id` = the delivery id, pickup and drop addresses with coordinates and contacts, and instructions. The request id is the idempotency key: a retry after no answer or a server error **reuses it** (Porter may have booked the first time); only after Porter refused the booking (4xx) or cancelled the order does the next booking use `<id>-2`, `-3`… (`provider.requestNo`, `provider.requestSpent`) |
+| Track  | `GET /v1/orders/{order_id}`: status, rider (name, phone, vehicle), fare                                                                                                                                                                                                                                                                                                                                                                       |
+| Cancel | `POST /v1/orders/{order_id}/cancel`                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 Hosts: `https://pfe-apigw.porter.in` (Live), `https://pfe-apigw-uat.porter.in` (Test). Porter's states map to Stories'
-as *Finding a rider* (open), *Rider on the way* (accepted), *Picked up* (live), *Dropped* (ended) and *Cancelled by
-courier*. When Porter drops a **delivery**, the visit completes; when it drops a **pickup** at the branch, the bag
-waits in *Coming back* to be received. Porter carries one way, so an exchange goes with own staff, or as a delivery
+as _Finding a rider_ (open), _Rider on the way_ (accepted), _Picked up_ (live), _Dropped_ (ended) and _Cancelled by
+courier_. When Porter drops a **delivery**, the visit completes; when it drops a **pickup** at the branch, the bag
+waits in _Coming back_ to be received. Porter carries one way, so an exchange goes with own staff, or as a delivery
 and a pickup. Porter does not take cash on delivery; its fare is charged to your Porter account and is separate
 from the member's delivery fee.
 
 - **Booking happens after the dispatch commits**: if Porter refuses (e.g. location not serviceable), the books are
-  already out and the board shows *Booking failed* with Porter's reason and **Book again** (or cancel the visit).
+  already out and the board shows _Booking failed_ with Porter's reason and **Book again** (or cancel the visit).
   Courier errors are shown in plain words.
 - **Webhook**: `…/deliveryWebhook?o=<orgId>&b=<branchId>&t=<token>`. The token proves the call is for the branch.
   The body only tells Stories which order changed (`order_id`); Stories then asks Porter for the order itself, and
   falls back to the event's status if Porter cannot answer.
 - **Forward only**: webhooks can arrive late or out of order, so a courier's report makes only the moves declared for
   reports (`courierReportMoves`, apart from the booking moves Stories and staff make). A report of an earlier step
-  (e.g. *Rider on the way* after *Picked up*, or anything after *Dropped*) is skipped and logged, never written back,
-  and a report never moves a cancelled order: a late *created* can't book it again under the old order number, which
+  (e.g. _Rider on the way_ after _Picked up_, or anything after _Dropped_) is skipped and logged, never written back,
+  and a report never moves a cancelled order: a late _created_ can't book it again under the old order number, which
   would stop staff from booking it afresh. The one step back is Porter saying it **reopened** an order whose rider
-  dropped out before pickup (`order_reopened`, *Rider on the way* → *Finding a rider*); a plain *open* or *created*
+  dropped out before pickup (`order_reopened`, _Rider on the way_ → _Finding a rider_); a plain _open_ or _created_
   after a rider accepted is taken as late and skipped, so the rider shown stays until the next rider accepts. If
   staff cancel a visit just as Porter reports the order dropped, the drop stands.
 - **Saving a booking**: the courier's answer is saved in a transaction against the order's status as stored then. If
@@ -200,12 +200,12 @@ Each courier is one adapter with four calls — `quote`, `book`, `track`, `cance
 
 The ready-made roles that hold each one (every role: [RBAC_TABLE.md](RBAC_TABLE.md)):
 
-| Permission | Roles | Allows |
-|---|---|---|
-| `delivery.configure` | OWN, SLIB | Settings → Delivery, courier keys, webhook URL |
-| `delivery.manage` | OWN, SLIB, LIB | The board, booking visits, reporting for a rider, receiving, cancelling, fees |
-| `delivery.assign` | OWN, SLIB, LIB | Dispatching, fares, booking the courier |
-| `delivery.execute` | DEL | My deliveries: seeing and reporting the visits assigned to them, at the branches where they hold it (a rider whose role or branch is taken away no longer sees their run, `deliveries-mine`, nor a visit, `deliveries-get`) |
+| Permission           | Roles          | Allows                                                                                                                                                                                                                      |
+| -------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `delivery.configure` | OWN, SLIB      | Settings → Delivery, courier keys, webhook URL                                                                                                                                                                              |
+| `delivery.manage`    | OWN, SLIB, LIB | The board, booking visits, reporting for a rider, receiving, cancelling, fees                                                                                                                                               |
+| `delivery.assign`    | OWN, SLIB, LIB | Dispatching, fares, booking the courier                                                                                                                                                                                     |
+| `delivery.execute`   | DEL            | My deliveries: seeing and reporting the visits assigned to them, at the branches where they hold it (a rider whose role or branch is taken away no longer sees their run, `deliveries-mine`, nor a visit, `deliveries-get`) |
 
 Address search (§8) needs `delivery.manage` at the branch; the run in route order (`deliveries-planRun`) is the caller's
 own and needs `delivery.execute` or `delivery.manage`. A handover code (§9) is entered by the visit's rider or someone
@@ -245,8 +245,8 @@ orders on a visit, §10), `courierBooking.ts`
 (book, quote, track, sync, cancel at the courier), `fees.ts` (the fee), `orderQueries.ts` (board, counts, rider's run, one
 delivery), `messages.ts` (what the member is told), `model.ts` (types, settings and shared helpers), `couriers.ts`
 (courier adapters), `member.ts` (member app), `webhook.ts`.
-HTTP: `deliveryWebhook`. WhatsApp events (docs/WHATSAPP.md): *Home delivery booked*, *Books on the way*, *Pickup on
-the way*, *Delivery completed*, *Delivery not completed*.
+HTTP: `deliveryWebhook`. WhatsApp events (docs/WHATSAPP.md): _Home delivery booked_, _Books on the way_, _Pickup on
+the way_, _Delivery completed_, _Delivery not completed_.
 
 ## 7. Deploying
 
@@ -264,32 +264,32 @@ page looks an address up, so a Super Admin learns at once whether the key works.
 
 What it does, and what happens without it (Maps off, or Google failing or refusing):
 
-| Where | With Maps | Without |
-|---|---|---|
-| Booking forms (staff and member app) | **Find the address**: suggestions as you type (Places Autocomplete, in India, near the branch); choosing one fills the address and its location (Place Details). One search session per address, so Google bills one session. | Type the address; paste a map link or use the device's location for the pin. |
-| The booking's location (`prepare`, before the transaction) | A chosen place, sent with its lines as Google gave them, takes its location from Google, never from the browser. Any other address is looked up as typed (Geocoding), even with a pin: a pin within 300 m of Google's location for the lines is kept (it is often the exact gate), one further away is replaced by Google's. A place sent with other lines is looked up by its lines, not trusted. A location found only for the area or city, or a partial match, is not used. The member's saved address, already checked and sent back unchanged, is not looked up again. The visit records `address.checked`. | The address as typed; a pin dropped by hand is kept for the rider, unchecked. |
-| Fee by road distance (§1) | The road distance from the branch to the address's **checked** location (Routes API, two-wheeler, without traffic: the same answer at any hour) picks the band. A pin Google could not confirm never sets the fee: the browser would choose its own. | The branch's flat fee, with the reason on the visit (`MAPS_OFF`, `NO_LOCATION`, `UNCHECKED` for a pin Google could not confirm, `MAPS_FAILED`). A booking never fails because of Maps. |
-| The rider's run (**Put in route order** on My deliveries) | Google orders the visits with locations from the branch and back (Routes API waypoint optimisation, up to 25), with the run's length and time. | Nearest-next from the branch (straight-line distance). Visits without a location come last. |
+| Where                                                      | With Maps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Without                                                                                                                                                                                |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Booking forms (staff and member app)                       | **Find the address**: suggestions as you type (Places Autocomplete, in India, near the branch); choosing one fills the address and its location (Place Details). One search session per address, so Google bills one session.                                                                                                                                                                                                                                                                                                                                                                                     | Type the address; paste a map link or use the device's location for the pin.                                                                                                           |
+| The booking's location (`prepare`, before the transaction) | A chosen place, sent with its lines as Google gave them, takes its location from Google, never from the browser. Any other address is looked up as typed (Geocoding), even with a pin: a pin within 300 m of Google's location for the lines is kept (it is often the exact gate), one further away is replaced by Google's. A place sent with other lines is looked up by its lines, not trusted. A location found only for the area or city, or a partial match, is not used. The member's saved address, already checked and sent back unchanged, is not looked up again. The visit records `address.checked`. | The address as typed; a pin dropped by hand is kept for the rider, unchecked.                                                                                                          |
+| Fee by road distance (§1)                                  | The road distance from the branch to the address's **checked** location (Routes API, two-wheeler, without traffic: the same answer at any hour) picks the band. A pin Google could not confirm never sets the fee: the browser would choose its own.                                                                                                                                                                                                                                                                                                                                                              | The branch's flat fee, with the reason on the visit (`MAPS_OFF`, `NO_LOCATION`, `UNCHECKED` for a pin Google could not confirm, `MAPS_FAILED`). A booking never fails because of Maps. |
+| The rider's run (**Put in route order** on My deliveries)  | Google orders the visits with locations from the branch and back (Routes API waypoint optimisation, up to 25), with the run's length and time.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Nearest-next from the branch (straight-line distance). Visits without a location come last.                                                                                            |
 
 The fee is set when the visit is booked and kept on it (`fee.basis`): changing the bands later doesn't change visits
 already booked.
 
 ### Google Cloud steps (once, by the owner)
 
-These are also in the owner's list of manual steps, docs/DEPLOYMENT.md (*Optional: Google Maps for home delivery*).
+These are also in the owner's list of manual steps, docs/DEPLOYMENT.md (_Optional: Google Maps for home delivery_).
 
 1. In the Google Cloud console, open the project the key will belong to (Stories' own Firebase project is fine) and
    make sure billing is on.
 2. **APIs & Services → Library**: enable **Places API (New)**, **Geocoding API** and **Routes API**.
-3. **APIs & Services → Credentials → Create credentials → API key**. Edit it: under *API restrictions* choose
-   *Restrict key* and tick only those three APIs. Leave *Application restrictions* at *None*: the calls come from Cloud
+3. **APIs & Services → Credentials → Create credentials → API key**. Edit it: under _API restrictions_ choose
+   _Restrict key_ and tick only those three APIs. Leave _Application restrictions_ at _None_: the calls come from Cloud
    Functions, which have no fixed address or referrer, and the key never reaches a browser.
 4. **Quotas**: set a daily cap on each of the three APIs, and a **budget alert** on the billing account, so a mistake
    can't run up a bill.
-5. In Stories: **Master control → Maps**, paste the key, tick *Use Google Maps*, save, then **Try the key**.
+5. In Stories: **Master control → Maps**, paste the key, tick _Use Google Maps_, save, then **Try the key**.
 6. **Master control → Modules**: switch **Delivery maps** on for the organization or the branches that should use it.
 
-To stop using Maps, untick *Use Google Maps* (the key is kept) or switch the module off. To change the key, paste the
+To stop using Maps, untick _Use Google Maps_ (the key is kept) or switch the module off. To change the key, paste the
 new one and save; delete the old one in Google Cloud.
 
 ## 9. Handover code
@@ -316,8 +316,8 @@ hasn't gone out (`shop-addToDelivery`). The order is written on the visit (`shop
 transaction, so the visit carries what to pack (`delivery/shopOrders.ts`; the shop depends on delivery, never the
 other way round).
 
-- **Board and dispatch**: the visit's card shows *Shop orders to take* with each order's number and items, and the
-  dispatch window says *Pack these shop orders in the bag too*. The rider's *My deliveries* shows them the same way.
+- **Board and dispatch**: the visit's card shows _Shop orders to take_ with each order's number and items, and the
+  dispatch window says _Pack these shop orders in the bag too_. The rider's _My deliveries_ shows them the same way.
 - **The report** (`deliveries-report`, `shopHanded`: the orders handed over): a delivered visit lists its shop orders,
   ticked; the rider unticks one the member didn't get. Each is stored `DELIVERED` or `NOT_DELIVERED`; a visit that
   couldn't be done stores them all `NOT_DELIVERED` (naming any is refused), and an order not on the visit is refused.
@@ -326,6 +326,6 @@ other way round).
   bag goes to the branch, so they read `NOT_DELIVERED`.
 - **What the shop does with it**: the shop job hands an order over (its items leave the stock as sold) only once its
   entry reads `DELIVERED`; once the visit is over without that (not handed over, failed, cancelled), the order comes
-  back to *Paid* with its items still held, to collect or put on the next visit. While the visit is out, the order
+  back to _Paid_ with its items still held, to collect or put on the next visit. While the visit is out, the order
   can't be handed over at the counter or cancelled (`ON_DELIVERY`); before it goes out, handing it over or cancelling
   it takes it off the visit.

@@ -86,9 +86,37 @@ const person = (n: number, fullName: string, over: Partial<Employee> = {}) =>
   ({ id: `e${n}`, uid: `u${n}`, fullName, branchId: 'b1', status: 'ACTIVE', shiftId: 's1', shiftName: 'Morning', weeklyOffs: null, joiningDate: null, exitDate: null, ...over }) as Employee;
 const morning = { id: 's1', name: 'Morning', start: '09:30', end: '18:00', status: 'ACTIVE' } as Shift;
 const record = (employeeId: string, date: string, over: Partial<AttendanceRecord> = {}) =>
-  ({ id: `${employeeId}_${date}`, employeeId, date, status: 'IN_PROGRESS', checkIn: null, checkOut: null, late: false, lateMinutes: 0, earlyExit: false, missedCheckout: false, workedMinutes: 0, source: 'DESK', ...over }) as AttendanceRecord;
+  ({
+    id: `${employeeId}_${date}`,
+    employeeId,
+    date,
+    status: 'IN_PROGRESS',
+    checkIn: null,
+    checkOut: null,
+    late: false,
+    lateMinutes: 0,
+    earlyExit: false,
+    missedCheckout: false,
+    workedMinutes: 0,
+    source: 'DESK',
+    ...over,
+  }) as AttendanceRecord;
 const correction = (n: number, name: string, date: string, over: Partial<Correction> = {}) =>
-  ({ id: `e${n}_${date}`, employeeId: `e${n}`, employeeName: name, employeeCode: `E${n}`, employeeUid: `u${n}`, branchId: 'b1', date, checkIn: '09:30', checkOut: '18:00', reason: `Reason ${n}`, status: 'PENDING', decisionNote: null, ...over }) as Correction;
+  ({
+    id: `e${n}_${date}`,
+    employeeId: `e${n}`,
+    employeeName: name,
+    employeeCode: `E${n}`,
+    employeeUid: `u${n}`,
+    branchId: 'b1',
+    date,
+    checkIn: '09:30',
+    checkOut: '18:00',
+    reason: `Reason ${n}`,
+    status: 'PENDING',
+    decisionNote: null,
+    ...over,
+  }) as Correction;
 const refused = (reason: string, message: string) => Object.assign(new FirebaseError('functions/failed-precondition', message), { details: { reason } });
 /** A server answer the test gives when it chooses. */
 function later() {
@@ -231,7 +259,8 @@ describe('the day board', () => {
     await user.click(screen.getByRole('checkbox', { name: ht.selectForAdjust('Bela Shah') }));
     await user.click(screen.getByRole('button', { name: ht.adjustSelected(2) }));
     const dialog = screen.getByRole('dialog', { name: ht.adjustManyTitle(2, past) });
-    world.respond = ((data: Sent) => (data.employeeId === 'e2' && !data.exception ? refused('BEYOND_LIMIT', "Bela Shah's days were already changed by hand 3 times. Say why this change is needed: HR will review it.") : {})) as never;
+    world.respond = ((data: Sent) =>
+      data.employeeId === 'e2' && !data.exception ? refused('BEYOND_LIMIT', "Bela Shah's days were already changed by hand 3 times. Say why this change is needed: HR will review it.") : {}) as never;
     await user.clear(within(dialog).getByLabelText(t.reasonLabel));
     await user.type(within(dialog).getByLabelText(t.reasonLabel), 'Biometric was down');
     expect(within(dialog).queryByLabelText(atx.exceptionLabel)).toBeNull();
@@ -250,7 +279,7 @@ describe('the day board', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it("gives each person the hours of their own branch where it keeps its own for the shift (the server judges the day by those)", async () => {
+  it('gives each person the hours of their own branch where it keeps its own for the shift (the server judges the day by those)', async () => {
     const evening = { start: '14:00', end: '22:00', breakMinutes: 30, graceMinutes: 10, halfDayMinutes: 240, fullDayMinutes: 540 };
     world.shifts = [{ ...morning, branches: { b2: evening } }];
     world.people = [person(0, 'Me Manager', { uid: 'me' }), asha, person(2, 'Bela Shah', { branchId: 'b2' })];
@@ -433,7 +462,11 @@ describe('corrections', () => {
     expect(screen.queryByRole('checkbox', { name: ht.selectCorrection('Me Manager', past) })).toBeNull();
     await user.click(screen.getByRole('checkbox', { name: ht.selectAllDecidable }));
     world.respond = ((data: Sent) =>
-      data.correctionId === `e2_${past}` ? refused('MONTH_FINALIZED', 'Attendance for this month is finalized. Ask HR to reopen it.') : data.correctionId === `e3_${past}` ? refused('NOT_PENDING', 'This correction has already been decided.') : {}) as never;
+      data.correctionId === `e2_${past}`
+        ? refused('MONTH_FINALIZED', 'Attendance for this month is finalized. Ask HR to reopen it.')
+        : data.correctionId === `e3_${past}`
+          ? refused('NOT_PENDING', 'This correction has already been decided.')
+          : {}) as never;
     world.corrections = [correction(2, 'Bela Shah', past), correction(0, 'Me Manager', past, { employeeUid: 'me' })];
     await user.click(screen.getByRole('button', { name: ht.approveSelected(3) }));
 
@@ -479,7 +512,10 @@ describe('corrections', () => {
       return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
     })();
     world.corrections = [correction(1, 'Asha Rao', `${lastMonth}-05`), correction(2, 'Bela Shah', `${monthIST()}-01`)];
-    world.leave = [{ id: 'l1', branchId: 'b1', employeeUid: 'u1', dates: [`${lastMonth}-10`, `${lastMonth}-11`] } as LeaveRequest, { id: 'l2', branchId: 'b2', employeeUid: 'u2', dates: [`${lastMonth}-10`] } as LeaveRequest];
+    world.leave = [
+      { id: 'l1', branchId: 'b1', employeeUid: 'u1', dates: [`${lastMonth}-10`, `${lastMonth}-11`] } as LeaveRequest,
+      { id: 'l2', branchId: 'b2', employeeUid: 'u2', dates: [`${lastMonth}-10`] } as LeaveRequest,
+    ];
     const user = await openBoard();
     await user.click(screen.getByRole('tab', { name: ht.tabMonth }));
     expect(await screen.findByText(new RegExp(ht.finalizeWaiting(1, 1).replace(/\./g, '\\.')))).toBeInTheDocument();
@@ -517,7 +553,17 @@ describe('the check-in card', () => {
     expect(onPunched).toHaveBeenCalledTimes(1);
     expect(world.reads).toMatchObject({ myEmployee: 1, myDay: 1 });
 
-    world.respond = (() => ({ date: today, status: 'HALF_DAY', late: true, lateMinutes: 14, earlyExit: true, missedCheckout: false, workedMinutes: 250, checkIn: at, checkOut: at + 250 * 60_000 })) as never;
+    world.respond = (() => ({
+      date: today,
+      status: 'HALF_DAY',
+      late: true,
+      lateMinutes: 14,
+      earlyExit: true,
+      missedCheckout: false,
+      workedMinutes: 250,
+      checkIn: at,
+      checkOut: at + 250 * 60_000,
+    })) as never;
     await user.click(screen.getByRole('button', { name: ht.checkOut }));
     expect(await screen.findByText(/^Checked out at/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: ht.checkOut })).toBeNull();

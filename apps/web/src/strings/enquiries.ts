@@ -12,7 +12,10 @@ export const eq = {
   navFacebook: 'Facebook leads',
 
   // ---- words for an enquiry
-  source: { WALK_IN: 'Walk-in', CALL: 'Phone call', WEBSITE: 'Website', QR: 'QR code', REFERRAL: 'Referral', FACEBOOK: 'Facebook', INSTAGRAM: 'Instagram', OTHER: 'Other' } satisfies Record<Source, string>,
+  source: { WALK_IN: 'Walk-in', CALL: 'Phone call', WEBSITE: 'Website', QR: 'QR code', REFERRAL: 'Referral', FACEBOOK: 'Facebook', INSTAGRAM: 'Instagram', OTHER: 'Other' } satisfies Record<
+    Source,
+    string
+  >,
   status: { NEW: 'New', CONTACTED: 'Contacted', VISIT_BOOKED: 'Visit booked', JOINED: 'Joined', LOST: 'Lost' } satisfies Record<EnquiryStatus, string>,
   lostReason: {
     PRICE: 'The price',

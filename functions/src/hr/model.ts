@@ -134,8 +134,7 @@ export async function checklistTemplate(tx: Transaction, orgId: string, kind: Ch
   return own?.length ? own : DEFAULT_CHECKLISTS[kind];
 }
 
-export const startChecklist = (items: ChecklistTemplateItem[]): ChecklistItem[] =>
-  items.map((i) => ({ ...i, done: false, doneBy: null, doneAt: null }));
+export const startChecklist = (items: ChecklistTemplateItem[]): ChecklistItem[] => items.map((i) => ({ ...i, done: false, doneBy: null, doneAt: null }));
 
 export async function loadEmployee(tx: Transaction, orgId: string, employeeId: string): Promise<DocumentSnapshot> {
   const snap = await tx.get(employeeRef(orgId, employeeId));

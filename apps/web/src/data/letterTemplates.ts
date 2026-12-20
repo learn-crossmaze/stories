@@ -57,8 +57,7 @@ export function templateDefaults(orgId: string): Promise<TemplateDefaults> {
   return asked;
 }
 
-export const saveTemplate = (orgId: string, t: TemplateText & { templateId?: string; branchId: string | null }) =>
-  command<{ templateId: string }>('letterTemplates-save', { orgId, ...t });
+export const saveTemplate = (orgId: string, t: TemplateText & { templateId?: string; branchId: string | null }) => command<{ templateId: string }>('letterTemplates-save', { orgId, ...t });
 export const publishTemplate = (orgId: string, templateId: string) => command<{ templateId: string; replaced: string[] }>('letterTemplates-publish', { orgId, templateId });
 export const archiveTemplate = (orgId: string, templateId: string, reason: string) => command('letterTemplates-archive', { orgId, templateId, reason });
 

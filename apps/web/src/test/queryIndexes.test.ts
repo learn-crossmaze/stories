@@ -164,7 +164,11 @@ async function everyRead() {
   await hrDocuments.employeeDocuments(O, 'e1', 'u1');
   hr.forgetMyEmployee();
   await hr.myEmployee(O, 'u1');
-  data.notifications.watchNotifications('u1', () => undefined, () => undefined);
+  data.notifications.watchNotifications(
+    'u1',
+    () => undefined,
+    () => undefined,
+  );
   void notifications;
   // Organization and HR set-up.
   await attendance.listHolidays(O, YEAR);

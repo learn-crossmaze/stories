@@ -21,24 +21,23 @@ const LABEL: Record<RefKind, string> = { authors: 'Author', publishers: 'Publish
 // ------------------------------------------------------------------ reference data
 
 function refCommands(kind: RefKind) {
-  const create = command(
-    `${kind}-create`,
-    z.strictObject({ name }),
-    async ({ actor, input, requestId }, tx) => {
-      // Adding a book may need a new author or publisher, so book creators can add them (renaming and archiving stay with editors).
-      await actor.requireCatalog('books.create', tx);
-      const normalized = normalizeText(input.name);
-      const dup = await tx.get(db.collection(kind).where('nameNormalized', '==', normalized).where('status', '==', 'ACTIVE').limit(1));
-      if (!dup.empty) throw errors.conflict('DUPLICATE_NAME', `${LABEL[kind]} "${input.name}" already exists.`);
-      const ref = db.collection(kind).doc();
-      const doc = { name: input.name, nameNormalized: normalized, searchTokens: searchTokens(input.name), status: 'ACTIVE' };
-      tx.create(ref, { ...doc, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-      recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, null, {
-        action: `${kind}.create`, entityType: kind, entityId: ref.id, after: { name: input.name },
-      });
-      return { id: ref.id };
-    },
-  );
+  const create = command(`${kind}-create`, z.strictObject({ name }), async ({ actor, input, requestId }, tx) => {
+    // Adding a book may need a new author or publisher, so book creators can add them (renaming and archiving stay with editors).
+    await actor.requireCatalog('books.create', tx);
+    const normalized = normalizeText(input.name);
+    const dup = await tx.get(db.collection(kind).where('nameNormalized', '==', normalized).where('status', '==', 'ACTIVE').limit(1));
+    if (!dup.empty) throw errors.conflict('DUPLICATE_NAME', `${LABEL[kind]} "${input.name}" already exists.`);
+    const ref = db.collection(kind).doc();
+    const doc = { name: input.name, nameNormalized: normalized, searchTokens: searchTokens(input.name), status: 'ACTIVE' };
+    tx.create(ref, { ...doc, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, null, {
+      action: `${kind}.create`,
+      entityType: kind,
+      entityId: ref.id,
+      after: { name: input.name },
+    });
+    return { id: ref.id };
+  });
 
   const rename = command(
     `${kind}-rename`,
@@ -50,7 +49,11 @@ function refCommands(kind: RefKind) {
       if (!snap.exists) throw errors.notFound(LABEL[kind]);
       tx.update(ref, { name: input.name, nameNormalized: normalizeText(input.name), searchTokens: searchTokens(input.name), updatedAt: FieldValue.serverTimestamp() });
       recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, null, {
-        action: `${kind}.rename`, entityType: kind, entityId: input.id, before: { name: snap.get('name') }, after: { name: input.name },
+        action: `${kind}.rename`,
+        entityType: kind,
+        entityId: input.id,
+        before: { name: snap.get('name') },
+        after: { name: input.name },
       });
       return { id: input.id };
     },
@@ -59,21 +62,20 @@ function refCommands(kind: RefKind) {
     async ({ id: refId }) => refreshBooksReferencing(kind, refId),
   );
 
-  const archive = command(
-    `${kind}-archive`,
-    z.strictObject({ id, reason }),
-    async ({ actor, input, requestId }, tx) => {
-      await actor.requireCatalog('books.edit', tx);
-      const ref = db.doc(`${kind}/${input.id}`);
-      const snap = await tx.get(ref);
-      if (!snap.exists) throw errors.notFound(LABEL[kind]);
-      tx.update(ref, { status: 'ARCHIVED', updatedAt: FieldValue.serverTimestamp() });
-      recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, null, {
-        action: `${kind}.archive`, entityType: kind, entityId: input.id, reason: input.reason,
-      });
-      return { id: input.id };
-    },
-  );
+  const archive = command(`${kind}-archive`, z.strictObject({ id, reason }), async ({ actor, input, requestId }, tx) => {
+    await actor.requireCatalog('books.edit', tx);
+    const ref = db.doc(`${kind}/${input.id}`);
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw errors.notFound(LABEL[kind]);
+    tx.update(ref, { status: 'ARCHIVED', updatedAt: FieldValue.serverTimestamp() });
+    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, null, {
+      action: `${kind}.archive`,
+      entityType: kind,
+      entityId: input.id,
+      reason: input.reason,
+    });
+    return { id: input.id };
+  });
   return { create, rename, archive };
 }
 
@@ -98,7 +100,13 @@ const bookFields = {
   contentTags: z.array(z.string().trim().min(1).max(30)).max(10).default([]),
   synopsis: z.string().trim().max(2000).default(''),
   edition: z.string().trim().max(60).default(''),
-  publicationYear: z.number().int().min(1450).max(new Date().getFullYear() + 1).nullable().default(null),
+  publicationYear: z
+    .number()
+    .int()
+    .min(1450)
+    .max(new Date().getFullYear() + 1)
+    .nullable()
+    .default(null),
   keywords: z.array(z.string().trim().min(1).max(40)).max(15).default([]),
   replacementPriceMinor: money.default(0),
 };
@@ -246,7 +254,10 @@ export const create = command('books-create', createSchema, async ({ actor, inpu
   tx.create(ref, { ...book, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   // The authors and publisher added here get no audit entry of their own, so they are named in this one.
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, null, {
-    action: 'book.create', entityType: 'book', entityId: ref.id, after: { code, title: input.title, isbn, newAuthorsAndPublishers: added },
+    action: 'book.create',
+    entityType: 'book',
+    entityId: ref.id,
+    after: { code, title: input.title, isbn, newAuthorsAndPublishers: added },
   });
   return { bookId: ref.id, code };
 });
@@ -264,7 +275,13 @@ const bulkItem = z.strictObject({
   genres: z.array(z.enum(GENRES)).min(1, 'needs at least one genre').max(3),
   ageGroup: z.enum(AGE_GROUPS),
   readingLevel: z.enum(READING_LEVELS),
-  publicationYear: z.number().int().min(1450).max(new Date().getFullYear() + 1).nullable().default(null),
+  publicationYear: z
+    .number()
+    .int()
+    .min(1450)
+    .max(new Date().getFullYear() + 1)
+    .nullable()
+    .default(null),
   synopsis: z.string().trim().max(2000).default(''),
   keywords: z.array(z.string().trim().min(1).max(40)).max(15).default([]),
 });
@@ -293,12 +310,19 @@ export async function planNewBooks(tx: Transaction, input: BulkBook[]) {
   const fresh = items.filter((_, i) => !known[i].exists);
   const existing = items.flatMap((it, i) => (known[i].exists ? [{ isbn: it.isbn, title: it.title, bookId: known[i].get('bookId') as string }] : []));
   const [authorIds, publisherIds, pattern] = await Promise.all([
-    resolveByName(tx, 'authors', fresh.flatMap((it) => it.authors)),
-    resolveByName(tx, 'publishers', fresh.flatMap((it) => (it.publisher ? [it.publisher] : []))),
+    resolveByName(
+      tx,
+      'authors',
+      fresh.flatMap((it) => it.authors),
+    ),
+    resolveByName(
+      tx,
+      'publishers',
+      fresh.flatMap((it) => (it.publisher ? [it.publisher] : [])),
+    ),
     fresh.length ? bookPattern(tx) : null,
   ]);
-  const counter =
-    pattern === null ? null : await reserveCodes(tx, { kind: 'book', pattern, values: {}, base: 'counters', count: fresh.length, taken: (c) => existingCodes(tx, 'books', c) });
+  const counter = pattern === null ? null : await reserveCodes(tx, { kind: 'book', pattern, values: {}, base: 'counters', count: fresh.length, taken: (c) => existingCodes(tx, 'books', c) });
   const created = fresh.map((it, i) => ({ isbn: it.isbn, bookId: db.collection('books').doc().id, code: counter!.codes[i], number: counter!.number + i, title: it.title }));
   const newRefs = [...authorIds.values(), ...publisherIds.values()].filter((r) => r.isNew).map((r) => r.name);
   /** The title each input ends up as (new or already in the catalogue), in input order. */
@@ -366,35 +390,34 @@ export const bulkCreate = command(
   },
 );
 
-export const update = command(
-  'books-update',
-  z.strictObject({ bookId: id, ...bookFields }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.requireCatalog('books.edit', tx);
-    const { bookId, ...fields } = input;
-    const ref = db.doc(`books/${bookId}`);
-    const snap = await tx.get(ref);
-    if (!snap.exists) throw errors.notFound('Book');
-    const isbn = canonicalIsbn(fields.isbn);
-    const oldIsbn = snap.get('isbn') as string | null;
-    const newIsbnRef = isbn && isbn !== oldIsbn ? db.doc(`isbnIndex/${isbn}`) : null;
-    if (newIsbnRef && (await tx.get(newIsbnRef)).exists) {
-      throw errors.conflict('DUPLICATE_ISBN', 'A book with this ISBN is already in the catalogue.');
-    }
-    const names = await resolveRefs(tx, fields);
-    const code = snap.get('code') as string;
-    const book = derived(fields, code, isbn, names);
+export const update = command('books-update', z.strictObject({ bookId: id, ...bookFields }), async ({ actor, input, requestId }, tx) => {
+  await actor.requireCatalog('books.edit', tx);
+  const { bookId, ...fields } = input;
+  const ref = db.doc(`books/${bookId}`);
+  const snap = await tx.get(ref);
+  if (!snap.exists) throw errors.notFound('Book');
+  const isbn = canonicalIsbn(fields.isbn);
+  const oldIsbn = snap.get('isbn') as string | null;
+  const newIsbnRef = isbn && isbn !== oldIsbn ? db.doc(`isbnIndex/${isbn}`) : null;
+  if (newIsbnRef && (await tx.get(newIsbnRef)).exists) {
+    throw errors.conflict('DUPLICATE_ISBN', 'A book with this ISBN is already in the catalogue.');
+  }
+  const names = await resolveRefs(tx, fields);
+  const code = snap.get('code') as string;
+  const book = derived(fields, code, isbn, names);
 
-    if (oldIsbn && oldIsbn !== isbn) tx.delete(db.doc(`isbnIndex/${oldIsbn}`));
-    if (newIsbnRef) tx.create(newIsbnRef, { bookId });
-    tx.update(ref, { ...book, updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, null, {
-      action: 'book.update', entityType: 'book', entityId: bookId,
-      before: { title: snap.get('title'), isbn: oldIsbn }, after: { title: fields.title, isbn },
-    });
-    return { bookId };
-  },
-);
+  if (oldIsbn && oldIsbn !== isbn) tx.delete(db.doc(`isbnIndex/${oldIsbn}`));
+  if (newIsbnRef) tx.create(newIsbnRef, { bookId });
+  tx.update(ref, { ...book, updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, null, {
+    action: 'book.update',
+    entityType: 'book',
+    entityId: bookId,
+    before: { title: snap.get('title'), isbn: oldIsbn },
+    after: { title: fields.title, isbn },
+  });
+  return { bookId };
+});
 
 /** Hides a title from new acquisitions and discovery. Existing copies and history remain. */
 export const archive = command('books-archive', z.strictObject({ bookId: id, reason }), async ({ actor, input, requestId }, tx) => {
@@ -404,7 +427,10 @@ export const archive = command('books-archive', z.strictObject({ bookId: id, rea
   if (!snap.exists) throw errors.notFound('Book');
   tx.update(ref, { status: 'ARCHIVED', updatedAt: FieldValue.serverTimestamp() });
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, null, {
-    action: 'book.archive', entityType: 'book', entityId: input.bookId, reason: input.reason,
+    action: 'book.archive',
+    entityType: 'book',
+    entityId: input.bookId,
+    reason: input.reason,
   });
   return { bookId: input.bookId };
 });
@@ -418,7 +444,11 @@ export const restore = command('books-restore', z.strictObject({ bookId: id }), 
   if (snap.get('status') !== 'ARCHIVED') throw errors.conflict('BOOK_NOT_ARCHIVED', 'Only an archived title can be restored.');
   tx.update(ref, { status: 'ACTIVE', updatedAt: FieldValue.serverTimestamp() });
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, null, {
-    action: 'book.restore', entityType: 'book', entityId: input.bookId, before: { status: 'ARCHIVED' }, after: { status: 'ACTIVE' },
+    action: 'book.restore',
+    entityType: 'book',
+    entityId: input.bookId,
+    before: { status: 'ARCHIVED' },
+    after: { status: 'ACTIVE' },
   });
   return { bookId: input.bookId };
 });
@@ -490,7 +520,10 @@ export const remove = command(
     if (isbn) tx.delete(db.doc(`isbnIndex/${isbn}`));
     tx.delete(ref);
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, null, {
-      action: 'book.delete', entityType: 'book', entityId: input.bookId, reason: input.reason,
+      action: 'book.delete',
+      entityType: 'book',
+      entityId: input.bookId,
+      reason: input.reason,
       before: { code: snap.get('code'), title: snap.get('title'), isbn },
     });
     return { bookId: input.bookId, coverPath: (snap.get('coverPath') as string | undefined) ?? null };
@@ -522,9 +555,7 @@ export const REFRESH_PAGE = 400;
  */
 async function refreshBooksReferencing(kind: RefKind, refId: string) {
   const field = kind === 'authors' ? 'authorIds' : kind === 'categories' ? 'categoryIds' : 'publisherId';
-  const base = (kind === 'publishers' ? db.collection('books').where(field, '==', refId) : db.collection('books').where(field, 'array-contains', refId)).orderBy(
-    FieldPath.documentId(),
-  );
+  const base = (kind === 'publishers' ? db.collection('books').where(field, '==', refId) : db.collection('books').where(field, 'array-contains', refId)).orderBy(FieldPath.documentId());
   const known = new Map<string, string>();
   const namesOf = async (k: RefKind, ids: string[]) => {
     const missing = [...new Set(ids)].filter((i) => !known.has(`${k}/${i}`));

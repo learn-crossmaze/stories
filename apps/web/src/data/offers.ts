@@ -128,7 +128,10 @@ export const openOffer = (orgId: string, offerId: string) => openFile('offers-op
 /** The caller's own offer letters (the rules let the employee read theirs), newest first. */
 export async function myOffers(orgId: string, uid: string): Promise<OfferLetter[]> {
   const snap = await getDocs(query(col(orgId), where('employeeUid', '==', uid), limit(20)));
-  return snap.docs.map(asOffer).filter((o) => letterKind(o) === 'OFFER').sort((a, b) => released(b) - released(a));
+  return snap.docs
+    .map(asOffer)
+    .filter((o) => letterKind(o) === 'OFFER')
+    .sort((a, b) => released(b) - released(a));
 }
 /** The person answers their own offer letter: I accept, or Decline with a reason. */
 export const answerOffer = (orgId: string, offerId: string, decision: 'ACCEPT' | 'DECLINE', reason: string) =>

@@ -35,13 +35,34 @@ vi.mock('../admin/Workspace', () => ({
 const { ImportPage } = await import('../admin/organization/Import');
 
 const batch = (over: Partial<ImportBatch> = {}): ImportBatch => ({
-  batchId: 'b1', kind: 'MEMBERS', fileName: 'members.csv', rowCount: 2, keepNumbers: false, status: 'CHECKED', phase: null,
-  counts: { OK: 1, PROBLEM: 1 }, progress: { done: 2, total: 2 }, rollbackRefused: null, reason: null, stopped: null, createdByEmail: 'own@stories.test',
-  createdAt: Date.parse('2026-12-18T05:00:00Z'), checkedAt: null, importedAt: null, rolledBackAt: null, heartbeatAt: null, ...over,
+  batchId: 'b1',
+  kind: 'MEMBERS',
+  fileName: 'members.csv',
+  rowCount: 2,
+  keepNumbers: false,
+  status: 'CHECKED',
+  phase: null,
+  counts: { OK: 1, PROBLEM: 1 },
+  progress: { done: 2, total: 2 },
+  rollbackRefused: null,
+  reason: null,
+  stopped: null,
+  createdByEmail: 'own@stories.test',
+  createdAt: Date.parse('2026-12-18T05:00:00Z'),
+  checkedAt: null,
+  importedAt: null,
+  rolledBackAt: null,
+  heartbeatAt: null,
+  ...over,
 });
 const problemRow = {
-  n: 3, cells: {}, state: 'PROBLEM', issues: [{ field: 'phone', level: 'PROBLEM', message: '"123" is not a mobile number.', fix: 'Write the 10-digit mobile number.' }],
-  error: null, blocker: null, memberId: null,
+  n: 3,
+  cells: {},
+  state: 'PROBLEM',
+  issues: [{ field: 'phone', level: 'PROBLEM', message: '"123" is not a mobile number.', fix: 'Write the 10-digit mobile number.' }],
+  error: null,
+  blocker: null,
+  memberId: null,
 };
 
 const route = (path: string) =>
@@ -63,13 +84,19 @@ describe('importing from an old system', () => {
     const user = userEvent.setup();
     let current = batch({ status: 'CHECKING', counts: {} });
     world.respond = ((d: Sent) =>
-      d.action === 'imports-list' ? { imports: [] }
-      : d.action === 'imports-create' ? { batchId: 'b1' }
-      : d.action === 'imports-addRows' ? { received: 2 }
-      : d.action === 'imports-check' ? { status: 'CHECKING' }
-      : d.action === 'imports-get' ? current
-      : d.action === 'imports-rows' ? { rows: [], next: null }
-      : {}) as never;
+      d.action === 'imports-list'
+        ? { imports: [] }
+        : d.action === 'imports-create'
+          ? { batchId: 'b1' }
+          : d.action === 'imports-addRows'
+            ? { received: 2 }
+            : d.action === 'imports-check'
+              ? { status: 'CHECKING' }
+              : d.action === 'imports-get'
+                ? current
+                : d.action === 'imports-rows'
+                  ? { rows: [], next: null }
+                  : {}) as never;
     route(paths.adminImport);
     expect(await screen.findByRole('heading', { level: 1, name: im.title })).toBeInTheDocument();
     expect(await screen.findByText(im.empty)).toBeInTheDocument();
@@ -102,10 +129,13 @@ describe('importing from an old system', () => {
   it('after the check: the rows to fix with how to fix them, and importing the ready ones', async () => {
     const user = userEvent.setup();
     world.respond = ((d: Sent) =>
-      d.action === 'imports-get' ? batch()
-      : d.action === 'imports-rows' ? { rows: d.state === 'PROBLEM' ? [problemRow] : [], next: null }
-      : d.action === 'imports-run' ? { status: 'IMPORTING' }
-      : {}) as never;
+      d.action === 'imports-get'
+        ? batch()
+        : d.action === 'imports-rows'
+          ? { rows: d.state === 'PROBLEM' ? [problemRow] : [], next: null }
+          : d.action === 'imports-run'
+            ? { status: 'IMPORTING' }
+            : {}) as never;
     route(`${paths.adminImport}?import=b1`);
     expect(await screen.findByText('"123" is not a mobile number.')).toBeInTheDocument();
     expect(screen.getByText('Write the 10-digit mobile number.')).toBeInTheDocument();
@@ -115,9 +145,11 @@ describe('importing from an old system', () => {
 
   it('a rollback that was refused says why, row by row', async () => {
     world.respond = ((d: Sent) =>
-      d.action === 'imports-get' ? batch({ status: 'DONE', counts: { DONE: 2 }, rollbackRefused: { count: 1, rows: [{ n: 2, reason: 'Notes were written on member CEN-M000001 since the import.' }] } })
-      : d.action === 'imports-rows' ? { rows: [], next: null }
-      : {}) as never;
+      d.action === 'imports-get'
+        ? batch({ status: 'DONE', counts: { DONE: 2 }, rollbackRefused: { count: 1, rows: [{ n: 2, reason: 'Notes were written on member CEN-M000001 since the import.' }] } })
+        : d.action === 'imports-rows'
+          ? { rows: [], next: null }
+          : {}) as never;
     route(`${paths.adminImport}?import=b1`);
     expect(await screen.findByText(im.rollBackRefused(1), { exact: false })).toBeInTheDocument();
     expect(screen.getByText(`${im.colRow} 2: Notes were written on member CEN-M000001 since the import.`)).toBeInTheDocument();
@@ -128,9 +160,7 @@ describe('importing from an old system', () => {
   it('a Super Admin stops an import the job is stuck on, with a reason; nobody else sees the button', async () => {
     const user = userEvent.setup();
     world.respond = ((d: Sent) =>
-      d.action === 'imports-get' ? batch({ status: 'IMPORTING', counts: {}, progress: { done: 1, total: 2 } })
-      : d.action === 'imports-stop' ? { status: 'STOPPED' }
-      : {}) as never;
+      d.action === 'imports-get' ? batch({ status: 'IMPORTING', counts: {}, progress: { done: 1, total: 2 } }) : d.action === 'imports-stop' ? { status: 'STOPPED' } : {}) as never;
     const owner = route(`${paths.adminImport}?import=b1`);
     expect(await screen.findByText(im.working)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: im.stop })).not.toBeInTheDocument();
@@ -149,10 +179,16 @@ describe('importing from an old system', () => {
     const user = userEvent.setup();
     world.respond = ((d: Sent) =>
       d.action === 'imports-get'
-        ? batch({ status: 'STOPPED', counts: { DONE: 1, OK: 1200, WARN: 34 }, stopped: { from: 'IMPORTING', reason: 'Stuck since Monday', byEmail: 'sa@stories.test', at: Date.parse('2026-12-20T05:00:00Z') } })
-        : d.action === 'imports-rows' ? { rows: [], next: null }
-        : d.action === 'imports-rollback' ? { status: 'ROLLING_BACK' }
-        : {}) as never;
+        ? batch({
+            status: 'STOPPED',
+            counts: { DONE: 1, OK: 1200, WARN: 34 },
+            stopped: { from: 'IMPORTING', reason: 'Stuck since Monday', byEmail: 'sa@stories.test', at: Date.parse('2026-12-20T05:00:00Z') },
+          })
+        : d.action === 'imports-rows'
+          ? { rows: [], next: null }
+          : d.action === 'imports-rollback'
+            ? { status: 'ROLLING_BACK' }
+            : {}) as never;
     route(`${paths.adminImport}?import=b1`);
     expect(await screen.findByText(/Stopped by sa@stories\.test on .*: Stuck since Monday/)).toBeInTheDocument();
     expect(screen.getByText(im.stoppedRollBack)).toBeInTheDocument();

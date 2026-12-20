@@ -56,7 +56,16 @@ export function AddressSearch({ scope, onChosen }: { scope: SearchScope; onChose
 
   return (
     <div className="address-search span-2">
-      <TextField label={dt.search.label} hint={dt.search.hint} value={text} onChange={(v) => { setText(v); if (state === 'chosen') setState('idle'); }} autoComplete="off" />
+      <TextField
+        label={dt.search.label}
+        hint={dt.search.hint}
+        value={text}
+        onChange={(v) => {
+          setText(v);
+          if (state === 'chosen') setState('idle');
+        }}
+        autoComplete="off"
+      />
       <div aria-live="polite">
         {state === 'busy' && <p className="muted small">{dt.search.searching}</p>}
         {state === 'failed' && <p className="muted small">{dt.search.failed}</p>}

@@ -17,7 +17,28 @@ export const SUITES = {
  * several areas (phase1.test.ts covers the whole lending loop). `site: true` takes every test of apps/site too.
  */
 export const AREAS = {
-  core: ['core', 'router', 'routesClosed', 'limits', 'audit', 'secrets', 'sealing', 'reads', 'money', 'rbac', 'apiBackend', 'commandRetry', 'useAsync', 'usePagedQuery', 'sharedLoad', 'perf', 'readCache', 'dispatch', 'lazyEntry', 'queryIndexes'],
+  core: [
+    'core',
+    'router',
+    'routesClosed',
+    'limits',
+    'audit',
+    'secrets',
+    'sealing',
+    'reads',
+    'money',
+    'rbac',
+    'apiBackend',
+    'commandRetry',
+    'useAsync',
+    'usePagedQuery',
+    'sharedLoad',
+    'perf',
+    'readCache',
+    'dispatch',
+    'lazyEntry',
+    'queryIndexes',
+  ],
   platform: ['m03', 'sealing', 'core', 'secondStep', 'files$', 'leftover'],
   // 2026-12-18: branchArchive (open work before a branch is archived), invite (staff and franchise owners invited by
   // email, docs/RBAC.md §4.3).
@@ -32,8 +53,29 @@ export const AREAS = {
   // 2026-12-18: offer (offer letters answered online, offerAnswers). 2026-12-19: kiosk and register (check-in kiosks, the
   // attendance register, docs/HRMS.md §8); reportingLine, resignation and orgChart (docs/HRMS.md §15–16).
   hr: [
-    'hr', 'attendance', 'leave', 'payroll', 'employee', 'people', 'document', 'letter', 'onboarding', 'aadhaar', 'ifsc', 'myEmployee', 'myProfile', 'checklist',
-    'accessPanel', 'recordDelete', 'deleteRecord', 'offer', 'kiosk', 'register', 'reportingLine', 'resignation', 'orgChart',
+    'hr',
+    'attendance',
+    'leave',
+    'payroll',
+    'employee',
+    'people',
+    'document',
+    'letter',
+    'onboarding',
+    'aadhaar',
+    'ifsc',
+    'myEmployee',
+    'myProfile',
+    'checklist',
+    'accessPanel',
+    'recordDelete',
+    'deleteRecord',
+    'offer',
+    'kiosk',
+    'register',
+    'reportingLine',
+    'resignation',
+    'orgChart',
   ],
   messaging: ['whatsapp', 'email', 'notification'],
   // 2026-12-18: birthdays, records missing details, page action menus, ID cards and payslips in bulk (docs/DECISIONS.md D45-D49).
@@ -76,9 +118,39 @@ export const AREAS = {
   printkit: ['print', 'qr'],
   site: { match: ['site', 'website', 'blog'], site: true },
   console: [
-    'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',
-    'routeError', 'routeFocus', 'routes$', 'sameBuild', 'staffServiceWorker', 'topLoader', 'useWarmBackend', 'versions', 'a11y', 'ask', 'badge', 'dates',
-    'fileViewer', 'phoneCards', 'phoneLink', 'remember', 'xlsxExport', 'session', 'authRepository', 'zohoSignIn', 'secondStep', 'speedPage',
+    'appFlow',
+    'appearance',
+    'attention',
+    'buildInfo',
+    'consoleKit',
+    'dashboard',
+    'dialogFocus',
+    'installApp',
+    'newVersion',
+    'pageErrorBoundary',
+    'quickFind',
+    'routeError',
+    'routeFocus',
+    'routes$',
+    'sameBuild',
+    'staffServiceWorker',
+    'topLoader',
+    'useWarmBackend',
+    'versions',
+    'a11y',
+    'ask',
+    'badge',
+    'dates',
+    'fileViewer',
+    'phoneCards',
+    'phoneLink',
+    'remember',
+    'xlsxExport',
+    'session',
+    'authRepository',
+    'zohoSignIn',
+    'secondStep',
+    'speedPage',
   ],
   rules: ['firestore', 'setupCounts'],
 };
@@ -108,7 +180,7 @@ export function pick(names, filesOf) {
     for (const f of filesOf(dir))
       for (const name of names) {
         const area = AREAS[name];
-        const match = Array.isArray(area) ? area : area?.match ?? [name];
+        const match = Array.isArray(area) ? area : (area?.match ?? [name]);
         if ((suite === 'site' && area?.site) || match.some((m) => matches(f, m))) {
           if (!picked[suite].includes(f)) picked[suite].push(f);
           break;

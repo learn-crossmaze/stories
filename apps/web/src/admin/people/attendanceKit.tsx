@@ -96,7 +96,15 @@ export function AdjustDialog({
     setWhyTouched(askWhy);
     if (errors.checkIn || errors.checkOut || errors.reason || whyError) return;
     try {
-      await command('attendance-adjust', { orgId, employeeId: employee.id, date, checkIn: checkIn || null, checkOut: checkOut || null, reason: reason.trim(), ...(askWhy ? { exception: why.trim() } : {}) });
+      await command('attendance-adjust', {
+        orgId,
+        employeeId: employee.id,
+        date,
+        checkIn: checkIn || null,
+        checkOut: checkOut || null,
+        reason: reason.trim(),
+        ...(askWhy ? { exception: why.trim() } : {}),
+      });
     } catch (e) {
       if (e instanceof ApiError && e.reason === 'BEYOND_LIMIT') setAskWhy(true);
       throw e;
@@ -205,7 +213,15 @@ export function AdjustManyDialog({
         if (closed.has(p.employee.branchId)) throw NOT_TRIED;
         const times = timesFor(p.shift)!;
         try {
-          await command('attendance-adjust', { orgId, employeeId: p.employee.id, date, checkIn: times.checkIn, checkOut: times.checkOut || null, reason: reason.trim(), ...(askWhy ? { exception: why.trim() } : {}) });
+          await command('attendance-adjust', {
+            orgId,
+            employeeId: p.employee.id,
+            date,
+            checkIn: times.checkIn,
+            checkOut: times.checkOut || null,
+            reason: reason.trim(),
+            ...(askWhy ? { exception: why.trim() } : {}),
+          });
         } catch (e) {
           if (monthClosed(e)) closed.add(p.employee.branchId);
           if (e instanceof ApiError && e.reason === 'BEYOND_LIMIT') setAskWhy(true);
@@ -351,7 +367,11 @@ export function CorrectionRequestDialog({ orgId, defaultDate, onClose, onDone }:
  * correction decided, `onIdle` once nothing is on its way any more.
  */
 export function useCorrectionDecision(orgId: string, onDone: (c: Correction) => void, onIdle?: () => void) {
-  const decision = useDecisions<Correction>((c, how, note) => command('attendance-decideCorrection', { orgId, correctionId: c.id, decision: how, ...(how === 'REJECT' ? { note } : {}) }), onDone, onIdle);
+  const decision = useDecisions<Correction>(
+    (c, how, note) => command('attendance-decideCorrection', { orgId, correctionId: c.id, decision: how, ...(how === 'REJECT' ? { note } : {}) }),
+    onDone,
+    onIdle,
+  );
   const { rejecting } = decision;
   const dialog = rejecting && (
     <ConfirmWithReason

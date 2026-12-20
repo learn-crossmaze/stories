@@ -137,7 +137,10 @@ export const importKeyRef = (orgId: string, key: string) => db.doc(`orgs/${orgId
 
 /** A key for the import index from the values that make a row the same row (case and spaces don't count). */
 export const importKey = (prefix: 'm' | 's' | 'd' | 'l', ...parts: string[]) =>
-  `${prefix}_${createHash('sha256').update(parts.map((p) => p.trim().toUpperCase()).join('\u0001')).digest('hex').slice(0, 40)}`;
+  `${prefix}_${createHash('sha256')
+    .update(parts.map((p) => p.trim().toUpperCase()).join('\u0001'))
+    .digest('hex')
+    .slice(0, 40)}`;
 
 /** A member's entry in the import index: by their number in the old system. */
 export const memberImportKey = (oldNumber: string) => importKey('m', oldNumber);

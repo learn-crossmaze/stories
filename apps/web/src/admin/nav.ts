@@ -434,5 +434,4 @@ export function pageOn(to: string, stateOf: ModuleStateOf): boolean {
 }
 
 /** The group holding a location, so it can start open. */
-export const groupFor = (entries: NavEntry[], pathname: string) =>
-  entries.find((e) => isGroup(e) && e.items.some((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))) as NavGroup | undefined;
+export const groupFor = (entries: NavEntry[], pathname: string) => entries.find((e) => isGroup(e) && e.items.some((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))) as NavGroup | undefined;

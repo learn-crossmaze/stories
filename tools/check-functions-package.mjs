@@ -14,16 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import {
-  entryReach,
-  functionsConfig,
-  loadProblems,
-  loadSummary,
-  packageProblems,
-  reachedFrom,
-  relativeLoads,
-  uploadFiles,
-} from './lib/functionsPackage.mjs';
+import { entryReach, functionsConfig, loadProblems, loadSummary, packageProblems, reachedFrom, relativeLoads, uploadFiles } from './lib/functionsPackage.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const fail = (problems) => {

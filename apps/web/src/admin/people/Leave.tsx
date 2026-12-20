@@ -95,13 +95,13 @@ function RequestsView({ orgId, scope, list, rows, decision }: { orgId: string; s
               <>
                 <LineChip line={r.line} />
                 {mayDecide(r) && (
-                <DecideButtons
-                  busy={decision.busy(r.id)}
-                  onApprove={() => setChecking(r)}
-                  onReject={() => decision.reject(r)}
-                  approveLabel={ht.approveLeave(r.employeeName)}
-                  rejectLabel={ht.rejectLeave(r.employeeName)}
-                />
+                  <DecideButtons
+                    busy={decision.busy(r.id)}
+                    onApprove={() => setChecking(r)}
+                    onReject={() => decision.reject(r)}
+                    approveLabel={ht.approveLeave(r.employeeName)}
+                    rejectLabel={ht.rejectLeave(r.employeeName)}
+                  />
                 )}
               </>
             )}
@@ -178,19 +178,19 @@ function ShortView({ orgId, scope }: { orgId: string; scope: Scope }) {
           <>
             <LineChip line={r.line} />
             {mayDecide(r) && (
-            <DecideButtons
-              busy={action.pending === r.id}
-              hold={action.busy}
-              onApprove={() =>
-                void action.run(async () => {
-                  await decideShortLeave(orgId, r.id, 'APPROVE');
-                  list.reload();
-                }, r.id)
-              }
-              onReject={() => setRejecting(r)}
-              approveLabel={lr.approveShort(r.employeeName)}
-              rejectLabel={lr.rejectShort(r.employeeName)}
-            />
+              <DecideButtons
+                busy={action.pending === r.id}
+                hold={action.busy}
+                onApprove={() =>
+                  void action.run(async () => {
+                    await decideShortLeave(orgId, r.id, 'APPROVE');
+                    list.reload();
+                  }, r.id)
+                }
+                onReject={() => setRejecting(r)}
+                approveLabel={lr.approveShort(r.employeeName)}
+                rejectLabel={lr.rejectShort(r.employeeName)}
+              />
             )}
             {cancelButton(r)}
           </>
@@ -254,19 +254,19 @@ function CompOffView({ orgId, scope }: { orgId: string; scope: Scope }) {
           <>
             <LineChip line={r.line} />
             {mayDecide(r) && (
-            <DecideButtons
-              busy={action.pending === r.id}
-              hold={action.busy}
-              onApprove={() =>
-                void action.run(async () => {
-                  await decideCompOff(orgId, r.id, 'APPROVE');
-                  list.reload();
-                }, r.id)
-              }
-              onReject={() => setRejecting(r)}
-              approveLabel={lr.approveCompOff(r.employeeName)}
-              rejectLabel={lr.rejectCompOff(r.employeeName)}
-            />
+              <DecideButtons
+                busy={action.pending === r.id}
+                hold={action.busy}
+                onApprove={() =>
+                  void action.run(async () => {
+                    await decideCompOff(orgId, r.id, 'APPROVE');
+                    list.reload();
+                  }, r.id)
+                }
+                onReject={() => setRejecting(r)}
+                approveLabel={lr.approveCompOff(r.employeeName)}
+                rejectLabel={lr.rejectCompOff(r.employeeName)}
+              />
             )}
           </>
         )}

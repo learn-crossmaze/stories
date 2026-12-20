@@ -188,19 +188,7 @@ export function Checklist({
   );
 }
 
-export function BankPanel({
-  orgId,
-  employee,
-  profile,
-  canEdit,
-  onSaved,
-}: {
-  orgId: string;
-  employee: Employee;
-  profile: PrivateProfile;
-  canEdit: boolean;
-  onSaved: () => void;
-}) {
+export function BankPanel({ orgId, employee, profile, canEdit, onSaved }: { orgId: string; employee: Employee; profile: PrivateProfile; canEdit: boolean; onSaved: () => void }) {
   const [editing, setEditing] = useState(false);
   const [full, setFull] = useState<string | null>(null);
   const reveal = useSubmit(async () => {
@@ -250,10 +238,7 @@ export function AccessPanel({ org, employee, onChanged }: { org: Org; employee: 
   const { branches, branchName } = useWorkspace();
   const canStaff = can(claims, 'staff.view', org.id);
   // This person's roles only: one document, not the whole staff list. Null also when the viewer may not see them.
-  const membership = useAsync(
-    () => (employee.uid && canStaff ? getStaffMember(org.id, employee.uid).catch(() => null) : Promise.resolve(null)),
-    [org.id, employee.uid],
-  );
+  const membership = useAsync(() => (employee.uid && canStaff ? getStaffMember(org.id, employee.uid).catch(() => null) : Promise.resolve(null)), [org.id, employee.uid]);
   const [linking, setLinking] = useState(false);
   const [roles, setRoles] = useState(false);
   const [giving, setGiving] = useState(false);

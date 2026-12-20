@@ -216,7 +216,11 @@ export type { QueuedMessage };
 
 /** Values as text; missing ones are left out (Firestore rejects `undefined`, and the template fills them with ''). */
 const textValues = (vars: Record<string, unknown> | undefined) =>
-  Object.fromEntries(Object.entries(vars ?? {}).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, String(v)]));
+  Object.fromEntries(
+    Object.entries(vars ?? {})
+      .filter(([, v]) => v !== undefined && v !== null)
+      .map(([k, v]) => [k, String(v)]),
+  );
 
 /**
  * Queues a WhatsApp message in the caller's transaction or batch (writes only), so it goes out exactly when the change

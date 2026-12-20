@@ -92,8 +92,15 @@ export function recordAnswer(tx: Transaction, orgId: string, letter: DocumentSna
   const name = (employee.get('fullName') as string | undefined) ?? (letter.get('employeeName') as string);
   tx.update(letter.ref, {
     acceptance: {
-      status, by: who.by, uid: who.uid, name, at: FieldValue.serverTimestamp(),
-      ip: who.client.ip, forwardedFor: who.client.forwardedFor, userAgent: who.client.userAgent, reason: accepted ? null : reason,
+      status,
+      by: who.by,
+      uid: who.uid,
+      name,
+      at: FieldValue.serverTimestamp(),
+      ip: who.client.ip,
+      forwardedFor: who.client.forwardedFor,
+      userAgent: who.client.userAgent,
+      reason: accepted ? null : reason,
     },
     updatedAt: FieldValue.serverTimestamp(),
   });
@@ -140,7 +147,10 @@ export async function tellHr(orgId: string, answered: Answered, key: string, act
     title: `${answered.employeeName} ${accepted ? 'accepted' : 'declined'} the offer`,
     body: accepted ? `Offer letter ${answered.number}.` : `Offer letter ${answered.number}. Reason: ${answered.reason ?? ''}`,
   };
-  await notifyNew(holders.map((uid) => ({ uid, notice })), actorUid);
+  await notifyNew(
+    holders.map((uid) => ({ uid, notice })),
+    actorUid,
+  );
 }
 
 const answerInput = z.strictObject({ orgId: id, offerId: id, decision: z.enum(['ACCEPT', 'DECLINE']), reason: z.string().trim().max(500).default('') });
@@ -155,7 +165,16 @@ export const respond = command(
     const employee = await loadEmployee(tx, input.orgId, letter.get('employeeId') as string);
     // Only the person it is for answers it: nobody answers for someone else, whatever their role.
     if (!isOwnRecord(actor, employee)) throw errors.notFound('Offer letter');
-    return recordAnswer(tx, input.orgId, letter, employee, input.decision, input.reason, { by: 'EMPLOYEE', uid: actor.uid, client: client ?? { ip: null, forwardedFor: null, userAgent: null } }, auditCtx(actor, requestId));
+    return recordAnswer(
+      tx,
+      input.orgId,
+      letter,
+      employee,
+      input.decision,
+      input.reason,
+      { by: 'EMPLOYEE', uid: actor.uid, client: client ?? { ip: null, forwardedFor: null, userAgent: null } },
+      auditCtx(actor, requestId),
+    );
   },
   async (result: Answered, { uid, orgId, requestId }) => tellHr(orgId, result, requestId, uid),
 );
@@ -182,7 +201,12 @@ export const joiningLink = query('offers-joiningLink', z.strictObject({ orgId: i
     if (refusal) throw refusal;
     actor.assertDecided();
     tx.update(ref, { joiningLink: { digest: digestOf(code), madeAt: FieldValue.serverTimestamp(), madeBy: actor.uid, madeByEmail: actor.email }, updatedAt: FieldValue.serverTimestamp() });
-    return { employeeId: letter.get('employeeId') as string, branchId: (letter.get('branchId') as string | null | undefined) ?? null, number: letter.get('number') as string, acceptBy: (letter.get('acceptBy') as string | null) ?? null };
+    return {
+      employeeId: letter.get('employeeId') as string,
+      branchId: (letter.get('branchId') as string | null | undefined) ?? null,
+      number: letter.get('number') as string,
+      acceptBy: (letter.get('acceptBy') as string | null) ?? null,
+    };
   });
   await recordAuditNow(auditCtx(actor), input.orgId, {
     action: 'employee.offer.link',

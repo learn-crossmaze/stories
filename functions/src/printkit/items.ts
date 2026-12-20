@@ -39,25 +39,24 @@ import {
 
 const doer = (actor: { uid: string; email: string | null }, requestId?: string) => ({ actorUid: actor.uid, actorEmail: actor.email, requestId });
 
-const fill = z.strictObject({ place: z.enum(FILL_PLACES), qr: z.enum(QR_TARGETS) }).nullable().default(null);
+const fill = z
+  .strictObject({ place: z.enum(FILL_PLACES), qr: z.enum(QR_TARGETS) })
+  .nullable()
+  .default(null);
 
 /**
  * The kit's items for someone who may take them for their organization (`printkit.use`), or who keeps the kit; head
  * office also sees archived items (`show: ARCHIVED`). Newest version first within each category.
  */
-export const list = query(
-  'printkit-list',
-  z.strictObject({ orgId: id, show: z.enum(['ACTIVE', 'ARCHIVED']).default('ACTIVE') }),
-  async ({ actor, input }) => {
-    const keeps = await keepsKit(actor);
-    if (input.show === 'ARCHIVED' && !keeps) throw errors.forbidden('Only head office sees archived items.');
-    if (!keeps && !(await actor.can('printkit.use', input.orgId))) throw errors.forbidden();
-    const snap = await itemsCol().where('status', '==', input.show).limit(500).get();
-    const items = snap.docs.map((d) => itemRow(d)).filter((i) => keeps || i.current !== null);
-    items.sort((a, b) => a.category.localeCompare(b.category) || (b.current?.at ?? '').localeCompare(a.current?.at ?? '') || a.title.localeCompare(b.title));
-    return { items, canManage: keeps };
-  },
-);
+export const list = query('printkit-list', z.strictObject({ orgId: id, show: z.enum(['ACTIVE', 'ARCHIVED']).default('ACTIVE') }), async ({ actor, input }) => {
+  const keeps = await keepsKit(actor);
+  if (input.show === 'ARCHIVED' && !keeps) throw errors.forbidden('Only head office sees archived items.');
+  if (!keeps && !(await actor.can('printkit.use', input.orgId))) throw errors.forbidden();
+  const snap = await itemsCol().where('status', '==', input.show).limit(500).get();
+  const items = snap.docs.map((d) => itemRow(d)).filter((i) => keeps || i.current !== null);
+  items.sort((a, b) => a.category.localeCompare(b.category) || (b.current?.at ?? '').localeCompare(a.current?.at ?? '') || a.title.localeCompare(b.title));
+  return { items, canManage: keeps };
+});
 
 const saveSchema = z.strictObject({
   /** null: a new item. */
@@ -88,8 +87,11 @@ export const save = command('printkit-save', saveSchema, async ({ actor, input, 
     tx.create(ref, { ...item, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   }
   recordAudit(tx, doer(actor, requestId), null, {
-    action: was ? 'printkit.update' : 'printkit.create', entityType: 'printItem', entityId: ref.id,
-    before: was ? { title: was.title, category: was.category, size: was.size, fill: was.fill } : null, after: { title: fields.title, category: fields.category, size: fields.size, fill: fields.fill },
+    action: was ? 'printkit.update' : 'printkit.create',
+    entityType: 'printItem',
+    entityId: ref.id,
+    before: was ? { title: was.title, category: was.category, size: was.size, fill: was.fill } : null,
+    after: { title: fields.title, category: fields.category, size: fields.size, fill: fields.fill },
   });
   return { printItemId: ref.id };
 });
@@ -127,8 +129,11 @@ export const addVersion = command<typeof versionSchema, { printItemId: string; v
     tx.create(versionsCol(input.printItemId).doc(staged.versionId), version);
     tx.update(ref, { version: number, current: version, updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, doer(actor, requestId), null, {
-      action: 'printkit.addVersion', entityType: 'printItem', entityId: input.printItemId,
-      before: item.current ? { number: item.current.number, file: item.current.fileName } : null, after: { number, file: version.fileName, note: input.note },
+      action: 'printkit.addVersion',
+      entityType: 'printItem',
+      entityId: input.printItemId,
+      before: item.current ? { number: item.current.number, file: item.current.fileName } : null,
+      after: { number, file: version.fileName, note: input.note },
     });
     return { printItemId: input.printItemId, versionId: staged.versionId, number, announce: { itemId: input.printItemId, title: item.title, first: number === 1 } };
   },
@@ -167,7 +172,15 @@ async function announce(r: { announce: Announce }, ctx: AfterContext<unknown>) {
         .filter((m) => holds(m, 'printkit.use'))
         .map((m) => ({
           uid: m.uid,
-          notice: { orgId: o.id, kind: 'printkit.new' as const, title: first ? 'New in the print kit' : 'A new version in the print kit', body: title, link: `${LINKS.printKit}?item=${itemId}`, key: ctx.requestId, whatsapp: false },
+          notice: {
+            orgId: o.id,
+            kind: 'printkit.new' as const,
+            title: first ? 'New in the print kit' : 'A new version in the print kit',
+            body: title,
+            link: `${LINKS.printKit}?item=${itemId}`,
+            key: ctx.requestId,
+            whatsapp: false,
+          },
         }));
     }),
   );
@@ -183,7 +196,14 @@ export const archive = command('printkit-archive', statusSchema, async ({ actor,
   if (item.status === 'ARCHIVED') throw errors.conflict('PRINT_ITEM_ARCHIVED');
   const status = printItemMachine.assert(item.status, 'ARCHIVED');
   tx.update(ref, { status, updatedAt: FieldValue.serverTimestamp() });
-  recordAudit(tx, doer(actor, requestId), null, { action: 'printkit.archive', entityType: 'printItem', entityId: input.printItemId, reason: input.reason, before: { status: item.status }, after: { status } });
+  recordAudit(tx, doer(actor, requestId), null, {
+    action: 'printkit.archive',
+    entityType: 'printItem',
+    entityId: input.printItemId,
+    reason: input.reason,
+    before: { status: item.status },
+    after: { status },
+  });
   return { printItemId: input.printItemId, status };
 });
 
@@ -194,7 +214,14 @@ export const restore = command('printkit-restore', statusSchema, async ({ actor,
   if (item.status === 'ACTIVE') throw errors.conflict('NOT_ARCHIVED', 'This item is in the kit already.');
   const status = printItemMachine.assert(item.status, 'ACTIVE');
   tx.update(ref, { status, updatedAt: FieldValue.serverTimestamp() });
-  recordAudit(tx, doer(actor, requestId), null, { action: 'printkit.restore', entityType: 'printItem', entityId: input.printItemId, reason: input.reason, before: { status: item.status }, after: { status } });
+  recordAudit(tx, doer(actor, requestId), null, {
+    action: 'printkit.restore',
+    entityType: 'printItem',
+    entityId: input.printItemId,
+    reason: input.reason,
+    before: { status: item.status },
+    after: { status },
+  });
   return { printItemId: input.printItemId, status };
 });
 
@@ -210,7 +237,12 @@ export const versions = query('printkit-versions', z.strictObject({ printItemId:
       return { versionId: d.id, number: v.number, fileName: v.fileName, contentType: v.contentType, size: v.size, note: v.note, by: v.by, at: v.at.toDate().toISOString() };
     }),
     use: uses
-      .map((u, i) => ({ orgId: orgs.docs[i].id, orgName: (orgs.docs[i].get('name') as string | undefined) ?? orgs.docs[i].id, downloads: (u.get('downloads') as number | undefined) ?? 0, fills: (u.get('fills') as number | undefined) ?? 0 }))
+      .map((u, i) => ({
+        orgId: orgs.docs[i].id,
+        orgName: (orgs.docs[i].get('name') as string | undefined) ?? orgs.docs[i].id,
+        downloads: (u.get('downloads') as number | undefined) ?? 0,
+        fills: (u.get('fills') as number | undefined) ?? 0,
+      }))
       .filter((u) => u.downloads || u.fills),
   };
 });
@@ -230,25 +262,21 @@ export async function countUse(orgId: string | null, itemId: string, what: 'down
  * An item's current file (base64) for someone who may take it for the organization, counted; head office may also
  * take an earlier version, or an archived item's.
  */
-export const download = query(
-  'printkit-download',
-  z.strictObject({ orgId: id, printItemId: id, versionId: id.nullable().default(null) }),
-  async ({ actor, input }) => {
-    if (!(await mayUse(actor, input.orgId))) throw errors.forbidden();
-    const { item } = await loadItem(null, input.printItemId);
-    const keeps = input.versionId || item.status !== 'ACTIVE' ? await keepsKit(actor) : false;
-    if (item.status !== 'ACTIVE' && !keeps) throw errors.notFound('Item');
-    let file: StoredFile | null = item.current;
-    if (input.versionId && input.versionId !== item.current?.versionId) {
-      if (!keeps) throw errors.forbidden('Only head office takes an earlier version.');
-      const v = await versionsCol(input.printItemId).doc(input.versionId).get();
-      if (!v.exists) throw errors.notFound('Version');
-      file = v.data() as Version;
-    }
-    if (!file) throw errors.notFound('File');
-    actor.assertDecided();
-    const out = await readStored(file);
-    await countUse(await countsFor(actor, input.orgId), input.printItemId, 'downloads');
-    return out;
-  },
-);
+export const download = query('printkit-download', z.strictObject({ orgId: id, printItemId: id, versionId: id.nullable().default(null) }), async ({ actor, input }) => {
+  if (!(await mayUse(actor, input.orgId))) throw errors.forbidden();
+  const { item } = await loadItem(null, input.printItemId);
+  const keeps = input.versionId || item.status !== 'ACTIVE' ? await keepsKit(actor) : false;
+  if (item.status !== 'ACTIVE' && !keeps) throw errors.notFound('Item');
+  let file: StoredFile | null = item.current;
+  if (input.versionId && input.versionId !== item.current?.versionId) {
+    if (!keeps) throw errors.forbidden('Only head office takes an earlier version.');
+    const v = await versionsCol(input.printItemId).doc(input.versionId).get();
+    if (!v.exists) throw errors.notFound('Version');
+    file = v.data() as Version;
+  }
+  if (!file) throw errors.notFound('File');
+  actor.assertDecided();
+  const out = await readStored(file);
+  await countUse(await countsFor(actor, input.orgId), input.printItemId, 'downloads');
+  return out;
+});

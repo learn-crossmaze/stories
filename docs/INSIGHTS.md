@@ -16,10 +16,10 @@ the targets and the daily summaries.
 
 ## 1. Two module switches (Master control → Modules)
 
-| Module | What it covers | Actions |
-|---|---|---|
-| `insights` — Overviews and reports | Branches side by side, branch targets, the three overviews, the monthly report | `insights-*` |
-| `dailySummary` — Daily summary | The 10 am summary, putting it off, "Got it", who has read it, the morning job, its email at 11 am | `summary-*`, `dailySummaries`, `summaryEmails` |
+| Module                             | What it covers                                                                                    | Actions                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `insights` — Overviews and reports | Branches side by side, branch targets, the three overviews, the monthly report                    | `insights-*`                                   |
+| `dailySummary` — Daily summary     | The 10 am summary, putting it off, "Got it", who has read it, the morning job, its email at 11 am | `summary-*`, `dailySummaries`, `summaryEmails` |
 
 Both are **new modules (`isNew`): Off on the live project until a Super Admin switches them on**, for the
 organization or for one branch to try first (docs/DECISIONS.md D37). Hiding screens nobody has seen yet surprises no
@@ -38,14 +38,14 @@ For people **who see reports (`reports.view`) for every branch** (`insights-bran
 words: one branch's staff have their own branch on the Dashboard already). One row per active branch where
 `insights` is On:
 
-| Column | What it counts | Needs |
-|---|---|---|
-| Issued today / Returned today | Loans issued, and returned, at the branch today (India time) | `members.view`, desk On |
-| Active members | Members whose paid term is still running (`renewalDueAt` from now on, the member list's "Active") | `members.view` |
-| Renewals due this week | Members whose term ends in the next 7 days | `members.view` |
-| Reservations waiting | Members in the branch's reservation queue | `members.view`, reservations On |
-| Open deliveries | Deliveries waiting to go out, out, or on their way back | `delivery.manage`, home delivery On |
-| Staff present | Staff in today (late ones too) of those who work there | `attendance.view`, attendance On |
+| Column                        | What it counts                                                                                    | Needs                               |
+| ----------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Issued today / Returned today | Loans issued, and returned, at the branch today (India time)                                      | `members.view`, desk On             |
+| Active members                | Members whose paid term is still running (`renewalDueAt` from now on, the member list's "Active") | `members.view`                      |
+| Renewals due this week        | Members whose term ends in the next 7 days                                                        | `members.view`                      |
+| Reservations waiting          | Members in the branch's reservation queue                                                         | `members.view`, reservations On     |
+| Open deliveries               | Deliveries waiting to go out, out, or on their way back                                           | `delivery.manage`, home delivery On |
+| Staff present                 | Staff in today (late ones too) of those who work there                                            | `attendance.view`, attendance On    |
 
 A column the viewer may not see is left out; a cell for a module that is off at that branch says "Not counted".
 
@@ -97,13 +97,13 @@ counts only, never a name. Charts go back 12 months, this month so far on the ri
 it, and **Needs attention**. A month from January 2024 to the current one (the current one "so far"). Each part only
 with the permission that opens its page, and only where its module is On at the branch:
 
-| Part | Figures | Needs |
-|---|---|---|
-| Members | New members; terms that ended (running or expired since; upgraded and cancelled ones were replaced); renewals started; the share renewed | `members.view` |
-| Lending | Books issued, returned; exchanges | `members.view`, desk On |
-| Payments received | Payments in and their amount (paise; refunds are payments out and not counted; deposits are included) | `payments.view` |
-| Home deliveries | Deliveries booked; deliveries completed | `delivery.manage`, home delivery On |
-| Attendance | Days present, late, on leave, absent (from the finalized summaries, else the days recorded so far) | `attendance.view`, attendance On |
+| Part              | Figures                                                                                                                                  | Needs                               |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Members           | New members; terms that ended (running or expired since; upgraded and cancelled ones were replaced); renewals started; the share renewed | `members.view`                      |
+| Lending           | Books issued, returned; exchanges                                                                                                        | `members.view`, desk On             |
+| Payments received | Payments in and their amount (paise; refunds are payments out and not counted; deposits are included)                                    | `payments.view`                     |
+| Home deliveries   | Deliveries booked; deliveries completed                                                                                                  | `delivery.manage`, home delivery On |
+| Attendance        | Days present, late, on leave, absent (from the finalized summaries, else the days recorded so far)                                       | `attendance.view`, attendance On    |
 
 **Needs attention** lists: members whose term ended in the month and have not renewed; a share renewed below the
 target; and, once the month is over, new members or books issued below target, new members, books issued or money
@@ -179,12 +179,12 @@ descending), and the TTL on `dailySummaries.expireAt`. They go out with the back
 
 ## 9. Actions
 
-| Action | Kind | Permission | Input |
-|---|---|---|---|
-| `insights-branches` | query | `reports.view` with every branch | `orgId` |
-| `insights-setTargets` | command | `targets.manage` | `orgId, branchId, newMembers, renewalRate, issues` (whole numbers or `null`) |
-| `insights-members` / `-lending` / `-catalogue` | query | `members.view` / `members.view` / `books.view` at the branch | `orgId, branchId` |
-| `insights-report` | query | `reports.view` at the branch | `orgId, branchId, month` (`YYYY-MM`) |
-| `summary-today` | query (writes the caller's own summary when missing) | member of the organization | `orgId` |
-| `summary-read` / `summary-snooze` | command | the summary's own person | `orgId, day` (`YYYY-MM-DD`) |
-| `summary-reads` | query | `staff.view` | `orgId` |
+| Action                                         | Kind                                                 | Permission                                                   | Input                                                                        |
+| ---------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `insights-branches`                            | query                                                | `reports.view` with every branch                             | `orgId`                                                                      |
+| `insights-setTargets`                          | command                                              | `targets.manage`                                             | `orgId, branchId, newMembers, renewalRate, issues` (whole numbers or `null`) |
+| `insights-members` / `-lending` / `-catalogue` | query                                                | `members.view` / `members.view` / `books.view` at the branch | `orgId, branchId`                                                            |
+| `insights-report`                              | query                                                | `reports.view` at the branch                                 | `orgId, branchId, month` (`YYYY-MM`)                                         |
+| `summary-today`                                | query (writes the caller's own summary when missing) | member of the organization                                   | `orgId`                                                                      |
+| `summary-read` / `summary-snooze`              | command                                              | the summary's own person                                     | `orgId, day` (`YYYY-MM-DD`)                                                  |
+| `summary-reads`                                | query                                                | `staff.view`                                                 | `orgId`                                                                      |

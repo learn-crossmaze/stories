@@ -52,7 +52,16 @@ function tickFromDetails(tx: Transaction, snap: DocumentSnapshot, keys: string[]
   if (ticks) tx.update(snap.ref, { ...ticks, updatedAt: FieldValue.serverTimestamp() });
 }
 
-const pan = z.union([z.literal(''), z.string().trim().toUpperCase().regex(/^[A-Z]{5}\d{4}[A-Z]$/, 'must be a valid PAN (ABCDE1234F)')]).default('');
+const pan = z
+  .union([
+    z.literal(''),
+    z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{5}\d{4}[A-Z]$/, 'must be a valid PAN (ABCDE1234F)'),
+  ])
+  .default('');
 const text = (max: number) => z.string().trim().max(max).default('');
 
 /** Personal and statutory details (orgs/{o}/employees/{e}/private/profile). */
@@ -74,8 +83,24 @@ export const setPrivate = command(
     pan,
     /** '' keeps the Aadhaar number on file; only its last four digits are readable (private/aadhaar holds it). */
     aadhaar: aadhaarInput,
-    uan: z.union([z.literal(''), z.string().trim().regex(/^\d{12}$/, 'must be 12 digits')]).default(''),
-    esiNumber: z.union([z.literal(''), z.string().trim().regex(/^\d{10,17}$/, 'must be 10–17 digits')]).default(''),
+    uan: z
+      .union([
+        z.literal(''),
+        z
+          .string()
+          .trim()
+          .regex(/^\d{12}$/, 'must be 12 digits'),
+      ])
+      .default(''),
+    esiNumber: z
+      .union([
+        z.literal(''),
+        z
+          .string()
+          .trim()
+          .regex(/^\d{10,17}$/, 'must be 10–17 digits'),
+      ])
+      .default(''),
   }),
   async ({ actor, input, requestId }, tx) => {
     const snap = await loadEmployee(tx, input.orgId, input.employeeId);
@@ -90,7 +115,10 @@ export const setPrivate = command(
     tickFromDetails(tx, snap, [...(profile.pan ? ['pan'] : []), ...(profile.emergencyName && profile.emergencyPhone ? ['emergency-contact'] : [])], actor.email ?? actor.uid);
     // The audit trail records that personal data changed, not the data itself.
     recordAudit(tx, auditCtx(actor, requestId), orgId, {
-      action: 'employee.setPrivate', entityType: 'employee', entityId: employeeId, branchId: snap.get('branchId'),
+      action: 'employee.setPrivate',
+      entityType: 'employee',
+      entityId: employeeId,
+      branchId: snap.get('branchId'),
       after: { fields: [...Object.keys(profile).filter((k) => (profile as Record<string, string>)[k] !== ''), ...(aadhaar ? ['aadhaar'] : [])], self },
     });
     return { employeeId };
@@ -114,7 +142,10 @@ export const setPhoto = stagedCommand(
   z.strictObject({
     orgId: id,
     employeeId: id,
-    image: z.string().max(Math.ceil((MAX_PHOTO_BYTES * 4) / 3) + 4).nullable(),
+    image: z
+      .string()
+      .max(Math.ceil((MAX_PHOTO_BYTES * 4) / 3) + 4)
+      .nullable(),
   }),
   async ({ actor, input }) => {
     // Checked first, also for a removal that stages nothing: a step before the transaction must decide who is asking.
@@ -185,8 +216,15 @@ export const setBank = command(
     orgId: id,
     employeeId: id,
     accountHolder: name,
-    accountNumber: z.string().trim().regex(/^\d{9,18}$/, 'must be 9–18 digits'),
-    ifsc: z.string().trim().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'must be a valid IFSC (e.g. HDFC0001234)'),
+    accountNumber: z
+      .string()
+      .trim()
+      .regex(/^\d{9,18}$/, 'must be 9–18 digits'),
+    ifsc: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'must be a valid IFSC (e.g. HDFC0001234)'),
     bankName: name,
   }),
   async ({ actor, input, requestId }, tx) => {

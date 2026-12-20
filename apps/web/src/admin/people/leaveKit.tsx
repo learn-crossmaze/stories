@@ -173,7 +173,13 @@ export function useLeaveDecision(orgId: string, onDone: (r: LeaveRequest) => voi
   const decision = useDecisions<LeaveRequest>((r, how, note) => command('leave-decide', { orgId, leaveId: r.id, decision: how, ...(how === 'REJECT' ? { note } : {}) }), onDone, onIdle);
   const { rejecting } = decision;
   const dialog = rejecting && (
-    <ConfirmWithReason title={ht.rejectLeaveTitle(rejecting.employeeName)} body={ht.rejectLeaveBody} confirmLabel={ht.reject} onClose={() => decision.reject(null)} onConfirm={decision.confirmReject} />
+    <ConfirmWithReason
+      title={ht.rejectLeaveTitle(rejecting.employeeName)}
+      body={ht.rejectLeaveBody}
+      confirmLabel={ht.reject}
+      onClose={() => decision.reject(null)}
+      onConfirm={decision.confirmReject}
+    />
   );
   return { ...decision, dialog };
 }
@@ -277,7 +283,21 @@ export function RequestTable({
 }
 
 /** Adds or removes days by hand (HR). */
-export function AdjustBalanceDialog({ orgId, employee, types, year, onClose, onDone }: { orgId: string; employee: { id: string; fullName: string }; types: LeaveType[]; year: string; onClose: () => void; onDone: () => void }) {
+export function AdjustBalanceDialog({
+  orgId,
+  employee,
+  types,
+  year,
+  onClose,
+  onDone,
+}: {
+  orgId: string;
+  employee: { id: string; fullName: string };
+  types: LeaveType[];
+  year: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const kept = types.filter((ty) => !ty.unlimited);
   const [typeId, setTypeId] = useState(kept[0]?.id ?? '');
   const [days, setDays] = useState('');

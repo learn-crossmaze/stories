@@ -44,8 +44,7 @@ export const personOf = (claims: StoriesClaims, orgId: string | null): Person =>
 });
 
 /** Whether someone sees a menu item (`null`: everyone on staff does, as `visibleMenu` has it). */
-const meets = (p: Person, req: Requirement): boolean =>
-  req === null ? true : req === 'superAdmin' ? !!p.sa : (Array.isArray(req) ? req : [req]).some((perm) => p.perms.has(perm));
+const meets = (p: Person, req: Requirement): boolean => (req === null ? true : req === 'superAdmin' ? !!p.sa : (Array.isArray(req) ? req : [req]).some((perm) => p.perms.has(perm)));
 
 /** Written for every ready-made role: a guide for anyone on staff, whatever their roles (some cover no page). */
 const forEveryone = (e: HelpEntry) => EVERYONE.every((r) => e.roles.includes(r));
@@ -67,12 +66,10 @@ export function isFor(e: HelpEntry, p: Person): boolean {
 }
 
 /** Someone's guides, in the Help page's order, leaving out those whose module is not in use. */
-export const guidesFor = (p: Person, stateOf: ModuleStateOf = ALL_ON, entries: readonly HelpEntry[] = HELP_INDEX) =>
-  entries.filter((e) => guideOn(e, stateOf) && isFor(e, p));
+export const guidesFor = (p: Person, stateOf: ModuleStateOf = ALL_ON, entries: readonly HelpEntry[] = HELP_INDEX) => entries.filter((e) => guideOn(e, stateOf) && isFor(e, p));
 
 /** The guides for one ready-made role (the Help page's role filter). */
-export const guidesForRole = (role: string, stateOf: ModuleStateOf = ALL_ON, entries: readonly HelpEntry[] = HELP_INDEX) =>
-  entries.filter((e) => guideOn(e, stateOf) && e.roles.includes(role));
+export const guidesForRole = (role: string, stateOf: ModuleStateOf = ALL_ON, entries: readonly HelpEntry[] = HELP_INDEX) => entries.filter((e) => guideOn(e, stateOf) && e.roles.includes(role));
 
 /** Words to search a guide by, without loading it: its title, summary, where it is and its task and chart headings. */
 const words = (e: HelpEntry) => [e.title, e.summary, e.where, ...e.topics].join(' ').toLowerCase();

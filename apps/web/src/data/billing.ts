@@ -79,7 +79,17 @@ export interface Subscription {
   memberId: string;
   planId: string;
   planVersion: number;
-  planSnapshot: { name: string; duration: Duration; months: number; priceMinor: number; listPriceMinor?: number; discountMinor?: number; discountLabel?: string | null; depositMinor: number; maxSimultaneousBooks: number };
+  planSnapshot: {
+    name: string;
+    duration: Duration;
+    months: number;
+    priceMinor: number;
+    listPriceMinor?: number;
+    discountMinor?: number;
+    discountLabel?: string | null;
+    depositMinor: number;
+    maxSimultaneousBooks: number;
+  };
   kind: 'NEW' | 'RENEWAL' | 'UPGRADE';
   status: 'PENDING_PAYMENT' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED' | 'UPGRADED';
   /** GST added on top (taxMinor at taxRateBps) is in subscriptionMinor, where prices leave tax out (docs/INVOICES.md §4). */
@@ -196,15 +206,7 @@ export async function listPlans(orgId: string): Promise<Plan[]> {
 }
 
 export async function memberSubscriptions(orgId: string, memberId: string, scope: Scope): Promise<Subscription[]> {
-  const snap = await getDocs(
-    query(
-      collection(db(), `orgs/${orgId}/subscriptions`),
-      where('memberId', '==', memberId),
-      ...scoped('branchId', scope),
-      orderBy('createdAt', 'desc'),
-      limit(20),
-    ),
-  );
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/subscriptions`), where('memberId', '==', memberId), ...scoped('branchId', scope), orderBy('createdAt', 'desc'), limit(20)));
   return snap.docs.map((d) => withId<Subscription>(d));
 }
 
@@ -247,12 +249,10 @@ export interface Payment {
  * Whether a payment has a receipt to open (as the server decides): money received from a member; money that couldn't
  * be applied has one when it was numbered.
  */
-export const hasReceipt = (p: Pick<Payment, 'direction' | 'status' | 'receipt'>) =>
-  p.direction === 'IN' && (p.status === 'SUCCESS' || (p.status === 'NEEDS_ATTENTION' && !!p.receipt));
+export const hasReceipt = (p: Pick<Payment, 'direction' | 'status' | 'receipt'>) => p.direction === 'IN' && (p.status === 'SUCCESS' || (p.status === 'NEEDS_ATTENTION' && !!p.receipt));
 
 /** What is left to refund on a received payment. */
-export const refundable = (p: Payment) =>
-  p.direction === 'IN' && ['SUCCESS', 'NEEDS_ATTENTION'].includes(p.status) ? p.amountMinor - (p.refundedMinor ?? 0) : 0;
+export const refundable = (p: Payment) => (p.direction === 'IN' && ['SUCCESS', 'NEEDS_ATTENTION'].includes(p.status) ? p.amountMinor - (p.refundedMinor ?? 0) : 0);
 /** Deposit a payment collected and hasn't refunded yet. */
 export const depositLeft = (p: Payment) => p.lines.filter((l) => l.type === 'DEPOSIT').reduce((n, l) => n + l.amountMinor, 0) - (p.refundedDepositMinor ?? 0);
 
@@ -323,9 +323,7 @@ export interface RefundRequest {
 
 /** A branch's refunds waiting for approval, oldest first. */
 export async function waitingRefunds(orgId: string, branchId: string): Promise<RefundRequest[]> {
-  const snap = await getDocs(
-    query(collection(db(), `orgs/${orgId}/refundRequests`), where('branchId', '==', branchId), where('status', '==', 'REQUESTED'), orderBy('requestedAt', 'asc'), limit(100)),
-  );
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/refundRequests`), where('branchId', '==', branchId), where('status', '==', 'REQUESTED'), orderBy('requestedAt', 'asc'), limit(100)));
   return snap.docs.map((d) => withId<RefundRequest>(d));
 }
 
@@ -358,9 +356,7 @@ export const decideRefund = (orgId: string, refundRequestId: string, decision: '
 export const withdrawRefundRequest = (orgId: string, refundRequestId: string) => command('payments-withdrawRefundRequest', { orgId, refundRequestId });
 
 export async function memberPayments(orgId: string, memberId: string, scope: Scope): Promise<Payment[]> {
-  const snap = await getDocs(
-    query(collection(db(), `orgs/${orgId}/payments`), where('memberId', '==', memberId), ...scoped('branchId', scope), orderBy('at', 'desc'), limit(30)),
-  );
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/payments`), where('memberId', '==', memberId), ...scoped('branchId', scope), orderBy('at', 'desc'), limit(30)));
   return snap.docs.map((d) => withId<Payment>(d));
 }
 
@@ -376,27 +372,11 @@ export async function ledger(orgId: string, memberId: string, max = 50): Promise
 }
 
 export async function memberAdjustments(orgId: string, memberId: string, scope: Scope): Promise<Adjustment[]> {
-  const snap = await getDocs(
-    query(
-      collection(db(), `orgs/${orgId}/depositAdjustments`),
-      where('memberId', '==', memberId),
-      ...scoped('branchId', scope),
-      orderBy('createdAt', 'desc'),
-      limit(20),
-    ),
-  );
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/depositAdjustments`), where('memberId', '==', memberId), ...scoped('branchId', scope), orderBy('createdAt', 'desc'), limit(20)));
   return snap.docs.map((d) => withId<Adjustment>(d));
 }
 
 export async function pendingAdjustments(orgId: string, scope: Scope): Promise<Adjustment[]> {
-  const snap = await getDocs(
-    query(
-      collection(db(), `orgs/${orgId}/depositAdjustments`),
-      where('status', '==', 'PENDING'),
-      ...scoped('branchId', scope),
-      orderBy('createdAt', 'asc'),
-      limit(100),
-    ),
-  );
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/depositAdjustments`), where('status', '==', 'PENDING'), ...scoped('branchId', scope), orderBy('createdAt', 'asc'), limit(100)));
   return snap.docs.map((d) => withId<Adjustment>(d));
 }

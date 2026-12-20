@@ -88,11 +88,7 @@ export const setForBranch = command(
   z.strictObject({ orgId: id, branchId: id, reservationHoldHours: holdHours.nullable(), makerCheckerThresholdMinor: thresholdMinor.nullable() }),
   async ({ actor, input, requestId }, tx) => {
     await actor.require('config.manage', input.orgId, input.branchId, tx);
-    const [branch, c, d] = await Promise.all([
-      tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`)),
-      tx.get(circulationRef(input.orgId)),
-      tx.get(depositsRef(input.orgId)),
-    ]);
+    const [branch, c, d] = await Promise.all([tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`)), tx.get(circulationRef(input.orgId)), tx.get(depositsRef(input.orgId))]);
     if (!branch.exists) throw errors.notFound('Branch');
     if (branch.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot be changed.');
     const before = branchRulesOf(c, d, input.branchId);

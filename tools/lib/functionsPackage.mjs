@@ -130,12 +130,7 @@ export function functionsConfig(firebaseJson) {
 }
 
 /** What the Firebase CLI leaves out of the upload: firebase-tools lib/deploy/functions/prepareFunctionsUpload.js. */
-export const uploadIgnores = (config) => [
-  ...(config.ignore ?? ['node_modules', '.git']),
-  'firebase-debug.log',
-  'firebase-debug.*.log',
-  '.runtimeconfig.json',
-];
+export const uploadIgnores = (config) => [...(config.ignore ?? ['node_modules', '.git']), 'firebase-debug.log', 'firebase-debug.*.log', '.runtimeconfig.json'];
 
 /**
  * The files the Firebase CLI uploads from `dir` (paths relative to it, with forward slashes), listed by the CLI's own
@@ -159,14 +154,11 @@ export function packageProblems({ upload, main, reached }) {
   const has = new Set(upload);
   const problems = [];
   if (!has.has('package.json')) problems.push('The upload would miss package.json (check "ignore" in firebase.json).');
-  for (const f of reached.missing)
-    problems.push(`${f} is loaded by the functions but does not exist: build them first (npm --prefix functions run build).`);
+  for (const f of reached.missing) problems.push(`${f} is loaded by the functions but does not exist: build them first (npm --prefix functions run build).`);
   for (const f of reached.files.filter((x) => !reached.missing.includes(x) && !has.has(x)))
     problems.push(`The upload would miss ${f}${f === main ? ' (the entry, package.json "main")' : ''}: check "ignore" in firebase.json, whose patterns match a bare name in any folder.`);
-  for (const f of reached.opaque)
-    problems.push(`${f} loads a module by a computed name (import(x)): name it in the code, so this check can see it.`);
-  for (const f of upload.filter((x) => SECRET_FILE.some((r) => r.test(posix.basename(x)))))
-    problems.push(`The upload would include ${f}, which holds keys: add it to "ignore" in firebase.json.`);
+  for (const f of reached.opaque) problems.push(`${f} loads a module by a computed name (import(x)): name it in the code, so this check can see it.`);
+  for (const f of upload.filter((x) => SECRET_FILE.some((r) => r.test(posix.basename(x))))) problems.push(`The upload would include ${f}, which holds keys: add it to "ignore" in firebase.json.`);
   return problems;
 }
 

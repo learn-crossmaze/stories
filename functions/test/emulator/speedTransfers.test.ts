@@ -26,14 +26,21 @@ let org: string, central: string, north: string, authorId: string, bookId: strin
 
 const get = async (p: string) => (await db.doc(`orgs/${org}/${p}`).get()).data()!;
 const count = async (p: string) => (await db.collection(`orgs/${org}/${p}`).get()).size;
-const events = async (copyId: string, type: string) =>
-  (await db.collection(`orgs/${org}/copies/${copyId}/events`).where('type', '==', type).get()).docs.map((d) => d.data());
+const events = async (copyId: string, type: string) => (await db.collection(`orgs/${org}/copies/${copyId}/events`).where('type', '==', type).get()).docs.map((d) => d.data());
 const audit = (action: string) => auditEntries(org, action);
 
 async function newBook(title: string) {
-  return (await call<{ bookId: string }>(catalog.create, sa, {
-    title, isbn: '', authorIds: [authorId], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE',
-  })).bookId;
+  return (
+    await call<{ bookId: string }>(catalog.create, sa, {
+      title,
+      isbn: '',
+      authorIds: [authorId],
+      language: 'en',
+      genres: ['FICTION'],
+      ageGroup: 'ADULTS',
+      readingLevel: 'INTERMEDIATE',
+    })
+  ).bookId;
 }
 /** New copies (condition NEW) at a branch: their ids and codes. */
 function acquire(quantity: number, extra: Record<string, unknown> = {}) {
@@ -47,10 +54,8 @@ async function reader(fullName: string) {
   await call(subs.recordOfflinePayment, lib, { orgId: org, subscriptionId, method: 'OFFLINE_CASH', amountMinor: amountDue.totalMinor });
   return memberId;
 }
-const waitAtNorth = (memberId: string, book = bookId) =>
-  call<{ reservationId: string; status: string }>(res.place, lib, { orgId: org, memberId, bookId: book, branchId: north });
-const shelfAt = async (branchId: string, code: string) =>
-  (await call<{ locationId: string }>(locations.create, lib, { orgId: org, branchId, code, label: `Shelf ${code}`, kind: 'SHELF' })).locationId;
+const waitAtNorth = (memberId: string, book = bookId) => call<{ reservationId: string; status: string }>(res.place, lib, { orgId: org, memberId, bookId: book, branchId: north });
+const shelfAt = async (branchId: string, code: string) => (await call<{ locationId: string }>(locations.create, lib, { orgId: org, branchId, code, label: `Shelf ${code}`, kind: 'SHELF' })).locationId;
 /** Central to North, dispatched in the same command. */
 const send = (copyIds: string[], requestId: string = randomUUID()) =>
   call<{ transferId: string }>(xfer.create, lib, { orgId: org, fromBranchId: central, toBranchId: north, copyIds, dispatch: true }, requestId);
@@ -60,8 +65,7 @@ interface Received {
   shelved: number;
   allocated: { code: string; bookTitle: string; memberName: string | null; memberCode: string | null }[];
 }
-const receive = (transferId: string, items: Record<string, unknown>[], extra: Record<string, unknown> = {}, by = lib) =>
-  call<Received>(xfer.receive, by, { orgId: org, transferId, items, ...extra });
+const receive = (transferId: string, items: Record<string, unknown>[], extra: Record<string, unknown> = {}, by = lib) => call<Received>(xfer.receive, by, { orgId: org, transferId, items, ...extra });
 
 beforeEach(async () => {
   await resetEmulators();
@@ -75,9 +79,16 @@ beforeEach(async () => {
   await call(staff.setRoles, sa, { orgId: org, email: central1.email, roles: ['LIBRARIAN'], branchIds: [central] });
   authorId = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Robert Louis Stevenson' })).id;
   bookId = await newBook('Treasure Island');
-  planId = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 2, audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
-  })).planId;
+  planId = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Monthly Two',
+      options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+      depositMinor: 100000,
+      maxSimultaneousBooks: 2,
+      audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
+    })
+  ).planId;
 });
 
 describe('sending a transfer in one command', () => {
@@ -109,8 +120,12 @@ describe('sending a transfer in one command', () => {
   });
 
   it('is all or nothing: a copy that is elsewhere or not on the shelf, a copy named twice or an unknown one stops it', async () => {
-    const { copyIds: [a, b] } = await acquire(2);
-    const { copyIds: [atNorth] } = await acquire(1, { branchId: north });
+    const {
+      copyIds: [a, b],
+    } = await acquire(2);
+    const {
+      copyIds: [atNorth],
+    } = await acquire(1, { branchId: north });
     expect(await failure(send([a, atNorth]))).toBe('COPY_NOT_AVAILABLE');
     expect(await failure(send([a, a]))).toBe('INVALID_INPUT');
     expect(await failure(send([a, 'no-such-copy']))).toBe('NOT_FOUND');
@@ -131,7 +146,9 @@ describe('sending a transfer in one command', () => {
   });
 
   it('still drafts when not asked to dispatch, and records the condition each copy leaves in when the draft is sent', async () => {
-    const { copyIds: [a] } = await acquire(1);
+    const {
+      copyIds: [a],
+    } = await acquire(1);
     const { transferId } = await call<{ transferId: string }>(xfer.create, lib, { orgId: org, fromBranchId: central, toBranchId: north, copyIds: [a] });
     expect(await get(`transfers/${transferId}`)).toMatchObject({ status: 'DRAFT', items: [expect.objectContaining({ copyId: a, conditionOut: null })] });
     expect((await get(`transfers/${transferId}`)).dispatchedBy).toBeUndefined();
@@ -148,8 +165,13 @@ describe('sending a transfer in one command', () => {
 
 describe('receiving a transfer', () => {
   it('matches scans against the transfer itself: by label or by copy code, refusing strangers, repeats and a copy named twice', async () => {
-    const { copyIds: [a, b, c], codes: [codeA, codeB, codeC] } = await acquire(3, { barcodes: ['PRE-0001', 'PRE-0002', 'PRE-0003'] });
-    const { codes: [stranger] } = await acquire(1);
+    const {
+      copyIds: [a, b, c],
+      codes: [codeA, codeB, codeC],
+    } = await acquire(3, { barcodes: ['PRE-0001', 'PRE-0002', 'PRE-0003'] });
+    const {
+      codes: [stranger],
+    } = await acquire(1);
     const { transferId } = await send([a, b, c]);
     expect((await get(`transfers/${transferId}`)).items[0]).toMatchObject({ code: codeA, barcode: 'PRE-0001' });
 
@@ -173,7 +195,10 @@ describe('receiving a transfer', () => {
   });
 
   it('keeps the condition a copy arrived in unless one is sent, and records the one it used', async () => {
-    const { copyIds: [a, b, c], codes: [codeA, codeB, codeC] } = await acquire(3);
+    const {
+      copyIds: [a, b, c],
+      codes: [codeA, codeB, codeC],
+    } = await acquire(3);
     const { transferId } = await send([a, b, c]);
     await receive(transferId, [{ barcode: codeA }, { barcode: codeB, condition: 'GOOD' }, { barcode: codeC, damaged: true }]);
     expect(await get(`copies/${a}`)).toMatchObject({ status: 'AVAILABLE', condition: 'NEW' });
@@ -184,25 +209,33 @@ describe('receiving a transfer', () => {
     expect((await events(b, 'TRANSFER_RECEIVED'))[0]).toMatchObject({ condition: 'GOOD' });
     expect(await audit('transfer.receive')).toEqual([
       expect.objectContaining({
-        entityId: transferId, branchId: north,
+        entityId: transferId,
+        branchId: north,
         after: {
           received: [
             { code: codeA, condition: 'NEW', damaged: false, reservationId: null },
             { code: codeB, condition: 'GOOD', damaged: false, reservationId: null },
             { code: codeC, condition: 'NEW', damaged: true, reservationId: null },
           ],
-          complete: true, locationId: null,
+          complete: true,
+          locationId: null,
         },
       }),
     ]);
   });
 
   it("refuses a copy whose status can't come off the transfer (its state machine), and writes nothing", async () => {
-    const { copyIds: [a, b], codes: [codeA, codeB] } = await acquire(2);
+    const {
+      copyIds: [a, b],
+      codes: [codeA, codeB],
+    } = await acquire(2);
     const { transferId } = await send([a, b]);
     // Retired while on its way (as no command allows): a retired copy never comes back, on the shelf or set aside damaged.
     await db.doc(`orgs/${org}/copies/${b}`).update({ status: 'RETIRED' });
-    for (const items of [[{ barcode: codeA }, { barcode: codeB }], [{ barcode: codeA }, { barcode: codeB, damaged: true }]]) {
+    for (const items of [
+      [{ barcode: codeA }, { barcode: codeB }],
+      [{ barcode: codeA }, { barcode: codeB, damaged: true }],
+    ]) {
       expect(await failure(receive(transferId, items))).toBe('INVALID_TRANSITION');
     }
     await expect(receive(transferId, [{ barcode: codeB }])).rejects.toMatchObject({ message: `Copy ${codeB} is retired and can't become available.` });
@@ -228,8 +261,14 @@ describe('receiving a transfer', () => {
     const second = await waitAtNorth(ben);
     expect([first.status, second.status]).toEqual(['WAITING', 'WAITING']);
     const other = await newBook('Kidnapped');
-    const { copyIds: [a, b, c], codes: [codeA, codeB, codeC] } = await acquire(3);
-    const { copyIds: [d], codes: [codeD] } = await acquire(1, { bookId: other });
+    const {
+      copyIds: [a, b, c],
+      codes: [codeA, codeB, codeC],
+    } = await acquire(3);
+    const {
+      copyIds: [d],
+      codes: [codeD],
+    } = await acquire(1, { bookId: other });
     const { transferId } = await send([a, b, c, d]);
 
     // The damaged copy is skipped: Ava (first in line) gets the next good one, and nobody waits for the other title.
@@ -257,7 +296,8 @@ describe('receiving a transfer', () => {
         { code: codeB, condition: 'NEW', damaged: false, reservationId: first.reservationId },
         { code: codeD, condition: 'NEW', damaged: false, reservationId: null },
       ],
-      complete: false, locationId: shelf,
+      complete: false,
+      locationId: shelf,
     });
 
     // The last copy goes to Ben, the next in line.
@@ -270,7 +310,10 @@ describe('receiving a transfer', () => {
     const [n1, n2, c1] = [await shelfAt(north, 'N-1'), await shelfAt(north, 'N-2'), await shelfAt(central, 'C-1')];
     const closed = await shelfAt(north, 'N-9');
     await call(locations.archive, lib, { orgId: org, branchId: north, locationId: closed });
-    const { copyIds: [a, b, c], codes: [codeA, codeB, codeC] } = await acquire(3);
+    const {
+      copyIds: [a, b, c],
+      codes: [codeA, codeB, codeC],
+    } = await acquire(3);
     const { transferId } = await send([a, b, c]);
 
     // A shelf of the sending branch, a closed shelf and a shelf that doesn't exist are all "not found".
@@ -297,7 +340,10 @@ describe('receiving a transfer', () => {
     const shelf = await shelfAt(north, 'N-1');
     const ava = await reader('Ava Rao');
     const waiting = await waitAtNorth(ava);
-    const { copyIds: [a, b], codes: [codeA, codeB] } = await acquire(2);
+    const {
+      copyIds: [a, b],
+      codes: [codeA, codeB],
+    } = await acquire(2);
     const { transferId } = await send([a, b]);
 
     expect(await failure(receive(transferId, [{ barcode: codeA }], { locationId: shelf }, mover))).toBe('FORBIDDEN');

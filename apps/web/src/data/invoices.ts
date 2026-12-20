@@ -45,10 +45,8 @@ export interface InvoiceSettings {
 }
 
 export const invoiceSettings = (orgId: string) => call<InvoiceSettings>('invoices-settings', { orgId });
-export const saveInvoiceSettings = (orgId: string, s: Pick<InvoiceSettings, 'registration' | 'charges' | 'pricesIncludeTax'>) =>
-  command<{ on: boolean }>('invoices-saveSettings', { orgId, ...s });
-export const saveBranchRegistration = (orgId: string, branchId: string, registration: Registration | null) =>
-  command<{ own: boolean }>('invoices-saveBranch', { orgId, branchId, registration });
+export const saveInvoiceSettings = (orgId: string, s: Pick<InvoiceSettings, 'registration' | 'charges' | 'pricesIncludeTax'>) => command<{ on: boolean }>('invoices-saveSettings', { orgId, ...s });
+export const saveBranchRegistration = (orgId: string, branchId: string, registration: Registration | null) => command<{ own: boolean }>('invoices-saveBranch', { orgId, branchId, registration });
 
 /** A GSTIN's shape: 2 digits of the state, the 10-character PAN, the entity number, Z, a check character. */
 export const GSTIN_SHAPE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
@@ -185,8 +183,7 @@ export interface WaitingDiscount {
 }
 
 export const discountsToApprove = (orgId: string) => call<{ waiting: WaitingDiscount[] }>('discounts-toApprove', { orgId });
-export const decideDiscount = (orgId: string, subscriptionId: string, decision: 'APPROVE' | 'REJECT', note: string) =>
-  command('discounts-decide', { orgId, subscriptionId, decision, note });
+export const decideDiscount = (orgId: string, subscriptionId: string, decision: 'APPROVE' | 'REJECT', note: string) => command('discounts-decide', { orgId, subscriptionId, decision, note });
 
 export interface DiscountReportRow {
   discountId: string;
@@ -198,8 +195,7 @@ export interface DiscountReportRow {
   paidMinor: number;
 }
 
-export const discountReport = (orgId: string, from: string, to: string, branchId: string | null) =>
-  call<{ rows: DiscountReportRow[] }>('discounts-report', { orgId, from, to, branchId });
+export const discountReport = (orgId: string, from: string, to: string, branchId: string | null) => call<{ rows: DiscountReportRow[] }>('discounts-report', { orgId, from, to, branchId });
 
 // ------------------------------------------------------------------ selling a plan
 

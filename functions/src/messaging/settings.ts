@@ -30,7 +30,10 @@ import {
 // Settings → WhatsApp, per branch: the connection (three values from Meta),
 // one template per event, test sends and the message log (docs/WHATSAPP.md).
 
-const LANGUAGE = z.string().trim().regex(/^[a-z]{2,3}(?:_[A-Z][A-Z])?$/, 'must be a WhatsApp language code such as en, en_US or hi');
+const LANGUAGE = z
+  .string()
+  .trim()
+  .regex(/^[a-z]{2,3}(?:_[A-Z][A-Z])?$/, 'must be a WhatsApp language code such as en, en_US or hi');
 const branchInput = { orgId: id, branchId: id };
 
 async function requireBranch(actor: Actor, orgId: string, branchId: string, tx?: Transaction) {
@@ -68,10 +71,7 @@ const webhookPath = (orgId: string, branchId: string) => `whatsappWebhook?o=${en
 /** The branch's WhatsApp page: connection (no secrets), every event with its template, and the webhook details. */
 export const overview = query('whatsapp-overview', z.strictObject(branchInput), async ({ actor, input }) => {
   const branch = await requireBranch(actor, input.orgId, input.branchId);
-  const [secret, templates] = await Promise.all([
-    privateRef(input.orgId, input.branchId).get(),
-    templatesCol(input.orgId, input.branchId).get(),
-  ]);
+  const [secret, templates] = await Promise.all([privateRef(input.orgId, input.branchId).get(), templatesCol(input.orgId, input.branchId).get()]);
   const settings = (branch.get('whatsapp') as WhatsAppSettings | undefined) ?? null;
   const language = settings?.language ?? 'en';
   const [accessToken, appSecret, verifyToken] = (['accessToken', 'appSecret', 'verifyToken'] as const).map((f) => inspectSecret(secret, f));
@@ -108,8 +108,14 @@ export const saveConnection = command(
   z.strictObject({
     ...branchInput,
     enabled: z.boolean(),
-    phoneNumberId: z.string().trim().regex(/^\d{6,20}$/, 'must be the numeric Phone number ID from WhatsApp → API Setup'),
-    wabaId: z.string().trim().regex(/^\d{6,20}$/, 'must be the numeric WhatsApp Business Account ID'),
+    phoneNumberId: z
+      .string()
+      .trim()
+      .regex(/^\d{6,20}$/, 'must be the numeric Phone number ID from WhatsApp → API Setup'),
+    wabaId: z
+      .string()
+      .trim()
+      .regex(/^\d{6,20}$/, 'must be the numeric WhatsApp Business Account ID'),
     accessToken: z.string().trim().max(1000).default(''),
     appSecret: z.string().trim().max(100).default(''),
     language: LANGUAGE.default('en'),
@@ -186,7 +192,10 @@ export const saveConnection = command(
   },
 );
 
-const templateName = z.string().trim().regex(/^[a-z0-9_]{1,512}$/, 'must use only lower-case letters, digits and underscores');
+const templateName = z
+  .string()
+  .trim()
+  .regex(/^[a-z0-9_]{1,512}$/, 'must use only lower-case letters, digits and underscores');
 
 /**
  * Saves one event's template for the branch: on/off, wording (with
@@ -272,28 +281,24 @@ export const addTemplates = command('whatsapp-addTemplates', z.strictObject({ ..
  * Switches several of the branch's notifications on or off in one go. Only
  * notifications the branch has added are touched; the rest are ignored.
  */
-export const switchTemplates = command(
-  'whatsapp-switchTemplates',
-  z.strictObject({ ...branchInput, events: eventList, enabled: z.boolean() }),
-  async ({ actor, input, requestId }, tx) => {
-    const branch = await requireBranch(actor, input.orgId, input.branchId, tx);
-    const templates = await tx.get(templatesCol(input.orgId, input.branchId));
-    const change = templates.docs.filter((d) => input.events.includes(d.id) && !!d.get('enabled') !== input.enabled);
-    const switched = change.map((d) => d.id).sort();
-    if (!switched.length) return { switched };
-    const on = templates.docs.filter((d) => (switched.includes(d.id) ? input.enabled : !!d.get('enabled'))).map((d) => d.id);
-    for (const d of change) tx.update(d.ref, { enabled: input.enabled, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
-    writeSwitchboard(tx, input.orgId, input.branchId, (branch.get('whatsapp.enabled') as boolean | undefined) ?? false, on);
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'whatsapp.template.switch',
-      entityType: 'branch',
-      entityId: input.branchId,
-      branchId: input.branchId,
-      after: { events: switched, enabled: input.enabled },
-    });
-    return { switched };
-  },
-);
+export const switchTemplates = command('whatsapp-switchTemplates', z.strictObject({ ...branchInput, events: eventList, enabled: z.boolean() }), async ({ actor, input, requestId }, tx) => {
+  const branch = await requireBranch(actor, input.orgId, input.branchId, tx);
+  const templates = await tx.get(templatesCol(input.orgId, input.branchId));
+  const change = templates.docs.filter((d) => input.events.includes(d.id) && !!d.get('enabled') !== input.enabled);
+  const switched = change.map((d) => d.id).sort();
+  if (!switched.length) return { switched };
+  const on = templates.docs.filter((d) => (switched.includes(d.id) ? input.enabled : !!d.get('enabled'))).map((d) => d.id);
+  for (const d of change) tx.update(d.ref, { enabled: input.enabled, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
+  writeSwitchboard(tx, input.orgId, input.branchId, (branch.get('whatsapp.enabled') as boolean | undefined) ?? false, on);
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'whatsapp.template.switch',
+    entityType: 'branch',
+    entityId: input.branchId,
+    branchId: input.branchId,
+    after: { events: switched, enabled: input.enabled },
+  });
+  return { switched };
+});
 
 /**
  * Removes a notification from the branch's list: it stops being sent. The
@@ -334,7 +339,13 @@ export const submitTemplate = query('whatsapp-submitTemplate', z.strictObject({ 
   const keys = placeholders(t.body);
   const samples = keys.map((k) => event.variables.find((v) => v.key === k)!.sample);
   const component = { type: 'BODY', text: metaBody(t.body), ...(keys.length ? { example: { body_text: [samples] } } : {}) };
-  const create = () => graph<{ id?: string; status?: string }>(conn.accessToken, 'POST', `/${conn.settings.wabaId}/message_templates`, { name: t.name, language: t.language, category: event.category, components: [component] });
+  const create = () =>
+    graph<{ id?: string; status?: string }>(conn.accessToken, 'POST', `/${conn.settings.wabaId}/message_templates`, {
+      name: t.name,
+      language: t.language,
+      category: event.category,
+      components: [component],
+    });
   let res: { id?: string; status?: string; success?: boolean };
   try {
     try {

@@ -28,9 +28,7 @@ export async function heldAssetDocs(orgId: string, employeeId: string, tx?: Tran
   if (!onSomewhere(switches, 'assets')) return null;
   const q = assetsCol(orgId).where('holder.employeeId', '==', employeeId);
   const snap = tx ? await tx.get(q) : await q.get();
-  return snap.docs
-    .filter((a) => stateAt(switches, 'assets', (a.get('branchId') as string | null) ?? null) === 'ON')
-    .sort((a, b) => (a.get('tag') as string).localeCompare(b.get('tag') as string));
+  return snap.docs.filter((a) => stateAt(switches, 'assets', (a.get('branchId') as string | null) ?? null) === 'ON').sort((a, b) => (a.get('tag') as string).localeCompare(b.get('tag') as string));
 }
 
 /** The same, as the exit checklist lists them. */

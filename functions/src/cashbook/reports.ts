@@ -45,9 +45,16 @@ export const monthReport = query('cash-month', z.strictObject({ orgId: id, branc
   else {
     // Nothing happened that month: it held what the next day with figures opened with, or what the book holds now.
     const book = bookStateOf(bookSnap);
-    const later = book.lastDay && book.lastDay > days[days.length - 1]
-      ? await db.collection(`orgs/${input.orgId}/cashDays`).where('branchId', '==', input.branchId).where('day', '>', days[days.length - 1]).orderBy('day').limit(1).get()
-      : null;
+    const later =
+      book.lastDay && book.lastDay > days[days.length - 1]
+        ? await db
+            .collection(`orgs/${input.orgId}/cashDays`)
+            .where('branchId', '==', input.branchId)
+            .where('day', '>', days[days.length - 1])
+            .orderBy('day')
+            .limit(1)
+            .get()
+        : null;
     const next = later?.docs[0] ? dayFiguresOf(later.docs[0]).open : null;
     opening = next ?? (book.lastDay && book.lastDay < days[0] ? { drawerMinor: book.drawerMinor, pettyMinor: book.pettyMinor } : { drawerMinor: 0, pettyMinor: 0 });
   }
@@ -79,10 +86,7 @@ export const monthReport = query('cash-month', z.strictObject({ orgId: id, branc
 export const overview = query('cash-overview', z.strictObject({ orgId: id }), async ({ actor, input }) => {
   const { perms, branchIds } = await actor.permissions(input.orgId);
   if (!perms.has('cash.view')) throw errors.forbidden();
-  const [branches, books] = await Promise.all([
-    db.collection(`orgs/${input.orgId}/branches`).where('status', '==', 'ACTIVE').select('name', 'code').get(),
-    cashBooksCol(input.orgId).get(),
-  ]);
+  const [branches, books] = await Promise.all([db.collection(`orgs/${input.orgId}/branches`).where('status', '==', 'ACTIVE').select('name', 'code').get(), cashBooksCol(input.orgId).get()]);
   const byBranch = new Map(books.docs.map((b) => [b.id, b]));
   const rows = branches.docs
     .filter((b) => coversBranch(branchIds, b.id))

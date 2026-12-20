@@ -42,7 +42,10 @@ export const MAX_AMOUNT = 1_000_000_000;
 export const amount = z.number().int('must be in paise').min(1, 'must be more than ₹0').max(MAX_AMOUNT);
 
 const realDay = (s: string) => !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
-export const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a date (YYYY-MM-DD)').refine(realDay, 'must be a real date');
+export const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a date (YYYY-MM-DD)')
+  .refine(realDay, 'must be a real date');
 export const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'must be a month (YYYY-MM)');
 export const note = z.string().trim().max(300).default('');
 

@@ -37,9 +37,17 @@ async function loadTransfer(tx: FirebaseFirestore.Transaction, orgId: string, tr
 /** Write phase of a dispatch: every copy leaves the shelf and is on the road to the other branch. */
 function sendCopies(tx: FirebaseFirestore.Transaction, copies: FirebaseFirestore.DocumentSnapshot[], transferId: string, toBranchId: string, actorUid: string) {
   for (const snap of copies) {
-    transition(tx, snap, 'IN_TRANSIT', { transferId, locationId: null }, {
-      type: 'TRANSFER_DISPATCHED', actorUid, ref: { transferId, to: toBranchId },
-    });
+    transition(
+      tx,
+      snap,
+      'IN_TRANSIT',
+      { transferId, locationId: null },
+      {
+        type: 'TRANSFER_DISPATCHED',
+        actorUid,
+        ref: { transferId, to: toBranchId },
+      },
+    );
   }
 }
 
@@ -51,18 +59,20 @@ function sendCopies(tx: FirebaseFirestore.Transaction, copies: FirebaseFirestore
  */
 export const create = command(
   'transfers-create',
-  z.strictObject({
-    orgId: id,
-    fromBranchId: id,
-    toBranchId: id,
-    copyIds: z
-      .array(id)
-      .min(1)
-      .max(TRANSFER_MAX, `send at most ${TRANSFER_MAX} copies in one transfer`)
-      .refine((v) => new Set(v).size === v.length, 'contains a copy twice'),
-    note: z.string().trim().max(300).default(''),
-    dispatch: z.boolean().default(false),
-  }).refine((t) => t.fromBranchId !== t.toBranchId, 'must go to a different branch'),
+  z
+    .strictObject({
+      orgId: id,
+      fromBranchId: id,
+      toBranchId: id,
+      copyIds: z
+        .array(id)
+        .min(1)
+        .max(TRANSFER_MAX, `send at most ${TRANSFER_MAX} copies in one transfer`)
+        .refine((v) => new Set(v).size === v.length, 'contains a copy twice'),
+      note: z.string().trim().max(300).default(''),
+      dispatch: z.boolean().default(false),
+    })
+    .refine((t) => t.fromBranchId !== t.toBranchId, 'must go to a different branch'),
   async ({ actor, input, requestId }, tx) => {
     await actor.require('books.transfer', input.orgId, input.fromBranchId, tx);
     const [to, ...snaps] = await tx.getAll(db.doc(`orgs/${input.orgId}/branches/${input.toBranchId}`), ...input.copyIds.map((c) => copyRef(input.orgId, c)));
@@ -75,28 +85,45 @@ export const create = command(
         throw errors.conflict('COPY_NOT_AVAILABLE', `Copy ${copy.code} is not on this branch's shelf.`);
       }
       return {
-        copyId: snap.id, code: copy.code, barcode: copy.barcode, bookTitle: copy.bookTitle, received: false,
-        conditionOut: input.dispatch ? copy.condition : null, conditionIn: null,
+        copyId: snap.id,
+        code: copy.code,
+        barcode: copy.barcode,
+        bookTitle: copy.bookTitle,
+        received: false,
+        conditionOut: input.dispatch ? copy.condition : null,
+        conditionIn: null,
       };
     });
     const ref = db.collection(`orgs/${input.orgId}/transfers`).doc();
     if (input.dispatch) sendCopies(tx, snaps, ref.id, input.toBranchId, actor.uid);
     tx.create(ref, {
-      fromBranchId: input.fromBranchId, toBranchId: input.toBranchId, items, itemCount: items.length,
+      fromBranchId: input.fromBranchId,
+      toBranchId: input.toBranchId,
+      items,
+      itemCount: items.length,
       status: transferMachine.start(input.dispatch ? 'IN_TRANSIT' : 'DRAFT'),
-      note: input.note || null, createdBy: actor.uid, createdAt: FieldValue.serverTimestamp(),
+      note: input.note || null,
+      createdBy: actor.uid,
+      createdAt: FieldValue.serverTimestamp(),
       ...(input.dispatch ? { dispatchedBy: actor.uid, dispatchedAt: FieldValue.serverTimestamp() } : {}),
       updatedAt: FieldValue.serverTimestamp(),
     });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'transfer.create', entityType: 'transfer', entityId: ref.id, branchId: input.fromBranchId,
+      action: 'transfer.create',
+      entityType: 'transfer',
+      entityId: ref.id,
+      branchId: input.fromBranchId,
       after: { to: input.toBranchId, copies: items.map((i) => i.code) },
     });
     // The same two entries as a draft dispatched later, so the trail reads the same either way.
     if (input.dispatch) {
       recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-        action: 'transfer.dispatch', entityType: 'transfer', entityId: ref.id, branchId: input.fromBranchId,
-        before: { status: 'DRAFT' }, after: { status: 'IN_TRANSIT' },
+        action: 'transfer.dispatch',
+        entityType: 'transfer',
+        entityId: ref.id,
+        branchId: input.fromBranchId,
+        before: { status: 'DRAFT' },
+        after: { status: 'IN_TRANSIT' },
       });
     }
     return { transferId: ref.id };
@@ -104,31 +131,39 @@ export const create = command(
 );
 
 /** Sends the copies: each must still be on the shelf; they become IN_TRANSIT. */
-export const dispatch = command(
-  'transfers-dispatch',
-  z.strictObject({ orgId: id, transferId: id }),
-  async ({ actor, input, requestId }, tx) => {
-    const t = await loadTransfer(tx, input.orgId, input.transferId);
-    await actor.require('books.transfer', input.orgId, t.get('fromBranchId'), tx);
-    if (t.get('status') !== 'DRAFT') throw errors.conflict('TRANSFER_STATE', 'Only a draft transfer can be dispatched.');
-    const items = t.get('items') as Item[];
-    const copies = await Promise.all(items.map((i) => loadCopy(tx, input.orgId, i.copyId)));
-    const bad = copies.find((c) => c.copy.status !== 'AVAILABLE' || c.copy.currentBranchId !== t.get('fromBranchId'));
-    if (bad) throw errors.conflict('COPY_NOT_AVAILABLE', `Copy ${bad.copy.code} is no longer on the shelf. Remove it from the transfer first.`);
-    sendCopies(tx, copies.map((c) => c.snap), t.id, t.get('toBranchId') as string, actor.uid);
-    tx.update(t.ref, {
-      status: transferMachine.assert(t.get('status'), 'IN_TRANSIT'),
-      // A draft's copies stay on the shelf, where their condition can still be changed: record it as they leave.
-      items: items.map((i, k) => ({ ...i, conditionOut: copies[k].copy.condition })),
-      dispatchedBy: actor.uid, dispatchedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
-    });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'transfer.dispatch', entityType: 'transfer', entityId: t.id, branchId: t.get('fromBranchId'),
-      before: { status: 'DRAFT' }, after: { status: 'IN_TRANSIT' },
-    });
-    return { transferId: t.id };
-  },
-);
+export const dispatch = command('transfers-dispatch', z.strictObject({ orgId: id, transferId: id }), async ({ actor, input, requestId }, tx) => {
+  const t = await loadTransfer(tx, input.orgId, input.transferId);
+  await actor.require('books.transfer', input.orgId, t.get('fromBranchId'), tx);
+  if (t.get('status') !== 'DRAFT') throw errors.conflict('TRANSFER_STATE', 'Only a draft transfer can be dispatched.');
+  const items = t.get('items') as Item[];
+  const copies = await Promise.all(items.map((i) => loadCopy(tx, input.orgId, i.copyId)));
+  const bad = copies.find((c) => c.copy.status !== 'AVAILABLE' || c.copy.currentBranchId !== t.get('fromBranchId'));
+  if (bad) throw errors.conflict('COPY_NOT_AVAILABLE', `Copy ${bad.copy.code} is no longer on the shelf. Remove it from the transfer first.`);
+  sendCopies(
+    tx,
+    copies.map((c) => c.snap),
+    t.id,
+    t.get('toBranchId') as string,
+    actor.uid,
+  );
+  tx.update(t.ref, {
+    status: transferMachine.assert(t.get('status'), 'IN_TRANSIT'),
+    // A draft's copies stay on the shelf, where their condition can still be changed: record it as they leave.
+    items: items.map((i, k) => ({ ...i, conditionOut: copies[k].copy.condition })),
+    dispatchedBy: actor.uid,
+    dispatchedAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'transfer.dispatch',
+    entityType: 'transfer',
+    entityId: t.id,
+    branchId: t.get('fromBranchId'),
+    before: { status: 'DRAFT' },
+    after: { status: 'IN_TRANSIT' },
+  });
+  return { transferId: t.id };
+});
 
 /**
  * Receives scanned copies at the destination. Each must belong to this
@@ -160,7 +195,10 @@ export const receive = command(
     // The shelf is checked at the transfer's own destination, never at a branch the caller names.
     const [, snaps, seeMembers] = await inOrder([
       activeLocation(tx, input.orgId, toBranchId, input.locationId),
-      readAll(tx, items.map((i) => copyRef(input.orgId, i.copyId))),
+      readAll(
+        tx,
+        items.map((i) => copyRef(input.orgId, i.copyId)),
+      ),
       actor.can('members.view', input.orgId, toBranchId, tx),
     ]);
     const copies = snaps.map((snap) => {
@@ -182,10 +220,7 @@ export const receive = command(
       scanned.push({ snap: snaps[k], copy, line, it, condition: it.condition ?? copy.condition });
     }
     const titles = [...new Set(scanned.filter((s) => !s.it.damaged).map((s) => s.copy.bookId))];
-    const [{ holdHours }, ...queues] = await Promise.all([
-      readCirculationConfig(tx, input.orgId, toBranchId),
-      ...titles.map((bookId) => nextWaiting(tx, input.orgId, toBranchId, bookId, 10)),
-    ]);
+    const [{ holdHours }, ...queues] = await Promise.all([readCirculationConfig(tx, input.orgId, toBranchId), ...titles.map((bookId) => nextWaiting(tx, input.orgId, toBranchId, bookId, 10))]);
     const waitingByBook = new Map(titles.map((bookId, n) => [bookId, queues[n]]));
 
     const received = [];
@@ -205,7 +240,8 @@ export const receive = command(
       if (waiting) {
         // Names only for staff who may see members here (the same rule that lets them read the reservation).
         allocated.push({
-          code: copy.code, bookTitle: copy.bookTitle,
+          code: copy.code,
+          bookTitle: copy.bookTitle,
           memberName: seeMembers ? ((waiting.get('memberName') as string | undefined) ?? null) : null,
           memberCode: seeMembers ? ((waiting.get('memberCode') as string | undefined) ?? null) : null,
         });
@@ -216,13 +252,14 @@ export const receive = command(
     tx.update(t.ref, {
       items,
       // With copies still on the way it stays in transit, so there is no status to write.
-      ...(complete
-        ? { status: transferMachine.assert(t.get('status'), 'RECEIVED'), receivedBy: actor.uid, receivedAt: FieldValue.serverTimestamp() }
-        : {}),
+      ...(complete ? { status: transferMachine.assert(t.get('status'), 'RECEIVED'), receivedBy: actor.uid, receivedAt: FieldValue.serverTimestamp() } : {}),
       updatedAt: FieldValue.serverTimestamp(),
     });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'transfer.receive', entityType: 'transfer', entityId: t.id, branchId: toBranchId,
+      action: 'transfer.receive',
+      entityType: 'transfer',
+      entityId: t.id,
+      branchId: toBranchId,
       after: { received, complete, locationId: input.locationId },
     });
     return { transferId: t.id, complete, shelved, allocated };
@@ -230,17 +267,17 @@ export const receive = command(
 );
 
 /** Cancels a transfer that hasn't been dispatched yet. */
-export const cancel = command(
-  'transfers-cancel',
-  z.strictObject({ orgId: id, transferId: id, reason }),
-  async ({ actor, input, requestId }, tx) => {
-    const t = await loadTransfer(tx, input.orgId, input.transferId);
-    await actor.require('books.transfer', input.orgId, t.get('fromBranchId'), tx);
-    if (t.get('status') !== 'DRAFT') throw errors.conflict('TRANSFER_STATE', 'Only a draft transfer can be cancelled.');
-    tx.update(t.ref, { status: transferMachine.assert(t.get('status'), 'CANCELLED'), cancelReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'transfer.cancel', entityType: 'transfer', entityId: t.id, branchId: t.get('fromBranchId'), reason: input.reason,
-    });
-    return { transferId: t.id };
-  },
-);
+export const cancel = command('transfers-cancel', z.strictObject({ orgId: id, transferId: id, reason }), async ({ actor, input, requestId }, tx) => {
+  const t = await loadTransfer(tx, input.orgId, input.transferId);
+  await actor.require('books.transfer', input.orgId, t.get('fromBranchId'), tx);
+  if (t.get('status') !== 'DRAFT') throw errors.conflict('TRANSFER_STATE', 'Only a draft transfer can be cancelled.');
+  tx.update(t.ref, { status: transferMachine.assert(t.get('status'), 'CANCELLED'), cancelReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'transfer.cancel',
+    entityType: 'transfer',
+    entityId: t.id,
+    branchId: t.get('fromBranchId'),
+    reason: input.reason,
+  });
+  return { transferId: t.id };
+});

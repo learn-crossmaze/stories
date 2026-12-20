@@ -15,40 +15,40 @@ cash in hand at every branch, ready to export.
 - Web: `apps/web/src/admin/cash/` — `CashBook.tsx` (the day, petty cash, handovers and closes), `CashReports.tsx`,
   `parts.tsx` (the amounts and the count by notes and coins); `apps/web/src/data/cash.ts`; the words in
   `apps/web/src/strings/cash.ts`.
-- Help: the *Cash book* guide (`apps/web/src/help/guides/cash-book.ts`).
+- Help: the _Cash book_ guide (`apps/web/src/help/guides/cash-book.ts`).
 
 Paying an expense from the petty cash is in [EXPENSES.md](EXPENSES.md) §4.
 
 ## 1. The module and who uses it
 
-Everything here is the **`cashbook` module** (*Cash book*, [MODULE_SWITCHES.md](MODULE_SWITCHES.md)). It came after
+Everything here is the **`cashbook` module** (_Cash book_, [MODULE_SWITCHES.md](MODULE_SWITCHES.md)). It came after
 the switches, so it is **Off on the live project until a Super Admin switches it on** (`isNew`, D37), for the
 organization or for one branch to try first; it is On in the emulators. Where it is off at a branch its actions are
 refused there (`MODULE_OFF`), cash payments are taken exactly as before with nothing entered, and an expense can't be
 paid from the petty cash (by bank only).
 
-| Permission | Who holds it | What it gives |
-|---|---|---|
-| `cash.view` | Branch Owner, Senior Librarian, Librarian, Finance Admin (and every Super Admin) | the branch's cash book: cash in hand, the day's entries, petty cash, handovers, closes and the cash reports |
-| `cash.manage` | the same | entering cash in and out, petty cash top-ups and spends, corrections, handing cash over, closing the day |
-| `cash.manage` **for all branches** | Finance Admin, Branch Owners with every branch | **receiving** handovers (§5), and being told of a difference in a count |
+| Permission                         | Who holds it                                                                     | What it gives                                                                                               |
+| ---------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `cash.view`                        | Branch Owner, Senior Librarian, Librarian, Finance Admin (and every Super Admin) | the branch's cash book: cash in hand, the day's entries, petty cash, handovers, closes and the cash reports |
+| `cash.manage`                      | the same                                                                         | entering cash in and out, petty cash top-ups and spends, corrections, handing cash over, closing the day    |
+| `cash.manage` **for all branches** | Finance Admin, Branch Owners with every branch                                   | **receiving** handovers (§5), and being told of a difference in a count                                     |
 
 Each is checked at the entry's, handover's or book's own branch. The menu has **Cash book** (`/ops/cash`; `?branch=`
 opens a branch once, `?day=` a day, `?tab=petty`, `handovers` or `closes` a tab) and **Cash reports**
-(`/ops/cash-reports`) in the *Cash and bills* group, beside Expenses.
+(`/ops/cash-reports`) in the _Cash and bills_ group, beside Expenses.
 
 ## 2. Cash payments come in by themselves
 
-A payment taken **in cash at the counter** (method *Cash*) is entered in the drawer of the branch it is taken at, in
+A payment taken **in cash at the counter** (method _Cash_) is entered in the drawer of the branch it is taken at, in
 the **same transaction as the payment**:
 
-| Where | Entry |
-|---|---|
-| A plan sold at the counter with its payment (`subscriptions-create`), or a waiting plan paid at the counter (`payments-recordOffline`) | *Payment received*, at the member's home branch (a waiting plan: the plan's branch) |
-| A delivery fee paid at the counter (`deliveries-recordFee`) | *Payment received*, at the delivery's branch |
-| A delivery fee paid at the door (`deliveries-report`), **once the rider hands it in** (`deliveries-handInFees`, below) | *Payment received*, at the delivery's branch, on the day it is handed in |
-| A refund paid in cash (`payments-refund`, or `payments-decideRefund` when a second person approves one above the refund limit, D40) | *Refund paid*, at the payment's branch |
-| A deposit refunded in cash (`deposits-refund`) | *Refund paid*, at the member's home branch |
+| Where                                                                                                                                  | Entry                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| A plan sold at the counter with its payment (`subscriptions-create`), or a waiting plan paid at the counter (`payments-recordOffline`) | _Payment received_, at the member's home branch (a waiting plan: the plan's branch) |
+| A delivery fee paid at the counter (`deliveries-recordFee`)                                                                            | _Payment received_, at the delivery's branch                                        |
+| A delivery fee paid at the door (`deliveries-report`), **once the rider hands it in** (`deliveries-handInFees`, below)                 | _Payment received_, at the delivery's branch, on the day it is handed in            |
+| A refund paid in cash (`payments-refund`, or `payments-decideRefund` when a second person approves one above the refund limit, D40)    | _Refund paid_, at the payment's branch                                              |
+| A deposit refunded in cash (`deposits-refund`)                                                                                         | _Refund paid_, at the member's home branch                                          |
 
 Billing and delivery call `cashCapture` (`capture.ts`) before their transaction's first write; where the module is not
 On at the branch it returns nothing and the payment is taken with nothing entered. The entry's id is the payment's
@@ -63,7 +63,7 @@ payment is recorded and the delivery holds the fee as **with the rider** (`feeCa
 so the day's count does not expect cash that is still on the road. The **Day** tab lists the fees still with the
 riders at the branch (`deliveries-feesWithRiders`, `cash.view`; shown where Home delivery is on), grouped by rider
 with their total. When the rider brings the cash to the counter, someone with `cash.manage` there ticks what was
-handed in and **enters it** (`deliveries-handInFees`, audited `cash.deliveryFees`): one *Payment received* per fee,
+handed in and **enters it** (`deliveries-handInFees`, audited `cash.deliveryFees`): one _Payment received_ per fee,
 with the payment's own id, on the open day, and the fee is no longer with the rider. A fee handed in already, or not
 taken in cash at the door, is refused (`NOT_WITH_RIDER`; of two people receiving the same cash at once, one stands).
 Where the module is off at the branch when the visit is reported, nothing is held or entered, as before; a fee held
@@ -77,13 +77,13 @@ accountant, the last day closed and the last day with entries. **Entries** (`cas
 D25), the balance after it, a note, who entered it and when, and what it came from (a payment, a handover, an
 expense, the entry it corrects). **An entry is never changed or removed.**
 
-**Entry kinds.** In the drawer: *Payment received*, *Refund paid*, *Other cash in*, *Other cash out*, *Handed over*,
-*Handover back*, *To petty cash*, *Count difference*. In the petty cash: *Top-up*, *Spend*, *Expense paid*. Either:
-*Correction*.
+**Entry kinds.** In the drawer: _Payment received_, _Refund paid_, _Other cash in_, _Other cash out_, _Handed over_,
+_Handover back_, _To petty cash_, _Count difference_. In the petty cash: _Top-up_, _Spend_, _Expense paid_. Either:
+_Correction_.
 
 The **Day** tab shows the day's figures (what each book opened with, what came in and went out, what it closed with),
 its entries in order (with a link to the payment's member, a receipt, the entry a correction corrects) and its close.
-*Day before* and *Day after* move between days; the day's entries export as a spreadsheet.
+_Day before_ and _Day after_ move between days; the day's entries export as a spreadsheet.
 
 - **Cash in / Cash out** (`cash-record`): cash that no payment recorded (change brought from the bank, a small
   purchase paid from the drawer), with a reason. Cash out is refused when the drawer holds less (`CASH_SHORT`).
@@ -101,7 +101,7 @@ counts towards tomorrow, and the page says so). Nothing is ever entered on a day
 
 A float kept apart from the drawer for small spends (the **Petty cash** tab).
 
-- **Top up** (`cash-topUpPetty`): **from the drawer** (two entries: *To petty cash* out of the drawer, *Top-up* into
+- **Top up** (`cash-topUpPetty`): **from the drawer** (two entries: _To petty cash_ out of the drawer, _Top-up_ into
   the petty cash; refused when the drawer holds less) or **with cash from head office** (one entry, into the petty
   cash).
 - **Spend** (`cash-spendPetty`): the amount, **who was paid**, what for, and **the receipt** — a photo (JPEG or PNG)
@@ -119,8 +119,8 @@ The branch hands cash from its drawer to **someone who receives cash for the org
 with `cash.manage` **for all branches** (the accountant: a Finance Admin, an Owner with every branch), never the
 person handing it over. **Both people confirm**: the giver by handing it over, the receiver by counting it.
 
-1. **Hand over** (`cash-handOver`): the amount, who receives it, a note. It **leaves the drawer at once** (*Handed
-   over*; refused when the drawer holds less) and is **on its way** (`inTransitMinor`) until received. Numbered per
+1. **Hand over** (`cash-handOver`): the amount, who receives it, a note. It **leaves the drawer at once** (_Handed
+   over_; refused when the drawer holds less) and is **on its way** (`inTransitMinor`) until received. Numbered per
    branch, `CH-{branch code}-0001`. The receiver is told.
 2. **Receive** (`cash-receiveHandover`, only the person it was handed to: `NOT_RECEIVER` for anyone else): they enter
    **the amount they counted**. A **difference** from what was handed over is **flagged**, needs a note, and both the
@@ -128,10 +128,10 @@ person handing it over. **Both people confirm**: the giver by handing it over, t
    already left the drawer.
 3. Or **send back** (`cash-returnHandover`, the receiver, with a reason: they did not get it), or **take back**
    (`cash-withdrawHandover`, the branch, with a reason, before it is received): the cash comes **back into the
-   drawer** with a *Handover back* entry on the open day.
+   drawer** with a _Handover back_ entry on the open day.
 
 `cashHandoverMachine`: waiting to be received → received, sent back or taken back. A handover already decided is
-refused (`ALREADY_DECIDED`). The **Handovers** tab lists the branch's (*Take back* on one still waiting); someone who
+refused (`ALREADY_DECIDED`). The **Handovers** tab lists the branch's (_Take back_ on one still waiting); someone who
 receives cash for the organization also sees, above them, **those waiting for them** from every branch, to receive or
 send back. The server asks only for the handovers waiting for the caller (`to.uid`), so many waiting for someone else
 never push theirs out of the list.
@@ -148,8 +148,8 @@ the 50 paise coin, so a drawer holding paise can be counted to the paisa; option
 total). The count is compared with the book:
 
 - the same: the day is closed;
-- **different**: a note saying what was found is needed, the **difference is entered on that day** (*Count
-  difference*, in or out) so the book holds what was counted, the close is **flagged**, and everyone who receives
+- **different**: a note saying what was found is needed, the **difference is entered on that day** (_Count
+  difference_, in or out) so the book holds what was counted, the close is **flagged**, and everyone who receives
   cash for the organization is told (`cash.difference`).
 
 A close is kept once (`cashCloses/{branchId}_{day}`: expected, counted, difference, the petty cash and cash on its way
@@ -171,45 +171,45 @@ it.
 - **Every branch** (`cash-overview`): the cash in hand, petty cash and cash on its way to the accountant at each active
   branch the reader sees the cash book of, with the last close and the totals.
 
-Both, and a day's entries, **export** as a spreadsheet (*Export*, with a total row). They read the books and the days'
+Both, and a day's entries, **export** as a spreadsheet (_Export_, with a total row). They read the books and the days'
 figures, a few documents whatever the number of entries.
 
 ## 8. Actions, data, audit and tests
 
-| Action | Kind | Permission | Input |
-|---|---|---|---|
-| `cash-book` | query | `cash.view` at the branch | `orgId, branchId, day?` → the book, the day's figures, entries and close, `openDay` |
-| `cash-record` | command, audited `cash.record` | `cash.manage` at the branch | `orgId, branchId, direction, amountMinor, reason` |
-| `cash-correct` | command, audited `cash.correct` | `cash.manage` at the entry's branch | `orgId, entryId, direction, amountMinor, reason` |
-| `cash-topUpPetty` | command, audited `cash.pettyTopUp` | `cash.manage` at the branch | `orgId, branchId, amountMinor, from` (`DRAWER`, `OFFICE`), `note` |
-| `cash-spendPetty` | command, audited `cash.pettySpend` | as above | `orgId, branchId, amountMinor, paidTo, reason, receipt?` (`fileName, content` in base64), `noReceiptReason` |
-| `cash-receipt` | query | `cash.view` at the entry's branch | `orgId, entryId` → the file |
-| `cash-receivers` | query | `cash.manage` at the branch | `orgId, branchId` → who may receive a handover |
-| `cash-handovers` | query | `cash.view` at the branch; without one, `cash.manage` for all branches | `orgId, branchId?` |
-| `cash-handOver` | command, audited `cash.handoverSubmit` | `cash.manage` at the branch | `orgId, branchId, amountMinor, toUid, note` |
-| `cash-receiveHandover` / `cash-returnHandover` | command, audited `cash.handoverReceive` / `cash.handoverReturn` | `cash.manage` for all branches, the person it was handed to | `orgId, handoverId, countedMinor, note` / `orgId, handoverId, reason` |
-| `cash-withdrawHandover` | command, audited `cash.handoverWithdraw` | `cash.manage` at the handover's branch | `orgId, handoverId, reason` |
-| `cash-closeDay` | command, audited `cash.close` | `cash.manage` at the branch | `orgId, branchId, day?, countedMinor, denominations?, note` |
-| `cash-closes` | query | `cash.view` at the branch | `orgId, branchId` |
-| `cash-month` | query | `cash.view` at the branch | `orgId, branchId, month` |
-| `cash-overview` | query | `cash.view` (the branches it covers) | `orgId` |
-| `deliveries-feesWithRiders` | query | `cash.view` at the branch | `orgId, branchId` → the fees in cash still with the riders, oldest first, and their total |
-| `deliveries-handInFees` | command, audited `cash.deliveryFees` | `cash.manage` at the branch (each delivery's own) | `orgId, branchId, deliveryIds` (1 to 50) |
+| Action                                         | Kind                                                            | Permission                                                             | Input                                                                                                       |
+| ---------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `cash-book`                                    | query                                                           | `cash.view` at the branch                                              | `orgId, branchId, day?` → the book, the day's figures, entries and close, `openDay`                         |
+| `cash-record`                                  | command, audited `cash.record`                                  | `cash.manage` at the branch                                            | `orgId, branchId, direction, amountMinor, reason`                                                           |
+| `cash-correct`                                 | command, audited `cash.correct`                                 | `cash.manage` at the entry's branch                                    | `orgId, entryId, direction, amountMinor, reason`                                                            |
+| `cash-topUpPetty`                              | command, audited `cash.pettyTopUp`                              | `cash.manage` at the branch                                            | `orgId, branchId, amountMinor, from` (`DRAWER`, `OFFICE`), `note`                                           |
+| `cash-spendPetty`                              | command, audited `cash.pettySpend`                              | as above                                                               | `orgId, branchId, amountMinor, paidTo, reason, receipt?` (`fileName, content` in base64), `noReceiptReason` |
+| `cash-receipt`                                 | query                                                           | `cash.view` at the entry's branch                                      | `orgId, entryId` → the file                                                                                 |
+| `cash-receivers`                               | query                                                           | `cash.manage` at the branch                                            | `orgId, branchId` → who may receive a handover                                                              |
+| `cash-handovers`                               | query                                                           | `cash.view` at the branch; without one, `cash.manage` for all branches | `orgId, branchId?`                                                                                          |
+| `cash-handOver`                                | command, audited `cash.handoverSubmit`                          | `cash.manage` at the branch                                            | `orgId, branchId, amountMinor, toUid, note`                                                                 |
+| `cash-receiveHandover` / `cash-returnHandover` | command, audited `cash.handoverReceive` / `cash.handoverReturn` | `cash.manage` for all branches, the person it was handed to            | `orgId, handoverId, countedMinor, note` / `orgId, handoverId, reason`                                       |
+| `cash-withdrawHandover`                        | command, audited `cash.handoverWithdraw`                        | `cash.manage` at the handover's branch                                 | `orgId, handoverId, reason`                                                                                 |
+| `cash-closeDay`                                | command, audited `cash.close`                                   | `cash.manage` at the branch                                            | `orgId, branchId, day?, countedMinor, denominations?, note`                                                 |
+| `cash-closes`                                  | query                                                           | `cash.view` at the branch                                              | `orgId, branchId`                                                                                           |
+| `cash-month`                                   | query                                                           | `cash.view` at the branch                                              | `orgId, branchId, month`                                                                                    |
+| `cash-overview`                                | query                                                           | `cash.view` (the branches it covers)                                   | `orgId`                                                                                                     |
+| `deliveries-feesWithRiders`                    | query                                                           | `cash.view` at the branch                                              | `orgId, branchId` → the fees in cash still with the riders, oldest first, and their total                   |
+| `deliveries-handInFees`                        | command, audited `cash.deliveryFees`                            | `cash.manage` at the branch (each delivery's own)                      | `orgId, branchId, deliveryIds` (1 to 50)                                                                    |
 
 Every `cash-*` action is in the `cashbook` module and takes a `requestId` (commands are replayed, never repeated);
 the two `deliveries-*` ones are in Home delivery's, and handing in also needs the cash book On at the branch.
 Entries at an archived branch are refused (`BRANCH_ARCHIVED`). Refusals in plain words: `CASH_SHORT`, `PETTY_SHORT`,
 `DAY_CLOSED`, `LATER_ENTRIES`, `NOT_RECEIVER`, `ALREADY_DECIDED`, `NOT_WITH_RIDER`.
 
-| Where | Holds |
-|---|---|
-| `orgs/{o}/cashBooks/{branchId}` | drawerMinor, pettyMinor, inTransitMinor, closedThrough, lastDay, lastClose{day, countedMinor, differenceMinor} |
-| `orgs/{o}/cashEntries/{id}` | branchId, book, kind, direction, amountMinor, balanceAfterMinor, day, month, number, note, payment / handover / expense / corrects (what it came from), from (a top-up), paidTo, receipt{path, bucket, contentType, size, fileName}, noReceiptReason, by{uid, name}, at |
-| `orgs/{o}/cashDays/{branchId}_{day}` | open{drawerMinor, pettyMinor}, drawerIn/OutMinor, pettyIn/OutMinor, entryCount, kinds.{kind}{inMinor, outMinor, count}, close{countedMinor, expectedMinor, differenceMinor, by} |
-| `orgs/{o}/cashHandovers/{id}` | branchId, branchName, number, amountMinor, status, from, to, note, day, entryId, countedMinor, differenceMinor, flagged, decidedBy, decidedAt, decisionNote, backEntryId |
-| `orgs/{o}/cashCloses/{branchId}_{day}` | expectedMinor, countedMinor, differenceMinor, flagged, pettyMinor, inTransitMinor, denominations, note, by, at |
-| `orgs/{o}/counters/cashEntries-{branchId}`, `cashHandovers-{branchId}` | the running numbers |
-| Storage `cash/{orgId}/{entryId}/…` | receipts (private) |
+| Where                                                                  | Holds                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `orgs/{o}/cashBooks/{branchId}`                                        | drawerMinor, pettyMinor, inTransitMinor, closedThrough, lastDay, lastClose{day, countedMinor, differenceMinor}                                                                                                                                                          |
+| `orgs/{o}/cashEntries/{id}`                                            | branchId, book, kind, direction, amountMinor, balanceAfterMinor, day, month, number, note, payment / handover / expense / corrects (what it came from), from (a top-up), paidTo, receipt{path, bucket, contentType, size, fileName}, noReceiptReason, by{uid, name}, at |
+| `orgs/{o}/cashDays/{branchId}_{day}`                                   | open{drawerMinor, pettyMinor}, drawerIn/OutMinor, pettyIn/OutMinor, entryCount, kinds.{kind}{inMinor, outMinor, count}, close{countedMinor, expectedMinor, differenceMinor, by}                                                                                         |
+| `orgs/{o}/cashHandovers/{id}`                                          | branchId, branchName, number, amountMinor, status, from, to, note, day, entryId, countedMinor, differenceMinor, flagged, decidedBy, decidedAt, decisionNote, backEntryId                                                                                                |
+| `orgs/{o}/cashCloses/{branchId}_{day}`                                 | expectedMinor, countedMinor, differenceMinor, flagged, pettyMinor, inTransitMinor, denominations, note, by, at                                                                                                                                                          |
+| `orgs/{o}/counters/cashEntries-{branchId}`, `cashHandovers-{branchId}` | the running numbers                                                                                                                                                                                                                                                     |
+| Storage `cash/{orgId}/{entryId}/…`                                     | receipts (private)                                                                                                                                                                                                                                                      |
 
 All are read and written only by the functions (the rules deny clients; a rules test checks each collection).
 Composite indexes: `cashEntries` (`branchId`, `day`, `number`), `cashHandovers` (`branchId`, `createdAt` desc) and

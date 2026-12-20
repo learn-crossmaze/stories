@@ -18,66 +18,66 @@
 
 ## 1. Repository audit (2026-09-27)
 
-| Item | Finding |
-|---|---|
-| Repository | `learn-crossmaze/stories` (GitHub, private) |
-| Commits / branches / files | **None.** The remote has no refs; the repository is empty. |
-| Flutter / Dart version | Not present (no `pubspec.yaml`) |
-| Firebase configuration | Not present (no `firebase.json`, `.firebaserc`, rules, indexes) |
-| Cloud Functions | Not present |
-| Screens / routes / models / state management | Not present |
-| Design system / reusable components | Not present |
-| Tests | Not present |
-| CI/CD | Not present (no `.github/workflows`) |
-| Environment configuration | Not present |
+| Item                                         | Finding                                                         |
+| -------------------------------------------- | --------------------------------------------------------------- |
+| Repository                                   | `learn-crossmaze/stories` (GitHub, private)                     |
+| Commits / branches / files                   | **None.** The remote has no refs; the repository is empty.      |
+| Flutter / Dart version                       | Not present (no `pubspec.yaml`)                                 |
+| Firebase configuration                       | Not present (no `firebase.json`, `.firebaserc`, rules, indexes) |
+| Cloud Functions                              | Not present                                                     |
+| Screens / routes / models / state management | Not present                                                     |
+| Design system / reusable components          | Not present                                                     |
+| Tests                                        | Not present                                                     |
+| CI/CD                                        | Not present (no `.github/workflows`)                            |
+| Environment configuration                    | Not present                                                     |
 
 **Conclusion:** greenfield. There is nothing to reuse, refactor, or conflict with. We adopt the target stack directly
 (the brief allows this when the repository is empty).
 
 ### 1.1 Development-container audit
 
-| Tool | Status | Impact |
-|---|---|---|
-| Node.js 22 / npm | Available | Cloud Functions (TypeScript), Firebase CLI, rules tests |
-| Java | Available | Required by Firestore/Auth/Storage emulators |
-| Flutter / Dart SDK | **Not installed**; SDK download host is reachable | Phase 0 installs a pinned Flutter SDK (via a SessionStart hook) so `flutter analyze/test` run in every session |
-| Firebase CLI | Not installed; npm reachable | Installed as a dev dependency (`firebase-tools`) — pinned, no global install |
-| firebase.google.com | Blocked by proxy | Not required for emulators; real project deploys happen from GitHub Actions |
+| Tool                | Status                                            | Impact                                                                                                         |
+| ------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Node.js 22 / npm    | Available                                         | Cloud Functions (TypeScript), Firebase CLI, rules tests                                                        |
+| Java                | Available                                         | Required by Firestore/Auth/Storage emulators                                                                   |
+| Flutter / Dart SDK  | **Not installed**; SDK download host is reachable | Phase 0 installs a pinned Flutter SDK (via a SessionStart hook) so `flutter analyze/test` run in every session |
+| Firebase CLI        | Not installed; npm reachable                      | Installed as a dev dependency (`firebase-tools`) — pinned, no global install                                   |
+| firebase.google.com | Blocked by proxy                                  | Not required for emulators; real project deploys happen from GitHub Actions                                    |
 
 ### 1.2 Technology stack verification
 
-| Required | Current | Action |
-|---|---|---|
-| Flutter + Dart (Material 3) | absent | Adopt — Flutter stable (3.3x), Dart 3.x, null-safe |
-| Firebase Auth | absent | Adopt — email/password, phone OTP, Google |
-| Cloud Firestore | absent | Adopt — sole transactional DB |
-| Cloud Functions | absent | Adopt — **2nd gen, TypeScript, Node 22** |
-| Firebase Storage | absent | Adopt |
-| FCM, Crashlytics, Analytics, App Check | absent | Adopt (Crashlytics mobile-only; App Check reCAPTCHA Enterprise on web, Play Integrity / App Attest on mobile) |
-| Firebase Hosting | absent | Adopt — Flutter Web |
-| Emulator Suite | absent | Adopt — Auth, Firestore, Functions, Storage, Pub/Sub (scheduled jobs) |
-| GitHub + GitHub Actions | repo exists, no CI | Adopt |
-| Riverpod / GoRouter | absent | Adopt — Riverpod 2.x with code generation, GoRouter |
-| Freezed + json_serializable | absent | Adopt for domain models |
+| Required                               | Current            | Action                                                                                                        |
+| -------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Flutter + Dart (Material 3)            | absent             | Adopt — Flutter stable (3.3x), Dart 3.x, null-safe                                                            |
+| Firebase Auth                          | absent             | Adopt — email/password, phone OTP, Google                                                                     |
+| Cloud Firestore                        | absent             | Adopt — sole transactional DB                                                                                 |
+| Cloud Functions                        | absent             | Adopt — **2nd gen, TypeScript, Node 22**                                                                      |
+| Firebase Storage                       | absent             | Adopt                                                                                                         |
+| FCM, Crashlytics, Analytics, App Check | absent             | Adopt (Crashlytics mobile-only; App Check reCAPTCHA Enterprise on web, Play Integrity / App Attest on mobile) |
+| Firebase Hosting                       | absent             | Adopt — Flutter Web                                                                                           |
+| Emulator Suite                         | absent             | Adopt — Auth, Firestore, Functions, Storage, Pub/Sub (scheduled jobs)                                         |
+| GitHub + GitHub Actions                | repo exists, no CI | Adopt                                                                                                         |
+| Riverpod / GoRouter                    | absent             | Adopt — Riverpod 2.x with code generation, GoRouter                                                           |
+| Freezed + json_serializable            | absent             | Adopt for domain models                                                                                       |
 
 No deviations from the required stack are proposed.
 
 ### 1.3 Technical & security risks identified up-front
 
-| # | Risk | Mitigation |
-|---|---|---|
-| R1 | Firestore has no joins, no unique constraints, no cross-document `CHECK`s | All invariant-bearing writes go through Cloud Functions inside Firestore transactions; uniqueness via *index documents* (e.g. `barcodes/{barcode}`) created in the same transaction |
-| R2 | Custom-claims size limit (1000 bytes) vs. multi-org, multi-branch staff | Claims carry only compact role/branch scope; authoritative membership lives in Firestore (see RBAC.md §4) |
-| R3 | Scheduled functions retry / overlap | Deterministic document IDs for generated records (tasks, attendance, reminders) make generation idempotent |
-| R4 | Hot documents (global counters, per-branch daily stats) | Per-scope counters, sharded counters for high-write aggregates, human-readable codes allocated per scope |
-| R5 | Clients writing financial/inventory state directly | Rules **deny client writes** on every invariant-bearing collection; only the Admin SDK (functions) writes them |
-| R6 | Offline cache showing stale availability or unconfirmed operations as done | Critical operations are callables (online-only); UI shows `Syncing / Confirmed / Failed` states; no optimistic success. Lists a page kept from an earlier visit are session memory only, always read again, and never used for availability, limits or money (§3, Loading) |
-| R7 | Cost blow-ups from listeners and dashboard aggregation | Listeners only where real-time matters (librarian queue, delivery status, my tasks); dashboards read pre-aggregated summary docs |
-| R8 | Firestore search is weak (no full-text) | `SearchService` abstraction; Phase 1 uses normalized prefix tokens + exact ISBN/barcode lookups; can be swapped for Typesense/Algolia extension later without UI changes |
-| R9 | Time zones (attendance, task due times, subscription end) | All instants stored as UTC `Timestamp`; every branch has an IANA `timeZone`; calendar keys (`2026-09-27`) computed in branch-local time |
-| R10 | Money rounding | All money stored as **integer minor units** (paise) + ISO currency; never floating point |
-| R11 | Flutter Web bundle serving both members and admins | Single codebase, but two web entrypoints/hosting sites (member vs. staff console) so the member bundle stays lean — decided in M0 |
-| R12 | Cloud Functions require the Blaze (pay-as-you-go) plan | Needs to be enabled on `stories-dev/staging/prod` by the project owner |
+| #   | Risk                                                                       | Mitigation                                                                                                                                                                                                                                                                 |
+| --- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Firestore has no joins, no unique constraints, no cross-document `CHECK`s  | All invariant-bearing writes go through Cloud Functions inside Firestore transactions; uniqueness via _index documents_ (e.g. `barcodes/{barcode}`) created in the same transaction                                                                                        |
+| R2  | Custom-claims size limit (1000 bytes) vs. multi-org, multi-branch staff    | Claims carry only compact role/branch scope; authoritative membership lives in Firestore (see RBAC.md §4)                                                                                                                                                                  |
+| R3  | Scheduled functions retry / overlap                                        | Deterministic document IDs for generated records (tasks, attendance, reminders) make generation idempotent                                                                                                                                                                 |
+| R4  | Hot documents (global counters, per-branch daily stats)                    | Per-scope counters, sharded counters for high-write aggregates, human-readable codes allocated per scope                                                                                                                                                                   |
+| R5  | Clients writing financial/inventory state directly                         | Rules **deny client writes** on every invariant-bearing collection; only the Admin SDK (functions) writes them                                                                                                                                                             |
+| R6  | Offline cache showing stale availability or unconfirmed operations as done | Critical operations are callables (online-only); UI shows `Syncing / Confirmed / Failed` states; no optimistic success. Lists a page kept from an earlier visit are session memory only, always read again, and never used for availability, limits or money (§3, Loading) |
+| R7  | Cost blow-ups from listeners and dashboard aggregation                     | Listeners only where real-time matters (librarian queue, delivery status, my tasks); dashboards read pre-aggregated summary docs                                                                                                                                           |
+| R8  | Firestore search is weak (no full-text)                                    | `SearchService` abstraction; Phase 1 uses normalized prefix tokens + exact ISBN/barcode lookups; can be swapped for Typesense/Algolia extension later without UI changes                                                                                                   |
+| R9  | Time zones (attendance, task due times, subscription end)                  | All instants stored as UTC `Timestamp`; every branch has an IANA `timeZone`; calendar keys (`2026-09-27`) computed in branch-local time                                                                                                                                    |
+| R10 | Money rounding                                                             | All money stored as **integer minor units** (paise) + ISO currency; never floating point                                                                                                                                                                                   |
+| R11 | Flutter Web bundle serving both members and admins                         | Single codebase, but two web entrypoints/hosting sites (member vs. staff console) so the member bundle stays lean — decided in M0                                                                                                                                          |
+| R12 | Cloud Functions require the Blaze (pay-as-you-go) plan                     | Needs to be enabled on `stories-dev/staging/prod` by the project owner                                                                                                                                                                                                     |
 
 ---
 
@@ -123,15 +123,15 @@ No deviations from the required stack are proposed.
 
 ### 2.1 Where business logic lives
 
-| Layer | Responsibility | Never does |
-|---|---|---|
-| Flutter | Presentation, input validation for UX, state, offline-tolerant reads | Decide availability, borrowing limits, money, statuses |
-| Security Rules | Read authorization (org/branch/role/ownership), write authorization for the few client-writable docs, field-shape validation on those | Complex cross-document business rules |
+| Layer           | Responsibility                                                                                                                           | Never does                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Flutter         | Presentation, input validation for UX, state, offline-tolerant reads                                                                     | Decide availability, borrowing limits, money, statuses                        |
+| Security Rules  | Read authorization (org/branch/role/ownership), write authorization for the few client-writable docs, field-shape validation on those    | Complex cross-document business rules                                         |
 | Cloud Functions | Every state change with an invariant: circulation, subscriptions, deposits, payments, delivery, attendance, leave, payroll, tasks, audit | Trust anything from the client beyond the authenticated uid + validated input |
-| Firestore | Source of truth | — |
-| Storage | Binary files; Firestore holds metadata + path | — |
+| Firestore       | Source of truth                                                                                                                          | —                                                                             |
+| Storage         | Binary files; Firestore holds metadata + path                                                                                            | —                                                                             |
 
-**Write policy (important):** clients write directly *only* to low-risk, self-owned documents — notification read
+**Write policy (important):** clients write directly _only_ to low-risk, self-owned documents — notification read
 flags, wishlist, preferences, draft checklist responses, and file uploads to their own staging paths. Everything else is
 written by functions. This makes rules simpler (mostly read rules), makes audit logging uniform (one server-side
 helper), and makes concurrency testable.
@@ -279,6 +279,7 @@ stories/
     `admin/attention.ts`, covered by `test/attention.test.ts`.
 
   The menu only arranges screens; the rules and functions still check every read and write.
+
 - **Menus and page access:** the menu is defined once in `apps/web/src/admin/nav.ts` (`MENU`): pages and groups of
   pages, at most one level deep, with icon, who sees each item and who may open the page. Routes in `AdminApp.tsx`
   take their guard from it.
@@ -325,12 +326,12 @@ stories/
     and Open in new tab stay on PDFs and pictures; blob addresses are freed a minute after it closes.
   - **Exports** (`shared/xlsx.ts`, `admin/components/ExportMenu.tsx`, `admin/exports.ts`): a small dependency-free
     XLSX writer (stored zip, inline strings, bold heading and frozen first row) and CSV with a BOM, where a cell
-    starting with `=`, `+`, `-` or `@` is kept as text. *Export* is shown only where the page already shows the
+    starting with `=`, `+`, `-` or `@` is kept as text. _Export_ is shown only where the page already shows the
     rows; paged lists are read again by `collectPages` (500 a time, up to 5,000, saying when rows were left out),
     and files are named by what, the branch and the India date (`exportName`). Business dates in India come from `shared/dates.ts` (`todayIST`,
-  `monthIST`, `addDays`, `daysUntil`). Money: `money` (paise) and `rupees` (whole rupees, payroll) in
-  `shared/format.ts`. On the server, `core/time.ts` has the dates and `core/pdfText.ts` makes text safe for the
-  standard PDF fonts.
+    `monthIST`, `addDays`, `daysUntil`). Money: `money` (paise) and `rupees` (whole rupees, payroll) in
+    `shared/format.ts`. On the server, `core/time.ts` has the dates and `core/pdfText.ts` makes text safe for the
+    standard PDF fonts.
 - **Phone numbers** show with `PhoneLink` (`shared/PhoneLink.tsx`): the number calls it (`tel:`, in international
   form, India when no country is typed) and a WhatsApp button beside a mobile opens a chat (`wa.me`), with a
   message typed in where one fits. A number typed with a leading 0 is taken for a landline: call only.
@@ -504,7 +505,7 @@ so it undoes nothing the handler already did (see Fail closed below).
   `idempotency/{fn}:{uid}:{requestId}` with the result (TTL 30 days); a retry returns it. The web retries transient
   failures with the same id. Webhooks dedupe on the gateway's own ids; scheduled jobs use deterministic ids (e.g.
   one renewal reminder per plan and threshold).
-- **Audit:** `recordAudit(tx, …)` is called *inside* the same transaction as the change, so an audited change can
+- **Audit:** `recordAudit(tx, …)` is called _inside_ the same transaction as the change, so an audited change can
   never commit without its audit entry. In an organization an entry is two documents: the line
   (`orgs/{o}/auditLogs/{id}`: who, what, which record, when, where, why), read by every `audit.view` holder at the
   branch, and its details (`orgs/{o}/auditDetails/{same id}`: before and after), read only by those who also hold the
@@ -640,11 +641,11 @@ entrypoints) + `flutter build apk --debug` as build validation. PR preview chann
 **CD:** Workload Identity Federation from GitHub Actions to each GCP project (no long-lived JSON keys); per-environment
 GitHub Environments with required reviewers on `prod`.
 
-| Environment | Firebase project | Deploy from | Data |
-|---|---|---|---|
-| Development | `stories-dev` | `develop` | seed/demo only |
-| Staging | `stories-staging` | `release/*` | anonymized/seed |
-| Production | `stories-prod` | tagged `main`, manual approval | real |
+| Environment | Firebase project  | Deploy from                    | Data            |
+| ----------- | ----------------- | ------------------------------ | --------------- |
+| Development | `stories-dev`     | `develop`                      | seed/demo only  |
+| Staging     | `stories-staging` | `release/*`                    | anonymized/seed |
+| Production  | `stories-prod`    | tagged `main`, manual approval | real            |
 
 Backups: Firestore **PITR** (7-day) + scheduled daily managed exports to a separate GCS bucket with retention lock;
 quarterly restore drill into staging. Documented in DEPLOYMENT.md at M0.

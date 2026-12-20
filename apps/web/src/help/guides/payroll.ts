@@ -4,8 +4,7 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'payroll',
   title: 'Payroll',
-  summary:
-    'Work out a month\'s pay from finalized attendance, check it, and send it for approval. Approval publishes the payslips to each person.',
+  summary: "Work out a month's pay from finalized attendance, check it, and send it for approval. Approval publishes the payslips to each person.",
   where: 'Staff → Payroll; Master control → Payroll settings',
   roles: ['HR_ADMIN', 'FINANCE_ADMIN', 'BRANCH_OWNER'],
   routes: [paths.adminPayroll, paths.adminSettingsPayroll],
@@ -22,7 +21,7 @@ export const guide: Guide = {
     {
       title: 'Prepare a month',
       steps: [
-        'Finalize the month\'s attendance first (Attendance → Month).',
+        "Finalize the month's attendance first (Attendance → Month).",
         'Open Payroll, choose the month and where, and press "Prepare payroll".',
         'Fix anything under "Problems to fix" (a missing salary, for example). Use "TDS and extras" for income tax and one-off earnings or deductions.',
         'If something changed since, the run says so: press "Prepare again".',
@@ -62,7 +61,7 @@ export const guide: Guide = {
   ],
   tips: [
     'Payroll is in whole rupees. Earnings are paid for payable days out of the days in the month.',
-    'Professional tax follows the slabs of the branch\'s state when Payroll settings have them, otherwise the organization\'s.',
+    "Professional tax follows the slabs of the branch's state when Payroll settings have them, otherwise the organization's.",
     'A new version of Payroll settings applies from its month; approved payroll keeps the settings it used.',
     'Export the salary register to Excel or CSV from the run.',
     'Payslips open in the file viewer with "View"; "Download" saves the PDF.',

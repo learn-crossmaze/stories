@@ -35,68 +35,64 @@ const note = z.string().trim().max(500).default('');
 const ref_ = (orgId: string, employeeId: string, day: string) => compOffsCol(orgId).doc(`${employeeId}_${day}`);
 
 /** Asks for a comp-off for a day worked off: one's own, or with `employeeId` by a leave approver at their branch. */
-export const request = command(
-  'leave-compOffRequest',
-  z.strictObject({ orgId: id, employeeId: id.optional(), date, reason }),
-  async ({ actor, input, requestId }, tx) => {
-    const employee = input.employeeId ? await loadEmployee(tx, input.orgId, input.employeeId) : await ownEmployee(tx, input.orgId, actor);
-    const self = isOwnRecord(actor, employee);
-    const branchId = (employee.get('branchId') as string | null) ?? null;
-    if (!self) await requireFor(actor, 'leave.approve', input.orgId, branchId, tx);
-    await requireModuleAt(input.orgId, 'leave', branchId);
-    ensureWorking(employee, input.date);
-    const today = businessDate(Date.now());
-    if (input.date >= today) throw errors.invalid('Ask for a comp-off once the day is over.', 'date');
-    const policy = await employeePolicy(reader(tx), input.orgId, employee);
-    const expiryDays = policy.rulesIn(monthOf(input.date)).compOffDays;
-    if (!expiryDays) throw errors.conflict('NO_COMP_OFF', `${self ? 'Your' : `${employee.get('fullName')}'s`} leave policy has no comp-off.`);
-    const expiresOn = compOffExpiry(input.date, expiryDays);
-    if (expiresOn < today) throw errors.conflict('COMP_OFF_LAPSED', `A comp-off for ${input.date} would have expired on ${expiresOn}: it is too late to ask.`, 'date');
-    const ref = ref_(input.orgId, employee.id, input.date);
-    const [existing, day, ctx] = await Promise.all([tx.get(ref), tx.get(recordRef(input.orgId, employee.id, input.date)), dayContext(tx, input.orgId, employee, input.date)]);
-    if (existing.exists && existing.get('status') !== 'REJECTED' && existing.get('status') !== 'CANCELLED')
-      throw errors.conflict('COMP_OFF_EXISTS', `A comp-off for ${input.date} is already ${existing.get('status') === 'PENDING' ? 'waiting for approval' : 'given'}.`, 'date');
-    if (!ctx.weeklyOff && !ctx.holiday) throw errors.conflict('NOT_DAY_OFF', `${input.date} was a working day${self ? ' for you' : ''}: a comp-off is for working on a weekly off or a holiday.`, 'date');
-    const worked = ms(day.get('checkIn')) && ms(day.get('checkOut')) ? (day.get('status') as string) : null;
-    if (worked !== 'PRESENT' && worked !== 'HALF_DAY') throw errors.conflict('NOT_WORKED', `The attendance for ${input.date} shows no full or half day's work.`, 'date');
-    const days = worked === 'PRESENT' ? 1 : 0.5;
-    // To the person's manager first, where the organization has reporting lines on (D64).
-    const line = await startLine(tx, input.orgId, employee, 'leave.approve');
-    const record = {
-      orgId: input.orgId,
-      employeeId: employee.id,
-      employeeName: employee.get('fullName'),
-      employeeCode: employee.get('code'),
-      employeeUid: employee.get('uid') ?? null,
-      branchId,
-      date: input.date,
-      year: input.date.slice(0, 4),
-      dayOff: ctx.holiday ? 'HOLIDAY' : 'WEEKLY_OFF',
-      workedMinutes: (day.get('workedMinutes') as number | undefined) ?? 0,
-      days,
-      expiresOn,
-      reason: input.reason,
-      status: existing.exists ? compOffMachine.assert(existing.get('status'), 'PENDING') : compOffMachine.start('PENDING'),
-      requestedBy: actor.uid,
-      requestedAt: FieldValue.serverTimestamp(),
-      decidedBy: null,
-      decisionNote: null,
-      lapsedDays: null,
-      line,
-    };
-    tx.set(ref, record);
-    tellManager(tx, input.orgId, line, 'compOffs', record, requestId, actor.uid);
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: 'leave.compOffRequest',
-      entityType: 'employee',
-      entityId: employee.id,
-      branchId,
-      after: { compOffId: ref.id, date: input.date, days, expiresOn, self },
-      reason: input.reason,
-    });
-    return { compOffId: ref.id, days, expiresOn };
-  },
-);
+export const request = command('leave-compOffRequest', z.strictObject({ orgId: id, employeeId: id.optional(), date, reason }), async ({ actor, input, requestId }, tx) => {
+  const employee = input.employeeId ? await loadEmployee(tx, input.orgId, input.employeeId) : await ownEmployee(tx, input.orgId, actor);
+  const self = isOwnRecord(actor, employee);
+  const branchId = (employee.get('branchId') as string | null) ?? null;
+  if (!self) await requireFor(actor, 'leave.approve', input.orgId, branchId, tx);
+  await requireModuleAt(input.orgId, 'leave', branchId);
+  ensureWorking(employee, input.date);
+  const today = businessDate(Date.now());
+  if (input.date >= today) throw errors.invalid('Ask for a comp-off once the day is over.', 'date');
+  const policy = await employeePolicy(reader(tx), input.orgId, employee);
+  const expiryDays = policy.rulesIn(monthOf(input.date)).compOffDays;
+  if (!expiryDays) throw errors.conflict('NO_COMP_OFF', `${self ? 'Your' : `${employee.get('fullName')}'s`} leave policy has no comp-off.`);
+  const expiresOn = compOffExpiry(input.date, expiryDays);
+  if (expiresOn < today) throw errors.conflict('COMP_OFF_LAPSED', `A comp-off for ${input.date} would have expired on ${expiresOn}: it is too late to ask.`, 'date');
+  const ref = ref_(input.orgId, employee.id, input.date);
+  const [existing, day, ctx] = await Promise.all([tx.get(ref), tx.get(recordRef(input.orgId, employee.id, input.date)), dayContext(tx, input.orgId, employee, input.date)]);
+  if (existing.exists && existing.get('status') !== 'REJECTED' && existing.get('status') !== 'CANCELLED')
+    throw errors.conflict('COMP_OFF_EXISTS', `A comp-off for ${input.date} is already ${existing.get('status') === 'PENDING' ? 'waiting for approval' : 'given'}.`, 'date');
+  if (!ctx.weeklyOff && !ctx.holiday) throw errors.conflict('NOT_DAY_OFF', `${input.date} was a working day${self ? ' for you' : ''}: a comp-off is for working on a weekly off or a holiday.`, 'date');
+  const worked = ms(day.get('checkIn')) && ms(day.get('checkOut')) ? (day.get('status') as string) : null;
+  if (worked !== 'PRESENT' && worked !== 'HALF_DAY') throw errors.conflict('NOT_WORKED', `The attendance for ${input.date} shows no full or half day's work.`, 'date');
+  const days = worked === 'PRESENT' ? 1 : 0.5;
+  // To the person's manager first, where the organization has reporting lines on (D64).
+  const line = await startLine(tx, input.orgId, employee, 'leave.approve');
+  const record = {
+    orgId: input.orgId,
+    employeeId: employee.id,
+    employeeName: employee.get('fullName'),
+    employeeCode: employee.get('code'),
+    employeeUid: employee.get('uid') ?? null,
+    branchId,
+    date: input.date,
+    year: input.date.slice(0, 4),
+    dayOff: ctx.holiday ? 'HOLIDAY' : 'WEEKLY_OFF',
+    workedMinutes: (day.get('workedMinutes') as number | undefined) ?? 0,
+    days,
+    expiresOn,
+    reason: input.reason,
+    status: existing.exists ? compOffMachine.assert(existing.get('status'), 'PENDING') : compOffMachine.start('PENDING'),
+    requestedBy: actor.uid,
+    requestedAt: FieldValue.serverTimestamp(),
+    decidedBy: null,
+    decisionNote: null,
+    lapsedDays: null,
+    line,
+  };
+  tx.set(ref, record);
+  tellManager(tx, input.orgId, line, 'compOffs', record, requestId, actor.uid);
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: 'leave.compOffRequest',
+    entityType: 'employee',
+    entityId: employee.id,
+    branchId,
+    after: { compOffId: ref.id, date: input.date, days, expiresOn, self },
+    reason: input.reason,
+  });
+  return { compOffId: ref.id, days, expiresOn };
+});
 
 async function loadCompOff(tx: Transaction, orgId: string, compOffId: string) {
   const snap = await tx.get(compOffsCol(orgId).doc(compOffId));
@@ -105,58 +101,62 @@ async function loadCompOff(tx: Transaction, orgId: string, compOffId: string) {
 }
 
 /** A leave approver at the person's branch approves (the days are credited) or rejects; never their own. */
-export const decide = command(
-  'leave-compOffDecide',
-  z.strictObject({ orgId: id, compOffId: id, decision: z.enum(['APPROVE', 'REJECT']), note }),
-  async ({ actor, input, requestId }, tx) => {
-    const req = await loadCompOff(tx, input.orgId, input.compOffId);
-    const employee = await loadEmployee(tx, input.orgId, req.get('employeeId'));
-    const branchId = (employee.get('branchId') as string | null) ?? null;
-    if (!(await canFor(actor, 'leave.approve', input.orgId, branchId, tx))) throw errors.forbidden();
-    if (req.get('status') !== 'PENDING') throw errors.conflict('NOT_PENDING', 'This comp-off has already been decided.');
-    if (req.get('employeeUid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't approve your own comp-off.");
-    await requireTurn(tx, actor, input.orgId, req, 'leave.approve', branchId);
-    if (input.decision === 'REJECT' && input.note.length < 3) throw errors.invalid('Say why the comp-off is rejected.', 'note');
-    const approve = input.decision === 'APPROVE';
-    const days = req.get('days') as number;
-    const y = req.get('year') as string;
-    if (approve && (req.get('expiresOn') as string) < businessDate(Date.now())) throw errors.conflict('COMP_OFF_LAPSED', `This comp-off would have expired on ${req.get('expiresOn')}.`);
-    tx.update(req.ref, {
-      status: compOffMachine.assert(req.get('status'), approve ? 'APPROVED' : 'REJECTED'),
-      decidedBy: actor.uid,
-      decidedByEmail: actor.email,
-      decidedAt: FieldValue.serverTimestamp(),
-      decisionNote: input.note || null,
+export const decide = command('leave-compOffDecide', z.strictObject({ orgId: id, compOffId: id, decision: z.enum(['APPROVE', 'REJECT']), note }), async ({ actor, input, requestId }, tx) => {
+  const req = await loadCompOff(tx, input.orgId, input.compOffId);
+  const employee = await loadEmployee(tx, input.orgId, req.get('employeeId'));
+  const branchId = (employee.get('branchId') as string | null) ?? null;
+  if (!(await canFor(actor, 'leave.approve', input.orgId, branchId, tx))) throw errors.forbidden();
+  if (req.get('status') !== 'PENDING') throw errors.conflict('NOT_PENDING', 'This comp-off has already been decided.');
+  if (req.get('employeeUid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't approve your own comp-off.");
+  await requireTurn(tx, actor, input.orgId, req, 'leave.approve', branchId);
+  if (input.decision === 'REJECT' && input.note.length < 3) throw errors.invalid('Say why the comp-off is rejected.', 'note');
+  const approve = input.decision === 'APPROVE';
+  const days = req.get('days') as number;
+  const y = req.get('year') as string;
+  if (approve && (req.get('expiresOn') as string) < businessDate(Date.now())) throw errors.conflict('COMP_OFF_LAPSED', `This comp-off would have expired on ${req.get('expiresOn')}.`);
+  tx.update(req.ref, {
+    status: compOffMachine.assert(req.get('status'), approve ? 'APPROVED' : 'REJECTED'),
+    decidedBy: actor.uid,
+    decidedByEmail: actor.email,
+    decidedAt: FieldValue.serverTimestamp(),
+    decisionNote: input.note || null,
+  });
+  if (approve) {
+    ledger(tx, `${req.id}_credit`, input.orgId, employee, {
+      year: y,
+      typeId: COMP_OFF_TYPE,
+      kind: 'COMP_OFF',
+      days,
+      by: actor.uid,
+      note: `Worked on ${req.get('date')}; expires ${req.get('expiresOn')}`,
+      period: req.get('date') as string,
     });
-    if (approve) {
-      ledger(tx, `${req.id}_credit`, input.orgId, employee, { year: y, typeId: COMP_OFF_TYPE, kind: 'COMP_OFF', days, by: actor.uid, note: `Worked on ${req.get('date')}; expires ${req.get('expiresOn')}`, period: req.get('date') as string });
-      bump(tx, input.orgId, employee, y, COMP_OFF_TYPE, { credited: days });
-    }
-    notify(
-      tx,
-      req.get('employeeUid'),
-      {
-        orgId: input.orgId,
-        kind: approve ? 'leave.approved' : 'leave.rejected',
-        title: approve ? `Comp-off for ${req.get('date')} approved: ${days} day${days === 1 ? '' : 's'}, to take by ${req.get('expiresOn')}` : `Comp-off for ${req.get('date')} not approved`,
-        body: input.note || undefined,
-        link: LINKS.myLeave,
-        key: requestId,
-        branchId,
-      },
-      actor.uid,
-    );
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: approve ? 'leave.compOffApprove' : 'leave.compOffReject',
-      entityType: 'employee',
-      entityId: employee.id,
+    bump(tx, input.orgId, employee, y, COMP_OFF_TYPE, { credited: days });
+  }
+  notify(
+    tx,
+    req.get('employeeUid'),
+    {
+      orgId: input.orgId,
+      kind: approve ? 'leave.approved' : 'leave.rejected',
+      title: approve ? `Comp-off for ${req.get('date')} approved: ${days} day${days === 1 ? '' : 's'}, to take by ${req.get('expiresOn')}` : `Comp-off for ${req.get('date')} not approved`,
+      body: input.note || undefined,
+      link: LINKS.myLeave,
+      key: requestId,
       branchId,
-      after: { compOffId: req.id, date: req.get('date'), days, expiresOn: req.get('expiresOn') },
-      reason: input.note || null,
-    });
-    return { compOffId: req.id, status: approve ? 'APPROVED' : 'REJECTED' };
-  },
-);
+    },
+    actor.uid,
+  );
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: approve ? 'leave.compOffApprove' : 'leave.compOffReject',
+    entityType: 'employee',
+    entityId: employee.id,
+    branchId,
+    after: { compOffId: req.id, date: req.get('date'), days, expiresOn: req.get('expiresOn') },
+    reason: input.note || null,
+  });
+  return { compOffId: req.id, status: approve ? 'APPROVED' : 'REJECTED' };
+});
 
 /** The person withdraws a comp-off request that still waits. */
 export const cancel = command('leave-compOffCancel', z.strictObject({ orgId: id, compOffId: id }), async ({ actor, input, requestId }, tx) => {
@@ -202,7 +202,15 @@ async function expireOne(orgId: string, compOffId: string, today: string): Promi
     const lapse = days2(Math.max(0, Math.min(unused, available(balance, COMP_OFF_TYPE))));
     tx.update(req.ref, { status: compOffMachine.assert(req.get('status'), 'EXPIRED'), lapsedDays: lapse, expiredAt: FieldValue.serverTimestamp() });
     if (lapse > 0 && employee.exists) {
-      ledger(tx, `${req.id}_expired`, orgId, employee, { year: y, typeId: COMP_OFF_TYPE, kind: 'EXPIRED', days: -lapse, by: 'system', note: `Comp-off for ${req.get('date')} expired`, period: req.get('date') as string });
+      ledger(tx, `${req.id}_expired`, orgId, employee, {
+        year: y,
+        typeId: COMP_OFF_TYPE,
+        kind: 'EXPIRED',
+        days: -lapse,
+        by: 'system',
+        note: `Comp-off for ${req.get('date')} expired`,
+        period: req.get('date') as string,
+      });
       bump(tx, orgId, employee, y, COMP_OFF_TYPE, { adjusted: -lapse });
     }
     recordAudit(tx, { actorUid: 'system' }, orgId, {

@@ -14,7 +14,7 @@ export const guide: Guide = {
     {
       title: 'Look at the overviews',
       steps: [
-        'Members overview: where members\' paid terms stand (paid up, ending soon, lapsed, never subscribed) and how many joined each month. Press a stage to open its list.',
+        "Members overview: where members' paid terms stand (paid up, ending soon, lapsed, never subscribed) and how many joined each month. Press a stage to open its list.",
         'Lending overview: books out now, issues and returns each month, and the titles borrowed most.',
         'Catalogue overview: titles in the catalogue, the copies here by status, and what was added each month.',
         'Each chart has "Show the numbers" for the table behind it.',
@@ -24,7 +24,7 @@ export const guide: Guide = {
       title: 'Print the monthly report',
       steps: [
         'Open Organization → Monthly report and choose the month.',
-        'It shows one branch\'s month beside the month before, against its targets, and what needs a look.',
+        "It shows one branch's month beside the month before, against its targets, and what needs a look.",
         'Press "Print or save as PDF".',
       ],
     },
@@ -58,7 +58,7 @@ export const guide: Guide = {
   tips: [
     'The overviews and the monthly report are about the branch chosen at the top of the console.',
     'Branches side by side needs access to every branch.',
-    'The overviews only count: they never show a member\'s name.',
+    "The overviews only count: they never show a member's name.",
     'Figures for a part of Stories switched off at a branch are not counted, and the page says so.',
   ],
 };

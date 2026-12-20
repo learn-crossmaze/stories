@@ -47,7 +47,13 @@ describe('myEmployee', () => {
     vi.advanceTimersByTime(59_000);
     await myEmployee('o1', 'u1');
     expect(world.asked).toHaveLength(1);
-    expect(world.asked[0]).toMatchObject({ path: 'orgs/o1/employees', filters: [{ field: 'uid', value: 'u1' }, { field: 'limit', value: 1 }] });
+    expect(world.asked[0]).toMatchObject({
+      path: 'orgs/o1/employees',
+      filters: [
+        { field: 'uid', value: 'u1' },
+        { field: 'limit', value: 1 },
+      ],
+    });
   });
 
   it('reads again after a minute, and at once after forgetMyEmployee', async () => {
@@ -115,13 +121,30 @@ describe("the person's own day", () => {
   it('is asked for by account and date only (what the rules allow, with no index of its own)', async () => {
     world.answer = () => [{ id: 'e1_2026-11-12', date: '2026-11-12', status: 'IN_PROGRESS', checkIn: null, checkOut: null }];
     expect(await myDay('o1', 'u1', '2026-11-12')).toMatchObject({ id: 'e1_2026-11-12', status: 'IN_PROGRESS' });
-    expect(world.asked[0]).toEqual({ path: 'orgs/o1/attendance', filters: [{ field: 'employeeUid', value: 'u1' }, { field: 'date', value: '2026-11-12' }, { field: 'limit', value: 1 }] });
+    expect(world.asked[0]).toEqual({
+      path: 'orgs/o1/attendance',
+      filters: [
+        { field: 'employeeUid', value: 'u1' },
+        { field: 'date', value: '2026-11-12' },
+        { field: 'limit', value: 1 },
+      ],
+    });
     world.answer = () => [];
     expect(await myDay('o1', 'u1', '2026-11-13')).toBeNull();
   });
 
   it('is taken from what a punch answers, without reading it again', () => {
-    const result = { date: '2026-11-12', status: 'PRESENT' as const, late: true, lateMinutes: 12, earlyExit: false, missedCheckout: false, workedMinutes: 480, checkIn: 1_800_000_000_000, checkOut: 1_800_000_030_000 };
+    const result = {
+      date: '2026-11-12',
+      status: 'PRESENT' as const,
+      late: true,
+      lateMinutes: 12,
+      earlyExit: false,
+      missedCheckout: false,
+      workedMinutes: 480,
+      checkIn: 1_800_000_000_000,
+      checkOut: 1_800_000_030_000,
+    };
     expect(dayAfterPunch(result, '2026-11-12')).toEqual({ ...result, checkIn: new Date(1_800_000_000_000), checkOut: new Date(1_800_000_030_000) });
     expect(dayAfterPunch({ ...result, status: 'IN_PROGRESS', checkOut: null }, '2026-11-12')).toMatchObject({ checkOut: null, late: true, lateMinutes: 12 });
     // A check-out that closed yesterday's overnight day: today has nothing recorded.

@@ -31,11 +31,7 @@ export const show = query(
     const value = await db.runTransaction(async (tx) => {
       const { ref, entry } = await loadEntry(tx, input.orgId, input.vaultEntryId);
       const sealedAt = secretRef(input.orgId, input.vaultEntryId);
-      const [access, profileSnap, secret] = await Promise.all([
-        accessTo(actor, input.orgId, entry, tx),
-        tx.get(db.doc(`users/${actor.uid}`)),
-        tx.get(sealedAt),
-      ]);
+      const [access, profileSnap, secret] = await Promise.all([accessTo(actor, input.orgId, entry, tx), tx.get(db.doc(`users/${actor.uid}`)), tx.get(sealedAt)]);
       if (!access.manage && !access.named) throw errors.forbidden('This password isn’t shared with you. Ask the branch owner.');
       if (entry.status !== 'ACTIVE') throw errors.conflict('VAULT_ARCHIVED');
       const profile = profileSnap.exists ? (profileSnap.data() as UserProfile) : null;
@@ -58,7 +54,10 @@ export const show = query(
       tx.update(ref, { shown: FieldValue.increment(1), lastShownBy: by, lastShownAt: FieldValue.serverTimestamp() });
       // No before or after: the audit keeps who looked at which entry and when, nothing of what they saw.
       recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email }, input.orgId, {
-        action: 'vault.show', entityType: 'vaultEntry', entityId: input.vaultEntryId, branchId: entry.branchId,
+        action: 'vault.show',
+        entityType: 'vaultEntry',
+        entityId: input.vaultEntryId,
+        branchId: entry.branchId,
       });
       return plain;
     });

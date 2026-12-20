@@ -115,7 +115,17 @@ export const iso = (t: unknown) => (t instanceof Timestamp ? t.toDate().toISOStr
 export function balanceRow(d: DocumentSnapshot, item: StockItem | undefined) {
   const b = d.data() as Balance;
   return {
-    itemId: b.itemId, sku: item?.sku ?? b.sku, name: item?.name ?? b.name, unit: item?.unit ?? '', category: item?.category ?? 'OTHER',
-    onHand: b.onHand, held: b.held, available: available(b), lowLevel: item ? levelOf(b, item) : (b.lowLevel ?? 0), branchLevel: b.lowLevel, low: b.low, lowSince: iso(b.lowSince),
+    itemId: b.itemId,
+    sku: item?.sku ?? b.sku,
+    name: item?.name ?? b.name,
+    unit: item?.unit ?? '',
+    category: item?.category ?? 'OTHER',
+    onHand: b.onHand,
+    held: b.held,
+    available: available(b),
+    lowLevel: item ? levelOf(b, item) : (b.lowLevel ?? 0),
+    branchLevel: b.lowLevel,
+    low: b.low,
+    lowSince: iso(b.lowSince),
   };
 }

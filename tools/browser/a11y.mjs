@@ -42,7 +42,8 @@ async function inspect(page) {
       };
       const out = [...document.body.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > vw + 1 && !scrolls(el));
       const top = out.find((el) => !out.includes(el.parentElement));
-      if (top) widest = `${top.tagName.toLowerCase()}${top.id ? `#${top.id}` : ''}${top.className && typeof top.className === 'string' ? `.${top.className.trim().split(/\s+/).join('.')}` : ''} (${Math.round(top.getBoundingClientRect().width)}px wide)`;
+      if (top)
+        widest = `${top.tagName.toLowerCase()}${top.id ? `#${top.id}` : ''}${top.className && typeof top.className === 'string' ? `.${top.className.trim().split(/\s+/).join('.')}` : ''} (${Math.round(top.getBoundingClientRect().width)}px wide)`;
     }
     return { width, viewport: vw, widest };
   });

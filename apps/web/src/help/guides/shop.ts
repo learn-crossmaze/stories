@@ -4,8 +4,7 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'shop',
   title: 'Shop orders',
-  summary:
-    'Sell items to members: they order and pay in their account, or you sell at the counter. Get orders ready, add them to a home delivery, hand them over, and cancel or refund.',
+  summary: 'Sell items to members: they order and pay in their account, or you sell at the counter. Get orders ready, add them to a home delivery, hand them over, and cancel or refund.',
   where: 'Members → Shop orders',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
   routes: [paths.adminShop],
@@ -25,7 +24,7 @@ export const guide: Guide = {
         'Members order in their account and pay online. The items are kept for them for 20 minutes while they pay; if two people pay for the last one, the second is told it is sold out.',
         'Paid orders show "Paid". Press "Ready to collect": the member is told it waits at the branch. Or "Add to home delivery" when they asked for it with their next delivery.',
         'An order on a home delivery is listed on that visit on the Deliveries board and in its dispatch window, so it goes in the bag. It is handed over when the rider ticks it in their report; if the visit fails, is cancelled, or the rider leaves it unticked, it comes back as "Paid" to collect or put on the next visit.',
-        'While the visit is out, the order can\'t be handed over at the counter or cancelled: wait for the report. Handing it over or cancelling it before the visit goes out takes it off the visit.',
+        "While the visit is out, the order can't be handed over at the counter or cancelled: wait for the report. Handing it over or cancelling it before the visit goes out takes it off the visit.",
         'Press "Hand over" when they collect it. The items then leave the branch’s stock.',
       ],
     },

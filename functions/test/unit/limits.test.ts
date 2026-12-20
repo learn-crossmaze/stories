@@ -38,7 +38,10 @@ describe('hourly limits (core/limits.ts)', () => {
   });
 
   it('counts a try in every counter while each has room, and names the one it fills', async () => {
-    const limits = [{ key: 'a', max: 3 }, { key: 'b', max: 10 }];
+    const limits = [
+      { key: 'a', max: 3 },
+      { key: 'b', max: 10 },
+    ];
     const { tx, written } = fakeTx({ 'rateLimits/a@2026-12-17T09': 2 });
     const tally = await readLimits(tx, limits, AT);
     expect(tally.full).toBeNull();
@@ -52,7 +55,10 @@ describe('hourly limits (core/limits.ts)', () => {
   });
 
   it('refuses once any counter is full, and then counts nothing', async () => {
-    const limits = [{ key: 'a', max: 3 }, { key: 'b', max: 10 }];
+    const limits = [
+      { key: 'a', max: 3 },
+      { key: 'b', max: 10 },
+    ];
     const { tx, written } = fakeTx({ 'rateLimits/a@2026-12-17T09': 1, 'rateLimits/b@2026-12-17T09': 10 });
     const tally = await readLimits(tx, limits, AT);
     expect(tally.full).toBe(limits[1]);

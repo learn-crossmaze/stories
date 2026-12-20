@@ -333,9 +333,7 @@ describe('an action about the caller’s own records follows their own branch', 
     expect(await applyLeave(atCentral)).toBe('ok');
     // A punch recorded for an employee by someone else names them, and the router checks their branch.
     const northId = (await db.collection(`orgs/${org}/employees`).where('uid', '==', atNorth.uid).get()).docs[0].id;
-    expect(await outcome(api('attendance-punch', { orgId: org, employeeId: northId, punch: 'IN', requestId: randomUUID() }))).toBe(
-      'MODULE_OFF: Attendance is switched off for this organization.',
-    );
+    expect(await outcome(api('attendance-punch', { orgId: org, employeeId: northId, punch: 'IN', requestId: randomUUID() }))).toBe('MODULE_OFF: Attendance is switched off for this organization.');
   });
 });
 
@@ -359,8 +357,23 @@ describe('the member app sees only the member features that are On at the home b
 /** A title, a plan, and members at a branch who hold a copy of it (the hold already due) or wait for one. */
 async function reservationsSetup() {
   const authorId = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Ruskin Bond' })).id;
-  const { bookId } = await call<{ bookId: string }>(catalog.create, sa, { title: 'The Blue Umbrella', isbn: '', authorIds: [authorId], language: 'en', genres: ['FICTION'], ageGroup: 'CHILDREN', readingLevel: 'BEGINNER' });
-  const { planId } = await call<{ planId: string }>(plans.create, sa, { orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 0, maxSimultaneousBooks: 2, audiences: ['CHILDREN', 'TEENS', 'ADULTS'] });
+  const { bookId } = await call<{ bookId: string }>(catalog.create, sa, {
+    title: 'The Blue Umbrella',
+    isbn: '',
+    authorIds: [authorId],
+    language: 'en',
+    genres: ['FICTION'],
+    ageGroup: 'CHILDREN',
+    readingLevel: 'BEGINNER',
+  });
+  const { planId } = await call<{ planId: string }>(plans.create, sa, {
+    orgId: org,
+    name: 'Monthly Two',
+    options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+    depositMinor: 0,
+    maxSimultaneousBooks: 2,
+    audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
+  });
   const reader = async (branchId: string, phone: string) => {
     const { memberId } = await call<{ memberId: string }>(members.register, lib, { orgId: org, homeBranchId: branchId, fullName: `Reader ${phone}`, dob: '1990-05-01', phone });
     const { subscriptionId, amountDue } = await call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, lib, { orgId: org, memberId, planId });
@@ -440,7 +453,8 @@ describe('scheduled jobs leave a module alone where it is not On', () => {
   });
 
   it('the daily leave credit skips the employees of a branch where Leave is off (head office follows the organization)', async () => {
-    const employee = (e: string, branchId: string | null) => db.doc(`orgs/${org}/employees/${e}`).set({ orgId: org, code: e.toUpperCase(), fullName: `Employee ${e}`, status: 'ACTIVE', joiningDate: null, uid: null, branchId });
+    const employee = (e: string, branchId: string | null) =>
+      db.doc(`orgs/${org}/employees/${e}`).set({ orgId: org, code: e.toUpperCase(), fullName: `Employee ${e}`, status: 'ACTIVE', joiningDate: null, uid: null, branchId });
     await Promise.all([employee('e-cen', central), employee('e-nth', north), employee('e-ho', null)]);
     await setModules({ leave: 'OFF' }, central);
     await leave.accrueAll();
@@ -449,8 +463,16 @@ describe('scheduled jobs leave a module alone where it is not On', () => {
 
     await setModules({ leave: 'OFF' });
     await setModules({ leave: null }, central);
-    await db.collection(`orgs/${org}/leaveLedger`).get().then((s) => Promise.all(s.docs.map((d) => d.ref.delete())));
+    await db
+      .collection(`orgs/${org}/leaveLedger`)
+      .get()
+      .then((s) => Promise.all(s.docs.map((d) => d.ref.delete())));
     await leave.accrueAll();
-    expect(await db.collection(`orgs/${org}/leaveLedger`).get().then((s) => s.size)).toBe(0);
+    expect(
+      await db
+        .collection(`orgs/${org}/leaveLedger`)
+        .get()
+        .then((s) => s.size),
+    ).toBe(0);
   });
 });

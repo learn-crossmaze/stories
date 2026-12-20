@@ -19,7 +19,7 @@ const wholeIn = (v: string, lo: number, hi: number) => {
   return v.trim() !== '' && Number.isInteger(n) && n >= lo && n <= hi ? n : null;
 };
 
-function LineSection({ orgId, line }: { orgId: string; line: LineSettings}) {
+function LineSection({ orgId, line }: { orgId: string; line: LineSettings }) {
   const [on, setOn] = useState<'ON' | 'OFF'>(line.on ? 'ON' : 'OFF');
   const [hours, setHours] = useState(String(line.escalateAfterHours));
   const [remind, setRemind] = useState(String(line.remindBeforeHours));
@@ -64,7 +64,7 @@ function LineSection({ orgId, line }: { orgId: string; line: LineSettings}) {
   );
 }
 
-function NoticeSection({ orgId, notice, titles }: { orgId: string; notice: NoticeSettings; titles: Designation[]}) {
+function NoticeSection({ orgId, notice, titles }: { orgId: string; notice: NoticeSettings; titles: Designation[] }) {
   const [days, setDays] = useState(String(notice.defaultDays));
   const [own, setOwn] = useState<Record<string, string>>(Object.fromEntries(Object.entries(notice.byDesignation).map(([k, v]) => [k, String(v)])));
   const [touched, setTouched] = useState(false);

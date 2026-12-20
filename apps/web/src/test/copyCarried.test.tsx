@@ -22,14 +22,32 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: tr
 vi.mock('../admin/Workspace', () => ({ useWorkspace: () => ({ org: { id: 'o1' }, branch: { id: 'b1', name: 'Central' }, branchesLoading: false, branchName: (id: string) => id }) }));
 
 const reads = vi.hoisted(() => ({ getCopy: vi.fn(), copyEvents: vi.fn(), listLocations: vi.fn(), getBook: vi.fn() }));
-vi.mock('../data/inventory', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/inventory')>()), getCopy: reads.getCopy, copyEvents: reads.copyEvents, listLocations: reads.listLocations }));
+vi.mock('../data/inventory', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../data/inventory')>()),
+  getCopy: reads.getCopy,
+  copyEvents: reads.copyEvents,
+  listLocations: reads.listLocations,
+}));
 vi.mock('../data/catalogue', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/catalogue')>()), getBook: reads.getBook }));
 
 const { CopyDetailPage } = await import('../admin/inventory/Inventory');
 
 const copy = (over: Partial<Copy> = {}): Copy => ({
-  id: 'c1', code: 'C-1', barcode: 'C-1', bookId: 'bk1', bookCode: 'B1', bookTitle: 'A book', owningBranchId: 'b1', currentBranchId: 'b1',
-  locationId: 'A', status: 'AVAILABLE', condition: 'FAIR', acquisitionCostMinor: 0, activeLoanId: null, activeReservationId: null, lifetimeLoans: 0,
+  id: 'c1',
+  code: 'C-1',
+  barcode: 'C-1',
+  bookId: 'bk1',
+  bookCode: 'B1',
+  bookTitle: 'A book',
+  owningBranchId: 'b1',
+  currentBranchId: 'b1',
+  locationId: 'A',
+  status: 'AVAILABLE',
+  condition: 'FAIR',
+  acquisitionCostMinor: 0,
+  activeLoanId: null,
+  activeReservationId: null,
+  lifetimeLoans: 0,
   ...over,
 });
 const shelves: Location[] = [

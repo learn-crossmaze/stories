@@ -95,8 +95,20 @@ function OpeningDialog({ orgId, opening, onClose, onSaved }: { orgId: string; op
           hint={opening && opening.applications > 0 ? hg.branchKept : undefined}
           error={touched ? errors.branchId : undefined}
         />
-        <SelectField label={hg.department} name="departmentId" value={departmentId} onChange={setDepartmentId} options={[{ value: '', label: hg.none }, ...departments.map((d) => ({ value: d.id, label: d.name }))]} />
-        <SelectField label={hg.designation} name="designationId" value={designationId} onChange={setDesignationId} options={[{ value: '', label: hg.none }, ...titles.map((d) => ({ value: d.id, label: d.name }))]} />
+        <SelectField
+          label={hg.department}
+          name="departmentId"
+          value={departmentId}
+          onChange={setDepartmentId}
+          options={[{ value: '', label: hg.none }, ...departments.map((d) => ({ value: d.id, label: d.name }))]}
+        />
+        <SelectField
+          label={hg.designation}
+          name="designationId"
+          value={designationId}
+          onChange={setDesignationId}
+          options={[{ value: '', label: hg.none }, ...titles.map((d) => ({ value: d.id, label: d.name }))]}
+        />
         <TextField label={hg.positions} name="positions" type="number" value={positions} onChange={setPositions} error={touched ? errors.positions : undefined} />
         {jobs ? (
           <SelectField

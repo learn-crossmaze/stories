@@ -189,7 +189,8 @@ describe('comp-off', () => {
   // The latest Sunday before today, and whether a comp-off for it is still in its year (not in the first week of January).
   const sunday = [1, 2, 3, 4, 5, 6, 7].map((n) => addDays(today, -n)).find((d) => weekdayOf(d) === 'SUN')!;
   const sameYear = sunday.slice(0, 4) === today.slice(0, 4);
-  const ask = (by: TestUser, date = sunday, extra: Record<string, unknown> = {}) => call<{ compOffId: string; days: number; expiresOn: string }>(compOff.request, by, { orgId: org, date, reason: 'Book fair', ...extra });
+  const ask = (by: TestUser, date = sunday, extra: Record<string, unknown> = {}) =>
+    call<{ compOffId: string; days: number; expiresOn: string }>(compOff.request, by, { orgId: org, date, reason: 'Book fair', ...extra });
   const balance = async () => (await db.doc(`orgs/${org}/leaveBalances/${workerId}_${sunday.slice(0, 4)}`).get()).get('types.compoff');
 
   it('working a weekly off earns a day once approved; it is listed with its expiry and taken as leave', async () => {
@@ -232,7 +233,8 @@ describe('comp-off', () => {
       expect(await balance()).toMatchObject({ credited: 1, pending: 1 });
     }
     const after = addDays(expiresOn, 1);
-    if (after.startsWith(sunday.slice(0, 4)) && weekdayOf(after) !== 'SUN') expect(await failure(call(leave.apply, worker, { orgId: org, typeId: 'compoff', from: after, to: after, reason: 'Late' }))).toBe('COMP_OFF_EXPIRED');
+    if (after.startsWith(sunday.slice(0, 4)) && weekdayOf(after) !== 'SUN')
+      expect(await failure(call(leave.apply, worker, { orgId: org, typeId: 'compoff', from: after, to: after, reason: 'Late' }))).toBe('COMP_OFF_EXPIRED');
   });
 
   it('what is left of it lapses once it expires, once', async () => {
@@ -275,7 +277,9 @@ describe('comp-off', () => {
   const d2 = addDays(d1, 1);
   const giveTwo = async () => {
     const given = (date: string, expiresOn: string) =>
-      db.doc(`orgs/${org}/compOffs/${workerId}_${date}`).set({ orgId: org, employeeId: workerId, employeeUid: worker.uid, branchId: central, date, year: Y, days: 1, expiresOn, status: 'APPROVED', lapsedDays: null });
+      db
+        .doc(`orgs/${org}/compOffs/${workerId}_${date}`)
+        .set({ orgId: org, employeeId: workerId, employeeUid: worker.uid, branchId: central, date, year: Y, days: 1, expiresOn, status: 'APPROVED', lapsedDays: null });
     await Promise.all([given(`${Y}-02-01`, A), given(`${Y}-02-08`, B)]);
     await db.doc(`orgs/${org}/leaveBalances/${workerId}_${Y}`).set({ orgId: org, employeeId: workerId, branchId: central, year: Y, types: { compoff: { credited: 2 } } });
   };

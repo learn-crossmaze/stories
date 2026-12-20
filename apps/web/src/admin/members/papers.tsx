@@ -25,12 +25,24 @@ export function PaymentPapers({ orgId, payment }: { orgId: string; payment: Paym
         </button>
       )}
       {invoice && (
-        <button type="button" className="btn btn-text" disabled={action.busy} aria-label={iv.invoiceOf(invoice.number)} onClick={() => void action.run(() => openInvoice(orgId, invoice.invoiceId), 'invoice')}>
+        <button
+          type="button"
+          className="btn btn-text"
+          disabled={action.busy}
+          aria-label={iv.invoiceOf(invoice.number)}
+          onClick={() => void action.run(() => openInvoice(orgId, invoice.invoiceId), 'invoice')}
+        >
           {action.pending === 'invoice' ? '…' : iv.invoice}
         </button>
       )}
       {credit && (
-        <button type="button" className="btn btn-text" disabled={action.busy} aria-label={iv.creditNoteOf(credit.number)} onClick={() => void action.run(() => openInvoice(orgId, credit.invoiceId), 'credit')}>
+        <button
+          type="button"
+          className="btn btn-text"
+          disabled={action.busy}
+          aria-label={iv.creditNoteOf(credit.number)}
+          onClick={() => void action.run(() => openInvoice(orgId, credit.invoiceId), 'credit')}
+        >
           {action.pending === 'credit' ? '…' : iv.creditNote}
         </button>
       )}

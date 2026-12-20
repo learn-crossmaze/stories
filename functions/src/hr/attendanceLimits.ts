@@ -93,7 +93,11 @@ export async function checkCorrectionLimits(tx: Transaction, orgId: string, empl
   const [rules, counts] = await Promise.all([rulesAt(tx, orgId, branchId), tx.get(changesRef(orgId, employee.id, monthOf(day)))]);
   const earliest = earliestDay(rules, businessDate(Date.now()));
   if (earliest && day < earliest)
-    throw errors.conflict('TOO_FAR_BACK', `Corrections can be asked for up to ${rules.correctionDaysBack} day${rules.correctionDaysBack === 1 ? '' : 's'} back. Speak to your manager about ${day}.`, 'date');
+    throw errors.conflict(
+      'TOO_FAR_BACK',
+      `Corrections can be asked for up to ${rules.correctionDaysBack} day${rules.correctionDaysBack === 1 ? '' : 's'} back. Speak to your manager about ${day}.`,
+      'date',
+    );
   if (rules.correctionsPerMonth !== null && countsOf(counts).asked >= rules.correctionsPerMonth)
     throw errors.conflict(
       'CORRECTION_LIMIT',
@@ -130,7 +134,9 @@ export async function checkEditLimits(tx: Transaction, orgId: string, employee: 
   if (beyond.length && !exception) {
     const name = employee.get('fullName') as string;
     const why = [
-      beyond.includes('MONTH_LIMIT') ? `${name}'s days for ${monthName(monthOf(day))} were already changed by hand ${edits} time${edits === 1 ? '' : 's'} (the limit is ${rules.correctionsPerMonth})` : null,
+      beyond.includes('MONTH_LIMIT')
+        ? `${name}'s days for ${monthName(monthOf(day))} were already changed by hand ${edits} time${edits === 1 ? '' : 's'} (the limit is ${rules.correctionsPerMonth})`
+        : null,
       beyond.includes('DAYS_BACK') ? `${day} is more than ${rules.correctionDaysBack} day${rules.correctionDaysBack === 1 ? '' : 's'} back` : null,
     ].filter(Boolean);
     throw errors.conflict('BEYOND_LIMIT', `${why.join(', and ')}. Say why this change is needed: HR will review it.`, 'exception');
@@ -223,7 +229,9 @@ export const setRules = command(
     if (branch && !branch.exists) throw errors.notFound('Branch');
     if (branch && branch.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot be changed.');
     const values = { checkInArea: input.checkInArea, correctionsPerMonth: input.correctionsPerMonth, correctionDaysBack: input.correctionDaysBack };
-    const before = input.branchId ? branchValues(cfg, input.branchId) : { checkInArea: cfg.get('checkInArea') ?? null, correctionsPerMonth: cfg.get('correctionsPerMonth') ?? null, correctionDaysBack: cfg.get('correctionDaysBack') ?? null };
+    const before = input.branchId
+      ? branchValues(cfg, input.branchId)
+      : { checkInArea: cfg.get('checkInArea') ?? null, correctionsPerMonth: cfg.get('correctionsPerMonth') ?? null, correctionDaysBack: cfg.get('correctionDaysBack') ?? null };
     const stamp = { updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid };
     if (!cfg.exists) tx.set(ref, { orgId: input.orgId, ...stamp });
     if (input.branchId) {

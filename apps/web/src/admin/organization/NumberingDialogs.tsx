@@ -83,9 +83,7 @@ export function HeadOfficeNumberingDialog({ org, onClose, onSaved }: { org: Org;
 
 /** Branch numbering: patterns for the codes this branch creates. */
 export function BranchNumberingDialog({ orgId, branch, onClose, onSaved }: { orgId: string; branch: Branch; onClose: () => void; onSaved: () => void }) {
-  const [f, setF] = useState<Record<BranchKind, string>>(
-    Object.fromEntries(BRANCH_KINDS.map((k) => [k, branch.numbering?.[k] || DEFAULT_PATTERNS[k]])) as Record<BranchKind, string>,
-  );
+  const [f, setF] = useState<Record<BranchKind, string>>(Object.fromEntries(BRANCH_KINDS.map((k) => [k, branch.numbering?.[k] || DEFAULT_PATTERNS[k]])) as Record<BranchKind, string>);
   const [touched, setTouched] = useState(false);
   const { busy, error, submit } = useSubmit(async () => {
     setTouched(true);

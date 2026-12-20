@@ -52,7 +52,7 @@ make each move, its audit action, what happens); it is generated from the code (
 when it is out of date, so it is the reference rather than a chart here. Any move not declared there is refused before
 anything is written (`INVALID_TRANSITION`), and so is a record whose status is missing or unknown. A few simple
 statuses have no machine yet (on/off switches such as archived settings, payments, the delivery fee, WhatsApp
-templates, whose status Meta decides): the page lists them at the end, under *Statuses without a machine*.
+templates, whose status Meta decides): the page lists them at the end, under _Statuses without a machine_.
 
 In short, for circulation:
 
@@ -60,10 +60,10 @@ In short, for circulation:
   `LOST`, `RETIRED`. A returned copy goes to inspection before it circulates again. A lost copy is not final: one
   found again goes back to inspection, and one never found is retired. `RETIRED` is the only final status.
 - **Loan status:** `ACTIVE → RETURNED` or `ACTIVE → LOST` (declared lost). "RETURNED" in the brief's example flow is a
-  *loan* status; the copy moves `ISSUED → UNDER_INSPECTION`. A lost book's cost is a deposit deduction proposed when
+  _loan_ status; the copy moves `ISSUED → UNDER_INSPECTION`. A lost book's cost is a deposit deduction proposed when
   the loan is declared lost (D5), not a further loan status.
 - **Condition** (how worn a copy is: `NEW`, `GOOD`, `FAIR`, `POOR`) is a field of its own, not a status. Changes are
-  recorded as copy events, never silently overwritten. Damage is the copy *status* `DAMAGED`.
+  recorded as copy events, never silently overwritten. Damage is the copy _status_ `DAMAGED`.
 
 ## 3. Interpretations & decisions
 

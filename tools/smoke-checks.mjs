@@ -70,8 +70,7 @@ const sites = sitePorts(config, running);
 if (!sites || sites.some((s) => !s.port)) fail('setup', `The Hosting emulator did not start every site of ${configFile}.`);
 const guessed = hostingPorts(config);
 sites.forEach((s, i) => {
-  if (s.port !== guessed[i])
-    fail('setup', `The ${s.target} site started on port ${s.port}, not ${guessed[i]} (another program has that port?). Free it, or choose other ports in your --config file.`);
+  if (s.port !== guessed[i]) fail('setup', `The ${s.target} site started on port ${s.port}, not ${guessed[i]} (another program has that port?). Free it, or choose other ports in your --config file.`);
 });
 const site = sites.find((s) => s.target === 'site');
 const app = sites.find((s) => s.target === 'app');

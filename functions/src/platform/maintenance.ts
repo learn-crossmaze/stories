@@ -46,11 +46,24 @@ export async function runMaintenance() {
   };
   const claims = async () => {
     // Marked first, so the sync takes them up in the same run; a failure to mark never holds back the sync.
-    const failed = await markForSecondStep().then(() => null, (e: unknown) => e);
+    const failed = await markForSecondStep().then(
+      () => null,
+      (e: unknown) => e,
+    );
     await syncStaleClaims();
     if (failed) throw failed;
   };
-  const steps = await Promise.allSettled([claims(), retryAfterSteps(), whatsapp(), email(), refreshShowcaseIfStale(), writeSealingCheck(), resumeStalledImports(), finishPendingLetters(), markInterviewers()]);
+  const steps = await Promise.allSettled([
+    claims(),
+    retryAfterSteps(),
+    whatsapp(),
+    email(),
+    refreshShowcaseIfStale(),
+    writeSealingCheck(),
+    resumeStalledImports(),
+    finishPendingLetters(),
+    markInterviewers(),
+  ]);
   const failed = steps.filter((s) => s.status === 'rejected');
   for (const f of failed) logger.error('maintenance: a step failed', { error: String((f as PromiseRejectedResult).reason) });
   if (failed.length) throw new Error('maintenance: a step failed (see the log above)');

@@ -77,7 +77,7 @@ export const RELEASES: Release[] = [
     title: 'Short leave and the Dashboard',
     for: ['ALL_STAFF'],
     lines: [
-      'Leave → Short leave lists approved short leave too. HR who adjust leave can cancel someone\'s short leave with a reason, and the person is told.',
+      "Leave → Short leave lists approved short leave too. HR who adjust leave can cancel someone's short leave with a reason, and the person is told.",
       'The Dashboard counts the short leave, comp-offs and holiday calendar requests waiting for your decision, each linking to them.',
     ],
   },
@@ -871,9 +871,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-17',
     title: 'Phone numbers you can tap',
     for: [...COUNTER, 'DELIVERY_PERSON', 'HR_ADMIN', 'WEBSITE_EDITOR'],
-    lines: [
-      'Phone numbers call when tapped, and mobile numbers have a WhatsApp button beside them: on members, employees, branches, deliveries and website enquiries.',
-    ],
+    lines: ['Phone numbers call when tapped, and mobile numbers have a WhatsApp button beside them: on members, employees, branches, deliveries and website enquiries.'],
   },
   {
     date: '2026-12-17',
@@ -934,10 +932,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-13',
     title: 'Staff access and WhatsApp',
     for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN'],
-    lines: [
-      'Taking someone’s access away signs them out of the console within the hour.',
-      'Saving a WhatsApp connection needs the app secret; the form says where to find it.',
-    ],
+    lines: ['Taking someone’s access away signs them out of the console within the hour.', 'Saving a WhatsApp connection needs the app secret; the form says where to find it.'],
   },
   {
     date: '2026-12-13',

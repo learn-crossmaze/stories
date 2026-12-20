@@ -31,7 +31,11 @@ const xml = (s: string) =>
 export const columnName = (i: number): string => (i < 26 ? String.fromCharCode(65 + i) : columnName(Math.floor(i / 26) - 1) + columnName(i % 26));
 
 /** A tab name Excel accepts. */
-export const sheetName = (name: string) => name.replace(/[:\\/?*[\]]/g, ' ').trim().slice(0, 31) || 'Sheet1';
+export const sheetName = (name: string) =>
+  name
+    .replace(/[:\\/?*[\]]/g, ' ')
+    .trim()
+    .slice(0, 31) || 'Sheet1';
 
 /** Widths from the longest value in each column (between 8 and 60 characters). */
 function autoWidths(rows: Cell[][]): number[] {
@@ -190,8 +194,7 @@ export type ExportFormat = 'xlsx' | 'csv';
 export function saveSheet(format: ExportFormat, baseName: string, sheet: Sheet): string {
   const fileName = `${baseName}.${format}`;
   // A byte order mark first, so Excel reads the CSV as UTF-8 (₹, names in other scripts).
-  const blob =
-    format === 'xlsx' ? new Blob([xlsxBytes(sheet)], { type: XLSX_TYPE }) : new Blob([`\ufeff${csvText(sheet.rows)}`], { type: 'text/csv;charset=utf-8' });
+  const blob = format === 'xlsx' ? new Blob([xlsxBytes(sheet)], { type: XLSX_TYPE }) : new Blob([`\ufeff${csvText(sheet.rows)}`], { type: 'text/csv;charset=utf-8' });
   saveBlob(blob, fileName);
   return fileName;
 }

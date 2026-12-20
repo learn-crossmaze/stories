@@ -93,8 +93,7 @@ export const MODULES = {
   },
   feedback: {
     label: 'Feedback and QR posters',
-    about:
-      'Feedback forms published for chosen branches, answered by members in the member app or by anyone through a link or QR code, their results, and printable QR posters and flyers.',
+    about: 'Feedback forms published for chosen branches, answered by members in the member app or by anyone through a link or QR code, their results, and printable QR posters and flyers.',
     member: true,
     isNew: true,
   },
@@ -110,13 +109,13 @@ export const MODULES = {
   },
   missingDetails: {
     label: 'Records missing details',
-    about: 'Lists of members and employees at each branch missing details the organization needs (phone, email, date of birth, address, guardian, photo, Aadhaar, bank account), with counts on the dashboard.',
+    about:
+      'Lists of members and employees at each branch missing details the organization needs (phone, email, date of birth, address, guardian, photo, Aadhaar, bank account), with counts on the dashboard.',
     isNew: true,
   },
   kiosk: {
     label: 'Check-in kiosks',
-    about:
-      "A tablet at the branch door where staff check in and out with their name and PIN or their staff ID card, the branch's Kiosks page, staff kiosk PINs and staff card codes.",
+    about: "A tablet at the branch door where staff check in and out with their name and PIN or their staff ID card, the branch's Kiosks page, staff kiosk PINs and staff card codes.",
     isNew: true,
   },
   cashbook: {
@@ -230,7 +229,7 @@ export const MODULES = {
   incidents: {
     label: 'Incident register',
     about:
-      "Incidents at each branch (an injury, damage, theft, complaint or safety problem): who was involved, what happened and what was done, photos and files, follow-up actions with owners and due dates, closing with an outcome, sensitive ones restricted to owners and HR, and the reports per branch and kind.",
+      'Incidents at each branch (an injury, damage, theft, complaint or safety problem): who was involved, what happened and what was done, photos and files, follow-up actions with owners and due dates, closing with an outcome, sensitive ones restricted to owners and HR, and the reports per branch and kind.',
     isNew: true,
   },
   vault: {
@@ -357,7 +356,12 @@ const cache = new Map<string, { at: number; cfg: Promise<ModuleConfig> }>();
 let headOffice: { at: number; orgId: Promise<string | null> } | null = null;
 function headOfficeId(now = Date.now()): Promise<string | null> {
   if (headOffice && now - headOffice.at < MODULES_CACHE_MS) return headOffice.orgId;
-  const orgId = db.collection('orgs').where('type', '==', 'CORPORATE').limit(1).get().then((s) => s.docs[0]?.id ?? null);
+  const orgId = db
+    .collection('orgs')
+    .where('type', '==', 'CORPORATE')
+    .limit(1)
+    .get()
+    .then((s) => s.docs[0]?.id ?? null);
   headOffice = { at: now, orgId };
   orgId.catch(() => (headOffice = null));
   return orgId;

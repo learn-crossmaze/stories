@@ -18,12 +18,12 @@ item falls to its **low level**.
 
 The module is `stock` (Off on live until switched on). The shop needs it: its items and stock are these.
 
-| Permission | Who | What |
-| --- | --- | --- |
-| `stock.view` | Branch Owner, Senior Librarian, Librarian, Finance Admin | See a branch's stock, moves, transfers and counts |
-| `stock.manage` | Branch Owner, Senior Librarian, Librarian | Receive, use, send and receive transfers, count, set a branch's low level |
-| `stock.writeOff` | Branch Owner, Senior Librarian | Write off with a reason; take stock below zero with a reason |
-| `stock.items` | Branch Owner, Finance Admin (every branch) | Keep the organization's list of items |
+| Permission       | Who                                                      | What                                                                      |
+| ---------------- | -------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `stock.view`     | Branch Owner, Senior Librarian, Librarian, Finance Admin | See a branch's stock, moves, transfers and counts                         |
+| `stock.manage`   | Branch Owner, Senior Librarian, Librarian                | Receive, use, send and receive transfers, count, set a branch's low level |
+| `stock.writeOff` | Branch Owner, Senior Librarian                           | Write off with a reason; take stock below zero with a reason              |
+| `stock.items`    | Branch Owner, Finance Admin (every branch)               | Keep the organization's list of items                                     |
 
 ## 2. Items and the ledger
 
@@ -60,14 +60,14 @@ it does. The stock job (every hour) sends one notice (`stock.low`, linking to `/
 
 ## 5. Data and actions
 
-| Collection | What |
-| --- | --- |
-| `orgs/{orgId}/stockItems/{itemId}` | sku, name, category, unit, priceMinor, gstRateBps, hsn, forSale, lowLevel, description, status |
-| `orgs/{orgId}/stockSkus/{sku}` | itemId (uniqueness) |
-| `orgs/{orgId}/stock/{branchId}_{itemId}` | onHand, held, lowLevel (branch's own), low, lowSince, alertDue |
-| `orgs/{orgId}/stockMoves/{moveId}` | branchId, itemId, kind, qty, onHandAfter, note, shortReason, ref, by, at |
-| `orgs/{orgId}/stockTransfers/{id}` | fromBranchId, toBranchId, status, lines, note, sentAt, receivedAt, cancelReason |
-| `orgs/{orgId}/stockCounts/{id}` | branchId, lines (expected, counted, difference), reason, differences, by, at |
+| Collection                               | What                                                                                           |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `orgs/{orgId}/stockItems/{itemId}`       | sku, name, category, unit, priceMinor, gstRateBps, hsn, forSale, lowLevel, description, status |
+| `orgs/{orgId}/stockSkus/{sku}`           | itemId (uniqueness)                                                                            |
+| `orgs/{orgId}/stock/{branchId}_{itemId}` | onHand, held, lowLevel (branch's own), low, lowSince, alertDue                                 |
+| `orgs/{orgId}/stockMoves/{moveId}`       | branchId, itemId, kind, qty, onHandAfter, note, shortReason, ref, by, at                       |
+| `orgs/{orgId}/stockTransfers/{id}`       | fromBranchId, toBranchId, status, lines, note, sentAt, receivedAt, cancelReason                |
+| `orgs/{orgId}/stockCounts/{id}`          | branchId, lines (expected, counted, difference), reason, differences, by, at                   |
 
 Actions: `stock-items`, `stock-saveItem`, `stock-levels`, `stock-setLevel`, `stock-moves`, `stock-low`,
 `stock-receive`, `stock-adjust`, `stock-transfer`, `stock-receiveTransfer`, `stock-cancelTransfer`, `stock-transfers`,

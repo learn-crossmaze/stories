@@ -60,30 +60,50 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
   const phone = snap.get('phone') as string | null;
   const code = snap.get('referralCode') as string | null | undefined;
   const legacy = snap.get('legacyNumber') as string | undefined;
-  const [branch, payments, requests, subscriptions, adjustments, loans, reservations, deliveries, exchanges, wards, whatsapp, email, deposit, depositLines, aadhaar, phoneEntry, notes, referred, rewards, codeEntry] =
-    await Promise.all([
-      tx.get(db.doc(`orgs/${orgId}/branches/${branchId}`)),
-      byMember(o.payments),
-      byMember(o.paymentRequests, MAX_LINKED),
-      byMember(o.subscriptions, MAX_LINKED),
-      byMember(o.depositAdjustments),
-      byMember(o.loans),
-      byMember(o.reservations),
-      byMember(o.deliveries),
-      byMember(o.exchanges),
-      tx.get(o.members.where('guardian.memberId', '==', memberId).limit(1)),
-      byMember(o.whatsappOutbox, MAX_LINKED),
-      byMember(o.emailOutbox, MAX_LINKED),
-      tx.get(db.doc(`orgs/${orgId}/depositAccounts/${memberId}`)),
-      tx.get(db.collection(`orgs/${orgId}/depositAccounts/${memberId}/transactions`).limit(1)),
-      tx.get(db.doc(`orgs/${orgId}/members/${memberId}/private/aadhaar`)),
-      phone ? tx.get(db.doc(`orgs/${orgId}/phoneIndex/${phone}`)) : Promise.resolve(null),
-      tx.get(notesCol(orgId, memberId).limit(MAX_LINKED)),
-      // Friends they referred (docs/ENQUIRIES.md): an enquiry names them, or a reward is theirs.
-      tx.get(o.enquiries.where('referrer.memberId', '==', memberId).limit(1)),
-      tx.get(o.referralRewards.where('referrerMemberId', '==', memberId).limit(1)),
-      code ? tx.get(referralCodeRef(code)) : Promise.resolve(null),
-    ]);
+  const [
+    branch,
+    payments,
+    requests,
+    subscriptions,
+    adjustments,
+    loans,
+    reservations,
+    deliveries,
+    exchanges,
+    wards,
+    whatsapp,
+    email,
+    deposit,
+    depositLines,
+    aadhaar,
+    phoneEntry,
+    notes,
+    referred,
+    rewards,
+    codeEntry,
+  ] = await Promise.all([
+    tx.get(db.doc(`orgs/${orgId}/branches/${branchId}`)),
+    byMember(o.payments),
+    byMember(o.paymentRequests, MAX_LINKED),
+    byMember(o.subscriptions, MAX_LINKED),
+    byMember(o.depositAdjustments),
+    byMember(o.loans),
+    byMember(o.reservations),
+    byMember(o.deliveries),
+    byMember(o.exchanges),
+    tx.get(o.members.where('guardian.memberId', '==', memberId).limit(1)),
+    byMember(o.whatsappOutbox, MAX_LINKED),
+    byMember(o.emailOutbox, MAX_LINKED),
+    tx.get(db.doc(`orgs/${orgId}/depositAccounts/${memberId}`)),
+    tx.get(db.collection(`orgs/${orgId}/depositAccounts/${memberId}/transactions`).limit(1)),
+    tx.get(db.doc(`orgs/${orgId}/members/${memberId}/private/aadhaar`)),
+    phone ? tx.get(db.doc(`orgs/${orgId}/phoneIndex/${phone}`)) : Promise.resolve(null),
+    tx.get(notesCol(orgId, memberId).limit(MAX_LINKED)),
+    // Friends they referred (docs/ENQUIRIES.md): an enquiry names them, or a reward is theirs.
+    tx.get(o.enquiries.where('referrer.memberId', '==', memberId).limit(1)),
+    tx.get(o.referralRewards.where('referrerMemberId', '==', memberId).limit(1)),
+    code ? tx.get(referralCodeRef(code)) : Promise.resolve(null),
+  ]);
   // Brought in from an old system (imports/): their entry in the import index goes too, so the row can be imported again.
   const importEntry = legacy ? await tx.get(importKeyRef(orgId, memberImportKey(legacy))) : null;
   // Letters and certificates issued to them (memberLetters/): numbered in a register a public page checks.
@@ -153,15 +173,27 @@ async function planMemberDelete(tx: Transaction, actor: Actor, orgId: string, me
     d.remove('aadhaar', [aadhaar.ref]);
     const n = aadhaar.get('number') as string;
     const entries = await tx.getAll(...[aadhaarKey(orgId, n), legacyAadhaarKey(orgId, n)].map((k) => db.doc(`orgs/${orgId}/aadhaarIndex/${k}`)));
-    d.remove('aadhaarIndex', entries.filter((e) => e.exists && e.get('memberId') === memberId).map((e) => e.ref));
+    d.remove(
+      'aadhaarIndex',
+      entries.filter((e) => e.exists && e.get('memberId') === memberId).map((e) => e.ref),
+    );
   }
   if (phoneEntry?.exists && phoneEntry.get('memberId') === memberId) d.remove('phoneIndex', [phoneEntry.ref]);
   if (codeEntry?.exists && codeEntry.get('memberId') === memberId && codeEntry.get('orgId') === orgId) d.remove('referralCode', [codeEntry.ref]);
   if (importEntry?.exists && importEntry.get('memberId') === memberId) d.remove('importKey', [importEntry.ref]);
   if (subscriptions.size >= MAX_LINKED || requests.size >= MAX_LINKED) d.tooMany();
-  d.remove('subscriptions', unpaid.map((s) => s.ref));
-  d.remove('paymentLocks', locks.filter((l) => !live(l)).map((l) => l.ref));
-  d.remove('paymentLinks', requests.docs.filter((r) => r.get('status') === 'CANCELLED').map((r) => r.ref));
+  d.remove(
+    'subscriptions',
+    unpaid.map((s) => s.ref),
+  );
+  d.remove(
+    'paymentLocks',
+    locks.filter((l) => !live(l)).map((l) => l.ref),
+  );
+  d.remove(
+    'paymentLinks',
+    requests.docs.filter((r) => r.get('status') === 'CANCELLED').map((r) => r.ref),
+  );
   if (deposit.exists && !held) d.remove('deposit', [deposit.ref]);
   d.removeFound('notes', notes, MAX_LINKED);
   if (tagged.size >= MAX_LINKED) d.tooMany();
@@ -193,23 +225,19 @@ export const deletePlan = query('members-deletePlan', z.strictObject(target), as
 });
 
 /** Deletes a member added by mistake, with what goes with them; their number comes back if it was the last issued. */
-export const deleteMember = command(
-  'members-delete',
-  z.strictObject({ ...target, ...deleteConfirm }),
-  async ({ actor, input, requestId }, tx): Promise<RecordDeleted & { memberId: string }> => {
-    const d = await planMemberDelete(tx, actor, input.orgId, input.memberId);
-    const plan = d.plan();
-    const done = d.write(tx, input.confirm);
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'member.delete',
-      entityType: 'member',
-      entityId: input.memberId,
-      branchId: plan.branchId,
-      memberId: input.memberId,
-      reason: input.reason,
-      before: { code: plan.number, fullName: plan.name, removed: Object.fromEntries(plan.removes.map((r) => [r.key, r.count])) },
-      after: { deleted: true, numberReused: plan.numberReused },
-    });
-    return { ...done, memberId: input.memberId };
-  },
-);
+export const deleteMember = command('members-delete', z.strictObject({ ...target, ...deleteConfirm }), async ({ actor, input, requestId }, tx): Promise<RecordDeleted & { memberId: string }> => {
+  const d = await planMemberDelete(tx, actor, input.orgId, input.memberId);
+  const plan = d.plan();
+  const done = d.write(tx, input.confirm);
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'member.delete',
+    entityType: 'member',
+    entityId: input.memberId,
+    branchId: plan.branchId,
+    memberId: input.memberId,
+    reason: input.reason,
+    before: { code: plan.number, fullName: plan.name, removed: Object.fromEntries(plan.removes.map((r) => [r.key, r.count])) },
+    after: { deleted: true, numberReused: plan.numberReused },
+  });
+  return { ...done, memberId: input.memberId };
+});

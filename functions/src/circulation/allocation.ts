@@ -32,13 +32,7 @@ export async function nextWaiting(tx: Transaction, orgId: string, branchId: stri
     throw errors.busy();
   });
   if (state !== 'ON') return [];
-  const q = db
-    .collection(`orgs/${orgId}/reservations`)
-    .where('bookId', '==', bookId)
-    .where('branchId', '==', branchId)
-    .where('status', '==', 'WAITING')
-    .orderBy('queuedAt', 'asc')
-    .limit(limit);
+  const q = db.collection(`orgs/${orgId}/reservations`).where('bookId', '==', bookId).where('branchId', '==', branchId).where('status', '==', 'WAITING').orderBy('queuedAt', 'asc').limit(limit);
   return (await tx.get(q)).docs;
 }
 
@@ -146,15 +140,7 @@ export const ALLOCATION_WRITES = 5;
  * title at the copy's branch (`waiting`, read earlier), it goes straight to
  * them as a reservation instead.
  */
-export function makeAvailable(
-  tx: Transaction,
-  orgId: string,
-  copySnap: DocumentSnapshot,
-  patch: Record<string, unknown>,
-  event: CopyEvent,
-  waiting: DocumentSnapshot | undefined,
-  holdHours: number,
-) {
+export function makeAvailable(tx: Transaction, orgId: string, copySnap: DocumentSnapshot, patch: Record<string, unknown>, event: CopyEvent, waiting: DocumentSnapshot | undefined, holdHours: number) {
   const from = copySnap.get('status') as string;
   const status = copyMachine.assert(from, 'AVAILABLE', { subject: `Copy ${copySnap.get('code')}` });
   const base = { ...patch, activeLoanId: null, activeReservationId: null, transferId: null };

@@ -44,7 +44,9 @@ export function ConnectionsPage() {
       </header>
       <div className="editor-main">
         <section className="card" aria-labelledby="h-alerts">
-          <h2 id="h-alerts" className="h3">{st.enquiryAlerts}</h2>
+          <h2 id="h-alerts" className="h3">
+            {st.enquiryAlerts}
+          </h2>
           <p className="muted small">{st.enquiryAlertsHint}</p>
           <WordsField label={st.alertEmails} hint={st.alertEmailsHint} value={alerts} onChange={setAlerts} max={10} />
           <label className="check">
@@ -53,10 +55,16 @@ export function ConnectionsPage() {
           <button type="button" className="btn btn-filled align-start" disabled={busy} onClick={() => void save()}>
             {busy ? st.saving : st.save}
           </button>
-          {message && <p className={`notice notice-${message.tone}`} role="status">{message.text}</p>}
+          {message && (
+            <p className={`notice notice-${message.tone}`} role="status">
+              {message.text}
+            </p>
+          )}
         </section>
         <section className="card" aria-labelledby="h-services">
-          <h2 id="h-services" className="h3">{st.services}</h2>
+          <h2 id="h-services" className="h3">
+            {st.services}
+          </h2>
           <p className="muted small">{st.servicesHint}</p>
           <TableWrap label={st.services}>
             <table className="table">
@@ -79,8 +87,12 @@ export function ConnectionsPage() {
             </table>
           </TableWrap>
           <p className="actions">
-            <Link className="btn btn-outlined" to={paths.adminSettingsWhatsApp}>{st.setUpWhatsapp}</Link>
-            <Link className="btn btn-outlined" to={paths.adminBranches}>{st.setUpPayments}</Link>
+            <Link className="btn btn-outlined" to={paths.adminSettingsWhatsApp}>
+              {st.setUpWhatsapp}
+            </Link>
+            <Link className="btn btn-outlined" to={paths.adminBranches}>
+              {st.setUpPayments}
+            </Link>
           </p>
           <p className="muted small">{st.mapsNote}</p>
         </section>
@@ -98,7 +110,9 @@ export function AdminsPage() {
           <h1>{st.navAdmins}</h1>
           <p className="muted">{st.adminsIntro}</p>
         </div>
-        <Link className="btn btn-filled" to={paths.adminStaff}>{st.giveAccess}</Link>
+        <Link className="btn btn-filled" to={paths.adminStaff}>
+          {st.giveAccess}
+        </Link>
       </header>
       {data.loading ? (
         <SkeletonRows />

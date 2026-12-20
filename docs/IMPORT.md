@@ -23,12 +23,12 @@ file (the heading is row 1, and a line with nothing to import leaves a gap), so 
 people see in Excel. `imports-create` is told how many rows will come (`rowCount`, which the check waits for) and the
 number of the last (`lastRow`, at most 100,000), and `imports-addRows` refuses a row numbered past it.
 
-| Kind | Columns (required in bold) | What it makes |
-|---|---|---|
-| Members | **oldNumber**, **fullName**, **dob**, phone, email, **branch**, guardianOldNumber, relationship, addressLine1, addressLine2, city, state, pinCode, joinedOn | An active member at the branch (code or name), with a member number; a child is linked to their guardian |
-| Plans (`SUBSCRIPTIONS`) | **oldNumber**, **plan**, **startDate**, **endDate**, **amountPaid** | An active subscription on the plan of that name, paid in the old system |
-| Deposits | **oldNumber**, **amount**, paidOn | The deposit held, as one ledger entry on the member's deposit account |
-| Books on loan (`LOANS`) | **oldNumber**, barcode or isbn (+ title), **issuedOn**, dueOn | A loan of the copy to the member, issued then and due then |
+| Kind                    | Columns (required in bold)                                                                                                                                  | What it makes                                                                                            |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Members                 | **oldNumber**, **fullName**, **dob**, phone, email, **branch**, guardianOldNumber, relationship, addressLine1, addressLine2, city, state, pinCode, joinedOn | An active member at the branch (code or name), with a member number; a child is linked to their guardian |
+| Plans (`SUBSCRIPTIONS`) | **oldNumber**, **plan**, **startDate**, **endDate**, **amountPaid**                                                                                         | An active subscription on the plan of that name, paid in the old system                                  |
+| Deposits                | **oldNumber**, **amount**, paidOn                                                                                                                           | The deposit held, as one ledger entry on the member's deposit account                                    |
+| Books on loan (`LOANS`) | **oldNumber**, barcode or isbn (+ title), **issuedOn**, dueOn                                                                                               | A loan of the copy to the member, issued then and due then                                               |
 
 Dates are read as `31/12/2026`, `31-12-2026`, `31.12.2026`, `2026-12-31` or an Excel date number (5 digits, at most a
 year ahead: a year written alone, such as `2019`, is not a date and is reported as one to fix). Amounts are rupees
@@ -153,14 +153,14 @@ stops it, the other is told it is stopped already.
 
 ## 7. Records, limits and audit
 
-| Path | What |
-|---|---|
-| `orgs/{o}/imports/{batchId}` | One import: kind, file name, row count and last row number, option, status ([STATE_MACHINES.md](STATE_MACHINES.md) `importBatch`), phase, counts by row state, progress, refused rollback report, who stopped it and why |
-| `orgs/{o}/imports/{b}/importRows/{n}` | One row: its cells, state, issues, outcome |
-| `orgs/{o}/imports/{b}/seen/{key}` | Which row of the file has each number first (the check's duplicates), and each member's rows (with their keys in the import index) in a file of books on loan |
-| `orgs/{o}/importKeys/{key}` | The import index: a row brought in, by whom and from where |
-| `orgs/{o}/importTasks/{id}` | A slice of work for the job |
-| `importsWorking/{orgId}_{batchId}` | A batch the job is working on, for the maintenance job |
+| Path                                  | What                                                                                                                                                                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `orgs/{o}/imports/{batchId}`          | One import: kind, file name, row count and last row number, option, status ([STATE_MACHINES.md](STATE_MACHINES.md) `importBatch`), phase, counts by row state, progress, refused rollback report, who stopped it and why |
+| `orgs/{o}/imports/{b}/importRows/{n}` | One row: its cells, state, issues, outcome                                                                                                                                                                               |
+| `orgs/{o}/imports/{b}/seen/{key}`     | Which row of the file has each number first (the check's duplicates), and each member's rows (with their keys in the import index) in a file of books on loan                                                            |
+| `orgs/{o}/importKeys/{key}`           | The import index: a row brought in, by whom and from where                                                                                                                                                               |
+| `orgs/{o}/importTasks/{id}`           | A slice of work for the job                                                                                                                                                                                              |
+| `importsWorking/{orgId}_{batchId}`    | A batch the job is working on, for the maintenance job                                                                                                                                                                   |
 
 None is read by the apps directly: the page reads through `imports-list`, `imports-get` and `imports-rows`. Hourly
 limits per person: `imports-create` 30, `imports-addRows` 1,000, `imports-check` 60, `imports-run` 60,

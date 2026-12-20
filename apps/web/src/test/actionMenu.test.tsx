@@ -127,7 +127,9 @@ describe('the Bulk actions menu', () => {
     const user = userEvent.setup();
     const cards = vi.fn();
     const everyone = vi.fn();
-    const { rerender } = page(<BulkMenu count={0} noneChosen={rc.noneMembers} actions={[{ key: 'cards', label: rc.idCards, onSelect: cards }]} listActions={[{ key: 'all', label: rc.idCardsListed, onSelect: everyone }]} />);
+    const { rerender } = page(
+      <BulkMenu count={0} noneChosen={rc.noneMembers} actions={[{ key: 'cards', label: rc.idCards, onSelect: cards }]} listActions={[{ key: 'all', label: rc.idCardsListed, onSelect: everyone }]} />,
+    );
     await user.click(screen.getByRole('button', { name: rc.bulk }));
     const chosenOnly = screen.getByRole('menuitem', { name: new RegExp(rc.idCards.replace(/[()]/g, '\\$&')) });
     expect(chosenOnly).toHaveAttribute('aria-disabled', 'true');

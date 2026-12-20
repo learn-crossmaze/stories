@@ -47,7 +47,11 @@ vi.mock('firebase/firestore', async (importOriginal) => ({
         const have = r[p.field as 'entityId' | 'branchId'];
         return p.op === 'in' ? (p.value as unknown[]).includes(have) : have === p.value;
       });
-    return { docs: world.rows.filter(keep).map((r) => ({ id: r.id, data: () => ({ action: 'copy.update', entityType: 'copy', actorUid: 'u1', actorEmail: 'asha@stories.test', hasDetails: false, reason: null, at: null, ...r }) })) };
+    return {
+      docs: world.rows
+        .filter(keep)
+        .map((r) => ({ id: r.id, data: () => ({ action: 'copy.update', entityType: 'copy', actorUid: 'u1', actorEmail: 'asha@stories.test', hasDetails: false, reason: null, at: null, ...r }) })),
+    };
   },
 }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims }) }));
@@ -69,8 +73,7 @@ const { AuditPage } = await import('../admin/organization/Audit');
 const { MemberAudit } = await import('../admin/members/MemberHistory');
 const { lt } = await import('../strings/library');
 
-const shape = (parts: Part[]) =>
-  parts.slice(1).map((p) => (p.kind === 'where' ? `${p.field} ${p.op} ${JSON.stringify(p.value)}` : `${p.kind} ${p.field ?? ''} ${String(p.value)}`.replace('  ', ' ')));
+const shape = (parts: Part[]) => parts.slice(1).map((p) => (p.kind === 'where' ? `${p.field} ${p.op} ${JSON.stringify(p.value)}` : `${p.kind} ${p.field ?? ''} ${String(p.value)}`.replace('  ', ' ')));
 const lastAsked = () => shape(world.asked.at(-1)!);
 const page = [`orderBy at desc`, `limit ${AUDIT_PAGE_SIZE}`];
 
@@ -122,7 +125,10 @@ describe('listAudit', () => {
     expect(lastAsked()).toEqual(['entityId == "copy1"', ...page]);
     await listAudit('o1', 'ALL', undefined, {});
     expect(lastAsked()).toEqual(page);
-    const fields = world.asked.flat().filter((p) => p.kind === 'where').map((p) => p.field);
+    const fields = world.asked
+      .flat()
+      .filter((p) => p.kind === 'where')
+      .map((p) => p.field);
     expect([...new Set(fields)]).toEqual(['entityId']);
   });
 });

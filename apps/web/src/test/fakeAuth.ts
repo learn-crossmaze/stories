@@ -74,8 +74,12 @@ export function fakeAuth(initial: AppUser | null = null, claims: StoriesClaims =
     getClaims: async () => repo.claims,
     watchProfile(uid, cb) {
       const profile: UserProfile = {
-        uid, displayName: user?.displayName ?? null, email: user?.email ?? null,
-        platformRoles: repo.claims.sa ? ['SUPER_ADMIN'] : [], claimsVersion: repo.claims.v, status: 'ACTIVE',
+        uid,
+        displayName: user?.displayName ?? null,
+        email: user?.email ?? null,
+        platformRoles: repo.claims.sa ? ['SUPER_ADMIN'] : [],
+        claimsVersion: repo.claims.v,
+        status: 'ACTIVE',
       };
       cb(profile);
       return () => undefined;

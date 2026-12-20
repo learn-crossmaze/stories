@@ -28,9 +28,24 @@ const refusal = (p: Promise<unknown>) =>
     (e: { details?: { reason?: string }; message: string }) => ({ reason: e.details?.reason, message: e.message }),
   );
 const item = (extra: Record<string, unknown> = {}, by = owner, requestId?: string) =>
-  call<{ itemId: string }>(items.saveItem, by, {
-    orgId: org, sku: 'BM-01', name: 'Bookmark set', category: 'BOOKMARK', unit: 'pack of 5', priceMinor: 9900, gstRateBps: 1200, hsn: '4911', forSale: true, lowLevel: 0, ...extra,
-  }, requestId).then((r) => r.itemId);
+  call<{ itemId: string }>(
+    items.saveItem,
+    by,
+    {
+      orgId: org,
+      sku: 'BM-01',
+      name: 'Bookmark set',
+      category: 'BOOKMARK',
+      unit: 'pack of 5',
+      priceMinor: 9900,
+      gstRateBps: 1200,
+      hsn: '4911',
+      forSale: true,
+      lowLevel: 0,
+      ...extra,
+    },
+    requestId,
+  ).then((r) => r.itemId);
 const receive = (qty: number, by = lib, branchId = central, itemId = bookmark, requestId?: string) =>
   call<{ lines: { itemId: string; onHand: number }[] }>(moves.receive, by, { orgId: org, branchId, lines: [{ itemId, qty }] }, requestId);
 const adjust = (extra: Record<string, unknown>, by = lib) => call<{ onHand: number }>(moves.adjust, by, { orgId: org, branchId: central, itemId: bookmark, kind: 'USED', qty: 1, ...extra });
@@ -101,7 +116,12 @@ describe('moving stock', () => {
     expect((await adjust({ qty: 8, shortReason: 'Found more on the shelf than received' }, bm)).onHand).toBe(-3);
 
     const history = await call<{ moves: { kind: string; qty: number; onHandAfter: number; shortReason: string | null }[] }>(items.moves, lib, { orgId: org, branchId: central }, null);
-    expect(history.moves.map((m) => [m.kind, m.qty, m.onHandAfter])).toEqual([['USED', -8, -3], ['WRITTEN_OFF', -2, 5], ['USED', -3, 7], ['RECEIVED', 10, 10]]);
+    expect(history.moves.map((m) => [m.kind, m.qty, m.onHandAfter])).toEqual([
+      ['USED', -8, -3],
+      ['WRITTEN_OFF', -2, 5],
+      ['USED', -3, 7],
+      ['RECEIVED', 10, 10],
+    ]);
     expect(history.moves[0].shortReason).toBe('Found more on the shelf than received');
     const used = await call<{ moves: unknown[] }>(items.moves, lib, { orgId: org, branchId: central, itemId: bookmark, kind: 'USED' }, null);
     expect(used.moves).toHaveLength(2);
@@ -172,10 +192,7 @@ describe('transfers between branches', () => {
     const { stockTransferId } = await transfer(5);
     const other = await createUser('north2@stories.test');
     await call(staff.setRoles, sa, { orgId: org, email: other.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [north] });
-    const results = await Promise.allSettled([
-      call(moves.receiveTransfer, northLib, { orgId: org, stockTransferId }),
-      call(moves.receiveTransfer, other, { orgId: org, stockTransferId }),
-    ]);
+    const results = await Promise.allSettled([call(moves.receiveTransfer, northLib, { orgId: org, stockTransferId }), call(moves.receiveTransfer, other, { orgId: org, stockTransferId })]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(await balance(north)).toMatchObject({ onHand: 5 });
   });

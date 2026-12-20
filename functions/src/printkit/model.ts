@@ -95,9 +95,19 @@ export function itemRow(d: DocumentSnapshot, now = Date.now()) {
   const i = d.data() as PrintItem & { updatedAt?: unknown };
   const at = i.current ? iso(i.current.at) : null;
   return {
-    id: d.id, title: i.title, category: i.category, size: i.size, description: i.description, status: i.status, version: i.version, fill: i.fill,
-    current: i.current ? { versionId: i.current.versionId, number: i.current.number, fileName: i.current.fileName, contentType: i.current.contentType, size: i.current.size, note: i.current.note, at } : null,
+    id: d.id,
+    title: i.title,
+    category: i.category,
+    size: i.size,
+    description: i.description,
+    status: i.status,
+    version: i.version,
+    fill: i.fill,
+    current: i.current
+      ? { versionId: i.current.versionId, number: i.current.number, fileName: i.current.fileName, contentType: i.current.contentType, size: i.current.size, note: i.current.note, at }
+      : null,
     isNew: at !== null && now - Date.parse(at) < NEW_FOR_DAYS * 86_400_000,
-    downloads: i.downloads, fills: i.fills,
+    downloads: i.downloads,
+    fills: i.fills,
   };
 }

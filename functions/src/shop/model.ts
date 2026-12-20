@@ -97,7 +97,11 @@ export const itemsText = (lines: Pick<OrderLine, 'qty' | 'name'>[]) => lines.map
 
 /** Reads the branch's stock of an order's items (before the transaction's first write). */
 export async function orderStock(tx: Transaction, orgId: string, order: Pick<ShopOrder, 'branchId' | 'lines'>): Promise<BranchStock> {
-  const items = await loadItems(tx, orgId, order.lines.map((l) => l.itemId));
+  const items = await loadItems(
+    tx,
+    orgId,
+    order.lines.map((l) => l.itemId),
+  );
   return BranchStock.read(tx, orgId, order.branchId, items);
 }
 
@@ -126,10 +130,28 @@ export const iso = (t: unknown) => (t instanceof Timestamp ? t.toDate().toISOStr
 export function orderView(d: DocumentSnapshot) {
   const o = d.data() as ShopOrder & Record<string, unknown>;
   return {
-    id: d.id, number: o.number, branchId: o.branchId, memberId: o.memberId, memberCode: o.memberCode, memberName: o.memberName, channel: o.channel,
-    fulfilment: o.fulfilment, lines: o.lines, totalMinor: o.totalMinor, status: o.status, held: o.held, holdUntil: iso(o.holdUntil),
+    id: d.id,
+    number: o.number,
+    branchId: o.branchId,
+    memberId: o.memberId,
+    memberCode: o.memberCode,
+    memberName: o.memberName,
+    channel: o.channel,
+    fulfilment: o.fulfilment,
+    lines: o.lines,
+    totalMinor: o.totalMinor,
+    status: o.status,
+    held: o.held,
+    holdUntil: iso(o.holdUntil),
     payUrl: o.status === 'PLACED' && o.pay && o.pay.expiresAt.toMillis() > Date.now() ? o.pay.url : null,
-    paymentId: o.paymentId, deliveryId: o.deliveryId, refund: o.refund, cancelReason: o.cancelReason,
-    placedAt: iso(o.placedAt), paidAt: iso(o.paidAt), readyAt: iso(o.readyAt), handedOverAt: iso(o.handedOverAt), cancelledAt: iso(o.cancelledAt),
+    paymentId: o.paymentId,
+    deliveryId: o.deliveryId,
+    refund: o.refund,
+    cancelReason: o.cancelReason,
+    placedAt: iso(o.placedAt),
+    paidAt: iso(o.paidAt),
+    readyAt: iso(o.readyAt),
+    handedOverAt: iso(o.handedOverAt),
+    cancelledAt: iso(o.cancelledAt),
   };
 }

@@ -6,17 +6,7 @@ import { command } from '../core/callable.js';
 import { assertClaimsFit, markClaimsStale, syncClaims } from '../core/claims.js';
 import { errors } from '../core/errors.js';
 import { auth, db } from '../core/firebase.js';
-import {
-  ALL_BRANCHES,
-  type Actor,
-  type BranchScope,
-  grantableBy,
-  isOrgWideRole,
-  isPlatformRole,
-  type Membership,
-  type OrgType,
-  type UserProfile,
-} from '../core/rbac.js';
+import { ALL_BRANCHES, type Actor, type BranchScope, grantableBy, isOrgWideRole, isPlatformRole, type Membership, type OrgType, type UserProfile } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { ROLES, type Role } from '../generated/rbac.js';
 import { assignEmployeeCode } from '../hr/codes.js';
@@ -24,7 +14,10 @@ import { employeeCodeRef, employeesCol, findEmployeeFor, lettersToRelink, newEmp
 import { type CustomRole, customFields, loadRoles, mayGive, within } from './roles.js';
 
 const orgRole = z.enum(Object.keys(ROLES) as [Role, ...Role[]]).refine((r) => !isPlatformRole(r), 'is not an organization role');
-const branchScope = z.array(z.union([z.literal(ALL_BRANCHES), id])).min(1).max(20);
+const branchScope = z
+  .array(z.union([z.literal(ALL_BRANCHES), id]))
+  .min(1)
+  .max(20);
 
 /**
  * Checks that `actor` may change `target`'s membership in `orgId` from
@@ -86,10 +79,7 @@ async function loadTarget(email: string) {
   try {
     return await auth.getUserByEmail(email);
   } catch {
-    throw errors.conflict(
-      'USER_NOT_FOUND',
-      'No Stories account uses this email. Ask the person to sign up first, then try again.',
-    );
+    throw errors.conflict('USER_NOT_FOUND', 'No Stories account uses this email. Ask the person to sign up first, then try again.');
   }
 }
 
@@ -130,17 +120,23 @@ export async function planGrant(
   await check(existing, { ids: input.customRoles, defs });
   const custom = customFields(input.customRoles, defs);
 
-  const branches = input.branchIds.includes(ALL_BRANCHES)
-    ? []
-    : await Promise.all(input.branchIds.map((b) => tx.get(db.doc(`orgs/${input.orgId}/branches/${b}`))));
+  const branches = input.branchIds.includes(ALL_BRANCHES) ? [] : await Promise.all(input.branchIds.map((b) => tx.get(db.doc(`orgs/${input.orgId}/branches/${b}`))));
   if (branches.some((b) => !b.exists || b.get('status') !== 'ACTIVE')) throw errors.notFound('One of the branches');
   const profile = await tx.get(db.doc(`users/${target.uid}`));
   if (!profile.exists) {
     throw errors.conflict('NO_PROFILE', 'This person needs to sign in to Stories once before roles can be granted.');
   }
   await assertClaimsFit(tx, target.uid, profile.data() as UserProfile, {
-    orgId: input.orgId, orgName: orgSnap.get('name'), orgType, uid: target.uid, email: null, displayName: null,
-    roles: input.roles, ...custom, branchIds: input.branchIds, status: 'ACTIVE',
+    orgId: input.orgId,
+    orgName: orgSnap.get('name'),
+    orgType,
+    uid: target.uid,
+    email: null,
+    displayName: null,
+    roles: input.roles,
+    ...custom,
+    branchIds: input.branchIds,
+    status: 'ACTIVE',
   });
   // Every staff member has one employee record (People); link or create it, never duplicate it.
   const email = target.email ?? input.email;
@@ -177,7 +173,14 @@ export async function planGrant(
       }
       if (linked) {
         // With an email on the record, it is no longer missing one (hr/model.ts employeeFacts).
-        tx.update(employeeDoc, { uid: target.uid, email, emailLower: email.toLowerCase(), code: staffId.employeeId, missingDetails: FieldValue.arrayRemove('email'), updatedAt: FieldValue.serverTimestamp() });
+        tx.update(employeeDoc, {
+          uid: target.uid,
+          email,
+          emailLower: email.toLowerCase(),
+          code: staffId.employeeId,
+          missingDetails: FieldValue.arrayRemove('email'),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
         relink?.(target.uid);
       } else {
         const firstBranch = input.branchIds.includes(ALL_BRANCHES) ? null : input.branchIds[0];
@@ -202,9 +205,16 @@ export async function planGrant(
 }
 
 export const rolesInput = {
-  roles: z.array(orgRole).max(5).refine((r) => new Set(r).size === r.length, 'contains a role twice'),
+  roles: z
+    .array(orgRole)
+    .max(5)
+    .refine((r) => new Set(r).size === r.length, 'contains a role twice'),
   /** Roles of the organization's own (Master control → Roles). */
-  customRoles: z.array(id).max(5).default([]).refine((r) => new Set(r).size === r.length, 'contains a role twice'),
+  customRoles: z
+    .array(id)
+    .max(5)
+    .default([])
+    .refine((r) => new Set(r).size === r.length, 'contains a role twice'),
   branchIds: branchScope,
 };
 
@@ -220,7 +230,16 @@ export const setRoles = command(
     email: z.email().transform((e) => e.toLowerCase()),
     ...rolesInput,
     /** Blank keeps the current ID, or numbers a new one with the first branch's employee pattern. */
-    employeeId: z.union([z.literal(''), z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{2,24}$/, 'must be 2–24 letters, digits or dashes')]).default(''),
+    employeeId: z
+      .union([
+        z.literal(''),
+        z
+          .string()
+          .trim()
+          .toUpperCase()
+          .regex(/^[A-Z0-9-]{2,24}$/, 'must be 2–24 letters, digits or dashes'),
+      ])
+      .default(''),
   }),
   async ({ actor, input, requestId }, tx) => {
     // Only someone who gives roles here learns whether the email has an account (`authorize` below decides the rest).

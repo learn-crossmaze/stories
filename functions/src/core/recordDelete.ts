@@ -94,7 +94,10 @@ export class RecordDelete {
    */
   removeFound(key: string, snap: QuerySnapshot, limit: number): this {
     if (snap.size >= limit) return this.tooMany();
-    return this.remove(key, snap.docs.map((d) => d.ref));
+    return this.remove(
+      key,
+      snap.docs.map((d) => d.ref),
+    );
   }
 
   tooMany(): this {

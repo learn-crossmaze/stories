@@ -14,21 +14,7 @@ import { id, reason } from '../core/schemas.js';
 import { bucket } from '../core/storage.js';
 import { albumMachine } from '../machines/albums.js';
 import { issuePass, revokePasses } from './passes.js';
-import {
-  type Album,
-  type AlbumPhoto,
-  albumsCol,
-  archiveMonths,
-  DEFAULT_ARCHIVE_MONTHS,
-  eventDate,
-  iso,
-  loadAlbum,
-  MAX_PHOTOS,
-  MAX_PLANS,
-  photosCol,
-  saidNoToPhotos,
-  settingsRef,
-} from './model.js';
+import { type Album, type AlbumPhoto, albumsCol, archiveMonths, DEFAULT_ARCHIVE_MONTHS, eventDate, iso, loadAlbum, MAX_PHOTOS, MAX_PLANS, photosCol, saidNoToPhotos, settingsRef } from './model.js';
 
 const doer = (actor: Actor, requestId: string) => ({ actorUid: actor.uid, actorEmail: actor.email, requestId });
 
@@ -38,9 +24,19 @@ const CONSENT_LISTED = 50;
 function albumRow(d: DocumentSnapshot) {
   const a = d.data() as Album & { createdAt?: unknown; updatedAt?: unknown };
   return {
-    id: d.id, branchId: a.branchId, title: a.title, eventDate: a.eventDate, description: a.description, status: a.status, planIds: a.planIds ?? [],
-    photoCount: a.photoCount ?? 0, coverPhotoId: a.coverPhotoId ?? null, coverThumbPath: a.coverThumbPath ?? null,
-    publishedAt: iso(a.publishedAt), archivedAt: iso(a.archivedAt), createdAt: iso(a.createdAt),
+    id: d.id,
+    branchId: a.branchId,
+    title: a.title,
+    eventDate: a.eventDate,
+    description: a.description,
+    status: a.status,
+    planIds: a.planIds ?? [],
+    photoCount: a.photoCount ?? 0,
+    coverPhotoId: a.coverPhotoId ?? null,
+    coverThumbPath: a.coverThumbPath ?? null,
+    publishedAt: iso(a.publishedAt),
+    archivedAt: iso(a.archivedAt),
+    createdAt: iso(a.createdAt),
   };
 }
 
@@ -108,8 +104,12 @@ export const save = command(
       if (album.status === 'ARCHIVED') throw errors.conflict('ALBUM_ARCHIVED');
       tx.update(ref, { ...fields, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
       recordAudit(tx, doer(actor, requestId), orgId, {
-        action: 'album.update', entityType: 'album', entityId: albumId, branchId: album.branchId,
-        before: { title: album.title, eventDate: album.eventDate }, after: { title: fields.title, eventDate: fields.eventDate },
+        action: 'album.update',
+        entityType: 'album',
+        entityId: albumId,
+        branchId: album.branchId,
+        before: { title: album.title, eventDate: album.eventDate },
+        after: { title: fields.title, eventDate: fields.eventDate },
       });
       return { albumId };
     }
@@ -137,7 +137,9 @@ async function taggedWithoutConsent(orgId: string, albumId: string, tx?: Transac
   return {
     count: no.length,
     members: no.slice(0, CONSENT_LISTED).map((m) => ({
-      memberId: m.id, name: (m.get('fullName') as string) ?? '', code: (m.get('code') as string) ?? '',
+      memberId: m.id,
+      name: (m.get('fullName') as string) ?? '',
+      code: (m.get('code') as string) ?? '',
       photos: photos.docs.filter((p) => ((p.get('memberIds') as string[] | undefined) ?? []).includes(m.id)).length,
     })),
   };
@@ -176,16 +178,30 @@ export const publish = command(
     if (plans.some((p) => !p.exists)) throw errors.notFound('Plan');
     const no = await taggedWithoutConsent(input.orgId, input.albumId, tx);
     if (no.count && !input.confirmNoConsent) {
-      const names = no.members.slice(0, 5).map((m) => m.name).join(', ');
-      throw errors.conflict('NO_PHOTO_CONSENT', `${names}${no.count > 5 ? ` and ${no.count - 5} more` : ''} said no to photos. Remove those photos or tags, or confirm you have their permission for this album.`, 'confirmNoConsent');
+      const names = no.members
+        .slice(0, 5)
+        .map((m) => m.name)
+        .join(', ');
+      throw errors.conflict(
+        'NO_PHOTO_CONSENT',
+        `${names}${no.count > 5 ? ` and ${no.count - 5} more` : ''} said no to photos. Remove those photos or tags, or confirm you have their permission for this album.`,
+        'confirmNoConsent',
+      );
     }
     tx.update(ref, {
-      status: albumMachine.assert(album.status, 'PUBLISHED', { action: 'album.publish' }), planIds,
-      publishedAt: FieldValue.serverTimestamp(), publishedBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
+      status: albumMachine.assert(album.status, 'PUBLISHED', { action: 'album.publish' }),
+      planIds,
+      publishedAt: FieldValue.serverTimestamp(),
+      publishedBy: actor.uid,
+      updatedAt: FieldValue.serverTimestamp(),
     });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'album.publish', entityType: 'album', entityId: input.albumId, branchId: album.branchId,
-      before: { status: album.status }, after: { status: 'PUBLISHED', planIds, photos: album.photoCount, ...(no.count ? { taggedWithoutConsent: no.count, confirmed: true } : {}) },
+      action: 'album.publish',
+      entityType: 'album',
+      entityId: input.albumId,
+      branchId: album.branchId,
+      before: { status: album.status },
+      after: { status: 'PUBLISHED', planIds, photos: album.photoCount, ...(no.count ? { taggedWithoutConsent: no.count, confirmed: true } : {}) },
     });
     return { status: 'PUBLISHED' as const };
   },
@@ -201,8 +217,13 @@ export const unpublish = command(
     if (album.status !== 'PUBLISHED') throw errors.conflict('ALBUM_NOT_PUBLISHED');
     tx.update(ref, { status: albumMachine.assert(album.status, 'DRAFT', { action: 'album.unpublish' }), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'album.unpublish', entityType: 'album', entityId: input.albumId, branchId: album.branchId, reason: input.reason ?? null,
-      before: { status: 'PUBLISHED' }, after: { status: 'DRAFT' },
+      action: 'album.unpublish',
+      entityType: 'album',
+      entityId: input.albumId,
+      branchId: album.branchId,
+      reason: input.reason ?? null,
+      before: { status: 'PUBLISHED' },
+      after: { status: 'DRAFT' },
     });
     return { status: 'DRAFT' as const, albumId: input.albumId };
   },
@@ -230,12 +251,21 @@ export const remove = command(
   async ({ actor, input, requestId }, tx) => {
     const { ref, album } = await loadAlbum(tx, input.orgId, input.albumId);
     await actor.require('albums.publish', input.orgId, album.branchId, tx);
-    const photos = await tx.get(photosCol(input.orgId).where('albumId', '==', input.albumId).limit(MAX_PHOTOS + 1));
+    const photos = await tx.get(
+      photosCol(input.orgId)
+        .where('albumId', '==', input.albumId)
+        .limit(MAX_PHOTOS + 1),
+    );
     for (const p of photos.docs) tx.delete(p.ref);
     tx.delete(ref);
     recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'album.delete', entityType: 'album', entityId: input.albumId, branchId: album.branchId, reason: input.reason,
-      before: { title: album.title, eventDate: album.eventDate, status: album.status, photos: photos.size }, after: null,
+      action: 'album.delete',
+      entityType: 'album',
+      entityId: input.albumId,
+      branchId: album.branchId,
+      reason: input.reason,
+      before: { title: album.title, eventDate: album.eventDate, status: album.status, photos: photos.size },
+      after: null,
     });
     return { albumId: input.albumId, folders: albumFolders(input.orgId, input.albumId) };
   },
@@ -256,16 +286,16 @@ export const settings = query('albums-settings', z.strictObject({ orgId: id }), 
 });
 
 /** How many months after its event an album is archived (0: never). The organization's: for those who publish at every branch. */
-export const saveSettings = command(
-  'albums-saveSettings',
-  z.strictObject({ orgId: id, archiveAfterMonths: z.number().int().min(0).max(120) }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('albums.publish', input.orgId, ALL_BRANCHES, tx);
-    const before = await archiveMonths(input.orgId, tx);
-    tx.set(settingsRef(input.orgId), { archiveAfterMonths: input.archiveAfterMonths, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, { merge: true });
-    recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'album.settings', entityType: 'config', entityId: 'albums', before: { archiveAfterMonths: before }, after: { archiveAfterMonths: input.archiveAfterMonths },
-    });
-    return { archiveAfterMonths: input.archiveAfterMonths };
-  },
-);
+export const saveSettings = command('albums-saveSettings', z.strictObject({ orgId: id, archiveAfterMonths: z.number().int().min(0).max(120) }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('albums.publish', input.orgId, ALL_BRANCHES, tx);
+  const before = await archiveMonths(input.orgId, tx);
+  tx.set(settingsRef(input.orgId), { archiveAfterMonths: input.archiveAfterMonths, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, { merge: true });
+  recordAudit(tx, doer(actor, requestId), input.orgId, {
+    action: 'album.settings',
+    entityType: 'config',
+    entityId: 'albums',
+    before: { archiveAfterMonths: before },
+    after: { archiveAfterMonths: input.archiveAfterMonths },
+  });
+  return { archiveAfterMonths: input.archiveAfterMonths };
+});

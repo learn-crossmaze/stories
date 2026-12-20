@@ -37,7 +37,9 @@ vi.mock('../data/hr', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/hr')>()),
   listEmployees: async () => [...world.people],
 }));
-const TYPES = [{ id: 'casual', name: 'Casual leave', code: 'CL', paid: true, annualQuota: 12, accrual: 'MONTHLY', carryForwardMax: 0, allowHalfDay: true, unlimited: false, status: 'ACTIVE' }] as LeaveType[];
+const TYPES = [
+  { id: 'casual', name: 'Casual leave', code: 'CL', paid: true, annualQuota: 12, accrual: 'MONTHLY', carryForwardMax: 0, allowHalfDay: true, unlimited: false, status: 'ACTIVE' },
+] as LeaveType[];
 vi.mock('../data/leave', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/leave')>()),
   pendingLeave: async () => (world.reads++, [...world.pending]),
@@ -50,11 +52,35 @@ const { LeavePage } = await import('../admin/people/Leave');
 const { ApplyLeaveDialog } = await import('../admin/people/leaveKit');
 
 const request = (n: number, name: string, over: Partial<LeaveRequest> = {}) =>
-  ({ id: `l${n}`, employeeId: `e${n}`, employeeName: name, employeeCode: `E${n}`, employeeUid: `u${n}`, branchId: 'b1', typeId: 'casual', typeName: 'Casual leave', typeCode: 'CL', paid: true, from: `2026-12-0${n}`, to: `2026-12-0${n}`, halfDay: 'NONE', dates: [`2026-12-0${n}`], days: 1, year: '2026', reason: `Reason ${n}`, status: 'PENDING', decidedByEmail: null, decisionNote: null, ...over }) as LeaveRequest;
+  ({
+    id: `l${n}`,
+    employeeId: `e${n}`,
+    employeeName: name,
+    employeeCode: `E${n}`,
+    employeeUid: `u${n}`,
+    branchId: 'b1',
+    typeId: 'casual',
+    typeName: 'Casual leave',
+    typeCode: 'CL',
+    paid: true,
+    from: `2026-12-0${n}`,
+    to: `2026-12-0${n}`,
+    halfDay: 'NONE',
+    dates: [`2026-12-0${n}`],
+    days: 1,
+    year: '2026',
+    reason: `Reason ${n}`,
+    status: 'PENDING',
+    decidedByEmail: null,
+    decisionNote: null,
+    ...over,
+  }) as LeaveRequest;
 const refused = (reason: string, message: string) => Object.assign(new FirebaseError('functions/failed-precondition', message), { details: { reason } });
 /** Who else is away (leave-alsoAway): Chitra is off on the 1st, so Asha's day would leave the branch short. */
 const away = (leaveId: unknown): AlsoAway => ({
-  away: [{ leaveId: 'l9', employeeId: 'e9', employeeName: 'Chitra Iyer', typeName: 'Casual leave', from: '2026-12-01', to: '2026-12-01', status: 'APPROVED', dates: ['2026-12-01'], sameDepartment: false }],
+  away: [
+    { leaveId: 'l9', employeeId: 'e9', employeeName: 'Chitra Iyer', typeName: 'Casual leave', from: '2026-12-01', to: '2026-12-01', status: 'APPROVED', dates: ['2026-12-01'], sameDepartment: false },
+  ],
   branch: leaveId === 'l1' ? { staff: 4, busiestDate: '2026-12-01', away: 2, share: 50 } : { staff: 4, busiestDate: '2026-12-02', away: 1, share: 25 },
   department: null,
   warnPercent: 25,

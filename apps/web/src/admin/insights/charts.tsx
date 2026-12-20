@@ -173,11 +173,7 @@ export function Columns({
           })}
         </svg>
       </div>
-      {series.length > 1 ? (
-        <Legend items={series.map((s, k) => ({ name: s.name, tone: k + 1, note: latest?.(s) }))} />
-      ) : (
-        latest && series[0] && <p className="chart-caption">{latest(series[0])}</p>
-      )}
+      {series.length > 1 ? <Legend items={series.map((s, k) => ({ name: s.name, tone: k + 1, note: latest?.(s) }))} /> : latest && series[0] && <p className="chart-caption">{latest(series[0])}</p>}
       <Numbers caption={title} keyLabel={keyLabel} points={points} series={series} />
     </figure>
   );
@@ -188,9 +184,7 @@ export function MonthColumns({ title, months, series }: { title: string; months:
   const last = months.length - 1;
   const points = months.map((m, i) => ({ key: m, axis: shortMonth(m, m.endsWith('-01') || i === 0), name: `${longMonth(m)}${i === last ? ` (${rt.thisMonthSoFar})` : ''}` }));
   const latestOf = (s: Series) => `${shown(s.values[last])} ${rt.thisMonthSoFar}`;
-  const summary = `${rt.monthsChart(title, months.length)} ${
-    months.length ? rt.chartLatest(longMonth(months[last]), series.map((s) => `${s.name} ${shown(s.values[last])}`).join(', ')) : ''
-  }`;
+  const summary = `${rt.monthsChart(title, months.length)} ${months.length ? rt.chartLatest(longMonth(months[last]), series.map((s) => `${s.name} ${shown(s.values[last])}`).join(', ')) : ''}`;
   return (
     <Columns
       title={title}

@@ -95,7 +95,14 @@ const balanceBase = (orgId: string, employee: DocumentSnapshot, y: string) => ({
 });
 
 /** Adds to a type's numbers in a balance (created on first use). */
-export function bump(tx: Transaction, orgId: string, employee: DocumentSnapshot, y: string, typeId: string, delta: Partial<Record<'credited' | 'adjusted' | 'used' | 'pending' | 'carriedOut', number>>) {
+export function bump(
+  tx: Transaction,
+  orgId: string,
+  employee: DocumentSnapshot,
+  y: string,
+  typeId: string,
+  delta: Partial<Record<'credited' | 'adjusted' | 'used' | 'pending' | 'carriedOut', number>>,
+) {
   const inc = Object.fromEntries(Object.entries(delta).map(([k, v]) => [k, FieldValue.increment(v)]));
   tx.set(balanceRef(orgId, employee.id, y), { ...balanceBase(orgId, employee, y), types: { [typeId]: inc } }, { merge: true });
 }
@@ -123,7 +130,13 @@ export function compOffCover(comps: readonly DocumentSnapshot[], balance: Docume
   return allocateCompOff(grants, takings, days2(given - fromComps));
 }
 
-export function ledger(tx: Transaction, entryId: string, orgId: string, employee: DocumentSnapshot, entry: { year: string; typeId: string; kind: string; days: number; by: string; note?: string | null; requestId?: string | null; period?: string | null }) {
+export function ledger(
+  tx: Transaction,
+  entryId: string,
+  orgId: string,
+  employee: DocumentSnapshot,
+  entry: { year: string; typeId: string; kind: string; days: number; by: string; note?: string | null; requestId?: string | null; period?: string | null },
+) {
   tx.set(ledgerRef(orgId, entryId), {
     orgId,
     employeeId: employee.id,
@@ -144,7 +157,10 @@ const typeFields = z
     orgId: id,
     typeId: id.optional(),
     name,
-    code: z.string().trim().regex(/^[A-Z0-9]{1,5}$/, 'must be 1–5 capital letters or digits'),
+    code: z
+      .string()
+      .trim()
+      .regex(/^[A-Z0-9]{1,5}$/, 'must be 1–5 capital letters or digits'),
     paid: z.boolean(),
     annualQuota: z.number().min(0).max(365),
     accrual: z.enum(['MONTHLY', 'YEARLY', 'MANUAL']),
@@ -209,11 +225,7 @@ export const setBranchTypes = command(
   }),
   async ({ actor, input, requestId }, tx) => {
     await actor.require('hr.config', input.orgId, input.branchId, tx);
-    const [branch, config, types] = await Promise.all([
-      tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`)),
-      tx.get(leaveConfigRef(input.orgId)),
-      leaveTypes(input.orgId, tx),
-    ]);
+    const [branch, config, types] = await Promise.all([tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`)), tx.get(leaveConfigRef(input.orgId)), leaveTypes(input.orgId, tx)]);
     if (!branch.exists) throw errors.notFound('Branch');
     if (branch.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot be changed.');
     if (input.typeIds?.some((t) => types[t]?.status !== 'ACTIVE')) throw errors.invalid('Choose from the leave types the organization offers now.');
@@ -240,7 +252,18 @@ export const setBranchTypes = command(
 /** HR adds or removes days by hand (opening balances, corrections), with a reason; never their own. */
 export const adjust = command(
   'leave-adjust',
-  z.strictObject({ orgId: id, employeeId: id, typeId: id, year, days: z.number().min(-365).max(365).refine((n) => n !== 0, 'cannot be zero'), reason }),
+  z.strictObject({
+    orgId: id,
+    employeeId: id,
+    typeId: id,
+    year,
+    days: z
+      .number()
+      .min(-365)
+      .max(365)
+      .refine((n) => n !== 0, 'cannot be zero'),
+    reason,
+  }),
   async ({ actor, input, requestId }, tx) => {
     const employee = await loadEmployee(tx, input.orgId, input.employeeId);
     await requireFor(actor, 'leave.adjust', input.orgId, employee.get('branchId') ?? null, tx);
@@ -415,7 +438,10 @@ export async function accrueAll(now = Date.now()): Promise<{ orgs: number; emplo
     { concurrency: 2 },
   );
   const summary = { month: m, orgs: swept.processed, ...total, days: days2(total.days), failedOrgs: swept.failed };
-  (summary.failedEmployees || summary.failedOrgs ? logger.warn : logger.info)(`leave-accrual: credited ${summary.employees} employees in ${summary.orgs} organizations`, { job: 'leave-accrual', ...summary });
+  (summary.failedEmployees || summary.failedOrgs ? logger.warn : logger.info)(`leave-accrual: credited ${summary.employees} employees in ${summary.orgs} organizations`, {
+    job: 'leave-accrual',
+    ...summary,
+  });
   return summary;
 }
 
@@ -575,8 +601,23 @@ export const apply = command(
       tx,
       employee.get('uid'),
       approved
-        ? { orgId: input.orgId, kind: 'leave.approved', title: `${type.name} recorded for you and approved: ${span_(input.from, input.to)}`, link: LINKS.myLeave, key: requestId, branchId: (employee.get('branchId') as string | null | undefined) ?? null }
-        : { orgId: input.orgId, kind: 'leave.recorded', title: `${type.name} recorded for you: ${span_(input.from, input.to)}`, body: 'It is waiting for approval.', link: LINKS.myLeave, key: requestId, branchId: (employee.get('branchId') as string | null | undefined) ?? null },
+        ? {
+            orgId: input.orgId,
+            kind: 'leave.approved',
+            title: `${type.name} recorded for you and approved: ${span_(input.from, input.to)}`,
+            link: LINKS.myLeave,
+            key: requestId,
+            branchId: (employee.get('branchId') as string | null | undefined) ?? null,
+          }
+        : {
+            orgId: input.orgId,
+            kind: 'leave.recorded',
+            title: `${type.name} recorded for you: ${span_(input.from, input.to)}`,
+            body: 'It is waiting for approval.',
+            link: LINKS.myLeave,
+            key: requestId,
+            branchId: (employee.get('branchId') as string | null | undefined) ?? null,
+          },
       actor.uid,
     );
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
@@ -670,64 +711,68 @@ const loadRequest = async (tx: Transaction, orgId: string, leaveId: string) => {
 };
 
 /** A leave approver for the employee's branch approves or rejects a pending request; never their own. */
-export const decide = command(
-  'leave-decide',
-  z.strictObject({ orgId: id, leaveId: id, decision: z.enum(['APPROVE', 'REJECT']), note }),
-  async ({ actor, input, requestId }, tx) => {
-    const req = await loadRequest(tx, input.orgId, input.leaveId);
-    if (req.get('status') !== 'PENDING') throw errors.conflict('NOT_PENDING', 'This leave request has already been decided.');
-    if (req.get('employeeUid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't approve your own leave.");
-    const employee = await loadEmployee(tx, input.orgId, req.get('employeeId'));
-    if (!(await canFor(actor, 'leave.approve', input.orgId, employee.get('branchId') ?? null, tx))) throw errors.forbidden();
-    await requireTurn(tx, actor, input.orgId, req, 'leave.approve', (employee.get('branchId') as string | null) ?? null);
-    if (input.decision === 'REJECT' && input.note.length < 3) throw errors.invalid('Say why the leave is rejected.');
-    const approve = input.decision === 'APPROVE';
-    const dates = req.get('dates') as string[];
-    const days = req.get('days') as number;
-    const [y, typeId] = [req.get('year') as string, req.get('typeId') as string];
-    let write: (() => void) | null = null;
-    if (approve) {
-      await ensureOpen(tx, input.orgId, employee.get('branchId') ?? null, dates);
-      write = await markDays(tx, input.orgId, employee, dates, { paid: req.get('paid'), half: req.get('halfDay') !== 'NONE', typeId }, (req.get('sandwich') as string[] | undefined) ?? []);
-    }
-    write?.();
-    tx.update(req.ref, {
-      status: leaveRequestMachine.assert(req.get('status'), approve ? 'APPROVED' : 'REJECTED'),
-      decidedBy: actor.uid,
-      decidedByEmail: actor.email,
-      decidedAt: FieldValue.serverTimestamp(),
-      decisionNote: input.note || null,
-    });
-    if (!approve) bump(tx, input.orgId, employee, y, typeId, { pending: -days });
-    notify(
+export const decide = command('leave-decide', z.strictObject({ orgId: id, leaveId: id, decision: z.enum(['APPROVE', 'REJECT']), note }), async ({ actor, input, requestId }, tx) => {
+  const req = await loadRequest(tx, input.orgId, input.leaveId);
+  if (req.get('status') !== 'PENDING') throw errors.conflict('NOT_PENDING', 'This leave request has already been decided.');
+  if (req.get('employeeUid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't approve your own leave.");
+  const employee = await loadEmployee(tx, input.orgId, req.get('employeeId'));
+  if (!(await canFor(actor, 'leave.approve', input.orgId, employee.get('branchId') ?? null, tx))) throw errors.forbidden();
+  await requireTurn(tx, actor, input.orgId, req, 'leave.approve', (employee.get('branchId') as string | null) ?? null);
+  if (input.decision === 'REJECT' && input.note.length < 3) throw errors.invalid('Say why the leave is rejected.');
+  const approve = input.decision === 'APPROVE';
+  const dates = req.get('dates') as string[];
+  const days = req.get('days') as number;
+  const [y, typeId] = [req.get('year') as string, req.get('typeId') as string];
+  let write: (() => void) | null = null;
+  if (approve) {
+    await ensureOpen(tx, input.orgId, employee.get('branchId') ?? null, dates);
+    write = await markDays(tx, input.orgId, employee, dates, { paid: req.get('paid'), half: req.get('halfDay') !== 'NONE', typeId }, (req.get('sandwich') as string[] | undefined) ?? []);
+  }
+  write?.();
+  tx.update(req.ref, {
+    status: leaveRequestMachine.assert(req.get('status'), approve ? 'APPROVED' : 'REJECTED'),
+    decidedBy: actor.uid,
+    decidedByEmail: actor.email,
+    decidedAt: FieldValue.serverTimestamp(),
+    decisionNote: input.note || null,
+  });
+  if (!approve) bump(tx, input.orgId, employee, y, typeId, { pending: -days });
+  notify(
+    tx,
+    req.get('employeeUid'),
+    {
+      orgId: input.orgId,
+      kind: approve ? 'leave.approved' : 'leave.rejected',
+      title: `${req.get('typeName')} ${span_(req.get('from'), req.get('to'))} ${approve ? 'approved' : 'not approved'}`,
+      body: input.note || undefined,
+      link: LINKS.myLeave,
+      key: requestId,
+      branchId: (employee.get('branchId') as string | null | undefined) ?? null,
+    },
+    actor.uid,
+  );
+  if (approve) {
+    writeApproval(
       tx,
-      req.get('employeeUid'),
-      {
-        orgId: input.orgId,
-        kind: approve ? 'leave.approved' : 'leave.rejected',
-        title: `${req.get('typeName')} ${span_(req.get('from'), req.get('to'))} ${approve ? 'approved' : 'not approved'}`,
-        body: input.note || undefined,
-        link: LINKS.myLeave,
-        key: requestId,
-        branchId: (employee.get('branchId') as string | null | undefined) ?? null,
-      },
+      auditCtx(actor, requestId),
       actor.uid,
+      input.orgId,
+      employee,
+      { id: req.id, typeId, year: y, from: req.get('from'), to: req.get('to'), days },
+      { held: true, note: input.note || null },
     );
-    if (approve) {
-      writeApproval(tx, auditCtx(actor, requestId), actor.uid, input.orgId, employee, { id: req.id, typeId, year: y, from: req.get('from'), to: req.get('to'), days }, { held: true, note: input.note || null });
-    } else {
-      recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-        action: 'leave.reject',
-        entityType: 'employee',
-        entityId: employee.id,
-        branchId: employee.get('branchId') ?? null,
-        after: { requestId: req.id, typeId, from: req.get('from'), to: req.get('to'), days },
-        reason: input.note || null,
-      });
-    }
-    return { leaveId: req.id, status: approve ? 'APPROVED' : 'REJECTED' };
-  },
-);
+  } else {
+    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+      action: 'leave.reject',
+      entityType: 'employee',
+      entityId: employee.id,
+      branchId: employee.get('branchId') ?? null,
+      after: { requestId: req.id, typeId, from: req.get('from'), to: req.get('to'), days },
+      reason: input.note || null,
+    });
+  }
+  return { leaveId: req.id, status: approve ? 'APPROVED' : 'REJECTED' };
+});
 
 /**
  * Cancels a request. Employees cancel their own pending leave, or approved
@@ -763,7 +808,15 @@ export const cancel = command('leave-cancel', z.strictObject({ orgId: id, leaveI
   notify(
     tx,
     req.get('employeeUid'),
-    { orgId: input.orgId, kind: 'leave.cancelled', title: `${req.get('typeName')} ${span_(req.get('from'), req.get('to'))} was cancelled`, body: input.note || undefined, link: LINKS.myLeave, key: requestId, branchId: (employee.get('branchId') as string | null | undefined) ?? null },
+    {
+      orgId: input.orgId,
+      kind: 'leave.cancelled',
+      title: `${req.get('typeName')} ${span_(req.get('from'), req.get('to'))} was cancelled`,
+      body: input.note || undefined,
+      link: LINKS.myLeave,
+      key: requestId,
+      branchId: (employee.get('branchId') as string | null | undefined) ?? null,
+    },
     actor.uid,
   );
   if (status === 'APPROVED') ledger(tx, `${req.id}_returned`, input.orgId, employee, { year: y, typeId, kind: 'RETURNED', days, by: actor.uid, requestId: req.id, note: input.note || null });
@@ -816,7 +869,10 @@ export const alsoAway = query('leave-alsoAway', z.strictObject({ orgId: id, leav
   const wanted = new Set(dates);
   const months = [...new Set(dates.map(monthOf))];
   const departmentId = (employee.get('departmentId') as string | null | undefined) ?? null;
-  const working = () => employeesCol(input.orgId).where('branchId', '==', branchId).where('status', 'in', [...WORKING]);
+  const working = () =>
+    employeesCol(input.orgId)
+      .where('branchId', '==', branchId)
+      .where('status', 'in', [...WORKING]);
   const [found, staff, departmentStaff] = await Promise.all([
     requestsCol(input.orgId).where('branchId', '==', branchId).where('months', 'array-contains-any', months).get(),
     working().count().get(),
@@ -853,7 +909,13 @@ export const alsoAway = query('leave-alsoAway', z.strictObject({ orgId: id, leav
     })),
     branch: { staff: staff.data().count, busiestDate: busiest.date, away: busiest.away, share: branchShare },
     department: departmentStaff
-      ? { name: (employee.get('departmentName') as string | null | undefined) ?? null, staff: departmentStaff.data().count, busiestDate: busiestInDepartment.date, away: busiestInDepartment.departmentAway, share: departmentShare }
+      ? {
+          name: (employee.get('departmentName') as string | null | undefined) ?? null,
+          staff: departmentStaff.data().count,
+          busiestDate: busiestInDepartment.date,
+          away: busiestInDepartment.departmentAway,
+          share: departmentShare,
+        }
       : null,
     warnPercent: warn.value,
     warn: branchShare > warn.value || (departmentShare !== null && departmentShare > warn.value),

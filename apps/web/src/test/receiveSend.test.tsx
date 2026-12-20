@@ -70,8 +70,19 @@ vi.mock('../data/bulkBooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/bulkBooks')>()),
   // Every ISBN is a title already in the catalogue.
   lookupIsbn: async (isbn: string) => ({
-    source: 'catalogue', title: `Book ${isbn}`, subtitle: '', authors: ['A. Writer'], publisher: null, year: null, isbn,
-    language: 'en', synopsis: '', genres: [], subjects: [], coverUrl: null, existingBookId: `bk${isbn}`,
+    source: 'catalogue',
+    title: `Book ${isbn}`,
+    subtitle: '',
+    authors: ['A. Writer'],
+    publisher: null,
+    year: null,
+    isbn,
+    language: 'en',
+    synopsis: '',
+    genres: [],
+    subjects: [],
+    coverUrl: null,
+    existingBookId: `bk${isbn}`,
   }),
 }));
 
@@ -92,7 +103,9 @@ const ids = (isbn: string, from: number, to: number) => Array.from({ length: to 
 /** What copies-receive answers; `extra` adds to every line (`held`) and `allocated` is the call's count. */
 const received = (items: Item[], allocated = 0, extra: Record<string, unknown> = {}) => ({
   received: items.map((it) => ({
-    bookId: it.bookId!, title: titleOf(it.bookId!.slice(2)), isNew: false,
+    bookId: it.bookId!,
+    title: titleOf(it.bookId!.slice(2)),
+    isNew: false,
     codes: Array.from({ length: it.quantity }, (_, k) => `C-${it.bookId}-${k + 1}`),
     copyIds: Array.from({ length: it.quantity }, (_, k) => `cp-${it.bookId}-${k + 1}`),
     ...extra,
@@ -150,7 +163,11 @@ describe('Receive books: send to branches', () => {
     const user = await receive([5, 3]);
     await user.click(screen.getByRole('button', { name: lt.sendTitle }));
     // The other open branches only: not this one, not a closed one.
-    expect(grid().getAllByRole('columnheader').map((h) => h.textContent)).toEqual([lt.sendBook, lt.sendCanGo, 'North', 'South', lt.sendStays]);
+    expect(
+      grid()
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual([lt.sendBook, lt.sendCanGo, 'North', 'South', lt.sendStays]);
     expect(screen.getByRole('button', { name: lt.sendSubmit(0) })).toBeDisabled();
     await user.type(cell(A, 'North'), '2');
     await user.type(cell(A, 'South'), '1');
@@ -176,7 +193,11 @@ describe('Receive books: send to branches', () => {
     expect(here.split('copies=')[1].split(',')).toEqual(ids(A, 4, 5));
 
     // What was sent is no longer offered, and the numbers are cleared.
-    expect(rowOf(A).getAllByRole('cell').map((c) => c.textContent)).toEqual([titleOf(A), '2', '', '', '2']);
+    expect(
+      rowOf(A)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual([titleOf(A), '2', '', '', '2']);
     expect(cell(A, 'North')).toHaveValue('');
     expect(cell(B, 'South')).toBeDisabled();
   });
@@ -205,7 +226,10 @@ describe('Receive books: send to branches', () => {
     await user.type(cell(B, 'North'), '10');
     await user.click(screen.getByRole('button', { name: lt.sendSubmit(60) }));
     expect(await screen.findByText(lt.sendDone(60, 'North'))).toBeInTheDocument();
-    expect(sends().map((c) => [c.toBranchId, c.copyIds!.length])).toEqual([['b2', 50], ['b2', 10]]);
+    expect(sends().map((c) => [c.toBranchId, c.copyIds!.length])).toEqual([
+      ['b2', 50],
+      ['b2', 10],
+    ]);
     expect(sends()[0].copyIds).toEqual(ids(A, 1, 50));
     expect(sends()[1].copyIds).toEqual(ids(B, 1, 10));
   });

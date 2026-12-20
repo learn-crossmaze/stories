@@ -71,10 +71,7 @@ async function markMissed(orgId: string, scheduleId: string, s: Due, day: string
  */
 export async function recordMissed(orgId: string, gate: (orgId: string, branchId?: string | null) => Promise<boolean>, now = new Date()): Promise<number> {
   const today = todayIST(now);
-  const [scheduled, open] = await Promise.all([
-    schedulesCol(orgId).where('status', '==', 'ACTIVE').get(),
-    runsCol(orgId).where('status', '==', 'OPEN').where('day', '<', today).get(),
-  ]);
+  const [scheduled, open] = await Promise.all([schedulesCol(orgId).where('status', '==', 'ACTIVE').get(), runsCol(orgId).where('status', '==', 'OPEN').where('day', '<', today).get()]);
   const byBranch = new Map<string, Map<string, { scheduleId: string; s: Due; day: string }>>();
   const add = (scheduleId: string, s: Due, day: string) => {
     const list = byBranch.get(s.branchId) ?? new Map<string, { scheduleId: string; s: Due; day: string }>();

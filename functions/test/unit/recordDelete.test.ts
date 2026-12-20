@@ -87,7 +87,10 @@ describe('deleting a record added by mistake', () => {
   });
 
   it('refuses as too large what one transaction can’t hold, or a query that may have left some out', () => {
-    const big = new RecordDelete('C1', 'A copy', 'b1').remove('events', Array.from({ length: MAX_DELETE_WRITES + 1 }, (_, i) => ref(`e/${i}`)));
+    const big = new RecordDelete('C1', 'A copy', 'b1').remove(
+      'events',
+      Array.from({ length: MAX_DELETE_WRITES + 1 }, (_, i) => ref(`e/${i}`)),
+    );
     expect(big.plan().blockers.map((b) => b.reason)).toEqual(['TOO_MANY_LINKED']);
     const full = new RecordDelete('C1', 'A copy', 'b1').removeFound('events', found(200), 200).removeFound('history', found(400), 400);
     expect(full.plan().blockers.map((b) => b.reason)).toEqual(['TOO_MANY_LINKED']);

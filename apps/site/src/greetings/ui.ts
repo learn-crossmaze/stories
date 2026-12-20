@@ -19,7 +19,10 @@ export interface GreetingsConfig {
   autoOpen: boolean;
   delaySeconds: number;
   offer: { on: boolean; text: string; cta: { label: string; url: string } | null };
-  picks: Record<string, { hidden: boolean; words: string; picture: { url: string; alt: string } | null; gen: number | null; books: { id: string; title: string; authors: string[]; coverUrl: string | null }[] }>;
+  picks: Record<
+    string,
+    { hidden: boolean; words: string; picture: { url: string; alt: string } | null; gen: number | null; books: { id: string; title: string; authors: string[]; coverUrl: string | null }[] }
+  >;
 }
 
 const LOGO = '/logo.svg';
@@ -140,7 +143,10 @@ function textHtml(o: Occasion, year: number) {
 ${
   books.length
     ? `<ul class="greet-books" role="list">${books
-        .map((b) => `<li><a href="/account/explore?q=${encodeURIComponent(b.title)}">${b.coverUrl ? `<img src="${esc(b.coverUrl)}" alt="" loading="lazy" />` : ''}<span><strong>${esc(b.title)}</strong>${b.authors.length ? `<span>${esc(b.authors.join(', '))}</span>` : ''}</span></a></li>`)
+        .map(
+          (b) =>
+            `<li><a href="/account/explore?q=${encodeURIComponent(b.title)}">${b.coverUrl ? `<img src="${esc(b.coverUrl)}" alt="" loading="lazy" />` : ''}<span><strong>${esc(b.title)}</strong>${b.authors.length ? `<span>${esc(b.authors.join(', '))}</span>` : ''}</span></a></li>`,
+        )
         .join('')}</ul>`
     : ''
 }
@@ -242,11 +248,14 @@ export function showGreeting(cfg: GreetingsConfig | null, opts: { home: boolean;
     remember(CLOSED, iso);
   });
   if (opts.home && (cfg?.autoOpen ?? true) && recall(SHOWN) !== iso) {
-    setTimeout(() => {
-      const busy = document.activeElement?.closest('input, textarea, select') || document.querySelector('dialog[open]');
-      if (!toast.isConnected || busy || document.hidden) return;
-      if (remember(SHOWN, iso)) void openGreeting(list, year);
-    }, (cfg?.delaySeconds ?? 6) * 1000);
+    setTimeout(
+      () => {
+        const busy = document.activeElement?.closest('input, textarea, select') || document.querySelector('dialog[open]');
+        if (!toast.isConnected || busy || document.hidden) return;
+        if (remember(SHOWN, iso)) void openGreeting(list, year);
+      },
+      (cfg?.delaySeconds ?? 6) * 1000,
+    );
   }
   return true;
 }

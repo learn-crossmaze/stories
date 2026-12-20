@@ -93,8 +93,7 @@ export function can(c: StoriesClaims, perm: Permission, orgId: string | null, br
   return branchId === undefined || org.b.includes('*') || org.b.includes(branchId);
 }
 
-export const branchScope = (c: StoriesClaims, orgId: string): string[] | 'ALL' =>
-  c.sa || c.o[orgId]?.b.includes('*') ? 'ALL' : (c.o[orgId]?.b ?? []);
+export const branchScope = (c: StoriesClaims, orgId: string): string[] | 'ALL' => (c.sa || c.o[orgId]?.b.includes('*') ? 'ALL' : (c.o[orgId]?.b ?? []));
 
 const byCode = Object.fromEntries(Object.entries(ROLES).map(([role, def]) => [def.code, role as Role]));
 export const rolesIn = (c: StoriesClaims, orgId: string): Role[] => (c.o[orgId]?.r ?? []).map((code) => byCode[code]).filter(Boolean);

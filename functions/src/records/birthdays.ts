@@ -47,7 +47,10 @@ export async function sendBirthdayWishes(now = new Date()): Promise<number> {
       const branchId = (e.get('branchId') as string | null | undefined) ?? null;
       const uid = e.get('uid') as string | null | undefined;
       if (!uid || !(await on(orgId, branchId))) return false;
-      const first = String(e.get('fullName') ?? '').trim().split(/\s+/)[0] ?? '';
+      const first =
+        String(e.get('fullName') ?? '')
+          .trim()
+          .split(/\s+/)[0] ?? '';
       const notice = {
         orgId,
         branchId,

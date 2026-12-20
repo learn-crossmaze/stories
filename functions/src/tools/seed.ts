@@ -58,10 +58,9 @@ async function user(email: string, displayName: string, platformRoles: string[] 
   } catch {
     uid = (await auth.createUser({ email, password: PASSWORD, displayName, emailVerified: true })).uid;
   }
-  await db.doc(`users/${uid}`).set(
-    { uid, email, displayName, status: 'ACTIVE', platformRoles, seed: true, createdAt: now, updatedAt: now, secondStep: { done: FieldValue.arrayUnion(SEED_SIGN_IN) } },
-    { merge: true },
-  );
+  await db
+    .doc(`users/${uid}`)
+    .set({ uid, email, displayName, status: 'ACTIVE', platformRoles, seed: true, createdAt: now, updatedAt: now, secondStep: { done: FieldValue.arrayUnion(SEED_SIGN_IN) } }, { merge: true });
   return uid;
 }
 
@@ -73,17 +72,51 @@ async function branch(orgId: string, id: string, code: string, name: string, typ
   await db.doc(`orgs/${orgId}/branchCodes/${code}`).set({ branchId: id });
   await db.doc(`orgs/${orgId}/branches/${id}`).set(
     {
-      orgId, code, name, type, address: addr, contact: { phone: '+91 80 4000 0000', email: '' },
-      operatingHours: hours, weeklyOffs: ['MON'], timeZone: 'Asia/Kolkata', status: 'ACTIVE', seed: true, createdAt: now, updatedAt: now,
+      orgId,
+      code,
+      name,
+      type,
+      address: addr,
+      contact: { phone: '+91 80 4000 0000', email: '' },
+      operatingHours: hours,
+      weeklyOffs: ['MON'],
+      timeZone: 'Asia/Kolkata',
+      status: 'ACTIVE',
+      seed: true,
+      createdAt: now,
+      updatedAt: now,
     },
     { merge: true },
   );
 }
 
-async function grant(uid: string, email: string, displayName: string, orgId: string, orgName: string, orgType: string, roles: Role[], branchIds: string[], custom?: { id: string; name: string; permissions: string[] }) {
+async function grant(
+  uid: string,
+  email: string,
+  displayName: string,
+  orgId: string,
+  orgName: string,
+  orgType: string,
+  roles: Role[],
+  branchIds: string[],
+  custom?: { id: string; name: string; permissions: string[] },
+) {
   await db.doc(`users/${uid}/memberships/${orgId}`).set({
-    orgId, orgName, orgType, uid, email, displayName, roles, branchIds, status: 'ACTIVE', grantedBy: 'seed', seed: true, updatedAt: now,
-    customRoles: custom ? [custom.id] : [], customPerms: custom ? [...custom.permissions].sort() : [], customRoleNames: custom ? [custom.name] : [],
+    orgId,
+    orgName,
+    orgType,
+    uid,
+    email,
+    displayName,
+    roles,
+    branchIds,
+    status: 'ACTIVE',
+    grantedBy: 'seed',
+    seed: true,
+    updatedAt: now,
+    customRoles: custom ? [custom.id] : [],
+    customPerms: custom ? [...custom.permissions].sort() : [],
+    customRoleNames: custom ? [custom.name] : [],
   });
 }
 
@@ -94,12 +127,26 @@ await org(CORP, 'Stories Corporate', 'CORPORATE');
 await org(FRAN, 'Stories Franchise Demo', 'FRANCHISE');
 await branch(CORP, CENTRAL, 'CEN', 'Stories Central', 'COMPANY_OWNED', address('12 MG Road', 'Bengaluru', '560001'));
 await branch(FRAN, DEMO_FRANCHISE, 'DFR', 'Stories Demo Franchise', 'FRANCHISE', address('44 Indiranagar 100 Ft Road', 'Bengaluru', '560038'));
-for (const [id, name] of [['seed-dept-circulation', 'Circulation'], ['seed-dept-delivery', 'Delivery'], ['seed-dept-admin', 'Administration']]) {
+for (const [id, name] of [
+  ['seed-dept-circulation', 'Circulation'],
+  ['seed-dept-delivery', 'Delivery'],
+  ['seed-dept-admin', 'Administration'],
+]) {
   await db.doc(`orgs/${CORP}/departments/${id}`).set({ orgId: CORP, name, branchId: null, status: 'ACTIVE', seed: true, createdAt: now, updatedAt: now });
 }
 await db.doc(`roles/${CATALOGUE_EDITOR.id}`).set({
-  name: CATALOGUE_EDITOR.name, description: 'Keeps the shared catalogue: adds, changes and archives titles.', permissions: CATALOGUE_EDITOR.permissions,
-  orgId: CORP, branchIds: ['*'], wholeOrg: true, status: 'ACTIVE', version: 1, createdBy: 'seed', seed: true, createdAt: now, updatedAt: now,
+  name: CATALOGUE_EDITOR.name,
+  description: 'Keeps the shared catalogue: adds, changes and archives titles.',
+  permissions: CATALOGUE_EDITOR.permissions,
+  orgId: CORP,
+  branchIds: ['*'],
+  wholeOrg: true,
+  status: 'ACTIVE',
+  version: 1,
+  createdBy: 'seed',
+  seed: true,
+  createdAt: now,
+  updatedAt: now,
 });
 await db.doc('platform/state').set({ superAdminBootstrapped: true, bootstrappedBy: 'seed' }, { merge: true });
 
@@ -222,20 +269,37 @@ async function seedLibrary() {
   for (const [i, [title, author, year, genres, ageGroup, readingLevel, minAge, synopsis]] of books.entries()) {
     const categoryIds = [...(['Vishnu Sharma', 'Rabindranath Tagore'].includes(author) ? [indian] : []), ...(i % 4 === 0 ? [picks] : [])];
     const { bookId } = await call<{ bookId: string }>(catalog.create, {
-      title, authorIds: [authorIds.get(author)!], publisherId, categoryIds, language: 'en', genres, ageGroup, readingLevel, minAge, synopsis,
-      publicationYear: year >= 1450 ? year : null, keywords: ['classic', 'demo'], replacementPriceMinor: 35000,
+      title,
+      authorIds: [authorIds.get(author)!],
+      publisherId,
+      categoryIds,
+      language: 'en',
+      genres,
+      ageGroup,
+      readingLevel,
+      minAge,
+      synopsis,
+      publicationYear: year >= 1450 ? year : null,
+      keywords: ['classic', 'demo'],
+      replacementPriceMinor: 35000,
     });
     bookIds.push({ id: bookId, age: ageGroup });
   }
 
   // Shelves and copies: 2 of every title at Central, 1 of the first 12 at the franchise branch.
   const shelf: Record<string, string> = {};
-  for (const [code, label, age] of [['A-01', 'Children · bay 1', 'CHILDREN'], ['B-01', 'Teens · bay 1', 'TEENS'], ['C-01', 'Adults · bay 1', 'ADULTS']]) {
+  for (const [code, label, age] of [
+    ['A-01', 'Children · bay 1', 'CHILDREN'],
+    ['B-01', 'Teens · bay 1', 'TEENS'],
+    ['C-01', 'Adults · bay 1', 'ADULTS'],
+  ]) {
     shelf[age] = (await call<{ locationId: string }>(locations.create, { orgId: CORP, branchId: CENTRAL, code, label, kind: 'SHELF' })).locationId;
   }
   const codes: Record<string, string[]> = {};
   for (const b of bookIds) {
-    codes[b.id] = (await call<{ codes: string[] }>(copies.acquire, { orgId: CORP, branchId: CENTRAL, bookId: b.id, quantity: 2, acquisitionCostMinor: 29900, condition: 'GOOD', locationId: shelf[b.age] })).codes;
+    codes[b.id] = (
+      await call<{ codes: string[] }>(copies.acquire, { orgId: CORP, branchId: CENTRAL, bookId: b.id, quantity: 2, acquisitionCostMinor: 29900, condition: 'GOOD', locationId: shelf[b.age] })
+    ).codes;
   }
   // A fresh delivery at Central still waiting to go on a shelf (Collection → Shelve books).
   for (const b of bookIds.slice(0, 3)) {
@@ -250,13 +314,26 @@ async function seedLibrary() {
   const plan = async (orgId: string, name: string, prices: Record<string, number>, deposit: number, max: number, audiences: string[], discount: Record<string, unknown> | null = null) =>
     (
       await call<{ planId: string }>(plans.create, {
-        orgId, name, options: Object.entries(prices).map(([duration, price]) => ({ duration, priceMinor: price * 100 })),
-        depositMinor: deposit * 100, maxSimultaneousBooks: max, audiences, deliveryEligible: max >= 4, discount,
+        orgId,
+        name,
+        options: Object.entries(prices).map(([duration, price]) => ({ duration, priceMinor: price * 100 })),
+        depositMinor: deposit * 100,
+        maxSimultaneousBooks: max,
+        audiences,
+        deliveryEligible: max >= 4,
+        discount,
       })
     ).planId;
   const all = ['CHILDREN', 'TEENS', 'ADULTS'];
   const starter = await plan(CORP, 'Starter · 2 books', { MONTHLY: 299, QUARTERLY: 849, HALF_YEARLY: 1599, ANNUAL: 2999 }, 1000, 2, all);
-  const learner = await plan(CORP, 'Learner · 4 books', { MONTHLY: 499, QUARTERLY: 1399, HALF_YEARLY: 2599, ANNUAL: 4799 }, 1500, 4, all, { type: 'PERCENT', value: 10, from: inDays(-3), to: inDays(45), durations: ['HALF_YEARLY', 'ANNUAL'], label: 'Festive 10% off' });
+  const learner = await plan(CORP, 'Learner · 4 books', { MONTHLY: 499, QUARTERLY: 1399, HALF_YEARLY: 2599, ANNUAL: 4799 }, 1500, 4, all, {
+    type: 'PERCENT',
+    value: 10,
+    from: inDays(-3),
+    to: inDays(45),
+    durations: ['HALF_YEARLY', 'ANNUAL'],
+    label: 'Festive 10% off',
+  });
   await plan(CORP, 'Reader · 6 books', { QUARTERLY: 1899, ANNUAL: 6499 }, 2000, 6, all, { type: 'AMOUNT', value: 20000, from: inDays(-3), to: inDays(45), durations: [] });
   const little = await plan(CORP, 'Little Readers · 2 books', { MONTHLY: 199, QUARTERLY: 549 }, 500, 2, ['CHILDREN']);
   const franMonthly = await plan(FRAN, 'Starter · 2 books', { MONTHLY: 299, ANNUAL: 2999 }, 1000, 2, all);
@@ -341,13 +418,29 @@ async function seedHr() {
     const rec = await byEmail(email);
     if (!rec) continue;
     await call(emp.update, {
-      orgId: CORP, employeeId: rec.id, fullName: rec.get('fullName'), phone: '', branchId, departmentId, designationId: titles[title],
-      managerId: branchId && rec.id !== managerId ? managerId : null, employmentType: 'FULL_TIME', joiningDate: '2025-04-01', effectiveDate: '2025-04-01',
+      orgId: CORP,
+      employeeId: rec.id,
+      fullName: rec.get('fullName'),
+      phone: '',
+      branchId,
+      departmentId,
+      designationId: titles[title],
+      managerId: branchId && rec.id !== managerId ? managerId : null,
+      employmentType: 'FULL_TIME',
+      joiningDate: '2025-04-01',
+      effectiveDate: '2025-04-01',
     });
   }
   const { employeeId } = await call<{ employeeId: string }>(emp.create, {
-    orgId: CORP, fullName: 'Nikhil Joshi', email: 'nikhil@stories.test', phone: '9876500010', branchId: CENTRAL, departmentId: 'seed-dept-circulation',
-    designationId: titles['Library Assistant'], managerId, employmentType: 'FULL_TIME',
+    orgId: CORP,
+    fullName: 'Nikhil Joshi',
+    email: 'nikhil@stories.test',
+    phone: '9876500010',
+    branchId: CENTRAL,
+    departmentId: 'seed-dept-circulation',
+    designationId: titles['Library Assistant'],
+    managerId,
+    employmentType: 'FULL_TIME',
     // Joined this month: onboarding still open, and not in last month's payroll (which the demo prepares).
     joiningDate: `${new Date().toISOString().slice(0, 8)}01`,
   });
@@ -360,7 +453,11 @@ async function seedHr() {
   const inDays = (n: number) => new Date(Date.now() + 330 * 60_000 + n * 86_400_000).toISOString().slice(0, 10);
   const manager = await byEmail('senior@stories.test');
   if (manager) {
-    for (const [typeId, extra] of [['pan-card', { number: 'ABCPM1234K' }], ['aadhaar', {}], ['driving-licence', { expiresOn: inDays(12), number: 'KA01 20200012345' }]] as const) {
+    for (const [typeId, extra] of [
+      ['pan-card', { number: 'ABCPM1234K' }],
+      ['aadhaar', {}],
+      ['driving-licence', { expiresOn: inDays(12), number: 'KA01 20200012345' }],
+    ] as const) {
       await call(docs.upload, { orgId: CORP, employeeId: manager.id, typeId, fileName: `${typeId}.pdf`, content: pdf, ...extra });
     }
   }
@@ -384,7 +481,12 @@ async function seedHr() {
   const morning = (await call<{ shiftId: string }>(schedule.saveShift, { orgId: CORP, name: 'Morning', start: '09:30', end: '18:00', breakMinutes: 30, graceMinutes: 10 })).shiftId;
   await call(schedule.saveShift, { orgId: CORP, name: 'Evening', start: '13:00', end: '21:30', breakMinutes: 30, graceMinutes: 10 });
   const year = new Date().getFullYear();
-  for (const [date, name] of [[`${year}-01-26`, 'Republic Day'], [`${year}-08-15`, 'Independence Day'], [`${year}-10-02`, 'Gandhi Jayanti'], [`${year}-11-08`, 'Diwali']]) {
+  for (const [date, name] of [
+    [`${year}-01-26`, 'Republic Day'],
+    [`${year}-08-15`, 'Independence Day'],
+    [`${year}-10-02`, 'Gandhi Jayanti'],
+    [`${year}-11-08`, 'Diwali'],
+  ]) {
     await call(schedule.saveHoliday, { orgId: CORP, date, name });
   }
   const today = rules.businessDate(Date.now());
@@ -515,14 +617,25 @@ async function seedPayroll() {
   ];
   for (const [email, basic, hra, special] of salaries) {
     const e = await byEmail(email);
-    if (e) await as('super@stories.test', pay.saveSalary, { orgId: CORP, employeeId: e.id, effectiveFrom: '2025-04', earnings: pay3(basic, hra, special), pf: true, esi: true, pt: true, reason: 'Salary on joining' });
+    if (e)
+      await as('super@stories.test', pay.saveSalary, {
+        orgId: CORP,
+        employeeId: e.id,
+        effectiveFrom: '2025-04',
+        earnings: pay3(basic, hra, special),
+        pf: true,
+        esi: true,
+        pt: true,
+        reason: 'Salary on joining',
+      });
   }
 
   const today = rules.businessDate(Date.now());
   const [ty, tm] = today.slice(0, 7).split('-').map(Number);
   const lastMonth = `${tm === 1 ? ty - 1 : ty}-${String(tm === 1 ? 12 : tm - 1).padStart(2, '0')}`;
   const manager = await byEmail('senior@stories.test');
-  if (manager) await as('hr@stories.test', pay.setInputs, { orgId: CORP, employeeId: manager.id, month: lastMonth, tds: 1200, otherEarnings: [{ name: 'Festival bonus', amount: 3000 }], otherDeductions: [] });
+  if (manager)
+    await as('hr@stories.test', pay.setInputs, { orgId: CORP, employeeId: manager.id, month: lastMonth, tds: 1200, otherEarnings: [{ name: 'Festival bonus', amount: 3000 }], otherDeductions: [] });
 
   const waiting = await db.collection(`orgs/${CORP}/attendanceCorrections`).where('month', '==', lastMonth).where('status', '==', 'PENDING').get();
   for (const c of waiting.docs) await as('senior@stories.test', att.decideCorrection, { orgId: CORP, correctionId: c.id, decision: 'APPROVE', note: '' });
@@ -533,7 +646,6 @@ async function seedPayroll() {
   await db.doc('seed/payroll').set({ at: FieldValue.serverTimestamp() });
   console.log(`Seeded salaries, TDS for the senior librarian, and ${lastMonth} payroll for Central waiting for Finance to approve.`);
 }
-
 
 // ---------------------------------------------------------------------------
 // Home delivery demo (docs/DELIVERY.md): Central delivers (own rider and other
@@ -561,16 +673,30 @@ async function seedDelivery() {
     })) as R;
 
   await call(settings.saveSettings, {
-    orgId: CORP, branchId: CENTRAL, enabled: true, feeMinor: 4000, pincodes: [], slots: ['10:00–13:00', '16:00–19:00'],
-    location: { lat: 12.9716, lng: 77.5946 }, methods: { OWN: true, MANUAL: true }, couriers: {},
+    orgId: CORP,
+    branchId: CENTRAL,
+    enabled: true,
+    feeMinor: 4000,
+    pincodes: [],
+    slots: ['10:00–13:00', '16:00–19:00'],
+    location: { lat: 12.9716, lng: 77.5946 },
+    methods: { OWN: true, MANUAL: true },
+    couriers: {},
   });
   const asha = (await db.collection(`orgs/${CORP}/members`).where('email', '==', 'member@stories.test').limit(1).get()).docs[0];
   const loan = asha && (await db.collection(`orgs/${CORP}/loans`).where('memberId', '==', asha.id).where('status', '==', 'ACTIVE').limit(1).get()).docs[0];
   if (asha && loan) {
     await call(orders.create, {
-      orgId: CORP, branchId: CENTRAL, memberId: asha.id, kind: 'EXCHANGE', date: istDate(1), slot: '16:00–19:00',
+      orgId: CORP,
+      branchId: CENTRAL,
+      memberId: asha.id,
+      kind: 'EXCHANGE',
+      date: istDate(1),
+      slot: '16:00–19:00',
       address: { line1: '21 Lavelle Road', line2: 'Ashok Nagar', landmark: 'Near the post office', city: 'Bengaluru', state: 'Karnataka', postalCode: '560001', geo: { lat: 12.9719, lng: 77.5965 } },
-      note: 'Two picture books for Kiran, please', holdIds: [], collectLoanIds: [loan.id],
+      note: 'Two picture books for Kiran, please',
+      holdIds: [],
+      collectLoanIds: [loan.id],
     });
   }
   await db.doc('seed/delivery').set({ at: FieldValue.serverTimestamp() });

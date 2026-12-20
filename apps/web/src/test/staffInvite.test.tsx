@@ -91,7 +91,19 @@ describe('inviting staff by email', () => {
   it('lists invitations: an expired link says so, and only waiting ones can be sent again or cancelled', async () => {
     const user = userEvent.setup();
     const onResend = vi.fn();
-    const base = { kind: 'STAFF' as const, orgId: 'o1', orgName: 'Org', roles: ['LIBRARIAN' as const], customRoles: [], branchIds: ['b1'], expiresAt: Date.now() + 86_400_000, sentAt: null, sendError: null, invitedByEmail: null, createdAt: null };
+    const base = {
+      kind: 'STAFF' as const,
+      orgId: 'o1',
+      orgName: 'Org',
+      roles: ['LIBRARIAN' as const],
+      customRoles: [],
+      branchIds: ['b1'],
+      expiresAt: Date.now() + 86_400_000,
+      sentAt: null,
+      sendError: null,
+      invitedByEmail: null,
+      createdAt: null,
+    };
     render(
       <InviteTable
         invites={[

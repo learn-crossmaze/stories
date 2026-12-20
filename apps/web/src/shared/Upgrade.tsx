@@ -16,9 +16,7 @@ const key = (o: Pick<UpgradeOption, 'planId' | 'duration'>) => `${o.planId}:${o.
 function CurrentCredit({ current }: { current: NonNullable<UpgradeQuote['current']> }) {
   return (
     <div className="upgrade-current">
-      <p>
-        {t.upCurrent(planWithOption({ name: current.planName, duration: current.duration ?? undefined }), money(current.priceMinor), current.termDays)}
-      </p>
+      <p>{t.upCurrent(planWithOption({ name: current.planName, duration: current.duration ?? undefined }), money(current.priceMinor), current.termDays)}</p>
       <p>
         <strong>{t.upLeft(current.unusedDays, current.termDays, money(current.creditMinor))}</strong>
       </p>
@@ -122,17 +120,7 @@ export function PendingUpgrade({
  * The quote: the current plan's credit, a choice of bigger plans with the
  * amount due for each, and the full breakdown for the one chosen.
  */
-export function UpgradeChooser({
-  quote,
-  busy,
-  onUpgrade,
-  error,
-}: {
-  quote: UpgradeQuote;
-  busy: boolean;
-  onUpgrade: (o: UpgradeOption) => void;
-  error?: string | null;
-}) {
+export function UpgradeChooser({ quote, busy, onUpgrade, error }: { quote: UpgradeQuote; busy: boolean; onUpgrade: (o: UpgradeOption) => void; error?: string | null }) {
   const [picked, setPicked] = useState('');
   const chosen = quote.options.find((o) => key(o) === picked) ?? quote.options[0];
   const current = quote.current;
@@ -188,4 +176,3 @@ export function UpgradeChooser({
     </div>
   );
 }
-

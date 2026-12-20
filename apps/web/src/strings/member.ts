@@ -50,8 +50,7 @@ export const mt = {
   // Reservations: the plan's limit and where a member may reserve (business rule D11: the home branch).
   reservationsCount: (n: number, max: number) => `Reservations: ${n} of ${max}`,
   reservationsLabel: 'Reservations',
-  reserveLimitReached: (max: number) =>
-    `You have ${max} reservation${max === 1 ? '' : 's'} open, the most your plan allows. Collect or cancel one (My Books) to reserve another.`,
+  reserveLimitReached: (max: number) => `You have ${max} reservation${max === 1 ? '' : 's'} open, the most your plan allows. Collect or cancel one (My Books) to reserve another.`,
   reserveNoPlan: 'Reserving needs an active plan. Choose or renew a plan on the Membership page.',
   reserveSuspended: 'This membership is on hold, so new reservations are paused. Please contact your branch.',
   reserveClosed: 'This membership is closed, so it cannot reserve books.',

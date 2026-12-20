@@ -114,9 +114,16 @@ beforeEach(async () => {
   await give(librarian, ['LIBRARIAN'], [cen]);
   await give(finance, ['FINANCE_ADMIN'], ['*']);
   await give(hr, ['HR_ADMIN'], ['*']);
-  planId = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 2, audiences: ['ADULTS'],
-  })).planId;
+  planId = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Monthly Two',
+      options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+      depositMinor: 100000,
+      maxSimultaneousBooks: 2,
+      audiences: ['ADULTS'],
+    })
+  ).planId;
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -225,7 +232,11 @@ describe('other cash in and out', () => {
     expect((await refusal(api('cash-record', { branchId: cen, direction: 'IN', amountMinor: 100, reason: '' }, librarian))).reason).toBe('INVALID_INPUT');
     const audited = await expectDetailsApart(org, 'cash.record', 'cash.view');
     expect(audited).toHaveLength(2);
-    expect(audited.find((a) => a.after.direction === 'IN')).toMatchObject({ branchId: cen, reason: 'Change brought from the bank', after: { direction: 'IN', amountMinor: 50000, number: 1, day: TODAY } });
+    expect(audited.find((a) => a.after.direction === 'IN')).toMatchObject({
+      branchId: cen,
+      reason: 'Change brought from the bank',
+      after: { direction: 'IN', amountMinor: 50000, number: 1, day: TODAY },
+    });
   });
 });
 
@@ -252,7 +263,13 @@ describe('petty cash', () => {
     // No receipt: a reason is needed. A PDF is fine; anything else is refused before it is stored.
     expect((await refusal(api('cash-spendPetty', { branchId: cen, amountMinor: 100, paidTo: 'Tea stall', reason: 'Tea for a meeting' }, librarian))).reason).toBe('INVALID_INPUT');
     await api('cash-spendPetty', { branchId: cen, amountMinor: 1000, paidTo: 'Tea stall', reason: 'Tea for a meeting', noReceiptReason: 'The stall gives none' }, librarian);
-    const bad = await refusal(api('cash-spendPetty', { branchId: cen, amountMinor: 100, paidTo: 'Tea stall', reason: 'Tea', receipt: { fileName: 'x.txt', content: Buffer.from('hello world, not a file').toString('base64') } }, librarian));
+    const bad = await refusal(
+      api(
+        'cash-spendPetty',
+        { branchId: cen, amountMinor: 100, paidTo: 'Tea stall', reason: 'Tea', receipt: { fileName: 'x.txt', content: Buffer.from('hello world, not a file').toString('base64') } },
+        librarian,
+      ),
+    );
     expect(bad).toMatchObject({ reason: 'INVALID_INPUT', message: expect.stringContaining('Upload a photo (JPEG or PNG) or a PDF.') });
     // More than the petty cash holds: refused in plain words, and the receipt sent with it is not kept.
     const files = async () => (await bucket().getFiles({ prefix: `cash/${org}/` }))[0].map((f) => f.name);
@@ -274,7 +291,10 @@ describe('petty cash', () => {
     expect(await failure(api('cash-spendPetty', { branchId: cen, amountMinor: 100, paidTo: 'Tea stall', reason: 'Tea', noReceiptReason: 'None given' }, seniorN))).toBe('FORBIDDEN');
     const audited = await expectDetailsApart(org, 'cash.pettySpend', 'cash.view');
     expect(audited.map((a) => a.after)).toEqual(
-      expect.arrayContaining([expect.objectContaining({ amountMinor: 4000, paidTo: 'Corner stationers', receipt: 'paper.png' }), expect.objectContaining({ amountMinor: 1000, noReceiptReason: 'The stall gives none' })]),
+      expect.arrayContaining([
+        expect.objectContaining({ amountMinor: 4000, paidTo: 'Corner stationers', receipt: 'paper.png' }),
+        expect.objectContaining({ amountMinor: 1000, noReceiptReason: 'The stall gives none' }),
+      ]),
     );
     expect(await auditEntries(org, 'cash.pettyTopUp')).toHaveLength(2);
   });
@@ -305,7 +325,10 @@ describe('a handover to the accountant', () => {
     expect(await failure(ask('cash-handovers', {}, librarian))).toBe('FORBIDDEN');
 
     // Only the person it was handed to receives it; a count that differs needs a note.
-    expect(await refusal(api('cash-receiveHandover', { handoverId: first.handoverId, countedMinor: 60000 }, owner))).toMatchObject({ reason: 'NOT_RECEIVER', message: expect.stringContaining('Only they can receive it') });
+    expect(await refusal(api('cash-receiveHandover', { handoverId: first.handoverId, countedMinor: 60000 }, owner))).toMatchObject({
+      reason: 'NOT_RECEIVER',
+      message: expect.stringContaining('Only they can receive it'),
+    });
     expect(await failure(api('cash-receiveHandover', { handoverId: first.handoverId, countedMinor: 60000 }, librarian))).toBe('FORBIDDEN');
     expect((await refusal(api('cash-receiveHandover', { handoverId: first.handoverId, countedMinor: 59000 }, finance))).reason).toBe('INVALID_INPUT');
     const receiveId = randomUUID();
@@ -350,8 +373,16 @@ describe('a handover to the accountant', () => {
     const batch = db.batch();
     for (let i = 0; i < 201; i++) {
       batch.set(db.collection(`orgs/${org}/cashHandovers`).doc(), {
-        branchId: nth, branchName: 'North', number: `CH-NTH-${i}`, amountMinor: 100, status: 'SUBMITTED', from: { uid: seniorN.uid, name: 'North' },
-        to: { uid: finance.uid, name: 'Finance' }, note: '', day: TODAY, createdAt: new Date(Date.now() + 60_000 + i),
+        branchId: nth,
+        branchName: 'North',
+        number: `CH-NTH-${i}`,
+        amountMinor: 100,
+        status: 'SUBMITTED',
+        from: { uid: seniorN.uid, name: 'North' },
+        to: { uid: finance.uid, name: 'Finance' },
+        note: '',
+        day: TODAY,
+        createdAt: new Date(Date.now() + 60_000 + i),
       });
     }
     await batch.commit();
@@ -449,7 +480,12 @@ describe('the reports', () => {
     expect(month.totals).toMatchObject({ drawer: { openMinor: 0, inMinor: 30000, outMinor: 5000, closeMinor: 25000 }, daysClosed: 0 });
     expect(await failure(ask('cash-month', { branchId: cen, month: TODAY.slice(0, 7) }, seniorN))).toBe('FORBIDDEN');
     const all = await ask<{ branches: { branchId: string; drawerMinor: number }[] }>('cash-overview', {}, owner);
-    expect(all.branches.map((b) => [b.branchId, b.drawerMinor]).sort()).toEqual([[cen, 25000], [nth, 7000]].sort());
+    expect(all.branches.map((b) => [b.branchId, b.drawerMinor]).sort()).toEqual(
+      [
+        [cen, 25000],
+        [nth, 7000],
+      ].sort(),
+    );
     const mine = await ask<{ branches: { branchId: string }[] }>('cash-overview', {}, seniorC);
     expect(mine.branches.map((b) => b.branchId)).toEqual([cen]);
     expect(await failure(ask('cash-overview', {}, hr))).toBe('FORBIDDEN');

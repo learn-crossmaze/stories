@@ -48,8 +48,16 @@ export function PaymentDialog({ orgId, sub, onClose, onDone }: { orgId: string; 
             <dt>{lt.planFee}</dt>
             <dd>
               {money(sub.amountDue.subscriptionMinor)} · {planWithOption(sub.planSnapshot)}
-              {(sub.amountDue.taxMinor ?? 0) > 0 && <div className="muted small">{iv.gstOnTop(`${(sub.amountDue.taxRateBps ?? 0) / 100}%`)}: {money(sub.amountDue.taxMinor ?? 0)}</div>}
-              {sub.memberDiscount && <div className="muted small">{iv.discountLine(sub.memberDiscount.name)}: − {money(sub.memberDiscount.offMinor)}</div>}
+              {(sub.amountDue.taxMinor ?? 0) > 0 && (
+                <div className="muted small">
+                  {iv.gstOnTop(`${(sub.amountDue.taxRateBps ?? 0) / 100}%`)}: {money(sub.amountDue.taxMinor ?? 0)}
+                </div>
+              )}
+              {sub.memberDiscount && (
+                <div className="muted small">
+                  {iv.discountLine(sub.memberDiscount.name)}: − {money(sub.memberDiscount.offMinor)}
+                </div>
+              )}
             </dd>
             <dt>{lt.depositTopUp}</dt>
             <dd>{money(sub.amountDue.depositMinor)}</dd>
@@ -352,9 +360,7 @@ export function SubscribeDialog({
             ) : (
               <>
                 <SelectField label={lt.paymentMethod} value={method} onChange={setMethod} options={methodOptions(METHODS)} />
-                {method !== 'OFFLINE_CASH' && (
-                  <TextField label={lt.reference} value={reference} onChange={setReference} error={touched && referenceMissing ? lt.referenceNeeded : undefined} />
-                )}
+                {method !== 'OFFLINE_CASH' && <TextField label={lt.reference} value={reference} onChange={setReference} error={touched && referenceMissing ? lt.referenceNeeded : undefined} />}
               </>
             )}
           </>
@@ -425,19 +431,7 @@ export function AdjustmentDialog({ orgId, memberId, onClose, onDone }: { orgId: 
   );
 }
 
-export function RefundDialog({
-  orgId,
-  memberId,
-  balance,
-  onClose,
-  onDone,
-}: {
-  orgId: string;
-  memberId: string;
-  balance: number;
-  onClose: () => void;
-  onDone: () => void;
-}) {
+export function RefundDialog({ orgId, memberId, balance, onClose, onDone }: { orgId: string; memberId: string; balance: number; onClose: () => void; onDone: () => void }) {
   const [method, setMethod] = useState<'OFFLINE_CASH' | 'OFFLINE_UPI' | 'OFFLINE_BANK_TRANSFER'>('OFFLINE_UPI');
   const [reference, setReference] = useState('');
   const { busy, error, submit } = useSubmit(async () => {
@@ -449,12 +443,7 @@ export function RefundDialog({
     <Dialog title={lt.refund} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <p>{lt.refundBody(money(balance))}</p>
-        <SelectField
-          label={lt.paymentMethod}
-          value={method}
-          onChange={setMethod}
-          options={methodOptions(['OFFLINE_CASH', 'OFFLINE_UPI', 'OFFLINE_BANK_TRANSFER'] as const)}
-        />
+        <SelectField label={lt.paymentMethod} value={method} onChange={setMethod} options={methodOptions(['OFFLINE_CASH', 'OFFLINE_UPI', 'OFFLINE_BANK_TRANSFER'] as const)} />
         {method !== 'OFFLINE_CASH' && <TextField label={lt.reference} value={reference} onChange={setReference} />}
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={lt.refund} onCancel={onClose} danger />

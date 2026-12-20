@@ -99,7 +99,13 @@ function ReceiveItemsDialog({ orgId, order, onClose, onDone }: { orgId: string; 
     <Dialog title={pu.receiveItemsTitle} onClose={onClose} busy={busy}>
       <Form onSubmit={submit} issues={issues}>
         {others.map((l, i) => (
-          <TextField key={l.lineId} name={`lines.${i}.quantity`} label={`${l.title} (${pu.colShort.toLowerCase()}: ${l.short})`} value={qty[l.lineId] ?? ''} onChange={(v) => setQty((q) => ({ ...q, [l.lineId]: v }))} />
+          <TextField
+            key={l.lineId}
+            name={`lines.${i}.quantity`}
+            label={`${l.title} (${pu.colShort.toLowerCase()}: ${l.short})`}
+            value={qty[l.lineId] ?? ''}
+            onChange={(v) => setQty((q) => ({ ...q, [l.lineId]: v }))}
+          />
         ))}
         <TextField name="excessReason" label={pu.excessReason} hint={pu.excessReasonHint} value={reason} onChange={setReason} />
         <TextField name="note" label={pu.receiveNote} value={note} onChange={setNote} />
@@ -379,7 +385,15 @@ export function PurchaseOrderPage() {
         {!data.bills.length ? <p className="muted">{pu.noBills}</p> : <BillTable orgId={org.id} bills={data.bills} label={pu.bills} canManage={can.bill} onChanged={after} />}
       </section>
 
-      {open === 'edit' && <OrderDialog orgId={org.id} branchId={o.branchId} existing={o} onClose={() => setOpen(null)} onSaved={(r) => after(r.status === 'DRAFT' ? pu.saved(r.number) : pu.submitted(r.number, r.status === 'APPROVED'))} />}
+      {open === 'edit' && (
+        <OrderDialog
+          orgId={org.id}
+          branchId={o.branchId}
+          existing={o}
+          onClose={() => setOpen(null)}
+          onSaved={(r) => after(r.status === 'DRAFT' ? pu.saved(r.number) : pu.submitted(r.number, r.status === 'APPROVED'))}
+        />
+      )}
       {open === 'approve' && <ApproveDialog orgId={org.id} order={o} onClose={() => setOpen(null)} onDone={() => after(pu.approved)} />}
       {open === 'sendBack' && (
         <ConfirmWithReason

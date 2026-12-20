@@ -65,8 +65,13 @@ async function followDelivery(orgId: string, orderId: string): Promise<boolean> 
       updatedAt: FieldValue.serverTimestamp(),
     });
     recordAudit(tx, SYSTEM, orgId, {
-      action: delivered ? 'shop.handOver' : 'shop.offDelivery', entityType: 'shopOrder', entityId: orderId, branchId: order.branchId, memberId: order.memberId,
-      before: { status: 'READY', deliveryId: order.deliveryId }, after: { status: to },
+      action: delivered ? 'shop.handOver' : 'shop.offDelivery',
+      entityType: 'shopOrder',
+      entityId: orderId,
+      branchId: order.branchId,
+      memberId: order.memberId,
+      before: { status: 'READY', deliveryId: order.deliveryId },
+      after: { status: to },
     });
     return true;
   });
@@ -77,8 +82,21 @@ async function refunded(orgId: string, orderId: string): Promise<boolean> {
   return db.runTransaction(async (tx) => {
     const { ref, order } = await loadOrder(tx, orgId, orderId);
     if (order.status !== 'CANCELLED' || order.refund !== 'DUE' || !(await refundedInFull(tx, orgId, order.paymentId))) return false;
-    tx.update(ref, { status: shopOrderMachine.assert(order.status, 'REFUNDED', { action: 'shop.refunded' }), refund: 'DONE', refundedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, SYSTEM, orgId, { action: 'shop.refunded', entityType: 'shopOrder', entityId: orderId, branchId: order.branchId, memberId: order.memberId, before: { status: 'CANCELLED' }, after: { status: 'REFUNDED' } });
+    tx.update(ref, {
+      status: shopOrderMachine.assert(order.status, 'REFUNDED', { action: 'shop.refunded' }),
+      refund: 'DONE',
+      refundedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    recordAudit(tx, SYSTEM, orgId, {
+      action: 'shop.refunded',
+      entityType: 'shopOrder',
+      entityId: orderId,
+      branchId: order.branchId,
+      memberId: order.memberId,
+      before: { status: 'CANCELLED' },
+      after: { status: 'REFUNDED' },
+    });
     return true;
   });
 }

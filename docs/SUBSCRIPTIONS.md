@@ -2,12 +2,12 @@
 
 ## Plans
 
-`orgs/{o}/plans/{planId}` (managed with `plans.manage`, head office). One plan (e.g. *Learner · 4 books*) holds:
+`orgs/{o}/plans/{planId}` (managed with `plans.manage`, head office). One plan (e.g. _Learner · 4 books_) holds:
 
 - **Terms:** name, description, books at a time, security deposit, audiences (CHILDREN/TEENS/ADULTS),
   home-delivery eligibility, renewal window (days before expiry).
 - **Billing options** (`options`): one to four of MONTHLY (1 month), QUARTERLY (3), HALF_YEARLY (6) and ANNUAL
-  (12, shown as *Yearly*), each with its own price for the whole period. Stored shortest first.
+  (12, shown as _Yearly_), each with its own price for the whole period. Stored shortest first.
 - **Promotional discount** (`discount`, optional): `type` AMOUNT (paise off) or PERCENT (1–90 % off, rounded to the
   nearest whole rupee; every rounding rule is listed in `functions/src/core/money.ts`), a date window `from`–`to` (IST), `durations` it applies to (empty = every option), and an optional
   `label` shown to members (default "10% off" / "Rs. 100 off"). An amount off must be less than the price of every
@@ -49,17 +49,17 @@ upgrade replaces it).
   recorded as the member's `nextSubscriptionId`; borrowing rolls over to it automatically at the boundary.
   Loans carry over (the limit is tracked on the member).
 - **Upgrade mid-term, pro-rated (D7):** a member on an active plan can move to a bigger one at any time
-  (*Upgrade plan* on the member page; *Upgrade now* on the member app's Membership tab). The new plan **starts on
+  (_Upgrade plan_ on the member page; _Upgrade now_ on the member app's Membership tab). The new plan **starts on
   the day it is paid, for its full billing period**, and the days left on the current term are credited:
 
-  | Line | How it is worked out |
-  |---|---|
-  | Credit | current term's plan price × **unused days** ÷ **days in the term**, rounded **down to whole rupees**. Unused days are whole days from now to the term's end (today counts as used). |
-  | Plan fee now | the new plan's price today (with any running discount) − the member's partner's terms, while the tie-up is active (docs/PARTNERS.md) − credit |
-  | Deposit top-up | new plan's deposit − deposit already held (never negative), as for any plan |
-  | Total | plan fee + deposit top-up |
+  | Line           | How it is worked out                                                                                                                                                                |
+  | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Credit         | current term's plan price × **unused days** ÷ **days in the term**, rounded **down to whole rupees**. Unused days are whole days from now to the term's end (today counts as used). |
+  | Plan fee now   | the new plan's price today (with any running discount) − the member's partner's terms, while the tie-up is active (docs/PARTNERS.md) − credit                                       |
+  | Deposit top-up | new plan's deposit − deposit already held (never negative), as for any plan                                                                                                         |
+  | Total          | plan fee + deposit top-up                                                                                                                                                           |
 
-  *Example:* Starter monthly (₹299, 30-day term), 20 days left → credit ₹299 × 20 ÷ 30 = ₹199. Upgrading to Learner
+  _Example:_ Starter monthly (₹299, 30-day term), 20 days left → credit ₹299 × 20 ÷ 30 = ₹199. Upgrading to Learner
   monthly (₹499, deposit ₹1,500 vs ₹1,000 held): plan fee ₹499 − ₹199 = ₹300, deposit top-up ₹500, total ₹800;
   Learner runs a full month from the day it is paid.
 
@@ -70,7 +70,7 @@ upgrade replaces it).
     partner pays for their plans upgrades at the counter, not in the member app (`PARTNER_PAYS`).
   - **Quote first:** `subscriptions-upgradeQuote` / `me-upgradeQuote` list every eligible plan and billing option
     with the credit, fee, deposit, total and the new term's dates; the page shows the working
-    (*₹1,399 × 50 days left ÷ 90 days = ₹777*). `subscriptions-upgrade` / `me-upgrade` then create the upgrade as a
+    (_₹1,399 × 50 days left ÷ 90 days = ₹777_). `subscriptions-upgrade` / `me-upgrade` then create the upgrade as a
     subscription waiting for payment (`kind: UPGRADE`, `upgrade`: plan replaced, term days, unused days, credit, new
     price, what the partner's terms took off (`partnerMinor`), `validUntil`; `partner` as on any partner sale), paid at the counter or online like any plan; the breakdown is shown with the payment.
   - **The price holds until the end of the next day (IST).** After that it can't be paid (`UPGRADE_STALE`) and
@@ -80,6 +80,7 @@ upgrade replaces it).
     new one is ACTIVE from now, the member's plan, limit and renewal date change at once, the deposit top-up is
     collected, and the payment records the credit (`upgrade.creditMinor`, `unusedDays`). Books already out stay out;
     the new limit applies to the next issue.
+
 - **Expiry** (`subscriptions-expireSweep`, hourly, idempotent) marks ended terms EXPIRED and moves members onto a
   pre-paid renewal. Borrowing checks use the clock directly, so a late sweep never lets an expired member borrow.
   After expiry: no new borrowing/exchanges/reservations, existing loans stay, returns allowed, deposit held.
@@ -97,7 +98,7 @@ needed (the whole balance is held until settlement).
   `deposits-decide` (`deposits.approve`, Finance) posts it. The proposer cannot approve their own request above
   `orgs/{o}/config/deposits.makerCheckerThresholdMinor` (default 0 = always a second person; a branch may keep its
   own in `branches.{b}`, which counts for its members: D31, docs/CONFIGURATION.md §Branch settings). Lost books create a
-  proposal automatically. On the *Deposit approvals* page approving needs no typed reason (a note is optional) and
+  proposal automatically. On the _Deposit approvals_ page approving needs no typed reason (a note is optional) and
   several can be approved at once: each is still its own `deposits-decide` (own transaction, audit entry and
   requestId), one member's adjustments are sent one after another, oldest first, and a row that fails stays with the
   server's reason. Rejecting still needs a reason.

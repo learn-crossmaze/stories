@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'attendance',
   title: 'Attendance',
   summary:
-    'Who is in today, each person\'s month, the register, where staff check in, changes made beyond the limits, corrections waiting for a decision, and each branch\'s own holidays. At the end of the month the attendance is finalized, and payroll is worked out from it.',
+    "Who is in today, each person's month, the register, where staff check in, changes made beyond the limits, corrections waiting for a decision, and each branch's own holidays. At the end of the month the attendance is finalized, and payroll is worked out from it.",
   where: 'Staff → Attendance; Staff → Holiday calendar; Master control → Shifts & holidays',
   roles: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
   routes: [paths.adminAttendance, paths.adminHolidayCalendar, paths.adminSettingsSchedule],
@@ -43,24 +43,24 @@ export const guide: Guide = {
       title: 'Look at changes beyond the limits',
       steps: [
         'Master control → Shifts & holidays can limit how many corrections a person asks for in a month and how far back.',
-        'A manager\'s own change beyond those limits asks why; it is saved, and goes on the Exceptions tab. Adjusting several people at once, those beyond the limits stay in the dialog: say why and press again.',
+        "A manager's own change beyond those limits asks why; it is saved, and goes on the Exceptions tab. Adjusting several people at once, those beyond the limits stay in the dialog: say why and press again.",
         'HR opens Exceptions, reads why, and presses "Mark looked at" (with a note if needed). Nobody marks their own change.',
       ],
     },
     {
       title: 'Ask for a holiday, a working day or a half day at your branch',
       steps: [
-        'Open Staff → Holiday calendar and choose your branch and the year. The list shows the organisation\'s holidays and your branch\'s own changes.',
+        "Open Staff → Holiday calendar and choose your branch and the year. The list shows the organisation's holidays and your branch's own changes.",
         'Press "Ask for a change", choose the date and what it should be: a holiday (the branch is closed), a working day (a weekly off or holiday becomes a normal day) or a half day. Give the reason.',
         'HR approves or rejects it; you get a notice either way. You can withdraw it while it waits.',
         'A month that is finalized cannot change: ask before the month is closed.',
       ],
     },
     {
-      title: 'Decide the branches\' calendar requests (HR)',
+      title: "Decide the branches' calendar requests (HR)",
       steps: [
         'Open Staff → Holiday calendar and choose the branch. Requests waiting show Approve and Reject.',
-        'Approving puts the day in the branch\'s calendar: attendance and new leave count it from then on. Rejecting needs a reason.',
+        "Approving puts the day in the branch's calendar: attendance and new leave count it from then on. Rejecting needs a reason.",
         '"Undo" takes an approved change off the calendar again, with a reason, while its month is open.',
         'Approving or undoing is refused while someone at the branch has leave or short leave on that day: the message names them. Cancel it first, then they apply again once the calendar is changed.',
         'Press "Export" for the year\'s calendar of the branch as Excel or CSV.',
@@ -89,7 +89,7 @@ export const guide: Guide = {
         'Open Master control → Shifts & holidays.',
         'Make a shift with its start, end, break, grace minutes and the minutes that count as a half and a full day.',
         'A branch with different hours keeps its own timings under "At branches".',
-        'Add the year\'s holidays, for every branch or for some.',
+        "Add the year's holidays, for every branch or for some.",
         'Under "Checking in and the limits on changes", choose whether phones check in only at the branch, and the limits on corrections; a branch can keep its own.',
       ],
     },
@@ -114,7 +114,7 @@ export const guide: Guide = {
     'Payable days are present days, half days counted as half, weekly offs, holidays and paid leave.',
     'Nobody can adjust their own attendance.',
     'Export the Month tab to Excel or CSV for the month and place you chose.',
-    'A phone that is unsure of where it is gets at most the branch\'s radius again as slack: it can never check in from far away.',
+    "A phone that is unsure of where it is gets at most the branch's radius again as slack: it can never check in from far away.",
     'A check-in at the desk or at a kiosk is not checked against the area.',
   ],
 };

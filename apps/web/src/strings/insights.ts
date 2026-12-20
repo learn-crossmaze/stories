@@ -166,7 +166,8 @@ export const rt = {
   staffParts: { onTime: 'In on time', late: 'In late', onLeave: 'On leave', notIn: 'Not in yet' },
   weekTitle: 'This week',
   weekIntro: 'Books issued and returned each day, the branches above together (those where the desk is switched on).',
-  weekChart: (issued: number, returned: number) => `Books issued and returned each day this week, the branches above together: ${issued} issued and ${returned} returned so far. The numbers are in the table below.`,
+  weekChart: (issued: number, returned: number) =>
+    `Books issued and returned each day this week, the branches above together: ${issued} issued and ${returned} returned so far. The numbers are in the table below.`,
   weekNotCounted: 'Not counted: the desk is switched off at every branch above.',
   weekSoFar: (n: number) => `${n} this week`,
   weekHolidays: 'Holidays',
@@ -176,7 +177,8 @@ export const rt = {
   sideFailed: 'Branches side by side could not be loaded.',
 
   // ---- branch targets (Master control)
-  targetsPageIntro: 'What each branch aims for in a month. The dashboard’s Branches side by side measures each branch against its own; the monthly report lists what falls short. Leave one empty for no target.',
+  targetsPageIntro:
+    'What each branch aims for in a month. The dashboard’s Branches side by side measures each branch against its own; the monthly report lists what falls short. Leave one empty for no target.',
   targetNewMembers: 'New members a month',
   targetIssues: 'Books issued a month',
   targetRenewalRate: 'Share of ending terms renewed (%)',

@@ -79,7 +79,8 @@ describe('the kiosk', () => {
 
   it("reads a kiosk's key, and nothing else", () => {
     expect(parseKioskKey(`org1.kiosk1.${secret}`)).toEqual({ orgId: 'org1', kioskId: 'kiosk1', secret });
-    for (const bad of [undefined, '', 'org1.kiosk1', `org1.kiosk1.${secret}x`, `org/1.kiosk1.${secret}`, `a.b.c.${secret}`, `org1.kiosk1.${'A'.repeat(42)}!`]) expect(parseKioskKey(bad), String(bad)).toBeNull();
+    for (const bad of [undefined, '', 'org1.kiosk1', `org1.kiosk1.${secret}x`, `org/1.kiosk1.${secret}`, `a.b.c.${secret}`, `org1.kiosk1.${'A'.repeat(42)}!`])
+      expect(parseKioskKey(bad), String(bad)).toBeNull();
   });
 
   it('refuses PINs anyone would try first, with a plain reason', () => {

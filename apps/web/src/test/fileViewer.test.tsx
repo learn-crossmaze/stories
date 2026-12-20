@@ -125,7 +125,11 @@ describe('the file viewer', () => {
 
   it('fetches only the file stepped to, not every one passed over on the way (a held arrow key, quick clicks on Next)', async () => {
     const user = userEvent.setup();
-    const five = [...three(), item('d', 'Offer · Meera Iyer', () => fetched('offer-d.pdf', 'application/pdf', 'blob:test/d')), item('e', 'Payslip · Ravi Kumar', () => fetched('payslip-e.pdf', 'application/pdf', 'blob:test/e'))];
+    const five = [
+      ...three(),
+      item('d', 'Offer · Meera Iyer', () => fetched('offer-d.pdf', 'application/pdf', 'blob:test/d')),
+      item('e', 'Payslip · Ravi Kumar', () => fetched('payslip-e.pdf', 'application/pdf', 'blob:test/e')),
+    ];
     render(<FileViewer items={five} start={0} onClose={() => undefined} />);
     // The one it opened on, at once.
     expect(await screen.findByTitle(ft.pdfFrame('Payslip · Asha Rao'))).toBeInTheDocument();

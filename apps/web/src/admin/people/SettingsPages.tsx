@@ -50,4 +50,4 @@ function DocumentTypes({ orgId }: { orgId: string }) {
 
 export const LetterTemplatesSettingsPage = () => <SettingsPage title={ht.navLetterTemplates}>{(orgId) => <LetterTemplatesSection orgId={orgId} />}</SettingsPage>;
 
-export const DocumentTypesSettingsPage =() => <SettingsPage title={ht.navDocumentTypes}>{(orgId) => <DocumentTypes orgId={orgId} />}</SettingsPage>;
+export const DocumentTypesSettingsPage = () => <SettingsPage title={ht.navDocumentTypes}>{(orgId) => <DocumentTypes orgId={orgId} />}</SettingsPage>;

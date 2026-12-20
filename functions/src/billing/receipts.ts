@@ -158,8 +158,7 @@ const lines = (a: { line1?: string; line2?: string; city?: string; state?: strin
  * Whether a payment has a receipt: money received from a member (not a refund). Money received online that couldn't be
  * applied has one when it was numbered (older ones, from before receipts, have none).
  */
-export const hasReceipt = (p: DocumentSnapshot) =>
-  p.get('direction') === 'IN' && (p.get('status') === 'SUCCESS' || (p.get('status') === 'NEEDS_ATTENTION' && !!p.get('receipt')));
+export const hasReceipt = (p: DocumentSnapshot) => p.get('direction') === 'IN' && (p.get('status') === 'SUCCESS' || (p.get('status') === 'NEEDS_ATTENTION' && !!p.get('receipt')));
 
 /** The receipt's stamp: refunded in full or in part since (refunds are counted on the payment). */
 export function refundStamp(amountMinor: number, refundedMinor: number): string | null {
@@ -169,11 +168,7 @@ export function refundStamp(amountMinor: number, refundedMinor: number): string 
 
 /** The receipt of a payment as a PDF, on its organization's letterhead (reads the organization, the branch and, for an older payment, the member). */
 export async function renderReceipt(orgId: string, p: DocumentSnapshot): Promise<{ bytes: Uint8Array; fileName: string; number: string }> {
-  const [org, branch, member] = await db.getAll(
-    db.doc(`orgs/${orgId}`),
-    db.doc(`orgs/${orgId}/branches/${p.get('branchId')}`),
-    db.doc(`orgs/${orgId}/members/${p.get('memberId')}`),
-  );
+  const [org, branch, member] = await db.getAll(db.doc(`orgs/${orgId}`), db.doc(`orgs/${orgId}/branches/${p.get('branchId')}`), db.doc(`orgs/${orgId}/members/${p.get('memberId')}`));
   const r = receiptOf(p, (member.get('fullName') as string | undefined) ?? '');
   const sheet = await Sheet.create(`Receipt ${r.number}`, `Receipt ${r.number}`, await letterheadBrand(brandingOf(org)));
   const contact = [branch.get('contact.phone'), branch.get('contact.email')].filter(Boolean).join(' · ');

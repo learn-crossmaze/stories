@@ -139,37 +139,46 @@ export const create = command('plans-create', z.strictObject({ orgId: id, ...ter
   tx.create(ref, { ...plan, effectiveFrom: FieldValue.serverTimestamp(), createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   tx.create(db.doc(`${ref.path}/versions/1`), { ...planTerms, version: 1, createdBy: actor.uid, at: FieldValue.serverTimestamp() });
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
-    action: 'plan.create', entityType: 'plan', entityId: ref.id, after: plan,
+    action: 'plan.create',
+    entityType: 'plan',
+    entityId: ref.id,
+    after: plan,
   });
   return { planId: ref.id };
 });
 
 /** Publishes new terms as the next version. Existing subscriptions are unaffected. */
-export const update = command(
-  'plans-update',
-  z.strictObject({ orgId: id, planId: id, ...terms }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('plans.manage', input.orgId, undefined, tx);
-    const { orgId, planId, ...rest } = input;
-    checkDiscount(rest);
-    const planTerms = sorted(rest);
-    const ref = db.doc(`orgs/${orgId}/plans/${planId}`);
-    const snap = await tx.get(ref);
-    if (!snap.exists) throw errors.notFound('Plan');
-    if (snap.get('status') !== 'ACTIVE') throw errors.conflict('PLAN_ARCHIVED', 'Archived plans cannot be edited.');
-    const version = (snap.get('version') as number) + 1;
-    // Older single-option fields are dropped once the plan has options.
-    tx.update(ref, { ...planTerms, duration: FieldValue.delete(), priceMinor: FieldValue.delete(), promo: FieldValue.delete(), version, effectiveFrom: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-    tx.create(db.doc(`${ref.path}/versions/${version}`), { ...planTerms, version, createdBy: actor.uid, at: FieldValue.serverTimestamp() });
-    const before = snap.data() as Plan;
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
-      action: 'plan.update', entityType: 'plan', entityId: planId,
-      before: { version: before.version, options: planOptions(before), discount: before.discount ?? null, depositMinor: before.depositMinor, maxSimultaneousBooks: before.maxSimultaneousBooks },
-      after: { version, options: planTerms.options, discount: planTerms.discount, depositMinor: planTerms.depositMinor, maxSimultaneousBooks: planTerms.maxSimultaneousBooks },
-    });
-    return { planId, version };
-  },
-);
+export const update = command('plans-update', z.strictObject({ orgId: id, planId: id, ...terms }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('plans.manage', input.orgId, undefined, tx);
+  const { orgId, planId, ...rest } = input;
+  checkDiscount(rest);
+  const planTerms = sorted(rest);
+  const ref = db.doc(`orgs/${orgId}/plans/${planId}`);
+  const snap = await tx.get(ref);
+  if (!snap.exists) throw errors.notFound('Plan');
+  if (snap.get('status') !== 'ACTIVE') throw errors.conflict('PLAN_ARCHIVED', 'Archived plans cannot be edited.');
+  const version = (snap.get('version') as number) + 1;
+  // Older single-option fields are dropped once the plan has options.
+  tx.update(ref, {
+    ...planTerms,
+    duration: FieldValue.delete(),
+    priceMinor: FieldValue.delete(),
+    promo: FieldValue.delete(),
+    version,
+    effectiveFrom: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  tx.create(db.doc(`${ref.path}/versions/${version}`), { ...planTerms, version, createdBy: actor.uid, at: FieldValue.serverTimestamp() });
+  const before = snap.data() as Plan;
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
+    action: 'plan.update',
+    entityType: 'plan',
+    entityId: planId,
+    before: { version: before.version, options: planOptions(before), discount: before.discount ?? null, depositMinor: before.depositMinor, maxSimultaneousBooks: before.maxSimultaneousBooks },
+    after: { version, options: planTerms.options, discount: planTerms.discount, depositMinor: planTerms.depositMinor, maxSimultaneousBooks: planTerms.maxSimultaneousBooks },
+  });
+  return { planId, version };
+});
 
 /** Stops selling a plan. Members on it keep their terms until expiry. */
 export const archive = command('plans-archive', z.strictObject({ orgId: id, planId: id, reason }), async ({ actor, input, requestId }, tx) => {
@@ -178,7 +187,10 @@ export const archive = command('plans-archive', z.strictObject({ orgId: id, plan
   if (!(await tx.get(ref)).exists) throw errors.notFound('Plan');
   tx.update(ref, { status: 'ARCHIVED', archivedAt: Timestamp.now(), updatedAt: FieldValue.serverTimestamp() });
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-    action: 'plan.archive', entityType: 'plan', entityId: input.planId, reason: input.reason,
+    action: 'plan.archive',
+    entityType: 'plan',
+    entityId: input.planId,
+    reason: input.reason,
   });
   return { planId: input.planId };
 });

@@ -90,7 +90,21 @@ function BookDialog({ orgId, app, onClose, onDone }: { orgId: string; app: Appli
   );
 }
 
-function DayDialog({ title, body, submitLabel, initial, onClose, onSubmit }: { title: string; body: string; submitLabel: string; initial: string; onClose: () => void; onSubmit: (d: string) => Promise<void> }) {
+function DayDialog({
+  title,
+  body,
+  submitLabel,
+  initial,
+  onClose,
+  onSubmit,
+}: {
+  title: string;
+  body: string;
+  submitLabel: string;
+  initial: string;
+  onClose: () => void;
+  onSubmit: (d: string) => Promise<void>;
+}) {
   const [value, setValue] = useState(initial);
   const [touched, setTouched] = useState(false);
   const dayError = !value ? t.required : undefined;
@@ -154,7 +168,8 @@ function InterviewCard({ iv, mayManage, onCancel }: { iv: Interview; mayManage: 
   return (
     <li className="card">
       <p>
-        <strong>{iv.at ? when(iv.at) : '—'}</strong> · {iv.minutes} min · {iv.place} <Badge tone={iv.status === 'BOOKED' ? 'info' : iv.status === 'DONE' ? 'ok' : 'muted'}>{hg.interviewStatus[iv.status]}</Badge>
+        <strong>{iv.at ? when(iv.at) : '—'}</strong> · {iv.minutes} min · {iv.place}{' '}
+        <Badge tone={iv.status === 'BOOKED' ? 'info' : iv.status === 'DONE' ? 'ok' : 'muted'}>{hg.interviewStatus[iv.status]}</Badge>
       </p>
       <ul className="plain-list">
         {iv.interviewers.map((p) => {

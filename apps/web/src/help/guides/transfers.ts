@@ -4,8 +4,7 @@ import { ask, COUNTER, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'transfers',
   title: 'Transfers between branches',
-  summary:
-    'Send books from one branch\'s shelf to another branch of the organization, and receive them there. The books keep belonging to the branch that owns them.',
+  summary: "Send books from one branch's shelf to another branch of the organization, and receive them there. The books keep belonging to the branch that owns them.",
   where: 'Circulation → Transfers',
   roles: COUNTER,
   routes: [paths.adminTransfers],

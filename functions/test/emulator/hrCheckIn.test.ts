@@ -36,13 +36,22 @@ const NORTH = { lat: 13.05, lng: 77.6 };
 const from = (p: { lat: number; lng: number }, metres: number, accuracy = 10) => ({ lat: p.lat + metres / 111_195, lng: p.lng, accuracy });
 
 const rec = async (employeeId: string, day: string) => (await db.doc(`orgs/${org}/attendance/${employeeId}_${day}`).get()).data();
-const punch = (u: TestUser, direction: 'IN' | 'OUT', position?: ReturnType<typeof from> | null) => call<{ date: string; punch: string }>(att.punch, u, { orgId: org, punch: direction, ...(position !== undefined ? { position } : {}) });
+const punch = (u: TestUser, direction: 'IN' | 'OUT', position?: ReturnType<typeof from> | null) =>
+  call<{ date: string; punch: string }>(att.punch, u, { orgId: org, punch: direction, ...(position !== undefined ? { position } : {}) });
 const setRules = (by: TestUser, branchId: string | null, r: Partial<{ checkInArea: boolean | null; correctionsPerMonth: number | null; correctionDaysBack: number | null }>) =>
   call(limits.setRules, by, { orgId: org, branchId, checkInArea: null, correctionsPerMonth: null, correctionDaysBack: null, ...r });
 const setArea = (by: TestUser, branchId: string, p: { lat: number; lng: number } | null, radiusM = 100, requestId?: string) =>
   call(places.setCheckInArea, by, { orgId: org, branchId, area: p ? { ...p, radiusM } : null }, requestId);
 const adjust = (by: TestUser, employeeId: string, day: string, exception?: string) =>
-  call<{ status: string; exceptionId: string | null }>(att.adjust, by, { orgId: org, employeeId, date: day, checkIn: '09:30', checkOut: '18:00', reason: 'Register entry', ...(exception ? { exception } : {}) });
+  call<{ status: string; exceptionId: string | null }>(att.adjust, by, {
+    orgId: org,
+    employeeId,
+    date: day,
+    checkIn: '09:30',
+    checkOut: '18:00',
+    reason: 'Register entry',
+    ...(exception ? { exception } : {}),
+  });
 
 beforeEach(async () => {
   await resetEmulators();
@@ -243,7 +252,15 @@ describe('manager changes beyond the limits', () => {
     expect(exceptionId).toBeTruthy();
     expect(await rec(workerId, d2)).toMatchObject({ status: 'PRESENT', source: 'ADJUSTED' });
     expect((await db.doc(`orgs/${org}/attendanceExceptions/${exceptionId}`).get()).data()).toMatchObject({
-      employeeId: workerId, branchId: central, date: d2, why: ['MONTH_LIMIT'], editsBefore: 1, limit: 1, exception: why, by: bm.uid, status: 'OPEN',
+      employeeId: workerId,
+      branchId: central,
+      date: d2,
+      why: ['MONTH_LIMIT'],
+      editsBefore: 1,
+      limit: 1,
+      exception: why,
+      by: bm.uid,
+      status: 'OPEN',
     });
     const entries = await auditEntries(org, 'attendance.adjust');
     expect(entries.find((e) => (e.after as { exceptionId?: string }).exceptionId === exceptionId)).toMatchObject({ after: { beyond: ['MONTH_LIMIT'], exception: why } });
@@ -285,12 +302,16 @@ describe('the attendance register', () => {
     await call(schedule.saveHoliday, hr, { orgId: org, date: d3, name: 'Founders day' });
     await adjust(bm, workerId, d1);
     await call(att.adjust, bm, { orgId: org, employeeId: workerId, date: d2, checkIn: '10:30', checkOut: null, reason: 'Register entry' });
-    const r = await call<{ finalized: boolean; days: { date: string; holiday: string | null }[]; people: { employeeId: string; name: string; cells: { c: string; late?: true; missed?: true; edited?: true; none?: true }[]; totals: { present: number; halfDays: number; missedCheckouts: number; holidays: number } }[] }>(
-      reg.register,
-      hr,
-      { orgId: org, branchId: central, month: lastMonth },
-      null,
-    );
+    const r = await call<{
+      finalized: boolean;
+      days: { date: string; holiday: string | null }[];
+      people: {
+        employeeId: string;
+        name: string;
+        cells: { c: string; late?: true; missed?: true; edited?: true; none?: true }[];
+        totals: { present: number; halfDays: number; missedCheckouts: number; holidays: number };
+      }[];
+    }>(reg.register, hr, { orgId: org, branchId: central, month: lastMonth }, null);
     expect(r.finalized).toBe(false);
     expect(r.days.find((d) => d.date === d3)?.holiday).toBe('Founders day');
     const w = r.people.find((p) => p.employeeId === workerId)!;

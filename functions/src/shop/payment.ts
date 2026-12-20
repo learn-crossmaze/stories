@@ -44,22 +44,44 @@ export async function readShopPayment(tx: Transaction, orgId: string, branchId: 
           items: unapplied
             ? [{ label: `Payment towards shop order ${p.orderNumber}`, amountMinor: p.amountMinor }]
             : p.lines.map((l) => ({ label: l.name, detail: `${l.qty} × ${rupeesText(l.unitPriceMinor)}`, amountMinor: l.amountMinor })),
-          notes: [], depositHeldMinor: null, ...(unapplied ? { unapplied: true } : {}),
+          notes: [],
+          depositHeldMinor: null,
+          ...(unapplied ? { unapplied: true } : {}),
         },
         // Nothing was supplied for money that couldn't be applied: no tax invoice for it (as billing does for plans).
-        charges: unapplied ? [] : p.lines.map((l) => ({ kind: 'GOODS' as const, goods: { hsn: l.hsn, rateBps: l.gstRateBps }, description: `${l.name} (${l.qty} × ${l.unit})`, amountMinor: l.amountMinor })),
+        charges: unapplied
+          ? []
+          : p.lines.map((l) => ({ kind: 'GOODS' as const, goods: { hsn: l.hsn, rateBps: l.gstRateBps }, description: `${l.name} (${l.qty} × ${l.unit})`, amountMinor: l.amountMinor })),
         email: unapplied
           ? null
           : {
-              paid_for: `your shop order ${p.orderNumber} (${itemsText(p.lines)})`, plan_name: '', amount: rupeesText(p.amountMinor), paid_on: dateIN(new Date()), valid_until: '',
-              payment_method: PAID_BY[p.method] ?? p.method, payment_id: p.reference || ref.id,
+              paid_for: `your shop order ${p.orderNumber} (${itemsText(p.lines)})`,
+              plan_name: '',
+              amount: rupeesText(p.amountMinor),
+              paid_on: dateIN(new Date()),
+              valid_until: '',
+              payment_method: PAID_BY[p.method] ?? p.method,
+              payment_id: p.reference || ref.id,
             },
       });
       tx.create(ref, {
-        memberId: p.member.id, memberCode: member.code, branchId: p.branchId, subscriptionId: null, shopOrderId: p.orderId,
-        purpose: 'SHOP', direction: 'IN', lines: [{ type: unapplied ? 'UNAPPLIED' : 'SHOP', amountMinor: p.amountMinor }], amountMinor: p.amountMinor,
-        currency: 'INR', method: p.method, reference: p.reference, gateway: p.gateway, status: unapplied ? 'NEEDS_ATTENTION' : 'SUCCESS',
-        ...(unapplied ? { note: p.problem } : {}), recordedBy: p.recordedBy, at: FieldValue.serverTimestamp(),
+        memberId: p.member.id,
+        memberCode: member.code,
+        branchId: p.branchId,
+        subscriptionId: null,
+        shopOrderId: p.orderId,
+        purpose: 'SHOP',
+        direction: 'IN',
+        lines: [{ type: unapplied ? 'UNAPPLIED' : 'SHOP', amountMinor: p.amountMinor }],
+        amountMinor: p.amountMinor,
+        currency: 'INR',
+        method: p.method,
+        reference: p.reference,
+        gateway: p.gateway,
+        status: unapplied ? 'NEEDS_ATTENTION' : 'SUCCESS',
+        ...(unapplied ? { note: p.problem } : {}),
+        recordedBy: p.recordedBy,
+        at: FieldValue.serverTimestamp(),
         ...fields,
       });
       if (p.method === 'OFFLINE_CASH') cash?.received({ paymentId: ref.id, memberId: p.member.id, memberCode: member.code, purpose: 'SHOP' }, p.amountMinor, `Shop order ${p.orderNumber}`);

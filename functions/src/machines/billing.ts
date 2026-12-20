@@ -23,9 +23,7 @@ export const subscriptionMachine = new StateMachine<SubscriptionStatus>({
     {
       from: 'PENDING_PAYMENT',
       to: 'ACTIVE',
-      note:
-        'Paid in full: at the counter, or online through a payment link or UPI QR code. A renewal paid early starts when the current term ends (D6); ' +
-        'an upgrade starts now (D7).',
+      note: 'Paid in full: at the counter, or online through a payment link or UPI QR code. A renewal paid early starts when the current term ends (D6); ' + 'an upgrade starts now (D7).',
       permission: 'payments.recordOffline',
       by: ['system'],
       action: ['payment.recordOffline', 'payment.online'],
@@ -70,18 +68,14 @@ export const paymentRequestMachine = new StateMachine<PaymentRequestStatus>({
     {
       from: 'OPEN',
       to: 'PAID',
-      note:
-        'Razorpay took the payment (its webhook, a status check, or the nightly check): the subscription is activated, or, if it no longer ' +
-        'can be, the money is recorded for finance.',
+      note: 'Razorpay took the payment (its webhook, a status check, or the nightly check): the subscription is activated, or, if it no longer ' + 'can be, the money is recorded for finance.',
       by: ['system'],
       action: ['payment.online', 'payment.onlineUnapplied'],
     },
     {
       from: 'OPEN',
       to: 'CANCELLED',
-      note:
-        'Cancelled by staff, or because its subscription was paid another way, cancelled or replaced. Razorpay is asked to close it too ' +
-        '(the nightly check asks again if it could not).',
+      note: 'Cancelled by staff, or because its subscription was paid another way, cancelled or replaced. Razorpay is asked to close it too ' + '(the nightly check asks again if it could not).',
       permission: 'payments.recordOffline',
       by: ['member', 'system'],
       action: 'payment.requestCancelled',

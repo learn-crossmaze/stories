@@ -27,7 +27,10 @@ export const KIOSK_KEY_STORE = 'stories.kioskKey';
 /** 32 random bytes, base64url: the secret part of a new kiosk's key, made on this device and never shown. */
 export function newKioskSecret(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 }
 
 /**

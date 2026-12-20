@@ -4,44 +4,26 @@
     "location": "asia-south1",
     "rules": "firebase/firestore.rules",
     "indexes": "firebase/firestore.indexes.json",
-    "predeploy": [
-      "node tools/guard-deploy.mjs"
-    ]
+    "predeploy": ["node tools/guard-deploy.mjs"]
   },
   "functions": [
     {
       "source": "functions",
       "codebase": "default",
       "runtime": "nodejs22",
-      "ignore": [
-        "node_modules",
-        ".git",
-        "*.local",
-        "*.log",
-        "test/**",
-        "src/**"
-      ],
-      "predeploy": [
-        "node tools/guard-deploy.mjs",
-        "npm --prefix \"$RESOURCE_DIR\" ci --no-audit --no-fund",
-        "npm --prefix \"$RESOURCE_DIR\" run build"
-      ]
+      "ignore": ["node_modules", ".git", "*.local", "*.log", "test/**", "src/**"],
+      "predeploy": ["node tools/guard-deploy.mjs", "npm --prefix \"$RESOURCE_DIR\" ci --no-audit --no-fund", "npm --prefix \"$RESOURCE_DIR\" run build"]
     }
   ],
   "storage": {
     "rules": "firebase/storage.rules",
-    "predeploy": [
-      "node tools/guard-deploy.mjs"
-    ]
+    "predeploy": ["node tools/guard-deploy.mjs"]
   },
   "hosting": [
     {
       "target": "app",
       "public": "apps/web/dist",
-      "ignore": [
-        "**/.*",
-        "**/*.map"
-      ],
+      "ignore": ["**/.*", "**/*.map"],
       "rewrites": [
         {
           "source": "/api/client-error",
@@ -169,17 +151,12 @@
           ]
         }
       ],
-      "predeploy": [
-        "node tools/guard-deploy.mjs"
-      ]
+      "predeploy": ["node tools/guard-deploy.mjs"]
     },
     {
       "target": "site",
       "public": "apps/site/dist",
-      "ignore": [
-        "**/.*",
-        "**/*.map"
-      ],
+      "ignore": ["**/.*", "**/*.map"],
       "cleanUrls": true,
       "trailingSlash": false,
       "rewrites": [
@@ -417,9 +394,7 @@
           ]
         }
       ],
-      "predeploy": [
-        "node tools/guard-deploy.mjs"
-      ]
+      "predeploy": ["node tools/guard-deploy.mjs"]
     }
   ],
   "emulators": {

@@ -23,7 +23,18 @@ export const pu = {
     CLOSED: 'Closed',
     CANCELLED: 'Cancelled',
   } satisfies Record<OrderStatus, string>,
-  views: { OPEN: 'Open', ALL: 'All', DRAFT: 'Being written', PENDING: 'Waiting for approval', APPROVED: 'Approved, not sent', SENT: 'Sent', PARTLY_RECEIVED: 'Partly received', RECEIVED: 'Received', CLOSED: 'Closed', CANCELLED: 'Cancelled' } satisfies Record<OrderView, string>,
+  views: {
+    OPEN: 'Open',
+    ALL: 'All',
+    DRAFT: 'Being written',
+    PENDING: 'Waiting for approval',
+    APPROVED: 'Approved, not sent',
+    SENT: 'Sent',
+    PARTLY_RECEIVED: 'Partly received',
+    RECEIVED: 'Received',
+    CLOSED: 'Closed',
+    CANCELLED: 'Cancelled',
+  } satisfies Record<OrderView, string>,
   level: { NONE: 'Approved as it is sent', BRANCH: 'The branch approves', ORG: 'Approved for all branches' } as Record<string, string>,
   kind: { BOOK: 'Book', OTHER: 'Other item' } satisfies Record<LineKind, string>,
   billStatus: { UNPAID: 'To pay', PAID: 'Paid', CANCELLED: 'Cancelled' } satisfies Record<BillStatus, string>,
@@ -80,7 +91,8 @@ export const pu = {
   phoneError: 'Enter a phone number with its area code.',
 
   // ---- orders: the list
-  ordersIntro: 'Orders to vendors for books and other items. Up to the amount approved as it is sent an order goes straight out; above it the branch approves, and above the branch’s limit someone for all branches does. Nobody approves their own.',
+  ordersIntro:
+    'Orders to vendors for books and other items. Up to the amount approved as it is sent an order goes straight out; above it the branch approves, and above the branch’s limit someone for all branches does. Nobody approves their own.',
   newOrder: 'New purchase order',
   ordersLabel: 'Purchase orders',
   show: 'Show',

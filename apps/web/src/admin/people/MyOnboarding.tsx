@@ -102,7 +102,12 @@ function DetailsForm({ orgId, s, onSaved }: { orgId: string; s: OnboardingStatus
             <TextField label={label(ht.dob, 'dob')} type="date" value={f.dob} onChange={set('dob')} autoComplete="bday" />
           </div>
           <div id="ob-gender">
-            <SelectField label={label(ht.gender, 'gender')} value={f.gender} onChange={set('gender')} options={Object.entries(ht.genders).map(([value, text]) => ({ value, label: value ? text : '—' }))} />
+            <SelectField
+              label={label(ht.gender, 'gender')}
+              value={f.gender}
+              onChange={set('gender')}
+              options={Object.entries(ht.genders).map(([value, text]) => ({ value, label: value ? text : '—' }))}
+            />
           </div>
           <div id="ob-bloodGroup">
             <SelectField label={label(ht.bloodGroup, 'bloodGroup')} value={f.bloodGroup} onChange={set('bloodGroup')} options={BLOOD_GROUPS.map((g) => ({ value: g, label: g || '—' }))} />
@@ -156,10 +161,7 @@ function DetailsForm({ orgId, s, onSaved }: { orgId: string; s: OnboardingStatus
               error={aadhaarError(aadhaar) || undefined}
             />
             {s.profile.aadhaarLast4 && (
-              <AadhaarValue
-                last4={s.profile.aadhaarLast4}
-                reveal={() => call<{ aadhaar: string }>('employees-revealAadhaar', { orgId, employeeId: s.employee.id }).then((r) => r.aadhaar)}
-              />
+              <AadhaarValue last4={s.profile.aadhaarLast4} reveal={() => call<{ aadhaar: string }>('employees-revealAadhaar', { orgId, employeeId: s.employee.id }).then((r) => r.aadhaar)} />
             )}
           </div>
           <div id="ob-uan">

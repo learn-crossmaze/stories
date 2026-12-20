@@ -27,31 +27,36 @@ You need:
   already be on the WhatsApp or WhatsApp Business app. Delete it from the app first, or use a new number.
 
 ### Step 1. Create a business portfolio
+
 1. Go to **business.facebook.com** and sign in.
 2. Create a business portfolio (Business Manager) with your library's legal name and details.
-3. *Recommended:* in **Business settings → Security centre**, start **Business verification**. Unverified businesses
+3. _Recommended:_ in **Business settings → Security centre**, start **Business verification**. Unverified businesses
    can message only 250 people a day; verification raises this to 1,000 and more.
 
 ### Step 2. Create a Meta app with WhatsApp
+
 1. Go to **developers.facebook.com → My apps → Create app**.
-2. For the use case, choose **"Connect with customers through WhatsApp"** (or *Other → Business*), and pick your
+2. For the use case, choose **"Connect with customers through WhatsApp"** (or _Other → Business_), and pick your
    business portfolio.
-3. In the app, open **WhatsApp → API Setup**. Meta creates a WhatsApp Business Account (WABA) and a free *test
-   number*.
+3. In the app, open **WhatsApp → API Setup**. Meta creates a WhatsApp Business Account (WABA) and a free _test
+   number_.
 
 ### Step 3. Add your real phone number
+
 1. **WhatsApp → API Setup → Add phone number.**
 2. Enter the display name (usually your library or branch name; Meta reviews it) and the category.
 3. Enter the number and verify it with the code Meta sends by SMS or voice call.
 4. Repeat for each branch that will have its own number. Branches can also share one number.
 
 ### Step 4. Note the two IDs
-On **WhatsApp → API Setup**, select your number in the *From* list. Copy:
+
+On **WhatsApp → API Setup**, select your number in the _From_ list. Copy:
 
 - **Phone number ID**: a long number. This is per number, so each branch has its own.
 - **WhatsApp Business Account ID**: shown just below it. All branches in the same WABA share it.
 
 ### Step 5. Create a permanent access token
+
 The token on the API Setup page expires after 24 hours. Use a **System User** token, which doesn't expire:
 
 1. **business.facebook.com → Business settings → Users → System users → Add.** Give it a name (e.g.
@@ -66,18 +71,21 @@ The token on the API Setup page expires after 24 hours. Use a **System User** to
 4. Copy the token now; Meta shows it only once. Keep it like a password.
 
 ### Step 6. Copy the app secret (required)
+
 **developers.facebook.com → your app → App settings → Basic → App secret → Show.** Stories uses it to check that
 delivery updates really come from Meta; without it the connection is not saved and the webhook refuses every update.
 
 ### Step 7. Add a payment method
-**WhatsApp Manager → Overview → Add payment method.** Meta charges per message for business-initiated *utility*
-messages, which is what these are (the birthday wishes, if a branch turns them on, are *marketing* messages, priced
+
+**WhatsApp Manager → Overview → Add payment method.** Meta charges per message for business-initiated _utility_
+messages, which is what these are (the birthday wishes, if a branch turns them on, are _marketing_ messages, priced
 higher). Check current Indian pricing on Meta's "Pricing" page. Without a payment method,
 only a small free tier is sent.
 
 ### Step 8. Make the app live
+
 In development mode, Meta delivers only to the up-to-5 numbers listed under **API Setup → To**. When you're
-ready, switch the app to **Live**: in the app dashboard, toggle *App mode*. This needs a privacy-policy URL in
+ready, switch the app to **Live**: in the app dashboard, toggle _App mode_. This needs a privacy-policy URL in
 **App settings → Basic**.
 
 ---
@@ -93,8 +101,8 @@ ready, switch the app to **Live**: in the app dashboard, toggle *App mode*. This
      later to keep it;
    - **App secret** (Step 6), required. Write-only like the token: leave it empty later to keep the saved one;
    - **Language of the messages**: English (`en`) by default, or Hindi, Tamil, and so on.
-3. Click **Save and check with Meta**. Stories asks Meta about the number and shows *Connected: <name> · <number>*.
-   A wrong value shows Meta's reason, for example *"Meta rejected the access token"*.
+3. Click **Save and check with Meta**. Stories asks Meta about the number and shows _Connected: <name> · <number>_.
+   A wrong value shows Meta's reason, for example _"Meta rejected the access token"_.
 4. Under **Send a test message**, enter your mobile number and click **Send "hello_world"**. Every WhatsApp account
    has this Meta template, so a message within seconds means the connection works. In development mode the number
    must be one of the test recipients (Step 8).
@@ -105,14 +113,15 @@ ready, switch the app to **Live**: in the app dashboard, toggle *App mode*. This
    2. Under **Webhook fields**, click **Manage** and **subscribe to `messages`** and
       **`message_template_status_update`**.
 
-   The message log then shows *Delivered* and *Read*, a member who replies **STOP** stops getting messages, and
-   template approvals and rejections appear on the page by themselves (no need to press *Check approvals*).
+   The message log then shows _Delivered_ and _Read_, a member who replies **STOP** stops getting messages, and
+   template approvals and rejections appear on the page by themselves (no need to press _Check approvals_).
 
    One Meta app has **one** callback URL. If several branches share the app, paste the URL of any one of them:
    delivery updates, STOP replies and approvals still reach the whole organization. The `whatsappWebhook` function
-   must be deployed first, or Meta's *Verify and save* fails.
+   must be deployed first, or Meta's _Verify and save_ fails.
 
 **Other branches:**
+
 - **Same number:** enter the same four values (the two IDs, the token and the app secret).
 - **Own number:** enter that number's Phone number ID. The WABA ID and token are the same if it's in the same WABA.
 - **Different business:** use that business's own values.
@@ -124,33 +133,33 @@ ready, switch the app to **Live**: in the app dashboard, toggle *App mode*. This
 WhatsApp lets a business start a conversation only with a **template that Meta has approved**. Stories has one
 template per message, and each branch has its own copy:
 
-| Message | Sent when | Values it can use |
-|---|---|---|
-| Welcome | a member registers or signs up | member_name, branch_name, member_code |
-| Plan activated | a plan is paid (counter or online) | member_name, branch_name, plan_name, amount, valid_until |
-| Plan ending soon (renewal reminder) | 7 days and 1 day before a plan ends, if not renewed | member_name, branch_name, plan_name, valid_until, days_left |
-| Books issued | books are issued (counter or exchange) | member_name, branch_name, book_titles |
-| Books returned | books are returned | member_name, branch_name, book_titles |
-| Reservation ready | a reserved book is set aside | member_name, branch_name, book_title, hold_until |
-| Payment link | staff send an online payment link | member_name, branch_name, amount, payment_link |
-| Refund | a refund is paid out or recorded | member_name, branch_name, amount |
-| Plan upgraded | a member upgrades their plan mid-term | member_name, branch_name, plan_name, amount, valid_until |
-| Plan ended | a plan ends and the member hasn't renewed | member_name, branch_name, plan_name |
-| Membership paused, resumed or closed | staff change a membership's status | member_name, branch_name, status ("paused", "active again", "closed") |
-| Book declared lost | a borrowed book is declared lost | member_name, branch_name, book_title, amount (replacement charge) |
-| Deposit refunded | the security deposit is refunded on settlement | member_name, branch_name, amount |
-| Added to waiting list | a book is reserved and no copy is free yet | member_name, branch_name, book_title |
-| Reservation cancelled | a reservation is cancelled (staff or member) | member_name, branch_name, book_title |
-| Reservation not collected | a held book wasn't collected in time | member_name, branch_name, book_title |
-| Home delivery booked | a delivery, pickup or exchange is booked (DELIVERY.md) | member_name, branch_name, delivery_date |
-| Books on the way | books leave the branch for the member | member_name, branch_name, book_titles, delivery_by |
-| Pickup on the way | someone is coming to collect books | member_name, branch_name, delivery_by |
-| Delivery completed | the rider or courier completes the visit | member_name, branch_name, delivery_summary |
-| Delivery not completed | the visit could not be done | member_name, branch_name, reason |
-| Birthday wishes | a member's birthday (a child's to their guardian), each morning; off until chosen under Master control → Notifications (LIBRARY.md §Members, DECISIONS D46). Submitted to Meta as a **marketing** template (a greeting, not an account update), which Meta prices and limits as marketing | member_name, branch_name |
-| Letter or certificate issued | staff issue a member a letter or certificate (MEMBER_LETTERS.md §3); the message says where to download it | member_name, branch_name, document_title, document_number, verify_link |
-| Shop order ready | a member's shop order is ready to collect, or is going out with their next home delivery (SHOP.md; 2026-12-19) | member_name, branch_name, order_number, items, how |
-| Staff notification | any in-app staff notification (leave decided, payslip ready, documents verified…) | employee_name, title, details |
+| Message                              | Sent when                                                                                                                                                                                                                                                                                 | Values it can use                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Welcome                              | a member registers or signs up                                                                                                                                                                                                                                                            | member_name, branch_name, member_code                                  |
+| Plan activated                       | a plan is paid (counter or online)                                                                                                                                                                                                                                                        | member_name, branch_name, plan_name, amount, valid_until               |
+| Plan ending soon (renewal reminder)  | 7 days and 1 day before a plan ends, if not renewed                                                                                                                                                                                                                                       | member_name, branch_name, plan_name, valid_until, days_left            |
+| Books issued                         | books are issued (counter or exchange)                                                                                                                                                                                                                                                    | member_name, branch_name, book_titles                                  |
+| Books returned                       | books are returned                                                                                                                                                                                                                                                                        | member_name, branch_name, book_titles                                  |
+| Reservation ready                    | a reserved book is set aside                                                                                                                                                                                                                                                              | member_name, branch_name, book_title, hold_until                       |
+| Payment link                         | staff send an online payment link                                                                                                                                                                                                                                                         | member_name, branch_name, amount, payment_link                         |
+| Refund                               | a refund is paid out or recorded                                                                                                                                                                                                                                                          | member_name, branch_name, amount                                       |
+| Plan upgraded                        | a member upgrades their plan mid-term                                                                                                                                                                                                                                                     | member_name, branch_name, plan_name, amount, valid_until               |
+| Plan ended                           | a plan ends and the member hasn't renewed                                                                                                                                                                                                                                                 | member_name, branch_name, plan_name                                    |
+| Membership paused, resumed or closed | staff change a membership's status                                                                                                                                                                                                                                                        | member_name, branch_name, status ("paused", "active again", "closed")  |
+| Book declared lost                   | a borrowed book is declared lost                                                                                                                                                                                                                                                          | member_name, branch_name, book_title, amount (replacement charge)      |
+| Deposit refunded                     | the security deposit is refunded on settlement                                                                                                                                                                                                                                            | member_name, branch_name, amount                                       |
+| Added to waiting list                | a book is reserved and no copy is free yet                                                                                                                                                                                                                                                | member_name, branch_name, book_title                                   |
+| Reservation cancelled                | a reservation is cancelled (staff or member)                                                                                                                                                                                                                                              | member_name, branch_name, book_title                                   |
+| Reservation not collected            | a held book wasn't collected in time                                                                                                                                                                                                                                                      | member_name, branch_name, book_title                                   |
+| Home delivery booked                 | a delivery, pickup or exchange is booked (DELIVERY.md)                                                                                                                                                                                                                                    | member_name, branch_name, delivery_date                                |
+| Books on the way                     | books leave the branch for the member                                                                                                                                                                                                                                                     | member_name, branch_name, book_titles, delivery_by                     |
+| Pickup on the way                    | someone is coming to collect books                                                                                                                                                                                                                                                        | member_name, branch_name, delivery_by                                  |
+| Delivery completed                   | the rider or courier completes the visit                                                                                                                                                                                                                                                  | member_name, branch_name, delivery_summary                             |
+| Delivery not completed               | the visit could not be done                                                                                                                                                                                                                                                               | member_name, branch_name, reason                                       |
+| Birthday wishes                      | a member's birthday (a child's to their guardian), each morning; off until chosen under Master control → Notifications (LIBRARY.md §Members, DECISIONS D46). Submitted to Meta as a **marketing** template (a greeting, not an account update), which Meta prices and limits as marketing | member_name, branch_name                                               |
+| Letter or certificate issued         | staff issue a member a letter or certificate (MEMBER_LETTERS.md §3); the message says where to download it                                                                                                                                                                                | member_name, branch_name, document_title, document_number, verify_link |
+| Shop order ready                     | a member's shop order is ready to collect, or is going out with their next home delivery (SHOP.md; 2026-12-19)                                                                                                                                                                            | member_name, branch_name, order_number, items, how                     |
+| Staff notification                   | any in-app staff notification (leave decided, payslip ready, documents verified…)                                                                                                                                                                                                         | employee_name, title, details                                          |
 
 The **Notifications** list shows only the messages this branch has added, one line each: name, Meta's review
 status and an On/Off switch. Click a line (or **Edit**) to see and change everything about it.
@@ -211,7 +220,7 @@ links them.
   membership terms.
 - **Opting out:**
   - A member who replies **STOP** gets no more WhatsApp messages. This needs the webhook from Part 2.
-  - Staff can switch WhatsApp off or on for a member: *Edit member → Send WhatsApp updates*.
+  - Staff can switch WhatsApp off or on for a member: _Edit member → Send WhatsApp updates_.
 - **Who gets the message:**
   - Members get messages on their mobile number.
   - Children without a number: their **guardian** gets them.
@@ -243,29 +252,29 @@ tries); nothing sends it again by itself.
 WhatsApp at the branch (Branch Owner, Senior Librarian) get an in-app notification, once a day at most, with the
 latest reason. It is not sent on WhatsApp, which may be what is failing. Look at the log and the table below.
 
-| You see | What it means / what to do |
-|---|---|
-| "Meta rejected the access token" | The token expired or lacks permissions: create a System User token (Step 5) and save it again. |
+| You see                                                                                                                                             | What it means / what to do                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Meta rejected the access token"                                                                                                                    | The token expired or lacks permissions: create a System User token (Step 5) and save it again.                                                                                                                                                                                                                                                                                                                                                                             |
 | "Meta won't let this access token use …" / "Unsupported post request. Object with ID … does not exist, cannot be loaded due to missing permissions" | The token can't reach that ID. In Business Settings → Users → System users → your system user → **Assign assets**, give it your **WhatsApp account** (and the app) with Full control; generate the token with **both** `whatsapp_business_messaging` and `whatsapp_business_management`; check the WhatsApp Business Account ID is the one on API Setup (not the App ID or Business ID). Save the connection again: Stories now checks the account and number when saving. |
-| "(#131030) Recipient phone number not in allowed list" | The app is in development mode: add the number under API Setup → To, or make the app Live (Step 8). |
-| Template **Rejected: INCORRECT_CATEGORY** | Meta thinks the wording is marketing rather than a transactional update (common for welcomes). Reword it as a plain account update, e.g. "Your membership at {{branch_name}} is registered. Member ID: {{member_code}}. Show it at the counter to borrow books.", save and submit again (same name is fine for a rejected template). |
-| "This template has too many variables for its length" | Meta wants more fixed text around the values. Stories now checks this as you type: write at least **3 words of your own per value** (e.g. "Hello {{member_name}}, you have borrowed {{book_titles}} from {{branch_name}} today. Please take good care of the books and enjoy reading!"), save and **Submit to Meta** again. |
-| A template was **deleted in Meta** / "content is being deleted" when submitting | Meta blocks a deleted template's name (in that language) for 4 weeks. Press **Check approvals** (Stories marks it not submitted), open **Edit wording**, change the **Template name** (e.g. `stories_member_welcome_v2`), save and **Submit to Meta**. |
-| Template stays **Waiting for Meta** | Utility reviews take minutes to 24 hours. Press **Check approvals**: it also tells you if a submitted template isn't in your WhatsApp account any more (sent with an older token, or deleted in Meta), or subscribe the webhook to `message_template_status_update` so it updates by itself. |
-| "Template name does not exist in the translation" (132001) | The template isn't approved yet, or the name or language differs from Meta's. Use **Check approvals**. |
-| "Number of parameters does not match" (132000) | The wording in Meta differs from Stories'. Submit again from Stories, or edit the template in Meta to match. |
-| "Message failed to send because more than 24 hours…" (131047) | Only for free-form replies; Stories always uses templates. Check the template is approved. |
-| "(#131026) Message undeliverable" | The number isn't on WhatsApp, or the person blocked the business. |
-| Nothing in the log for a message | Is it switched **On** and is the connection enabled? Messages switched on less than a minute ago may not be queued yet. |
+| "(#131030) Recipient phone number not in allowed list"                                                                                              | The app is in development mode: add the number under API Setup → To, or make the app Live (Step 8).                                                                                                                                                                                                                                                                                                                                                                        |
+| Template **Rejected: INCORRECT_CATEGORY**                                                                                                           | Meta thinks the wording is marketing rather than a transactional update (common for welcomes). Reword it as a plain account update, e.g. "Your membership at {{branch_name}} is registered. Member ID: {{member_code}}. Show it at the counter to borrow books.", save and submit again (same name is fine for a rejected template).                                                                                                                                       |
+| "This template has too many variables for its length"                                                                                               | Meta wants more fixed text around the values. Stories now checks this as you type: write at least **3 words of your own per value** (e.g. "Hello {{member_name}}, you have borrowed {{book_titles}} from {{branch_name}} today. Please take good care of the books and enjoy reading!"), save and **Submit to Meta** again.                                                                                                                                                |
+| A template was **deleted in Meta** / "content is being deleted" when submitting                                                                     | Meta blocks a deleted template's name (in that language) for 4 weeks. Press **Check approvals** (Stories marks it not submitted), open **Edit wording**, change the **Template name** (e.g. `stories_member_welcome_v2`), save and **Submit to Meta**.                                                                                                                                                                                                                     |
+| Template stays **Waiting for Meta**                                                                                                                 | Utility reviews take minutes to 24 hours. Press **Check approvals**: it also tells you if a submitted template isn't in your WhatsApp account any more (sent with an older token, or deleted in Meta), or subscribe the webhook to `message_template_status_update` so it updates by itself.                                                                                                                                                                               |
+| "Template name does not exist in the translation" (132001)                                                                                          | The template isn't approved yet, or the name or language differs from Meta's. Use **Check approvals**.                                                                                                                                                                                                                                                                                                                                                                     |
+| "Number of parameters does not match" (132000)                                                                                                      | The wording in Meta differs from Stories'. Submit again from Stories, or edit the template in Meta to match.                                                                                                                                                                                                                                                                                                                                                               |
+| "Message failed to send because more than 24 hours…" (131047)                                                                                       | Only for free-form replies; Stories always uses templates. Check the template is approved.                                                                                                                                                                                                                                                                                                                                                                                 |
+| "(#131026) Message undeliverable"                                                                                                                   | The number isn't on WhatsApp, or the person blocked the business.                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Nothing in the log for a message                                                                                                                    | Is it switched **On** and is the connection enabled? Messages switched on less than a minute ago may not be queued yet.                                                                                                                                                                                                                                                                                                                                                    |
 
 ## Deploying
 
 The backend deploy (`npm run publish:all`, docs/DEPLOYMENT.md §2) deploys two new functions: `whatsapp-send` (a Firestore trigger) and `whatsappWebhook`.
 
-- **First deploy:** it can take a few minutes longer. The Firebase CLI turns on the *Eventarc* API for the Firestore
+- **First deploy:** it can take a few minutes longer. The Firebase CLI turns on the _Eventarc_ API for the Firestore
   trigger; if it reports that Eventarc permissions are still propagating, wait a few minutes and run it again.
 - **Region:** the trigger runs in `asia-south1`, which must be the Firestore database's region (Firebase console →
-  Firestore → the database's *Location*). If the database is elsewhere, the deploy says so; change `REGION` for the
+  Firestore → the database's _Location_). If the database is elsewhere, the deploy says so; change `REGION` for the
   trigger in `messaging/outbox.ts`.
 - **After deploying:** connect each branch (Part 2).
 
@@ -308,6 +317,7 @@ The backend deploy (`npm run publish:all`, docs/DEPLOYMENT.md §2) deploys two n
 
   Queued messages keep `expireAt` (+90 days): a Firestore TTL policy on `whatsappOutbox.expireAt` (deployed from
   `firebase/firestore.indexes.json`) clears old ones.
+
 - **Retries and the dead letter:** claiming a message counts the try (`attempts`). A failed try is sorted by
   `worthRetrying` (`core/retry.ts transientStatus`: Meta couldn't be reached, 408, 429 or 5xx; or one of Meta's
   throttling and "temporarily unavailable" codes): while tries are left (`MAX_SEND_ATTEMPTS` = 5) the message goes

@@ -44,19 +44,7 @@ export function DeleteRecordButton({
   );
 }
 
-export function DeleteRecordDialog({
-  kind,
-  orgId,
-  recordId,
-  onClose,
-  onDeleted,
-}: {
-  kind: DeleteKind;
-  orgId: string;
-  recordId: string;
-  onClose: () => void;
-  onDeleted: (number: string) => void;
-}) {
+export function DeleteRecordDialog({ kind, orgId, recordId, onClose, onDeleted }: { kind: DeleteKind; orgId: string; recordId: string; onClose: () => void; onDeleted: (number: string) => void }) {
   const plan = useAsync(() => loadDeletePlan(kind, orgId, recordId), [kind, orgId, recordId]);
   const [typed, setTyped] = useState('');
   const [reason, setReason] = useState('');

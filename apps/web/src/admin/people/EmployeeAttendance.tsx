@@ -71,9 +71,7 @@ export function EmployeeAttendancePanel({ orgId, employee, canManage, onChanged 
           onDone={records.reload}
         />
       )}
-      {editingShift && (
-        <ShiftDialog orgId={orgId} employee={employee} shifts={shifts.data ?? []} onClose={() => setEditingShift(false)} onDone={onChanged} />
-      )}
+      {editingShift && <ShiftDialog orgId={orgId} employee={employee} shifts={shifts.data ?? []} onClose={() => setEditingShift(false)} onDone={onChanged} />}
     </>
   );
 }

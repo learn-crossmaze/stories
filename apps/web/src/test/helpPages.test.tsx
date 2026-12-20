@@ -76,7 +76,10 @@ function show(element: React.ReactNode, at: string) {
   );
   return router;
 }
-const guideTitles = () => within(screen.getByRole('region', { name: hp.guidesHeading })).queryAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+const guideTitles = () =>
+  within(screen.getByRole('region', { name: hp.guidesHeading }))
+    .queryAllByRole('heading', { level: 3 })
+    .map((h) => h.textContent);
 
 beforeEach(() => {
   cleanup();
@@ -138,7 +141,9 @@ describe('the Help page', () => {
     const news = () => screen.getByRole('region', { name: hp.whatsNew });
     const older = within(news()).queryByRole('button', { name: /older/ });
     if (older) await user.click(older);
-    const titles = within(news()).getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
+    const titles = within(news())
+      .getAllByRole('heading', { level: 4 })
+      .map((h) => h.textContent);
     const forLib = RELEASES.filter((r) => r.for.includes('LIBRARIAN') || r.for.includes('ALL_STAFF')).map((r) => r.title);
     expect(titles).toEqual(forLib);
     const onlyHr = RELEASES.find((r) => r.for.includes('HR_ADMIN') && !r.for.includes('LIBRARIAN') && !r.for.includes('ALL_STAFF'));
@@ -150,7 +155,11 @@ describe('the Help page', () => {
     show(<HelpPage />, paths.adminHelpGuide('desk'));
     expect(screen.getByRole('heading', { level: 1, name: desk.title })).toBeInTheDocument();
     const steps = screen.getByRole('list', { name: hp.stepsOf(desk.tasks[0].title) });
-    expect(within(steps).getAllByRole('listitem').map((li) => li.textContent)).toEqual(desk.tasks[0].steps);
+    expect(
+      within(steps)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(desk.tasks[0].steps);
     expect(screen.getByRole('list', { name: hp.flowLabel(desk.flows[0].title) })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: hp.tipsHeading })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: hp.openDeck })).toHaveAttribute('href', paths.adminTrainingDeck('desk'));
@@ -290,7 +299,11 @@ describe('the Training hub', () => {
     expect(raviRow).toHaveTextContent(hp.rolesOwn);
     expect(raviRow).toHaveTextContent(hp.never);
     // A role of the organization's own: the decks for the pages it opens.
-    await user.click(within(raviRow).getByText(/\(.*\)/, { selector: '.sr-only' }).closest('summary')!);
+    await user.click(
+      within(raviRow)
+        .getByText(/\(.*\)/, { selector: '.sr-only' })
+        .closest('summary')!,
+    );
     expect(within(raviRow).getByRole('list', { name: hp.personDecks('Ravi') })).toHaveTextContent('Catalogue');
   });
 

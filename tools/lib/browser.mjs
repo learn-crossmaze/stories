@@ -232,7 +232,7 @@ export function axeFindings(results, { page, size, where, role = '' }) {
         element: (n.target ?? []).join(' ').slice(0, 160),
         html: (n.html ?? '').replace(/\s+/g, ' ').slice(0, 160),
       })),
-  );
+    );
 }
 
 /**

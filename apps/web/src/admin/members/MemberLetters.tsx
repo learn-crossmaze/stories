@@ -233,7 +233,10 @@ function TemplateDialog({ orgId, existing, onClose, onSaved }: { orgId: string; 
     body: existing?.body ?? '',
   });
   const [touched, setTouched] = useState(false);
-  const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  const set =
+    <K extends keyof typeof f>(k: K) =>
+    (v: (typeof f)[K]) =>
+      setF((x) => ({ ...x, [k]: v }));
   const problems = {
     title: f.title.trim().length >= 3 ? undefined : ml.titleError,
     heading: f.heading.trim().length >= 3 ? undefined : ml.headingError,

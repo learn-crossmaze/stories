@@ -145,7 +145,7 @@ export const UNDECLARED: readonly Undeclared[] = [
     what: 'WhatsApp template',
     where: 'orgs/{orgId}/branches/{branchId}/whatsappTemplates',
     values: "NOT_SUBMITTED, then Meta's review status (PENDING, APPROVED, REJECTED, PAUSED and others)",
-    why: "Meta decides these, not Stories: its webhook and the template check record what Meta says (messaging/outbox.ts, settings.ts).",
+    why: 'Meta decides these, not Stories: its webhook and the template check record what Meta says (messaging/outbox.ts, settings.ts).',
   },
   {
     what: 'Attendance day',

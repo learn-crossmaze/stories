@@ -22,26 +22,22 @@ export const get = query('enquiries-settings', z.strictObject({ orgId: id }), as
 });
 
 /** The organization's settings (every branch without its own follows them). */
-export const save = command(
-  'enquiries-saveSettings',
-  z.strictObject({ orgId: id, websiteAuto: z.boolean(), reward: rewardField }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('config.manage', input.orgId, undefined, tx);
-    const doc = await tx.get(settingsRef(input.orgId));
-    const before = orgSettingsOf(doc);
-    const after = { websiteAuto: input.websiteAuto, reward: input.reward };
-    // Named fields only: the reward is replaced whole (a plain merge would keep the fields of another kind of reward).
-    tx.set(settingsRef(input.orgId), { ...after, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, { mergeFields: ['websiteAuto', 'reward', 'updatedAt', 'updatedBy'] });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'config.enquiries',
-      entityType: 'config',
-      entityId: 'enquiries',
-      before,
-      after,
-    });
-    return { settings: after };
-  },
-);
+export const save = command('enquiries-saveSettings', z.strictObject({ orgId: id, websiteAuto: z.boolean(), reward: rewardField }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('config.manage', input.orgId, undefined, tx);
+  const doc = await tx.get(settingsRef(input.orgId));
+  const before = orgSettingsOf(doc);
+  const after = { websiteAuto: input.websiteAuto, reward: input.reward };
+  // Named fields only: the reward is replaced whole (a plain merge would keep the fields of another kind of reward).
+  tx.set(settingsRef(input.orgId), { ...after, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, { mergeFields: ['websiteAuto', 'reward', 'updatedAt', 'updatedBy'] });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'config.enquiries',
+    entityType: 'config',
+    entityId: 'enquiries',
+    before,
+    after,
+  });
+  return { settings: after };
+});
 
 /** A branch's own settings: a value keeps the branch's own, null goes back to the organization's. */
 export const saveForBranch = command(

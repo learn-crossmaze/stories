@@ -40,8 +40,7 @@ export function timingsAt(shift: ShiftTimings & Pick<Shift, 'branches'>, branchI
 }
 
 /** A branch's own timings for a shift, or null to use the shift's ("Use organisation setting"). */
-export const setBranchTimings = (orgId: string, shiftId: string, branchId: string, timings: ShiftTimings | null) =>
-  command('shifts-setBranchTimings', { orgId, shiftId, branchId, timings });
+export const setBranchTimings = (orgId: string, shiftId: string, branchId: string, timings: ShiftTimings | null) => command('shifts-setBranchTimings', { orgId, shiftId, branchId, timings });
 
 export interface Holiday {
   id: string;
@@ -241,7 +240,8 @@ let placeAsked = false;
  * server says so (LOCATION_NEEDED), and the punch is made again with the position (docs/HRMS.md §8).
  */
 export async function punch(orgId: string, direction: 'IN' | 'OUT', employeeId?: string): Promise<PunchResult> {
-  const send = (position?: Position | null) => command<PunchResult>('attendance-punch', { orgId, punch: direction, ...(employeeId ? { employeeId } : {}), ...(position !== undefined ? { position } : {}) });
+  const send = (position?: Position | null) =>
+    command<PunchResult>('attendance-punch', { orgId, punch: direction, ...(employeeId ? { employeeId } : {}), ...(position !== undefined ? { position } : {}) });
   if (employeeId) return send();
   if (placeAsked) return send(await currentPosition());
   try {
@@ -413,7 +413,18 @@ export interface RegisterPerson {
   designation: string | null;
   movedAway: boolean;
   cells: RegisterCell[];
-  totals: { present: number; halfDays: number; absent: number; leaveDays: number; weeklyOffs: number; holidays: number; lateDays: number; latePenaltyDays: number; missedCheckouts: number; payableDays: number };
+  totals: {
+    present: number;
+    halfDays: number;
+    absent: number;
+    leaveDays: number;
+    weeklyOffs: number;
+    holidays: number;
+    lateDays: number;
+    latePenaltyDays: number;
+    missedCheckouts: number;
+    payableDays: number;
+  };
   look: { mondaysFridays: number; nextToBreaks: number; flagged: boolean };
   fieldDays: number;
   exceptions: number;

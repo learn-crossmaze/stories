@@ -53,7 +53,14 @@ describe('hourly limits on member self-service', () => {
   it('refuses a query the same way: a used-up me-overview links nothing', async () => {
     const meera = await createUser('meera@stories.test');
     // The library registered Meera with the email she signs in with: her overview would link that membership.
-    const { memberId } = await call<{ memberId: string }>(members.register, lib, { orgId: org, homeBranchId: central, fullName: 'Meera Iyer', dob: '1985-02-02', phone: '9811100009', email: meera.email });
+    const { memberId } = await call<{ memberId: string }>(members.register, lib, {
+      orgId: org,
+      homeBranchId: central,
+      fullName: 'Meera Iyer',
+      dob: '1985-02-02',
+      phone: '9811100009',
+      email: meera.email,
+    });
     await useUp(perUser('me-overview', meera), ME_LIMITS.overview.perUser);
     expect(await failure(call(me.overview, meera, {}, null))).toBe('RATE_LIMITED');
     expect((await db.doc(`orgs/${org}/members/${memberId}`).get()).get('accountHolderUid')).toBeNull();

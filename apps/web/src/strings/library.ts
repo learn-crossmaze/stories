@@ -1,7 +1,6 @@
 // User-facing copy for the Phase 1 library screens (kept out of components for i18n).
 type LabelSize = '100x50' | '100x75' | '100x100' | '100x150' | 'a4';
-const PRINTER_TIP =
-  "In the print dialog choose the label printer, set the paper to the roll's size, margins None, scale 100% (Actual size), and switch off headers and footers.";
+const PRINTER_TIP = "In the print dialog choose the label printer, set the paper to the roll's size, margins None, scale 100% (Actual size), and switch off headers and footers.";
 
 export const lt = {
   // catalogue
@@ -116,8 +115,7 @@ export const lt = {
   shelveUsual: 'Usual shelf',
   shelveNoUsual: 'None',
   shelveBack: (n: number) => `Put ${n} back on ${n === 1 ? 'its usual shelf' : 'their usual shelves'}`,
-  shelveBackDone: (n: number, shelves: string[]) =>
-    `${n} ${n === 1 ? 'book is' : 'books are'} back on ${shelves.length === 1 ? shelves[0] : `${shelves.length} shelves: ${shelves.join(', ')}`}.`,
+  shelveBackDone: (n: number, shelves: string[]) => `${n} ${n === 1 ? 'book is' : 'books are'} back on ${shelves.length === 1 ? shelves[0] : `${shelves.length} shelves: ${shelves.join(', ')}`}.`,
   shelveBackFailed: (shelf: string, why: string) => `Nothing was put on ${shelf}. ${why}`,
   shelveShelfSet: (shelf: string) => `Shelf chosen: ${shelf}.`,
   shelveRefresh: 'Check for more books',
@@ -155,8 +153,7 @@ export const lt = {
   note: 'Note (optional)',
   labelsTitle: 'Labels',
   labelsHint: 'Print on A4 label sheets (3 × 8). Use your browser’s print dialog.',
-  labelsCount: (n: number, pages: number, sheets = true) =>
-    sheets ? `${n} ${n === 1 ? 'label' : 'labels'}, ${pages} ${pages === 1 ? 'sheet' : 'sheets'}.` : `${n} ${n === 1 ? 'label' : 'labels'}.`,
+  labelsCount: (n: number, pages: number, sheets = true) => (sheets ? `${n} ${n === 1 ? 'label' : 'labels'}, ${pages} ${pages === 1 ? 'sheet' : 'sheets'}.` : `${n} ${n === 1 ? 'label' : 'labels'}.`),
   labelSize: 'Label size',
   labelShelf: (code: string) => `Shelf ${code}`,
   labelFormatName: { '100x50': '100 × 50 mm', '100x75': '100 × 75 mm', '100x100': '100 × 100 mm', '100x150': '100 × 150 mm', a4: 'A4 sheet' } as Record<LabelSize, string>,
@@ -366,8 +363,7 @@ export const lt = {
   creditsTotal: 'Credits',
   approvingProgress: (done: number, total: number) => `Approving ${done} of ${total}…`,
   approvalsNotDone: (n: number) => `${n} could not be approved. The reason is on ${n === 1 ? 'its row' : 'each row'}; they stay selected so you can try again.`,
-  decidedElsewhere: (amount: string, member: string) =>
-    `Someone else had already decided ${amount} for ${member}, so your decision was not used. Open the member’s deposit to see what was decided.`,
+  decidedElsewhere: (amount: string, member: string) => `Someone else had already decided ${amount} for ${member}, so your decision was not used. Open the member’s deposit to see what was decided.`,
   decidedElsewhereMany: (rows: string[]) =>
     `Someone else had already decided ${rows.length} of these, so your approval was not used for them: ${rows.join('; ')}. Open each member’s deposit to see what was decided.`,
   // desk
@@ -412,8 +408,7 @@ export const lt = {
   inspectGone: (codes: string) => `No longer waiting here: ${codes}. The list has been read again, so press the button once more for the rest.`,
   deskIssueReturn: 'Issue / return',
   deskHandOver: 'Hand over',
-  deskOtherBranch: (name: string, branch: string | null) =>
-    `${name} is a member of ${branch ?? 'another branch'}. Members borrow at their home branch: switch to it to serve them.`,
+  deskOtherBranch: (name: string, branch: string | null) => `${name} is a member of ${branch ?? 'another branch'}. Members borrow at their home branch: switch to it to serve them.`,
   deskMemberMissing: 'That member could not be opened. Find them here.',
   holdsHere: 'Held for this member',
   holdAdd: 'Add',
@@ -430,8 +425,7 @@ export const lt = {
   cancelReservation: 'Cancel reservation',
   reservationsHint: 'Reserve a title here, at the desk, on a member’s page or on a book’s page.',
   shelfElsewhere: 'On the shelf at another branch',
-  shelfElsewhereHint: (n: number) =>
-    `${n} ${n === 1 ? 'title here is' : 'titles here are'} on the shelf at another branch. Ask that branch to send a copy by transfer.`,
+  shelfElsewhereHint: (n: number) => `${n} ${n === 1 ? 'title here is' : 'titles here are'} on the shelf at another branch. Ask that branch to send a copy by transfer.`,
   // transfers
   transfersTitle: 'Transfers',
   outgoing: 'Outgoing',
@@ -454,8 +448,7 @@ export const lt = {
   transferFull: (max: number) => `One transfer takes ${max} copies. Send these, then start another.`,
   transferFixRows: 'Remove the rows that can’t be sent, then dispatch.',
   transferAndAnother: 'Dispatch and start another',
-  transferSent: (n: number, branch: string) =>
-    `${n} ${n === 1 ? 'copy' : 'copies'} sent to ${branch}. The next transfer goes there too unless you change the branch.`,
+  transferSent: (n: number, branch: string) => `${n} ${n === 1 ? 'copy' : 'copies'} sent to ${branch}. The next transfer goes there too unless you change the branch.`,
   transferDiscardTitle: 'Close without saving?',
   transferDiscard: 'The books scanned here will be cleared.',
   transferDiscardYes: 'Close and clear',
@@ -492,8 +485,7 @@ export const lt = {
   hoCode: 'Head office code',
   hoCodeHint: 'What {BRANCH} stands for in head-office IDs, e.g. HO or HQ.',
   hoCodeInvalid: 'Use 2–8 letters or digits.',
-  numberingIntro:
-    'Patterns for the codes this branch creates. Only new records use a changed pattern — existing codes and printed labels stay as they are.',
+  numberingIntro: 'Patterns for the codes this branch creates. Only new records use a changed pattern — existing codes and printed labels stay as they are.',
   numberingCopy: 'Book copies',
   numberingMember: 'Members',
   numberingLocation: 'Shelves (when no code is typed)',
@@ -594,7 +586,7 @@ export const lt = {
   rejectRefundTitle: 'Reject refund',
   withdrawRefundTitle: 'Withdraw refund request',
   approveRefundBody: (amount: string, who: string, online: boolean) =>
-    `${amount} goes back to ${who}${online ? ' through Razorpay, from the branch\'s Razorpay balance' : '. Give the money back at the counter as recorded'}.`,
+    `${amount} goes back to ${who}${online ? " through Razorpay, from the branch's Razorpay balance" : '. Give the money back at the counter as recorded'}.`,
   approveTransferBody: (amount: string, who: string) =>
     `Send ${amount} to ${who} by the transfer asked for (UPI or bank), then enter its reference here and approve. It is recorded as refunded when you approve.`,
   approveTransferReference: 'Reference of the transfer',
@@ -609,7 +601,7 @@ export const lt = {
   // Library rules → Refund limit
   refundLimitTitle: 'Refunds that need a second person',
   refundLimitIntro:
-    'A refund above this amount is asked for by one person and approved by someone else who may approve refunds; up to it, whoever may refund does it alone. It counts all the refunds on one payment together, so a large refund can\'t be split into small ones. Leave it empty for no limit.',
+    "A refund above this amount is asked for by one person and approved by someone else who may approve refunds; up to it, whoever may refund does it alone. It counts all the refunds on one payment together, so a large refund can't be split into small ones. Leave it empty for no limit.",
   refundLimitLabel: 'Needs approval above (₹)',
   refundLimitOrg: 'Whole organization',
   refundLimitAt: (branch: string) => `Refund limit at ${branch}`,
@@ -618,8 +610,13 @@ export const lt = {
   refundLimitBranchInvalid: 'Enter an amount from ₹1 to ₹1,00,000.',
   refundLimitSaved: 'Refund limit saved.',
   paymentMethods: {
-    OFFLINE_CASH: 'Cash', OFFLINE_UPI: 'UPI', OFFLINE_CARD: 'Card', OFFLINE_BANK_TRANSFER: 'Bank transfer',
-    ONLINE_LINK: 'Razorpay link', ONLINE_UPI_QR: 'Razorpay UPI QR', RAZORPAY: 'Razorpay',
+    OFFLINE_CASH: 'Cash',
+    OFFLINE_UPI: 'UPI',
+    OFFLINE_CARD: 'Card',
+    OFFLINE_BANK_TRANSFER: 'Bank transfer',
+    ONLINE_LINK: 'Razorpay link',
+    ONLINE_UPI_QR: 'Razorpay UPI QR',
+    RAZORPAY: 'Razorpay',
   } as Record<string, string>,
   refundStatus: { SUCCESS: 'Refunded', PENDING: 'With the bank', PROCESSING: 'Processing', FAILED: 'Failed', NEEDS_ATTENTION: 'Refunded · check' } as Record<string, string>,
   renewal: 'Renewal',
@@ -752,7 +749,7 @@ export const lt = {
   lookupButton: 'Search',
   lookupSearching: 'Searching…',
   lookupHint: 'An ISBN is checked against our catalogue first. Then Google Books and Open Library are searched. Pick a match to fill the form, then check the details before saving.',
-  lookupNone: 'No matches. Try the ISBN, a shorter title, or add the author\'s name.',
+  lookupNone: "No matches. Try the ISBN, a shorter title, or add the author's name.",
   lookupNoAuthor: 'Author unknown',
   lookupUse: 'Use this',
   lookupApplying: 'Filling…',
@@ -776,7 +773,8 @@ export const lt = {
   close: 'Close',
   finished: 'Done',
   pgTitle: (branch: string) => `Online payments at ${branch}`,
-  pgIntro: 'Collect subscription payments with Razorpay: a payment link sent to the member by SMS and email, or a UPI QR code at the counter. Keys are in the Razorpay Dashboard → Account & Settings → API Keys.',
+  pgIntro:
+    'Collect subscription payments with Razorpay: a payment link sent to the member by SMS and email, or a UPI QR code at the counter. Keys are in the Razorpay Dashboard → Account & Settings → API Keys.',
   pgEnabled: 'Accept online payments at this branch',
   pgKeyId: 'Key ID',
   pgKeyIdHint: 'Starts with rzp_test_ (testing) or rzp_live_ (real payments).',
@@ -787,7 +785,7 @@ export const lt = {
   pgSecretNeeded: 'Enter the key secret for this key ID.',
   pgWebhookSecretHint: 'The secret you type when creating the webhook in Razorpay (step 3 below).',
   pgSendLinkBy: 'Razorpay sends payment links by',
-  pgSms: 'SMS to the member\'s mobile',
+  pgSms: "SMS to the member's mobile",
   pgEmail: 'Email (when the member has one)',
   pgWebhookTitle: 'Confirm payments automatically (webhook)',
   pgWebhookStep1: 'In the Razorpay Dashboard open Account & Settings → Webhooks → Add new webhook.',
@@ -834,7 +832,7 @@ export const lt = {
   camTitle: 'Camera',
   camPreview: 'Camera preview',
   camStarting: 'Starting the camera…',
-  camHint: 'Hold the label\'s QR code inside the frame, 20–30 cm from the camera so it looks sharp. Labels without a QR code: print new ones from Inventory → Print labels.',
+  camHint: "Hold the label's QR code inside the frame, 20–30 cm from the camera so it looks sharp. Labels without a QR code: print new ones from Inventory → Print labels.",
   camScanned: (code: string) => `Scanned ${code}`,
   camChoose: 'Choose camera',
   camDefault: 'Default camera',

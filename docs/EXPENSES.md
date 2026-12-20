@@ -15,33 +15,33 @@ branch and category, ready to export.
 - Web: `apps/web/src/admin/expenses/` — `ExpensesPage.tsx` (the list, those waiting for your decision, the form),
   `ExpensePage.tsx` (one expense), `BillsDue.tsx`, `ExpenseReports.tsx`, `ExpenseSettings.tsx`;
   `apps/web/src/data/expenses.ts`; the words in `apps/web/src/strings/expenses.ts`.
-- Help: the *Bills and expenses* guide (`apps/web/src/help/guides/expenses.ts`).
+- Help: the _Bills and expenses_ guide (`apps/web/src/help/guides/expenses.ts`).
 
 ## 1. The module and who uses it
 
-Everything here is the **`expenses` module** (*Bills and expenses*, [MODULE_SWITCHES.md](MODULE_SWITCHES.md)). It
+Everything here is the **`expenses` module** (_Bills and expenses_, [MODULE_SWITCHES.md](MODULE_SWITCHES.md)). It
 came after the switches, so it is **Off on the live project until a Super Admin switches it on** (`isNew`, D37), for
 the organization or for one branch to try first; it is On in the emulators. Where it is off at a branch its actions
 are refused there (`MODULE_OFF`) and its bills are not reminded. Paying from the petty cash also needs the **Cash
 book** module On at the branch, and the cash book's own right there (`cash.manage`).
 
-| Permission | Who holds it | What it gives |
-|---|---|---|
-| `expenses.submit` | Branch Owner, Senior Librarian, Librarian, HR Admin, Finance Admin (and every Super Admin) | raising expenses and bills at the branch and sending them for approval; seeing one's own |
-| `expenses.approve` | Branch Owner, Senior Librarian, HR Admin, Finance Admin | at a branch: approving or rejecting its expenses **up to its limit**; **for all branches** (HR Admin, Finance Admin, Owners with every branch): any amount; seeing all the branch's expenses, the bills due and the reports |
-| `expenses.pay` | Branch Owner, Senior Librarian, Finance Admin | paying approved expenses, the bills due and their reminder, the reports |
-| `config.manage` (Owners with every branch) | | *Expense settings*: the categories, the approval limit and each branch's own, when a bill counts as due |
+| Permission                                 | Who holds it                                                                               | What it gives                                                                                                                                                                                                               |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `expenses.submit`                          | Branch Owner, Senior Librarian, Librarian, HR Admin, Finance Admin (and every Super Admin) | raising expenses and bills at the branch and sending them for approval; seeing one's own                                                                                                                                    |
+| `expenses.approve`                         | Branch Owner, Senior Librarian, HR Admin, Finance Admin                                    | at a branch: approving or rejecting its expenses **up to its limit**; **for all branches** (HR Admin, Finance Admin, Owners with every branch): any amount; seeing all the branch's expenses, the bills due and the reports |
+| `expenses.pay`                             | Branch Owner, Senior Librarian, Finance Admin                                              | paying approved expenses, the bills due and their reminder, the reports                                                                                                                                                     |
+| `config.manage` (Owners with every branch) |                                                                                            | _Expense settings_: the categories, the approval limit and each branch's own, when a bill counts as due                                                                                                                     |
 
 Each is checked at the expense's own branch. The menu has **Expenses** (`/ops/expenses`; one expense at
 `/ops/expenses/{id}`), **Bills due** (`/ops/bills-due`, `?branch=` opens a branch once) and **Expense reports**
-(`/ops/expense-reports`) in the *Cash and bills* group, and **Expense settings** (`/admin/settings/expenses`) under
+(`/ops/expense-reports`) in the _Cash and bills_ group, and **Expense settings** (`/admin/settings/expenses`) under
 Master control.
 
 ## 2. Raising an expense or bill
 
-*New expense or bill* (`expenses-save`) at the branch the console has open takes:
+_New expense or bill_ (`expenses-save`) at the branch the console has open takes:
 
-- the **kind**: *Expense* (already paid, or to be paid now) or *Vendor bill* (to be paid by a date);
+- the **kind**: _Expense_ (already paid, or to be paid now) or _Vendor bill_ (to be paid by a date);
 - the **category**, from the organization's list (§7);
 - **paid to, or the vendor**, **what it was for**, the bill's number (optional) and **date** (not later than today);
 - the **amount with GST** and the **GST in it**, if any (never more than the amount), in whole paise (D25), above ₹0
@@ -50,10 +50,10 @@ Master control.
 - **the bill**: a photo (JPEG or PNG) or PDF of 5 MB at most, recognised by its first bytes, or a reason why there is
   none.
 
-*Save as draft* keeps it **being written** (draft), for the person who raised it to finish; *Send for approval* sends
+_Save as draft_ keeps it **being written** (draft), for the person who raised it to finish; _Send for approval_ sends
 it (`submit`), and is refused without the bill or a reason (`NO_BILL`). Each is numbered per branch when first saved,
 `EX-{branch code}-00001` (`core/counters.ts`), and stays at that branch. Only the person who raised it changes it,
-while it is a draft or after it was sent back; *Take back* (`expenses-withdraw`) makes one waiting for approval a
+while it is a draft or after it was sent back; _Take back_ (`expenses-withdraw`) makes one waiting for approval a
 draft again (`ALREADY_DECIDED` once it is decided). A category taken out of use stays on the expenses that have it.
 
 **The bill** is stored privately in Storage at `expenses/{orgId}/{expenseId}/bill-{random}.{ext}` (the file register's
@@ -61,7 +61,7 @@ draft again (`ALREADY_DECIDED` once it is decided). A category taken out of use 
 (or that is removed) is deleted after the commit (D24). It is opened only through `expenses-file`, for those who may
 see the expense; the rules deny every read from a browser.
 
-**Who sees what** (`expenses-list`, with *Show*: all, raised by me, or one status): those who approve or pay at the
+**Who sees what** (`expenses-list`, with _Show_: all, raised by me, or one status): those who approve or pay at the
 branch see all its expenses; those who only raise them see their own. Each list exports as a spreadsheet.
 
 ## 3. Approval by amount
@@ -69,17 +69,17 @@ branch see all its expenses; those who only raise them see their own. Each list 
 When an expense is sent, its **approval level** is fixed against the **limit in effect at its branch** (the branch's
 own, or the organization's, §7), and kept on the expense: a later change of limit leaves it alone.
 
-| Amount (with GST) | Level | Who decides |
-|---|---|---|
-| up to the limit | *The branch decides* | someone with `expenses.approve` at the branch (or for all branches) |
-| above the limit | *Decided for all branches* | someone with `expenses.approve` **for all branches** |
+| Amount (with GST) | Level                      | Who decides                                                         |
+| ----------------- | -------------------------- | ------------------------------------------------------------------- |
+| up to the limit   | _The branch decides_       | someone with `expenses.approve` at the branch (or for all branches) |
+| above the limit   | _Decided for all branches_ | someone with `expenses.approve` **for all branches**                |
 
 **Nobody decides an expense they raised**, Super Admins included (`OWN_EXPENSE`). A branch approver opening one above
 the limit is told so in plain words (`ABOVE_LIMIT`). **Approve** (`expenses-approve`) takes an optional note;
 **Send back** (`expenses-reject`) needs a reason, and the person who raised it may change it and send it again. Once
 decided, a second decision is refused (`ALREADY_DECIDED`): **two people deciding at once**, one stands.
 
-*Waiting for your decision* (`expenses-toApprove`) on the Expenses page lists those sent for approval at every branch
+_Waiting for your decision_ (`expenses-toApprove`) on the Expenses page lists those sent for approval at every branch
 the reader approves at (above the limit only for those who approve for all branches), never their own, the longest
 waiting first (at most 300). For someone who approves at some branches only, the server asks only for those within
 the limit at their branches, so expenses waiting at other branches never fill the list before theirs.
@@ -87,8 +87,8 @@ the limit at their branches, so expenses waiting at other branches never fill th
 **The manager first.** With reporting lines on (docs/HRMS.md §15, D64), an **expense** (not a vendor bill) sent by
 someone whose manager may approve it there waits for that manager alone until the organization's hours pass (`line`
 on the expense, fixed when it is sent and cleared when it is taken back). Only the manager is told then, and the
-expense shows *With … until …*; until the hours pass, the others' decision is refused (`WITH_MANAGER`) and it stays
-out of their *Waiting for your decision*. Then the hourly job tells those who may approve, as below. Super Admins may
+expense shows _With … until …_; until the hours pass, the others' decision is refused (`WITH_MANAGER`) and it stays
+out of their _Waiting for your decision_. Then the hourly job tells those who may approve, as below. Super Admins may
 always decide, and a manager who has lost the right no longer holds it back.
 
 **Who is asked** (when there is no manager first, or once the hours pass). Within the branch's limit, the **branch's own approvers** are told (`expense_submitted`); those for
@@ -103,7 +103,7 @@ waiting → draft (taken back). Approving counts it in its month's figures (§6)
 
 An **approved** expense is paid (`expenses-pay`, `expenses.pay` at its branch):
 
-- **From the petty cash**: an *Expense paid* entry in the branch's cash book ([CASHBOOK.md](CASHBOOK.md) §4), in the
+- **From the petty cash**: an _Expense paid_ entry in the branch's cash book ([CASHBOOK.md](CASHBOOK.md) §4), in the
   same transaction, on the cash book's open day, linked to the expense. Taking cash out of the petty cash is a cash
   book entry like any other, so it also needs `cash.manage` at the branch (`FORBIDDEN` without it) and is refused at
   an archived branch (`BRANCH_ARCHIVED`), when the petty cash holds less (`PETTY_SHORT`) and where the Cash book
@@ -119,11 +119,11 @@ pays it. Paying counts it in its month's paid figures, by method.
 
 **Bills due** (`expenses-due`, for those who pay or approve at the branch): the branch's bills with a due date that
 are **not paid yet** (waiting for approval or approved), the earliest due first, each marked **overdue**, **due
-today** or **due in N days**; those due within the organization's *due soon* days are counted apart. Up to 300; the
+today** or **due in N days**; those due within the organization's _due soon_ days are counted apart. Up to 300; the
 list exports.
 
 **The reminder** (`billsDue`, every day at 09:20 India time, `functions/src/index.ts`): at each active branch where the
-module is On, if any unpaid bill is overdue or due within the *due soon* days, everyone who pays the branch's bills
+module is On, if any unpaid bill is overdue or due within the _due soon_ days, everyone who pays the branch's bills
 (`expenses.pay` there) gets one notice (`bills_due`): how many, how many overdue, the total, and how many still wait
 for approval, with a link to the branch's bills due. Once a branch a day (keyed by the branch and the day), however
 often the job runs. One organization failing leaves the others.
@@ -136,7 +136,7 @@ branch the reader approves or pays at, or one branch:
 - **by branch**: approved (count, amount, GST in it), paid, and how (petty cash or bank), with a total row;
 - **by category**: the amount, GST and count of each category, across the branches, and each branch's by category.
 
-Both **export** as spreadsheets (*Export*). The figures are kept per branch and month
+Both **export** as spreadsheets (_Export_). The figures are kept per branch and month
 (`expenseStats/{branchId}_{month}`), added to in the same transaction as each approval and payment, so a month reads a
 few documents whatever the number of expenses; a category's name is the one it had when the expense was approved.
 
@@ -158,31 +158,31 @@ organization's; the table shows where each branch's limit comes from (D31). The 
 
 ## 8. Actions, data, audit and tests
 
-| Action | Kind | Permission | Input |
-|---|---|---|---|
-| `expenses-form` | query | `expenses.submit` at the branch | `orgId, branchId` → categories in use, the limit in effect, `dueSoonDays` |
-| `expenses-list` | query | `expenses.submit`, `expenses.approve` or `expenses.pay` at the branch | `orgId, branchId, view` |
-| `expenses-toApprove` | query | `expenses.approve` | `orgId` |
-| `expenses-get` / `expenses-file` | query | the person who raised it, or `expenses.approve` / `expenses.pay` at its branch | `orgId, expenseId` → the expense and what the reader may do / the bill |
-| `expenses-save` | command, audited `expense.create`, `expense.update` or `expense.submit` | `expenses.submit` at the branch | `orgId, branchId, expenseId?, kind, categoryId, vendor, description, billNumber, billDate, amountMinor, gstMinor, dueOn, noBillReason, file?, removeFile, submit` |
-| `expenses-withdraw` | command, audited `expense.withdraw` | the person who raised it | `orgId, expenseId` |
-| `expenses-approve` / `expenses-reject` | command, audited `expense.approve` / `expense.reject` | `expenses.approve` at the branch (above its limit: for all branches); never one's own | `orgId, expenseId, note` / `orgId, expenseId, reason` |
-| `expenses-pay` | command, audited `expense.pay` (and the cash book's entry) | `expenses.pay` at the branch; from the petty cash also `cash.manage` there | `orgId, expenseId, method` (`PETTY_CASH`, `BANK`), `paidOn, reference` |
-| `expenses-due` | query | `expenses.pay` or `expenses.approve` at the branch | `orgId, branchId` |
-| `expenses-report` | query | `expenses.approve` or `expenses.pay` (the branches they cover) | `orgId, month, branchId?` |
-| `expenses-settings` / `-saveSettings` / `-saveBranchSettings` | query / commands, audited `config.expenses` / `config.expenses.branch` | `config.manage` | `orgId[, branchId], categories, limitMinor, dueSoonDays` |
+| Action                                                        | Kind                                                                    | Permission                                                                            | Input                                                                                                                                                             |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `expenses-form`                                               | query                                                                   | `expenses.submit` at the branch                                                       | `orgId, branchId` → categories in use, the limit in effect, `dueSoonDays`                                                                                         |
+| `expenses-list`                                               | query                                                                   | `expenses.submit`, `expenses.approve` or `expenses.pay` at the branch                 | `orgId, branchId, view`                                                                                                                                           |
+| `expenses-toApprove`                                          | query                                                                   | `expenses.approve`                                                                    | `orgId`                                                                                                                                                           |
+| `expenses-get` / `expenses-file`                              | query                                                                   | the person who raised it, or `expenses.approve` / `expenses.pay` at its branch        | `orgId, expenseId` → the expense and what the reader may do / the bill                                                                                            |
+| `expenses-save`                                               | command, audited `expense.create`, `expense.update` or `expense.submit` | `expenses.submit` at the branch                                                       | `orgId, branchId, expenseId?, kind, categoryId, vendor, description, billNumber, billDate, amountMinor, gstMinor, dueOn, noBillReason, file?, removeFile, submit` |
+| `expenses-withdraw`                                           | command, audited `expense.withdraw`                                     | the person who raised it                                                              | `orgId, expenseId`                                                                                                                                                |
+| `expenses-approve` / `expenses-reject`                        | command, audited `expense.approve` / `expense.reject`                   | `expenses.approve` at the branch (above its limit: for all branches); never one's own | `orgId, expenseId, note` / `orgId, expenseId, reason`                                                                                                             |
+| `expenses-pay`                                                | command, audited `expense.pay` (and the cash book's entry)              | `expenses.pay` at the branch; from the petty cash also `cash.manage` there            | `orgId, expenseId, method` (`PETTY_CASH`, `BANK`), `paidOn, reference`                                                                                            |
+| `expenses-due`                                                | query                                                                   | `expenses.pay` or `expenses.approve` at the branch                                    | `orgId, branchId`                                                                                                                                                 |
+| `expenses-report`                                             | query                                                                   | `expenses.approve` or `expenses.pay` (the branches they cover)                        | `orgId, month, branchId?`                                                                                                                                         |
+| `expenses-settings` / `-saveSettings` / `-saveBranchSettings` | query / commands, audited `config.expenses` / `config.expenses.branch`  | `config.manage`                                                                       | `orgId[, branchId], categories, limitMinor, dueSoonDays`                                                                                                          |
 
 Every `expenses-*` action is in the `expenses` module and every command takes a `requestId` (replayed, never
 repeated). Refusals in plain words: `NO_BILL`, `NOT_DRAFT`, `OWN_EXPENSE`, `ABOVE_LIMIT`, `ALREADY_DECIDED`,
 `NOT_PENDING`, `PETTY_SHORT`, `BRANCH_ARCHIVED`.
 
-| Where | Holds |
-|---|---|
-| `orgs/{o}/expenses/{id}` | branchId, number, kind, category{id, name}, vendor, description, billNumber, billDate, month, amountMinor, gstMinor, dueOn, attachment{path, bucket, contentType, size, fileName}, noBillReason, status, approval{level, limitMinor}, createdBy, submittedAt, decidedBy, decidedAt, decisionNote, paid{method, paidOn, reference, entryId, by}, created/updated at |
-| `orgs/{o}/expenseStats/{branchId}_{month}` | approvedMinor, gstMinor, approvedCount, byCategory.{id}{name, amountMinor, gstMinor, count}, paidMinor, paidCount, paidBy.{method} |
-| `orgs/{o}/config/expenses` | categories, limitMinor, dueSoonDays, branches.{branchId}.limitMinor |
-| `orgs/{o}/counters/expenses-{branchId}` | the running number |
-| Storage `expenses/{orgId}/{expenseId}/…` | bills (private) |
+| Where                                      | Holds                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `orgs/{o}/expenses/{id}`                   | branchId, number, kind, category{id, name}, vendor, description, billNumber, billDate, month, amountMinor, gstMinor, dueOn, attachment{path, bucket, contentType, size, fileName}, noBillReason, status, approval{level, limitMinor}, createdBy, submittedAt, decidedBy, decidedAt, decisionNote, paid{method, paidOn, reference, entryId, by}, created/updated at |
+| `orgs/{o}/expenseStats/{branchId}_{month}` | approvedMinor, gstMinor, approvedCount, byCategory.{id}{name, amountMinor, gstMinor, count}, paidMinor, paidCount, paidBy.{method}                                                                                                                                                                                                                                 |
+| `orgs/{o}/config/expenses`                 | categories, limitMinor, dueSoonDays, branches.{branchId}.limitMinor                                                                                                                                                                                                                                                                                                |
+| `orgs/{o}/counters/expenses-{branchId}`    | the running number                                                                                                                                                                                                                                                                                                                                                 |
+| Storage `expenses/{orgId}/{expenseId}/…`   | bills (private)                                                                                                                                                                                                                                                                                                                                                    |
 
 All are read and written only by the functions (the rules deny clients; `config/expenses` is readable in the
 organization, as every config document; a rules test checks the rest). Composite indexes: `expenses` (`branchId`,

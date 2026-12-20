@@ -150,7 +150,7 @@ export const noAlertRecipients = (overview: Pick<Overview, 'rights' | 'counts'>)
 /** How long an answer serves both the menu and the Dashboard: long enough for one page load, no longer. */
 const HOLD_MS = 5_000;
 const keyOf = (...parts: (string | boolean | Scope)[]) => parts.map((p) => (Array.isArray(p) ? p.join(',') : String(p))).join('|');
-const shared = <T,>(key: string, load: () => Promise<T>) => sharedLoad(key, load, HOLD_MS);
+const shared = <T>(key: string, load: () => Promise<T>) => sharedLoad(key, load, HOLD_MS);
 
 /**
  * The reads the menu and the Dashboard both make, each asked once when both ask together (data/shared.ts). `uid`
@@ -158,8 +158,7 @@ const shared = <T,>(key: string, load: () => Promise<T>) => sharedLoad(key, load
  * shared, so nobody changes them in place.
  */
 export const waiting = {
-  branch: (uid: string, o: string, b: string, canDeposits: boolean, scope: Scope) =>
-    shared(keyOf('waiting.branch', uid, o, b, canDeposits, scope), () => waitingCounts(o, b, canDeposits, scope)),
+  branch: (uid: string, o: string, b: string, canDeposits: boolean, scope: Scope) => shared(keyOf('waiting.branch', uid, o, b, canDeposits, scope), () => waitingCounts(o, b, canDeposits, scope)),
   unshelved: (uid: string, o: string, b: string) => shared(keyOf('waiting.unshelved', uid, o, b), () => unshelvedCount(o, b)),
   deliveries: (uid: string, o: string, b: string) => shared(keyOf('waiting.deliveries', uid, o, b), () => deliveryCounts(o, b)),
   corrections: (uid: string, o: string, scope: Scope) => shared(keyOf('waiting.corrections', uid, o, scope), () => pendingCorrections(o, scope)),
@@ -168,7 +167,7 @@ export const waiting = {
   payroll: (uid: string, o: string, scope: Scope) => shared(keyOf('waiting.payroll', uid, o, scope), () => submittedRuns(o, scope)),
 };
 
-const settled = async <T,>(p: Promise<T> | null): Promise<T | null> => {
+const settled = async <T>(p: Promise<T> | null): Promise<T | null> => {
   try {
     return await p;
   } catch {
@@ -321,7 +320,7 @@ export function useAttention(): AttentionState {
     // A page whose module isn't On where the person works (Master control → Modules) is neither asked nor counted.
     const on = (to: string) => pageOn(to, moduleState);
     // Each count shows as soon as its own read answers, so a slow one (a server call) doesn't hold the rest back.
-    const show = <T,>(read: Promise<T> | null, part: (v: T | null) => Partial<AttentionData>) =>
+    const show = <T>(read: Promise<T> | null, part: (v: T | null) => Partial<AttentionData>) =>
       void settled(read).then((v) => {
         if (id === run.current) setLoaded((d) => ({ ...d, ...part(v) }));
       });

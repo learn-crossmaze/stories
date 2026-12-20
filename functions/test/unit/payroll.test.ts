@@ -57,7 +57,10 @@ describe('payroll rules', () => {
     expect(line.pfWage).toBe(5001);
     for (const payableDays of [0, 0.5, 1, 7.5, 13, 14.5, 22, 29.5, 30]) {
       const l = computePay({ ...month, structure: structure(12347, 4999, 3333), payableDays, inputs: NO_INPUTS });
-      expect(l.earnings.reduce((n, e) => n + e.amount, 0), `${payableDays} days`).toBe(l.gross);
+      expect(
+        l.earnings.reduce((n, e) => n + e.amount, 0),
+        `${payableDays} days`,
+      ).toBe(l.gross);
     }
   });
 
@@ -83,7 +86,15 @@ describe('payroll rules', () => {
   });
 
   it('professional tax slabs and February', () => {
-    const pt = { enabled: true, slabs: [{ from: 0, amount: 0 }, { from: 7500, amount: 175 }, { from: 10000, amount: 200 }], februaryAmount: 300 };
+    const pt = {
+      enabled: true,
+      slabs: [
+        { from: 0, amount: 0 },
+        { from: 7500, amount: 175 },
+        { from: 10000, amount: 200 },
+      ],
+      februaryAmount: 300,
+    };
     expect(professionalTax(pt, 7000, '2026-09')).toBe(0);
     expect(professionalTax(pt, 8000, '2026-09')).toBe(175);
     expect(professionalTax(pt, 50000, '2026-09')).toBe(200);

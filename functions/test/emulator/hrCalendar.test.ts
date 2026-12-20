@@ -69,7 +69,14 @@ describe('asking for a change to the branch calendar', () => {
     expect((await ask(bm, f2, 'HOLIDAY', requestId)).changeId).toBe(changeId);
     expect(await failure(ask(bm, f2, 'HALF_DAY'))).toBe('CALENDAR_EXISTS');
     expect(await failure(ask(bm, `${Number(today.slice(0, 4)) + 3}-01-05`, 'HOLIDAY'))).toBe('INVALID_INPUT');
-    expect((await db.doc(`orgs/${org}/calendarRequests/${changeId}`).get()).data()).toMatchObject({ branchId: central, branchName: 'Central', date: f2, kind: 'HOLIDAY', status: 'PENDING', requestedBy: bm.uid });
+    expect((await db.doc(`orgs/${org}/calendarRequests/${changeId}`).get()).data()).toMatchObject({
+      branchId: central,
+      branchName: 'Central',
+      date: f2,
+      kind: 'HOLIDAY',
+      status: 'PENDING',
+      requestedBy: bm.uid,
+    });
 
     expect(await failure(decide(bm, changeId, 'APPROVE'))).toBe('FORBIDDEN');
     expect(await failure(decide(hr, changeId, 'REJECT'))).toBe('INVALID_INPUT');
@@ -153,12 +160,10 @@ describe('the calendar in attendance', () => {
     await call(att.adjust, bm, { orgId: org, employeeId: workerId, date: p3, checkIn: '09:00', checkOut: '17:00', reason: 'Register' });
     expect(await rec(p2)).toMatchObject({ status: 'PRESENT', payable: 1, halfWorkingDay: true, calendar: 'HALF_DAY' });
 
-    const register = await call<{ days: { date: string; branchDay: { kind: string } | null }[]; people: { employeeId: string; cells: { c: string; madeWorking?: boolean; halfWorking?: boolean }[] }[] }>(
-      reg.register,
-      hr,
-      { orgId: org, branchId: central, month: lastMonth },
-      null,
-    );
+    const register = await call<{
+      days: { date: string; branchDay: { kind: string } | null }[];
+      people: { employeeId: string; cells: { c: string; madeWorking?: boolean; halfWorking?: boolean }[] }[];
+    }>(reg.register, hr, { orgId: org, branchId: central, month: lastMonth }, null);
     const at = (d: string) => datesOfMonth(lastMonth).indexOf(d);
     expect(register.days[at(p1)].branchDay).toMatchObject({ kind: 'HOLIDAY' });
     const me = register.people.find((p) => p.employeeId === workerId)!;

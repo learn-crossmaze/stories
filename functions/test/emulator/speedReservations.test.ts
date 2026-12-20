@@ -43,9 +43,17 @@ async function refusal(p: Promise<unknown>) {
 }
 
 async function newBook(title: string) {
-  return (await call<{ bookId: string }>(catalog.create, sa, {
-    title, isbn: '', authorIds: [authorId], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE',
-  })).bookId;
+  return (
+    await call<{ bookId: string }>(catalog.create, sa, {
+      title,
+      isbn: '',
+      authorIds: [authorId],
+      language: 'en',
+      genres: ['FICTION'],
+      ageGroup: 'ADULTS',
+      readingLevel: 'INTERMEDIATE',
+    })
+  ).bookId;
 }
 async function acquire(book: string, quantity: number) {
   return (await call<{ codes: string[] }>(copies.acquire, lib, { orgId: org, branchId: central, bookId: book, quantity, acquisitionCostMinor: 39900 })).codes;
@@ -80,9 +88,16 @@ beforeEach(async () => {
   await call(staff.setRoles, sa, { orgId: org, email: fin.email, roles: ['FINANCE_ADMIN'], branchIds: ['*'] });
   authorId = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Robert Louis Stevenson' })).id;
   bookId = await newBook('Treasure Island');
-  planId = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 2, audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
-  })).planId;
+  planId = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Monthly Two',
+      options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+      depositMinor: 100000,
+      maxSimultaneousBooks: 2,
+      audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
+    })
+  ).planId;
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -148,7 +163,14 @@ describe('placing a reservation: who is refused, and for what', () => {
 
     const r = await call<Placed>(me.reserve, meera, { orgId: org, memberId: kid, bookId, branchId: central });
     expect(r).toMatchObject({ status: 'ALLOCATED', copyCode: code });
-    expect(await get(`reservations/${r.reservationId}`)).toMatchObject({ memberId: kid, memberName: 'Kiran Rao', status: 'ALLOCATED', allocatedCopyCode: code, placedBy: meera.uid, branchId: central });
+    expect(await get(`reservations/${r.reservationId}`)).toMatchObject({
+      memberId: kid,
+      memberName: 'Kiran Rao',
+      status: 'ALLOCATED',
+      allocatedCopyCode: code,
+      placedBy: meera.uid,
+      branchId: central,
+    });
     expect(await get(`members/${kid}`)).toMatchObject({ allocatedCount: 1, waitingCount: 0 });
     expect(await get(`members/${parent}`)).toMatchObject({ allocatedCount: 0, waitingCount: 0 });
   });
@@ -268,7 +290,9 @@ describe('a counter payment checked while the webhook arrives', () => {
       asked.push(route);
       if (route === 'POST /payment_links') return Response.json({ id: 'plink_1', short_url: 'https://rzp.io/i/abc', status: 'created' });
       if (route === 'GET /payment_links/plink_1') {
-        return Response.json(paid ? { id: 'plink_1', status: 'paid', payments: [{ payment_id: 'pay_9', amount: due, status: 'captured', method: 'upi' }] } : { id: 'plink_1', status: 'created', payments: [] });
+        return Response.json(
+          paid ? { id: 'plink_1', status: 'paid', payments: [{ payment_id: 'pay_9', amount: due, status: 'captured', method: 'upi' }] } : { id: 'plink_1', status: 'created', payments: [] },
+        );
       }
       return Response.json({ error: { code: 'BAD_REQUEST_ERROR', description: 'The requested URL was not found on the server.' } }, { status: 400 });
     });
@@ -279,9 +303,7 @@ describe('a counter payment checked while the webhook arrives', () => {
     const out = { status: 0, body: '' };
     const reply = { status: (n: number) => ({ send: (b: string) => void Object.assign(out, { status: n, body: b }) }) };
     const signature = createHmac('sha256', KEY.webhookSecret).update(raw).digest('hex');
-    return online
-      .handleWebhook({ method: 'POST', query: { o: org, b: central }, headers: { 'x-razorpay-signature': signature }, rawBody: raw } as never, reply)
-      .then(() => out);
+    return online.handleWebhook({ method: 'POST', query: { o: org, b: central }, headers: { 'x-razorpay-signature': signature }, rawBody: raw } as never, reply).then(() => out);
   }
   const check = () => call<{ status: string; applied?: boolean; reason?: string }>(online.checkRequest, lib, { orgId: org, paymentRequestId: 'plink_1' }, null);
 

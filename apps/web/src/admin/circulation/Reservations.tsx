@@ -110,7 +110,15 @@ function Queue({ orgId, branchId }: { orgId: string; branchId: string }) {
                         <td>
                           <Link to={paths.adminMember(r.memberId)}>{r.memberName}</Link> <span className="mono small">{r.memberCode}</span>
                         </td>
-                        <td className="small">{tab === 'ALLOCATED' ? <><span className="mono">{r.allocatedCopyCode}</span> · {lt.holdUntil(when(r.holdUntil))}</> : day(r.queuedAt)}</td>
+                        <td className="small">
+                          {tab === 'ALLOCATED' ? (
+                            <>
+                              <span className="mono">{r.allocatedCopyCode}</span> · {lt.holdUntil(when(r.holdUntil))}
+                            </>
+                          ) : (
+                            day(r.queuedAt)
+                          )}
+                        </td>
                         {showStock && (
                           <td className="small">
                             {/* Nothing while the counts load; a dash when no other branch has one on the shelf. */}
@@ -147,8 +155,17 @@ function Queue({ orgId, branchId }: { orgId: string; branchId: string }) {
           </>
         )}
         {cancelling && (
-          <ConfirmWithReason title={`${lt.cancelReservation}?`} body={`${cancelling.bookTitle} · ${cancelling.memberName}`} confirmLabel={lt.cancelReservation} onClose={() => setCancelling(null)}
-            onConfirm={async (reason) => { await command('reservations-cancel', { orgId, reservationId: cancelling.id, reason }); lists.reload(); setCancelling(null); }} />
+          <ConfirmWithReason
+            title={`${lt.cancelReservation}?`}
+            body={`${cancelling.bookTitle} · ${cancelling.memberName}`}
+            confirmLabel={lt.cancelReservation}
+            onClose={() => setCancelling(null)}
+            onConfirm={async (reason) => {
+              await command('reservations-cancel', { orgId, reservationId: cancelling.id, reason });
+              lists.reload();
+              setCancelling(null);
+            }}
+          />
         )}
         {reserving && (
           <ReserveDialog

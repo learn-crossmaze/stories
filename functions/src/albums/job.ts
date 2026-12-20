@@ -35,8 +35,12 @@ async function archiveAlbum(orgId: string, albumId: string, before: string): Pro
     for (const p of photos.docs) if (p.get('path')) tx.update(p.ref, { path: null });
     tx.update(ref, { status: albumMachine.assert(album.status, 'ARCHIVED', { action: 'album.archive' }), archivedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, SYSTEM, orgId, {
-      action: 'album.archive', entityType: 'album', entityId: albumId, branchId: album.branchId,
-      before: { status: album.status }, after: { status: 'ARCHIVED', photosRemoved: paths.length },
+      action: 'album.archive',
+      entityType: 'album',
+      entityId: albumId,
+      branchId: album.branchId,
+      before: { status: album.status },
+      after: { status: 'ARCHIVED', photosRemoved: paths.length },
     });
     return paths;
   });

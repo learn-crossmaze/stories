@@ -34,7 +34,13 @@ export function useAccessChoice(org: Org, start: { roles?: Role[]; custom?: stri
   const [roles, setRoles] = useState<Role[]>(start.roles ?? []);
   const [custom, setCustom] = useState<string[]>(start.custom ?? []);
   // Roles of the organization's own this person may give (and any the member already holds, shown ticked).
-  const own = useAsync(() => listRoles(org.id).then((r) => r.custom).catch(() => []), [org.id]);
+  const own = useAsync(
+    () =>
+      listRoles(org.id)
+        .then((r) => r.custom)
+        .catch(() => []),
+    [org.id],
+  );
   const ownOffered = (own.data ?? []).filter((r) => r.canGive || custom.includes(r.id));
   const [allBranches, setAllBranches] = useState(start.allBranches);
   const [picked, setPicked] = useState<string[]>(start.picked);
@@ -216,10 +222,7 @@ export function StaffPage() {
         )}
       </header>
       <p className="muted">
-        {t.staffIntro}{' '}
-        {can(claims, 'employees.add', org.id) && (
-          <Link to={paths.adminPeople}>{t.staffAddVia}</Link>
-        )}
+        {t.staffIntro} {can(claims, 'employees.add', org.id) && <Link to={paths.adminPeople}>{t.staffAddVia}</Link>}
       </p>
       {records.error && (
         <p className="notice notice-warn" role="status">

@@ -4,8 +4,7 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'member-discounts',
   title: 'Member discounts',
-  summary:
-    'Keep a fixed list of discounts staff may give when they sell a plan, have a second person approve the larger ones before the payment is taken, and see what was given.',
+  summary: 'Keep a fixed list of discounts staff may give when they sell a plan, have a second person approve the larger ones before the payment is taken, and see what was given.',
   where: 'Members → Member discounts, Discount approvals',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'FINANCE_ADMIN'],
   routes: [paths.adminDiscounts, paths.adminDiscountApprovals],
@@ -22,10 +21,7 @@ export const guide: Guide = {
     },
     {
       title: 'Set the amount above which a second person approves',
-      steps: [
-        'On the same page, enter the amount under "Second person needed above" and press "Save amount".',
-        'A discount taking off more than this waits for approval before the payment is taken.',
-      ],
+      steps: ['On the same page, enter the amount under "Second person needed above" and press "Save amount".', 'A discount taking off more than this waits for approval before the payment is taken.'],
     },
     {
       title: 'Give a discount when selling a plan',

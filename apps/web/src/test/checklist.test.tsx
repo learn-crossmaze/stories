@@ -26,8 +26,7 @@ const { resetBackendState } = await import('../data/api');
 const { Checklist } = await import('../admin/people/employeePanels');
 
 const item = (key: string, done = false): ChecklistItem => ({ key, label: `Item ${key}`, required: false, done, doneBy: null, doneAt: null });
-const employee = (id: string, done: string[] = []) =>
-  ({ id, orgId: 'o1', fullName: 'Asha Rao', onboarding: ['a', 'b', 'c'].map((k) => item(k, done.includes(k))) }) as Employee;
+const employee = (id: string, done: string[] = []) => ({ id, orgId: 'o1', fullName: 'Asha Rao', onboarding: ['a', 'b', 'c'].map((k) => item(k, done.includes(k))) }) as Employee;
 const box = (key: string) => screen.getByRole('checkbox', { name: new RegExp(`Item ${key}`) });
 const refusal = () => Object.assign(new FirebaseError('functions/failed-precondition', 'This checklist is closed.'), { details: { reason: 'INVALID_STATE' } });
 

@@ -98,5 +98,5 @@ export const longMonth = (month: string) => new Date(`${month}-01T12:00:00Z`).to
 export function niceMax(value: number): number {
   if (value <= 4) return 4;
   const p = 10 ** Math.floor(Math.log10(value));
-  return ([1, 2, 4, 6, 8, 10].map((s) => s * p).find((v) => v >= value) ?? 10 * p);
+  return [1, 2, 4, 6, 8, 10].map((s) => s * p).find((v) => v >= value) ?? 10 * p;
 }

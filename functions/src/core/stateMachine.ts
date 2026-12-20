@@ -166,5 +166,4 @@ export class StateMachine<S extends string> {
 export const actionsOf = (t: Pick<Transition<string>, 'action'>): readonly string[] => (t.action === undefined ? [] : typeof t.action === 'string' ? [t.action] : t.action);
 
 /** A transition's permissions as a list. */
-export const permissionsOf = (t: Pick<Transition<string>, 'permission'>): readonly Permission[] =>
-  t.permission === undefined ? [] : typeof t.permission === 'string' ? [t.permission] : t.permission;
+export const permissionsOf = (t: Pick<Transition<string>, 'permission'>): readonly Permission[] => (t.permission === undefined ? [] : typeof t.permission === 'string' ? [t.permission] : t.permission);

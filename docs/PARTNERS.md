@@ -14,24 +14,24 @@ its members pay normal prices **from their next plan**, never in the middle of t
   `admin/members/MemberPartner.tsx` (the card on a member's page), `apps/web/src/data/partners.ts`, the words in
   `apps/web/src/strings/partners.ts`; the code field in `apps/web/src/member/JoinMembership.tsx` and in the console's
   register form (`admin/members/Members.tsx`).
-- Help: the *Partners* guide (`apps/web/src/help/guides/partners.ts`).
+- Help: the _Partners_ guide (`apps/web/src/help/guides/partners.ts`).
 
 ## 1. The module and who uses it
 
-Everything here is the **`partners` module** (*Partner tie-ups*, docs/MODULE_SWITCHES.md). It came after the switches,
+Everything here is the **`partners` module** (_Partner tie-ups_, docs/MODULE_SWITCHES.md). It came after the switches,
 so it is **Off on the live project until a Super Admin switches it on** (`isNew`, D37), for the organization or one
 branch; it is On in the emulators. Where it is off at a branch, its actions are refused (`MODULE_OFF`), the joining
 form asks for no code, a code typed is not known (`PARTNER_CODE_UNKNOWN`), no reminder is sent, and **a sale there
 gets no partner terms** (the member pays normal prices from their next plan, as after a lapse).
 
-| Permission | Who holds it | What it gives |
-|---|---|---|
-| `partners.view` | Branch Owner, Senior Librarian, Librarian, Finance Admin | the partners of their branches, each one's members and figures; the partner card on a member's page |
-| `partners.manage` | Branch Owner, Senior Librarian | adding and changing partners, renewing and ending them, linking and unlinking members |
+| Permission        | Who holds it                                             | What it gives                                                                                       |
+| ----------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `partners.view`   | Branch Owner, Senior Librarian, Librarian, Finance Admin | the partners of their branches, each one's members and figures; the partner card on a member's page |
+| `partners.manage` | Branch Owner, Senior Librarian                           | adding and changing partners, renewing and ending them, linking and unlinking members               |
 
 Each is checked at the partner's own branch; a partner with **every branch** is head office's (needs the permission at
 every branch), since its page lists members of every branch. Members of any branch can still be linked to it. The menu
-has **Partners** (`/ops/partners`; one partner at `/ops/partners/{id}`) in the *Members* group.
+has **Partners** (`/ops/partners`; one partner at `/ops/partners/{id}`) in the _Members_ group.
 
 ## 2. Partners and their terms
 
@@ -59,7 +59,7 @@ plan's whole term. Changing the terms later changes only plans sold after.
 
 ## 3. Members
 
-- **By code**: *Join the library* in the member app (`me-join`) asks for the partner's code where the module is on at the
+- **By code**: _Join the library_ in the member app (`me-join`) asks for the partner's code where the module is on at the
   branch chosen. The code must name an **active** partner at that branch or every branch (`PARTNER_CODE_UNKNOWN`,
   `PARTNER_NOT_ACTIVE`, `PARTNER_OTHER_BRANCH`). A link the partner hands out can carry it with the library and branch:
   `/account/sign-in?create=1&next=/membership?org={orgId}&branch={branchId}&partner={CODE}`. The console's **Register
@@ -78,15 +78,15 @@ took off, and what the partner pays.
 
 ## 4. Renewals and lapses
 
-| From | May move to | How |
-|---|---|---|
-| Active | Lapsed | the morning job, the day after the renewal date passes unrenewed |
-| Active | Ended | *End tie-up*, with a reason |
-| Lapsed | Active | *Renew* (a new renewal date after the old one and after today) |
-| Lapsed | Ended | *End tie-up*, with a reason |
+| From   | May move to | How                                                              |
+| ------ | ----------- | ---------------------------------------------------------------- |
+| Active | Lapsed      | the morning job, the day after the renewal date passes unrenewed |
+| Active | Ended       | _End tie-up_, with a reason                                      |
+| Lapsed | Active      | _Renew_ (a new renewal date after the old one and after today)   |
+| Lapsed | Ended       | _End tie-up_, with a reason                                      |
 
 - **Reminders**: the morning job (`partners`, 09:25 IST, skipped where the module is off) tells those who manage the
-  partner (`partner.renewalDue`, the *Partner tie-up renewing or lapsed* notice), once for each renewal date, from
+  partner (`partner.renewalDue`, the _Partner tie-up renewing or lapsed_ notice), once for each renewal date, from
   `remindDays` before it. Two runs in a morning tell nobody twice.
 - **Lapse**: the job moves a partner whose renewal date has passed to **Lapsed** (in a transaction that re-reads it, so
   a renewal made meanwhile wins) and tells the same people (`partner.lapsed`). From then on its terms are not applied to

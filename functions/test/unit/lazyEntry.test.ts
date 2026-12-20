@@ -39,8 +39,7 @@ function response() {
 }
 
 /** Fails the test instead of waiting for ever. */
-const within = <T>(p: Promise<T>, ms = 5000) =>
-  Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`still waiting after ${ms} ms`)), ms))]);
+const within = <T>(p: Promise<T>, ms = 5000) => Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`still waiting after ${ms} ms`)), ms))]);
 
 describe('a function whose code fails to load', () => {
   it('an HTTP function answers 500 at once', async () => {
@@ -51,8 +50,7 @@ describe('a function whose code fails to load', () => {
   });
 
   it('`api` refuses the action as INTERNAL, and the actions of other domains still run their checks', async () => {
-    const call = (data: Record<string, unknown>) =>
-      fns.api.run({ data, auth: { uid: 'u1', token: {} }, rawRequest: {}, acceptsStreaming: false } as unknown as CallableRequest);
+    const call = (data: Record<string, unknown>) => fns.api.run({ data, auth: { uid: 'u1', token: {} }, rawRequest: {}, acceptsStreaming: false } as unknown as CallableRequest);
     await expect(within(call({ action: 'leave-apply' }))).rejects.toMatchObject({ details: { reason: 'INTERNAL' } });
     // Another domain loads: its own pipeline refuses the empty input in plain words.
     await expect(within(call({ action: 'authors-create' }))).rejects.toMatchObject({ details: { reason: 'INVALID_INPUT' } });

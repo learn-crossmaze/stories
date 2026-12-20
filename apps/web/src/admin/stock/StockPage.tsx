@@ -49,7 +49,17 @@ const rupeesOk = (s: string) => {
 };
 
 /** Lines of items and how many, for receiving and transfers. */
-function LinesField({ items, lines, onChange, touched }: { items: { id: string; label: string }[]; lines: { itemId: string; qty: string }[]; onChange: (l: { itemId: string; qty: string }[]) => void; touched: boolean }) {
+function LinesField({
+  items,
+  lines,
+  onChange,
+  touched,
+}: {
+  items: { id: string; label: string }[];
+  lines: { itemId: string; qty: string }[];
+  onChange: (l: { itemId: string; qty: string }[]) => void;
+  touched: boolean;
+}) {
   const set = (i: number, patch: Partial<{ itemId: string; qty: string }>) => onChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   return (
     <fieldset className="choices span-2">
@@ -64,7 +74,14 @@ function LinesField({ items, lines, onChange, touched }: { items: { id: string; 
             options={[{ value: '', label: sk.pickItem }, ...items.filter((it) => it.id === l.itemId || !lines.some((x) => x.itemId === it.id)).map((it) => ({ value: it.id, label: it.label }))]}
             error={touched && !l.itemId ? sk.pickItemError : undefined}
           />
-          <TextField name={`lines.${i}.qty`} type="number" label={sk.qty} value={l.qty} onChange={(qty) => set(i, { qty })} error={touched && (!whole(l.qty) || Number(l.qty) < 1) ? sk.qtyError : undefined} />
+          <TextField
+            name={`lines.${i}.qty`}
+            type="number"
+            label={sk.qty}
+            value={l.qty}
+            onChange={(qty) => set(i, { qty })}
+            error={touched && (!whole(l.qty) || Number(l.qty) < 1) ? sk.qtyError : undefined}
+          />
           {lines.length > 1 && (
             <button type="button" className="btn btn-text" onClick={() => onChange(lines.filter((_, j) => j !== i))} aria-label={sk.removeLine(i + 1)}>
               {sk.removeLine(i + 1)}
@@ -110,7 +127,23 @@ function ReceiveDialog({ orgId, branchId, levels, onClose, onDone }: { orgId: st
   );
 }
 
-function AdjustDialog({ orgId, branchId, level, kind, mayWriteOff, onClose, onDone }: { orgId: string; branchId: string; level: Level; kind: 'USED' | 'WRITTEN_OFF'; mayWriteOff: boolean; onClose: () => void; onDone: () => void }) {
+function AdjustDialog({
+  orgId,
+  branchId,
+  level,
+  kind,
+  mayWriteOff,
+  onClose,
+  onDone,
+}: {
+  orgId: string;
+  branchId: string;
+  level: Level;
+  kind: 'USED' | 'WRITTEN_OFF';
+  mayWriteOff: boolean;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const [qty, setQty] = useState('1');
   const [note, setNote] = useState('');
   const [short, setShort] = useState('');
@@ -126,7 +159,14 @@ function AdjustDialog({ orgId, branchId, level, kind, mayWriteOff, onClose, onDo
   const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
     if (Object.values(errors).some(Boolean)) return;
-    await adjustStock(orgId, branchId, { itemId: level.itemId, kind, qty: n, note: writeOff ? '' : note.trim(), ...(writeOff ? { reason: note.trim() } : {}), ...(over && short.trim() ? { shortReason: short.trim() } : {}) });
+    await adjustStock(orgId, branchId, {
+      itemId: level.itemId,
+      kind,
+      qty: n,
+      note: writeOff ? '' : note.trim(),
+      ...(writeOff ? { reason: note.trim() } : {}),
+      ...(over && short.trim() ? { shortReason: short.trim() } : {}),
+    });
     onDone();
     onClose();
   });
@@ -135,7 +175,9 @@ function AdjustDialog({ orgId, branchId, level, kind, mayWriteOff, onClose, onDo
       <Form onSubmit={submit} issues={issues}>
         <TextField name="qty" type="number" label={sk.qty} value={qty} onChange={setQty} error={touched ? errors.qty : undefined} />
         <TextField name={writeOff ? 'reason' : 'note'} label={writeOff ? sk.reason : sk.note} value={note} onChange={setNote} error={touched ? errors.note : undefined} />
-        {over && mayWriteOff && <TextField name="shortReason" label={sk.shortReason} hint={sk.shortReasonHint(level.available)} value={short} onChange={setShort} error={touched ? errors.short : undefined} />}
+        {over && mayWriteOff && (
+          <TextField name="shortReason" label={sk.shortReason} hint={sk.shortReasonHint(level.available)} value={short} onChange={setShort} error={touched ? errors.short : undefined} />
+        )}
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={writeOff ? sk.writeOff : sk.use} onCancel={onClose} danger={writeOff} />
       </Form>
@@ -163,7 +205,21 @@ function LowDialog({ orgId, branchId, level, onClose, onDone }: { orgId: string;
   );
 }
 
-function TransferDialog({ orgId, branchId, levels, mayWriteOff, onClose, onDone }: { orgId: string; branchId: string; levels: Level[]; mayWriteOff: boolean; onClose: () => void; onDone: () => void }) {
+function TransferDialog({
+  orgId,
+  branchId,
+  levels,
+  mayWriteOff,
+  onClose,
+  onDone,
+}: {
+  orgId: string;
+  branchId: string;
+  levels: Level[];
+  mayWriteOff: boolean;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const { branches } = useWorkspace();
   const targets = branches.filter((b) => b.id !== branchId && b.status === 'ACTIVE');
   const [to, setTo] = useState('');
@@ -182,7 +238,14 @@ function TransferDialog({ orgId, branchId, levels, mayWriteOff, onClose, onDone 
   return (
     <Dialog title={sk.transferTitle} subtitle={sk.transferIntro} onClose={onClose} busy={busy}>
       <Form onSubmit={submit} issues={issues} className="form-grid">
-        <SelectField name="toBranchId" label={sk.toBranch} value={to} onChange={setTo} options={[{ value: '', label: sk.toBranch }, ...targets.map((b) => ({ value: b.id, label: b.name }))]} error={touched && !to ? sk.toBranchError : undefined} />
+        <SelectField
+          name="toBranchId"
+          label={sk.toBranch}
+          value={to}
+          onChange={setTo}
+          options={[{ value: '', label: sk.toBranch }, ...targets.map((b) => ({ value: b.id, label: b.name }))]}
+          error={touched && !to ? sk.toBranchError : undefined}
+        />
         <TextField name="note" label={sk.note} value={note} onChange={setNote} />
         <LinesField items={itemOptions(levels)} lines={lines} onChange={setLines} touched={touched} />
         {over && mayWriteOff && <TextField name="shortReason" label={sk.shortReason} hint={sk.shortReasonHint(0)} value={short} onChange={setShort} />}
@@ -204,7 +267,12 @@ function CountDialog({ orgId, branchId, levels, onClose, onDone }: { orgId: stri
     if (!entered.length) return setProblem(sk.countNone);
     if (entered.some((l) => !whole(counted[l.itemId]))) return setProblem(sk.qtyError);
     if (differs && reason.trim().length < 3) return setProblem(sk.reasonError);
-    const r = await recordCount(orgId, branchId, entered.map((l) => ({ itemId: l.itemId, counted: Number(counted[l.itemId]) })), differs ? reason.trim() : '');
+    const r = await recordCount(
+      orgId,
+      branchId,
+      entered.map((l) => ({ itemId: l.itemId, counted: Number(counted[l.itemId]) })),
+      differs ? reason.trim() : '',
+    );
     onDone(r.differences);
     onClose();
   });
@@ -212,7 +280,14 @@ function CountDialog({ orgId, branchId, levels, onClose, onDone }: { orgId: stri
     <Dialog title={sk.countTitle} subtitle={sk.countIntro} onClose={onClose} busy={busy} wide>
       <Form onSubmit={submit} issues={issues} className="form-grid">
         {levels.map((l) => (
-          <TextField key={l.itemId} type="number" label={sk.counted(l.name)} hint={sk.expected(l.onHand)} value={counted[l.itemId] ?? ''} onChange={(v) => setCounted((c) => ({ ...c, [l.itemId]: v }))} />
+          <TextField
+            key={l.itemId}
+            type="number"
+            label={sk.counted(l.name)}
+            hint={sk.expected(l.onHand)}
+            value={counted[l.itemId] ?? ''}
+            onChange={(v) => setCounted((c) => ({ ...c, [l.itemId]: v }))}
+          />
         ))}
         <div className="span-2">
           <TextArea name="reason" label={sk.countReason} hint={sk.countReasonHint} value={reason} onChange={setReason} rows={2} />
@@ -317,7 +392,15 @@ function LevelsTab({ orgId, branchId, onDone }: { orgId: string; branchId: strin
       {dialog?.kind === 'transfer' && <TransferDialog orgId={orgId} branchId={branchId} levels={list} mayWriteOff={mayWriteOff} onClose={() => setDialog(null)} onDone={() => done(sk.done)} />}
       {dialog?.kind === 'count' && <CountDialog orgId={orgId} branchId={branchId} levels={list} onClose={() => setDialog(null)} onDone={(n) => done(sk.countDone(n))} />}
       {(dialog?.kind === 'use' || dialog?.kind === 'writeOff') && (
-        <AdjustDialog orgId={orgId} branchId={branchId} level={dialog.level} kind={dialog.kind === 'use' ? 'USED' : 'WRITTEN_OFF'} mayWriteOff={mayWriteOff} onClose={() => setDialog(null)} onDone={() => done(sk.done)} />
+        <AdjustDialog
+          orgId={orgId}
+          branchId={branchId}
+          level={dialog.level}
+          kind={dialog.kind === 'use' ? 'USED' : 'WRITTEN_OFF'}
+          mayWriteOff={mayWriteOff}
+          onClose={() => setDialog(null)}
+          onDone={() => done(sk.done)}
+        />
       )}
       {dialog?.kind === 'low' && <LowDialog orgId={orgId} branchId={branchId} level={dialog.level} onClose={() => setDialog(null)} onDone={() => done(sk.done)} />}
     </>
@@ -332,8 +415,18 @@ function MovesTab({ orgId, branchId }: { orgId: string; branchId: string }) {
   return (
     <>
       <div className="form-grid-3">
-        <SelectField label={sk.filterItem} value={itemId} onChange={setItemId} options={[{ value: '', label: sk.allItems }, ...(items.data ?? []).map((i) => ({ value: i.id, label: `${i.name} (${i.sku})` }))]} />
-        <SelectField<MoveKind | ''> label={sk.filterKind} value={kind} onChange={setKind} options={[{ value: '', label: sk.allKinds }, ...MOVE_KINDS.map((k) => ({ value: k, label: sk.moveKind[k] }))]} />
+        <SelectField
+          label={sk.filterItem}
+          value={itemId}
+          onChange={setItemId}
+          options={[{ value: '', label: sk.allItems }, ...(items.data ?? []).map((i) => ({ value: i.id, label: `${i.name} (${i.sku})` }))]}
+        />
+        <SelectField<MoveKind | ''>
+          label={sk.filterKind}
+          value={kind}
+          onChange={setKind}
+          options={[{ value: '', label: sk.allKinds }, ...MOVE_KINDS.map((k) => ({ value: k, label: sk.moveKind[k] }))]}
+        />
       </div>
       {moves.loading && !moves.data ? (
         <SkeletonRows />
@@ -509,7 +602,10 @@ function ItemDialog({ orgId, item, onClose, onDone }: { orgId: string; item: Sto
     return { ...rest, price: String(rest.priceMinor / 100), low: String(rest.lowLevel) };
   });
   const [touched, setTouched] = useState(false);
-  const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+  const set =
+    <K extends keyof typeof f>(k: K) =>
+    (v: (typeof f)[K]) =>
+      setF((s) => ({ ...s, [k]: v }));
   const sku = f.sku.trim().toUpperCase();
   const errors = {
     sku: /^[A-Z0-9][A-Z0-9-]{1,23}$/.test(sku) ? undefined : sk.skuError,
@@ -523,8 +619,17 @@ function ItemDialog({ orgId, item, onClose, onDone }: { orgId: string; item: Sto
     setTouched(true);
     if (Object.values(errors).some(Boolean)) return;
     await saveItem(orgId, item?.id ?? null, {
-      sku, name: f.name.trim(), category: f.category, unit: f.unit.trim(), priceMinor: toMinor(f.price), gstRateBps: f.gstRateBps, hsn: f.hsn.trim(),
-      forSale: f.forSale, lowLevel: Number(f.low), description: f.description.trim(), status: f.status,
+      sku,
+      name: f.name.trim(),
+      category: f.category,
+      unit: f.unit.trim(),
+      priceMinor: toMinor(f.price),
+      gstRateBps: f.gstRateBps,
+      hsn: f.hsn.trim(),
+      forSale: f.forSale,
+      lowLevel: Number(f.low),
+      description: f.description.trim(),
+      status: f.status,
     });
     onDone();
     onClose();
@@ -538,7 +643,13 @@ function ItemDialog({ orgId, item, onClose, onDone }: { orgId: string; item: Sto
         <SelectField<ItemCategory> name="category" label={sk.categoryLabel} value={f.category} onChange={set('category')} options={ITEM_CATEGORIES.map((c) => ({ value: c, label: sk.category[c] }))} />
         <TextField name="unit" label={sk.unit} hint={sk.unitHint} value={f.unit} onChange={set('unit')} error={err('unit')} />
         <TextField name="priceMinor" label={sk.price} hint={sk.priceHint} value={f.price} onChange={set('price')} error={err('price')} />
-        <SelectField name="gstRateBps" label={sk.gst} value={String(f.gstRateBps)} onChange={(v) => set('gstRateBps')(Number(v))} options={GST_RATES_BPS.map((r) => ({ value: String(r), label: sk.gstRate(r) }))} />
+        <SelectField
+          name="gstRateBps"
+          label={sk.gst}
+          value={String(f.gstRateBps)}
+          onChange={(v) => set('gstRateBps')(Number(v))}
+          options={GST_RATES_BPS.map((r) => ({ value: String(r), label: sk.gstRate(r) }))}
+        />
         <TextField name="hsn" label={sk.hsn} hint={sk.hsnHint} value={f.hsn} onChange={set('hsn')} error={err('hsn')} />
         <TextField name="lowLevel" type="number" label={sk.itemLowLevel} hint={sk.itemLowLevelHint} value={f.low} onChange={set('low')} error={err('low')} />
         <div className="span-2">

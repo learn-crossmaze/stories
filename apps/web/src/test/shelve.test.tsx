@@ -30,8 +30,21 @@ vi.mock('../data/inventory', async (importOriginal) => ({ ...(await importOrigin
 const { ShelvePage } = await import('../admin/inventory/Shelve');
 
 const copy = (n: number, over: Partial<Copy> = {}): Copy => ({
-  id: `c${n}`, code: `C-${n}`, barcode: `C-${n}`, bookId: 'bk1', bookCode: 'B1', bookTitle: `Book ${n}`, owningBranchId: 'b1', currentBranchId: 'b1',
-  locationId: null, status: 'AVAILABLE', condition: 'GOOD', acquisitionCostMinor: 0, activeLoanId: null, activeReservationId: null, lifetimeLoans: 0,
+  id: `c${n}`,
+  code: `C-${n}`,
+  barcode: `C-${n}`,
+  bookId: 'bk1',
+  bookCode: 'B1',
+  bookTitle: `Book ${n}`,
+  owningBranchId: 'b1',
+  currentBranchId: 'b1',
+  locationId: null,
+  status: 'AVAILABLE',
+  condition: 'GOOD',
+  acquisitionCostMinor: 0,
+  activeLoanId: null,
+  activeReservationId: null,
+  lifetimeLoans: 0,
   ...over,
 });
 const shelves: Location[] = [
@@ -55,7 +68,10 @@ async function open(waiting: Copy[]) {
 const tick = (code: string) => screen.getByLabelText(lt.shelveSelectRow(code)) as HTMLInputElement;
 const row = (code: string) => screen.queryByLabelText(lt.shelveSelectRow(code));
 /** The copy codes listed, top to bottom. */
-const listed = () => within(screen.getByRole('table')).getAllByRole('link').map((a) => a.textContent);
+const listed = () =>
+  within(screen.getByRole('table'))
+    .getAllByRole('link')
+    .map((a) => a.textContent);
 
 beforeEach(() => {
   calls.length = 0;
@@ -133,7 +149,14 @@ describe('Shelve books', () => {
   it('puts the ticked books back on their usual shelves in one click, one call per shelf', async () => {
     reads.findCopy.mockResolvedValue(copy(9, { locationId: 'B', lastLocationId: 'A' }));
     // C-5 was lent from a shelf of another branch, C-6 from a shelf since archived, C-4 is new stock.
-    const { user, scan } = await open([copy(1, { lastLocationId: 'B' }), copy(2, { lastLocationId: 'A' }), copy(3, { lastLocationId: 'B' }), copy(4), copy(5, { lastLocationId: 'ELSEWHERE' }), copy(6, { lastLocationId: 'OLD' })]);
+    const { user, scan } = await open([
+      copy(1, { lastLocationId: 'B' }),
+      copy(2, { lastLocationId: 'A' }),
+      copy(3, { lastLocationId: 'B' }),
+      copy(4),
+      copy(5, { lastLocationId: 'ELSEWHERE' }),
+      copy(6, { lastLocationId: 'OLD' }),
+    ]);
     // Shelf by shelf, in the order of the shelves; the books with no usual shelf come last.
     expect(listed()).toEqual(['C-2', 'C-1', 'C-3', 'C-4', 'C-5', 'C-6']);
     const usual = (code: string) => within(tick(code).closest('tr')!).getAllByRole('cell')[4];

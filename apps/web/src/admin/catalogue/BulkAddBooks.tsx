@@ -95,8 +95,7 @@ export function BulkAddBooksPage() {
     kept.current = { key: keptKey, restored: false };
     try {
       const list: unknown = JSON.parse(sessionStorage.getItem(keptKey) ?? 'null');
-      const ok = (c: unknown): c is ReceivedCopy =>
-        !!c && typeof c === 'object' && ['id', 'code', 'title', 'bookId', 'branchId'].every((k) => typeof (c as Record<string, unknown>)[k] === 'string');
+      const ok = (c: unknown): c is ReceivedCopy => !!c && typeof c === 'object' && ['id', 'code', 'title', 'bookId', 'branchId'].every((k) => typeof (c as Record<string, unknown>)[k] === 'string');
       if (Array.isArray(list) && list.length && list.every(ok)) {
         kept.current.restored = true;
         setReceived((now) => (now.length ? now : list.map((c) => (c.to ? c : { ...c, unsure: true }))));
@@ -168,7 +167,9 @@ export function BulkAddBooksPage() {
   const ready = view.filter((v) => v.ready);
   const readyCopies = ready.reduce((n, v) => n + Number(v.r.quantity), 0);
   const known = receiving ? 0 : view.filter((v) => v.r.state === 'exists' && v.repeatOf === -1).length;
-  const attention = view.filter((v) => v.r.raw.trim() && !v.ready && !['added', 'skipped', 'checking', 'idle', ...(receiving ? [] : ['exists'])].includes(v.r.state)).length + view.filter((v) => v.invalid || (!receiving && v.repeatOf !== -1)).length;
+  const attention =
+    view.filter((v) => v.r.raw.trim() && !v.ready && !['added', 'skipped', 'checking', 'idle', ...(receiving ? [] : ['exists'])].includes(v.r.state)).length +
+    view.filter((v) => v.invalid || (!receiving && v.repeatOf !== -1)).length;
 
   /** A new title as the server takes it (looked up, or typed in for an unknown ISBN). */
   const bookOf = ({ r, isbn }: (typeof view)[number]): BulkItem => {
@@ -233,7 +234,11 @@ export function BulkAddBooksPage() {
       // Kept across calls and deliveries (a retry after a failure adds to what the first calls received).
       const arrived = res.received.flatMap((r) =>
         r.copyIds.map((id, k): ReceivedCopy => ({
-          id, code: r.codes[k], bookId: r.bookId, title: r.title, branchId: here,
+          id,
+          code: r.codes[k],
+          bookId: r.bookId,
+          title: r.title,
+          branchId: here,
           // Members waiting here get the first copies of a title. Nobody waits for a title that is new, or when
           // the call served no one; otherwise, unless the answer says how many, the copy is read before it is sent on.
           kept: r.held !== undefined && k < r.held,
@@ -558,7 +563,14 @@ function SheetImport({ disabled, onItems, onNotice }: { disabled: boolean; onIte
       const { items, skipped } = parseIsbnSheet(await readSpreadsheet(file));
       if (!items.length) return onNotice(lt.sheetNone(file.name));
       onItems(items);
-      onNotice(lt.sheetRead(file.name, items.length, items.reduce((n, i) => n + i.quantity, 0), skipped));
+      onNotice(
+        lt.sheetRead(
+          file.name,
+          items.length,
+          items.reduce((n, i) => n + i.quantity, 0),
+          skipped,
+        ),
+      );
     } catch (e) {
       onNotice(e instanceof SpreadsheetError && e.message === 'xls' ? lt.sheetOldExcel : lt.sheetUnreadable(file.name));
     } finally {

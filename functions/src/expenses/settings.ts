@@ -57,7 +57,11 @@ export const save = command(
       return { id: c.id ?? randomUUID(), name: c.name, active: c.active };
     });
     const after = { categories, limitMinor: input.limitMinor, dueSoonDays: input.dueSoonDays };
-    tx.set(settingsRef(input.orgId), { ...after, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, { mergeFields: ['categories', 'limitMinor', 'dueSoonDays', 'updatedAt', 'updatedBy'] });
+    tx.set(
+      settingsRef(input.orgId),
+      { ...after, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid },
+      { mergeFields: ['categories', 'limitMinor', 'dueSoonDays', 'updatedAt', 'updatedBy'] },
+    );
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'config.expenses',
       entityType: 'config',
@@ -70,26 +74,22 @@ export const save = command(
 );
 
 /** A branch's own approval limit: an amount keeps the branch's own, null goes back to the organization's. */
-export const saveForBranch = command(
-  'expenses-saveBranchSettings',
-  z.strictObject({ orgId: id, branchId: id, limitMinor: limitField.nullable() }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('config.manage', input.orgId, input.branchId, tx);
-    const [doc] = await Promise.all([tx.get(settingsRef(input.orgId)), readActiveBranch(tx, input.orgId, input.branchId)]);
-    const before = { limitMinor: branchLimitOf(doc, input.branchId) };
-    tx.set(
-      settingsRef(input.orgId),
-      { branches: { [input.branchId]: { limitMinor: input.limitMinor ?? FieldValue.delete() } }, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid },
-      { mergeFields: [branchField(input.branchId, 'limitMinor'), 'updatedAt', 'updatedBy'] },
-    );
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'config.expenses.branch',
-      entityType: 'config',
-      entityId: 'expenses',
-      branchId: input.branchId,
-      before,
-      after: { limitMinor: input.limitMinor },
-    });
-    return { branchId: input.branchId, limitMinor: input.limitMinor };
-  },
-);
+export const saveForBranch = command('expenses-saveBranchSettings', z.strictObject({ orgId: id, branchId: id, limitMinor: limitField.nullable() }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('config.manage', input.orgId, input.branchId, tx);
+  const [doc] = await Promise.all([tx.get(settingsRef(input.orgId)), readActiveBranch(tx, input.orgId, input.branchId)]);
+  const before = { limitMinor: branchLimitOf(doc, input.branchId) };
+  tx.set(
+    settingsRef(input.orgId),
+    { branches: { [input.branchId]: { limitMinor: input.limitMinor ?? FieldValue.delete() } }, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid },
+    { mergeFields: [branchField(input.branchId, 'limitMinor'), 'updatedAt', 'updatedBy'] },
+  );
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'config.expenses.branch',
+    entityType: 'config',
+    entityId: 'expenses',
+    branchId: input.branchId,
+    before,
+    after: { limitMinor: input.limitMinor },
+  });
+  return { branchId: input.branchId, limitMinor: input.limitMinor };
+});

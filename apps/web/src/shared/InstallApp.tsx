@@ -46,8 +46,7 @@ export function listenForInstall(w: Window = window) {
 }
 
 /** Opened as the installed app (from the home screen or the app list), not in a browser tab. */
-export const runsInstalled = (w: Window = window) =>
-  w.matchMedia?.('(display-mode: standalone)').matches === true || (w.navigator as Navigator & { standalone?: boolean }).standalone === true;
+export const runsInstalled = (w: Window = window) => w.matchMedia?.('(display-mode: standalone)').matches === true || (w.navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 /** Safari on an iPhone or iPad (iPadOS says it is a Mac with a touch screen); other iOS browsers name themselves. */
 export function isIosSafari(nav: Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchPoints'> = navigator) {

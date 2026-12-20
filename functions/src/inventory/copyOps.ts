@@ -64,12 +64,18 @@ export async function findManyByBarcode(tx: Transaction, orgId: string, barcodes
   const keys = barcodes.map((b) => b.trim().toUpperCase());
   // A code with a slash can't be an index document's name: it skips the index and, like any miss, is looked up by copy code.
   const indexed = keys.map((key) => !key.includes('/'));
-  const found = await readAll(tx, keys.filter((_, n) => indexed[n]).map((key) => db.doc(`orgs/${orgId}/barcodes/${key}`)));
+  const found = await readAll(
+    tx,
+    keys.filter((_, n) => indexed[n]).map((key) => db.doc(`orgs/${orgId}/barcodes/${key}`)),
+  );
   let at = 0;
   const index = keys.map((_, n) => (indexed[n] ? found[at++] : null));
   // The copies the index names, together with (for custom barcodes, which miss the index) the lookups by copy code.
   const [copies, byCode] = await inOrder([
-    readAll(tx, index.flatMap((i) => (i?.exists ? [copyRef(orgId, i.get('copyId') as string)] : []))),
+    readAll(
+      tx,
+      index.flatMap((i) => (i?.exists ? [copyRef(orgId, i.get('copyId') as string)] : [])),
+    ),
     Promise.all(index.map((i, n) => (i?.exists ? null : tx.get(db.collection(`orgs/${orgId}/copies`).where('code', '==', keys[n]).limit(1))))),
   ]);
   const byId = new Map(copies.map((c) => [c.id, c]));

@@ -125,11 +125,7 @@ export interface ActivePartner {
  * branch, and the partners module on there. A lapsed tie-up gives normal prices from the member's next plan: the plan
  * they already have keeps the rate it was sold at (D73). Reads only.
  */
-export async function activePartner(
-  tx: Pick<Transaction, 'get'>,
-  orgId: string,
-  member: { partner?: Pick<MemberPartner, 'partnerId'> | null; homeBranchId: string },
-): Promise<ActivePartner | null> {
+export async function activePartner(tx: Pick<Transaction, 'get'>, orgId: string, member: { partner?: Pick<MemberPartner, 'partnerId'> | null; homeBranchId: string }): Promise<ActivePartner | null> {
   const partnerId = member.partner?.partnerId;
   if (!partnerId) return null;
   const snap = await tx.get(partnersCol(orgId).doc(partnerId));

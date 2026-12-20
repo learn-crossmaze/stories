@@ -18,8 +18,7 @@ import { useMemberData } from './memberData';
 // branch (when its plan includes delivery), follow it, and cancel it before it goes out.
 
 const now = () => Date.now();
-const live = (s: Membership['subscriptions'][number]) =>
-  s.status === 'ACTIVE' && !!s.startAt && Date.parse(s.startAt) <= now() && !!s.endAt && Date.parse(s.endAt) > now();
+const live = (s: Membership['subscriptions'][number]) => s.status === 'ACTIVE' && !!s.startAt && Date.parse(s.startAt) <= now() && !!s.endAt && Date.parse(s.endAt) > now();
 
 /** The 4-digit code the rider asks for at the door: read only when the member asks to see it. */
 function HandoverCode({ m, d }: { m: Membership; d: Delivery }) {

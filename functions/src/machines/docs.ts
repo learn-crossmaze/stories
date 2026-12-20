@@ -57,9 +57,7 @@ function section(m: StateMachine<string>): string {
     '',
     '| From | To | Who | Audit action | What happens |',
     '|---|---|---|---|---|',
-    ...m.transitions.map(
-      (t) => `| ${code(t.from)} | ${code(t.to)} | ${cell(who(t))} | ${actionsOf(t).map(code).join(', ') || '—'} | ${cell(t.note)} |`,
-    ),
+    ...m.transitions.map((t) => `| ${code(t.from)} | ${code(t.to)} | ${cell(who(t))} | ${actionsOf(t).map(code).join(', ') || '—'} | ${cell(t.note)} |`),
     '',
   ].join('\n');
 }
@@ -85,7 +83,7 @@ export function renderMachines(machines: readonly StateMachine<string>[], withou
     '',
     'Each kind of record below moves only along the transitions declared for it in `functions/src/machines` (the',
     "helper is `functions/src/core/stateMachine.ts`). A new record starts through the machine's `start`, and every later",
-    "status write goes through its `assert`, checked against the status stored at that moment: any other move is refused",
+    'status write goes through its `assert`, checked against the status stored at that moment: any other move is refused',
     'with `failed-precondition` / `INVALID_TRANSITION` and a plain message before anything is written, and so is a record',
     'whose status is missing or unknown. Commands keep their own checks as well (who may act, and the reasons the screens',
     'branch on); the machine is the rule no path can get round. Reports from outside that may arrive late, twice or out of',

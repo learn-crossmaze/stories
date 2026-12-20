@@ -13,11 +13,11 @@ and its joining email. D66.
 - Web: `apps/web/src/admin/hiring/`: `Openings.tsx` (the openings, one opening and its applications),
   `Application.tsx` (one candidate), `WebsiteApplications.tsx`, `MyInterviews.tsx`; `apps/web/src/data/hiring.ts`;
   the words in `apps/web/src/strings/hiring.ts`.
-- Help: the *Hiring* guide (`apps/web/src/help/guides/hiring.ts`).
+- Help: the _Hiring_ guide (`apps/web/src/help/guides/hiring.ts`).
 
 ## 1. The module, who uses it, and openings
 
-Everything here is the **`hiring` module** (*Hiring*, docs/MODULE_SWITCHES.md). It came after the switches, so it
+Everything here is the **`hiring` module** (_Hiring_, docs/MODULE_SWITCHES.md). It came after the switches, so it
 is **Off on the live project until a Super Admin switches it on** (`isNew`, D37), for the organization or one branch;
 it is On in the emulators. Where it is off at a branch its actions are refused there (`MODULE_OFF`) and its menu
 items are hidden.
@@ -43,14 +43,14 @@ items are hidden.
   at one branch, with its department and job title (both optional), the number of places (1 to 50), notes, and the
   website job (Website → Jobs) whose applications are for it. Statuses: OPEN (taking applications), ON_HOLD, CLOSED.
   It closes by itself once as many candidates have joined as there are places (`filled`); the places can't be made
-  fewer than those filled. *Joined* counts the place in its own transaction and refuses one more than there are
+  fewer than those filled. _Joined_ counts the place in its own transaction and refuses one more than there are
   places (`OPENING_FULL`): two candidates marked joined at once for the last place can't both take it. Applications are added only while it is open (`OPENING_CLOSED`). Once it has
   applications its branch can't be changed (`INVALID_INPUT`): its applications and interviews belong to that branch,
   so it is closed and a new opening added at the other branch instead.
 
 ## 2. Applications
 
-- **Added by staff** (*Add application* on an opening, `hiring-addApplication`): name, phone and/or email (one of
+- **Added by staff** (_Add application_ on an opening, `hiring-addApplication`): name, phone and/or email (one of
   them is needed), a note and the CV (PDF, JPEG or PNG).
 - **From the website** (**Hiring → Website applications**, `/admin/hiring/website`; `hiring-websiteInbox`,
   `hiring-fromWebsite`): the website's job form submissions not followed up yet, for the organization that takes
@@ -58,14 +58,14 @@ items are hidden.
   branch needs every branch); the list asks only for the organization's unhandled job submissions (and, for someone
   at some branches, only those branches', 30 to a query), newest first, at most 100 (composite indexes on
   `siteSubmissions`), with the open openings at that branch the caller manages (those linked to its website
-  job first). *Add to opening* copies the name, phone, email, experience, message and CV into an application and
+  job first). _Add to opening_ copies the name, phone, email, experience, message and CV into an application and
   marks the submission handled (`ALREADY_TAKEN_IN` a second time); an opening at another branch is refused
   (`OTHER_BRANCH`, D66). The website keeps its own copy of the CV.
 - **Duplicates.** The same phone number (compared by its last ten digits) or email can apply only once for one
   opening: a key document per opening and phone (`{openingId}_p_{digits}`) and per opening and email
   (`{openingId}_e_{hash}`) is created with the application, so two at once can't both succeed
   (`DUPLICATE_APPLICATION`). Earlier applications by the same phone or email for other openings are listed on the new
-  one (*Applied before*), with their stage.
+  one (_Applied before_), with their stage.
 - **CVs are private.** Stored at `hiring/{orgId}/{applicationId}/{file}` (Storage rules refuse every client); read
   only through `hiring-cv` by those with `hiring.view` at the branch and the application's interviewers (as in §1).
 - **Stages** (`jobApplicationMachine`, field `stage`): NEW → SHORTLISTED → INTERVIEW_BOOKED → INTERVIEWED → OFFERED →
@@ -75,7 +75,7 @@ items are hidden.
 
 ## 3. Interviews
 
-- **Booking** (*Book interview* on a shortlisted or interviewed application, `hiring-bookInterview`): the time
+- **Booking** (_Book interview_ on a shortlisted or interviewed application, `hiring-bookInterview`): the time
   (from now to a year ahead), how long (10 to 480 minutes), where, and one to five interviewers from the staff who
   work at the branch (`hiring-interviewers` lists them). The interviewers are told (`interview.booked`), and told
   again if it is cancelled (`hiring-cancelInterview`, with the reason; the application goes back to shortlisted).
@@ -100,7 +100,7 @@ items are hidden.
   up; with one, the invitation itself.
   The answer says what happened to the email (`welcomeEmail`: SENDING, OFF, or NO_EMAIL when the record has no
   email), and the screen says so: when it is not sent, HR tells the candidate to sign up and then gives them access
-  from People (*Give access*). From there it is self-onboarding (docs/HRMS.md §14).
+  from People (_Give access_). From there it is self-onboarding (docs/HRMS.md §14).
 - **Joined with sign-in access** (2026-12-20, D85): someone who gives roles (`staff.manageRoles`) chooses, in the same
   dialog, the roles and branches the person will sign in with (`access`, as on Staff → Invite). The invitation is made
   in the joining's transaction with every check of an invitation (`ALREADY_STAFF`, `INVITE_PENDING`, the roles the
@@ -109,9 +109,9 @@ items are hidden.
   access instead. Given, the joining email carries the invitation's link in place of the sign-up page (sent from
   Invite after the commit, like an invitation email, so the link is kept nowhere but in the email: no invitation email
   of its own, and the invitation counts as sent). Accepting it gives the roles and links the sign-in to the employee
-  record made by *Make offer* (found by its email): one person, one record, one membership, and self-onboarding goes
+  record made by _Make offer_ (found by its email): one person, one record, one membership, and self-onboarding goes
   on from there. Without an email on the record, access can't be given (`INVALID_INPUT`, field `access`).
-- **Rejected after the offer** (2026-12-20): the DRAFT employee record made by *Make offer* is removed in the same
+- **Rejected after the offer** (2026-12-20): the DRAFT employee record made by _Make offer_ is removed in the same
   transaction (audited as `employee.delete`, its offer letters' files removed after the commit) while nothing else
   hangs off it: no attendance, leave, pay, documents of its own, letters other than the offer, or details the person
   filled in, and the one rejecting may remove employee records at the branch (`employees.add`). Otherwise it stays,

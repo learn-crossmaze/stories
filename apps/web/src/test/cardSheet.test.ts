@@ -33,7 +33,10 @@ describe('the card sheet', () => {
   });
 
   it('writes a PDF whose table points at each of its objects, with a page for every ten cards', () => {
-    const pdf = cardSheetPdf(Array.from({ length: 23 }, (_, i) => jpeg(i)), 'Corp ID cards (2026)');
+    const pdf = cardSheetPdf(
+      Array.from({ length: 23 }, (_, i) => jpeg(i)),
+      'Corp ID cards (2026)',
+    );
     const s = text(pdf);
     expect(s.startsWith('%PDF-1.4')).toBe(true);
     expect(s.trimEnd().endsWith('%%EOF')).toBe(true);
@@ -56,6 +59,11 @@ describe('the card sheet', () => {
 
   it('still makes one page for no cards, and refuses more than a file holds', async () => {
     expect(text(cardSheetPdf([], 'none'))).toContain('/Count 1 ');
-    await expect(saveIdCards(Array.from({ length: MAX_CARDS + 1 }, () => ({}) as never), 'x.pdf')).rejects.toThrow(String(MAX_CARDS));
+    await expect(
+      saveIdCards(
+        Array.from({ length: MAX_CARDS + 1 }, () => ({}) as never),
+        'x.pdf',
+      ),
+    ).rejects.toThrow(String(MAX_CARDS));
   });
 });

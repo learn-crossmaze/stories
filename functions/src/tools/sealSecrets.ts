@@ -50,7 +50,9 @@ console.log(
 console.log(`  ${c.sealed} secrets ${apply ? 'sealed' : 'to seal'}, ${c.alreadySealed} already sealed`);
 for (const f of c.unknownFields) console.log(`  not a known secret, left as it is: ${f}`);
 console.log(`${c.members} members with an Aadhaar number:`);
-console.log(`  ${c.rekeyed} index entries ${apply ? 'written under the keyed id' : 'to write under the keyed id'}, ${c.legacyRemoved} old entries ${apply ? 'removed' : 'to remove'}, ${c.indexDone} already done`);
+console.log(
+  `  ${c.rekeyed} index entries ${apply ? 'written under the keyed id' : 'to write under the keyed id'}, ${c.legacyRemoved} old entries ${apply ? 'removed' : 'to remove'}, ${c.indexDone} already done`,
+);
 for (const m of c.conflicts) console.log(`  the index entry for this member's number names another member, left as it is: ${m}`);
 if (c.strays) console.log(`  ${c.strays} index entries match no member's number on file (left as they are)`);
 if (!apply && c.sealed + c.rekeyed + c.legacyRemoved) console.log('\nRun again with --apply to make these changes.');

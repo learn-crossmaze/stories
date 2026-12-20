@@ -130,13 +130,10 @@ export type TokenValues = Partial<Record<'BRANCH' | 'BOOK' | 'KIND', string>>;
 function fill(pattern: string, values: TokenValues, now: Date, seq: (width: number) => string) {
   const day = dateKeyIST(now);
   const all: Record<string, string> = { ...values, YYYY: day.slice(0, 4), YY: day.slice(2, 4), MM: day.slice(5, 7), FY: financialYear(now) };
-  return pattern.replace(/\{([A-Z]+)(?::(\d))?\}/g, (_, name: string, width?: string) =>
-    name === 'SEQ' ? seq(Number(width ?? 1)) : (all[name] ?? ''),
-  );
+  return pattern.replace(/\{([A-Z]+)(?::(\d))?\}/g, (_, name: string, width?: string) => (name === 'SEQ' ? seq(Number(width ?? 1)) : (all[name] ?? '')));
 }
 
-export const renderCode = (pattern: string, values: TokenValues, n: number, now = new Date()) =>
-  fill(pattern, values, now, (w) => pad(n, w));
+export const renderCode = (pattern: string, values: TokenValues, n: number, now = new Date()) => fill(pattern, values, now, (w) => pad(n, w));
 
 /** The catalogue number used by {BOOK}: stored on new books, parsed from older BOOK-000123 codes. */
 export function bookNumber(book: DocumentSnapshot): string {
@@ -207,10 +204,7 @@ export async function reserveCodes(
   const codes = Array.from({ length: count }, (_, i) => renderCode(opts.pattern, opts.values, counter.value + i, now));
   const clash = opts.taken ? await opts.taken(codes) : [];
   if (clash.length) {
-    throw errors.conflict(
-      'CODE_TAKEN',
-      `The numbering pattern ${opts.pattern} produced ${clash[0]}, which is already in use. Change the pattern in the numbering settings.`,
-    );
+    throw errors.conflict('CODE_TAKEN', `The numbering pattern ${opts.pattern} produced ${clash[0]}, which is already in use. Change the pattern in the numbering settings.`);
   }
   return { codes, number: counter.value, commit: () => counter.commit(count) };
 }
@@ -242,10 +236,7 @@ export function seriesNumberOf(pattern: string, values: TokenValues, code: strin
  * moves past it, so the series never hands it out again. Reads only; `commit()` in the write phase. `kept` false:
  * the series doesn't allow it, and the record is numbered as any new one (`reserveCodes`).
  */
-export async function keepCode(
-  tx: Transaction,
-  opts: { kind: CodeKind; pattern: string; values: TokenValues; base: string; code: string; taken: (codes: string[]) => Promise<string[]> },
-) {
+export async function keepCode(tx: Transaction, opts: { kind: CodeKind; pattern: string; values: TokenValues; base: string; code: string; taken: (codes: string[]) => Promise<string[]> }) {
   const now = new Date();
   const seq = seriesNumberOf(opts.pattern, opts.values, opts.code, now);
   if (seq === null) return { kept: false as const, why: 'SERIES' as const };
@@ -269,10 +260,7 @@ export async function keepCode(
  * since) leaves the counter as it is: a number is never handed out while a record that has it exists. Reads only;
  * `commit()` in the write phase moves the counter back by one.
  */
-export async function planCounterRollback(
-  tx: Transaction,
-  opts: { kind: CodeKind; pattern: string; values: TokenValues; base: string; at: Date; code: string; bookCode?: string },
-) {
+export async function planCounterRollback(tx: Transaction, opts: { kind: CodeKind; pattern: string; values: TokenValues; base: string; at: Date; code: string; bookCode?: string }) {
   const path = counterPath(opts.kind, opts.pattern, opts.values, opts.base, opts.at, opts.bookCode);
   const snap = await tx.get(db.doc(path));
   const next = snap.get('next') as number | undefined;
@@ -316,10 +304,7 @@ export async function reserveCodeBatch(
   const all = codes.flat();
   const clash = new Set(all).size !== all.length ? [all.find((c, i) => all.indexOf(c) !== i)!] : opts.taken ? await opts.taken(all) : [];
   if (clash.length) {
-    throw errors.conflict(
-      'CODE_TAKEN',
-      `The numbering pattern ${opts.pattern} produced ${clash[0]}, which is already in use. Change the pattern in the numbering settings.`,
-    );
+    throw errors.conflict('CODE_TAKEN', `The numbering pattern ${opts.pattern} produced ${clash[0]}, which is already in use. Change the pattern in the numbering settings.`);
   }
   return { codes, commit: () => counters.forEach((c, p) => c.commit(used.get(p)!)) };
 }

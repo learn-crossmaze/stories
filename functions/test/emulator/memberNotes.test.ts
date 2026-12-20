@@ -22,14 +22,12 @@ let sa: TestUser, librarian: TestUser, colleague: TestUser, northLibrarian: Test
 let org: string, central: string, north: string, memberId: string;
 
 const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
-const add = (by: TestUser, text: string, extra: Record<string, unknown> = {}, requestId?: string) =>
-  call<{ noteId: string }>(notes.add, by, { orgId: org, memberId, text, ...extra }, requestId);
+const add = (by: TestUser, text: string, extra: Record<string, unknown> = {}, requestId?: string) => call<{ noteId: string }>(notes.add, by, { orgId: org, memberId, text, ...extra }, requestId);
 const edit = (by: TestUser, noteId: string, text: string, requestId?: string) => call<{ noteId: string }>(notes.edit, by, { orgId: org, memberId, noteId, text }, requestId);
 const remove = (by: TestUser, noteId: string, requestId?: string) => call<{ noteId: string }>(notes.remove, by, { orgId: org, memberId, noteId }, requestId);
 const note = (noteId: string) => db.doc(`orgs/${org}/members/${memberId}/notes/${noteId}`).get();
 /** Moves a note's time back, as if it was written `minutes` ago. */
-const age = (noteId: string, minutes: number) =>
-  db.doc(`orgs/${org}/members/${memberId}/notes/${noteId}`).update({ at: Timestamp.fromMillis(Date.now() - minutes * 60_000) });
+const age = (noteId: string, minutes: number) => db.doc(`orgs/${org}/members/${memberId}/notes/${noteId}`).update({ at: Timestamp.fromMillis(Date.now() - minutes * 60_000) });
 
 beforeEach(async () => {
   await resetEmulators();

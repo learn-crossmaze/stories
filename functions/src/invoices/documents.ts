@@ -27,7 +27,10 @@ export const list = query(
     let q = invoicesCol(input.orgId).where('month', '==', input.month);
     if (input.branchId) q = q.where('branchId', '==', input.branchId);
     if (input.type) q = q.where('type', '==', input.type);
-    const snap = await q.orderBy('issuedAt', 'desc').limit(LIST_LIMIT + 1).get();
+    const snap = await q
+      .orderBy('issuedAt', 'desc')
+      .limit(LIST_LIMIT + 1)
+      .get();
     return { documents: snap.docs.slice(0, LIST_LIMIT).map(invoiceView), more: snap.size > LIST_LIMIT };
   },
 );

@@ -4,12 +4,12 @@
 > SUBSCRIPTIONS.md, PAYMENTS.md (deviations listed at the top of DATABASE.md). Later phases are outlined and will be
 > detailed before they start. Each milestone lands as its own set of logical commits and PR.
 >
-> | Milestone | Status |
-> |---|---|
-> | M0.1 Tooling, repository & environment | Done — single Firebase project + Emulator Suite (decision 2026-09-27) |
-> | M0.2 Design system | Done for the web (tokens, components in `apps/web`); grows with each module |
-> | M0.3 Auth, users, orgs, branches, departments, RBAC | Done — see RBAC.md, FIRESTORE_RULES.md, API.md |
-> | M0.4 Seed & demo data | Done — `npm run seed` (emulator only), 10 personas |
+> | Milestone                                           | Status                                                                      |
+> | --------------------------------------------------- | --------------------------------------------------------------------------- |
+> | M0.1 Tooling, repository & environment              | Done — single Firebase project + Emulator Suite (decision 2026-09-27)       |
+> | M0.2 Design system                                  | Done for the web (tokens, components in `apps/web`); grows with each module |
+> | M0.3 Auth, users, orgs, branches, departments, RBAC | Done — see RBAC.md, FIRESTORE_RULES.md, API.md                              |
+> | M0.4 Seed & demo data                               | Done — `npm run seed` (emulator only), 10 personas                          |
 
 > **Decision (2026-09-27): web only, one Firebase project.** The client is a Vite + React + TypeScript web app in
 > `apps/web`, hosted on Firebase Hosting; there are no Android/iOS apps and no dev/staging/prod split. Sections below
@@ -25,6 +25,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 ## PHASE 0 — Foundation
 
 ### M0.1 Tooling, repository & environments
+
 - **Objective:** a repo anyone can clone and run against emulators with one command.
 - **Firestore:** none. `firebase.json` with emulators (auth, firestore, functions, storage, pubsub, hosting); `.firebaserc` aliases `dev/staging/prod`.
 - **Rules:** deny-all baseline for Firestore and Storage.
@@ -36,6 +37,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 - **Docs:** ENVIRONMENTS.md, DEPLOYMENT.md (incl. backups/PITR, Workload Identity Federation), TESTING.md.
 
 ### M0.2 Design system
+
 - **Objective:** Stories' visual language as reusable tokens and components before any feature screen.
 - **Flutter:** `packages/stories_design_system`: color/typography/spacing/radius/elevation tokens (warm editorial palette, serif display + clean sans body), light/dark `ThemeData` (Material 3), components — buttons, inputs, cards, book cover card, badges/status chips (icon + text), data table, dialogs, bottom sheets, nav shells (bottom nav / rail / side nav), skeleton loaders, empty/error/offline states, `AsyncValue` view helper, scan input field. Widgetbook-style gallery page in dev flavor.
 - **Tests:** golden tests for core components (light/dark, text scale 1.0/2.0), accessibility guideline tests (contrast, tap targets, labels).
@@ -43,6 +45,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 - **Docs:** DESIGN_SYSTEM.md.
 
 ### M0.3 Auth, users, organizations, branches, RBAC
+
 - **Objective:** a signed-in user lands in the right shell with the right permissions, enforced server-side.
 - **Firestore:** `users`, `users/*/memberships`, `orgs`, `orgs/*/branches`, `orgs/*/departments`, `orgs/*/auditLogs`, `orgs/*/idempotency`, `orgs/*/counters`, `phoneIndex`.
 - **Rules:** generated helper layer from `permissions.json` (`can`, `canAt`, `inBranch`); rules for users (self), memberships (self read), orgs/branches (members of org read), audit (audit.view).
@@ -54,6 +57,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 - **Docs:** RBAC.md (final), FIRESTORE_RULES.md, API.md (callable contract conventions).
 
 ### M0.4 Seed & demo data foundation
+
 - **Objective:** reproducible emulator/dev data flagged `seed: true`.
 - **Functions/tools:** `tools/seed` (Admin SDK) — 2 orgs (Stories Corporate, Stories Franchise Demo), 2 branches, 9 persona users with roles.
 - **Acceptance:** `npm run seed` idempotent; refuses to run against `prod` alias.
@@ -63,6 +67,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 ## PHASE 1 — Core Library
 
 ### M1.1 Catalogue
+
 - **Objective:** head office curates the Stories catalogue.
 - **Firestore:** `catalog/books|authors|publishers|categories`; search tokens; indexes for explore filters.
 - **Rules:** catalogue readable by any signed-in user (and public book pages later); writes denied.
@@ -74,6 +79,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 - **Docs:** LIBRARY.md.
 
 ### M1.2 Physical copies, barcodes, locations, inventory
+
 - **Objective:** every physical copy is individually tracked from acquisition onward.
 - **Firestore:** `copies`, `copies/*/events`, `barcodes`, `branches/*/locations`, `branches/*/availability`.
 - **Rules:** branch staff read copies in scope; members read only `availability`.
@@ -84,6 +90,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 - **Docs:** LIBRARY.md (inventory), CIRCULATION.md (state machine).
 
 ### M1.3 Members & guardians
+
 - **Objective:** register adult, teen and child members; guardians manage children.
 - **Firestore:** `members`, `guardianships`, `addresses`, `phoneIndex`.
 - **Rules:** account holder / guardian reads own members; branch staff read members in scope.
@@ -93,6 +100,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 - **Docs:** MEMBERS section in LIBRARY.md; DECISIONS.md D8.
 
 ### M1.4 Subscription plans, subscriptions, offline payments, deposits
+
 - **Objective:** activate a membership correctly, with deposit held separately in a ledger.
 - **Firestore:** `plans` (versioned), `subscriptions`, `payments`, `depositAccounts` + `transactions`, `config`.
 - **Functions:** `plans.create/newVersion/archive`; `subscriptions.create` (PENDING_PAYMENT, plan snapshot); `payments.recordOffline` (subscription + deposit lines) → activates subscription and posts `DEPOSIT_COLLECTED` in one transaction; `subscriptions.renew` (D6); scheduled `subscriptions.expireSweep` (hourly) + expiry-reminder notification stubs; `deposits.proposeAdjustment` / `deposits.approve` (maker-checker); `deposits.startSettlement` / `deposits.refund` (blocked while any loan ACTIVE); nightly deposit reconciliation.
@@ -102,6 +110,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 - **Docs:** SUBSCRIPTIONS.md, PAYMENTS.md (offline part), DECISIONS.md D1/D6.
 
 ### M1.5 Circulation: issue, return, exchange
+
 - **Objective:** the core Stories loop — borrow up to the plan limit, return, exchange unlimited times.
 - **Firestore:** `loans`, `exchanges`, `branches/*/dailyStats`.
 - **Rules:** staff read loans in scope; account holder reads own members' loans; all writes via functions.
@@ -112,6 +121,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 - **Docs:** CIRCULATION.md.
 
 ### M1.6 Reservations & inter-branch transfers
+
 - **Objective:** members can queue for titles; branches move stock safely.
 - **Firestore:** `reservations`, `transfers`.
 - **Functions:** `reservations.place` (active subscription, D2 limits), `reservations.cancel`, allocation on copy becoming AVAILABLE (oldest WAITING first, atomic), hold expiry sweep (D3), fulfil on issue; `transfers.create`, `transfers.dispatch` (scan, → IN_TRANSIT), `transfers.receive` (scan, condition check, → UNDER_INSPECTION/AVAILABLE at destination, ownership unchanged), `transfers.cancel`.
@@ -127,6 +137,7 @@ summary report (files, features, tests, security, known issues, next milestone).
 ---
 
 ## PHASE 2 — Member app (outline)
+
 M2.1 Member onboarding & self-registration (phone OTP) · M2.2 Home/Explore/Book detail with branch availability ·
 M2.3 My Books (current, reserved, history, wishlist) + self-service reservations · M2.4 Razorpay: order creation,
 checkout, HMAC webhook, idempotent activation, refunds · M2.5 Profile: subscription, deposit, payments, addresses ·
@@ -145,32 +156,37 @@ photo proof, failed-delivery flow; handover performs issue/return via circulatio
 ## PHASE 4 — HRMS (outline)
 
 > Superseded by the phased HRMS plan in docs/HRMS.md (Phase 1 Foundation done).
-M4.1 Employee master, private profile, effective-dated assignments, lifecycle · M4.2 Documents with verification ·
-M4.3 Shifts, holidays, weekly offs · M4.4 QR (rotating signed token) / GPS / assisted attendance, status computation,
-missing-checkout job · M4.5 Corrections workflow + payroll lock · M4.6 Leave policies, balances, requests, approvals ·
-M4.7 Employee self-service.
+> M4.1 Employee master, private profile, effective-dated assignments, lifecycle · M4.2 Documents with verification ·
+> M4.3 Shifts, holidays, weekly offs · M4.4 QR (rotating signed token) / GPS / assisted attendance, status computation,
+> missing-checkout job · M4.5 Corrections workflow + payroll lock · M4.6 Leave policies, balances, requests, approvals ·
+> M4.7 Employee self-service.
 
 ## PHASE 5 — Tasks & SOPs (outline)
+
 M5.1 SOPs with immutable published versions · M5.2 Templates, checklists, schedules (RRULE) · M5.3 Idempotent
 instance generation aware of shifts/leave/holidays + reassignment suggestions · M5.4 My Work dashboard, completion
 with mandatory items & evidence, approvals · M5.5 Reminder/escalation dispatcher (bounded, cancels on completion) ·
 M5.6 Branch manager dashboard · seed the 13 sample templates.
 
 ## PHASE 6 — Payroll (outline)
+
 M6.1 Salary structures & configurable statutory rules (PF, ESI, PT, TDS) · M6.2 Payroll run: attendance/leave
 finalization, LOP · M6.3 Review, maker-checker approval, lock/reopen · M6.4 Payslip PDF generation & self-service.
 
 ## PHASE 7 — Franchise (outline)
+
 M7.1 Franchise onboarding (org + owner + branches) · M7.2 Revenue attribution · M7.3 Royalty rules & settlements ·
 M7.4 HQ consolidated read model.
 
 ## PHASE 8 — Analytics (outline)
+
 M8.1 Aggregation pipeline hardening · M8.2 HQ, branch, subscription, library, delivery, HR, task/SOP-compliance
 dashboards built on summary documents.
 
 ---
 
 ## Decisions recorded (2026-09-27)
+
 1. D1–D11 (now in DECISIONS.md) accepted as proposed.
 2. One Firebase project, `stories-by-crossmaze` (Blaze; CLI alias `stories-for-all` and domain `storiesforall.in` since 2026-11-10), plus the local Emulator Suite; no dev/staging/prod split.
 3. Web only: Vite + React + TypeScript. Region `asia-south1`; Razorpay remains the Phase 2 payment gateway.

@@ -102,7 +102,21 @@ function OrgForm({ orgId, settings, onSaved }: { orgId: string; settings: Expens
   );
 }
 
-function BranchLimitDialog({ orgId, branch, own, orgLimit, onClose, onSaved }: { orgId: string; branch: { id: string; name: string }; own: number | undefined; orgLimit: number; onClose: () => void; onSaved: () => void }) {
+function BranchLimitDialog({
+  orgId,
+  branch,
+  own,
+  orgLimit,
+  onClose,
+  onSaved,
+}: {
+  orgId: string;
+  branch: { id: string; name: string };
+  own: number | undefined;
+  orgLimit: number;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [hasOwn, setHasOwn] = useState(own !== undefined);
   const [limit, setLimit] = useState(own !== undefined ? limitText(own) : limitText(orgLimit));
   const [touched, setTouched] = useState(false);
@@ -215,4 +229,3 @@ export function ExpenseSettingsPage() {
     </>
   );
 }
-

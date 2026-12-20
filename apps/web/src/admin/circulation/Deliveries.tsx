@@ -121,8 +121,7 @@ function ShopOrders({ d }: { d: Delivery }) {
   if (!list.length) return null;
   return (
     <p className="small">
-      <strong>{dt.shopOrders}:</strong>{' '}
-      {list.map((o) => `${o.number} (${o.items})${o.outcome ? ` · ${dt.shopOutcome[o.outcome]}` : ''}`).join('; ')}
+      <strong>{dt.shopOrders}:</strong> {list.map((o) => `${o.number} (${o.items})${o.outcome ? ` · ${dt.shopOutcome[o.outcome]}` : ''}`).join('; ')}
     </p>
   );
 }
@@ -305,17 +304,7 @@ function NewDeliveryDialog({
  * sends books). Says so while it reads; a failed read leaves staff free to scan instead. "Try again" goes away
  * when pressed: `onRetry` is for moving focus somewhere that stays.
  */
-function ReadyHolds({
-  orgId,
-  deliveryId,
-  onChange,
-  onRetry,
-}: {
-  orgId: string;
-  deliveryId: string;
-  onChange: (holds: ReadyHold[] | null, settled: boolean) => void;
-  onRetry: () => void;
-}) {
+function ReadyHolds({ orgId, deliveryId, onChange, onRetry }: { orgId: string; deliveryId: string; onChange: (holds: ReadyHold[] | null, settled: boolean) => void; onRetry: () => void }) {
   const info = useAsync(() => getDelivery(orgId, deliveryId).then((r) => r.holds), [orgId, deliveryId]);
   const tell = useRef(onChange);
   tell.current = onChange;
@@ -364,9 +353,7 @@ function DispatchDialog({
   onDispatched: (used: { method: DeliveryMethod; riderUid: string | null; courierName: string }) => void;
 }) {
   const s = view.settings;
-  const courierOptions = view.couriers.filter(
-    (c) => s.couriers[c.key]?.enabled && c.kinds.includes(delivery.kind === 'PICKUP' ? 'PICKUP' : 'DELIVER') && delivery.kind !== 'EXCHANGE',
-  );
+  const courierOptions = view.couriers.filter((c) => s.couriers[c.key]?.enabled && c.kinds.includes(delivery.kind === 'PICKUP' ? 'PICKUP' : 'DELIVER') && delivery.kind !== 'EXCHANGE');
   const methods: { value: DeliveryMethod; label: string }[] = [
     ...(s.methods.OWN ? [{ value: 'OWN' as const, label: dt.method.OWN }] : []),
     ...courierOptions.map((c) => ({
@@ -375,7 +362,13 @@ function DispatchDialog({
     })),
     ...(s.methods.MANUAL ? [{ value: 'MANUAL' as const, label: dt.method.MANUAL }] : []),
   ];
-  const [start] = useState(() => startingChoice(last, methods.map((m) => m.value), view.riders));
+  const [start] = useState(() =>
+    startingChoice(
+      last,
+      methods.map((m) => m.value),
+      view.riders,
+    ),
+  );
   const [method, setMethod] = useState<DeliveryMethod>(start.method);
   const [riderUid, setRiderUid] = useState(start.riderUid);
   const [courier, setCourier] = useState({
@@ -549,13 +542,7 @@ function BoardReportDialog(props: ReportProps) {
   const [saving, setSaving] = useState(false);
   return (
     <Dialog title={dt.reportTitle(props.delivery.memberName)} onClose={props.onClose} busy={saving}>
-      <ReportForm
-        {...props}
-        loans={loans.loading ? null : (loans.data ?? null)}
-        loansError={loans.loading ? null : loans.error}
-        onRetryLoans={loans.reload}
-        onBusyChange={setSaving}
-      />
+      <ReportForm {...props} loans={loans.loading ? null : (loans.data ?? null)} loansError={loans.loading ? null : loans.error} onRetryLoans={loans.reload} onBusyChange={setSaving} />
     </Dialog>
   );
 }
@@ -816,7 +803,9 @@ function DeliveryCard({
           <Badge tone={STATUS_TONE[d.status]}>{d.outcome && d.status !== 'REQUESTED' && d.status !== 'OUT' ? dt.outcome[d.outcome] : dt.status[d.status]}</Badge>
           {d.fee.amountMinor > 0 && <Badge tone={FEE_TONE[d.fee.status]}>{`${dt.fee[d.fee.status]} ${money(d.fee.amountMinor)}`}</Badge>}
           {d.feeCash?.status === 'WITH_RIDER' && <Badge tone="warn">{dt.feeWithRider(d.feeCash.with.name)}</Badge>}
-          {d.handover && d.status === 'OUT' && <Badge tone={d.handover.status === 'LOCKED' ? 'danger' : d.handover.status === 'WAITING' ? 'muted' : 'ok'}>{dt.handoverStatus[d.handover.status]}</Badge>}
+          {d.handover && d.status === 'OUT' && (
+            <Badge tone={d.handover.status === 'LOCKED' ? 'danger' : d.handover.status === 'WAITING' ? 'muted' : 'ok'}>{dt.handoverStatus[d.handover.status]}</Badge>
+          )}
         </div>
       </div>
       <p className="small">
@@ -959,12 +948,7 @@ function Board({ orgId, branchId }: { orgId: string; branchId: string }) {
   const sendTicked = () =>
     run.run(async () => {
       if (!rider || !chosen.length) return;
-      const result = await sendRun(
-        chosen,
-        rider.uid,
-        { holds: (id) => getDelivery(orgId, id).then((r) => r.holds), dispatch: (id, input) => dispatchDelivery(orgId, id, input) },
-        dt.runNeedsCheck,
-      );
+      const result = await sendRun(chosen, rider.uid, { holds: (id) => getDelivery(orgId, id).then((r) => r.holds), dispatch: (id, input) => dispatchDelivery(orgId, id, input) }, dt.runNeedsCheck);
       const left = chosen.length - result.sent.length;
       setProblems(result.problems);
       setTicked((x) => x.filter((id) => !result.sent.includes(id)));
@@ -1044,15 +1028,7 @@ function Board({ orgId, branchId }: { orgId: string; branchId: string }) {
         )}
         {adding && <NewDeliveryDialog orgId={orgId} branchId={branchId} view={v} open={all.open} onClose={() => setAdding(false)} onSaved={changed} />}
         {open?.kind === 'dispatch' && (
-          <DispatchDialog
-            orgId={orgId}
-            delivery={open.d}
-            view={v}
-            last={last}
-            onClose={() => setOpen(null)}
-            onSaved={changed}
-            onDispatched={(used) => remembered(withDispatch(last, used))}
-          />
+          <DispatchDialog orgId={orgId} delivery={open.d} view={v} last={last} onClose={() => setOpen(null)} onSaved={changed} onDispatched={(used) => remembered(withDispatch(last, used))} />
         )}
         {/* A plain delivery collects nothing: its report needs no read at all. */}
         {open?.kind === 'report' &&
@@ -1220,12 +1196,7 @@ function ReceiveAllDialog({
             return (
               <li key={b.id}>
                 <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={ticked.includes(b.id)}
-                    disabled={busy}
-                    onChange={(e) => setTicked((x) => (e.target.checked ? [...x, b.id] : x.filter((id) => id !== b.id)))}
-                  />
+                  <input type="checkbox" checked={ticked.includes(b.id)} disabled={busy} onChange={(e) => setTicked((x) => (e.target.checked ? [...x, b.id] : x.filter((id) => id !== b.id)))} />
                   <span>
                     <strong>{b.memberName}</strong> <span className="mono small">{b.memberCode}</span>
                     <br />

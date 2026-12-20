@@ -387,8 +387,7 @@ function OpenMember({
             </h2>
             {current ? (
               <p>
-                {current.planSnapshot.name} · {lt.activeUntil(day(current.endAt))} ·{' '}
-                <strong className={heldAfter > max ? 'neg' : ''}>{lt.held(heldAfter, max)}</strong>
+                {current.planSnapshot.name} · {lt.activeUntil(day(current.endAt))} · <strong className={heldAfter > max ? 'neg' : ''}>{lt.held(heldAfter, max)}</strong>
               </p>
             ) : subs.loading ? (
               <p className="muted">{t.loading}</p>
@@ -717,9 +716,7 @@ function Inspection({ orgId, branchId }: { orgId: string; branchId: string }) {
     const done = await action.run(async () => {
       const res = await passInspections(orgId, branchId, copyIds);
       setMsg(
-        res.skipped.length
-          ? { tone: 'warn', text: `${lt.inspectPassed(res.passed.length)} ${lt.inspectSkipped(res.skipped.join(', '))}` }
-          : { tone: 'ok', text: lt.inspectPassed(res.passed.length) },
+        res.skipped.length ? { tone: 'warn', text: `${lt.inspectPassed(res.passed.length)} ${lt.inspectSkipped(res.skipped.join(', '))}` } : { tone: 'ok', text: lt.inspectPassed(res.passed.length) },
       );
       settled(copyIds);
     }, 'many');

@@ -151,7 +151,6 @@ export function MemberDetailPage() {
       {member.error && <Notice tone="error">{member.error}</Notice>}
 
       <Tabs
-
         idBase={tabsId}
         value={tab}
         onChange={setTab}
@@ -161,8 +160,7 @@ export function MemberDetailPage() {
           ...(perm('audit.view') ? [{ value: 'audit' as const, label: lt.tabAudit }] : []),
         ]}
       />
-<TabPanel idBase={tabsId} value={tab}>
-
+      <TabPanel idBase={tabsId} value={tab}>
         {tab === 'overview' && (
           <>
             <div className="panels">
@@ -273,7 +271,7 @@ export function MemberDetailPage() {
             }}
           />
         )}
-</TabPanel>
+      </TabPanel>
     </>
   );
 }

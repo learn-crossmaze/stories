@@ -4,8 +4,7 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'speed-files',
   title: 'Speed and leftover files',
-  summary:
-    'For Super Admins: how long the work behind each screen takes on the live site and how much it reads, and the stored files no record uses any more.',
+  summary: 'For Super Admins: how long the work behind each screen takes on the live site and how much it reads, and the stored files no record uses any more.',
   where: 'Master control → Speed; Master control → Leftover files',
   roles: ['SUPER_ADMIN'],
   routes: [paths.adminSpeed, paths.adminLeftoverFiles],
@@ -23,7 +22,7 @@ export const guide: Guide = {
       title: 'Clear leftover files',
       steps: [
         'Open Master control → Leftover files and press "Look for leftover files". Looking changes nothing.',
-        'The list shows each file\'s kind, why it is left over, its size and when it was stored. Export the list to keep it.',
+        "The list shows each file's kind, why it is left over, its size and when it was stored. Export the list to keep it.",
         'Press "Delete 12 files" (the number listed), then "Delete them" to confirm. Each file is checked again first, and the deletion is recorded in the platform log.',
       ],
     },

@@ -70,16 +70,9 @@ function DecideDialog({ orgId, deciding, onClose, onDone }: { orgId: string; dec
           />
         )}
         {kind === 'WITHDRAW' && <p className="muted">{lt.withdrawRefundBody}</p>}
-        {kind === 'REJECT' && (
-          <TextField label={lt.rejectRefundNote} hint={lt.rejectRefundHint} value={note} onChange={setNote} error={touched && noteMissing ? t.required : undefined} />
-        )}
+        {kind === 'REJECT' && <TextField label={lt.rejectRefundNote} hint={lt.rejectRefundHint} value={note} onChange={setNote} error={touched && noteMissing ? t.required : undefined} />}
         <FormError error={error} />
-        <DialogActions
-          busy={busy}
-          submitLabel={kind === 'APPROVE' ? lt.approveRefund : kind === 'REJECT' ? lt.rejectRefund : lt.withdrawRefund}
-          onCancel={onClose}
-          danger={kind !== 'APPROVE'}
-        />
+        <DialogActions busy={busy} submitLabel={kind === 'APPROVE' ? lt.approveRefund : kind === 'REJECT' ? lt.rejectRefund : lt.withdrawRefund} onCancel={onClose} danger={kind !== 'APPROVE'} />
       </form>
     </Dialog>
   );

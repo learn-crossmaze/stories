@@ -91,8 +91,7 @@ const refundRefFor = (orgId: string, requestId: string) => db.doc(`orgs/${orgId}
  * refundedDepositMinor). Settling takes at most the balance left then.
  * Refunds settled before `depositTakenMinor` existed took the requested part.
  */
-const depositTakenOf = (r: DocumentSnapshot) =>
-  (r.get('depositTakenMinor') as number | undefined) ?? (r.get('status') === 'PROCESSING' ? 0 : ((r.get('depositMinor') as number | undefined) ?? 0));
+const depositTakenOf = (r: DocumentSnapshot) => (r.get('depositTakenMinor') as number | undefined) ?? (r.get('status') === 'PROCESSING' ? 0 : ((r.get('depositMinor') as number | undefined) ?? 0));
 
 /**
  * A refund's credit note (docs/INVOICES.md §5): where the payment had a tax invoice, the part of a refund that wasn't
@@ -124,10 +123,7 @@ function describe(r: DocumentSnapshot) {
 }
 
 const unconfirmed = () =>
-  errors.conflict(
-    'REFUND_UNCONFIRMED',
-    "Razorpay didn't confirm this refund, so it is saved as Processing. Use Check status on Payments & refunds in a few minutes — don't refund it again.",
-  );
+  errors.conflict('REFUND_UNCONFIRMED', "Razorpay didn't confirm this refund, so it is saved as Processing. Use Check status on Payments & refunds in a few minutes — don't refund it again.");
 
 /** A refusal Razorpay will not change its mind about (bad request, not enough balance, refund failed): the refund was not made. */
 const definite = (e: unknown) => e instanceof RazorpayError && e.status >= 400 && e.status < 500;
@@ -240,13 +236,27 @@ export function writeRefund(
     ...(ask.depositMinor > 0 ? [{ type: 'DEPOSIT_REFUND', amountMinor: ask.depositMinor }] : []),
   ];
   tx.create(refundRef, {
-    memberId, memberCode: pay.get('memberCode') ?? null, memberName: member.get('fullName') ?? null, branchId,
-    subscriptionId: pay.get('subscriptionId') ?? null, purpose: 'REFUND', direction: 'OUT', refundOf: pay.id,
-    lines, amountMinor: ask.amountMinor, depositMinor: ask.depositMinor, currency: 'INR',
+    memberId,
+    memberCode: pay.get('memberCode') ?? null,
+    memberName: member.get('fullName') ?? null,
+    branchId,
+    subscriptionId: pay.get('subscriptionId') ?? null,
+    purpose: 'REFUND',
+    direction: 'OUT',
+    refundOf: pay.id,
+    lines,
+    amountMinor: ask.amountMinor,
+    depositMinor: ask.depositMinor,
+    currency: 'INR',
     ...(offline ? { depositTakenMinor: ask.depositMinor } : {}),
-    method: ask.method, reference: ask.reference || null, reason: ask.reason,
+    method: ask.method,
+    reference: ask.reference || null,
+    reason: ask.reason,
     gateway: offline ? null : { provider: 'razorpay', paymentId: pay.get('gateway.paymentId') ?? null, refundId: null, speed: ask.speed },
-    status: refundMachine.start(offline ? 'SUCCESS' : 'PROCESSING'), requestId: ask.requestId, recordedBy: by.uid, recordedByEmail: by.email,
+    status: refundMachine.start(offline ? 'SUCCESS' : 'PROCESSING'),
+    requestId: ask.requestId,
+    recordedBy: by.uid,
+    recordedByEmail: by.email,
     ...(approval ? { approval: { ...approval, approvedBy: by.uid, approvedByEmail: by.email } } : {}),
     at: FieldValue.serverTimestamp(),
   });
@@ -264,9 +274,18 @@ export function writeRefund(
     const creditNote = writeCredit(tx, orgId, books.cn, { refundId: refundRef.id, paymentId: pay.id, amountMinor: ask.amountMinor - ask.depositMinor, reason: ask.reason });
     queueWhatsApp(tx, { orgId, branchId, event: 'refund_processed', memberId, vars: { amount: rupeesText(ask.amountMinor) }, ref: { refundId: refundRef.id } });
     recordAudit(tx, audit, orgId, {
-      action: 'payment.refund', entityType: 'payment', entityId: pay.id, branchId, memberId, reason: ask.reason,
+      action: 'payment.refund',
+      entityType: 'payment',
+      entityId: pay.id,
+      branchId,
+      memberId,
+      reason: ask.reason,
       after: {
-        refundId: refundRef.id, amountMinor: ask.amountMinor, depositMinor: ask.depositMinor, method: ask.method, reference: ask.reference || null,
+        refundId: refundRef.id,
+        amountMinor: ask.amountMinor,
+        depositMinor: ask.depositMinor,
+        method: ask.method,
+        reference: ask.reference || null,
         ...(approval ? { refundRequestId: approval.refundRequestId } : {}),
         ...(creditNote ? { creditNote } : {}),
       },
@@ -359,8 +378,14 @@ export const refundPayment = query('payments-refund', refundSchema, async ({ act
 /** Debits the deposit ledger for the deposit part of a refund. */
 function takeDeposit(tx: Transaction, orgId: string, account: DocumentSnapshot, memberId: string, branchId: string, amount: number, refundId: string, actorUid: string) {
   postLedger(tx, orgId, account, {
-    memberId, branchId, type: 'DEPOSIT_REFUND', deltaMinor: -amount, reason: 'Deposit refunded to the member',
-    reference: { paymentId: refundId }, actorUid, approvedBy: actorUid,
+    memberId,
+    branchId,
+    type: 'DEPOSIT_REFUND',
+    deltaMinor: -amount,
+    reason: 'Deposit refunded to the member',
+    reference: { paymentId: refundId },
+    actorUid,
+    approvedBy: actorUid,
   });
 }
 
@@ -385,13 +410,23 @@ async function settle(orgId: string, refundId: string, refund: RazorpayRefund, a
     // What couldn't come out of the deposit refunds the fee instead: the payment counts only what left the deposit.
     if (taken < depositMinor) tx.update(db.doc(`orgs/${orgId}/payments/${r.get('refundOf')}`), { refundedDepositMinor: FieldValue.increment(taken - depositMinor) });
     tx.update(ref, {
-      status, depositTakenMinor: taken, 'gateway.refundId': refund.id, 'gateway.speedProcessed': refund.speed_processed ?? null, reference: refund.id,
-      lastError: FieldValue.delete(), settledAt: FieldValue.serverTimestamp(),
+      status,
+      depositTakenMinor: taken,
+      'gateway.refundId': refund.id,
+      'gateway.speedProcessed': refund.speed_processed ?? null,
+      reference: refund.id,
+      lastError: FieldValue.delete(),
+      settledAt: FieldValue.serverTimestamp(),
     });
     const creditNote = writeCredit(tx, orgId, cn, { refundId, paymentId: r.get('refundOf') as string, amountMinor: (r.get('amountMinor') as number) - taken, reason: r.get('reason') as string });
     queueWhatsApp(tx, { orgId, branchId: r.get('branchId'), event: 'refund_processed', memberId, vars: { amount: rupeesText(r.get('amountMinor') as number) }, ref: { refundId } });
     recordAudit(tx, audit, orgId, {
-      action: 'payment.refund', entityType: 'payment', entityId: r.get('refundOf'), branchId: r.get('branchId'), memberId, reason: r.get('reason'),
+      action: 'payment.refund',
+      entityType: 'payment',
+      entityId: r.get('refundOf'),
+      branchId: r.get('branchId'),
+      memberId,
+      reason: r.get('reason'),
       after: { refundId, amountMinor: r.get('amountMinor'), depositMinor, depositTakenMinor: taken, method: 'RAZORPAY', gatewayRefundId: refund.id, status, ...(creditNote ? { creditNote } : {}) },
     });
   });
@@ -415,8 +450,14 @@ async function release(orgId: string, refundId: string, why: string, audit: Audi
     const account = taken > 0 ? await tx.get(depositRef(orgId, memberId)) : null;
     if (account) {
       postLedger(tx, orgId, account, {
-        memberId, branchId: r.get('branchId'), type: 'DEPOSIT_ADJUSTMENT', deltaMinor: taken, reason: 'Refund failed: deposit restored',
-        reference: { paymentId: refundId }, actorUid: audit.actorUid, approvedBy: audit.actorUid,
+        memberId,
+        branchId: r.get('branchId'),
+        type: 'DEPOSIT_ADJUSTMENT',
+        deltaMinor: taken,
+        reason: 'Refund failed: deposit restored',
+        reference: { paymentId: refundId },
+        actorUid: audit.actorUid,
+        approvedBy: audit.actorUid,
       });
     }
     tx.update(ref, { status: refundMachine.assert(r.get('status'), 'FAILED'), failure: why, depositTakenMinor: 0, settledAt: FieldValue.serverTimestamp() });
@@ -425,7 +466,11 @@ async function release(orgId: string, refundId: string, why: string, audit: Audi
       ...(counted ? { refundedDepositMinor: FieldValue.increment(-counted) } : {}),
     });
     recordAudit(tx, audit, orgId, {
-      action: 'payment.refundFailed', entityType: 'payment', entityId: r.get('refundOf'), branchId: r.get('branchId'), memberId,
+      action: 'payment.refundFailed',
+      entityType: 'payment',
+      entityId: r.get('refundOf'),
+      branchId: r.get('branchId'),
+      memberId,
       after: { refundId, amountMinor: r.get('amountMinor'), depositRestoredMinor: taken, failure: why },
     });
     return r;
@@ -442,7 +487,11 @@ async function tellFailed(orgId: string, r: DocumentSnapshot, why: string) {
   if (!approval) return;
   const who = (r.get('memberName') as string | null | undefined) ?? (r.get('memberCode') as string | null | undefined) ?? null;
   const notice: Notice = {
-    orgId, kind: 'refund.failed', branchId: (r.get('branchId') as string | null | undefined) ?? null, key: `refund-failed-${r.id}`, link: LINKS.payments,
+    orgId,
+    kind: 'refund.failed',
+    branchId: (r.get('branchId') as string | null | undefined) ?? null,
+    key: `refund-failed-${r.id}`,
+    link: LINKS.payments,
     title: `Refund of ${rupeesText(r.get('amountMinor') as number)}${who ? ` to ${who}` : ''} did not go through`,
     body: `${why.endsWith('.') ? why : `${why}.`} Nothing was refunded: ask for the refund again if it is still due.`,
   };
@@ -458,11 +507,19 @@ async function complete(orgId: string, refundId: string, audit: AuditActor) {
     const cn = await readCredit(tx, orgId, r.get('refundOf') as string, refundId);
     tx.update(ref, { status: refundMachine.assert(r.get('status'), 'SUCCESS'), processedAt: FieldValue.serverTimestamp() });
     const creditNote = writeCredit(tx, orgId, cn, {
-      refundId, paymentId: r.get('refundOf') as string, amountMinor: (r.get('amountMinor') as number) - depositTakenOf(r), reason: r.get('reason') as string,
+      refundId,
+      paymentId: r.get('refundOf') as string,
+      amountMinor: (r.get('amountMinor') as number) - depositTakenOf(r),
+      reason: r.get('reason') as string,
     });
     recordAudit(tx, audit, orgId, {
-      action: 'payment.refundProcessed', entityType: 'payment', entityId: r.get('refundOf'), branchId: r.get('branchId'), memberId: r.get('memberId'),
-      before: { status: 'PENDING' }, after: { refundId, status: 'SUCCESS', gatewayRefundId: r.get('gateway.refundId') ?? null, ...(creditNote ? { creditNote } : {}) },
+      action: 'payment.refundProcessed',
+      entityType: 'payment',
+      entityId: r.get('refundOf'),
+      branchId: r.get('branchId'),
+      memberId: r.get('memberId'),
+      before: { status: 'PENDING' },
+      after: { refundId, status: 'SUCCESS', gatewayRefundId: r.get('gateway.refundId') ?? null, ...(creditNote ? { creditNote } : {}) },
     });
   });
 }
@@ -489,16 +546,27 @@ async function revive(orgId: string, refundId: string, refund: RazorpayRefund, a
     writeCredit(tx, orgId, cn, { refundId, paymentId: r.get('refundOf') as string, amountMinor: (r.get('amountMinor') as number) - taken, reason: r.get('reason') as string });
     const note = 'Razorpay refunded this after it had been marked failed. Check the member was not refunded again.';
     tx.update(ref, {
-      status: refundMachine.assert(r.get('status'), 'NEEDS_ATTENTION'), note, depositTakenMinor: taken, failure: null, 'gateway.refundId': refund.id, reference: refund.id,
-      gatewayStatus: refund.status, revivedAt: FieldValue.serverTimestamp(),
+      status: refundMachine.assert(r.get('status'), 'NEEDS_ATTENTION'),
+      note,
+      depositTakenMinor: taken,
+      failure: null,
+      'gateway.refundId': refund.id,
+      reference: refund.id,
+      gatewayStatus: refund.status,
+      revivedAt: FieldValue.serverTimestamp(),
     });
     tx.update(db.doc(`orgs/${orgId}/payments/${r.get('refundOf')}`), {
       refundedMinor: FieldValue.increment(r.get('amountMinor') as number),
       ...(taken ? { refundedDepositMinor: FieldValue.increment(taken) } : {}),
     });
     recordAudit(tx, audit, orgId, {
-      action: 'payment.refundRevived', entityType: 'payment', entityId: r.get('refundOf'), branchId: r.get('branchId'), memberId,
-      before: { status: 'FAILED' }, after: { refundId, status: 'NEEDS_ATTENTION', gatewayRefundId: refund.id, gatewayStatus: refund.status, depositTakenMinor: taken },
+      action: 'payment.refundRevived',
+      entityType: 'payment',
+      entityId: r.get('refundOf'),
+      branchId: r.get('branchId'),
+      memberId,
+      before: { status: 'FAILED' },
+      after: { refundId, status: 'NEEDS_ATTENTION', gatewayRefundId: refund.id, gatewayStatus: refund.status, depositTakenMinor: taken },
     });
   });
 }
@@ -616,9 +684,10 @@ export async function askApproved(orgId: string, refundId: string, audit: AuditA
  */
 export async function handleRefundEvent(orgId: string, branchId: string, refund: RazorpayRefund & { notes?: Record<string, string> }) {
   const refundId = refund.notes?.refundId;
-  const found = refundId && /^[\w-]{1,128}$/.test(refundId)
-    ? await db.doc(`orgs/${orgId}/payments/${refundId}`).get()
-    : (await db.collection(`orgs/${orgId}/payments`).where('gateway.refundId', '==', refund.id).limit(1).get()).docs[0];
+  const found =
+    refundId && /^[\w-]{1,128}$/.test(refundId)
+      ? await db.doc(`orgs/${orgId}/payments/${refundId}`).get()
+      : (await db.collection(`orgs/${orgId}/payments`).where('gateway.refundId', '==', refund.id).limit(1).get()).docs[0];
   if (!found?.exists || found.get('purpose') !== 'REFUND' || found.get('branchId') !== branchId) {
     logger.warn('razorpayWebhook: refund not found', { orgId, branchId, gatewayRefundId: refund.id });
     return 'unknown refund';

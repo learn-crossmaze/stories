@@ -51,14 +51,45 @@ const { ExpensePage } = await import('../admin/expenses/ExpensePage');
 const { BillsDuePage } = await import('../admin/expenses/BillsDue');
 const { ExpenseSettingsPage } = await import('../admin/expenses/ExpenseSettings');
 
-const form = { categories: [{ id: 'stationery', name: 'Stationery and printing', active: true }, { id: 'rent', name: 'Rent', active: true }], limit: { value: 500000, from: 'org' }, dueSoonDays: 3 };
+const form = {
+  categories: [
+    { id: 'stationery', name: 'Stationery and printing', active: true },
+    { id: 'rent', name: 'Rent', active: true },
+  ],
+  limit: { value: 500000, from: 'org' },
+  dueSoonDays: 3,
+};
 const expense = (over: Partial<Expense> = {}): Expense => ({
-  expenseId: 'x1', number: 'EX-CEN-00001', branchId: 'cen', kind: 'EXPENSE', category: { id: 'stationery', name: 'Stationery and printing' },
-  vendor: 'Corner stationers', description: 'Printer paper', billNumber: '', billDate: '2026-12-17', amountMinor: 120000, gstMinor: 0, dueOn: null,
-  file: { fileName: 'bill.pdf', contentType: 'application/pdf' }, noBillReason: '', status: 'SUBMITTED', approval: { level: 'BRANCH', limitMinor: 500000 },
-  createdBy: { uid: 'lib', name: 'Ravi' }, submittedAt: '2026-12-17T05:00:00Z', decidedBy: null, decidedAt: null, decisionNote: '', paid: null, createdAt: null, updatedAt: null, ...over,
+  expenseId: 'x1',
+  number: 'EX-CEN-00001',
+  branchId: 'cen',
+  kind: 'EXPENSE',
+  category: { id: 'stationery', name: 'Stationery and printing' },
+  vendor: 'Corner stationers',
+  description: 'Printer paper',
+  billNumber: '',
+  billDate: '2026-12-17',
+  amountMinor: 120000,
+  gstMinor: 0,
+  dueOn: null,
+  file: { fileName: 'bill.pdf', contentType: 'application/pdf' },
+  noBillReason: '',
+  status: 'SUBMITTED',
+  approval: { level: 'BRANCH', limitMinor: 500000 },
+  createdBy: { uid: 'lib', name: 'Ravi' },
+  submittedAt: '2026-12-17T05:00:00Z',
+  decidedBy: null,
+  decidedAt: null,
+  decisionNote: '',
+  paid: null,
+  createdAt: null,
+  updatedAt: null,
+  ...over,
 });
-const detail = (over: Partial<Expense> = {}, can: Partial<ExpenseDetail['can']> = {}): ExpenseDetail => ({ expense: expense(over), can: { edit: false, withdraw: false, decide: false, pay: false, payFromPetty: false, ...can } });
+const detail = (over: Partial<Expense> = {}, can: Partial<ExpenseDetail['can']> = {}): ExpenseDetail => ({
+  expense: expense(over),
+  can: { edit: false, withdraw: false, decide: false, pay: false, payFromPetty: false, ...can },
+});
 
 const route = (path: string) =>
   render(
@@ -81,7 +112,13 @@ describe('raising an expense', () => {
   it('checks the form first, needs a due date for a bill, and sends it for approval in paise', async () => {
     const user = userEvent.setup();
     world.respond = ((d: Sent) =>
-      d.action === 'expenses-list' ? { seesAll: false, expenses: [] } : d.action === 'expenses-form' ? form : d.action === 'expenses-save' ? { expenseId: 'x9', number: 'EX-CEN-00009', status: 'SUBMITTED' } : {}) as never;
+      d.action === 'expenses-list'
+        ? { seesAll: false, expenses: [] }
+        : d.action === 'expenses-form'
+          ? form
+          : d.action === 'expenses-save'
+            ? { expenseId: 'x9', number: 'EX-CEN-00009', status: 'SUBMITTED' }
+            : {}) as never;
     route(paths.adminExpenses);
     await user.click(await screen.findByRole('button', { name: ex.newExpense }));
     const dialog = await screen.findByRole('dialog', { name: ex.newTitle });
@@ -105,8 +142,18 @@ describe('raising an expense', () => {
     await user.click(within(dialog).getByRole('button', { name: ex.saveSubmit }));
     await waitFor(() => expect(sent('expenses-save')).toHaveLength(1));
     expect(sent('expenses-save')[0]).toMatchObject({
-      orgId: 'corp', branchId: 'cen', expenseId: null, kind: 'BILL', categoryId: 'stationery', vendor: 'City Power', amountMinor: 450050, gstMinor: 68682,
-      dueOn: '2026-12-28', file: null, noBillReason: 'Sent by email, to print', submit: true,
+      orgId: 'corp',
+      branchId: 'cen',
+      expenseId: null,
+      kind: 'BILL',
+      categoryId: 'stationery',
+      vendor: 'City Power',
+      amountMinor: 450050,
+      gstMinor: 68682,
+      dueOn: '2026-12-28',
+      file: null,
+      noBillReason: 'Sent by email, to print',
+      submit: true,
     });
     expect(await screen.findByText(ex.submitted('EX-CEN-00009'))).toBeInTheDocument();
   });
@@ -114,7 +161,15 @@ describe('raising an expense', () => {
   it('keeps a draft without its bill', async () => {
     const user = userEvent.setup();
     world.respond = ((d: Sent) =>
-      d.action === 'expenses-list' ? { seesAll: false, expenses: [] } : d.action === 'expenses-form' ? form : d.action === 'expenses-save' ? { expenseId: 'x9', number: 'EX-CEN-00009', status: 'DRAFT' } : d.action === 'expenses-get' ? detail({ status: 'DRAFT', expenseId: 'x9', number: 'EX-CEN-00009' }, { edit: true }) : {}) as never;
+      d.action === 'expenses-list'
+        ? { seesAll: false, expenses: [] }
+        : d.action === 'expenses-form'
+          ? form
+          : d.action === 'expenses-save'
+            ? { expenseId: 'x9', number: 'EX-CEN-00009', status: 'DRAFT' }
+            : d.action === 'expenses-get'
+              ? detail({ status: 'DRAFT', expenseId: 'x9', number: 'EX-CEN-00009' }, { edit: true })
+              : {}) as never;
     route(paths.adminExpenses);
     await user.click(await screen.findByRole('button', { name: ex.newExpense }));
     const dialog = await screen.findByRole('dialog', { name: ex.newTitle });

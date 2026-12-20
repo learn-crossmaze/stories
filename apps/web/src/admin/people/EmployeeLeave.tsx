@@ -21,7 +21,7 @@ export function EmployeeLeavePanel({ orgId, employee, canApprove, canAdjust }: {
   const { claims, user } = useAuth();
   const self = !!employee.uid && employee.uid === user?.uid;
   const [year, setYear] = useState(todayIST().slice(0, 4));
-  const own = self && !canApprove && !canAdjust ? employee.uid ?? undefined : undefined;
+  const own = self && !canApprove && !canAdjust ? (employee.uid ?? undefined) : undefined;
   const data = useAsync(async () => {
     const [types, balance, requests, ledger, byBranch, policies] = await Promise.all([
       listLeaveTypes(orgId),
@@ -49,8 +49,7 @@ export function EmployeeLeavePanel({ orgId, employee, canApprove, canAdjust }: {
   const now = Number(todayIST().slice(0, 4));
   const today = todayIST();
   const working = employee.status !== 'OFFBOARDED' && employee.status !== 'DRAFT';
-  const mayCancel = (r: LeaveRequest) =>
-    (r.status === 'PENDING' || r.status === 'APPROVED') && (self ? r.status === 'PENDING' || r.from > today : canAdjust);
+  const mayCancel = (r: LeaveRequest) => (r.status === 'PENDING' || r.status === 'APPROVED') && (self ? r.status === 'PENDING' || r.from > today : canAdjust);
 
   if (data.loading && !data.data) return <SkeletonRows />;
   if (data.error || !data.data) return <ErrorState message={data.error ?? t.errorGeneric} onRetry={data.reload} />;
@@ -163,7 +162,9 @@ export function EmployeeLeavePanel({ orgId, employee, canApprove, canAdjust }: {
           }}
         />
       )}
-      {adjusting && <AdjustBalanceDialog orgId={orgId} employee={employee} types={d.types.filter((ty) => ty.status === 'ACTIVE')} year={year} onClose={() => setAdjusting(false)} onDone={data.reload} />}
+      {adjusting && (
+        <AdjustBalanceDialog orgId={orgId} employee={employee} types={d.types.filter((ty) => ty.status === 'ACTIVE')} year={year} onClose={() => setAdjusting(false)} onDone={data.reload} />
+      )}
       {cancelling && <CancelLeaveDialog orgId={orgId} request={cancelling} own={self} onClose={() => setCancelling(null)} onDone={data.reload} />}
       {assigning && (
         <AssignPolicyDialog

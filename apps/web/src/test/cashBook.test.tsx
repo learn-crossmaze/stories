@@ -49,22 +49,63 @@ const { CashReportsPage } = await import('../admin/cash/CashReports');
 const { paiseOf, paiseOrZero } = await import('../admin/cash/parts');
 
 const entry = (over: Partial<Entry> = {}): Entry => ({
-  entryId: 'p_pay1', number: 1, day: '2026-12-18', book: 'DRAWER', kind: 'PAYMENT', direction: 'IN', amountMinor: 50000, balanceAfterMinor: 150000,
-  note: 'Plan payment', paidTo: null, hasReceipt: false, noReceiptReason: null,
-  payment: { paymentId: 'pay1', memberId: 'm1', memberCode: 'CEN-0001', purpose: 'SUBSCRIPTION' }, handover: null, expense: null, corrects: null, by: 'Ravi', at: null, ...over,
+  entryId: 'p_pay1',
+  number: 1,
+  day: '2026-12-18',
+  book: 'DRAWER',
+  kind: 'PAYMENT',
+  direction: 'IN',
+  amountMinor: 50000,
+  balanceAfterMinor: 150000,
+  note: 'Plan payment',
+  paidTo: null,
+  hasReceipt: false,
+  noReceiptReason: null,
+  payment: { paymentId: 'pay1', memberId: 'm1', memberCode: 'CEN-0001', purpose: 'SUBSCRIPTION' },
+  handover: null,
+  expense: null,
+  corrects: null,
+  by: 'Ravi',
+  at: null,
+  ...over,
 });
 const day = (over: Partial<DayBook> = {}): DayBook => ({
-  today: '2026-12-18', day: '2026-12-18', openDay: '2026-12-18',
+  today: '2026-12-18',
+  day: '2026-12-18',
+  openDay: '2026-12-18',
   book: { drawerMinor: 150000, pettyMinor: 20000, inTransitMinor: 0, closedThrough: '2026-12-17', lastDay: '2026-12-18' },
-  figures: { open: { drawerMinor: 100000, pettyMinor: 20000 }, drawerInMinor: 50000, drawerOutMinor: 0, pettyInMinor: 0, pettyOutMinor: 0, entryCount: 1, kinds: { PAYMENT: { inMinor: 50000, count: 1 } } },
+  figures: {
+    open: { drawerMinor: 100000, pettyMinor: 20000 },
+    drawerInMinor: 50000,
+    drawerOutMinor: 0,
+    pettyInMinor: 0,
+    pettyOutMinor: 0,
+    entryCount: 1,
+    kinds: { PAYMENT: { inMinor: 50000, count: 1 } },
+  },
   close: null,
   entries: [entry()],
   ...over,
 });
 const handover = (over: Partial<Handover> = {}): Handover => ({
-  handoverId: 'h1', number: 'CH-CEN-0001', branchId: 'cen', branchName: 'Central', amountMinor: 100000, status: 'SUBMITTED',
-  from: { uid: 'lib', name: 'Ravi' }, to: { uid: 'me', name: 'Meera' }, note: '', day: '2026-12-18', countedMinor: null, differenceMinor: null,
-  flagged: false, decidedBy: null, decisionNote: '', createdAt: null, decidedAt: null, ...over,
+  handoverId: 'h1',
+  number: 'CH-CEN-0001',
+  branchId: 'cen',
+  branchName: 'Central',
+  amountMinor: 100000,
+  status: 'SUBMITTED',
+  from: { uid: 'lib', name: 'Ravi' },
+  to: { uid: 'me', name: 'Meera' },
+  note: '',
+  day: '2026-12-18',
+  countedMinor: null,
+  differenceMinor: null,
+  flagged: false,
+  decidedBy: null,
+  decisionNote: '',
+  createdAt: null,
+  decidedAt: null,
+  ...over,
 });
 
 const route = (path: string) =>
@@ -156,7 +197,12 @@ describe('the day', () => {
     world.respond = ((d: Sent) =>
       d.action === 'cash-book'
         ? d.day === '2026-12-19'
-          ? day({ day: '2026-12-19', openDay: '2026-12-19', book: { ...day().book, ...closed }, entries: [entry({ entryId: 'e9', number: 9, day: '2026-12-19', kind: 'OTHER_IN', note: 'Late cash', payment: null })] })
+          ? day({
+              day: '2026-12-19',
+              openDay: '2026-12-19',
+              book: { ...day().book, ...closed },
+              entries: [entry({ entryId: 'e9', number: 9, day: '2026-12-19', kind: 'OTHER_IN', note: 'Late cash', payment: null })],
+            })
           : day({ openDay: '2026-12-19', book: { ...day().book, ...closed } })
         : {}) as never;
     route(paths.adminCash);
@@ -188,7 +234,15 @@ describe('the day', () => {
 
   it('shows the delivery fees still with riders, and enters those received at the counter', async () => {
     const user = userEvent.setup();
-    const fee = (deliveryId: string, memberName: string) => ({ deliveryId, memberName, memberCode: 'CEN-0002', date: '2026-12-18', amountMinor: 5000, with: { uid: 'r1', name: 'Ravi' }, reportedAt: null });
+    const fee = (deliveryId: string, memberName: string) => ({
+      deliveryId,
+      memberName,
+      memberCode: 'CEN-0002',
+      date: '2026-12-18',
+      amountMinor: 5000,
+      with: { uid: 'r1', name: 'Ravi' },
+      reportedAt: null,
+    });
     world.respond = ((d: Sent) =>
       d.action === 'cash-book'
         ? day()
@@ -224,8 +278,7 @@ describe('handovers', () => {
   it('lists those waiting for the person who receives cash, and sends the amount they counted', async () => {
     const user = userEvent.setup();
     world.claims = { v: 1, sa: false, o: { corp: { r: ['FIN'], b: ['*'] } } };
-    world.respond = ((d: Sent) =>
-      d.action === 'cash-book' ? day() : d.action === 'cash-handovers' ? { handovers: d.branchId ? [] : [handover()] } : {}) as never;
+    world.respond = ((d: Sent) => (d.action === 'cash-book' ? day() : d.action === 'cash-handovers' ? { handovers: d.branchId ? [] : [handover()] } : {})) as never;
     route(`${paths.adminCash}?tab=handovers`);
     expect(await screen.findByRole('heading', { name: cb.waitingForYou })).toBeInTheDocument();
     // The server answers with the ones handed to them (asked for with no branch).
@@ -252,12 +305,30 @@ describe('cash reports', () => {
       d.action === 'cash-month'
         ? {
             month: d.month,
-            rows: [{ day: '2026-12-18', drawer: { openMinor: 100000, inMinor: 50000, outMinor: 0, closeMinor: 150000 }, petty: { openMinor: 0, inMinor: 0, outMinor: 0, closeMinor: 0 }, kinds: { PAYMENT: { inMinor: 50000, count: 1 } }, entryCount: 1, counted: { countedMinor: 149000, differenceMinor: -1000 } }],
+            rows: [
+              {
+                day: '2026-12-18',
+                drawer: { openMinor: 100000, inMinor: 50000, outMinor: 0, closeMinor: 150000 },
+                petty: { openMinor: 0, inMinor: 0, outMinor: 0, closeMinor: 0 },
+                kinds: { PAYMENT: { inMinor: 50000, count: 1 } },
+                entryCount: 1,
+                counted: { countedMinor: 149000, differenceMinor: -1000 },
+              },
+            ],
             kinds: { PAYMENT: { inMinor: 50000, outMinor: 0, count: 1 } },
-            totals: { drawer: { openMinor: 100000, inMinor: 50000, outMinor: 0, closeMinor: 150000 }, petty: { openMinor: 0, inMinor: 0, outMinor: 0, closeMinor: 0 }, differenceMinor: -1000, daysClosed: 1 },
+            totals: {
+              drawer: { openMinor: 100000, inMinor: 50000, outMinor: 0, closeMinor: 150000 },
+              petty: { openMinor: 0, inMinor: 0, outMinor: 0, closeMinor: 0 },
+              differenceMinor: -1000,
+              daysClosed: 1,
+            },
           }
         : d.action === 'cash-overview'
-          ? { today: '2026-12-18', branches: [{ branchId: 'cen', name: 'Central', code: 'CEN', drawerMinor: 150000, pettyMinor: 20000, inTransitMinor: 0, closedThrough: null, lastDay: null, lastClose: null }], totals: { drawerMinor: 150000, pettyMinor: 20000, inTransitMinor: 0 } }
+          ? {
+              today: '2026-12-18',
+              branches: [{ branchId: 'cen', name: 'Central', code: 'CEN', drawerMinor: 150000, pettyMinor: 20000, inTransitMinor: 0, closedThrough: null, lastDay: null, lastClose: null }],
+              totals: { drawerMinor: 150000, pettyMinor: 20000, inTransitMinor: 0 },
+            }
           : {}) as never;
     route(paths.adminCashReports);
     expect(await screen.findByRole('heading', { name: cb.navReports, level: 1 })).toBeInTheDocument();

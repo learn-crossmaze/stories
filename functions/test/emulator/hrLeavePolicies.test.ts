@@ -29,7 +29,8 @@ const balance = async (employeeId = workerId) => (await db.doc(`orgs/${org}/leav
 const balanceNext = async () => (await db.doc(`orgs/${org}/leaveBalances/${workerId}_${nextMonth(thisMonth).slice(0, 4)}`).get()).data();
 const config = async () => (await db.doc(`orgs/${org}/config/leave`).get()).data();
 const rules = (over: Partial<PolicyRules> = {}): PolicyRules => ({ ...standardRules(), ...over });
-const save = (by: TestUser, name: string, r: PolicyRules, policyId?: string) => call<{ policyId: string; from: string | null }>(policies.save, by, { orgId: org, name, rules: r, ...(policyId ? { policyId } : {}) });
+const save = (by: TestUser, name: string, r: PolicyRules, policyId?: string) =>
+  call<{ policyId: string; from: string | null }>(policies.save, by, { orgId: org, name, rules: r, ...(policyId ? { policyId } : {}) });
 // Six days of casual leave, credited once the three months of probation are over; nothing else.
 const probation = rules({ types: { casual: { annualQuota: 6, accrual: 'AFTER_PROBATION', carryForwardMax: 0, encashable: false } }, otherTypes: false, probationMonths: 3 });
 

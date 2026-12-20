@@ -84,7 +84,11 @@ async function indexEmployees(orgId: string, branchId: string | null, writer: Fi
   const paid = new Set<string>();
   const ids = employees.docs.map((e) => e.id);
   for (let i = 0; i < ids.length; i += 30) {
-    const salaries = await db.collection(`orgs/${orgId}/salaries`).where('employeeId', 'in', ids.slice(i, i + 30)).select('employeeId').get();
+    const salaries = await db
+      .collection(`orgs/${orgId}/salaries`)
+      .where('employeeId', 'in', ids.slice(i, i + 30))
+      .select('employeeId')
+      .get();
     for (const s of salaries.docs) paid.add(s.get('employeeId') as string);
   }
   return employees.docs.flatMap((e, n) => {
@@ -208,21 +212,17 @@ export async function fillInOlderRecords(budgetMs = FILL_BUDGET_MS): Promise<num
  * Which member details the organization needs on file (Records missing details; employees' are HR's settings). Those
  * left out are not listed or counted; the records keep what they lack either way, so a change shows at once.
  */
-export const setNeeds = command(
-  'records-setNeeds',
-  z.strictObject({ orgId: id, members: z.array(z.enum(MEMBER_DETAILS)).max(MEMBER_DETAILS.length) }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('config.manage', input.orgId, undefined, tx);
-    const before = await tx.get(detailsConfigRef(input.orgId));
-    const members = MEMBER_DETAILS.filter((d) => input.members.includes(d));
-    tx.set(detailsConfigRef(input.orgId), { members, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, { merge: true });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'config.details',
-      entityType: 'config',
-      entityId: 'details',
-      before: { members: (before.get('members') as string[] | undefined) ?? DEFAULT_MEMBER_NEEDS },
-      after: { members },
-    });
-    return { members };
-  },
-);
+export const setNeeds = command('records-setNeeds', z.strictObject({ orgId: id, members: z.array(z.enum(MEMBER_DETAILS)).max(MEMBER_DETAILS.length) }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('config.manage', input.orgId, undefined, tx);
+  const before = await tx.get(detailsConfigRef(input.orgId));
+  const members = MEMBER_DETAILS.filter((d) => input.members.includes(d));
+  tx.set(detailsConfigRef(input.orgId), { members, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, { merge: true });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'config.details',
+    entityType: 'config',
+    entityId: 'details',
+    before: { members: (before.get('members') as string[] | undefined) ?? DEFAULT_MEMBER_NEEDS },
+    after: { members },
+  });
+  return { members };
+});

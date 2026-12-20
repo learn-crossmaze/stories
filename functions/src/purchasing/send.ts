@@ -51,7 +51,18 @@ async function renderOrder(orgId: string, order: FirebaseFirestore.DocumentSnaps
     brand: await letterheadBrand(brandingOf(org)),
   };
   const bytes = await purchaseOrderPdf(
-    { number: o.number, status: o.status, orderDate: o.orderDate, expectedOn: o.expectedOn, notes: o.notes, lines: o.lines, totals: o.totals, vendor: o.vendor, approvedBy: o.decidedBy?.name ?? null, raisedBy: o.createdBy.name },
+    {
+      number: o.number,
+      status: o.status,
+      orderDate: o.orderDate,
+      expectedOn: o.expectedOn,
+      notes: o.notes,
+      lines: o.lines,
+      totals: o.totals,
+      vendor: o.vendor,
+      approvedBy: o.decidedBy?.name ?? null,
+      raisedBy: o.createdBy.name,
+    },
     head,
   );
   return { bytes, fileName: `${o.number}.pdf`, o, branch: head.branch };

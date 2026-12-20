@@ -49,7 +49,8 @@ export interface ShopOrder {
   cancelledAt: string | null;
 }
 
-export const listOrders = (orgId: string, branchId: string, status?: OrderStatus) => call<{ orders: ShopOrder[] }>('shop-orders', { orgId, branchId, ...(status ? { status } : {}) }).then((r) => r.orders);
+export const listOrders = (orgId: string, branchId: string, status?: OrderStatus) =>
+  call<{ orders: ShopOrder[] }>('shop-orders', { orgId, branchId, ...(status ? { status } : {}) }).then((r) => r.orders);
 export const sellAtCounter = (
   orgId: string,
   branchId: string,

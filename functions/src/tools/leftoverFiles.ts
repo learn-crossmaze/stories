@@ -48,7 +48,9 @@ const { leftoversCsv, removeAll, scanAll, storageFiles, judge, plainReader, tall
 
 const name = bucketName ?? `${projectId}.firebasestorage.app`;
 const store = storageFiles(getStorage().bucket(name));
-const where = process.env.FIRESTORE_EMULATOR_HOST ? `the emulators (Firestore ${process.env.FIRESTORE_EMULATOR_HOST}, Storage ${process.env.FIREBASE_STORAGE_EMULATOR_HOST ?? 'not set'})` : 'production';
+const where = process.env.FIRESTORE_EMULATOR_HOST
+  ? `the emulators (Firestore ${process.env.FIRESTORE_EMULATOR_HOST}, Storage ${process.env.FIREBASE_STORAGE_EMULATOR_HOST ?? 'not set'})`
+  : 'production';
 const mb = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`;
 
 /** The Google account the credentials belong to, as Google tells it (null: it can't be found, or on the emulators). */
@@ -136,7 +138,10 @@ await recordAuditNow(ctx, null, {
   after: { ...tally(going), ...who, kept: { inUse: still.inUse, tooNew: still.tooNew }, paths: going.map((f) => f.path) },
   reason: 'leftover-files script',
 });
-const failed = await removeAll(store, going.map((f) => f.path));
+const failed = await removeAll(
+  store,
+  going.map((f) => f.path),
+);
 const failedPaths = new Set(failed.map((f) => f.path));
 const gone = going.filter((f) => !failedPaths.has(f.path));
 console.log(`\nDeleted ${gone.length} files (${mb(tally(gone).bytes)}).`);

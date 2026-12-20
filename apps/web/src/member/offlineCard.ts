@@ -34,7 +34,14 @@ export function saveCards(uid: string, cards: SavedCard[]) {
     uid,
     savedAt: new Date().toISOString(),
     cards: cards.map(({ memberId, orgName, branchName, branchPhone, fullName, code, validUntil, guardianName, brand }) => ({
-      memberId, orgName, branchName, branchPhone: branchPhone ?? null, fullName, code, validUntil: validUntil ?? null, guardianName: guardianName ?? null,
+      memberId,
+      orgName,
+      branchName,
+      branchPhone: branchPhone ?? null,
+      fullName,
+      code,
+      validUntil: validUntil ?? null,
+      guardianName: guardianName ?? null,
       // The organization's look only (logo address, colour, short name), so the saved card looks like the live one.
       brand: brand ? { shortName: brand.shortName ?? null, color: brand.color ?? null, logoUrl: brand.logoUrl ?? null } : null,
     })),

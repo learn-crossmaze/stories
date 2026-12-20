@@ -54,10 +54,7 @@ export function EmployeeProfilePage() {
   const perm = (p: Permission) => !!e && (e.branchId ? can(claims, p, orgId, e.branchId) : can(claims, p, orgId) && branchScope(claims, orgId) === 'ALL');
   const canPrivate = !!e && perm('employees.privateData');
   const canBank = !!e && perm('employees.bank');
-  const profile = useAsync(
-    () => (e && (canPrivate || canBank) ? getPrivateProfile(orgId, e.id) : Promise.resolve({} as PrivateProfile)),
-    [orgId, e?.id, canPrivate, canBank],
-  );
+  const profile = useAsync(() => (e && (canPrivate || canBank) ? getPrivateProfile(orgId, e.id) : Promise.resolve({} as PrivateProfile)), [orgId, e?.id, canPrivate, canBank]);
   // Read once per employee; what writes history (edit, a status change, linking the account) reloads it below.
   const history = useAsync(() => (e ? listHistory(orgId, e.id) : Promise.resolve([])), [orgId, e?.id]);
   // ?tab=access (from Staff access) opens a tab directly.
@@ -105,12 +102,12 @@ export function EmployeeProfilePage() {
         <div className="profile-head">
           <EmployeePhoto orgId={orgId} employee={e} canEdit={(canEdit || e.uid === user?.uid) && e.status !== 'OFFBOARDED'} onChanged={employee.reload} />
           <div>
-          <h1>{e.fullName}</h1>
-          <p className="muted">
-            <span className="mono">{e.code}</span> · {e.designationName ?? ht.notSet} · {e.branchId ? branchName(e.branchId) : ht.headOffice}
-          </p>
-          {e.status === 'NOTICE_PERIOD' && e.noticeEndDate && <p>{ht.noticeUntil(e.noticeEndDate)}</p>}
-          {(e.status === 'OFFBOARDING' || e.status === 'OFFBOARDED') && e.exitDate && <p>{ht.exitOn(e.exitDate)}</p>}
+            <h1>{e.fullName}</h1>
+            <p className="muted">
+              <span className="mono">{e.code}</span> · {e.designationName ?? ht.notSet} · {e.branchId ? branchName(e.branchId) : ht.headOffice}
+            </p>
+            {e.status === 'NOTICE_PERIOD' && e.noticeEndDate && <p>{ht.noticeUntil(e.noticeEndDate)}</p>}
+            {(e.status === 'OFFBOARDING' || e.status === 'OFFBOARDED') && e.exitDate && <p>{ht.exitOn(e.exitDate)}</p>}
           </div>
         </div>
         <div className="row">
@@ -134,7 +131,6 @@ export function EmployeeProfilePage() {
       )}
 
       <Tabs
-
         idBase={tabsId}
         value={tab}
         onChange={setTab}
@@ -152,8 +148,7 @@ export function EmployeeProfilePage() {
           { value: 'access' as const, label: ht.tabAccess },
         ]}
       />
-<TabPanel idBase={tabsId} value={tab}>
-
+      <TabPanel idBase={tabsId} value={tab}>
         {tab === 'overview' && (
           <div className="panels">
             <section className="card">
@@ -244,9 +239,7 @@ export function EmployeeProfilePage() {
 
         {tab === 'leave' && <EmployeeLeavePanel orgId={orgId} employee={e} canApprove={perm('leave.approve')} canAdjust={perm('leave.adjust')} />}
 
-        {tab === 'salary' && (
-          <EmployeeSalaryPanel orgId={orgId} employee={e} canView={perm('salary.view')} canEdit={perm('salary.edit')} canSeePayslips={perm('payslips.viewAll')} />
-        )}
+        {tab === 'salary' && <EmployeeSalaryPanel orgId={orgId} employee={e} canView={perm('salary.view')} canEdit={perm('salary.edit')} canSeePayslips={perm('payslips.viewAll')} />}
 
         {tab === 'bank' && canBank && <BankPanel orgId={orgId} employee={e} profile={p} canEdit={e.status !== 'OFFBOARDED'} onSaved={refresh} />}
 
@@ -376,7 +369,7 @@ export function EmployeeProfilePage() {
             }}
           />
         )}
-</TabPanel>
+      </TabPanel>
     </>
   );
 }

@@ -19,16 +19,16 @@ each of its files is audited (D83).
 
 The module is `incidents` (Off on live until switched on).
 
-| Permission | Who | What |
-| --- | --- | --- |
-| `incidents.record` | Branch Owner, Senior Librarian, Librarian, Delivery person, HR Admin | Record an incident at the branch |
-| `incidents.view` | Branch Owner, Senior Librarian, HR Admin | See the branch's incidents (not restricted ones) and the report |
-| `incidents.manage` | Branch Owner, Senior Librarian, HR Admin | Handle them: give one to someone, add and remove actions, close and open again |
-| `incidents.restricted` | Branch Owner, HR Admin | See restricted incidents and mark one restricted or lift it |
+| Permission             | Who                                                                  | What                                                                           |
+| ---------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `incidents.record`     | Branch Owner, Senior Librarian, Librarian, Delivery person, HR Admin | Record an incident at the branch                                               |
+| `incidents.view`       | Branch Owner, Senior Librarian, HR Admin                             | See the branch's incidents (not restricted ones) and the report                |
+| `incidents.manage`     | Branch Owner, Senior Librarian, HR Admin                             | Handle them: give one to someone, add and remove actions, close and open again |
+| `incidents.restricted` | Branch Owner, HR Admin                                               | See restricted incidents and mark one restricted or lift it                    |
 
 Every permission is checked at the incident's own branch. **The people handling an incident** — whoever recorded it,
 its handler and the owners of its actions (`involved`) — see it whatever their permissions, and find it under
-*Mine*, while they are still staff at its branch: once their membership ends or is suspended, or they move to another
+_Mine_, while they are still staff at its branch: once their membership ends or is suspended, or they move to another
 branch, their part in it no longer counts. Anyone at the branch may be chosen as handler or owner; the handler
 chooses an action's owner from the branch's staff as a manager does (`incidents-staff`, asked about the incident).
 Someone who may not see an incident is told it was not found. Whoever recorded it may change it while nobody has taken it in hand; after that its handler and those who
@@ -43,7 +43,7 @@ incident names it (`RECORD_IN_USE`). Anyone else is kept by the name typed.
 
 States ([moves](STATE_MACHINES.md#incident-incident)): **Reported** → **Being handled** (given to someone) →
 **Closed** (with an outcome; only once every action is done or removed, `INCIDENT_ACTIONS_OPEN`); a reported incident
-may be closed at once; a closed one is opened again with a reason (back to *Being handled*). Nothing changes on a
+may be closed at once; a closed one is opened again with a reason (back to _Being handled_). Nothing changes on a
 closed incident (`INCIDENT_CLOSED`).
 
 **Follow-up actions** (at most 30): what is to be done, who does it (someone at the branch, told by a notice), by
@@ -68,11 +68,11 @@ names.
 
 ## 4. Notices
 
-| When | To | Notice |
-| --- | --- | --- |
-| An incident is recorded | those who manage the branch's incidents (for a restricted one: who also see restricted ones) | *An incident was recorded* (`incident_reported`) |
-| It is given to someone | its handler | *An incident was given to you to handle* (`incident_assigned`) |
-| An action is added | its owner (unless they added it) | the same notice (`incident_assigned`, kind `incident.action`) |
+| When                    | To                                                                                           | Notice                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| An incident is recorded | those who manage the branch's incidents (for a restricted one: who also see restricted ones) | _An incident was recorded_ (`incident_reported`)               |
+| It is given to someone  | its handler                                                                                  | _An incident was given to you to handle_ (`incident_assigned`) |
+| An action is added      | its owner (unless they added it)                                                             | the same notice (`incident_assigned`, kind `incident.action`)  |
 
 Notices are sent after the commit, keyed by the request (D24), and link to `/ops/incidents/{incidentId}`.
 

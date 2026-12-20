@@ -109,7 +109,14 @@ function NoteDialog({ orgId, memberId, editing, onClose, onSaved }: { orgId: str
         {removing ? (
           <p className="muted">{lt.noteRemoveBody}</p>
         ) : (
-          <TextArea label={editing.kind === 'correct' ? lt.noteCorrectionLabel : lt.noteLabel} hint={lt.noteHint} value={text} onChange={setText} rows={4} error={touched && invalid ? lt.noteRequired : undefined} />
+          <TextArea
+            label={editing.kind === 'correct' ? lt.noteCorrectionLabel : lt.noteLabel}
+            hint={lt.noteHint}
+            value={text}
+            onChange={setText}
+            rows={4}
+            error={touched && invalid ? lt.noteRequired : undefined}
+          />
         )}
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={removing ? lt.noteRemove : lt.noteSave} onCancel={onClose} danger={removing} />

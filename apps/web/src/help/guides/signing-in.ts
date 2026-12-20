@@ -3,8 +3,7 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'signing-in',
   title: 'The code we email after you sign in',
-  summary:
-    'Super Admins and Branch Owners take one more step each time they sign in: Stories emails them a 6-digit code, and they enter it before the console opens.',
+  summary: 'Super Admins and Branch Owners take one more step each time they sign in: Stories emails them a 6-digit code, and they enter it before the console opens.',
   where: 'After signing in: "Enter your sign-in code"',
   roles: ['SUPER_ADMIN', 'BRANCH_OWNER'],
   // It has no page of its own: the code screen comes before the console opens.
@@ -36,8 +35,5 @@ export const guide: Guide = {
       end('The console opens'),
     ),
   ],
-  tips: [
-    'Signing in again, on the same device or another, asks for a new code.',
-    'If a code arrives when you didn\'t just sign in, change your password and tell a Super Admin.',
-  ],
+  tips: ['Signing in again, on the same device or another, asks for a new code.', "If a code arrives when you didn't just sign in, change your password and tell a Super Admin."],
 };

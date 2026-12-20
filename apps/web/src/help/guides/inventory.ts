@@ -71,6 +71,6 @@ export const guide: Guide = {
     'Condition (new, good, fair, poor) is not the same as status (damaged, lost, retired).',
     'Export the copies you see (Excel or CSV) with "Export", up to 5,000 rows.',
     'Hand scanners and the camera button both work in every scan field. Hold labels 20 to 30 cm from a webcam in good light.',
-    'Print shelf labels from Inventory\'s shelf locations, so a shelf can be picked by scanning it.',
+    "Print shelf labels from Inventory's shelf locations, so a shelf can be picked by scanning it.",
   ],
 };

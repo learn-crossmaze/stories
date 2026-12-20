@@ -29,13 +29,25 @@ const refusal = (p: Promise<unknown>) =>
     (e: { details?: { reason?: string }; message: string }) => ({ reason: e.details?.reason, message: e.message }),
   );
 const fields = (extra: Record<string, unknown> = {}) => ({
-  occurredOn: '2026-12-01', occurredAt: '16:30', place: 'Children’s reading room', kind: 'INJURY', severity: 'MEDIUM',
-  people: [{ kind: 'VISITOR', name: 'A visiting parent' }], description: 'A child slipped near the low shelves and grazed a knee.', actionTaken: 'First aid given at the desk.', ...extra,
+  occurredOn: '2026-12-01',
+  occurredAt: '16:30',
+  place: 'Children’s reading room',
+  kind: 'INJURY',
+  severity: 'MEDIUM',
+  people: [{ kind: 'VISITOR', name: 'A visiting parent' }],
+  description: 'A child slipped near the low shelves and grazed a knee.',
+  actionTaken: 'First aid given at the desk.',
+  ...extra,
 });
 const record = (extra: Record<string, unknown> = {}, by = lib, requestId?: string) =>
   call<{ incidentId: string; number: string }>(incidents.record, by, { orgId: org, branchId: central, ...fields(), ...extra }, requestId);
 const get = (incidentId: string, by: TestUser) =>
-  call<{ incident: Record<string, unknown> & { status: string; actions: { id: string; done: boolean }[] }; files: { id: string }[]; can: Record<string, boolean> }>(incidents.get, by, { orgId: org, incidentId }, null);
+  call<{ incident: Record<string, unknown> & { status: string; actions: { id: string; done: boolean }[] }; files: { id: string }[]; can: Record<string, boolean> }>(
+    incidents.get,
+    by,
+    { orgId: org, incidentId },
+    null,
+  );
 const list = (by: TestUser, show: 'OPEN' | 'CLOSED' = 'OPEN', branchId = central) =>
   call<{ incidents: { id: string; description?: string }[] }>(incidents.list, by, { orgId: org, branchId, show }, null).then((r) => r.incidents);
 const notices = async (u: TestUser, kind: string) => (await db.collection(`users/${u.uid}/notifications`).where('kind', '==', kind).get()).docs.map((d) => d.data());
@@ -143,7 +155,8 @@ describe('who sees an incident', () => {
   it('a restricted one only by owners and HR (and the people handling it); marking it is theirs, with a reason', async () => {
     const { incidentId } = await record();
     expect(await refusal(call(incidents.restrict, bm, { orgId: org, incidentId, restricted: true, reason: 'Concerns a member of staff' }))).toEqual({
-      reason: 'FORBIDDEN', message: 'Only those who see restricted incidents (owners and HR) can change this.',
+      reason: 'FORBIDDEN',
+      message: 'Only those who see restricted incidents (owners and HR) can change this.',
     });
     await call(incidents.restrict, hr, { orgId: org, incidentId, restricted: true, reason: 'Concerns a member of staff' });
     expect(await list(bm)).toEqual([]);
@@ -164,7 +177,10 @@ describe('handling an incident', () => {
   it('given to someone, followed up with actions, closed with an outcome once they are done, opened again with a reason', async () => {
     const { incidentId } = await record();
     expect(await failure(call(incidents.assign, lib, { orgId: org, incidentId, handlerUid: lib.uid }))).toBe('FORBIDDEN');
-    expect(await refusal(call(incidents.assign, bm, { orgId: org, incidentId, handlerUid: northLib.uid }))).toMatchObject({ reason: 'INVALID_INPUT', message: expect.stringContaining('works at this branch') });
+    expect(await refusal(call(incidents.assign, bm, { orgId: org, incidentId, handlerUid: northLib.uid }))).toMatchObject({
+      reason: 'INVALID_INPUT',
+      message: expect.stringContaining('works at this branch'),
+    });
     const requestId = randomUUID();
     expect(await call(incidents.assign, bm, { orgId: org, incidentId, handlerUid: lib.uid }, requestId)).toMatchObject({ status: 'IN_HAND' });
     expect(await call(incidents.assign, bm, { orgId: org, incidentId, handlerUid: lib.uid }, requestId)).toMatchObject({ status: 'IN_HAND' });
@@ -174,7 +190,8 @@ describe('handling an incident', () => {
     const added = await call<{ actionId: string }>(actions.addAction, lib, { orgId: org, incidentId, text: 'Fix the loose mat by the shelves', ownerUid: bm.uid, dueOn: '2026-12-10' });
     expect(await notices(bm, 'incident.action')).toHaveLength(1);
     expect(await refusal(call(incidents.close, lib, { orgId: org, incidentId, outcome: 'Mat replaced; parent satisfied.' }))).toEqual({
-      reason: 'INCIDENT_ACTIONS_OPEN', message: '1 follow-up action is not done yet. Mark it done (or remove it) first.',
+      reason: 'INCIDENT_ACTIONS_OPEN',
+      message: '1 follow-up action is not done yet. Mark it done (or remove it) first.',
     });
     expect(await failure(call(actions.setActionDone, northLib, { orgId: org, incidentId, actionId: added.actionId, done: true }))).toBe('NOT_FOUND');
     await call(actions.setActionDone, bm, { orgId: org, incidentId, actionId: added.actionId, done: true });

@@ -63,8 +63,21 @@ const { importCoverInBackground, coverImportOf } = await import('../data/catalog
 
 const ISBN = '9780306406157';
 const candidate = (extra: Partial<Candidate> = {}): Candidate => ({
-  source: 'Google Books', title: 'The Blue Umbrella', subtitle: '', authors: ['Ruskin Bond'], publisher: 'Rupa', year: 1980, isbn: ISBN, language: 'en',
-  synopsis: 'A girl and her umbrella.', genres: ['FICTION'], ageGroup: null, subjects: [], coverUrl: null, existingBookId: null, ...extra,
+  source: 'Google Books',
+  title: 'The Blue Umbrella',
+  subtitle: '',
+  authors: ['Ruskin Bond'],
+  publisher: 'Rupa',
+  year: 1980,
+  isbn: ISBN,
+  language: 'en',
+  synopsis: 'A girl and her umbrella.',
+  genres: ['FICTION'],
+  ageGroup: null,
+  subjects: [],
+  coverUrl: null,
+  existingBookId: null,
+  ...extra,
 });
 const inCatalogue = (isbn: string): Candidate => candidate({ source: 'catalogue', title: 'Treasure Island', authors: ['Robert Louis Stevenson'], isbn, existingBookId: 'bk1' });
 const sent = (action: string) => calls.filter((c) => c.action === action);
@@ -143,7 +156,12 @@ describe('New book: find book details', () => {
     const user = userEvent.setup();
     respond = (data) =>
       data.action === 'books-lookup'
-        ? { candidates: [candidate({ authors: ['ruskin  BOND', 'New Writer', 'Old Entry'], ageGroup: 'CHILDREN' }), candidate({ source: 'Open Library', title: 'Another edition', isbn: '9780141441900' })] }
+        ? {
+            candidates: [
+              candidate({ authors: ['ruskin  BOND', 'New Writer', 'Old Entry'], ageGroup: 'CHILDREN' }),
+              candidate({ source: 'Open Library', title: 'Another edition', isbn: '9780141441900' }),
+            ],
+          }
         : { bookId: 'new1', code: 'BOOK-000009' };
     const { onSaved, onClose } = openDialog();
     await screen.findByRole('checkbox', { name: 'Ruskin Bond' });
@@ -173,7 +191,14 @@ describe('New book: find book details', () => {
     await waitFor(() => expect(where()).toBe('/ops/books/new1?acquire=1'));
     expect(sent('books-create')).toHaveLength(1);
     expect(sent('books-create')[0]).toMatchObject({
-      title: 'The Blue Umbrella', isbn: ISBN, authorIds: ['a1'], newAuthors: ['New Writer'], publisherId: null, newPublisher: 'Rupa', ageGroup: 'CHILDREN', genres: ['FICTION'],
+      title: 'The Blue Umbrella',
+      isbn: ISBN,
+      authorIds: ['a1'],
+      newAuthors: ['New Writer'],
+      publisherId: null,
+      newPublisher: 'Rupa',
+      ageGroup: 'CHILDREN',
+      genres: ['FICTION'],
     });
     expect(calls.map((c) => c.action)).toEqual(['books-lookup', 'books-create']);
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -227,7 +252,7 @@ describe('New book: find book details', () => {
     expect(catalogueReads).toEqual([ISBN]); // not for a title search
   });
 
-  it('does not keep one match\'s age-group guess when a match without a guess is used instead', async () => {
+  it("does not keep one match's age-group guess when a match without a guess is used instead", async () => {
     const user = userEvent.setup();
     localStorage.setItem('stories.newTitles', JSON.stringify({ ageGroup: 'TEENS' }));
     respond = () => ({ candidates: [candidate({ ageGroup: 'CHILDREN' }), candidate({ source: 'Open Library', title: 'Annotated edition', isbn: '9780141441900' })] });
@@ -490,9 +515,29 @@ describe('New book: what it starts from', () => {
     ours = inCatalogue;
     respond = () => ({ bookId: 'bk1' });
     const book = {
-      id: 'bk1', code: 'BOOK-000001', isbn: ISBN, title: 'Treasure Island', subtitle: '', authorIds: ['a1'], authorNames: ['Ruskin Bond'], publisherId: 'p1', publisherName: 'Penguin',
-      categoryIds: [], categoryNames: [], language: 'en', genres: ['FICTION'], ageGroup: 'CHILDREN', minAge: null, readingLevel: 'BEGINNER', contentTags: [], synopsis: '', edition: '',
-      publicationYear: null, keywords: [], replacementPriceMinor: 0, status: 'ACTIVE',
+      id: 'bk1',
+      code: 'BOOK-000001',
+      isbn: ISBN,
+      title: 'Treasure Island',
+      subtitle: '',
+      authorIds: ['a1'],
+      authorNames: ['Ruskin Bond'],
+      publisherId: 'p1',
+      publisherName: 'Penguin',
+      categoryIds: [],
+      categoryNames: [],
+      language: 'en',
+      genres: ['FICTION'],
+      ageGroup: 'CHILDREN',
+      minAge: null,
+      readingLevel: 'BEGINNER',
+      contentTags: [],
+      synopsis: '',
+      edition: '',
+      publicationYear: null,
+      keywords: [],
+      replacementPriceMinor: 0,
+      status: 'ACTIVE',
     } as Book;
     const onSaved = vi.fn();
     render(
@@ -519,9 +564,29 @@ describe('New book: what it starts from', () => {
 describe('Book page: arriving from "Create and add copies"', () => {
   const book = (status: Book['status'] = 'ACTIVE') =>
     ({
-      id: 'bk1', code: 'BOOK-000001', isbn: null, title: 'Treasure Island', subtitle: '', authorIds: ['a1'], authorNames: ['Robert Louis Stevenson'], publisherId: null, publisherName: null,
-      categoryIds: [], categoryNames: [], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', minAge: null, readingLevel: 'INTERMEDIATE', contentTags: [], synopsis: '', edition: '',
-      publicationYear: null, keywords: [], replacementPriceMinor: 0, status,
+      id: 'bk1',
+      code: 'BOOK-000001',
+      isbn: null,
+      title: 'Treasure Island',
+      subtitle: '',
+      authorIds: ['a1'],
+      authorNames: ['Robert Louis Stevenson'],
+      publisherId: null,
+      publisherName: null,
+      categoryIds: [],
+      categoryNames: [],
+      language: 'en',
+      genres: ['FICTION'],
+      ageGroup: 'ADULTS',
+      minAge: null,
+      readingLevel: 'INTERMEDIATE',
+      contentTags: [],
+      synopsis: '',
+      edition: '',
+      publicationYear: null,
+      keywords: [],
+      replacementPriceMinor: 0,
+      status,
     }) as Book;
   const open = (at: string) =>
     render(
@@ -549,7 +614,7 @@ describe('Book page: arriving from "Create and add copies"', () => {
     expect(screen.getByRole('button', { name: lt.addCopies })).toHaveFocus();
   });
 
-  it('puts focus on the page\'s Add copies button after the copies are added, or Escape is pressed', async () => {
+  it("puts focus on the page's Add copies button after the copies are added, or Escape is pressed", async () => {
     const user = userEvent.setup();
     stored = book();
     const first = open('/ops/books/bk1?acquire=1');

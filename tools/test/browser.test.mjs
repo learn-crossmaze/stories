@@ -143,8 +143,14 @@ describe('the pages', () => {
       assert.ok(RECORD_KINDS[r.key], `${r.key} has a page but no line in RECORD_KINDS (tools/lib/browser.mjs)`);
       assert.ok(written[r.key], `${r.key} has no path made from ids in paths.ts`);
     }
-    assert.ok(routes.some((r) => r.key === 'adminLabels' && r.under === 'adminInventory'), 'the label sheet is guarded by the inventory');
-    assert.ok(routes.some((r) => r.key === 'adminAppearance' && r.under === null), 'appearance is open to all staff');
+    assert.ok(
+      routes.some((r) => r.key === 'adminLabels' && r.under === 'adminInventory'),
+      'the label sheet is guarded by the inventory',
+    );
+    assert.ok(
+      routes.some((r) => r.key === 'adminAppearance' && r.under === null),
+      'appearance is open to all staff',
+    );
   });
   it("lists the website's built and drawn pages, without the template, the not-found page or catch-alls", () => {
     const vite = "const PAGES = ['index.html', 'books/index.html', '404.html', '_t/page.html', 'refer.html'];";
@@ -169,7 +175,15 @@ describe('accessibility', () => {
     violations: [
       { id: 'color-contrast', impact: 'serious', help: 'Enough contrast', nodes: [{ target: ['.badge'], html: '<span  class="badge">\n Active</span>' }] },
       { id: 'region', impact: 'moderate', help: 'Landmarks', nodes: [{ target: ['p'], html: '<p>' }] },
-      { id: 'button-name', impact: 'critical', help: 'Buttons have names', nodes: [{ target: ['#a'], html: '<button id="a">' }, { target: ['#b'], html: '<button id="b">' }] },
+      {
+        id: 'button-name',
+        impact: 'critical',
+        help: 'Buttons have names',
+        nodes: [
+          { target: ['#a'], html: '<button id="a">' },
+          { target: ['#b'], html: '<button id="b">' },
+        ],
+      },
     ],
   };
   it('fails serious and critical violations only, one finding per element', () => {
@@ -270,6 +284,15 @@ describe('counting reads', () => {
     assert.match(problems[2], /^owner \/: has a budget but was not measured/);
   });
   it('prints a table with numbers on the right', () => {
-    assert.equal(table(['who', 'reads'], [['hr', 5], ['librarian', 120]]), 'who        reads\n---------  -----\nhr             5\nlibrarian    120');
+    assert.equal(
+      table(
+        ['who', 'reads'],
+        [
+          ['hr', 5],
+          ['librarian', 120],
+        ],
+      ),
+      'who        reads\n---------  -----\nhr             5\nlibrarian    120',
+    );
   });
 });

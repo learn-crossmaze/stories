@@ -50,77 +50,65 @@ const author = (actor: Actor) => ({
 });
 
 /** Adds a note to a member's record, or a correction of an earlier note (`corrects`). */
-export const add = command(
-  'members-addNote',
-  z.strictObject({ orgId: id, memberId: id, text, corrects: id.optional() }),
-  async ({ actor, input, requestId }, tx) => {
-    const { member } = await memberFor(tx, actor, input.orgId, input.memberId);
-    const earlier = input.corrects ? await tx.get(notesCol(input.orgId, input.memberId).doc(input.corrects)) : null;
-    if (earlier && !earlier.exists) throw errors.notFound('Note');
-    const ref = notesCol(input.orgId, input.memberId).doc();
-    const note = {
-      orgId: input.orgId,
-      memberId: input.memberId,
-      branchId: member.homeBranchId,
-      text: input.text,
-      ...author(actor),
-      corrects: earlier ? { noteId: earlier.id, at: earlier.get('at') ?? null, authorName: earlier.get('authorName') ?? null } : null,
-      editedAt: null,
-    };
-    tx.create(ref, { ...note, at: FieldValue.serverTimestamp() });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: earlier ? 'member.note.correct' : 'member.note.add',
-      entityType: 'member',
-      entityId: input.memberId,
-      branchId: member.homeBranchId,
-      memberId: input.memberId,
-      after: { noteId: ref.id, text: input.text, ...(earlier ? { corrects: earlier.id } : {}) },
-    });
-    return { noteId: ref.id };
-  },
-);
+export const add = command('members-addNote', z.strictObject({ orgId: id, memberId: id, text, corrects: id.optional() }), async ({ actor, input, requestId }, tx) => {
+  const { member } = await memberFor(tx, actor, input.orgId, input.memberId);
+  const earlier = input.corrects ? await tx.get(notesCol(input.orgId, input.memberId).doc(input.corrects)) : null;
+  if (earlier && !earlier.exists) throw errors.notFound('Note');
+  const ref = notesCol(input.orgId, input.memberId).doc();
+  const note = {
+    orgId: input.orgId,
+    memberId: input.memberId,
+    branchId: member.homeBranchId,
+    text: input.text,
+    ...author(actor),
+    corrects: earlier ? { noteId: earlier.id, at: earlier.get('at') ?? null, authorName: earlier.get('authorName') ?? null } : null,
+    editedAt: null,
+  };
+  tx.create(ref, { ...note, at: FieldValue.serverTimestamp() });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: earlier ? 'member.note.correct' : 'member.note.add',
+    entityType: 'member',
+    entityId: input.memberId,
+    branchId: member.homeBranchId,
+    memberId: input.memberId,
+    after: { noteId: ref.id, text: input.text, ...(earlier ? { corrects: earlier.id } : {}) },
+  });
+  return { noteId: ref.id };
+});
 
 /** The author changes their own note within EDIT_WINDOW_MS of writing it. */
-export const edit = command(
-  'members-editNote',
-  z.strictObject({ orgId: id, memberId: id, noteId: id, text }),
-  async ({ actor, input, requestId }, tx) => {
-    const { member } = await memberFor(tx, actor, input.orgId, input.memberId);
-    const note = await ownRecentNote(tx, actor, input.orgId, input.memberId, input.noteId);
-    if (note.get('text') === input.text) return { noteId: note.id };
-    tx.update(note.ref, { text: input.text, editedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'member.note.edit',
-      entityType: 'member',
-      entityId: input.memberId,
-      branchId: member.homeBranchId,
-      memberId: input.memberId,
-      before: { noteId: note.id, text: note.get('text') },
-      after: { noteId: note.id, text: input.text },
-    });
-    return { noteId: note.id };
-  },
-);
+export const edit = command('members-editNote', z.strictObject({ orgId: id, memberId: id, noteId: id, text }), async ({ actor, input, requestId }, tx) => {
+  const { member } = await memberFor(tx, actor, input.orgId, input.memberId);
+  const note = await ownRecentNote(tx, actor, input.orgId, input.memberId, input.noteId);
+  if (note.get('text') === input.text) return { noteId: note.id };
+  tx.update(note.ref, { text: input.text, editedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'member.note.edit',
+    entityType: 'member',
+    entityId: input.memberId,
+    branchId: member.homeBranchId,
+    memberId: input.memberId,
+    before: { noteId: note.id, text: note.get('text') },
+    after: { noteId: note.id, text: input.text },
+  });
+  return { noteId: note.id };
+});
 
 /** The author removes their own note within EDIT_WINDOW_MS of writing it (the audit keeps what it said). */
-export const remove = command(
-  'members-removeNote',
-  z.strictObject({ orgId: id, memberId: id, noteId: id }),
-  async ({ actor, input, requestId }, tx) => {
-    const { member } = await memberFor(tx, actor, input.orgId, input.memberId);
-    const note = await ownRecentNote(tx, actor, input.orgId, input.memberId, input.noteId);
-    // A note corrected meanwhile stays: the correction would point at nothing.
-    const corrected = await tx.get(notesCol(input.orgId, input.memberId).where('corrects.noteId', '==', note.id).limit(1));
-    if (!corrected.empty) throw errors.conflict('NOTE_LOCKED', 'Someone has added a correction to this note, so it stays. Add a correction instead.');
-    tx.delete(note.ref);
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'member.note.remove',
-      entityType: 'member',
-      entityId: input.memberId,
-      branchId: member.homeBranchId,
-      memberId: input.memberId,
-      before: { noteId: note.id, text: note.get('text') },
-    });
-    return { noteId: note.id };
-  },
-);
+export const remove = command('members-removeNote', z.strictObject({ orgId: id, memberId: id, noteId: id }), async ({ actor, input, requestId }, tx) => {
+  const { member } = await memberFor(tx, actor, input.orgId, input.memberId);
+  const note = await ownRecentNote(tx, actor, input.orgId, input.memberId, input.noteId);
+  // A note corrected meanwhile stays: the correction would point at nothing.
+  const corrected = await tx.get(notesCol(input.orgId, input.memberId).where('corrects.noteId', '==', note.id).limit(1));
+  if (!corrected.empty) throw errors.conflict('NOTE_LOCKED', 'Someone has added a correction to this note, so it stays. Add a correction instead.');
+  tx.delete(note.ref);
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'member.note.remove',
+    entityType: 'member',
+    entityId: input.memberId,
+    branchId: member.homeBranchId,
+    memberId: input.memberId,
+    before: { noteId: note.id, text: note.get('text') },
+  });
+  return { noteId: note.id };
+});

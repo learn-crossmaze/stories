@@ -24,7 +24,10 @@ export function QuestionField({ q, value, onChange, error }: { q: Question; valu
   if (q.kind === 'TEXT') {
     return <TextArea name={`answers.${q.key}`} label={label} value={typeof value === 'string' ? value : ''} onChange={onChange} rows={3} error={error} />;
   }
-  const choices = q.kind === 'RATING' ? [1, 2, 3, 4, 5].map((n) => ({ value: n as number | string, label: String(n), title: mt.feedbackRating(n) })) : q.options.map((o) => ({ value: o as number | string, label: o, title: o }));
+  const choices =
+    q.kind === 'RATING'
+      ? [1, 2, 3, 4, 5].map((n) => ({ value: n as number | string, label: String(n), title: mt.feedbackRating(n) }))
+      : q.options.map((o) => ({ value: o as number | string, label: o, title: o }));
   return (
     <fieldset className={`choices answer-choices answer-${q.kind.toLowerCase()}`} aria-describedby={error ? `${id}-error` : undefined}>
       <legend>{label}</legend>
@@ -62,7 +65,13 @@ function AnswerDialog({ m, form, onClose, onSent }: { m: Membership; form: Answe
     <Dialog title={form.title} subtitle={form.intro || undefined} onClose={onClose} busy={busy}>
       <Form onSubmit={submit} issues={issues} className="answer-form">
         {form.questions.map((q) => (
-          <QuestionField key={q.key} q={q} value={answers[q.key]} onChange={(v) => setAnswers((a) => ({ ...a, [q.key]: v }))} error={touched && missing.includes(q.key) ? mt.feedbackNeeded : undefined} />
+          <QuestionField
+            key={q.key}
+            q={q}
+            value={answers[q.key]}
+            onChange={(v) => setAnswers((a) => ({ ...a, [q.key]: v }))}
+            error={touched && missing.includes(q.key) ? mt.feedbackNeeded : undefined}
+          />
         ))}
         <FormError error={error} />
         <div className="dialog-actions">

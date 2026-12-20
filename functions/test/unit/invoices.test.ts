@@ -64,8 +64,18 @@ describe('GST figures', () => {
 
   it('reads the state of a typed address: its name in any spacing, its code, older names, the part after a comma', () => {
     for (const [typed, code] of [
-      ['Tamil Nadu', 'TN'], ['tamil nadu ', 'TN'], ['Tamilnadu', 'TN'], ['TN', 'TN'], ['Bengaluru, KA', 'KA'], ['Karnataka 560001', 'KA'],
-      ['Jammu & Kashmir', 'JK'], ['Orissa', 'OD'], ['Pondicherry', 'PY'], ['TS', 'TG'], ['New Delhi', 'DL'], ['Daman and Diu', 'DH'],
+      ['Tamil Nadu', 'TN'],
+      ['tamil nadu ', 'TN'],
+      ['Tamilnadu', 'TN'],
+      ['TN', 'TN'],
+      ['Bengaluru, KA', 'KA'],
+      ['Karnataka 560001', 'KA'],
+      ['Jammu & Kashmir', 'JK'],
+      ['Orissa', 'OD'],
+      ['Pondicherry', 'PY'],
+      ['TS', 'TG'],
+      ['New Delhi', 'DL'],
+      ['Daman and Diu', 'DH'],
     ] as const) {
       expect(stateOfAddress(typed), typed).toBe(code);
     }
@@ -106,7 +116,16 @@ describe('GST figures', () => {
 
 describe('member discounts', () => {
   const d = (over: Partial<Discount> = {}): Discount => ({
-    name: 'Staff family', kind: 'PERCENT', percent: 10, amountMinor: null, planIds: [], validFrom: null, validTo: null, status: 'ACTIVE', note: '', ...over,
+    name: 'Staff family',
+    kind: 'PERCENT',
+    percent: 10,
+    amountMinor: null,
+    planIds: [],
+    validFrom: null,
+    validTo: null,
+    status: 'ACTIVE',
+    note: '',
+    ...over,
   });
 
   it('takes a percentage to the nearest rupee, an amount as it is, never more than the price', () => {
@@ -136,15 +155,39 @@ describe('member discounts', () => {
 
 describe('the tax invoice as a PDF', () => {
   const reg = registrationOf({ legalName: 'Stories Library Pvt Ltd', gstin: KA, stateCode: 'KA', address: '12 MG Road, Bengaluru', invoiceSeries: 'INV/', creditNoteSeries: 'CN/' })!;
-  const line = lineFigures({ charges: { ...DEFAULT_CHARGES, SUBSCRIPTION: { sac: '999293', rateBps: 1800 } } }, {
-    kind: 'SUBSCRIPTION', description: 'Learner plan (Quarterly)', amountMinor: 139_900,
-    deductions: [{ label: 'Staff family (member discount)', amountMinor: 14_000, kind: 'DISCOUNT' }, { label: 'Credit for the 20 days left on the plan upgraded', amountMinor: 30_000, kind: 'CREDIT' }],
-  }, true);
+  const line = lineFigures(
+    { charges: { ...DEFAULT_CHARGES, SUBSCRIPTION: { sac: '999293', rateBps: 1800 } } },
+    {
+      kind: 'SUBSCRIPTION',
+      description: 'Learner plan (Quarterly)',
+      amountMinor: 139_900,
+      deductions: [
+        { label: 'Staff family (member discount)', amountMinor: 14_000, kind: 'DISCOUNT' },
+        { label: 'Credit for the 20 days left on the plan upgraded', amountMinor: 30_000, kind: 'CREDIT' },
+      ],
+    },
+    true,
+  );
   const doc = (over: Partial<Invoice> = {}): Invoice => ({
-    type: 'INVOICE', number: 'INV/2627/00001', series: 'INV/', fy: '2627', seq: 1, issuedOn: '2026-12-19', month: '2026-12',
-    issuedAt: null as unknown as Invoice['issuedAt'], branchId: 'b1', supplier: reg,
+    type: 'INVOICE',
+    number: 'INV/2627/00001',
+    series: 'INV/',
+    fy: '2627',
+    seq: 1,
+    issuedOn: '2026-12-19',
+    month: '2026-12',
+    issuedAt: null as unknown as Invoice['issuedAt'],
+    branchId: 'b1',
+    supplier: reg,
     recipient: { memberId: 'm1', memberCode: 'CEN-M0001', name: 'Meera Iyer', address: '4 Lake View, Chennai, Tamil Nadu 600001' },
-    place: 'TN', interState: true, lines: [line], totals: sumTotals([line]), pricesIncludeTax: true, paymentId: 'pay1', receiptNo: 'CEN-R2627-00001', ...over,
+    place: 'TN',
+    interState: true,
+    lines: [line],
+    totals: sumTotals([line]),
+    pricesIncludeTax: true,
+    paymentId: 'pay1',
+    receiptNo: 'CEN-R2627-00001',
+    ...over,
   });
 
   it('names each thing taken off a line, counting only the discounts as discounts', () => {
@@ -167,7 +210,10 @@ describe('the tax invoice as a PDF', () => {
   });
 
   it('is an A4 document for an invoice and for a credit note', async () => {
-    for (const d of [doc(), doc({ type: 'CREDIT_NOTE', number: 'CN/2627/00001', of: { invoiceId: 'inv_pay1', number: 'INV/2627/00001', issuedOn: '2026-12-19' }, reason: 'Plan cancelled', interState: false })]) {
+    for (const d of [
+      doc(),
+      doc({ type: 'CREDIT_NOTE', number: 'CN/2627/00001', of: { invoiceId: 'inv_pay1', number: 'INV/2627/00001', issuedOn: '2026-12-19' }, reason: 'Plan cancelled', interState: false }),
+    ]) {
       const bytes = await invoicePdf(d);
       expect(Buffer.from(bytes).subarray(0, 5).toString('latin1')).toBe('%PDF-');
       const pdf = await PDFDocument.load(bytes);

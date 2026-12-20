@@ -261,7 +261,12 @@ export const sendCode = query(
  */
 export const verifyCode = command(
   'signin-verifyCode',
-  z.strictObject({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6 digits of the code.') }),
+  z.strictObject({
+    code: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, 'Enter the 6 digits of the code.'),
+  }),
   async ({ actor, input, requestId }, tx) => {
     actor.recordDecision();
     const at = signInOf(actor);

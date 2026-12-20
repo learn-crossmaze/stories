@@ -55,9 +55,16 @@ async function register(fullName: string, extra: Record<string, unknown> = {}) {
 }
 /** A plan chosen for the member and not paid for yet. */
 async function unpaidPlan(memberId: string) {
-  const planId = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 2, audiences: ['ADULTS'],
-  })).planId;
+  const planId = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Monthly Two',
+      options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+      depositMinor: 100000,
+      maxSimultaneousBooks: 2,
+      audiences: ['ADULTS'],
+    })
+  ).planId;
   return call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, sa, { orgId: org, memberId, planId });
 }
 const memberPlan = (memberId: string, by = sa) => call<DeletePlan>(memberDelete.deletePlan, by, { orgId: org, memberId }, null);
@@ -91,9 +98,17 @@ beforeEach(async () => {
   await call(staff.setRoles, sa, { orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
   await call(staff.setRoles, sa, { orgId: org, email: northOwner.email, roles: ['BRANCH_OWNER'], branchIds: [north] });
   const authorId = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Robert Louis Stevenson' })).id;
-  bookId = (await call<{ bookId: string }>(catalog.create, sa, {
-    title: 'Treasure Island', isbn: '', authorIds: [authorId], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE',
-  })).bookId;
+  bookId = (
+    await call<{ bookId: string }>(catalog.create, sa, {
+      title: 'Treasure Island',
+      isbn: '',
+      authorIds: [authorId],
+      language: 'en',
+      genres: ['FICTION'],
+      ageGroup: 'ADULTS',
+      readingLevel: 'INTERMEDIATE',
+    })
+  ).bookId;
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -124,7 +139,11 @@ describe('deleting a member added by mistake', () => {
 
     const [entry] = await expectDetailsApart(org, 'member.delete', 'members.view');
     expect(entry).toMatchObject({
-      actorUid: sa.uid, entityId: memberId, memberId, branchId: central, reason: 'Registered twice by mistake',
+      actorUid: sa.uid,
+      entityId: memberId,
+      memberId,
+      branchId: central,
+      reason: 'Registered twice by mistake',
       before: { code, fullName: 'Asha Rao', removed: { member: 1, aadhaar: 1, aadhaarIndex: 1, phoneIndex: 1 } },
       after: { deleted: true, numberReused: true },
     });
@@ -149,7 +168,13 @@ describe('deleting a member added by mistake', () => {
 
     await call(subs.recordOfflinePayment, sa, { orgId: org, subscriptionId, method: 'OFFLINE_CASH', amountMinor: amountDue.totalMinor });
     const plan = await memberPlan(memberId);
-    expect(blockedBy(plan)).toEqual(expect.arrayContaining([['MONEY_MOVED', 'payments'], ['MONEY_MOVED', 'deposit'], ['RECORD_IN_USE', 'plans']]));
+    expect(blockedBy(plan)).toEqual(
+      expect.arrayContaining([
+        ['MONEY_MOVED', 'payments'],
+        ['MONEY_MOVED', 'deposit'],
+        ['RECORD_IN_USE', 'plans'],
+      ]),
+    );
     const refused = await refusal(deleteMember(memberId, code));
     expect(refused.reason).toBe('MONEY_MOVED');
     expect(refused.message).toBe('Payments were received from this member, so the record is kept. Close the membership instead.');
@@ -215,7 +240,14 @@ describe('deleting a member added by mistake', () => {
     const { memberId, code } = await register('Ravi');
     const { subscriptionId } = await unpaidPlan(memberId);
     await call(online.setGateway, sa, {
-      orgId: org, branchId: central, enabled: true, keyId: 'rzp_test_AbCdEf123456', keySecret: 'sekret-123', webhookSecret: 'whsec-456', notifySms: true, notifyEmail: true,
+      orgId: org,
+      branchId: central,
+      enabled: true,
+      keyId: 'rzp_test_AbCdEf123456',
+      keySecret: 'sekret-123',
+      webhookSecret: 'whsec-456',
+      notifySms: true,
+      notifyEmail: true,
     });
     // Razorpay answers only once the delete has been tried: until then the link is being made.
     let asked!: () => void;
@@ -384,7 +416,8 @@ describe('deleting an employee added by mistake', () => {
     await lock.set({ orgId: org, month: '2026-11', branchId: central, status: 'FINALIZING', finalizeId: 'f1', finalizingAt: Timestamp.now() });
     expect(blockedBy(await employeePlan(employeeId))).toEqual([['RECORD_IN_USE', 'attendance']]);
     expect(await refusal(deleteEmployee(employeeId, code))).toMatchObject({
-      reason: 'RECORD_IN_USE', message: "Attendance at this employee's branch is being finalized right now. Try again in a few minutes.",
+      reason: 'RECORD_IN_USE',
+      message: "Attendance at this employee's branch is being finalized right now. Try again in a few minutes.",
     });
     // Stalled past the time the next try takes it over: it no longer holds the delete up.
     await lock.update({ finalizingAt: Timestamp.fromMillis(Date.now() - 20 * 60_000) });
@@ -403,7 +436,8 @@ describe('deleting an employee added by mistake', () => {
     await run.set({ orgId: org, month: '2026-11', branchId: central, status: 'PREPARING', prepareId: 'p1', preparingAt: Timestamp.now(), version: 3 });
     expect(blockedBy(await employeePlan(employeeId))).toEqual([['RECORD_IN_USE', 'payroll']]);
     expect(await refusal(deleteEmployee(employeeId, code))).toMatchObject({
-      reason: 'RECORD_IN_USE', message: "Payroll is being prepared from this employee's attendance right now. Try again in a few minutes.",
+      reason: 'RECORD_IN_USE',
+      message: "Payroll is being prepared from this employee's attendance right now. Try again in a few minutes.",
     });
 
     // A draft run without them: it no longer matches the attendance, so it goes out of date with its version moved

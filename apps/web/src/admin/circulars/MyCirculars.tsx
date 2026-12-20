@@ -47,7 +47,11 @@ function ReadDialog({ orgId, circularId, onClose, onAcknowledged }: { orgId: str
           <p className="note-text">{c.body}</p>
           {c.pdf && (
             <p>
-              <button type="button" className="btn btn-outlined" onClick={() => void viewFiles([{ key: `circular:${c.circularId}:${c.version}`, name: c.title, load: () => fetchCircularPdf(orgId, c.circularId) }])}>
+              <button
+                type="button"
+                className="btn btn-outlined"
+                onClick={() => void viewFiles([{ key: `circular:${c.circularId}:${c.version}`, name: c.title, load: () => fetchCircularPdf(orgId, c.circularId) }])}
+              >
                 {cc.openPdf} ({c.pdf.fileName})
               </button>
             </p>
@@ -88,7 +92,13 @@ function Row({ c, onOpen }: { c: MyCircular; onOpen: () => void }) {
           {c.publishedAt && ` · ${dayWords(c.publishedAt.slice(0, 10))}`}
           {c.replaced && ` · ${cc.replaced}`}
         </span>
-        <span className="small">{c.acknowledgedAt ? <span className="muted"> · {cc.acknowledgedOn(when(c.acknowledgedAt))}</span> : c.ackBy && <span className={c.overdue ? 'field-error' : 'muted'}> · {cc.dueBy(dayWords(c.ackBy))}</span>}</span>
+        <span className="small">
+          {c.acknowledgedAt ? (
+            <span className="muted"> · {cc.acknowledgedOn(when(c.acknowledgedAt))}</span>
+          ) : (
+            c.ackBy && <span className={c.overdue ? 'field-error' : 'muted'}> · {cc.dueBy(dayWords(c.ackBy))}</span>
+          )}
+        </span>
       </span>
       <button type="button" className={`btn ${c.acknowledgedAt ? 'btn-text' : 'btn-filled'}`} onClick={onOpen}>
         {cc.read}
@@ -215,4 +225,3 @@ function Prompt() {
     </Dialog>
   );
 }
-

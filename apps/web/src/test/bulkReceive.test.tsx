@@ -86,13 +86,36 @@ function isbns(n: number, from = 1) {
 
 /** A title already in the catalogue: receiving adds copies only. */
 const inCatalogue = (isbn: string) => ({
-  source: 'catalogue', title: `Book ${isbn}`, subtitle: '', authors: ['A. Writer'], publisher: null, year: null, isbn,
-  language: 'en', synopsis: '', genres: [], subjects: [], coverUrl: null, existingBookId: `bk${isbn}`,
+  source: 'catalogue',
+  title: `Book ${isbn}`,
+  subtitle: '',
+  authors: ['A. Writer'],
+  publisher: null,
+  year: null,
+  isbn,
+  language: 'en',
+  synopsis: '',
+  genres: [],
+  subjects: [],
+  coverUrl: null,
+  existingBookId: `bk${isbn}`,
 });
 /** A title found in the public catalogues, new to ours. */
 const found = (isbn: string, over: Record<string, unknown> = {}) => ({
-  source: 'Google Books', title: `New ${isbn}`, subtitle: '', authors: ['A. Writer'], publisher: null, year: null, isbn,
-  language: 'en', synopsis: '', genres: [], subjects: [], coverUrl: `https://books.google.com/${isbn}.jpg`, existingBookId: null, ...over,
+  source: 'Google Books',
+  title: `New ${isbn}`,
+  subtitle: '',
+  authors: ['A. Writer'],
+  publisher: null,
+  year: null,
+  isbn,
+  language: 'en',
+  synopsis: '',
+  genres: [],
+  subjects: [],
+  coverUrl: `https://books.google.com/${isbn}.jpg`,
+  existingBookId: null,
+  ...over,
 });
 
 /** Copies made of each title so far: a later delivery of the same title makes the next ones. */
@@ -108,7 +131,9 @@ const received = (items: Item[]) => {
   });
   return {
     received: lines.map((l) => ({
-      bookId: l.bookId, title: l.bookId, isNew: l.isNew,
+      bookId: l.bookId,
+      title: l.bookId,
+      isNew: l.isNew,
       codes: Array.from({ length: l.quantity }, (_, k) => `C-${l.bookId}-${l.from + k + 1}`),
       copyIds: Array.from({ length: l.quantity }, (_, k) => `cp-${l.bookId}-${l.from + k + 1}`),
     })),
@@ -405,7 +430,12 @@ describe('Receive books against a purchase order', () => {
     const [a, b, c] = isbns(3);
     purchasing.state = 'ON';
     const order = {
-      orderId: 'po1', number: 'PO-2026-00001', vendor: 'Lotus Books', orderDate: '2026-12-10', expectedOn: null, status: 'SENT',
+      orderId: 'po1',
+      number: 'PO-2026-00001',
+      vendor: 'Lotus Books',
+      orderDate: '2026-12-10',
+      expectedOn: null,
+      status: 'SENT',
       lines: [
         { lineId: 'L1', bookId: `bk${a}`, isbn: a, title: 'One', author: '', quantity: 5, receivedQty: 2, toCome: 3, unitPriceMinor: 25000, discountBp: 1000 },
         { lineId: 'L2', bookId: null, isbn: b, title: 'Two', author: '', quantity: 2, receivedQty: 0, toCome: 2, unitPriceMinor: 19900, discountBp: 0 },
@@ -432,7 +462,11 @@ describe('Receive books against a purchase order', () => {
     const sentCall = receiveCalls()[0] as Sent & { purchaseOrderId?: string; excessReason?: string };
     expect(sentCall).toMatchObject({ purchaseOrderId: 'po1', excessReason: '' });
     // The price paid is the line's price after its discount.
-    expect(sentCall.items.map((i) => [i.poLineId, i.quantity, i.acquisitionCostMinor])).toEqual([['L1', 3, 22500], ['L2', 2, 19900], [undefined, 1, 0]]);
+    expect(sentCall.items.map((i) => [i.poLineId, i.quantity, i.acquisitionCostMinor])).toEqual([
+      ['L1', 3, 22500],
+      ['L2', 2, 19900],
+      [undefined, 1, 0],
+    ]);
     expect(await screen.findByText(pu.orderCounted('PO-2026-00001', pu.status.PARTLY_RECEIVED), { exact: false })).toBeInTheDocument();
   });
 
@@ -440,7 +474,12 @@ describe('Receive books against a purchase order', () => {
     const [a, old] = isbns(2);
     purchasing.state = 'ON';
     const order = {
-      orderId: 'po1', number: 'PO-2026-00001', vendor: 'Lotus Books', orderDate: '2026-12-10', expectedOn: null, status: 'SENT',
+      orderId: 'po1',
+      number: 'PO-2026-00001',
+      vendor: 'Lotus Books',
+      orderDate: '2026-12-10',
+      expectedOn: null,
+      status: 'SENT',
       lines: [{ lineId: 'L1', bookId: `bk${a}`, isbn: old, title: 'One', author: '', quantity: 2, receivedQty: 0, toCome: 2, unitPriceMinor: 25000, discountBp: 0 }],
     };
     respond = (data) => {

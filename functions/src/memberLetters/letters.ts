@@ -84,7 +84,9 @@ export const templates = query('memberLetters-templates', z.strictObject({ orgId
   await requireAnywhere(actor, input.orgId, 'memberLetters.issue', 'memberLetters.manage');
   const own = await templatesCol(input.orgId).limit(100).get();
   const saved = new Map(own.docs.map((d) => [d.id, d.data() as DocTemplate]));
-  const builtIns = Object.entries(BUILT_IN).filter(([k]) => !saved.has(k)).map(([k, t]) => ({ id: k, builtIn: true, ...t }));
+  const builtIns = Object.entries(BUILT_IN)
+    .filter(([k]) => !saved.has(k))
+    .map(([k, t]) => ({ id: k, builtIn: true, ...t }));
   return { templates: [...builtIns, ...[...saved].map(([k, t]) => ({ id: k, builtIn: isBuiltIn(k), ...t }))] };
 });
 
@@ -92,25 +94,24 @@ export const templates = query('memberLetters-templates', z.strictObject({ orgId
  * Saves a template (a new one, a change to one, or the library's own copy of a built-in one). Placeholders must be
  * ones Stories knows. Templates belong to the whole organization: only those who manage them at every branch.
  */
-export const saveTemplate = command(
-  'memberLetters-saveTemplate',
-  z.strictObject({ orgId: id, docTemplateId: id.optional(), ...templateSchema.shape }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('memberLetters.manage', input.orgId, ALL_BRANCHES, tx);
-    const { orgId, docTemplateId, ...t } = input;
-    const unknown = unknownPlaceholders(`${t.heading}\n${t.body}`);
-    if (unknown.length) throw errors.invalid(`Stories doesn't know ${unknown.map((u) => `{{${u}}}`).join(', ')}. Use the placeholders listed beside the text.`, 'body');
-    const ref = docTemplateId ? templatesCol(orgId).doc(docTemplateId) : templatesCol(orgId).doc();
-    const before = docTemplateId ? await tx.get(ref) : null;
-    if (docTemplateId && !before?.exists && !isBuiltIn(docTemplateId)) throw errors.notFound('Template');
-    tx.set(ref, { ...t, status: 'ACTIVE', updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
-    recordAudit(tx, doer(actor, requestId), orgId, {
-      action: 'memberLetterTemplate.save', entityType: 'memberLetterTemplate', entityId: ref.id,
-      before: before?.exists ? { title: before.get('title'), status: before.get('status') } : null, after: { title: t.title, kind: t.kind, layout: t.layout },
-    });
-    return { docTemplateId: ref.id };
-  },
-);
+export const saveTemplate = command('memberLetters-saveTemplate', z.strictObject({ orgId: id, docTemplateId: id.optional(), ...templateSchema.shape }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('memberLetters.manage', input.orgId, ALL_BRANCHES, tx);
+  const { orgId, docTemplateId, ...t } = input;
+  const unknown = unknownPlaceholders(`${t.heading}\n${t.body}`);
+  if (unknown.length) throw errors.invalid(`Stories doesn't know ${unknown.map((u) => `{{${u}}}`).join(', ')}. Use the placeholders listed beside the text.`, 'body');
+  const ref = docTemplateId ? templatesCol(orgId).doc(docTemplateId) : templatesCol(orgId).doc();
+  const before = docTemplateId ? await tx.get(ref) : null;
+  if (docTemplateId && !before?.exists && !isBuiltIn(docTemplateId)) throw errors.notFound('Template');
+  tx.set(ref, { ...t, status: 'ACTIVE', updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
+  recordAudit(tx, doer(actor, requestId), orgId, {
+    action: 'memberLetterTemplate.save',
+    entityType: 'memberLetterTemplate',
+    entityId: ref.id,
+    before: before?.exists ? { title: before.get('title'), status: before.get('status') } : null,
+    after: { title: t.title, kind: t.kind, layout: t.layout },
+  });
+  return { docTemplateId: ref.id };
+});
 
 /** Archives a template (documents issued from it stay as they are) or makes it active again. */
 export const setTemplateStatus = command(
@@ -125,7 +126,11 @@ export const setTemplateStatus = command(
     if (t.status === input.status) return { status: t.status };
     tx.set(ref, { ...t, status: input.status, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'memberLetterTemplate.status', entityType: 'memberLetterTemplate', entityId: input.docTemplateId, before: { status: t.status }, after: { status: input.status },
+      action: 'memberLetterTemplate.status',
+      entityType: 'memberLetterTemplate',
+      entityId: input.docTemplateId,
+      before: { status: t.status },
+      after: { status: input.status },
     });
     return { status: input.status };
   },
@@ -153,7 +158,8 @@ export function valuesFor(m: Member & { createdAt?: unknown }, ctx: { orgName: s
 function requireFilled(t: Pick<DocTemplate, 'heading' | 'body'>, values: Record<Placeholder, string>, memberName: string) {
   const empty = usedPlaceholders(`${t.heading}\n${t.body}`).filter((p) => !values[p as Placeholder]);
   if (empty.includes('challenge_name')) throw errors.invalid('Enter the name of the reading challenge.', 'challenge');
-  if (empty.includes('plan_name') || empty.includes('plan_ends')) throw errors.invalid(`${memberName} has no current plan, which this template mentions. Choose another template, or leave them out.`, 'memberIds');
+  if (empty.includes('plan_name') || empty.includes('plan_ends'))
+    throw errors.invalid(`${memberName} has no current plan, which this template mentions. Choose another template, or leave them out.`, 'memberIds');
 }
 
 const issueSchema = z.strictObject({
@@ -207,14 +213,33 @@ export const issue = command(
     const issued = filled.map((x, i) => {
       const ref = lettersCol(input.orgId).doc();
       const letter: MemberLetter = {
-        number: numbers.codes[i], verifyCode: codes[i], docTemplateId: input.docTemplateId, kind: t.kind, title: t.title, layout: t.layout,
-        heading: x.heading, body: x.body, memberId: x.id, memberCode: x.m.code, memberName: x.m.fullName, branchId: x.m.homeBranchId,
-        branchName: branchName.get(x.m.homeBranchId) ?? '', issuedOn, status: 'ISSUED', send: input.send ? 'PENDING' : 'OFF', pdfPath: null, issuedBy: actor.uid,
+        number: numbers.codes[i],
+        verifyCode: codes[i],
+        docTemplateId: input.docTemplateId,
+        kind: t.kind,
+        title: t.title,
+        layout: t.layout,
+        heading: x.heading,
+        body: x.body,
+        memberId: x.id,
+        memberCode: x.m.code,
+        memberName: x.m.fullName,
+        branchId: x.m.homeBranchId,
+        branchName: branchName.get(x.m.homeBranchId) ?? '',
+        issuedOn,
+        status: 'ISSUED',
+        send: input.send ? 'PENDING' : 'OFF',
+        pdfPath: null,
+        issuedBy: actor.uid,
       };
       tx.create(ref, { ...letter, featured: featuredLines(t.body), issuedAt: FieldValue.serverTimestamp() });
       tx.create(letterCodeRef(codes[i]), { orgId: input.orgId, letterId: ref.id });
       recordAudit(tx, doer(actor, requestId), input.orgId, {
-        action: 'memberLetter.issue', entityType: 'memberLetter', entityId: ref.id, branchId: letter.branchId, memberId: x.id,
+        action: 'memberLetter.issue',
+        entityType: 'memberLetter',
+        entityId: ref.id,
+        branchId: letter.branchId,
+        memberId: x.id,
         after: { number: letter.number, title: t.title, send: input.send, ...(input.challenge ? { challenge: input.challenge } : {}) },
       });
       return { letterId: ref.id, number: letter.number, memberId: x.id };
@@ -241,8 +266,15 @@ export async function renderLetter(orgId: string, snap: DocumentSnapshot, previe
   const org = await db.doc(`orgs/${orgId}`).get();
   const bytes = await letterPdf(
     {
-      layout: l.layout, number: l.number, issuedOn: longDate(l.issuedOn), heading: l.heading, body: l.body, featured: l.featured ?? [],
-      signOff: l.branchName || String(org.get('name') ?? ''), verifyCode: l.verifyCode, verifyUrl: verifyLink(l.verifyCode).split('?')[0],
+      layout: l.layout,
+      number: l.number,
+      issuedOn: longDate(l.issuedOn),
+      heading: l.heading,
+      body: l.body,
+      featured: l.featured ?? [],
+      signOff: l.branchName || String(org.get('name') ?? ''),
+      verifyCode: l.verifyCode,
+      verifyUrl: verifyLink(l.verifyCode).split('?')[0],
     },
     { orgName: String(org.get('name') ?? ''), branchName: l.branchName, brand: await letterheadBrand(brandingOf(org)), preview },
   );
@@ -273,7 +305,11 @@ export async function finishLetter(orgId: string, letterId: string): Promise<boo
   }
   await queueEventsNow([
     {
-      id: `letter_${letterId}`, orgId, branchId: l.branchId, event: EVENT, memberId: l.memberId,
+      id: `letter_${letterId}`,
+      orgId,
+      branchId: l.branchId,
+      event: EVENT,
+      memberId: l.memberId,
       ...(attachment ? { attachment } : {}),
       vars: { document_title: l.title, document_number: l.number, verify_link: verifyLink(l.verifyCode) },
       ref: { letterId },
@@ -290,40 +326,54 @@ export async function finishPendingLetters(): Promise<number> {
 }
 
 /** A preview of a template filled in for one member, before issuing (marked PREVIEW). */
-export const preview = query(
-  'memberLetters-preview',
-  z.strictObject({ orgId: id, docTemplateId: id, memberId: id, challenge: z.string().trim().max(120).default('') }),
-  async ({ actor, input }) => {
-    const m = await db.doc(`orgs/${input.orgId}/members/${input.memberId}`).get();
-    if (!m.exists) throw errors.notFound('Member');
-    const member = m.data() as Member & { createdAt?: unknown };
-    await actor.require('memberLetters.issue', input.orgId, member.homeBranchId);
-    await requireModuleAt(input.orgId, 'memberLetters', member.homeBranchId);
-    const [t, org, branch] = await Promise.all([
-      readTemplate((r) => r.get(), input.orgId, input.docTemplateId),
-      db.doc(`orgs/${input.orgId}`).get(),
-      db.doc(`orgs/${input.orgId}/branches/${member.homeBranchId}`).get(),
-    ]);
-    const issuedOn = dateKeyIST(new Date());
-    const values = valuesFor(member, { orgName: String(org.get('name') ?? ''), branchName: String(branch.get('name') ?? ''), issuedOn, challenge: input.challenge || '...' });
-    const bytes = await letterPdf(
-      {
-        layout: t.layout, number: 'DOC-0000-00000', issuedOn: longDate(issuedOn), heading: fill(t.heading, values), body: fill(t.body, values),
-        featured: featuredLines(t.body), signOff: values.branch_name || values.organization_name, verifyCode: 'XXXXXXXXXX', verifyUrl: verifyLink('X').split('?')[0],
-      },
-      { orgName: values.organization_name, branchName: values.branch_name, brand: await letterheadBrand(brandingOf(org)), preview: true },
-    );
-    return { fileName: 'preview.pdf', contentType: 'application/pdf', content: Buffer.from(bytes).toString('base64') };
-  },
-);
+export const preview = query('memberLetters-preview', z.strictObject({ orgId: id, docTemplateId: id, memberId: id, challenge: z.string().trim().max(120).default('') }), async ({ actor, input }) => {
+  const m = await db.doc(`orgs/${input.orgId}/members/${input.memberId}`).get();
+  if (!m.exists) throw errors.notFound('Member');
+  const member = m.data() as Member & { createdAt?: unknown };
+  await actor.require('memberLetters.issue', input.orgId, member.homeBranchId);
+  await requireModuleAt(input.orgId, 'memberLetters', member.homeBranchId);
+  const [t, org, branch] = await Promise.all([
+    readTemplate((r) => r.get(), input.orgId, input.docTemplateId),
+    db.doc(`orgs/${input.orgId}`).get(),
+    db.doc(`orgs/${input.orgId}/branches/${member.homeBranchId}`).get(),
+  ]);
+  const issuedOn = dateKeyIST(new Date());
+  const values = valuesFor(member, { orgName: String(org.get('name') ?? ''), branchName: String(branch.get('name') ?? ''), issuedOn, challenge: input.challenge || '...' });
+  const bytes = await letterPdf(
+    {
+      layout: t.layout,
+      number: 'DOC-0000-00000',
+      issuedOn: longDate(issuedOn),
+      heading: fill(t.heading, values),
+      body: fill(t.body, values),
+      featured: featuredLines(t.body),
+      signOff: values.branch_name || values.organization_name,
+      verifyCode: 'XXXXXXXXXX',
+      verifyUrl: verifyLink('X').split('?')[0],
+    },
+    { orgName: values.organization_name, branchName: values.branch_name, brand: await letterheadBrand(brandingOf(org)), preview: true },
+  );
+  return { fileName: 'preview.pdf', contentType: 'application/pdf', content: Buffer.from(bytes).toString('base64') };
+});
 
 // ------------------------------------------------------------------ the register
 
 function letterRow(d: DocumentSnapshot) {
   const l = d.data() as MemberLetter & { issuedAt?: Timestamp };
   return {
-    id: d.id, number: l.number, title: l.title, kind: l.kind, layout: l.layout, memberId: l.memberId, memberCode: l.memberCode, memberName: l.memberName,
-    branchId: l.branchId, issuedOn: l.issuedOn, status: l.status, send: l.send, withdrawnReason: l.withdrawnReason ?? null,
+    id: d.id,
+    number: l.number,
+    title: l.title,
+    kind: l.kind,
+    layout: l.layout,
+    memberId: l.memberId,
+    memberCode: l.memberCode,
+    memberName: l.memberName,
+    branchId: l.branchId,
+    issuedOn: l.issuedOn,
+    status: l.status,
+    send: l.send,
+    withdrawnReason: l.withdrawnReason ?? null,
   };
 }
 
@@ -356,24 +406,26 @@ export const pdf = query('memberLetters-pdf', z.strictObject({ orgId: id, letter
 });
 
 /** Withdraws a document issued by mistake, with a reason: the website then says it is no longer valid. */
-export const withdraw = command(
-  'memberLetters-withdraw',
-  z.strictObject({ orgId: id, letterId: id, reason }),
-  async ({ actor, input, requestId }, tx) => {
-    const ref = lettersCol(input.orgId).doc(input.letterId);
-    const snap = await tx.get(ref);
-    if (!snap.exists) throw errors.notFound('Document');
-    const l = snap.data() as MemberLetter;
-    await actor.require('memberLetters.manage', input.orgId, l.branchId, tx);
-    if (l.status === 'WITHDRAWN') throw errors.conflict('LETTER_WITHDRAWN');
-    tx.update(ref, { status: 'WITHDRAWN', withdrawnReason: input.reason, withdrawnAt: FieldValue.serverTimestamp(), withdrawnBy: actor.uid });
-    recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'memberLetter.withdraw', entityType: 'memberLetter', entityId: input.letterId, branchId: l.branchId, memberId: l.memberId,
-      before: { status: 'ISSUED' }, after: { status: 'WITHDRAWN' }, reason: input.reason,
-    });
-    return { status: 'WITHDRAWN' as const };
-  },
-);
+export const withdraw = command('memberLetters-withdraw', z.strictObject({ orgId: id, letterId: id, reason }), async ({ actor, input, requestId }, tx) => {
+  const ref = lettersCol(input.orgId).doc(input.letterId);
+  const snap = await tx.get(ref);
+  if (!snap.exists) throw errors.notFound('Document');
+  const l = snap.data() as MemberLetter;
+  await actor.require('memberLetters.manage', input.orgId, l.branchId, tx);
+  if (l.status === 'WITHDRAWN') throw errors.conflict('LETTER_WITHDRAWN');
+  tx.update(ref, { status: 'WITHDRAWN', withdrawnReason: input.reason, withdrawnAt: FieldValue.serverTimestamp(), withdrawnBy: actor.uid });
+  recordAudit(tx, doer(actor, requestId), input.orgId, {
+    action: 'memberLetter.withdraw',
+    entityType: 'memberLetter',
+    entityId: input.letterId,
+    branchId: l.branchId,
+    memberId: l.memberId,
+    before: { status: 'ISSUED' },
+    after: { status: 'WITHDRAWN' },
+    reason: input.reason,
+  });
+  return { status: 'WITHDRAWN' as const };
+});
 
 // ------------------------------------------------------------------ the member's own
 

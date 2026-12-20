@@ -35,11 +35,21 @@ function Figures({ data }: { data: Overview }) {
             <thead>
               <tr>
                 <th scope="col">{eq.colSource}</th>
-                <th scope="col" className="num">{eq.colCame}</th>
-                <th scope="col" className="num">{eq.colJoined}</th>
-                <th scope="col" className="num">{eq.colLost}</th>
-                <th scope="col" className="num">{eq.colOpen}</th>
-                <th scope="col" className="num">{eq.colRate}</th>
+                <th scope="col" className="num">
+                  {eq.colCame}
+                </th>
+                <th scope="col" className="num">
+                  {eq.colJoined}
+                </th>
+                <th scope="col" className="num">
+                  {eq.colLost}
+                </th>
+                <th scope="col" className="num">
+                  {eq.colOpen}
+                </th>
+                <th scope="col" className="num">
+                  {eq.colRate}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -65,10 +75,18 @@ function Figures({ data }: { data: Overview }) {
               <thead>
                 <tr>
                   <th scope="col">{eq.colOwner}</th>
-                  <th scope="col" className="num">{eq.colAssigned}</th>
-                  <th scope="col" className="num">{eq.colJoined}</th>
-                  <th scope="col" className="num">{eq.colLost}</th>
-                  <th scope="col" className="num">{eq.colRate}</th>
+                  <th scope="col" className="num">
+                    {eq.colAssigned}
+                  </th>
+                  <th scope="col" className="num">
+                    {eq.colJoined}
+                  </th>
+                  <th scope="col" className="num">
+                    {eq.colLost}
+                  </th>
+                  <th scope="col" className="num">
+                    {eq.colRate}
+                  </th>
                 </tr>
               </thead>
               <tbody>

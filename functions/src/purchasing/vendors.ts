@@ -138,28 +138,24 @@ export const save = command('vendors-save', saveSchema, async ({ actor, input, r
 });
 
 /** Makes a vendor inactive (new orders can't name it) or active again. */
-export const setStatus = command(
-  'vendors-setStatus',
-  z.strictObject({ orgId: id, vendorId: id, status: z.enum(VENDOR_STATUSES) }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('purchasing.manage', input.orgId, ALL_BRANCHES, tx);
-    const snap = await tx.get(vendorsCol(input.orgId).doc(input.vendorId));
-    if (!snap.exists) throw errors.notFound('Vendor');
-    const from = snap.get('status') as VendorStatus;
-    if (from === input.status) return { vendorId: snap.id, status: from };
-    const status = vendorMachine.assert(from, input.status);
-    tx.update(snap.ref, { status, updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: status === 'INACTIVE' ? 'vendor.deactivate' : 'vendor.activate',
-      entityType: 'vendor',
-      entityId: snap.id,
-      branchId: null,
-      before: { status: from },
-      after: { status },
-    });
-    return { vendorId: snap.id, status };
-  },
-);
+export const setStatus = command('vendors-setStatus', z.strictObject({ orgId: id, vendorId: id, status: z.enum(VENDOR_STATUSES) }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('purchasing.manage', input.orgId, ALL_BRANCHES, tx);
+  const snap = await tx.get(vendorsCol(input.orgId).doc(input.vendorId));
+  if (!snap.exists) throw errors.notFound('Vendor');
+  const from = snap.get('status') as VendorStatus;
+  if (from === input.status) return { vendorId: snap.id, status: from };
+  const status = vendorMachine.assert(from, input.status);
+  tx.update(snap.ref, { status, updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: status === 'INACTIVE' ? 'vendor.deactivate' : 'vendor.activate',
+    entityType: 'vendor',
+    entityId: snap.id,
+    branchId: null,
+    before: { status: from },
+    after: { status },
+  });
+  return { vendorId: snap.id, status };
+});
 
 /**
  * Who may see the vendors, and how much: anyone who sees purchasing at some branch picks from them (their name, status

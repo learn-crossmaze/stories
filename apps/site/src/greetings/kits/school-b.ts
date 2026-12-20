@@ -23,7 +23,8 @@ const line = (d: string, colour: string, w: number, edge = 8) =>
 /** A plus sign made of two rounded bars (first aid), centred on (x, y); `s` is half its width. */
 const plus = (x: number, y: number, s: number, fill: string, outline = false) => {
   const t = s * 0.36;
-  const bars = (e: string) => `<rect x="${n(x - s)}" y="${n(y - t)}" width="${n(2 * s)}" height="${n(2 * t)}" rx="${n(t * 0.45)}" fill="${fill}" ${e}/><rect x="${n(x - t)}" y="${n(y - s)}" width="${n(2 * t)}" height="${n(2 * s)}" rx="${n(t * 0.45)}" fill="${fill}" ${e}/>`;
+  const bars = (e: string) =>
+    `<rect x="${n(x - s)}" y="${n(y - t)}" width="${n(2 * s)}" height="${n(2 * t)}" rx="${n(t * 0.45)}" fill="${fill}" ${e}/><rect x="${n(x - t)}" y="${n(y - s)}" width="${n(2 * t)}" height="${n(2 * s)}" rx="${n(t * 0.45)}" fill="${fill}" ${e}/>`;
   return outline ? bars(OUTLINE) + bars('') : bars('');
 };
 
@@ -40,10 +41,12 @@ function head(r: Rng, x: number, y: number, R: number, skin: string, hair: strin
   const style = whole(r, 0, 2);
   let s = '';
   if (style === 1) s += `<circle cx="${n(x)}" cy="${n(y - R * 1.05)}" r="${n(R * 0.42)}" fill="${hair}" ${OUTLINE}/>`;
-  if (style === 2) s += `<circle cx="${n(x - R * 0.98)}" cy="${n(y - R * 0.1)}" r="${n(R * 0.36)}" fill="${hair}" ${OUTLINE}/><circle cx="${n(x + R * 0.98)}" cy="${n(y - R * 0.1)}" r="${n(R * 0.36)}" fill="${hair}" ${OUTLINE}/>`;
+  if (style === 2)
+    s += `<circle cx="${n(x - R * 0.98)}" cy="${n(y - R * 0.1)}" r="${n(R * 0.36)}" fill="${hair}" ${OUTLINE}/><circle cx="${n(x + R * 0.98)}" cy="${n(y - R * 0.1)}" r="${n(R * 0.36)}" fill="${hair}" ${OUTLINE}/>`;
   s += `<circle cx="${n(x)}" cy="${n(y)}" r="${n(R)}" fill="${skin}" ${OUTLINE}/>`;
   s += `<path d="M${n(x - R)} ${n(y - R * 0.05)} A${n(R)} ${n(R)} 0 0 1 ${n(x + R)} ${n(y - R * 0.05)} Q${n(x + R * 0.5)} ${n(y - R * 0.62)} ${n(x - R * 0.05)} ${n(y - R * 0.5)} Q${n(x - R * 0.55)} ${n(y - R * 0.4)} ${n(x - R)} ${n(y - R * 0.05)} Z" fill="${hair}"/>`;
-  const ink = '#4a2e1c', w = n(Math.max(2.5, R * 0.1));
+  const ink = '#4a2e1c',
+    w = n(Math.max(2.5, R * 0.1));
   s += `<path d="M${n(x - R * 0.52)} ${n(y + R * 0.08)} q${n(R * 0.17)} ${n(R * 0.16)} ${n(R * 0.34)} 0 M${n(x + R * 0.18)} ${n(y + R * 0.08)} q${n(R * 0.17)} ${n(R * 0.16)} ${n(R * 0.34)} 0" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linecap="round"/>`;
   s += `<path d="M${n(x - R * 0.24)} ${n(y + R * 0.42)} q${n(R * 0.24)} ${n(R * 0.22)} ${n(R * 0.48)} 0" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linecap="round"/>`;
   s += `<circle cx="${n(x - R * 0.62)}" cy="${n(y + R * 0.36)}" r="${n(R * 0.15)}" fill="#ff8fa3" opacity=".6"/><circle cx="${n(x + R * 0.62)}" cy="${n(y + R * 0.36)}" r="${n(R * 0.15)}" fill="#ff8fa3" opacity=".6"/>`;
@@ -53,7 +56,15 @@ function head(r: Rng, x: number, y: number, R: number, skin: string, hair: strin
 /** The colours of one child: skin, hair, top and trousers. */
 function child(r: Rng, p: Palette) {
   const top = pick(r, p.acc);
-  return { skin: pick(r, SKIN), hair: pick(r, HAIR), top, pants: pick(r, p.acc.filter((c) => c !== top)) };
+  return {
+    skin: pick(r, SKIN),
+    hair: pick(r, HAIR),
+    top,
+    pants: pick(
+      r,
+      p.acc.filter((c) => c !== top),
+    ),
+  };
 }
 
 const mat = (x0: number, x1: number, y: number, fill: string) => `<rect x="${n(x0)}" y="${n(y)}" width="${n(x1 - x0)}" height="13" rx="6.5" fill="${fill}" ${OUTLINE}/>`;
@@ -62,8 +73,17 @@ const mat = (x0: number, x1: number, y: number, fill: string) => `<rect x="${n(x
 
 /** A child in tree pose: on one leg, the other foot on the knee, hands joined above the head. */
 const treePose: Piece = (r, p) => {
-  const c = child(r, p), flip = r() < 0.5 ? -1 : 1;
-  let s = mat(-78, 78, 82, pick(r, p.acc.filter((x) => x !== c.pants && x !== c.top)));
+  const c = child(r, p),
+    flip = r() < 0.5 ? -1 : 1;
+  let s = mat(
+    -78,
+    78,
+    82,
+    pick(
+      r,
+      p.acc.filter((x) => x !== c.pants && x !== c.top),
+    ),
+  );
   let body = line('M-16 -22 Q-48 -56 -3 -84', c.skin, 11) + line('M16 -22 Q48 -56 3 -84', c.skin, 11);
   body += `<ellipse cx="0" cy="-85" rx="6" ry="9" fill="${c.skin}"/>`;
   body += line('M-5 26 L-5 80', c.pants, 16) + line('M-6 80 h12', c.skin, 8, 6);
@@ -78,7 +98,15 @@ const lotusPose: Piece = (r, p) => {
   const c = child(r, p);
   let s = '';
   if (r() < 0.6) s += `<circle cx="0" cy="-34" r="${n(between(r, 62, 70))}" fill="#fff" opacity=".55"/>`;
-  s += mat(-92, 92, 72, pick(r, p.acc.filter((x) => x !== c.pants && x !== c.top)));
+  s += mat(
+    -92,
+    92,
+    72,
+    pick(
+      r,
+      p.acc.filter((x) => x !== c.pants && x !== c.top),
+    ),
+  );
   s += `<ellipse cx="0" cy="52" rx="80" ry="24" fill="${c.pants}" ${OUTLINE}/>`;
   s += `<path d="M-28 -26 q28 -10 56 0 l12 70 h-80 z" fill="${c.top}" ${OUTLINE}/>`;
   s += `<ellipse cx="-24" cy="50" rx="17" ry="9" transform="rotate(14 -24 50)" fill="${c.skin}" ${OUTLINE}/><ellipse cx="24" cy="50" rx="17" ry="9" transform="rotate(-14 24 50)" fill="${c.skin}" ${OUTLINE}/>`;
@@ -91,22 +119,41 @@ const lotusPose: Piece = (r, p) => {
 /** A child in butterfly pose: soles together, knees out like wings; a little butterfly flies by. */
 const butterflyPose: Piece = (r, p) => {
   const c = child(r, p);
-  let s = mat(-92, 92, 76, pick(r, p.acc.filter((x) => x !== c.pants && x !== c.top)));
+  let s = mat(
+    -92,
+    92,
+    76,
+    pick(
+      r,
+      p.acc.filter((x) => x !== c.pants && x !== c.top),
+    ),
+  );
   s += line('M-14 44 L-70 52 L-8 70', c.pants, 18) + line('M14 44 L70 52 L8 70', c.pants, 18);
   s += `<ellipse cx="-7" cy="70" rx="8" ry="11" fill="${c.skin}" ${OUTLINE}/><ellipse cx="7" cy="70" rx="8" ry="11" fill="${c.skin}" ${OUTLINE}/>`;
   s += `<path d="M-26 -22 q26 -10 52 0 l10 70 h-72 z" fill="${c.top}" ${OUTLINE}/>`;
   s += line('M-24 -16 Q-50 12 -62 42', c.skin, 11) + line('M24 -16 Q50 12 62 42', c.skin, 11);
   for (const x of [-63, 63]) s += `<circle cx="${x}" cy="45" r="9" fill="${c.skin}" ${OUTLINE}/>`;
   s += head(r, 0, -46, 23, c.skin, c.hair);
-  const bx = pick(r, [-62, 62]), by = -62, w = pick(r, p.acc);
+  const bx = pick(r, [-62, 62]),
+    by = -62,
+    w = pick(r, p.acc);
   s += `<g transform="rotate(${bx < 0 ? -15 : 15} ${bx} ${by})"><ellipse cx="${bx - 11}" cy="${by - 6}" rx="12" ry="15" fill="${w}" ${OUTLINE}/><ellipse cx="${bx + 11}" cy="${by - 6}" rx="12" ry="15" fill="${w}" ${OUTLINE}/><ellipse cx="${bx - 9}" cy="${by + 11}" rx="8" ry="9" fill="${w}" ${OUTLINE}/><ellipse cx="${bx + 9}" cy="${by + 11}" rx="8" ry="9" fill="${w}" ${OUTLINE}/><rect x="${bx - 3}" y="${by - 14}" width="6" height="32" rx="3" fill="${p.ink}"/></g>`;
   return s;
 };
 
 /** A child in cobra pose: lying on the tummy, chest lifted, looking up. */
 const cobraPose: Piece = (r, p) => {
-  const c = child(r, p), flip = r() < 0.5 ? -1 : 1;
-  let s = mat(-95, 95, 66, pick(r, p.acc.filter((x) => x !== c.pants && x !== c.top)));
+  const c = child(r, p),
+    flip = r() < 0.5 ? -1 : 1;
+  let s = mat(
+    -95,
+    95,
+    66,
+    pick(
+      r,
+      p.acc.filter((x) => x !== c.pants && x !== c.top),
+    ),
+  );
   let body = line('M-84 58 L-14 56', c.pants, 18) + line('M-90 54 v8', c.skin, 9, 6);
   body += line('M-20 54 Q24 54 34 14', c.top, 32);
   body += line('M40 18 L48 60', c.skin, 12) + line('M46 61 h12', c.skin, 9, 6);
@@ -118,7 +165,8 @@ const cobraPose: Piece = (r, p) => {
 const lotusFlower: Piece = (r, p) => {
   const petal = (len: number, w: number, a: number, c: string) =>
     `<path d="M0 46 Q${-w} ${n(46 - len * 0.55)} 0 ${n(46 - len)} Q${w} ${n(46 - len * 0.55)} 0 46 Z" transform="rotate(${a} 0 46)" fill="${c}" ${OUTLINE}/>`;
-  const outer = pick(r, [p.acc[0], '#ff8fb8', '#f7a1c4', p.acc[1]]), inner = '#ffd6e5';
+  const outer = pick(r, [p.acc[0], '#ff8fb8', '#f7a1c4', p.acc[1]]),
+    inner = '#ffd6e5';
   let s = `<ellipse cx="0" cy="56" rx="90" ry="22" fill="${GREEN}" ${OUTLINE}/><path d="M-48 58 q48 14 96 0" stroke="#fff" stroke-width="4" fill="none" opacity=".6"/>`;
   for (const a of [-74, 74]) s += petal(78, 26, a, outer);
   for (const a of [-40, 40]) s += petal(104, 32, a, outer);
@@ -147,7 +195,10 @@ const rolledMat: Piece = (r, p) => {
 <path d="M${n(x + len - R)} ${n(y - R)} m-${n(R * 0.2)} 0 a${n(R * 0.2)} ${n(R * 0.2)} 0 1 1 ${n(R * 0.4)} 0 a${n(R * 0.45)} ${n(R * 0.45)} 0 1 1 ${n(-R * 0.85)} 0 a${n(R * 0.68)} ${n(R * 0.68)} 0 1 1 ${n(R * 1.3)} 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/>`;
   const a = pick(r, p.acc);
   if (r() < 0.5) return one(-88, 44, 176, 40, a);
-  const b = pick(r, p.acc.filter((c) => c !== a));
+  const b = pick(
+    r,
+    p.acc.filter((c) => c !== a),
+  );
   return one(-92, 88, 170, 34, a) + one(-74, 20, 160, 34, b);
 };
 
@@ -176,7 +227,8 @@ ${heart(0, 26, 11, '#fff')}
 const leafStrand: Piece = (r) => {
   let s = `<path d="M0 -95 V82" stroke="${DARK_GREEN}" stroke-width="4"/>`;
   for (let i = 0; i < 5; i++) {
-    const y = -72 + i * 36, side = i % 2 ? 1 : -1;
+    const y = -72 + i * 36,
+      side = i % 2 ? 1 : -1;
     s += leaf(0, y, between(r, 54, 64), i % 2 ? GREEN : '#7cc576', side > 0 ? 25 : 155);
   }
   return s + `<circle cx="0" cy="86" r="8" fill="${GOLD}" ${OUTLINE}/>`;
@@ -186,7 +238,8 @@ const leafStrand: Piece = (r) => {
 const hangingLotus: Piece = (r, p) => {
   const c = pick(r, [p.acc[0], '#ff8fb8', p.acc[1]]);
   let s = `<path d="M0 -95 V-20" stroke="${p.ink}" stroke-width="4" opacity=".45"/>`;
-  const petal = (len: number, w: number, a: number, col: string) => `<path d="M0 50 Q${-w} ${n(50 - len * 0.55)} 0 ${n(50 - len)} Q${w} ${n(50 - len * 0.55)} 0 50 Z" transform="rotate(${a} 0 50)" fill="${col}" ${OUTLINE}/>`;
+  const petal = (len: number, w: number, a: number, col: string) =>
+    `<path d="M0 50 Q${-w} ${n(50 - len * 0.55)} 0 ${n(50 - len)} Q${w} ${n(50 - len * 0.55)} 0 50 Z" transform="rotate(${a} 0 50)" fill="${col}" ${OUTLINE}/>`;
   for (const a of [-62, 62]) s += petal(66, 22, a, c);
   for (const a of [-32, 32]) s += petal(80, 26, a, c);
   s += petal(92, 30, 0, '#ffd6e5');
@@ -204,12 +257,17 @@ const yogaKit: Kit = {
 /* ---------------------------------------------------------------- Doctors' Day */
 
 /** A heart with a heartbeat line. */
-const beatingHeart: Piece = (r) => heart(0, 6, 64, pick(r, ['#f45b69', '#ff6f91', '#ef476f'])) + `<path d="M-62 4 h26 l14 -30 l20 62 l18 -56 l12 24 h34" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`;
+const beatingHeart: Piece = (r) =>
+  heart(0, 6, 64, pick(r, ['#f45b69', '#ff6f91', '#ef476f'])) +
+  `<path d="M-62 4 h26 l14 -30 l20 62 l18 -56 l12 24 h34" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`;
 
 /** The stethoscope's ear tubes, the long tube and the chest piece. */
 function stethoscope(_p: Palette, tube: string, tip: string, path: string, chest: [number, number], R = 22) {
-  return line(path, tube, 11) + `<circle cx="-40" cy="-84" r="8" fill="${tip}" ${OUTLINE}/><circle cx="40" cy="-84" r="8" fill="${tip}" ${OUTLINE}/>
-<circle cx="${chest[0]}" cy="${chest[1]}" r="${R}" fill="#b0bec5" ${OUTLINE}/><circle cx="${chest[0]}" cy="${chest[1]}" r="${n(R * 0.62)}" fill="${tip}"/><circle cx="${chest[0] - R * 0.25}" cy="${chest[1] - R * 0.25}" r="${n(R * 0.18)}" fill="#fff" opacity=".7"/>`;
+  return (
+    line(path, tube, 11) +
+    `<circle cx="-40" cy="-84" r="8" fill="${tip}" ${OUTLINE}/><circle cx="40" cy="-84" r="8" fill="${tip}" ${OUTLINE}/>
+<circle cx="${chest[0]}" cy="${chest[1]}" r="${R}" fill="#b0bec5" ${OUTLINE}/><circle cx="${chest[0]}" cy="${chest[1]}" r="${n(R * 0.62)}" fill="${tip}"/><circle cx="${chest[0] - R * 0.25}" cy="${chest[1] - R * 0.25}" r="${n(R * 0.18)}" fill="#fff" opacity=".7"/>`
+  );
 }
 
 /** A stethoscope round a big heart. */
@@ -224,12 +282,23 @@ const stethoHeart: Piece = (r, p) => {
 /** A stethoscope on its own, its tube in a loop. */
 const stethoscopeAlone: Piece = (r, p) => {
   const tube = pick(r, [p.ink, p.acc[1], p.acc[2]]);
-  return stethoscope(p, tube, pick(r, p.acc.filter((c) => c !== tube)), 'M-40 -84 Q-48 -40 0 -36 Q48 -40 40 -84 M0 -36 C0 20 -80 10 -70 60 C-60 96 40 92 54 50', [56, 40], 26);
+  return stethoscope(
+    p,
+    tube,
+    pick(
+      r,
+      p.acc.filter((c) => c !== tube),
+    ),
+    'M-40 -84 Q-48 -40 0 -36 Q48 -40 40 -84 M0 -36 C0 20 -80 10 -70 60 C-60 96 40 92 54 50',
+    [56, 40],
+    26,
+  );
 };
 
 /** A first-aid kit with a rounded plus. */
 const firstAidKit: Piece = (r, p) => {
-  const c = pick(r, [p.acc[0], p.acc[2], p.acc[4], RED]), pl = c === RED ? PLUS[0] : pick(r, PLUS);
+  const c = pick(r, [p.acc[0], p.acc[2], p.acc[4], RED]),
+    pl = c === RED ? PLUS[0] : pick(r, PLUS);
   return `${line('M-36 -36 v-22 a16 16 0 0 1 16 -16 h40 a16 16 0 0 1 16 16 v22', p.ink, 14)}
 <rect x="-90" y="-40" width="180" height="128" rx="22" fill="${c}" ${OUTLINE}/>
 <rect x="-90" y="-8" width="180" height="10" fill="#fff" opacity=".35"/>
@@ -254,8 +323,15 @@ const plaster: Piece = (r) => {
 
 /** A medicine bottle and a capsule. */
 const medicine: Piece = (r, p) => {
-  const c = pick(r, ['#f0a04b', p.acc[2], p.acc[1]]), cap = pick(r, p.acc.filter((x) => x !== c));
-  const pill = pick(r, p.acc.filter((x) => x !== c && x !== cap));
+  const c = pick(r, ['#f0a04b', p.acc[2], p.acc[1]]),
+    cap = pick(
+      r,
+      p.acc.filter((x) => x !== c),
+    );
+  const pill = pick(
+    r,
+    p.acc.filter((x) => x !== c && x !== cap),
+  );
   return `<rect x="-60" y="-90" width="68" height="30" rx="10" fill="${cap}" ${OUTLINE}/>
 <rect x="-50" y="-62" width="48" height="16" fill="${c}"/>
 <path d="M-62 -48 h76 q16 0 16 16 v104 q0 16 -16 16 h-76 q-16 0 -16 -16 v-104 q0 -16 16 -16 z" fill="${c}" ${OUTLINE}/>
@@ -266,7 +342,9 @@ const medicine: Piece = (r, p) => {
 
 /** A teddy bear sitting down, optionally with a plaster on its head and a bandaged arm. */
 function teddy(r: Rng, p: Palette, hurt: boolean) {
-  const fur = pick(r, ['#c98b5a', '#d9a066', '#b5835a']), light = '#f1d3b3', ink = '#5a3a22';
+  const fur = pick(r, ['#c98b5a', '#d9a066', '#b5835a']),
+    light = '#f1d3b3',
+    ink = '#5a3a22';
   let s = `<circle cx="-46" cy="66" r="24" fill="${fur}" ${OUTLINE}/><circle cx="46" cy="66" r="24" fill="${fur}" ${OUTLINE}/>
 <circle cx="-46" cy="66" r="12" fill="${light}"/><circle cx="46" cy="66" r="12" fill="${light}"/>
 <ellipse cx="0" cy="36" rx="56" ry="60" fill="${fur}" ${OUTLINE}/><ellipse cx="0" cy="42" rx="33" ry="36" fill="${light}"/>
@@ -307,7 +385,8 @@ const coatOnHanger: Piece = (r, p) => `<path d="M0 -94 q12 0 12 9 q0 9 -12 11 v8
 
 /** A friendly hospital with a plus sign on its roof. */
 const hospital: Piece = (r, p) => {
-  const roof = pick(r, p.acc), pl = pick(r, PLUS);
+  const roof = pick(r, p.acc),
+    pl = pick(r, PLUS);
   let s = `<rect x="-88" y="-22" width="176" height="110" rx="10" fill="#fff" ${soft(p, 5)}/>
 <rect x="-36" y="-60" width="72" height="148" rx="10" fill="#fff" ${soft(p, 5)}/>
 <rect x="-94" y="-30" width="64" height="14" rx="6" fill="${roof}" ${OUTLINE}/><rect x="30" y="-30" width="64" height="14" rx="6" fill="${roof}" ${OUTLINE}/>
@@ -322,10 +401,12 @@ const hospital: Piece = (r, p) => {
 };
 
 /** A plus sign badge on a string. */
-const hangingPlus: Piece = (r, p) => `<path d="M0 -95 V-30" stroke="${p.ink}" stroke-width="4" opacity=".45"/><circle cx="0" cy="18" r="50" fill="#fff" ${soft(p, 5)}/>${plus(0, 18, 34, pick(r, PLUS))}`;
+const hangingPlus: Piece = (r, p) =>
+  `<path d="M0 -95 V-30" stroke="${p.ink}" stroke-width="4" opacity=".45"/><circle cx="0" cy="18" r="50" fill="#fff" ${soft(p, 5)}/>${plus(0, 18, 34, pick(r, PLUS))}`;
 
 /** A heart on a string. */
-const hangingHeart: Piece = (r, p) => `<path d="M0 -95 V-30" stroke="${p.ink}" stroke-width="4" opacity=".45"/>${heart(0, 22, 50, pick(r, ['#f45b69', '#ff6f91', p.acc[0]]))}<path d="M-40 20 h16 l9 -18 l14 40 l12 -36 l8 14 h22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+const hangingHeart: Piece = (r, p) =>
+  `<path d="M0 -95 V-30" stroke="${p.ink}" stroke-width="4" opacity=".45"/>${heart(0, 22, 50, pick(r, ['#f45b69', '#ff6f91', p.acc[0]]))}<path d="M-40 20 h16 l9 -18 l14 40 l12 -36 l8 14 h22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
 
 const doctorsKit: Kit = {
   hero: [stethoHeart, firstAidKit, hurtTeddy, hospital, doctorCoat],
@@ -346,7 +427,12 @@ const trophyCup: Piece = (r, p) => `${line('M-56 -66 c-32 0 -32 52 6 60 M56 -66 
 
 /** A medal on its ribbon, hanging from the top of the box. */
 const medal: Piece = (r, p) => {
-  const metal = pick(r, [GOLD, GOLD, '#c0c8d0', '#e0915a']), a = pick(r, p.acc), b = pick(r, p.acc.filter((c) => c !== a));
+  const metal = pick(r, [GOLD, GOLD, '#c0c8d0', '#e0915a']),
+    a = pick(r, p.acc),
+    b = pick(
+      r,
+      p.acc.filter((c) => c !== a),
+    );
   return `<path d="M-56 -94 h32 l44 92 h-30 z" fill="${a}" ${OUTLINE}/><path d="M56 -94 h-32 l-44 92 h30 z" fill="${b}" ${OUTLINE}/>
 <circle cx="0" cy="38" r="50" fill="${metal}" ${OUTLINE}/><circle cx="0" cy="38" r="36" fill="none" stroke="#fff" stroke-width="5" opacity=".6"/>
 ${star(0, 38, 24, CREAM, between(r, -0.2, 0.2))}<path d="M-30 14 a36 36 0 0 1 16 -12" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/>`;
@@ -354,12 +440,15 @@ ${star(0, 38, 24, CREAM, between(r, -0.2, 0.2))}<path d="M-30 14 a36 36 0 0 1 16
 
 /** A football: a dark pentagon in the middle, five more at the rim and thin seams between. */
 const football: Piece = (r, p) => {
-  const R = 86, spin = between(r, 0, 1.2), dark = '#2d3142';
+  const R = 86,
+    spin = between(r, 0, 1.2),
+    dark = '#2d3142';
   const corner = (cx: number, cy: number, rr: number, rot: number, i: number) => {
     const a = rot + (2 * Math.PI * i) / 5 - Math.PI / 2;
-    let x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+    let x = cx + Math.cos(a) * rr,
+      y = cy + Math.sin(a) * rr;
     const d = Math.hypot(x, y);
-    if (d > R - 2) (x *= (R - 2) / d), (y *= (R - 2) / d);
+    if (d > R - 2) ((x *= (R - 2) / d), (y *= (R - 2) / d));
     return [x, y];
   };
   const pent = (cx: number, cy: number, rr: number, rot: number) => {
@@ -367,12 +456,14 @@ const football: Piece = (r, p) => {
     for (let i = 0; i < 5; i++) pts += corner(cx, cy, rr, rot, i).map(n).join(',') + ' ';
     return `<polygon points="${pts.trim()}" fill="${dark}" stroke="${dark}" stroke-width="3" stroke-linejoin="round"/>`;
   };
-  let s = `<circle cx="0" cy="0" r="${R}" fill="#fff" ${soft(p, 6)}/>`, seams = '';
+  let s = `<circle cx="0" cy="0" r="${R}" fill="#fff" ${soft(p, 6)}/>`,
+    seams = '';
   s += pent(0, 0, R * 0.3, spin);
   for (let i = 0; i < 5; i++) {
     const a = spin + (2 * Math.PI * i) / 5 - Math.PI / 2;
     const [x1, y1] = corner(0, 0, R * 0.3, spin, i);
-    const ox = Math.cos(a) * R * 0.84, oy = Math.sin(a) * R * 0.84;
+    const ox = Math.cos(a) * R * 0.84,
+      oy = Math.sin(a) * R * 0.84;
     s += pent(ox, oy, R * 0.27, a + Math.PI);
     const [x2, y2] = corner(ox, oy, R * 0.27, a + Math.PI, 0);
     seams += `M${n(x1)} ${n(y1)} L${n(x2)} ${n(y2)} `;
@@ -397,25 +488,37 @@ const cricket: Piece = (r, p) => {
 };
 
 /** A cricket bat and ball on their own. */
-const batAndBall: Piece = (r, p) => `<g transform="rotate(35)"><rect x="-24" y="-30" width="48" height="122" rx="16" fill="#f2d39b" ${OUTLINE}/><path d="M0 -16 v94" stroke="#e0b878" stroke-width="5" stroke-linecap="round"/>
+const batAndBall: Piece = (
+  r,
+  p,
+) => `<g transform="rotate(35)"><rect x="-24" y="-30" width="48" height="122" rx="16" fill="#f2d39b" ${OUTLINE}/><path d="M0 -16 v94" stroke="#e0b878" stroke-width="5" stroke-linecap="round"/>
 <rect x="-10" y="-94" width="20" height="70" rx="9" fill="${pick(r, p.acc)}" ${OUTLINE}/><path d="M-10 -78 h20 M-10 -62 h20 M-10 -46 h20" stroke="#fff" stroke-width="3" opacity=".7"/></g>${cricketBall(56, -50, 22)}`;
 
 /** Two crossed hockey sticks and a ball (for Major Dhyan Chand's birthday). */
 const hockey: Piece = (r, p) => {
   const stick = (c: string) => line('M-60 -86 L30 50 Q42 74 72 62', c, 14, 9) + `<path d="M-60 -86 L-42 -59" stroke="${p.ink}" stroke-width="14" stroke-linecap="round"/>`;
-  const a = pick(r, [WOOD, p.acc[2], p.acc[0]]), b = pick(r, [WOOD, p.acc[1], p.acc[4]]);
-  return stick(a) + `<g transform="scale(-1 1)">${stick(b)}</g>` + `<circle cx="0" cy="74" r="15" fill="#fff" ${soft(p, 4)}/><circle cx="-4" cy="70" r="2.5" fill="${p.ink}" opacity=".25"/><circle cx="5" cy="76" r="2.5" fill="${p.ink}" opacity=".25"/><circle cx="-3" cy="80" r="2.5" fill="${p.ink}" opacity=".25"/>`;
+  const a = pick(r, [WOOD, p.acc[2], p.acc[0]]),
+    b = pick(r, [WOOD, p.acc[1], p.acc[4]]);
+  return (
+    stick(a) +
+    `<g transform="scale(-1 1)">${stick(b)}</g>` +
+    `<circle cx="0" cy="74" r="15" fill="#fff" ${soft(p, 4)}/><circle cx="-4" cy="70" r="2.5" fill="${p.ink}" opacity=".25"/><circle cx="5" cy="76" r="2.5" fill="${p.ink}" opacity=".25"/><circle cx="-3" cy="80" r="2.5" fill="${p.ink}" opacity=".25"/>`
+  );
 };
 
 /** A running shoe. */
 const shoe: Piece = (r, p) => {
-  const c = pick(r, p.acc), lace = '#fff';
+  const c = pick(r, p.acc),
+    lace = '#fff';
   return `<path d="M-84 46 V-14 q0 -14 14 -14 h28 q12 0 16 12 l10 20 q10 14 30 16 l36 6 q26 4 34 30 z" fill="${c}" ${OUTLINE}/>
 <path d="M-90 46 h176 q8 0 8 10 v6 q0 12 -14 12 h-162 q-12 0 -12 -12 v-6 q0 -10 4 -10 z" fill="#fff" ${soft(p, 4)}/>
 <path d="M-86 62 h172" stroke="${p.ink}" stroke-opacity=".15" stroke-width="4"/>
 <path d="M-28 -4 l14 -8 M-18 10 l14 -8 M-6 22 l14 -8" stroke="${lace}" stroke-width="6" stroke-linecap="round"/>
 <path d="M-70 30 q40 -2 70 -26" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".7"/>
-<rect x="-90" y="-26" width="12" height="30" rx="6" fill="${pick(r, p.acc.filter((x) => x !== c))}" ${OUTLINE}/>
+<rect x="-90" y="-26" width="12" height="30" rx="6" fill="${pick(
+    r,
+    p.acc.filter((x) => x !== c),
+  )}" ${OUTLINE}/>
 <path d="M-48 -50 h-36 M-42 -40 h-22" stroke="${p.ink}" stroke-width="5" stroke-linecap="round" opacity=".25"/>`;
 };
 
@@ -432,8 +535,15 @@ const whistle: Piece = (r, p) => {
 
 /** A skipping rope. */
 const skippingRope: Piece = (r, p) => {
-  const rope = pick(r, p.acc), h = pick(r, p.acc.filter((c) => c !== rope));
-  return line('M-62 -30 C-90 140 90 140 62 -30', rope, 7, 7) + `<g transform="rotate(-12 -62 -58)"><rect x="-74" y="-92" width="24" height="64" rx="12" fill="${h}" ${OUTLINE}/><rect x="-70" y="-84" width="6" height="40" rx="3" fill="#fff" opacity=".55"/></g><g transform="rotate(12 62 -58)"><rect x="50" y="-92" width="24" height="64" rx="12" fill="${h}" ${OUTLINE}/><rect x="54" y="-84" width="6" height="40" rx="3" fill="#fff" opacity=".55"/></g>`;
+  const rope = pick(r, p.acc),
+    h = pick(
+      r,
+      p.acc.filter((c) => c !== rope),
+    );
+  return (
+    line('M-62 -30 C-90 140 90 140 62 -30', rope, 7, 7) +
+    `<g transform="rotate(-12 -62 -58)"><rect x="-74" y="-92" width="24" height="64" rx="12" fill="${h}" ${OUTLINE}/><rect x="-70" y="-84" width="6" height="40" rx="3" fill="#fff" opacity=".55"/></g><g transform="rotate(12 62 -58)"><rect x="50" y="-92" width="24" height="64" rx="12" fill="${h}" ${OUTLINE}/><rect x="54" y="-84" width="6" height="40" rx="3" fill="#fff" opacity=".55"/></g>`
+  );
 };
 
 /** A shuttlecock; (x, y) is the middle of its cork, the feathers point along `rot` degrees (0 = up). */
@@ -445,7 +555,10 @@ const shuttle = (p: Palette, x: number, y: number, s: number, rot: number, band:
 
 /** A badminton racket and a shuttlecock. */
 const badminton: Piece = (r, p) => {
-  const c = pick(r, p.acc), rx = 40, ry = 50, cy = -36;
+  const c = pick(r, p.acc),
+    rx = 40,
+    ry = 50,
+    cy = -36;
   let strings = '';
   for (let x = -30; x <= 30; x += 10) {
     const h = ry * Math.sqrt(1 - (x / rx) ** 2);
@@ -460,7 +573,20 @@ ${line('M0 14 V44', '#c0c8d0', 7, 7)}<rect x="-8" y="40" width="16" height="50" 
 <ellipse cx="0" cy="${cy}" rx="${rx}" ry="${ry}" fill="#fff" fill-opacity=".5" stroke="#fff" stroke-width="16"/>
 <path d="${strings.trim()}" stroke="${p.ink}" stroke-opacity=".3" stroke-width="2"/>
 <ellipse cx="0" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="${c}" stroke-width="9"/></g>`;
-  return racket + shuttle(p, 46, 44, 0.85, between(r, 25, 40), pick(r, p.acc.filter((x) => x !== c)));
+  return (
+    racket +
+    shuttle(
+      p,
+      46,
+      44,
+      0.85,
+      between(r, 25, 40),
+      pick(
+        r,
+        p.acc.filter((x) => x !== c),
+      ),
+    )
+  );
 };
 
 /** A shuttlecock on its own. */
@@ -502,9 +628,12 @@ const appleAlone: Piece = () => apple(0, 76, 0.94);
 /** An apple on a stack of books. */
 const booksApple: Piece = (r, p) => {
   const cols = [...p.acc].sort(() => r() - 0.5);
-  let s = '', y = 90;
+  let s = '',
+    y = 90;
   for (let i = 0; i < 3; i++) {
-    const w = 172 - i * 16, h = 32, x = -w / 2 + between(r, -8, 8);
+    const w = 172 - i * 16,
+      h = 32,
+      x = -w / 2 + between(r, -8, 8);
     y -= h;
     s += `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${h}" rx="7" fill="${cols[i]}" ${OUTLINE}/>
 <rect x="${n(x + w - 16)}" y="${n(y + 6)}" width="10" height="${h - 12}" rx="3" fill="#fff" opacity=".85"/>
@@ -531,7 +660,9 @@ const crayonBox: Piece = (r, p) => {
   const cols = [...p.acc].sort(() => r() - 0.5);
   let s = '';
   for (let i = 0; i < 5; i++) {
-    const x = -52 + i * 26, top = -62 + ((i * 37) % 3) * 9 - (i === 2 ? 12 : 0), c = cols[i];
+    const x = -52 + i * 26,
+      top = -62 + ((i * 37) % 3) * 9 - (i === 2 ? 12 : 0),
+      c = cols[i];
     s += `<path d="M${x - 10} ${top + 16} l10 -24 l10 24 z" fill="${c}" ${OUTLINE}/><rect x="${x - 11}" y="${top + 14}" width="22" height="80" rx="3" fill="${c}" ${OUTLINE}/><rect x="${x - 11}" y="${top + 26}" width="22" height="8" fill="#fff" opacity=".5"/>`;
   }
   const box = pick(r, [p.acc[1], p.acc[2], GOLD]);
@@ -569,16 +700,22 @@ const blackboard: Piece = (r, _p) => {
   const order = [0, 1, 2, 3, 4].sort(() => r() - 0.5);
   s += doodles[order[0]](-46, -36) + doodles[order[1]](0, -36) + doodles[order[2]](46, -36);
   // A sum in dots: 2 + 1 = 3 (or 1 + 2 = 3, or 2 + 2 = 4), with the plus and equals drawn as lines.
-  const [a, b] = pick(r, [[2, 1], [1, 2], [2, 2], [1, 1]]);
+  const [a, b] = pick(r, [
+    [2, 1],
+    [1, 2],
+    [2, 2],
+    [1, 1],
+  ]);
   const dot = (x: number) => `<circle cx="${x}" cy="12" r="4.5" fill="#fff" opacity=".9"/>`;
-  let x = -66, sum = '';
-  for (let i = 0; i < a; i++) (sum += dot(x)), (x += 12);
+  let x = -66,
+    sum = '';
+  for (let i = 0; i < a; i++) ((sum += dot(x)), (x += 12));
   sum += `<path d="M${x + 2} 12 h12 M${x + 8} 6 v12" ${chalk}/>`;
   x += 24;
-  for (let i = 0; i < b; i++) (sum += dot(x)), (x += 12);
+  for (let i = 0; i < b; i++) ((sum += dot(x)), (x += 12));
   sum += `<path d="M${x + 2} 8 h12 M${x + 2} 16 h12" ${chalk}/>`;
   x += 24;
-  for (let i = 0; i < a + b; i++) (sum += dot(x)), (x += 12);
+  for (let i = 0; i < a + b; i++) ((sum += dot(x)), (x += 12));
   s += sum;
   s += `<rect x="40" y="34" width="22" height="8" rx="3" fill="#fff"/>`;
   if (r() < 0.6) s += apple(-56, 40, 0.3);
@@ -587,7 +724,9 @@ const blackboard: Piece = (r, _p) => {
 
 /** A globe on its stand. */
 const globe: Piece = (r) => {
-  const R = 62, cy = -12, tilt = between(r, -24, -12);
+  const R = 62,
+    cy = -12,
+    tilt = between(r, -24, -12);
   return `<rect x="-48" y="76" width="96" height="16" rx="8" fill="${WOOD}" ${OUTLINE}/>
 <rect x="-8" y="50" width="16" height="30" fill="${WOOD}"/>
 <path d="M${-R - 12} ${cy} a${R + 12} ${R + 12} 0 0 0 ${2 * (R + 12)} 0" fill="none" stroke="${WOOD}" stroke-width="9" stroke-linecap="round" transform="rotate(${n(tilt)} 0 ${cy})"/>
@@ -615,11 +754,24 @@ const hangingBell: Piece = (_r, p) => bell(p, true);
 
 /** A thank-you bouquet of flowers, wrapped, with a bow. */
 const bouquet: Piece = (r, p) => {
-  const cols = [...p.acc].sort(() => r() - 0.5), wrap = pick(r, ['#fff4c2', '#ffe0ec', '#e6f6ff']);
+  const cols = [...p.acc].sort(() => r() - 0.5),
+    wrap = pick(r, ['#fff4c2', '#ffe0ec', '#e6f6ff']);
   let s = '';
-  for (const [x, a] of [[-46, -150], [46, -30], [-20, -120], [20, -60]] as const) s += leaf(x * 0.4, 0, 46, GREEN, a);
+  for (const [x, a] of [
+    [-46, -150],
+    [46, -30],
+    [-20, -120],
+    [20, -60],
+  ] as const)
+    s += leaf(x * 0.4, 0, 46, GREEN, a);
   s += `<path d="M-4 -10 L-50 -50 M0 -10 L0 -64 M4 -10 L50 -50 M-2 -10 L-24 -30 M2 -10 L24 -32" stroke="${DARK_GREEN}" stroke-width="5" stroke-linecap="round"/>`;
-  const spots: [number, number, number][] = [[-50, -46, 31], [50, -46, 31], [0, -60, 33], [-24, -20, 28], [26, -22, 28]];
+  const spots: [number, number, number][] = [
+    [-50, -46, 31],
+    [50, -46, 31],
+    [0, -60, 33],
+    [-24, -20, 28],
+    [26, -22, 28],
+  ];
   spots.forEach(([x, y, len], i) => (s += flower(x, y, whole(r, 5, 7), len, len * 0.7, [cols[i]], i % 2 ? GOLD : '#fff4c2', r() * Math.PI, len * 0.32)));
   s += `<path d="M-60 -6 L60 -6 L14 92 L-14 92 Z" fill="${wrap}" ${soft(p, 4)}/><path d="M-30 -6 L-4 92 M30 -6 L4 92" stroke="${p.ink}" stroke-opacity=".12" stroke-width="4"/>`;
   const bow = pick(r, p.acc);
@@ -643,7 +795,8 @@ const abacus: Piece = (r, p) => {
   const rows = [-46, -18, 10, 38, 66].slice(0, 4);
   for (const y of rows) s += `<path d="M-74 ${y} H74" stroke="#c0c8d0" stroke-width="4"/>`;
   rows.forEach((y, i) => {
-    const c = p.acc[i % p.acc.length], left = whole(r, 1, 5);
+    const c = p.acc[i % p.acc.length],
+      left = whole(r, 1, 5);
     for (let k = 0; k < 6; k++) {
       const x = k < left ? -62 + k * 15 : 62 - (5 - k) * 15;
       s += `<ellipse cx="${x}" cy="${y}" rx="8" ry="11" fill="${c}" stroke="#fff" stroke-width="2.5"/>`;
@@ -666,7 +819,8 @@ const teachersKit: Kit = {
 
 /** A red rose (Nehru's rose); (x, y) is the middle of the flower. */
 function roseAt(x: number, y: number, R: number) {
-  const red = '#e8283c', dark = '#b81d30';
+  const red = '#e8283c',
+    dark = '#b81d30';
   return `<path d="M${n(x)} ${n(y + R * 0.9)} V${n(y + R * 3.4)}" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
 <path d="M${n(x)} ${n(y + R * 0.9)} V${n(y + R * 3.4)}" stroke="${DARK_GREEN}" stroke-width="9" stroke-linecap="round"/>
 ${leaf(x, y + R * 2.1, R * 1.3, GREEN, -35)}${leaf(x, y + R * 2.7, R * 1.2, GREEN, -150)}
@@ -687,7 +841,11 @@ const ball = (x: number, y: number, rx: number, fill: string) => `<ellipse cx="$
 /** A bunch of balloons tied with a bow. */
 const balloons: Piece = (r, p) => {
   const cols = [...p.acc].sort(() => r() - 0.5);
-  const spots: [number, number][] = [[-46, -24], [46, -28], [0, -50]];
+  const spots: [number, number][] = [
+    [-46, -24],
+    [46, -28],
+    [0, -50],
+  ];
   let s = '';
   for (const [x, y] of spots) s += `<path d="M${x} ${n(y + 30 * 1.24 + 8)} Q${n(x * 0.4)} 44 0 66" fill="none" stroke="${p.ink}" stroke-width="3" opacity=".45"/>`;
   spots.forEach(([x, y], i) => (s += ball(x, y, 32, cols[i])));
@@ -700,7 +858,15 @@ const oneBalloon: Piece = (r, p) => ball(0, -30, 52, pick(r, p.acc)) + `<path d=
 
 /** A kite in two colours with a bowed tail. */
 const kitePiece: Piece = (r, p) => {
-  const c = pick(r, p.acc), d = pick(r, p.acc.filter((x) => x !== c)), t = pick(r, p.acc.filter((x) => x !== c && x !== d));
+  const c = pick(r, p.acc),
+    d = pick(
+      r,
+      p.acc.filter((x) => x !== c),
+    ),
+    t = pick(
+      r,
+      p.acc.filter((x) => x !== c && x !== d),
+    );
   return `<g transform="translate(4 -6) rotate(${n(between(r, -22, -8))}) scale(.84)">
 <path d="M0 50 q-30 14 -6 30 q22 14 -4 28" fill="none" stroke="${t}" stroke-width="5" stroke-linecap="round"/>
 <path d="M-6 74 l-12 -8 v16 z M-6 74 l12 -8 v16 z M-6 98 l-11 -7 v14 z M-6 98 l11 -7 v14 z" fill="${t}" stroke="#fff" stroke-width="2"/>
@@ -714,7 +880,10 @@ const teddyBear: Piece = (r, p) => `<g transform="scale(.94)">${teddy(r, p, fals
 
 /** A toy building block (front and top); (x, y) is the bottom-left corner. */
 function block(x: number, y: number, s: number, fill: string, mark: number) {
-  const d = s * 0.28, m = '#fff', cx = x + s / 2, cy = y - s / 2;
+  const d = s * 0.28,
+    m = '#fff',
+    cx = x + s / 2,
+    cy = y - s / 2;
   const marks = [
     `<rect x="${n(x + s * 0.2)}" y="${n(y - s * 0.8)}" width="${n(s * 0.6)}" height="${n(s * 0.6)}" rx="6" fill="none" stroke="${m}" stroke-width="5" opacity=".8"/>`,
     `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(s * 0.24)}" fill="${m}" opacity=".8"/>`,
@@ -729,7 +898,8 @@ function block(x: number, y: number, s: number, fill: string, mark: number) {
 
 /** Three toy blocks stacked. */
 const blocks: Piece = (r, p) => {
-  const cols = [...p.acc].sort(() => r() - 0.5), k = whole(r, 0, 3);
+  const cols = [...p.acc].sort(() => r() - 0.5),
+    k = whole(r, 0, 3);
   return block(-84, 90, 64, cols[0], k) + block(0, 90, 64, cols[1], k + 1) + block(-44 + between(r, -6, 6), 8, 64, cols[2], k + 2);
 };
 
@@ -778,7 +948,8 @@ const iceCream: Piece = (r, p) => {
     return `M${x0} 0 L${n(x0 + 40 * k)} ${n(92 * k)} M${-x0} 0 L${n(-x0 - 40 * k)} ${n(92 * k)}`;
   };
   let sprinkles = '';
-  for (let i = 0; i < 6; i++) sprinkles += `<rect x="${n(between(r, -26, 22))}" y="${n(between(r, -66, -40))}" width="9" height="4" rx="2" fill="${pick(r, p.acc)}" transform="rotate(${n(between(r, 0, 180))} 0 -50)" opacity=".9"/>`;
+  for (let i = 0; i < 6; i++)
+    sprinkles += `<rect x="${n(between(r, -26, 22))}" y="${n(between(r, -66, -40))}" width="9" height="4" rx="2" fill="${pick(r, p.acc)}" transform="rotate(${n(between(r, 0, 180))} 0 -50)" opacity=".9"/>`;
   return `<path d="M-44 0 L44 0 L0 92 Z" fill="#e8b469" ${OUTLINE}/><path d="${lines(-14)} ${lines(14)}" stroke="#c98b3a" stroke-width="3.5"/>
 <path d="M-48 2 q-6 -40 48 -46 q54 6 48 46 q-12 10 -24 0 q-12 10 -24 0 q-12 10 -24 0 q-12 10 -24 0 z" fill="${cols[0]}" ${OUTLINE}/>
 <circle cx="0" cy="-54" r="32" fill="${cols[1]}" ${OUTLINE}/>${sprinkles}
@@ -794,13 +965,18 @@ const rainbow: Piece = () => {
     const R = 84 - i * 11;
     s += `<path d="M${-R} 46 A${R} ${R} 0 0 1 ${R} 46" fill="none" stroke="${c}" stroke-width="11.5"/>`;
   });
-  const puff = (x: number) => `<g fill="#fff" ${'stroke="#cfd8e3" stroke-width="3"'}><circle cx="${x - 18}" cy="52" r="16"/><circle cx="${x + 2}" cy="42" r="21"/><circle cx="${x + 20}" cy="54" r="15"/><rect x="${x - 30}" y="50" width="62" height="20" rx="10"/></g><g fill="#fff"><circle cx="${x - 18}" cy="52" r="14.5"/><circle cx="${x + 2}" cy="42" r="19.5"/><circle cx="${x + 20}" cy="54" r="13.5"/><rect x="${x - 28.5}" y="51.5" width="59" height="17" rx="8.5"/></g>`;
+  const puff = (x: number) =>
+    `<g fill="#fff" ${'stroke="#cfd8e3" stroke-width="3"'}><circle cx="${x - 18}" cy="52" r="16"/><circle cx="${x + 2}" cy="42" r="21"/><circle cx="${x + 20}" cy="54" r="15"/><rect x="${x - 30}" y="50" width="62" height="20" rx="10"/></g><g fill="#fff"><circle cx="${x - 18}" cy="52" r="14.5"/><circle cx="${x + 2}" cy="42" r="19.5"/><circle cx="${x + 20}" cy="54" r="13.5"/><rect x="${x - 28.5}" y="51.5" width="59" height="17" rx="8.5"/></g>`;
   return `<g transform="translate(0 -6)">${s}${puff(-66)}${puff(64)}</g>`;
 };
 
 /** A paper boat on little waves. */
 const paperBoat: Piece = (r, p) => {
-  const c = pick(r, p.acc), d = pick(r, p.acc.filter((x) => x !== c));
+  const c = pick(r, p.acc),
+    d = pick(
+      r,
+      p.acc.filter((x) => x !== c),
+    );
   return `<path d="M-46 6 L0 -84 L46 6 Z" fill="${d}" ${OUTLINE}/><path d="M0 -84 L0 6" stroke="#000" stroke-opacity=".12" stroke-width="4"/>
 <path d="M-94 -16 L-40 6 H40 L94 -16 L62 58 H-62 Z" fill="${c}" ${OUTLINE}/>
 <path d="M-94 -16 L-62 58 M94 -16 L62 58" stroke="#fff" stroke-width="3" opacity=".7"/><path d="M-62 58 L-40 6 M62 58 L40 6" stroke="#000" stroke-opacity=".1" stroke-width="4"/>
@@ -810,7 +986,8 @@ const paperBoat: Piece = (r, p) => {
 
 /** A paper windmill (pinwheel) on a stick. */
 const pinwheel: Piece = (r, p) => {
-  const cols = [...p.acc].sort(() => r() - 0.5), spin = between(r, 0, 90);
+  const cols = [...p.acc].sort(() => r() - 0.5),
+    spin = between(r, 0, 90);
   let blades = '';
   for (let i = 0; i < 4; i++) blades += `<path d="M0 0 L0 -60 Q44 -58 44 -14 Z" fill="${cols[i]}" ${OUTLINE} transform="rotate(${n(spin + i * 90)})"/>`;
   return `${line('M0 -20 V92', WOOD, 8, 6)}<g transform="translate(0 -24)">${blades}<circle cx="0" cy="0" r="8" fill="${GOLD}" ${OUTLINE}/></g>`;
@@ -818,9 +995,15 @@ const pinwheel: Piece = (r, p) => {
 
 /** A swing hanging from the top of the box, with flowers twined on its ropes. */
 const swing: Piece = (r, p) => {
-  const rope = pick(r, [WOOD, p.acc[1], p.acc[2]]), seat = pick(r, p.acc);
+  const rope = pick(r, [WOOD, p.acc[1], p.acc[2]]),
+    seat = pick(r, p.acc);
   let s = `<path d="M-52 -95 V54 M52 -95 V54" stroke="${rope}" stroke-width="6" stroke-linecap="round"/>`;
-  for (const [x, y] of [[-52, -50], [52, -20], [-52, 10]] as const) s += flower(x, y, 5, 14, 11, [pick(r, p.acc)], GOLD, r(), 5);
+  for (const [x, y] of [
+    [-52, -50],
+    [52, -20],
+    [-52, 10],
+  ] as const)
+    s += flower(x, y, 5, 14, 11, [pick(r, p.acc)], GOLD, r(), 5);
   s += leaf(52, -64, 24, GREEN, -30) + leaf(-52, -24, 24, GREEN, -150);
   s += `<rect x="-74" y="50" width="148" height="18" rx="7" fill="${seat}" ${OUTLINE}/><rect x="-64" y="54" width="40" height="5" rx="2.5" fill="#fff" opacity=".5"/>`;
   return s + `<g transform="translate(14 30) scale(.32)">${teddy(r, p, false)}</g>`;

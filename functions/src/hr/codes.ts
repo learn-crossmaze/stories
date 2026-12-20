@@ -23,8 +23,7 @@ export async function assignEmployeeCode(
   requested: string,
   branch: DocumentSnapshot | null,
 ) {
-  const mine = (snap: DocumentSnapshot) =>
-    (owner.uid !== null && snap.get('uid') === owner.uid) || (owner.employeeDocId !== null && snap.get('employeeDocId') === owner.employeeDocId);
+  const mine = (snap: DocumentSnapshot) => (owner.uid !== null && snap.get('uid') === owner.uid) || (owner.employeeDocId !== null && snap.get('employeeDocId') === owner.employeeDocId);
   const record = { uid: owner.uid, employeeDocId: owner.employeeDocId };
   if (requested && requested !== current) {
     const taken = await tx.get(employeeCodeRef(orgId, requested));

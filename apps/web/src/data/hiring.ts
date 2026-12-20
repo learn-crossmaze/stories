@@ -89,7 +89,8 @@ export interface Interview {
 
 const toOpening = (id: string, d: Record<string, unknown>) => ({ ...d, id, createdAt: toDate(d.createdAt) }) as Opening;
 const toApplication = (id: string, d: Record<string, unknown>) => ({ ...d, id, createdAt: toDate(d.createdAt), history: (d.history as HistoryLine[] | undefined) ?? [] }) as Application;
-const toInterview = (id: string, d: Record<string, unknown>) => ({ ...d, id, at: toDate(d.at as Timestamp | undefined), feedback: (d.feedback as Record<string, Feedback> | undefined) ?? {} }) as Interview;
+const toInterview = (id: string, d: Record<string, unknown>) =>
+  ({ ...d, id, at: toDate(d.at as Timestamp | undefined), feedback: (d.feedback as Record<string, Feedback> | undefined) ?? {} }) as Interview;
 
 /** Openings at the viewer's branches (all of them: every branch), newest first. */
 export async function listOpenings(orgId: string, scope: string[] | 'ALL'): Promise<Opening[]> {
@@ -123,7 +124,9 @@ export async function interviewsFor(orgId: string, app: Pick<Application, 'id' |
 
 /** The interviews the signed-in person was chosen for that still stand (booked or done; a cancelled one is no longer theirs to see), the latest first. */
 export async function myInterviews(orgId: string, uid: string): Promise<Interview[]> {
-  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/interviews`), where('interviewerUids', 'array-contains', uid), where('status', 'in', ['BOOKED', 'DONE']), orderBy('at', 'desc'), limit(100)));
+  const snap = await getDocs(
+    query(collection(db(), `orgs/${orgId}/interviews`), where('interviewerUids', 'array-contains', uid), where('status', 'in', ['BOOKED', 'DONE']), orderBy('at', 'desc'), limit(100)),
+  );
   return snap.docs.map((d) => toInterview(d.id, d.data()));
 }
 
@@ -182,7 +185,8 @@ export interface WebsiteApplication {
   openings: { id: string; title: string; branchName: string; linked: boolean }[];
 }
 export const websiteInbox = (orgId: string) => call<{ rows: WebsiteApplication[] }>('hiring-websiteInbox', { orgId });
-export const takeInWebsite = (orgId: string, openingId: string, submissionId: string) => command<{ applicationId: string; seenBefore: number }>('hiring-fromWebsite', { orgId, openingId, submissionId });
+export const takeInWebsite = (orgId: string, openingId: string, submissionId: string) =>
+  command<{ applicationId: string; seenBefore: number }>('hiring-fromWebsite', { orgId, openingId, submissionId });
 
 /** An ISO time with India's offset, from a date and a time picked on the page (interviews are booked in India's time). */
 export const istIso = (day: string, time: string) => `${day}T${time}:00+05:30`;

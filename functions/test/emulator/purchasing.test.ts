@@ -68,7 +68,14 @@ interface Saved {
   number: string;
   status: string;
 }
-const bookLine = (bookId: string, quantity: number, unitPriceMinor: number, over: Record<string, unknown> = {}) => ({ kind: 'BOOK', bookId, title: 'From the catalogue', quantity, unitPriceMinor, ...over });
+const bookLine = (bookId: string, quantity: number, unitPriceMinor: number, over: Record<string, unknown> = {}) => ({
+  kind: 'BOOK',
+  bookId,
+  title: 'From the catalogue',
+  quantity,
+  unitPriceMinor,
+  ...over,
+});
 const raise = (by: TestUser, vendorId: string, lines: unknown[], over: Record<string, unknown> = {}, requestId?: string) =>
   api<Saved>('purchasing-save', { branchId: cen, vendorId, orderDate: TODAY, lines, submit: true, ...over }, by, requestId);
 const order = async (id: string) => (await db.doc(`orgs/${org}/purchaseOrders/${id}`).get()).data()!;
@@ -100,7 +107,8 @@ beforeEach(async () => {
   await give(librarian2, ['LIBRARIAN'], [cen]);
   await give(finance, ['FINANCE_ADMIN'], ['*']);
   bond = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Ruskin Bond' })).id;
-  const title = (t: string, i: string) => call<{ bookId: string }>(catalog.create, sa, { title: t, isbn: i, authorIds: [bond], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE' });
+  const title = (t: string, i: string) =>
+    call<{ bookId: string }>(catalog.create, sa, { title: t, isbn: i, authorIds: [bond], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE' });
   bookA = (await title('The Blue Umbrella', A)).bookId;
   bookB = (await title('Rusty Runs Away', B)).bookId;
 });
@@ -127,7 +135,11 @@ describe('vendors', () => {
     const picked = await ask<Listed>('vendors-list', {}, librarian);
     expect(picked).toEqual({ details: false, canManage: false, vendors: [{ vendorId: first.vendorId, name: 'Lotus Book Distributors', paymentTermsDays: 30, status: 'ACTIVE' }] });
     expect((await ask<Listed>('vendors-list', {}, seniorC)).details).toBe(false);
-    expect(await ask('vendors-get', { vendorId: first.vendorId }, ownerC)).toEqual({ details: false, canManage: false, vendor: { vendorId: first.vendorId, name: 'Lotus Book Distributors', paymentTermsDays: 30, status: 'ACTIVE' } });
+    expect(await ask('vendors-get', { vendorId: first.vendorId }, ownerC)).toEqual({
+      details: false,
+      canManage: false,
+      vendor: { vendorId: first.vendorId, name: 'Lotus Book Distributors', paymentTermsDays: 30, status: 'ACTIVE' },
+    });
     expect(await ask('vendors-get', { vendorId: first.vendorId }, finance)).toMatchObject({ details: true, canManage: true, vendor: { contactName: 'Ravi', bank: { last4: '5678' } } });
     expect(await failure(ask('vendors-get', { vendorId: 'nobody' }, finance))).toBe('NOT_FOUND');
     expect(await failure(ask('vendors-list', {}, stranger))).toBe('FORBIDDEN');
@@ -191,7 +203,11 @@ describe('purchase orders', () => {
     expect(await raise(seniorC, vendorId, lines, { submit: false }, requestId)).toEqual(draft);
     expect(draft).toMatchObject({ number: `PO-${YEAR}-00001`, status: 'DRAFT' });
     const o = await order(draft.orderId);
-    expect(o.lines.map((l: { lineId: string; title: string }) => [l.lineId, l.title])).toEqual([['L1', 'The Blue Umbrella'], ['L2', 'A new title'], ['L3', 'Book covers (roll)']]);
+    expect(o.lines.map((l: { lineId: string; title: string }) => [l.lineId, l.title])).toEqual([
+      ['L1', 'The Blue Umbrella'],
+      ['L2', 'A new title'],
+      ['L3', 'Book covers (roll)'],
+    ]);
     // 30 × ₹250 less 10% = ₹6,750; 2 × ₹199 = ₹398; 4 × ₹125.50 = ₹502 + 18% GST ₹90.36 = ₹592.36.
     expect(o.lines.map((l: { totalMinor: number }) => l.totalMinor)).toEqual([675000, 39800, 59236]);
     expect(o.totals).toEqual({ grossMinor: 840000, discountMinor: 75000, taxableMinor: 765000, gstMinor: 9036, totalMinor: 774036 });
@@ -202,9 +218,13 @@ describe('purchase orders', () => {
     expect(await failure(raise(stranger, vendorId, lines))).toBe('FORBIDDEN');
     const twice = await refusal(raise(seniorC, vendorId, [bookLine(bookA, 1, 100), bookLine(bookA, 2, 100)]));
     expect(twice).toMatchObject({ reason: 'INVALID_INPUT', message: expect.stringContaining('This book is on the order twice') });
-    expect((await refusal(raise(seniorC, vendorId, [{ kind: 'BOOK', isbn: '9780000000000', title: 'Bad', quantity: 1, unitPriceMinor: 100 }]))).message).toContain('Pick the book from the catalogue, or give its ISBN.');
+    expect((await refusal(raise(seniorC, vendorId, [{ kind: 'BOOK', isbn: '9780000000000', title: 'Bad', quantity: 1, unitPriceMinor: 100 }]))).message).toContain(
+      'Pick the book from the catalogue, or give its ISBN.',
+    );
     // A catalogue title without an ISBN: Receive books finds what came by its ISBN, so it could never be counted.
-    const local = (await call<{ bookId: string }>(catalog.create, sa, { title: 'A Local Print', authorIds: [bond], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE' })).bookId;
+    const local = (
+      await call<{ bookId: string }>(catalog.create, sa, { title: 'A Local Print', authorIds: [bond], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE' })
+    ).bookId;
     const noIsbn = await refusal(raise(seniorC, vendorId, [bookLine(bookA, 1, 100), bookLine(local, 1, 100)]));
     expect(noIsbn).toMatchObject({ reason: 'INVALID_INPUT', message: expect.stringContaining('A Local Print has no ISBN in the catalogue') });
     expect(noIsbn.issues.map((i) => i.path)).toEqual(['lines.1.bookId']);
@@ -263,7 +283,9 @@ describe('purchase orders', () => {
 
     // The thresholds are the organization's setting; an order already sent keeps its level.
     expect(await failure(api('purchasing-saveSettings', { selfApproveMinor: 0, branchLimitMinor: 100000, billToleranceMinor: 0 }, ownerC))).toBe('FORBIDDEN');
-    expect((await refusal(api('purchasing-saveSettings', { selfApproveMinor: 200000, branchLimitMinor: 100000, billToleranceMinor: 0 }, owner))).message).toContain('can’t be more than the branch’s limit');
+    expect((await refusal(api('purchasing-saveSettings', { selfApproveMinor: 200000, branchLimitMinor: 100000, billToleranceMinor: 0 }, owner))).message).toContain(
+      'can’t be more than the branch’s limit',
+    );
     await api('purchasing-saveSettings', { selfApproveMinor: 0, branchLimitMinor: 100000, billToleranceMinor: 0, gstin: GSTIN_2, terms: 'Deliver before noon.' }, owner);
     expect((await raise(seniorC, vendorId, [bookLine(bookA, 1, 4000)])).status).toBe('PENDING');
     const [config] = await auditEntries(org, 'config.purchasing');
@@ -295,7 +317,11 @@ describe('purchase orders', () => {
     expect((await bucket().file(o.pdf.path).exists())[0]).toBe(true);
     const outbox = (await db.collection(`orgs/${org}/emailOutbox`).get()).docs;
     expect(outbox).toHaveLength(1);
-    expect(outbox[0].data()).toMatchObject({ event: 'purchase_order_vendor', to: { email: 'orders@lotus.test', name: 'Lotus Book Distributors' }, attachment: { path: o.pdf.path, contentType: 'application/pdf' } });
+    expect(outbox[0].data()).toMatchObject({
+      event: 'purchase_order_vendor',
+      to: { email: 'orders@lotus.test', name: 'Lotus Book Distributors' },
+      attachment: { path: o.pdf.path, contentType: 'application/pdf' },
+    });
     expect(await deliverEmail(org, outbox[0].id)).toBe('SENT');
     expect(logOnlyEmail.sent).toHaveLength(1);
     expect(logOnlyEmail.sent[0]).toMatchObject({ to: 'orders@lotus.test', subject: `Purchase order ${po.number} from Stories Corporate` });
@@ -337,12 +363,19 @@ describe('receiving books against an order', () => {
   }
 
   it('counts the books on their lines, adds the copies as before, and moves the order to partly or fully received', async () => {
-    const po = await placed([bookLine(bookA, 3, 100), { kind: 'BOOK', isbn: NEW_ISBN, title: 'A new title', author: 'New Writer', quantity: 2, unitPriceMinor: 100 }, { kind: 'OTHER', title: 'Covers', quantity: 5, unitPriceMinor: 100 }]);
+    const po = await placed([
+      bookLine(bookA, 3, 100),
+      { kind: 'BOOK', isbn: NEW_ISBN, title: 'A new title', author: 'New Writer', quantity: 2, unitPriceMinor: 100 },
+      { kind: 'OTHER', title: 'Covers', quantity: 5, unitPriceMinor: 100 },
+    ]);
     const first = await receive(librarian, po.orderId, [{ bookId: bookA, quantity: 2, acquisitionCostMinor: 100, poLineId: 'L1' }]);
     expect(first.copies).toBe(2);
     expect(first.order).toMatchObject({ number: po.number, status: 'PARTLY_RECEIVED', received: [{ lineId: 'L1', quantity: 2, excess: 0 }] });
     const copies = await copiesOf(bookA);
-    expect(copies.map((c) => c.get('purchaseOrder'))).toEqual([{ orderId: po.orderId, number: po.number }, { orderId: po.orderId, number: po.number }]);
+    expect(copies.map((c) => c.get('purchaseOrder'))).toEqual([
+      { orderId: po.orderId, number: po.number },
+      { orderId: po.orderId, number: po.number },
+    ]);
     expect((await order(po.orderId)).lines[0]).toMatchObject({ receivedQty: 2, quantity: 3 });
     const [audit] = await expectDetailsApart(org, 'purchase.receive', 'purchasing.view');
     expect(audit.after).toMatchObject({ status: 'PARTLY_RECEIVED', source: 'COPIES' });
@@ -350,7 +383,10 @@ describe('receiving books against an order', () => {
 
     // A new ISBN on the order becomes a title when it comes, and its line learns it.
     const book = { isbn: NEW_ISBN, title: 'A new title', authors: ['New Writer'], publisher: null, language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE' };
-    const second = await receive(seniorC, po.orderId, [{ book, quantity: 2, acquisitionCostMinor: 100, poLineId: 'L2' }, { bookId: bookA, quantity: 1, acquisitionCostMinor: 100, poLineId: 'L1' }]);
+    const second = await receive(seniorC, po.orderId, [
+      { book, quantity: 2, acquisitionCostMinor: 100, poLineId: 'L2' },
+      { bookId: bookA, quantity: 1, acquisitionCostMinor: 100, poLineId: 'L1' },
+    ]);
     expect((await order(po.orderId)).lines[1]).toMatchObject({ bookId: second.newTitles[0].bookId, receivedQty: 2 });
     // The books are all in; the other items are still to come.
     expect(second.order!.status).toBe('PARTLY_RECEIVED');
@@ -439,7 +475,12 @@ describe('vendor bills and the reports', () => {
     const po = await raise(seniorC, vendorId, [bookLine(bookA, 4, 25000, { discountBp: 1000 }), { kind: 'OTHER', title: 'Covers', quantity: 10, unitPriceMinor: 1000, gstBp: 1800 }]);
     await receive(librarian, po.orderId, [{ bookId: bookA, quantity: 2, acquisitionCostMinor: 22500, poLineId: 'L1' }]);
     const bill = (over: Record<string, unknown> = {}, by: TestUser = seniorC, requestId?: string) =>
-      api<{ billId: string; dueOn: string; flags: { kind: string }[]; expectedMinor: number }>('purchasing-saveBill', { orderId: po.orderId, billNumber: 'INV-101', billDate: TODAY, lines: [{ lineId: 'L1', quantity: 2 }], amountMinor: 45000, ...over }, by, requestId);
+      api<{ billId: string; dueOn: string; flags: { kind: string }[]; expectedMinor: number }>(
+        'purchasing-saveBill',
+        { orderId: po.orderId, billNumber: 'INV-101', billDate: TODAY, lines: [{ lineId: 'L1', quantity: 2 }], amountMinor: 45000, ...over },
+        by,
+        requestId,
+      );
 
     expect(await failure(bill({}, librarian))).toBe('FORBIDDEN');
     expect(await failure(bill({}, seniorN))).toBe('FORBIDDEN');
@@ -490,7 +531,10 @@ describe('vendor bills and the reports', () => {
       spend: { byVendor: { name: string; billedMinor: number; paidMinor: number; unpaidMinor: number; count: number }[] };
     }>('purchasing-report', { from: month, to: month }, finance);
     expect(report.openOrders).toMatchObject([{ number: po.number, status: 'PARTLY_RECEIVED' }]);
-    expect(report.pendingDeliveries.map((d) => [d.lineId, d.toCome])).toEqual([['L1', 2], ['L2', 10]]);
+    expect(report.pendingDeliveries.map((d) => [d.lineId, d.toCome])).toEqual([
+      ['L1', 2],
+      ['L2', 10],
+    ]);
     expect(report.spend.byVendor).toEqual([expect.objectContaining({ name: 'Lotus Book Distributors', billedMinor: 45000, paidMinor: 45000, unpaidMinor: 0, count: 1 })]);
     expect((await ask<{ openOrders: unknown[] }>('purchasing-report', { branchId: nth, from: month, to: month }, seniorN)).openOrders).toEqual([]);
     expect(await failure(ask('purchasing-report', { branchId: cen, from: month, to: month }, seniorN))).toBe('FORBIDDEN');
@@ -558,7 +602,8 @@ describe('taking back, deciding and reading orders', () => {
     const gone = await raise(seniorC, vendorId, [bookLine(bookB, 1, 100)]);
     await api('purchasing-cancel', { orderId: gone.orderId, reason: 'Not needed' }, seniorC);
     const north = await raise(seniorN, vendorId, [bookLine(bookB, 1, 100)], { branchId: nth });
-    const ids = async (view: string, by: TestUser = librarian, branchId = cen) => (await ask<{ orders: { orderId: string }[] }>('purchasing-list', { branchId, view }, by)).orders.map((o) => o.orderId).sort();
+    const ids = async (view: string, by: TestUser = librarian, branchId = cen) =>
+      (await ask<{ orders: { orderId: string }[] }>('purchasing-list', { branchId, view }, by)).orders.map((o) => o.orderId).sort();
     expect(await ids('OPEN')).toEqual([draft.orderId, pending.orderId].sort());
     expect(await ids('CANCELLED')).toEqual([gone.orderId]);
     expect(await ids('ALL')).toEqual([draft.orderId, pending.orderId, gone.orderId].sort());
@@ -568,7 +613,10 @@ describe('taking back, deciding and reading orders', () => {
 
     // One order: what the reader may do with it now.
     type Got = { order: { number: string }; can: Record<string, boolean> };
-    expect(await ask<Got>('purchasing-get', { orderId: pending.orderId }, librarian)).toMatchObject({ order: { number: pending.number }, can: { edit: false, withdraw: false, decide: false, cancel: false, close: false } });
+    expect(await ask<Got>('purchasing-get', { orderId: pending.orderId }, librarian)).toMatchObject({
+      order: { number: pending.number },
+      can: { edit: false, withdraw: false, decide: false, cancel: false, close: false },
+    });
     expect((await ask<Got>('purchasing-get', { orderId: pending.orderId }, seniorC)).can).toMatchObject({ withdraw: true, decide: false, cancel: true, close: false });
     expect((await ask<Got>('purchasing-get', { orderId: pending.orderId }, ownerC)).can).toMatchObject({ withdraw: false, decide: true });
     expect((await ask<Got>('purchasing-get', { orderId: draft.orderId }, seniorC)).can).toMatchObject({ edit: true });
@@ -633,7 +681,10 @@ describe('cancelling, closing and other items', () => {
     expect(advance.flags.map((f) => f.kind)).toEqual(['MORE_THAN_RECEIVED']);
     await api('purchasing-payBill', { billId: advance.billId, paidOn: TODAY, reference: 'UTR0009' }, seniorC);
     expect((await ask<Got>('purchasing-get', { orderId: po.orderId }, seniorC)).can).toEqual(expect.objectContaining({ cancel: false, close: true }));
-    expect(await refusal(api('purchasing-cancel', { orderId: po.orderId, reason: 'Never came' }, seniorC))).toMatchObject({ reason: 'ORDER_HAS_DELIVERIES', message: expect.stringContaining('Close it instead') });
+    expect(await refusal(api('purchasing-cancel', { orderId: po.orderId, reason: 'Never came' }, seniorC))).toMatchObject({
+      reason: 'ORDER_HAS_DELIVERIES',
+      message: expect.stringContaining('Close it instead'),
+    });
     expect((await refusal(api('purchasing-close', { orderId: po.orderId }, seniorC))).message).toContain('Say why the rest won’t come.');
     expect(await failure(api('purchasing-close', { orderId: po.orderId, reason: 'Never came' }, librarian))).toBe('FORBIDDEN');
     expect(await failure(api('purchasing-close', { orderId: po.orderId, reason: 'Never came' }, seniorN))).toBe('FORBIDDEN');
@@ -718,7 +769,11 @@ describe('vendor bill numbers', () => {
     };
     const [one, two] = [await placed(bookA), await placed(bookB)];
     const bill = (orderId: string, billNumber: string, over: Record<string, unknown> = {}, by: TestUser = seniorC) =>
-      api<{ billId: string; flags: { kind: string; orderNumbers?: string[] }[] }>('purchasing-saveBill', { orderId, billNumber, billDate: TODAY, lines: [{ lineId: 'L1', quantity: 1 }], amountMinor: 10000, ...over }, by);
+      api<{ billId: string; flags: { kind: string; orderNumbers?: string[] }[] }>(
+        'purchasing-saveBill',
+        { orderId, billNumber, billDate: TODAY, lines: [{ lineId: 'L1', quantity: 1 }], amountMinor: 10000, ...over },
+        by,
+      );
     const first = await bill(one.orderId, 'INV-7');
     expect(first.flags).toEqual([]);
     // Written another way, it is the same number: refused on the same order, flagged on another of the vendor's.
@@ -749,7 +804,8 @@ describe('vendor bill numbers', () => {
     const { vendorId } = await vendor();
     const po = await raise(seniorC, vendorId, [bookLine(bookA, 2, 10000)]);
     await receive(librarian, po.orderId, [{ bookId: bookA, quantity: 2, acquisitionCostMinor: 10000, poLineId: 'L1' }]);
-    const save = (billNumber: string) => api<{ billId: string }>('purchasing-saveBill', { orderId: po.orderId, billNumber, billDate: TODAY, lines: [{ lineId: 'L1', quantity: 1 }], amountMinor: 10000 }, seniorC);
+    const save = (billNumber: string) =>
+      api<{ billId: string }>('purchasing-saveBill', { orderId: po.orderId, billNumber, billDate: TODAY, lines: [{ lineId: 'L1', quantity: 1 }], amountMinor: 10000 }, seniorC);
     const { billId } = await save('INV-1');
     expect(await failure(api('purchasing-payBill', { billId, paidOn: TODAY, reference: 'UTR0001' }, seniorN))).toBe('FORBIDDEN');
     expect(await failure(api('purchasing-payBill', { billId, paidOn: TODAY, reference: 'UTR0001' }, librarian))).toBe('FORBIDDEN');

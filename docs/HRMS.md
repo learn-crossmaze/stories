@@ -4,18 +4,18 @@ The staff HRMS is part of the existing Stories app. It uses the same React staff
 and Storage. There is no second app and no second database. It is built in six phases. Each phase ships only when
 it is tested and documented.
 
-| Phase | Scope | Status |
-|---|---|---|
-| 1. Foundation | Employee records, private and bank details, designations, directory, profile tabs, effective-dated history, lifecycle, account linking, backfill of existing staff, onboarding and offboarding checklists, new permissions, `hr` router | **Done** |
-| 2. Documents | Document types, private uploads, verification, expiry reminders, required-document tracking | **Done** |
-| 3. Attendance & shifts | Shifts, weekly offs, holidays, check-in and check-out, corrections, month finalization with payable days | **Done** |
-| 4. Leave | Leave types and policies, a balance ledger with accrual, applications and approvals, leave on attendance | **Done** |
-| 5. Payroll | Salary structures (effective-dated), PF, ESI and PT settings, TDS entered per month, payroll runs (maker-checker), PDF payslips | **Done** |
-| 6. Self-service & dashboards | My profile, attendance, leave and payslips; HR dashboards; in-app notifications | **Done** |
-| Offer letters | Prepare, preview, release and withdraw offer letters; released letters are filed in the employee's documents (§12) | **Done** |
-| Reporting lines | Managers decide their team's leave, short leave, comp-offs, corrections and own expenses first, then everyone who may after the organization's hours; org chart (§15) | **Done** |
-| Resignations | Handed in from the person's own login, notice period per job title, HR agrees the last day, exit checklist (§16) | **Done** |
-| Hiring | Openings, applications, interviews, offer and joining: its own module, docs/HIRING.md | **Done** |
+| Phase                        | Scope                                                                                                                                                                                                                                   | Status   |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| 1. Foundation                | Employee records, private and bank details, designations, directory, profile tabs, effective-dated history, lifecycle, account linking, backfill of existing staff, onboarding and offboarding checklists, new permissions, `hr` router | **Done** |
+| 2. Documents                 | Document types, private uploads, verification, expiry reminders, required-document tracking                                                                                                                                             | **Done** |
+| 3. Attendance & shifts       | Shifts, weekly offs, holidays, check-in and check-out, corrections, month finalization with payable days                                                                                                                                | **Done** |
+| 4. Leave                     | Leave types and policies, a balance ledger with accrual, applications and approvals, leave on attendance                                                                                                                                | **Done** |
+| 5. Payroll                   | Salary structures (effective-dated), PF, ESI and PT settings, TDS entered per month, payroll runs (maker-checker), PDF payslips                                                                                                         | **Done** |
+| 6. Self-service & dashboards | My profile, attendance, leave and payslips; HR dashboards; in-app notifications                                                                                                                                                         | **Done** |
+| Offer letters                | Prepare, preview, release and withdraw offer letters; released letters are filed in the employee's documents (§12)                                                                                                                      | **Done** |
+| Reporting lines              | Managers decide their team's leave, short leave, comp-offs, corrections and own expenses first, then everyone who may after the organization's hours; org chart (§15)                                                                   | **Done** |
+| Resignations                 | Handed in from the person's own login, notice period per job title, HR agrees the last day, exit checklist (§16)                                                                                                                        | **Done** |
+| Hiring                       | Openings, applications, interviews, offer and joining: its own module, docs/HIRING.md                                                                                                                                                   | **Done** |
 
 Decisions for later phases (approved): the Tasks module is deferred, so "My tasks" is a placeholder. Notifications
 are in-app first. TDS is entered manually per employee per month. PF, ESI and PT are configurable with effective
@@ -24,13 +24,13 @@ audited.
 
 ## 1. Data model (Phase 1)
 
-| Path | Contents | Who reads it (rules) |
-|---|---|---|
-| `orgs/{o}/employees/{e}` | `code` (employee ID), `uid` (linked Stories account or null), `email`, `emailLower`, `fullName`, `phone`, `branchId` (null = head office), `departmentId/Name`, `designationId/Name`, `managerId/Name`, `employmentType`, `joiningDate`, `status`, `noticeEndDate`, `exitDate`, `exitReason`, `onboarding[]`, `offboarding[]`, `source` (HR, ROLES or BACKFILL), `photoUrl` / `photoPath` (profile picture) | `employees.view` at the employee's branch (org-wide viewers also see head-office records); the employee themselves |
-| `…/employees/{e}/history/{h}` | `type` (CREATED, JOB_CHANGE, DETAILS, STATUS or ACCOUNT), `effectiveDate`, `changes {field: {from, to}}`, `note`, `by`, `at` | same as the record |
-| `…/employees/{e}/private/profile` | date of birth, gender, blood group, personal contact, addresses, emergency contact, PAN, `aadhaarLast4`, UAN, ESI number, `bank` (masked: holder, bank, IFSC, last 4 digits) | `employees.privateData` at the branch; the employee |
-| `…/employees/{e}/private/aadhaar` | the full Aadhaar number (12 digits, Verhoeff-checked) | nobody (functions only; `employees-revealAadhaar` shows it to HR with `employees.privateData` or to the employee, and is audited) |
-| `…/employees/{e}/private/bank` | full account number, IFSC, holder, bank | nobody (functions only; `employees-revealBank` is audited) |
+| Path                              | Contents                                                                                                                                                                                                                                                                                                                                                                                                    | Who reads it (rules)                                                                                                              |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `orgs/{o}/employees/{e}`          | `code` (employee ID), `uid` (linked Stories account or null), `email`, `emailLower`, `fullName`, `phone`, `branchId` (null = head office), `departmentId/Name`, `designationId/Name`, `managerId/Name`, `employmentType`, `joiningDate`, `status`, `noticeEndDate`, `exitDate`, `exitReason`, `onboarding[]`, `offboarding[]`, `source` (HR, ROLES or BACKFILL), `photoUrl` / `photoPath` (profile picture) | `employees.view` at the employee's branch (org-wide viewers also see head-office records); the employee themselves                |
+| `…/employees/{e}/history/{h}`     | `type` (CREATED, JOB_CHANGE, DETAILS, STATUS or ACCOUNT), `effectiveDate`, `changes {field: {from, to}}`, `note`, `by`, `at`                                                                                                                                                                                                                                                                                | same as the record                                                                                                                |
+| `…/employees/{e}/private/profile` | date of birth, gender, blood group, personal contact, addresses, emergency contact, PAN, `aadhaarLast4`, UAN, ESI number, `bank` (masked: holder, bank, IFSC, last 4 digits)                                                                                                                                                                                                                                | `employees.privateData` at the branch; the employee                                                                               |
+| `…/employees/{e}/private/aadhaar` | the full Aadhaar number (12 digits, Verhoeff-checked)                                                                                                                                                                                                                                                                                                                                                       | nobody (functions only; `employees-revealAadhaar` shows it to HR with `employees.privateData` or to the employee, and is audited) |
+| `…/employees/{e}/private/bank`    | full account number, IFSC, holder, bank                                                                                                                                                                                                                                                                                                                                                                     | nobody (functions only; `employees-revealBank` is audited)                                                                        |
 
 Both reveals are queries, not commands: a command's result is kept for 30 days to answer retries, which would keep
 the full number and hand it back without the permission check or the audit entry. Each reveal is checked and
@@ -71,7 +71,7 @@ DRAFT ──start onboarding──▶ ONBOARDING ──mark as joined──▶ A
 - Checklists copy the organization's template when they start. Later template changes don't alter a checklist that
   is already running.
 - **Delete an employee added by mistake** (Super Admins only; `employees-deletePlan`, `employees-delete`,
-  `hr/delete.ts`; docs/ARCHITECTURE.md §5): *Delete* on the employee's profile, for a duplicate or a record made in
+  `hr/delete.ts`; docs/ARCHITECTURE.md §5): _Delete_ on the employee's profile, for a duplicate or a record made in
   the wrong organization or branch. Only someone not paid and not working here through Stories may go. It is refused
   with `MONEY_MOVED` once a payslip was published, and with `RECORD_IN_USE` while they are in a payroll run being
   prepared, someone reports to them, they still hold an asset of the organization (take it back first), or they sign
@@ -129,7 +129,7 @@ Records without a branch (head office staff) need the permission across all bran
   office for none), in the organization's colour and logo.
 - **One way in:** people are added only through **Add employee** (HR, head office, franchise owner; branch managers at
   their own branches). When the email belongs to an existing Stories account, an optional last step, **Give Stories
-  access**, picks roles and branches (starting from the employee's branch); *Skip for now* leaves it for the
+  access**, picks roles and branches (starting from the employee's branch); _Skip for now_ leaves it for the
   profile's Access tab. The employee ID is set on the record only.
   - The form opens at once: the department, job title and manager boxes fill in when their lists arrive (when
     editing, the record's own values show meanwhile). The page reads the directory once and hands it to the form;
@@ -141,14 +141,14 @@ Records without a branch (head office staff) need the permission across all bran
     an account), and the list is read again once, when the form closes. Enter and **Add employee** behave as before.
     While a save is on its way the form does not close on Escape or a click outside, so that line is always seen.
 - **Employee profile** (`/admin/people/:id`) keeps **Edit details** as its button and puts the rest in **More ▾**:
-  *Staff ID card* (print or download, as a member's; greyed out with "Only for people working here" for a draft or
-  someone who has left) and, for Super Admins, *Delete* (someone added by mistake). It has six tabs:
+  _Staff ID card_ (print or download, as a member's; greyed out with "Only for people working here" for a draft or
+  someone who has left) and, for Super Admins, _Delete_ (someone added by mistake). It has six tabs:
   - Overview: job and contact details.
   - Personal: personal and statutory details, visible to HR and finance.
   - Bank: masked account, change, and an audited "Show full number".
     IFSC lookup: once all 11 characters are typed, the browser asks Razorpay's free public IFSC directory
     (`ifsc.razorpay.com`, no key; `apps/web/src/shared/ifsc.ts`) and shows the bank and branch under the field, filling
-    *Bank* unless someone typed their own name. An unknown code is flagged but can still be saved (new branches take
+    _Bank_ unless someone typed their own name. An unknown code is flagged but can still be saved (new branches take
     time to appear); if the directory can't be reached the form works as before. Reuse `IfscField` for any new IFSC input.
   - Onboarding & exit: status actions and checklists. Ticks show at once and never lock the other boxes; they
     are sent one after another (each its own `employees-checkItem` request), the record is read again once after
@@ -163,8 +163,8 @@ Records without a branch (head office staff) need the permission across all bran
     branch on record is closed or not the viewer's); it needs `staff.manageRoles`, not `employees.edit`, so a
     branch manager can do it. **Link account** stays for linking without roles or under another sign-in email.
     The tab reads this person's membership only (one document), not the staff list.
-- **Roles & access** (Organization): a review of everyone who can sign in, with roles and branches. It has no *Add*
-  button and no employee ID field: *Manage* opens the person's profile on the Access tab (`?tab=access`); *Revoke*
+- **Roles & access** (Organization): a review of everyone who can sign in, with roles and branches. It has no _Add_
+  button and no employee ID field: _Manage_ opens the person's profile on the Access tab (`?tab=access`); _Revoke_
   stays. Memberships without an employee record (older data) still open the roles dialog.
 - **Settings → Job titles & checklists** (`/admin/settings/jobs`): designations, and the onboarding and offboarding checklist templates.
 - **Birthdays and records missing details** (Members → Birthdays and Missing details, docs/LIBRARY.md §Members,
@@ -195,11 +195,11 @@ Records without a branch (head office staff) need the permission across all bran
 
 ## 7. Documents (Phase 2)
 
-| Path | Contents | Who reads it |
-|---|---|---|
-| `orgs/{o}/documentTypes/{id}` | `name`, `category`, `required`, `hasExpiry`, `reminderDays`, `selfUpload`, `checklistKey`, `status` (overrides a default type with the same id, or adds a new type) | anyone in the org |
-| `orgs/{o}/employees/{e}/documents/{d}` | `typeId/typeName`, `fileName`, `contentType`, `size`, `storagePath`, `storageBucket`, `number`, `issuedOn`, `expiresOn`, `status`, uploader, verifier, `rejectReason`, and copies of `orgId`, `branchId`, `employeeUid`, `employeeName`, `employeeCode` for the queue | HR who may verify documents or edit employees, at the employee's branch; the employee |
-| Storage `hr/{orgId}/{employeeId}/{d}.{pdf,jpg,png}` | the file | nobody directly (Storage rules deny it); through `documents-open` only |
+| Path                                                | Contents                                                                                                                                                                                                                                                              | Who reads it                                                                          |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `orgs/{o}/documentTypes/{id}`                       | `name`, `category`, `required`, `hasExpiry`, `reminderDays`, `selfUpload`, `checklistKey`, `status` (overrides a default type with the same id, or adds a new type)                                                                                                   | anyone in the org                                                                     |
+| `orgs/{o}/employees/{e}/documents/{d}`              | `typeId/typeName`, `fileName`, `contentType`, `size`, `storagePath`, `storageBucket`, `number`, `issuedOn`, `expiresOn`, `status`, uploader, verifier, `rejectReason`, and copies of `orgId`, `branchId`, `employeeUid`, `employeeName`, `employeeCode` for the queue | HR who may verify documents or edit employees, at the employee's branch; the employee |
+| Storage `hr/{orgId}/{employeeId}/{d}.{pdf,jpg,png}` | the file                                                                                                                                                                                                                                                              | nobody directly (Storage rules deny it); through `documents-open` only                |
 
 A document's statuses (PENDING, VERIFIED, REJECTED, EXPIRED, SUPERSEDED, REMOVED) and the moves between them are
 declared in `functions/src/machines/hr.ts` ([STATE_MACHINES.md](STATE_MACHINES.md#employee-document-employeedocument)):
@@ -228,12 +228,12 @@ expiry dates. HR changes or adds types under **Settings → Document types**.
   - **Review** on a row, or **Review pending (n)**, opens one dialog that goes through the documents waiting for
     the viewer (never their own uploads): the file beside its details, then Verify, Reject (reason typed there)
     or Skip, and on to the next. Each document shown is one `documents-open` (so one audit entry), fetched only
-    when it is its turn; *Open in a new tab* reuses the file already fetched. Verify and Reject wait until the
+    when it is its turn; _Open in a new tab_ reuses the file already fetched. Verify and Reject wait until the
     file is on screen. A document someone else reviewed meanwhile, or that was removed, is dropped with a note.
   - On the Documents page a reviewed document leaves the pending list at once and the lists are read again once,
     when the dialog closes; on a profile the tab is read again after each decision (it can tick an onboarding
     item and replace an older copy). If one of those reads fails, the dialog stays open at its place and the
-    page behind keeps what it had, with a note and *Try again*. The dialog does not close on Escape or a click
+    page behind keeps what it had, with a note and _Try again_. The dialog does not close on Escape or a click
     outside while a decision is being saved.
 - **On verification:**
   - older verified or expired copies of the same type become **replaced**;
@@ -265,25 +265,25 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 
 ## 8. Attendance (Phase 3)
 
-| Path | Contents | Who reads it |
-|---|---|---|
-| `orgs/{o}/shifts/{id}` | `name`, `start`, `end` (HH:MM, India time; an end earlier than the start is overnight), `breakMinutes`, `graceMinutes`, `halfDayMinutes`, `fullDayMinutes`, `status`; `branches.{branchId}`: a branch's own timings (the same six fields) | anyone in the org |
-| `orgs/{o}/holidays/{date}` | `name`, `branchIds` (empty = every branch), `year` | anyone in the org |
-| employee record | `shiftId`, `shiftName`, `weeklyOffs` (null = the branch's days off) | as the record |
-| `orgs/{o}/attendance/{employeeId}_{date}` | `checkIn`, `checkOut` (server times), `status` (PRESENT, HALF_DAY, ABSENT, WEEKLY_OFF, HOLIDAY, ON_LEAVE; IN_PROGRESS until check-out), `workedMinutes`, `lateMinutes`, `late`, `earlyExit`, `missedCheckout`, `source` (SELF, DESK, KIOSK, ADJUSTED, CORRECTION, FINALIZE, LEAVE), `leave` (approved leave on the day, §9), `inPlace` and `outPlace` (how each punch was allowed: `how` AREA, OTHER_BRANCH, FIELD, NOT_CHECKED, DESK or KIOSK, the branch, and for a phone its distance and accuracy in metres, never its position), `fieldDay`, `payable`, `finalized`, plus copies of the employee's name, code, uid and branch | attendance viewers at the branch; the employee |
-| `orgs/{o}/attendanceCorrections/{employeeId}_{date}` | requested times, reason, `status` (PENDING, APPROVED, REJECTED), decision | as above |
-| `orgs/{o}/attendanceSummaries/{employeeId}_{month}` | present, half days, absent, weekly offs, holidays, leave days and paid leave days, late days, missed check-outs, worked minutes, **payableDays**, `stale` | as above |
-| `orgs/{o}/attendanceLocks/{month}_{branchId or HO}` | `status` (FINALIZING while finalization runs, FINALIZED, REOPENED), `finalizeId`, who and when | anyone in the org |
-| branch record | `checkInArea`: `lat`, `lng`, `radiusM` (25–2000), who set it and when (Where staff check in, below) | as the branch |
-| `orgs/{o}/fieldDays/{employeeId}_{date}` | `kind` (FIELD: anywhere; BRANCH: at `atBranchId`, `atBranchName`), `note`, `branchId` (the person's home branch), `month`, who set it | attendance viewers at the home branch; the employee |
-| `orgs/{o}/config/attendance` | `checkInArea` (on/off), `correctionsPerMonth`, `correctionDaysBack` (null: no limit); `branches.{branchId}` a branch's own (D31) | anyone in the org |
-| `orgs/{o}/attendanceChanges/{employeeId}_{month}` | `asked` (corrections the person asked for), `edits` (days a manager changed by hand), for the month of the days changed | attendance viewers at the branch; the employee |
-| `orgs/{o}/attendanceExceptions/{id}` | a manager's change beyond the limits: the person, day, times and status set, `why` (MONTH_LIMIT, DAYS_BACK), the limits then, the manager's `reason` and `exception` (why beyond), who and when, `status` (OPEN, REVIEWED), `reviewedBy`, `reviewNote` | attendance viewers at the branch (not the employee) |
-| `orgs/{o}/kiosks/{kioskId}` | `branchId`, `name`, `status` (ACTIVE, REVOKED), `sleep` (HOURS, NEVER), `token` (the kiosk's secret, sealed, D23; deleted when switched off), who set it up, `lastSeenAt`, `lastPunchAt`, `revokeReason` | functions only (the Kiosks page reads `kiosk-list`) |
-| `orgs/{o}/kioskPins/{employeeId}` | `digest` (keyed digest of the PIN, D23), `failures`, `lockedUntil`, `setAt` | functions only |
-| `orgs/{o}/calendarRequests/{id}` | a branch's asked-for change: `branchId`, `date`, `year`, `kind` (HOLIDAY, WORKING_DAY, HALF_DAY), `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), who asked, who decided or withdrew and their note | attendance viewers at the branch; the person who asked |
-| `orgs/{o}/branchCalendar/{branchId}_{date}` | an approved change: `branchId`, `date`, `year`, `kind`, `reason`, `changeId` (its request), who approved it | anyone in the org |
-| employee record | `cardCode` (the code on their staff card's QR for the kiosk), `cardCodeAt` | as the record |
+| Path                                                 | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Who reads it                                           |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `orgs/{o}/shifts/{id}`                               | `name`, `start`, `end` (HH:MM, India time; an end earlier than the start is overnight), `breakMinutes`, `graceMinutes`, `halfDayMinutes`, `fullDayMinutes`, `status`; `branches.{branchId}`: a branch's own timings (the same six fields)                                                                                                                                                                                                                                                                                                                                                                                          | anyone in the org                                      |
+| `orgs/{o}/holidays/{date}`                           | `name`, `branchIds` (empty = every branch), `year`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | anyone in the org                                      |
+| employee record                                      | `shiftId`, `shiftName`, `weeklyOffs` (null = the branch's days off)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | as the record                                          |
+| `orgs/{o}/attendance/{employeeId}_{date}`            | `checkIn`, `checkOut` (server times), `status` (PRESENT, HALF_DAY, ABSENT, WEEKLY_OFF, HOLIDAY, ON_LEAVE; IN_PROGRESS until check-out), `workedMinutes`, `lateMinutes`, `late`, `earlyExit`, `missedCheckout`, `source` (SELF, DESK, KIOSK, ADJUSTED, CORRECTION, FINALIZE, LEAVE), `leave` (approved leave on the day, §9), `inPlace` and `outPlace` (how each punch was allowed: `how` AREA, OTHER_BRANCH, FIELD, NOT_CHECKED, DESK or KIOSK, the branch, and for a phone its distance and accuracy in metres, never its position), `fieldDay`, `payable`, `finalized`, plus copies of the employee's name, code, uid and branch | attendance viewers at the branch; the employee         |
+| `orgs/{o}/attendanceCorrections/{employeeId}_{date}` | requested times, reason, `status` (PENDING, APPROVED, REJECTED), decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | as above                                               |
+| `orgs/{o}/attendanceSummaries/{employeeId}_{month}`  | present, half days, absent, weekly offs, holidays, leave days and paid leave days, late days, missed check-outs, worked minutes, **payableDays**, `stale`                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | as above                                               |
+| `orgs/{o}/attendanceLocks/{month}_{branchId or HO}`  | `status` (FINALIZING while finalization runs, FINALIZED, REOPENED), `finalizeId`, who and when                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | anyone in the org                                      |
+| branch record                                        | `checkInArea`: `lat`, `lng`, `radiusM` (25–2000), who set it and when (Where staff check in, below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | as the branch                                          |
+| `orgs/{o}/fieldDays/{employeeId}_{date}`             | `kind` (FIELD: anywhere; BRANCH: at `atBranchId`, `atBranchName`), `note`, `branchId` (the person's home branch), `month`, who set it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | attendance viewers at the home branch; the employee    |
+| `orgs/{o}/config/attendance`                         | `checkInArea` (on/off), `correctionsPerMonth`, `correctionDaysBack` (null: no limit); `branches.{branchId}` a branch's own (D31)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | anyone in the org                                      |
+| `orgs/{o}/attendanceChanges/{employeeId}_{month}`    | `asked` (corrections the person asked for), `edits` (days a manager changed by hand), for the month of the days changed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | attendance viewers at the branch; the employee         |
+| `orgs/{o}/attendanceExceptions/{id}`                 | a manager's change beyond the limits: the person, day, times and status set, `why` (MONTH_LIMIT, DAYS_BACK), the limits then, the manager's `reason` and `exception` (why beyond), who and when, `status` (OPEN, REVIEWED), `reviewedBy`, `reviewNote`                                                                                                                                                                                                                                                                                                                                                                             | attendance viewers at the branch (not the employee)    |
+| `orgs/{o}/kiosks/{kioskId}`                          | `branchId`, `name`, `status` (ACTIVE, REVOKED), `sleep` (HOURS, NEVER), `token` (the kiosk's secret, sealed, D23; deleted when switched off), who set it up, `lastSeenAt`, `lastPunchAt`, `revokeReason`                                                                                                                                                                                                                                                                                                                                                                                                                           | functions only (the Kiosks page reads `kiosk-list`)    |
+| `orgs/{o}/kioskPins/{employeeId}`                    | `digest` (keyed digest of the PIN, D23), `failures`, `lockedUntil`, `setAt`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | functions only                                         |
+| `orgs/{o}/calendarRequests/{id}`                     | a branch's asked-for change: `branchId`, `date`, `year`, `kind` (HOLIDAY, WORKING_DAY, HALF_DAY), `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), who asked, who decided or withdrew and their note                                                                                                                                                                                                                                                                                                                                                                                                                   | attendance viewers at the branch; the person who asked |
+| `orgs/{o}/branchCalendar/{branchId}_{date}`          | an approved change: `branchId`, `date`, `year`, `kind`, `reason`, `changeId` (its request), who approved it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | anyone in the org                                      |
+| employee record                                      | `cardCode` (the code on their staff card's QR for the kiosk), `cardCodeAt`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | as the record                                          |
 
 **Rules** (`functions/src/hr/attendanceRules.ts`, unit tested):
 
@@ -364,8 +364,8 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   branch and pressing **Use my location** (the dialog says how sure the phone was), or typing the latitude and
   longitude; the branch's delivery map location is offered to start from. **Clear area** removes it. Audited
   (`branch.checkInArea`).
-- **Check in only at the branch** is an attendance rule (Settings → Shifts & holidays → *Checking in and the limits
-  on changes*; `attendance-setRules`, `hr.config`): the organization's, and a branch's own (D31). Off as standard.
+- **Check in only at the branch** is an attendance rule (Settings → Shifts & holidays → _Checking in and the limits
+  on changes_; `attendance-setRules`, `hr.config`): the organization's, and a branch's own (D31). Off as standard.
 - Where it is on at the person's branch and the branch they work at that day has an area, their own punch on a phone
   (`attendance-punch` without `employeeId`) must send the phone's position and accuracy (`position`): none →
   `LOCATION_NEEDED`; outside → `OUTSIDE_AREA`, saying how far they are and how close they must be. A phone counts as
@@ -429,7 +429,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   calendar page.
 - HR (`hr.config`, organization-wide) approves or rejects with a reason (`holidays-decide`). Approving writes the
   branch's calendar entry for the date (`branchCalendar/{branchId}_{date}`). The asker is told
-  (`calendar.approved`, `calendar.rejected`; Notifications: *Branch calendar request decided*).
+  (`calendar.approved`, `calendar.rejected`; Notifications: _Branch calendar request decided_).
 - **Withdraw** (`holidays-cancelRequest`): the asker, while it waits; HR, a waiting one or an approved one (**Undo**,
   with a reason), which takes the entry off the calendar.
 - **Nothing changes a finalized month:** asking, approving and undoing are refused while the date's month is
@@ -452,7 +452,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 `kioskPublic.ts`, `kioskRules.ts`; D57)
 
 - A branch manager (`kiosks.manage`: Branch Owner, Senior Librarian, HR) turns a tablet into the branch's kiosk:
-  signed in on it, **Kiosks → Make this device a kiosk** (`kiosk-create`). Where *Check in only at the branch* is on
+  signed in on it, **Kiosks → Make this device a kiosk** (`kiosk-create`). Where _Check in only at the branch_ is on
   at the branch and it has an area, the tablet must be inside it (its `position`; `LOCATION_NEEDED`, `OUTSIDE_AREA`),
   so nobody makes their phone a kiosk from home. The tablet's browser makes a 32-byte random
   secret; the server keeps it sealed on the kiosk (D23) and the tablet keeps `{orgId}.{kioskId}.{secret}` as its key;
@@ -464,7 +464,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   manifest) talks only to `/api/kiosk` (the `kiosk` function, bound to the sealing key) with its key in
   `X-Kiosk-Key`: `GET` for what it shows (the branch, the organization's look, the time, whether it sleeps, whether
   punches send its position: `needsPosition`), `GET
-  ?part=roster` for the names it offers (people at work at its branch and those there on a field day: first names,
+?part=roster` for the names it offers (people at work at its branch and those there on a field day: first names,
   with a last initial for two of the same, and photos; nothing else), `POST` to check someone in or out.
 - Staff tap their name and enter their **PIN**, or scan their **staff card**. Stories decides in or out (a check-out
   when they are in, else a check-in; an overnight shift still open from yesterday is closed, up to four hours after
@@ -520,7 +520,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 - **Today** card on the dashboard, and **Attendance** in My employment (`/me/attendance`): check in and out, see the month, request a
   correction.
 - The employee profile's **Attendance** tab: shift, weekly offs, and the month with adjust.
-- **Settings → Shifts & holidays**, with *Checking in and the limits on changes* (the organization's and each
+- **Settings → Shifts & holidays**, with _Checking in and the limits on changes_ (the organization's and each
   branch's own).
 - **Dashboard reminders:** corrections to decide, and last month not yet finalized; and (2026-12-20) how many short
   leave and comp-off requests wait for those who decide leave (leave module On), and calendar change requests for HR
@@ -544,19 +544,19 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 
 ## 9. Leave (Phase 4)
 
-| Path | Contents | Who reads it |
-|---|---|---|
-| `orgs/{o}/leaveTypes/{id}` | `name`, `code`, `paid`, `annualQuota`, `accrual` (MONTHLY, YEARLY, MANUAL), `carryForwardMax`, `allowHalfDay`, `unlimited`, `status`. Four defaults live in code (casual 12 a year monthly, sick 12 yearly, earned 15 monthly carrying up to 30, loss of pay unlimited); an org document with the same id overrides one | anyone in the org |
-| `orgs/{o}/config/leave` | `branches.{branchId}.typeIds`: the leave types a branch offers (docs/DECISIONS.md D31); a branch not listed offers every type. `awayWarnPercent` and `branches.{branchId}.awayWarnPercent`: the share of staff away above which approvals warn (D44) | anyone in the org |
-| `orgs/{o}/leaveBalances/{employeeId}_{year}` | per type: `credited`, `adjusted`, `used`, `pending`, `carriedOut`. Available = credited + adjusted − used − pending − carriedOut | attendance viewers at the branch; the employee |
-| `orgs/{o}/leaveLedger/{id}` | append-only: `kind` (ACCRUAL, CARRY, CARRY_OUT, ADJUST, TAKEN, RETURNED, COMP_OFF, EXPIRED), `typeId`, `year`, `days` (+/−), `period`, `note`, `requestId`, who and when | as above |
-| `orgs/{o}/leaveRequests/{id}` | employee copies, type (name, code, paid), `from`, `to`, `halfDay` (NONE, FIRST, SECOND), `dates` (the working days it covers), `months`, `days`, `year`, `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), decision; since 2026-12-19 also `sandwich` (the days off the sandwich rule counted) and `policyId` | as above |
-| `orgs/{o}/leavePolicies/{id}` | `name`, `status` (ACTIVE, ARCHIVED), `versions` (each `from`: a month or null for the start, and `rules`: `types` (per leave type `annualQuota`, `accrual`, `carryForwardMax`, `encashable`; null fields: the type's own), `otherTypes`, `probationMonths`, `weeklyOffs` (null: the branch's), `saturdaysOff`, `late` (`allowed`, `every`), `shortLeave` (`maxMinutes`, `perMonth`), `sandwich`, `compOffDays`). The id `standard` is the Standard policy | anyone in the org |
-| `orgs/{o}/config/leave` (more) | `defaultPolicyId`, `jobTitles.{designationId}` (the policy a job title follows), `policyBefore` (what they were before a change: `{until, jobTitles, defaultPolicyId}`, the last 24 months with a change) | anyone in the org |
-| `orgs/{o}/leavePolicyNames/n_{name}` | `orgId`, `policyId`: keeps policy names unique (lower case) | functions only |
-| employee record | `leavePolicyId`: a policy HR picked for this person (null: their job title's); `leavePolicyBefore`: what they followed before a change, each entry `{until, leavePolicyId, designationId}` (the last 24 months with a change) | as the record |
-| `orgs/{o}/shortLeaves/{id}` | employee copies, `branchId`, `date`, `month`, `from` (HH:MM), `minutes`, `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), decision and cancel notes | attendance viewers at the branch; the employee |
-| `orgs/{o}/compOffs/{employeeId}_{date}` | employee copies, `branchId`, `date` (the day worked), `dayOff` (WEEKLY_OFF, HOLIDAY), `workedMinutes`, `days` (1 or 0.5), `expiresOn`, `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED, EXPIRED), decision, `lapsedDays` | as above |
+| Path                                         | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Who reads it                                   |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `orgs/{o}/leaveTypes/{id}`                   | `name`, `code`, `paid`, `annualQuota`, `accrual` (MONTHLY, YEARLY, MANUAL), `carryForwardMax`, `allowHalfDay`, `unlimited`, `status`. Four defaults live in code (casual 12 a year monthly, sick 12 yearly, earned 15 monthly carrying up to 30, loss of pay unlimited); an org document with the same id overrides one                                                                                                                                   | anyone in the org                              |
+| `orgs/{o}/config/leave`                      | `branches.{branchId}.typeIds`: the leave types a branch offers (docs/DECISIONS.md D31); a branch not listed offers every type. `awayWarnPercent` and `branches.{branchId}.awayWarnPercent`: the share of staff away above which approvals warn (D44)                                                                                                                                                                                                      | anyone in the org                              |
+| `orgs/{o}/leaveBalances/{employeeId}_{year}` | per type: `credited`, `adjusted`, `used`, `pending`, `carriedOut`. Available = credited + adjusted − used − pending − carriedOut                                                                                                                                                                                                                                                                                                                          | attendance viewers at the branch; the employee |
+| `orgs/{o}/leaveLedger/{id}`                  | append-only: `kind` (ACCRUAL, CARRY, CARRY_OUT, ADJUST, TAKEN, RETURNED, COMP_OFF, EXPIRED), `typeId`, `year`, `days` (+/−), `period`, `note`, `requestId`, who and when                                                                                                                                                                                                                                                                                  | as above                                       |
+| `orgs/{o}/leaveRequests/{id}`                | employee copies, type (name, code, paid), `from`, `to`, `halfDay` (NONE, FIRST, SECOND), `dates` (the working days it covers), `months`, `days`, `year`, `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), decision; since 2026-12-19 also `sandwich` (the days off the sandwich rule counted) and `policyId`                                                                                                                                  | as above                                       |
+| `orgs/{o}/leavePolicies/{id}`                | `name`, `status` (ACTIVE, ARCHIVED), `versions` (each `from`: a month or null for the start, and `rules`: `types` (per leave type `annualQuota`, `accrual`, `carryForwardMax`, `encashable`; null fields: the type's own), `otherTypes`, `probationMonths`, `weeklyOffs` (null: the branch's), `saturdaysOff`, `late` (`allowed`, `every`), `shortLeave` (`maxMinutes`, `perMonth`), `sandwich`, `compOffDays`). The id `standard` is the Standard policy | anyone in the org                              |
+| `orgs/{o}/config/leave` (more)               | `defaultPolicyId`, `jobTitles.{designationId}` (the policy a job title follows), `policyBefore` (what they were before a change: `{until, jobTitles, defaultPolicyId}`, the last 24 months with a change)                                                                                                                                                                                                                                                 | anyone in the org                              |
+| `orgs/{o}/leavePolicyNames/n_{name}`         | `orgId`, `policyId`: keeps policy names unique (lower case)                                                                                                                                                                                                                                                                                                                                                                                               | functions only                                 |
+| employee record                              | `leavePolicyId`: a policy HR picked for this person (null: their job title's); `leavePolicyBefore`: what they followed before a change, each entry `{until, leavePolicyId, designationId}` (the last 24 months with a change)                                                                                                                                                                                                                             | as the record                                  |
+| `orgs/{o}/shortLeaves/{id}`                  | employee copies, `branchId`, `date`, `month`, `from` (HH:MM), `minutes`, `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), decision and cancel notes                                                                                                                                                                                                                                                                                           | attendance viewers at the branch; the employee |
+| `orgs/{o}/compOffs/{employeeId}_{date}`      | employee copies, `branchId`, `date` (the day worked), `dayOff` (WEEKLY_OFF, HOLIDAY), `workedMinutes`, `days` (1 or 0.5), `expiresOn`, `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED, EXPIRED), decision, `lapsedDays`                                                                                                                                                                                                                       | as above                                       |
 
 **Rules** (`functions/src/hr/leaveRules.ts`, unit tested):
 
@@ -725,13 +725,13 @@ ledger entry) and audits it (`leave.compOffExpire`). The person may withdraw one
 
 ## 10. Payroll (Phase 5)
 
-| Path | Contents | Who reads it |
-|---|---|---|
-| `orgs/{o}/payrollSettings/{YYYY-MM}` | a version of the statutory settings from that month: `pf` (`enabled`, `employeeRate`, `employerRate`, `epsRate`, `wageCeiling`, `capAtCeiling`), `esi` (`enabled`, `employeeRate`, `employerRate`, `grossLimit`), `pt` (`enabled`, `slabs` of `{from, amount}`, `februaryAmount`), `ptStates` (the same for a state, by state code such as `MH`; docs/DECISIONS.md D31). Without any version the standard rates in code apply (PF 12% + 12% on wages up to ₹15,000, EPS 8.33%; ESI 0.75% + 3.25% up to ₹21,000 gross; PT ₹200 from ₹25,000) | anyone in the org |
-| `orgs/{o}/salaries/{employeeId}_{YYYY-MM}` | a salary version from that month: `earnings` (`code`, `name`, monthly `amount`; BASIC required), `pf`, `esi`, `pt` (whether each applies), `monthlyGross`, `reason` | salary viewers at the branch; the employee |
-| `orgs/{o}/payrollInputs/{employeeId}_{month}` | `tds`, `otherEarnings`, `otherDeductions` for the month | salary viewers at the branch |
-| `orgs/{o}/payrollRuns/{month}_{branchId or HO}` | `status` (PREPARING while prepare runs, DRAFT, SUBMITTED, APPROVED), `stale`, `version` (bumped by every change that makes it stale), `prepareId`, `employees`, `totals`, `problems`, `settingsFrom`, `contributors` (who set the salaries and inputs it uses), who prepared, submitted and approved, `rejectNote` | salary viewers at the branch |
-| `orgs/{o}/payslips/{employeeId}_{month}` | employee details (designation, `panLast4`, `uanLast4`, masked bank), `days`, earned `earnings`, other earnings and deductions, PF, ESI, PT (and `ptState`, the state whose slabs it used), TDS, `gross`, `deductions`, `net`, employer PF and ESI, `prepareId`, `published` | payslip viewers at the branch; the employee once published |
+| Path                                            | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Who reads it                                               |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `orgs/{o}/payrollSettings/{YYYY-MM}`            | a version of the statutory settings from that month: `pf` (`enabled`, `employeeRate`, `employerRate`, `epsRate`, `wageCeiling`, `capAtCeiling`), `esi` (`enabled`, `employeeRate`, `employerRate`, `grossLimit`), `pt` (`enabled`, `slabs` of `{from, amount}`, `februaryAmount`), `ptStates` (the same for a state, by state code such as `MH`; docs/DECISIONS.md D31). Without any version the standard rates in code apply (PF 12% + 12% on wages up to ₹15,000, EPS 8.33%; ESI 0.75% + 3.25% up to ₹21,000 gross; PT ₹200 from ₹25,000) | anyone in the org                                          |
+| `orgs/{o}/salaries/{employeeId}_{YYYY-MM}`      | a salary version from that month: `earnings` (`code`, `name`, monthly `amount`; BASIC required), `pf`, `esi`, `pt` (whether each applies), `monthlyGross`, `reason`                                                                                                                                                                                                                                                                                                                                                                         | salary viewers at the branch; the employee                 |
+| `orgs/{o}/payrollInputs/{employeeId}_{month}`   | `tds`, `otherEarnings`, `otherDeductions` for the month                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | salary viewers at the branch                               |
+| `orgs/{o}/payrollRuns/{month}_{branchId or HO}` | `status` (PREPARING while prepare runs, DRAFT, SUBMITTED, APPROVED), `stale`, `version` (bumped by every change that makes it stale), `prepareId`, `employees`, `totals`, `problems`, `settingsFrom`, `contributors` (who set the salaries and inputs it uses), who prepared, submitted and approved, `rejectNote`                                                                                                                                                                                                                          | salary viewers at the branch                               |
+| `orgs/{o}/payslips/{employeeId}_{month}`        | employee details (designation, `panLast4`, `uanLast4`, masked bank), `days`, earned `earnings`, other earnings and deductions, PF, ESI, PT (and `ptState`, the state whose slabs it used), TDS, `gross`, `deductions`, `net`, employer PF and ESI, `prepareId`, `published`                                                                                                                                                                                                                                                                 | payslip viewers at the branch; the employee once published |
 
 **Rules** (`functions/src/hr/payrollRules.ts`, unit tested; whole rupees):
 
@@ -827,7 +827,7 @@ ledger entry) and audits it (`leave.compOffExpire`). The person may withdraw one
     many payslips it holds. Before the month is approved the button is disabled with "Only once the month is
     approved" beside it.
   - **No bank transfer file:** the console only ever holds the last four digits of an account number (the full one
-    comes from the audited one-person *Show*), so it has nothing to build one from.
+    comes from the audited one-person _Show_), so it has nothing to build one from.
 - The employee profile's **Salary** tab: salary versions, **New salary**, and payslips (View and Download).
 - **My payslips** in My employment (`/me/payslips`): View (stepping through one's own months) and Download.
 - **Settings → Payroll settings**.
@@ -897,10 +897,10 @@ ledger entry) and audits it (`leave.compOffExpire`). The person may withdraw one
 
 ## 12. Offer letters
 
-| Path | Contents | Who reads it |
-|---|---|---|
-| `orgs/{o}/offerLetters/{id}` | `number` (`OL/{employee ID}/{year}/{n}`), the terms (`designation`, `department`, `employmentType`, `joiningDate`, `annualCtc` in whole rupees, `probationMonths`, `noticeDays`, `acceptBy`, `reportingTo`, `terms`), `workLocation`, `signatoryName/Title`, `status` (RELEASED, SUPERSEDED, WITHDRAWN), `documentId`, who released or withdrew it, and copies of the employee's name, code, uid (`employeeUid`, brought up to date when an account is linked to the record later) and branch; offers released from 2026-12-18 also `acceptance` (`status` WAITING, ACCEPTED or DECLINED, and once answered `by` EMPLOYEE or CANDIDATE, `uid`, `name`, `at`, `ip`, `forwardedFor`, `userAgent`, `reason` for a decline; none on offers released before, which are not answered online) and `joiningLink` (the SHA-256 `digest` of the latest link's code, `madeAt`, `madeBy`, `madeByEmail`; never the code) | `offers.release` at the employee's branch (head-office staff: all branches); the employee |
-| the employee's `documents/{id}` | the released PDF, type **Offer letter** (`offer-letter-issued`), status VERIFIED, `offerId` | as any employee document (§7) |
+| Path                            | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Who reads it                                                                              |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `orgs/{o}/offerLetters/{id}`    | `number` (`OL/{employee ID}/{year}/{n}`), the terms (`designation`, `department`, `employmentType`, `joiningDate`, `annualCtc` in whole rupees, `probationMonths`, `noticeDays`, `acceptBy`, `reportingTo`, `terms`), `workLocation`, `signatoryName/Title`, `status` (RELEASED, SUPERSEDED, WITHDRAWN), `documentId`, who released or withdrew it, and copies of the employee's name, code, uid (`employeeUid`, brought up to date when an account is linked to the record later) and branch; offers released from 2026-12-18 also `acceptance` (`status` WAITING, ACCEPTED or DECLINED, and once answered `by` EMPLOYEE or CANDIDATE, `uid`, `name`, `at`, `ip`, `forwardedFor`, `userAgent`, `reason` for a decline; none on offers released before, which are not answered online) and `joiningLink` (the SHA-256 `digest` of the latest link's code, `madeAt`, `madeBy`, `madeByEmail`; never the code) | `offers.release` at the employee's branch (head-office staff: all branches); the employee |
+| the employee's `documents/{id}` | the released PDF, type **Offer letter** (`offer-letter-issued`), status VERIFIED, `offerId`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | as any employee document (§7)                                                             |
 
 **Who:** `offers.release` is held by HR Admin, Branch Owner and Senior Librarian (at their own branches; a head-office
 employee needs all branches). **Nobody releases, previews or withdraws their own offer letter**, whatever their role:
@@ -909,7 +909,7 @@ a branch manager's own letter comes from HR or another manager at the branch. Th
 
 **Flow**
 
-- **Prepare:** Admin → People → **Offer letters**, or Operations → My team → **Offer letters** (*New offer letter*,
+- **Prepare:** Admin → People → **Offer letters**, or Operations → My team → **Offer letters** (_New offer letter_,
   pick the employee), or the employee profile's **Offer letter** tab. The form starts from the employee record:
   position, department, employment type, reporting manager and joining date. The releaser adds the annual cost to company,
   probation, notice period, the date to accept by (today up to the joining date) and any other terms.
@@ -939,14 +939,14 @@ offer letter" card for it, and HR settles it as before (a signed copy). The pers
 on or before the date to accept by, in one of two ways:
 
 - **Signed in** (their employee record is linked to their account): **My profile → Your offer letter** (and Complete
-  my profile while joining, §14) shows the latest released offer, *Read the letter*, **I accept** and **Decline**
+  my profile while joining, §14) shows the latest released offer, _Read the letter_, **I accept** and **Decline**
   (`offers-respond`). Only the person it is for may answer, whatever their role; anyone else is told it isn't found.
   A letter keeps the account its employee had when it was released (`employeeUid`, which the rules, the card and
   `offers-open` go by), so linking an account to the record later (`employees-linkAccount`, granting roles to someone
   found by email, or the staff backfill) brings that employee's letters up to date in the same transaction: a letter
   released before the person signed up becomes theirs to read and answer.
 - **Without a sign-in yet**, through a **joining link**: on the offer letters list or the employee's Offer letter tab,
-  *Joining link* (`offers-joiningLink`, `offers.release` at the employee's branch, never for your own) makes a link
+  _Joining link_ (`offers-joiningLink`, `offers.release` at the employee's branch, never for your own) makes a link
   to the website's offer page (`storiesforall.in/offer?o=…&l=…&c=…`) for HR to copy and send. Its code is 32 random
   bytes; only its SHA-256 digest is kept on the letter, so the link is shown once, and making a new one stops the one
   before (audited `employee.offer.link`). It is a query, so the code is never kept with a stored result. The page
@@ -968,8 +968,8 @@ stamp. An acceptance while joining
 (ONBOARDING) also ticks the checklist item "Offer letter signed". Two answers at once give one; the other is told it
 was already answered. After the commit, those who may release offers at the employee's branch are told
 (`offer.accepted` / `offer.declined`, once per answer). The answer shows under the letter's
-status on the offer letters list and the employee's Offer letter tab: *Waiting for an answer*, or *Accepted* /
-*Declined*, by whom, how and when, and why. The moves are declared in `functions/src/machines/hr.ts`
+status on the offer letters list and the employee's Offer letter tab: _Waiting for an answer_, or _Accepted_ /
+_Declined_, by whom, how and when, and why. The moves are declared in `functions/src/machines/hr.ts`
 ([STATE_MACHINES.md](STATE_MACHINES.md#offer-acceptance-offeracceptance)): WAITING → ACCEPTED or DECLINED, nothing after. A
 declined offer stays RELEASED until HR withdraws or replaces it; a new letter starts waiting again.
 
@@ -980,22 +980,22 @@ letter.
 
 ## 13. Letter templates and other letters
 
-| Path | Contents | Who reads it |
-|---|---|---|
-| `orgs/{o}/letterTemplates/{id}` | `name`, `kind` (OFFER, APPOINTMENT, CUSTOM), `branchId` (null = all branches), `subject`, `body`, `acceptance`, `status` (DRAFT, PUBLISHED, ARCHIVED), who changed and published it | anyone in the org (wording only); written by functions |
-| `orgs/{o}/offerLetters/{id}` | every issued letter, now with `kind`, `templateId`, `templateName` and `subject` (older records without `kind` are offers) | `offers.release` or `letters.issue` at the branch; the employee |
+| Path                            | Contents                                                                                                                                                                            | Who reads it                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `orgs/{o}/letterTemplates/{id}` | `name`, `kind` (OFFER, APPOINTMENT, CUSTOM), `branchId` (null = all branches), `subject`, `body`, `acceptance`, `status` (DRAFT, PUBLISHED, ARCHIVED), who changed and published it | anyone in the org (wording only); written by functions          |
+| `orgs/{o}/offerLetters/{id}`    | every issued letter, now with `kind`, `templateId`, `templateName` and `subject` (older records without `kind` are offers)                                                          | `offers.release` or `letters.issue` at the branch; the employee |
 
 **Templates** (Settings → **Letter templates**, `hr.config`: head office, HR, franchise owner):
 
-- **Kinds:** *Offer letter* and *Appointment letter* have built-in wording (`BUILT_IN` in
-  `functions/src/hr/letterTemplates.ts`); *Custom letters* (experience, relieving, confirmation…) are new templates.
+- **Kinds:** _Offer letter_ and _Appointment letter_ have built-in wording (`BUILT_IN` in
+  `functions/src/hr/letterTemplates.ts`); _Custom letters_ (experience, relieving, confirmation…) are new templates.
 - **Per branch:** a template applies to all branches or to one. For offer and appointment letters the wording used is
   the employee's branch's published template, else the one for all branches, else the built-in wording. A custom
   template for one branch can only be issued to that branch's staff.
-- **Draft → published:** new templates are drafts and are never used. *Publish* makes one live; an offer or
+- **Draft → published:** new templates are drafts and are never used. _Publish_ makes one live; an offer or
   appointment template replaces (archives) the one published for the same branch or for all branches. Editing a
-  published template changes letters issued from then on; letters already issued keep their PDF. *Archive* stops
-  using a template. *Customize* starts a draft from the built-in wording; *Copy for a branch* starts a branch draft.
+  published template changes letters issued from then on; letters already issued keep their PDF. _Archive_ stops
+  using a template. _Customize_ starts a draft from the built-in wording; _Copy for a branch_ starts a branch draft.
 - **Preview** (`letterTemplates-preview`) shows the draft as a PDF with sample values.
 - **Text:** one paragraph per line. `# Heading`, `- bullet`, and `* Label: value` (a row of facts, left out when a
   placeholder in it is empty). A line made only of empty placeholders (e.g. `{{terms}}`) is left out.
@@ -1009,15 +1009,15 @@ letter.
   signature block with the issuer's name and job title, and (if ticked) an acceptance block.
 
 **Issuing** (`letters-issue`, `letters-preview`; `letters.issue`: HR, franchise owner, branch manager at their
-branches; never to yourself): the employee profile's **Letters** tab or the **Letters** page → *Issue letter*, choose
-*Appointment letter* or a published custom letter. The form asks only for the values the template uses; blanks come
+branches; never to yourself): the employee profile's **Letters** tab or the **Letters** page → _Issue letter_, choose
+_Appointment letter_ or a published custom letter. The form asks only for the values the template uses; blanks come
 from the employee record (position, department, manager, joining date). Letters go to employees past draft.
 The list shows every published custom letter (a branch's own marked with the branch name). Once an employee is
 chosen, letters published for other branches are named in a note rather than offered; offer-type templates are
-used by *Release offer*, not here. The PDF is generated and stored before the transaction, as for offers (§12).
+used by _Release offer_, not here. The PDF is generated and stored before the transaction, as for offers (§12).
 
 - Numbers: `OL/…` offers, `AL/…` appointment letters, `LT/…` custom letters (`{prefix}/{employee ID}/{year}/{n}`).
-- Filed in the employee's documents as verified: *Appointment letter* (`appointment-letter`), or for a custom letter
+- Filed in the employee's documents as verified: _Appointment letter_ (`appointment-letter`), or for a custom letter
   a document type named after the template (`letter-{templateId}`). A new letter replaces the earlier one of the same
   kind (and template).
 - Open and withdraw work as for offers (`offers-open`, `offers-withdraw`), with `letters.issue` for non-offer letters.
@@ -1028,13 +1028,13 @@ Staff fill in their own HR details and documents instead of HR typing them in.
 
 - **Staff → Complete my profile** (`/me/complete-profile`) shows a progress bar and the list still to do, then:
   - **My details:** date of birth, gender, blood group, personal phone and email, current and permanent address
-    ("same as current"), emergency contact, PAN, UAN and ESI number. Mandatory ones are marked *(required)*. Saving
+    ("same as current"), emergency contact, PAN, UAN and ESI number. Mandatory ones are marked _(required)_. Saving
     calls `employees-setPrivate` on their own record.
   - **Salary bank account:** added once by the employee (`employees-setBank`; the IFSC fills the bank name). After
     that only HR can change it, so a taken-over sign-in can't redirect salary (`BANK_ON_FILE`). The page shows it
     masked.
-  - **Documents:** the required documents they may upload (document types marked *required* and *employee can
-    upload*). A document counts once uploaded (awaiting verification or verified); a rejected or expired one must be
+  - **Documents:** the required documents they may upload (document types marked _required_ and _employee can
+    upload_). A document counts once uploaded (awaiting verification or verified); a rejected or expired one must be
     uploaded again, with HR's reason shown.
 - **Who:** anyone with a Stories sign-in linked to an employee record that is DRAFT, ONBOARDING, ACTIVE or
   NOTICE_PERIOD. People edit only their own record (`uid` = the caller, not offboarded); HR permissions still apply
@@ -1044,29 +1044,29 @@ Staff fill in their own HR details and documents instead of HR typing them in.
   first; the server accepts JPEG, PNG or WebP up to 1 MB (checked by its bytes), stores it at
   `employee-photos/{orgId}/{employeeId}/{random}.{ext}` (uploaded before the transaction, deleted if the change
   does not commit) behind a download-token URL, deletes the old file after the change, and
-  ticks *Photo collected* while joining. Photos show on the employee profile, My profile and the People list
+  ticks _Photo collected_ while joining. Photos show on the employee profile, My profile and the People list
   (initials when there is none).
 - **Mandatory details:** HR chooses them under **Settings → Jobs → Self-onboarding** (`hr-setSelfOnboarding`,
   `hr.config`; stored in `config/hr.selfOnboardingFields`). Default: date of birth, gender, personal phone, both
   addresses, emergency contact (name and phone), PAN, Aadhaar number, bank account and profile picture.
 - **Reminders until complete:** in every staff view:
   - a banner on every page ("Your profile is incomplete: N mandatory items missing · Complete now");
-  - a pop-up listing what is missing, at sign-in and again **every 4 hours** (*Remind me later* snoozes it for 4
+  - a pop-up listing what is missing, at sign-in and again **every 4 hours** (_Remind me later_ snoozes it for 4
     hours; per person and organization, on that device);
-  - a *Needs attention* item on the dashboard and a card on My profile.
-  All of them disappear as soon as the last item is done.
-  The console reads the person's own record and what is missing once and shares it (`OnboardingProvider` in the
-  shell): the banner, the pop-up, the menu count, the dashboard item, My profile and Complete my profile all show
-  that one answer. It is read again at once when the person saves or uploads something, when the tab comes back
-  into view after 5 minutes, and every 10 minutes while it stays in view, so a document HR rejected or a newly
-  mandatory detail shows within about 10 minutes. A read behind the page keeps what is on screen, and on Complete
-  my profile what is being typed (the form takes up saved details only when they really changed).
+  - a _Needs attention_ item on the dashboard and a card on My profile.
+    All of them disappear as soon as the last item is done.
+    The console reads the person's own record and what is missing once and shares it (`OnboardingProvider` in the
+    shell): the banner, the pop-up, the menu count, the dashboard item, My profile and Complete my profile all show
+    that one answer. It is read again at once when the person saves or uploads something, when the tab comes back
+    into view after 5 minutes, and every 10 minutes while it stays in view, so a document HR rejected or a newly
+    mandatory detail shows within about 10 minutes. A read behind the page keeps what is on screen, and on Complete
+    my profile what is being typed (the form takes up saved details only when they really changed).
 - **Offer letter:** while joining (draft or onboarding), a released offer waiting for an answer is the first item,
   **Accept your offer letter** (with the date to answer by), and the page shows the offer to read and answer (§12).
   It is done once accepted. A declined offer, or one whose date has passed, is not an item: HR settles it. Accepting
   reads the status again at once, like any save.
-- **Checklist:** while joining, saving a PAN ticks *PAN recorded*, an emergency contact ticks *Emergency contact
-  recorded*, and adding the bank account ticks *Bank account recorded*; verifying documents ticks theirs as before.
+- **Checklist:** while joining, saving a PAN ticks _PAN recorded_, an emergency contact ticks _Emergency contact
+  recorded_, and adding the bank account ticks _Bank account recorded_; verifying documents ticks theirs as before.
   HR can untick them.
 
 ## 15. Reporting lines
@@ -1088,10 +1088,10 @@ Each employee may have a manager (**Reports to** on the employee's Job details; 
   decides it; others who may approve it are refused with `WITH_MANAGER` ("This request is
   with …, who decides it first. It comes to you if it isn't decided by …"). After the hours it opens to everyone who
   holds the approving permission at the person's branch, as before reporting lines. The approval screens show whose
-  turn it is while it is with the manager (*Waiting for you until …*, *With … until …*), and show the decision
+  turn it is while it is with the manager (_Waiting for you until …_, _With … until …_), and show the decision
   buttons to the manager and to Super Admins. When the manager has lost the right meanwhile (below), the server lets
   the others decide at once, but the screens can't see that and show their buttons once the hours pass. An expense
-  still with the manager is left out of the others' *Waiting for your decision* list until then.
+  still with the manager is left out of the others' _Waiting for your decision_ list until then.
 - **Approving still needs the permission.** The manager decides only if they hold the approving permission
   (`leave.approve`, `corrections.approve`, `expenses.approve`) where the request is decided, like anyone: the
   person's branch (for an expense, its branch; above the branch's limit, every branch). The line only says who goes
@@ -1125,13 +1125,13 @@ People hand in their resignation from their own login; HR agrees the last workin
   `config/hr.noticePeriods`): the organization's days (standard 30, 0 to 180) and other days for some job titles.
   The days are fixed on the resignation when it is handed in (`noticeDays`, `noticeEndDate` = today + days).
 - **Withdraw** (`resignations-withdraw`): the person, while HR has not accepted it. After acceptance, only HR can
-  undo it, with the lifecycle's *Withdraw resignation* step, which closes the accepted resignation too.
+  undo it, with the lifecycle's _Withdraw resignation_ step, which closes the accepted resignation too.
 - **Accept** (**Staff → Resignations**, `/admin/resignations`, `resignations-accept`): someone with
   `employees.lifecycle` at the person's current branch, never for themselves. They agree the proposed day or another;
   another day needs the reason (`changeReason`), and a day before the notice period ends is marked **shortened** and
   needs the reason too, even when it is the day the person proposed.
   The person starts serving notice (ACTIVE → NOTICE_PERIOD, with the agreed day as `noticeEndDate`), as the
-  lifecycle's *Resign* step did. While a resignation waits for HR, *Resign* and *Start offboarding* on the employee
+  lifecycle's _Resign_ step did. While a resignation waits for HR, _Resign_ and _Start offboarding_ on the employee
   are refused: accept it on Resignations first.
 - **Exit checklist** (`resignations-checkItem`, `employees.lifecycle` at the branch, never one's own): work handed
   over; documents returned and letters issued; final settlement worked out (ticking it needs a note of what is paid
@@ -1141,11 +1141,11 @@ People hand in their resignation from their own login; HR agrees the last workin
   is ticked by Stories. Handing out or taking back an asset (`assets-handOut`, `assets-return`) updates it in the
   same transaction: ticked once nothing is held, opened again when something new is handed to them. HR ticks it while
   something is still held only by saying why (`waiver`: WRITE_OFF or RECOVER_LATER, with a note of at least three
-  characters; else `ASSETS_HELD` or `INVALID_INPUT`), audited with what was held, and *Complete offboarding* then
+  characters; else `ASSETS_HELD` or `INVALID_INPUT`), audited with what was held, and _Complete offboarding_ then
   goes ahead with the assets still recorded against them. A written-off asset is then disposed of from the asset
   register without taking it back (docs/BRANCH_OPS.md §4); one to be recovered later is taken back when it comes. With the register Off everywhere the item is not added,
   and one already there no longer holds the offboarding.
-  *Complete offboarding* is refused while a required item is open (`CHECKLIST_OPEN`).
+  _Complete offboarding_ is refused while a required item is open (`CHECKLIST_OPEN`).
 - **After the last day.** The day after the agreed last working day the hourly job (`runResignations`) starts the
   person's offboarding (NOTICE_PERIOD → OFFBOARDING, with the organization's offboarding checklist, `exitDate` = the
   last day), ends their sign-in in the organization (membership REVOKED with no roles, audited as `staff.revoke`, the

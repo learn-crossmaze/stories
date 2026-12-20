@@ -56,8 +56,19 @@ export async function invoicePdf(doc: Invoice, brand?: Parameters<typeof Sheet.c
 
   // The lines: description and SAC, taxable value, rate, the tax by kind, the line's total.
   const cols = doc.interState
-    ? ([['Taxable value', 330], ['Rate', 380], ['IGST', 460], ['Total', RIGHT]] as const)
-    : ([['Taxable value', 300], ['Rate', 340], ['CGST', 405], ['SGST', 470], ['Total', RIGHT]] as const);
+    ? ([
+        ['Taxable value', 330],
+        ['Rate', 380],
+        ['IGST', 460],
+        ['Total', RIGHT],
+      ] as const)
+    : ([
+        ['Taxable value', 300],
+        ['Rate', 340],
+        ['CGST', 405],
+        ['SGST', 470],
+        ['Total', RIGHT],
+      ] as const);
   sheet.need(40);
   sheet.line(sheet.rule, 0.7, sheet.y + 12);
   sheet.text('Description (SAC / HSN)', LEFT, { bold: true, size: 8.5 });
@@ -85,7 +96,12 @@ export async function invoicePdf(doc: Invoice, brand?: Parameters<typeof Sheet.c
   const t = doc.totals;
   const sums: [string, number][] = [
     ['Taxable value', t.taxableMinor],
-    ...(doc.interState ? ([[`IGST`, t.igstMinor]] as [string, number][]) : ([[`CGST`, t.cgstMinor], [`SGST`, t.sgstMinor]] as [string, number][])),
+    ...(doc.interState
+      ? ([[`IGST`, t.igstMinor]] as [string, number][])
+      : ([
+          [`CGST`, t.cgstMinor],
+          [`SGST`, t.sgstMinor],
+        ] as [string, number][])),
   ];
   for (const [label, v] of sums) {
     sheet.text(label, 430, { right: true, muted: true });

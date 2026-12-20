@@ -24,7 +24,12 @@ let pdf: string;
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 3)]).toString('base64');
 const platformAudit = async (action: string) => (await db.collection('platformAuditLogs').where('action', '==', action).get()).docs.map((d) => d.data());
 const saveItem = (extra: Record<string, unknown> = {}, by = hoOwner, requestId?: string) =>
-  call<{ printItemId: string }>(items.save, by, { title: 'Join us poster', category: 'POSTER', size: 'A3 (297 × 420 mm)', description: 'For the front window.', fill: { place: 'BOTTOM', qr: 'JOIN' }, ...extra }, requestId).then((r) => r.printItemId);
+  call<{ printItemId: string }>(
+    items.save,
+    by,
+    { title: 'Join us poster', category: 'POSTER', size: 'A3 (297 × 420 mm)', description: 'For the front window.', fill: { place: 'BOTTOM', qr: 'JOIN' }, ...extra },
+    requestId,
+  ).then((r) => r.printItemId);
 const addVersion = (printItemId: string, content = pdf, by = web, requestId?: string) =>
   call<{ number: number; versionId: string }>(items.addVersion, by, { printItemId, note: 'First print', file: { fileName: 'poster.pdf', content } }, requestId);
 const list = (by: TestUser, orgId = fr) => call<{ items: { id: string; isNew: boolean; current: { number: number } | null }[]; canManage: boolean }>(items.list, by, { orgId }, null);
@@ -78,7 +83,7 @@ describe('head office keeps the kit', () => {
     expect(seen.items).toEqual([expect.objectContaining({ id: itemId, isNew: true, current: expect.objectContaining({ number: 1 }) })]);
     expect(JSON.stringify(seen)).not.toContain('printkit/');
     expect(await failure(list(frLib))).toBe('FORBIDDEN');
-    expect((await platformAudit('printkit.create'))).toHaveLength(1);
+    expect(await platformAudit('printkit.create')).toHaveLength(1);
     expect((await platformAudit('printkit.addVersion'))[0]).toMatchObject({ entityId: itemId, after: { number: 1, file: 'poster.pdf' } });
   });
 

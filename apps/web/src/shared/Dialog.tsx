@@ -62,8 +62,7 @@ export function Dialog({
     const back = usable(previous) ? previous : usable(active) && !box?.contains(active) ? active : null;
     // The body's own controls first: the close button in the header is only where focus starts when there is nothing else.
     const body = box?.querySelector<HTMLElement>('.dialog-body');
-    const first = (el: HTMLElement | null | undefined) =>
-      el?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)') ?? el?.querySelector<HTMLElement>('input, select, textarea, button');
+    const first = (el: HTMLElement | null | undefined) => el?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)') ?? el?.querySelector<HTMLElement>('input, select, textarea, button');
     (first(body) ?? first(box))?.focus();
     const self = {};
     openDialogs.push(self);
@@ -73,8 +72,7 @@ export function Dialog({
       // Keep Tab inside the dialog while it is open.
       if (e.key !== 'Tab' || !ref.current) return;
       const items = [...ref.current.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
-        (el) =>
-          !el.hasAttribute('disabled') && !el.closest('[hidden]') && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden',
+        (el) => !el.hasAttribute('disabled') && !el.closest('[hidden]') && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden',
       );
       if (!items.length) return;
       const [first, last] = [items[0], items[items.length - 1]];
@@ -206,19 +204,7 @@ export function FormError({ error }: { error: string | null }) {
 }
 
 /** `disabled` holds back the submit button only (nothing to send yet); `busy` is for a save in progress. */
-export function DialogActions({
-  busy,
-  submitLabel,
-  onCancel,
-  danger,
-  disabled,
-}: {
-  busy: boolean;
-  submitLabel: string;
-  onCancel: () => void;
-  danger?: boolean;
-  disabled?: boolean;
-}) {
+export function DialogActions({ busy, submitLabel, onCancel, danger, disabled }: { busy: boolean; submitLabel: string; onCancel: () => void; danger?: boolean; disabled?: boolean }) {
   return (
     <div className="dialog-actions">
       <button type="button" className="btn btn-outlined btn-secondary" onClick={onCancel} disabled={busy}>

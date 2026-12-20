@@ -233,7 +233,10 @@ export const ht = {
   rejectedBecause: (why: string) => `Rejected: ${why}`,
   expiresIn: (d: number) => (d < 0 ? `Expired ${-d} day${d === -1 ? '' : 's'} ago` : d === 0 ? 'Expires today' : `Expires in ${d} day${d === 1 ? '' : 's'}`),
   missing: 'Missing',
-  docStatus: { PENDING: 'Awaiting verification', VERIFIED: 'Verified', REJECTED: 'Rejected', EXPIRED: 'Expired', SUPERSEDED: 'Replaced', REMOVED: 'Removed', MISSING: 'Missing' } as Record<string, string>,
+  docStatus: { PENDING: 'Awaiting verification', VERIFIED: 'Verified', REJECTED: 'Rejected', EXPIRED: 'Expired', SUPERSEDED: 'Replaced', REMOVED: 'Removed', MISSING: 'Missing' } as Record<
+    string,
+    string
+  >,
   employeeCol: 'Employee',
   documentCol: 'Document',
   datesCol: 'Dates',
@@ -261,8 +264,7 @@ export const ht = {
   reviewRejected: (type: string, who: string) => `Rejected: ${type}, ${who}.`,
   reviewAlreadyDone: (type: string, who: string) => `Someone else has already reviewed this one: ${type}, ${who}.`,
   reviewGone: (type: string, who: string) => `This one is no longer on file: ${type}, ${who}.`,
-  reviewFinished: (done: number, skipped: number) =>
-    `That was the last one. You reviewed ${done} document${done === 1 ? '' : 's'}${skipped ? ` and skipped ${skipped}` : ''}.`,
+  reviewFinished: (done: number, skipped: number) => `That was the last one. You reviewed ${done} document${done === 1 ? '' : 's'}${skipped ? ` and skipped ${skipped}` : ''}.`,
   todoDocsPending: (n: number) => `${n} document${n === 1 ? '' : 's'} awaiting verification`,
   todoDocsExpiring: (n: number) => `${n} document${n === 1 ? '' : 's'} expiring soon`,
   todoDocsExpired: (n: number) => `${n} document${n === 1 ? ' has' : 's have'} expired`,
@@ -310,14 +312,26 @@ export const ht = {
   weeklyOffs: 'Weekly days off',
   branchDefault: "Use the branch's days off",
   weekdays: { MON: 'Mon', TUE: 'Tue', WED: 'Wed', THU: 'Thu', FRI: 'Fri', SAT: 'Sat', SUN: 'Sun' } as Record<string, string>,
-  dayStatus: { PRESENT: 'Present', HALF_DAY: 'Half day', ABSENT: 'Absent', WEEKLY_OFF: 'Weekly off', HOLIDAY: 'Holiday', ON_LEAVE: 'On leave', IN_PROGRESS: 'Checked in', NOT_IN: 'Not in yet' } as Record<string, string>,
+  dayStatus: {
+    PRESENT: 'Present',
+    HALF_DAY: 'Half day',
+    ABSENT: 'Absent',
+    WEEKLY_OFF: 'Weekly off',
+    HOLIDAY: 'Holiday',
+    ON_LEAVE: 'On leave',
+    IN_PROGRESS: 'Checked in',
+    NOT_IN: 'Not in yet',
+  } as Record<string, string>,
   lateBy: (m: number) => `Late ${m} min`,
   leftEarly: 'Left early',
   missedCheckout: 'No check-out',
   sources: { SELF: 'Self', DESK: 'Desk', ADJUSTED: 'Adjusted', CORRECTION: 'Correction', FINALIZE: 'Month end', LEAVE: 'Leave' } as Record<string, string>,
   noRecords: 'No attendance recorded.',
   noEmployeesHere: 'No employees in your branches.',
-  summaryCols: { present: 'Present', halfDays: 'Half days', absent: 'Absent', weeklyOffs: 'Offs', holidays: 'Holidays', leaveDays: 'Leave', lateDays: 'Late', payableDays: 'Payable days' } as Record<string, string>,
+  summaryCols: { present: 'Present', halfDays: 'Half days', absent: 'Absent', weeklyOffs: 'Offs', holidays: 'Holidays', leaveDays: 'Leave', lateDays: 'Late', payableDays: 'Payable days' } as Record<
+    string,
+    string
+  >,
   monthOpen: 'This month is open. Summaries appear after it is finalized.',
   monthFinalized: (who: string, when: string) => `Finalized by ${who} · ${when}`,
   monthReopened: 'Reopened. Finalize it again to update the summaries.',
@@ -416,7 +430,16 @@ export const ht = {
   cancelNote: 'Note (required when cancelling for someone else)',
   keepLeave: 'Keep it',
   ledger: 'History',
-  ledgerKinds: { ACCRUAL: 'Credited', CARRY: 'Carried forward', CARRY_OUT: 'Carried to next year', ADJUST: 'Adjusted', TAKEN: 'Taken', RETURNED: 'Returned', COMP_OFF: 'Comp-off earned', EXPIRED: 'Comp-off expired' } as Record<string, string>,
+  ledgerKinds: {
+    ACCRUAL: 'Credited',
+    CARRY: 'Carried forward',
+    CARRY_OUT: 'Carried to next year',
+    ADJUST: 'Adjusted',
+    TAKEN: 'Taken',
+    RETURNED: 'Returned',
+    COMP_OFF: 'Comp-off earned',
+    EXPIRED: 'Comp-off expired',
+  } as Record<string, string>,
   ledgerEmpty: 'Nothing credited or taken yet this year.',
   todoLeave: (n: number) => `${n} leave request${n === 1 ? '' : 's'} to decide`,
   onLeaveToday: 'On leave today',
@@ -431,8 +454,7 @@ export const ht = {
   alsoAwayOfTheirs: (dates: string) => `Their leave: ${dates}`,
   alsoAwaySameDepartment: 'Same department',
   alsoAwayTheirDepartment: 'their department',
-  alsoAwaySummary: (away: number, staff: number, on: string) =>
-    `If this is approved, the busiest day is ${on}: ${away} of ${staff} staff at the branch away, this person included.`,
+  alsoAwaySummary: (away: number, staff: number, on: string) => `If this is approved, the busiest day is ${on}: ${away} of ${staff} staff at the branch away, this person included.`,
   alsoAwayWarn: (away: number, staff: number, on: string, limit: number) =>
     `Short-staffed on ${on}: ${away} of ${staff} staff at the branch would be away, more than ${limit}%. Approve only if the branch can manage.`,
   alsoAwayWarnDepartment: (away: number, staff: number, department: string, on: string, limit: number) =>
@@ -546,7 +568,11 @@ export const ht = {
   salaryEmpty: 'No salary recorded yet.',
   monthlyGross: (n: string) => `${n} a month`,
   salaryVersionFrom: (m: string) => `From ${m}`,
-  statutoryOptOut: (pf: boolean, esi: boolean, pt: boolean) => ['PF', 'ESI', 'PT'].filter((_, i) => ![pf, esi, pt][i]).map((x) => `no ${x}`).join(' · '),
+  statutoryOptOut: (pf: boolean, esi: boolean, pt: boolean) =>
+    ['PF', 'ESI', 'PT']
+      .filter((_, i) => ![pf, esi, pt][i])
+      .map((x) => `no ${x}`)
+      .join(' · '),
   payslips: 'Payslips',
   draftSlip: 'Draft',
   payrollSettings: 'Payroll settings',
@@ -578,12 +604,28 @@ export const ht = {
   ptByBranchIntro: 'What each branch’s staff pay this month: their state’s slabs when it has its own, else the organization’s.',
   ptNoState: 'Not set',
   ptSummary: (pt: { enabled: boolean; slabs: { from: number; amount: number }[] }) =>
-    pt.enabled ? pt.slabs.filter((x) => x.amount).map((x) => `₹${x.amount} from ₹${x.from.toLocaleString('en-IN')}`).join(', ') || 'None' : 'Not deducted',
-  settingsSummary: (st: { pf: { enabled: boolean; employeeRate: number; wageCeiling: number }; esi: { enabled: boolean; employeeRate: number; grossLimit: number }; pt: { enabled: boolean; slabs: { from: number; amount: number }[] } }) =>
+    pt.enabled
+      ? pt.slabs
+          .filter((x) => x.amount)
+          .map((x) => `₹${x.amount} from ₹${x.from.toLocaleString('en-IN')}`)
+          .join(', ') || 'None'
+      : 'Not deducted',
+  settingsSummary: (st: {
+    pf: { enabled: boolean; employeeRate: number; wageCeiling: number };
+    esi: { enabled: boolean; employeeRate: number; grossLimit: number };
+    pt: { enabled: boolean; slabs: { from: number; amount: number }[] };
+  }) =>
     [
       st.pf.enabled ? `PF ${st.pf.employeeRate}% (ceiling ₹${st.pf.wageCeiling.toLocaleString('en-IN')})` : 'No PF',
       st.esi.enabled ? `ESI ${st.esi.employeeRate}% up to ₹${st.esi.grossLimit.toLocaleString('en-IN')}` : 'No ESI',
-      st.pt.enabled ? `PT ${st.pt.slabs.filter((x) => x.amount).map((x) => `₹${x.amount} from ₹${x.from.toLocaleString('en-IN')}`).join(', ') || 'none'}` : 'No PT',
+      st.pt.enabled
+        ? `PT ${
+            st.pt.slabs
+              .filter((x) => x.amount)
+              .map((x) => `₹${x.amount} from ₹${x.from.toLocaleString('en-IN')}`)
+              .join(', ') || 'none'
+          }`
+        : 'No PT',
     ].join(' · '),
   todoPayroll: (n: number) => `${n} payroll run${n === 1 ? '' : 's'} to approve`,
 
@@ -628,7 +670,8 @@ export const ht = {
   obBanner: (n: number) => `Your profile is incomplete: ${n} mandatory ${n === 1 ? 'item' : 'items'} missing.`,
   obTodo: (n: number) => `Complete your profile (${n} ${n === 1 ? 'item' : 'items'} missing)`,
   obSettingsTitle: 'Self-onboarding',
-  obSettingsIntro: 'Personal details staff must fill in themselves. Until they do, they are reminded every 4 hours. Required documents are set under Document types (required and "employee can upload").',
+  obSettingsIntro:
+    'Personal details staff must fill in themselves. Until they do, they are reminded every 4 hours. Required documents are set under Document types (required and "employee can upload").',
   obSaveSettings: 'Save mandatory details',
   myProfileIntro: 'Your job details, today, and everything HR keeps for you.',
   myAttendanceCard: 'Attendance this month',
@@ -680,8 +723,7 @@ export const ht = {
   shiftGrace: 'Late after (minutes past start)',
   shiftHalf: 'Half day from (minutes worked)',
   shiftFull: 'Full day from (minutes worked)',
-  shiftTimings: (x: { start: string; end: string; breakMinutes: number; graceMinutes: number }) =>
-    `${x.start}–${x.end}, break ${x.breakMinutes} min, late after ${x.graceMinutes} min`,
+  shiftTimings: (x: { start: string; end: string; breakMinutes: number; graceMinutes: number }) => `${x.start}–${x.end}, break ${x.breakMinutes} min, late after ${x.graceMinutes} min`,
   shiftAtBranchesButton: 'At branches',
   shiftAtBranches: (shift: string) => `${shift} at each branch`,
   shiftAtBranchesFor: (shift: string) => `At branches: ${shift}`,
@@ -741,7 +783,7 @@ export const ht = {
   offerNew: 'New offer letter',
   offerFor: (name: string) => `Offer letter for ${name}`,
   offerPickEmployee: 'Employee',
-  offerPickHint: 'Employees in draft, onboarding or active at your branches. You can\'t pick yourself.',
+  offerPickHint: "Employees in draft, onboarding or active at your branches. You can't pick yourself.",
   offerNoneToPick: 'No employees can be sent an offer letter here.',
   offerDesignation: 'Position',
   offerDepartment: 'Department',
@@ -755,20 +797,19 @@ export const ht = {
   offerReportingTo: 'Reporting to',
   offerTerms: 'Other terms (optional)',
   offerPreview: 'Preview',
-  offerReleaseNote: 'Releasing files the letter in the employee\'s documents and tells them it is ready. A new letter replaces any earlier one.',
+  offerReleaseNote: "Releasing files the letter in the employee's documents and tells them it is ready. A new letter replaces any earlier one.",
   offerReleased: (n: string) => `Offer letter ${n} released. It is now in the employee's documents.`,
   offerSelf: "You can't issue your own letters. HR or another manager at your branch can.",
   offerNotOfferable: 'Offer letters go to employees in draft, onboarding or active.',
   offersNone: 'No letters yet.',
   offerOpen: 'Open',
   offerWithdraw: 'Withdraw',
-  offerWithdrawBody: 'The letter is taken out of the employee\'s documents (kept for the record) and they are told.',
+  offerWithdrawBody: "The letter is taken out of the employee's documents (kept for the record) and they are told.",
   offerStatus: { RELEASED: 'Released', SUPERSEDED: 'Replaced', WITHDRAWN: 'Withdrawn' } as Record<string, string>,
   offerReleasedBy: (who: string, at: string) => `Released by ${who} on ${at}`,
   // Answering an offer online (docs/DECISIONS.md D41)
   acceptanceStatus: { WAITING: 'Waiting for an answer', ACCEPTED: 'Accepted', DECLINED: 'Declined' } as Record<string, string>,
-  acceptanceBy: (name: string, how: 'EMPLOYEE' | 'CANDIDATE' | undefined, at: string) =>
-    `${name}, ${how === 'CANDIDATE' ? 'through the joining link' : 'signed in'}, on ${at}`,
+  acceptanceBy: (name: string, how: 'EMPLOYEE' | 'CANDIDATE' | undefined, at: string) => `${name}, ${how === 'CANDIDATE' ? 'through the joining link' : 'signed in'}, on ${at}`,
   acceptanceReason: (reason: string) => `Reason: ${reason}`,
   joiningLink: 'Joining link',
   joiningLinkTitle: (n: string) => `Joining link for offer letter ${n}`,

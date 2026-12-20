@@ -16,10 +16,16 @@ const branch = { name: 'Stories Indiranagar', address: '12 100 Feet Road, Indira
 
 describe('printkit/fill.ts', () => {
   it('keeps every page and its size, on an A4 poster and a visiting card', async () => {
-    const source = await blank([[595, 842], [252, 144]]);
+    const source = await blank([
+      [595, 842],
+      [252, 144],
+    ]);
     const out = await PDFDocument.load(await fillPdf(source, { place: 'BOTTOM', qr: 'JOIN' }, branch, joinUrl('org_1', 'br_1'), NO_LETTERHEAD_BRAND));
     expect(out.getPageCount()).toBe(2);
-    expect(out.getPages().map((p) => [p.getWidth(), p.getHeight()])).toEqual([[595, 842], [252, 144]]);
+    expect(out.getPages().map((p) => [p.getWidth(), p.getHeight()])).toEqual([
+      [595, 842],
+      [252, 144],
+    ]);
   });
 
   it('draws more at the top or bottom than the blank page had (the band and its QR code)', async () => {

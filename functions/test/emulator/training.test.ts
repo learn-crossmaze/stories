@@ -32,8 +32,7 @@ interface Seen {
   marked: number;
   slides: Marks;
 }
-const mark = (u: TestUser, deck: string, slides: [string, string][], requestId?: string) =>
-  call<Seen>(seen, u, { orgId: org, deck, slides: slides.map(([id, hash]) => ({ id, hash })) }, requestId);
+const mark = (u: TestUser, deck: string, slides: [string, string][], requestId?: string) => call<Seen>(seen, u, { orgId: org, deck, slides: slides.map(([id, hash]) => ({ id, hash })) }, requestId);
 const mineOf = (u: TestUser) => call<{ decks: Record<string, Marks>; updatedAt: string | null }>(mine, u, { orgId: org }, null);
 const teamAt = (u: TestUser, branchId: string | null) => call<{ branchId: string | null; people: TeamMember[] }>(team, u, { orgId: org, branchId }, null);
 const progressDoc = (u: TestUser) => db.doc(`orgs/${org}/trainingProgress/${u.uid}`);
@@ -51,9 +50,7 @@ async function refusal(p: Promise<unknown>): Promise<{ reason: string; message: 
 beforeEach(async () => {
   await resetEmulators();
   sa = await createUser('sa@stories.test', { superAdmin: true });
-  [owner, branchOwner, librarian, worker, northLib, hr, stranger] = await Promise.all(
-    ['owner', 'bo', 'lib', 'worker', 'northlib', 'hr', 'stranger'].map((n) => createUser(`${n}@stories.test`)),
-  );
+  [owner, branchOwner, librarian, worker, northLib, hr, stranger] = await Promise.all(['owner', 'bo', 'lib', 'worker', 'northlib', 'hr', 'stranger'].map((n) => createUser(`${n}@stories.test`)));
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   cen = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
   nth = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
@@ -65,7 +62,7 @@ beforeEach(async () => {
   await give(hr, ['HR_ADMIN'], ['*']);
 });
 
-describe('training-seen and training-mine: a person\'s own progress', () => {
+describe("training-seen and training-mine: a person's own progress", () => {
   it('anyone on staff marks the slides they saw and reads them back; a new hash replaces the old', async () => {
     expect(await mineOf(worker)).toEqual({ decks: {}, updatedAt: null });
     const first = await mark(worker, 'desk', [
@@ -131,15 +128,11 @@ describe('training-seen and training-mine: a person\'s own progress', () => {
   });
 
   it('two tabs marking slides of one deck at once keep both', async () => {
-    await Promise.all([
-      mark(worker, 'desk', [['intro', 'aaa1']]),
-      mark(worker, 'desk', [['task:take-books-back:1', 'bbb2']]),
-      mark(worker, 'leave', [['intro', 'ccc3']]),
-    ]);
+    await Promise.all([mark(worker, 'desk', [['intro', 'aaa1']]), mark(worker, 'desk', [['task:take-books-back:1', 'bbb2']]), mark(worker, 'leave', [['intro', 'ccc3']])]);
     expect((await mineOf(worker)).decks).toEqual({ desk: { intro: 'aaa1', 'task:take-books-back:1': 'bbb2' }, leave: { intro: 'ccc3' } });
   });
 
-  it('is not audited: it is a person\'s own record of what they read (docs/DECISIONS.md D38)', async () => {
+  it("is not audited: it is a person's own record of what they read (docs/DECISIONS.md D38)", async () => {
     await mark(worker, 'desk', [['intro', 'aaa1']]);
     await teamAt(branchOwner, cen);
     const lines = (await db.collection(`orgs/${org}/auditLogs`).get()).docs.map((d) => String(d.get('action')));
@@ -157,8 +150,8 @@ describe('training-seen and training-mine: a person\'s own progress', () => {
   });
 });
 
-describe('training-team: a branch\'s progress for its managers', () => {
-  it('a Branch Owner sees their branch\'s staff and what each has seen, not themselves and not another branch\'s', async () => {
+describe("training-team: a branch's progress for its managers", () => {
+  it("a Branch Owner sees their branch's staff and what each has seen, not themselves and not another branch's", async () => {
     await mark(librarian, 'desk', [['intro', 'aaa1']]);
     const { people } = await teamAt(branchOwner, cen);
     expect(people.map((p) => p.uid).sort()).toEqual([librarian.uid, worker.uid].sort());
@@ -193,6 +186,6 @@ describe('training-team: a branch\'s progress for its managers', () => {
     const off = await refusal(api('training-team', { orgId: org, branchId: nth }, owner));
     expect(off.reason).toBe('MODULE_OFF');
     expect(off.message).toBe('Training hub is switched off at this branch.');
-    expect(((await api<{ people: TeamMember[] }>('training-team', { orgId: org, branchId: cen }, owner)).people).length).toBe(3);
+    expect((await api<{ people: TeamMember[] }>('training-team', { orgId: org, branchId: cen }, owner)).people.length).toBe(3);
   });
 });

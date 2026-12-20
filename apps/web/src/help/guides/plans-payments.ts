@@ -4,8 +4,7 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'plans-payments',
   title: 'Plans and payments',
-  summary:
-    'Set up the membership plans members buy, sell and renew them at the counter, take payments in person or online, refund them, and approve changes to deposits.',
+  summary: 'Set up the membership plans members buy, sell and renew them at the counter, take payments in person or online, refund them, and approve changes to deposits.',
   where: 'Members → Subscription plans, Payments & refunds, Deposit approvals',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
   routes: [paths.adminPlans, paths.adminPayments, paths.adminDeposits],
@@ -51,8 +50,8 @@ export const guide: Guide = {
       title: 'Refund a payment',
       steps: [
         'Open Payments & refunds and find the payment on the Received tab, or use "Refund" on a payment in the member\'s History tab.',
-        'Enter the amount and the reason. Part of it can come out of the member\'s deposit, up to what that payment collected.',
-        'Online payments are refunded through the payment gateway to the member\'s card, UPI or bank account; counter payments are recorded as paid back.',
+        "Enter the amount and the reason. Part of it can come out of the member's deposit, up to what that payment collected.",
+        "Online payments are refunded through the payment gateway to the member's card, UPI or bank account; counter payments are recorded as paid back.",
         'Refunds still on their way show as processing. "Check status" asks the gateway; never refund a second time while one is processing.',
         'The Needs attention tab lists money that came in but could not be applied, and refunds to check.',
       ],
@@ -62,10 +61,10 @@ export const guide: Guide = {
       steps: [
         'If Library rules set a refund limit, the Refund dialog says when the refund is above it, and its button reads "Ask to refund" with the amount. The limit is for all the refunds on one payment together: what was refunded on it before counts too.',
         'Press it. Nothing is refunded yet: the request waits on the "Waiting for approval" tab of Payments & refunds, and those who may approve refunds at the branch are told.',
-        'For a UPI or bank transfer, don\'t send any money yet and don\'t enter a reference: the transfer is made once the refund is approved.',
+        "For a UPI or bank transfer, don't send any money yet and don't enter a reference: the transfer is made once the refund is approved.",
         'Someone else who may approve refunds opens "Waiting for approval" and presses "Approve" (the refund is made then) or "Reject" with a reason. You can never approve a refund you asked for.',
-        'An approved refund counts like any other: cash paid back leaves the branch\'s cash book (where it is kept), and a payment with a tax invoice gets its credit note.',
-        'Approving a UPI or bank transfer: send the money to the member first, then enter the transfer\'s reference in the Approve window.',
+        "An approved refund counts like any other: cash paid back leaves the branch's cash book (where it is kept), and a payment with a tax invoice gets its credit note.",
+        "Approving a UPI or bank transfer: send the money to the member first, then enter the transfer's reference in the Approve window.",
         'Changed your mind before anyone decided? Press "Withdraw" on your own request.',
         'Whoever asked is told whether it was approved. If an approved online refund then fails at the gateway, both of you are told: nothing reached the member, so ask for it again if it is still due.',
       ],
@@ -107,10 +106,10 @@ export const guide: Guide = {
   ],
   tips: [
     'Amounts are in rupees and paise; the total must match what is due exactly.',
-    'A renewal can be sold only inside the plan\'s renewal window before the current term ends.',
-    'A member\'s deposit being settled must be finished before a new plan is sold.',
-    'Online payments are refunded from the branch\'s gateway balance: keep enough there.',
-    'Refunds above the limit set under Master control → Library rules (a branch may have its own) need a second person. While one waits, its amount can\'t be refunded again.',
+    "A renewal can be sold only inside the plan's renewal window before the current term ends.",
+    "A member's deposit being settled must be finished before a new plan is sold.",
+    "Online payments are refunded from the branch's gateway balance: keep enough there.",
+    "Refunds above the limit set under Master control → Library rules (a branch may have its own) need a second person. While one waits, its amount can't be refunded again.",
     'Each tab of Payments & refunds can be exported to Excel or CSV: every payment of that tab at the branch, up to 5,000 rows.',
   ],
 };

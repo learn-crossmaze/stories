@@ -32,16 +32,22 @@ describe('command pipeline', () => {
   it('re-runs a failed step after the commit when the same request is retried, then never again', async () => {
     let afterRuns = 0;
     let failNext = true;
-    const touch = command('test-touch', z.strictObject({ n: z.number() }), async ({ input }, tx) => {
-      tx.set(db.doc('tests/touch'), { n: input.n });
-      return { n: input.n };
-    }, async () => {
-      afterRuns += 1;
-      if (failNext) {
-        failNext = false;
-        throw new Error('token service unavailable');
-      }
-    }, { open: 'A test action for the step after the commit; it checks no access.' });
+    const touch = command(
+      'test-touch',
+      z.strictObject({ n: z.number() }),
+      async ({ input }, tx) => {
+        tx.set(db.doc('tests/touch'), { n: input.n });
+        return { n: input.n };
+      },
+      async () => {
+        afterRuns += 1;
+        if (failNext) {
+          failNext = false;
+          throw new Error('token service unavailable');
+        }
+      },
+      { open: 'A test action for the step after the commit; it checks no access.' },
+    );
     const requestId = randomUUID();
     expect(await failure(call(touch, sa, { n: 1 }, requestId))).toBe('AFTER_PENDING');
     expect((await db.doc('tests/touch').get()).get('n')).toBe(1); // the change itself committed
@@ -58,13 +64,19 @@ describe('command pipeline', () => {
   it('the maintenance job finishes a step the call could not, waiting longer each time, and gives up in the end', async () => {
     let fail = true;
     const seen: unknown[] = [];
-    const step = command('test-sweep', z.strictObject({ n: z.number() }), async ({ input }, tx) => {
-      tx.set(db.doc('tests/sweep'), { n: input.n });
-      return { n: input.n };
-    }, async (result, ctx) => {
-      seen.push({ result, ctx });
-      if (fail) throw new Error('token service unavailable');
-    }, { open: 'A test action for the step after the commit; it checks no access.' });
+    const step = command(
+      'test-sweep',
+      z.strictObject({ n: z.number() }),
+      async ({ input }, tx) => {
+        tx.set(db.doc('tests/sweep'), { n: input.n });
+        return { n: input.n };
+      },
+      async (result, ctx) => {
+        seen.push({ result, ctx });
+        if (fail) throw new Error('token service unavailable');
+      },
+      { open: 'A test action for the step after the commit; it checks no access.' },
+    );
     const minutes = (n: number) => Date.now() + n * 60_000;
     const requestId = randomUUID();
     expect(await failure(call(step, sa, { n: 2 }, requestId))).toBe('AFTER_PENDING');
@@ -110,9 +122,15 @@ describe('command pipeline', () => {
 
   it('a step that asks to be tried later lets the call succeed and is left to the sweep', async () => {
     let later = true;
-    const step = command('test-later', z.strictObject({ orgId: id }), async ({ input }) => ({ orgId: input.orgId }), async (_r, { orgId }) => {
-      if (later) throw new RetryLater(`Razorpay did not answer for ${orgId}`);
-    }, { open: 'A test action for the step after the commit; it checks no access.' });
+    const step = command(
+      'test-later',
+      z.strictObject({ orgId: id }),
+      async ({ input }) => ({ orgId: input.orgId }),
+      async (_r, { orgId }) => {
+        if (later) throw new RetryLater(`Razorpay did not answer for ${orgId}`);
+      },
+      { open: 'A test action for the step after the commit; it checks no access.' },
+    );
     const requestId = randomUUID();
     expect(await call(step, sa, { orgId: 'orgLater' }, requestId)).toEqual({ orgId: 'orgLater' });
     const idem = db.doc(`idempotency/test-later:${sa.uid}:${requestId}`);
@@ -132,8 +150,20 @@ describe('command pipeline', () => {
   it('takes up steps the release before the sweep left pending, finding their organization in the audit log', async () => {
     const seen: unknown[] = [];
     const open = { open: 'A test action for the step after the commit; it checks no access.' };
-    command('test-old', z.strictObject({ orgId: id }), async ({ input }) => ({ orgId: input.orgId }), async (result, ctx) => void seen.push({ result, ctx }), open);
-    command('test-oldPlain', z.strictObject({ n: z.number() }), async ({ input }) => ({ n: input.n }), async (result, ctx) => void seen.push({ result, ctx }), open);
+    command(
+      'test-old',
+      z.strictObject({ orgId: id }),
+      async ({ input }) => ({ orgId: input.orgId }),
+      async (result, ctx) => void seen.push({ result, ctx }),
+      open,
+    );
+    command(
+      'test-oldPlain',
+      z.strictObject({ n: z.number() }),
+      async ({ input }) => ({ n: input.n }),
+      async (result, ctx) => void seen.push({ result, ctx }),
+      open,
+    );
     await Promise.all(['orgOld', 'orgOther'].map((o) => db.doc(`orgs/${o}`).set({ name: o })));
     await Promise.all(['req-old', 'req-recent'].map((requestId) => db.collection('orgs/orgOld/auditLogs').add({ requestId, action: 'test.old' })));
     // What those records kept: the action, the caller and the result.
@@ -201,7 +231,17 @@ describe('command pipeline: the caller and their membership', () => {
 
   beforeEach(async () => {
     lib = await createUser('lib@stories.test');
-    await membership().set({ orgId: ORG, orgName: 'Pipeline Org', orgType: 'CORPORATE', uid: lib.uid, email: lib.email, displayName: 'lib', roles: ['LIBRARIAN'], branchIds: ['b1'], status: 'ACTIVE' });
+    await membership().set({
+      orgId: ORG,
+      orgName: 'Pipeline Org',
+      orgType: 'CORPORATE',
+      uid: lib.uid,
+      email: lib.email,
+      displayName: 'lib',
+      roles: ['LIBRARIAN'],
+      branchIds: ['b1'],
+      status: 'ACTIVE',
+    });
   });
 
   it('checks permission from that read, with no read of its own, and refuses a revoked or missing membership', async () => {
@@ -269,11 +309,17 @@ describe('command pipeline: the caller and their membership', () => {
 
   it('refuses a requestId sent again with other input; records from before the input was kept, or keyed, still replay', async () => {
     let runs = 0;
-    const touch = command('test-input', z.strictObject({ n: z.number(), note: z.string().default('') }), async ({ input }, tx) => {
-      runs += 1;
-      tx.set(db.doc('tests/input'), { n: input.n });
-      return { n: input.n };
-    }, null, { open: 'A test action for replays and their input; it checks no access.' });
+    const touch = command(
+      'test-input',
+      z.strictObject({ n: z.number(), note: z.string().default('') }),
+      async ({ input }, tx) => {
+        runs += 1;
+        tx.set(db.doc('tests/input'), { n: input.n });
+        return { n: input.n };
+      },
+      null,
+      { open: 'A test action for replays and their input; it checks no access.' },
+    );
     const requestId = randomUUID();
     expect(await call(touch, sa, { n: 1 }, requestId)).toEqual({ n: 1 });
     expect(await call(touch, sa, { note: '', n: 1 }, requestId)).toEqual({ n: 1 }); // the same input, keys in another order
@@ -295,20 +341,26 @@ describe('command pipeline: the caller and their membership', () => {
   it('runs the prepare step once: not on a replay, and not for a disabled user', async () => {
     let prepares = 0;
     let discards = 0;
-    const staged = command('test-staged', z.strictObject({ orgId: id }), async ({ actor, input, prepared }, tx) => {
-      await actor.require('loans.issue', input.orgId, undefined, tx);
-      tx.set(db.doc('tests/staged'), { prepared });
-      return { prepared };
-    }, null, {
-      prepare: async ({ actor, input }) => {
-        await actor.require('loans.issue', input.orgId);
-        prepares += 1;
-        return `staged-${prepares}`;
+    const staged = command(
+      'test-staged',
+      z.strictObject({ orgId: id }),
+      async ({ actor, input, prepared }, tx) => {
+        await actor.require('loans.issue', input.orgId, undefined, tx);
+        tx.set(db.doc('tests/staged'), { prepared });
+        return { prepared };
       },
-      discard: async () => {
-        discards += 1;
+      null,
+      {
+        prepare: async ({ actor, input }) => {
+          await actor.require('loans.issue', input.orgId);
+          prepares += 1;
+          return `staged-${prepares}`;
+        },
+        discard: async () => {
+          discards += 1;
+        },
       },
-    });
+    );
     const requestId = randomUUID();
     expect(await call(staged, lib, { orgId: ORG }, requestId)).toEqual({ prepared: 'staged-1' });
     expect(await call(staged, lib, { orgId: ORG }, requestId)).toEqual({ prepared: 'staged-1' });
@@ -321,10 +373,16 @@ describe('command pipeline: the caller and their membership', () => {
   });
 
   it('asks who is calling first, then checks the input, then the account', async () => {
-    const plain = command('test-plain', z.strictObject({ n: z.number() }), async ({ input }, tx) => {
-      tx.set(db.doc('tests/plain'), { n: input.n });
-      return { n: input.n };
-    }, null, { open: 'A test action for the order of the first checks; it checks no access.' });
+    const plain = command(
+      'test-plain',
+      z.strictObject({ n: z.number() }),
+      async ({ input }, tx) => {
+        tx.set(db.doc('tests/plain'), { n: input.n });
+        return { n: input.n };
+      },
+      null,
+      { open: 'A test action for the order of the first checks; it checks no access.' },
+    );
     expect(await call(plain, lib, { n: 1 })).toEqual({ n: 1 }); // no organization in the input: nothing more is read
     expect(await failure(call(plain, null, { n: 'x' }))).toBe('UNAUTHENTICATED');
     await db.doc(`users/${lib.uid}`).update({ status: 'DISABLED' });
@@ -333,10 +391,16 @@ describe('command pipeline: the caller and their membership', () => {
   });
 
   it('never builds a document path from an organization id that is not shaped like an id', async () => {
-    const loose = command('test-loose', z.strictObject({ orgId: z.string() }), async ({ input }, tx) => {
-      tx.set(db.doc('tests/loose'), { orgId: input.orgId });
-      return { ok: true };
-    }, null, { open: 'A test action for how an organization id is read; it checks no access.' });
+    const loose = command(
+      'test-loose',
+      z.strictObject({ orgId: z.string() }),
+      async ({ input }, tx) => {
+        tx.set(db.doc('tests/loose'), { orgId: input.orgId });
+        return { ok: true };
+      },
+      null,
+      { open: 'A test action for how an organization id is read; it checks no access.' },
+    );
     expect(await call(loose, lib, { orgId: 'a/b' })).toEqual({ ok: true });
     expect(await call(loose, lib, { orgId: '../../users' })).toEqual({ ok: true });
   });
@@ -366,13 +430,18 @@ describe('command pipeline: a handler that checks nothing', () => {
 
   it('is refused before its transaction commits: nothing it wrote is kept and the step after the commit never runs', async () => {
     let afterRuns = 0;
-    const unchecked = command('test-unchecked', z.strictObject({ n: z.number() }), async ({ actor, input }, tx) => {
-      tx.set(db.doc('tests/unchecked'), { n: input.n });
-      recordAudit(tx, { actorUid: actor.uid }, null, { action: 'test.unchecked', entityType: 'test', entityId: 'unchecked' });
-      return { n: input.n };
-    }, async () => {
-      afterRuns += 1;
-    });
+    const unchecked = command(
+      'test-unchecked',
+      z.strictObject({ n: z.number() }),
+      async ({ actor, input }, tx) => {
+        tx.set(db.doc('tests/unchecked'), { n: input.n });
+        recordAudit(tx, { actorUid: actor.uid }, null, { action: 'test.unchecked', entityType: 'test', entityId: 'unchecked' });
+        return { n: input.n };
+      },
+      async () => {
+        afterRuns += 1;
+      },
+    );
     const before = await written();
     expect(await failure(call(unchecked, sa, { n: 1 }))).toBe('NO_ACCESS_CHECK'); // a Super Admin too: the action is broken
     expect(await written()).toEqual(before);
@@ -385,12 +454,14 @@ describe('command pipeline: a handler that checks nothing', () => {
   });
 
   it('stops a query that writes at its own assertDecided, before the write: the answer alone comes too late', async () => {
-    const save = (checks: boolean) => async ({ actor }: { actor: Actor }) => {
-      if (checks) actor.requireSuperAdmin();
-      actor.assertDecided();
-      await db.doc(`tests/${checks ? 'checked' : 'unchecked'}Write`).set({ written: true });
-      return { ok: true };
-    };
+    const save =
+      (checks: boolean) =>
+      async ({ actor }: { actor: Actor }) => {
+        if (checks) actor.requireSuperAdmin();
+        actor.assertDecided();
+        await db.doc(`tests/${checks ? 'checked' : 'unchecked'}Write`).set({ written: true });
+        return { ok: true };
+      };
     const before = await written();
     expect(await failure(call(query('test-uncheckedWrite', z.strictObject({}), save(false)), sa, {}, null))).toBe('NO_ACCESS_CHECK');
     expect(await written()).toEqual(before);
@@ -435,16 +506,22 @@ describe('command pipeline: a handler that checks nothing', () => {
   it('refuses a prepare step that checks nothing before the transaction, and undoes what it made', async () => {
     let handled = 0;
     let discarded = 0;
-    const staged = command('test-uncheckedPrepare', z.strictObject({}), async ({ actor }) => {
-      actor.requireSuperAdmin();
-      handled += 1;
-      return { ok: true };
-    }, null, {
-      prepare: async () => 'staged',
-      discard: async () => {
-        discarded += 1;
+    const staged = command(
+      'test-uncheckedPrepare',
+      z.strictObject({}),
+      async ({ actor }) => {
+        actor.requireSuperAdmin();
+        handled += 1;
+        return { ok: true };
       },
-    });
+      null,
+      {
+        prepare: async () => 'staged',
+        discard: async () => {
+          discarded += 1;
+        },
+      },
+    );
     expect(await failure(call(staged, sa, {}))).toBe('NO_ACCESS_CHECK');
     expect({ handled, discarded }).toEqual({ handled: 0, discarded: 1 });
   });
@@ -479,11 +556,16 @@ describe('sweep', () => {
   it('pages through everything and never lets one bad document stop the rest', async () => {
     await Promise.all(Array.from({ length: 7 }, (_, i) => db.doc(`sweepItems/i${i}`).set({ due: true, n: i })));
     const seen: number[] = [];
-    const run = await sweep('test', db.collection('sweepItems').where('due', '==', true), async (doc) => {
-      if (doc.get('n') === 2) throw new Error('bad record');
-      seen.push(doc.get('n'));
-      return doc.get('n') % 2 === 0;
-    }, { pageSize: 3, concurrency: 2 });
+    const run = await sweep(
+      'test',
+      db.collection('sweepItems').where('due', '==', true),
+      async (doc) => {
+        if (doc.get('n') === 2) throw new Error('bad record');
+        seen.push(doc.get('n'));
+        return doc.get('n') % 2 === 0;
+      },
+      { pageSize: 3, concurrency: 2 },
+    );
     expect(seen.sort()).toEqual([0, 1, 3, 4, 5, 6]);
     expect(run).toEqual({ processed: 7, changed: 3, failed: 1, complete: true });
   });
@@ -498,7 +580,16 @@ describe('notifications', () => {
     const id = noticeId('request-1', emp.uid, 'leave.approved');
     const outbox = async () => (await db.collection('orgs/orgN/whatsappOutbox').get()).docs.map((d) => d.id);
 
-    expect(await notifyNew([{ uid: emp.uid, notice }, { uid: emp.uid, notice }, { uid: sa.uid, notice }], sa.uid)).toBe(1);
+    expect(
+      await notifyNew(
+        [
+          { uid: emp.uid, notice },
+          { uid: emp.uid, notice },
+          { uid: sa.uid, notice },
+        ],
+        sa.uid,
+      ),
+    ).toBe(1);
     expect((await db.doc(`users/${emp.uid}/notifications/${id}`).get()).data()).toMatchObject({ orgId: 'orgN', kind: 'leave.approved', title: 'Your leave was approved', read: false });
     expect(await outbox()).toEqual([`staff_${id}`]);
     await db.doc(`users/${emp.uid}/notifications/${id}`).update({ read: true });
@@ -513,7 +604,12 @@ describe('notifications', () => {
     await expect(again.commit()).rejects.toMatchObject({ code: 6 });
 
     // Another request, or another kind of notice: a notice of its own. In-app only when asked.
-    expect(await notifyNew([{ uid: emp.uid, notice: { ...notice, key: 'request-2', whatsapp: false } }, { uid: emp.uid, notice: { ...notice, kind: 'leave.cancelled' } }])).toBe(2);
+    expect(
+      await notifyNew([
+        { uid: emp.uid, notice: { ...notice, key: 'request-2', whatsapp: false } },
+        { uid: emp.uid, notice: { ...notice, kind: 'leave.cancelled' } },
+      ]),
+    ).toBe(2);
     expect((await db.collection(`users/${emp.uid}/notifications`).get()).size).toBe(3);
     expect(await outbox()).toHaveLength(2);
   });

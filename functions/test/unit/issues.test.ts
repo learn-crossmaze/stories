@@ -34,7 +34,10 @@ describe('a refused input names every field and says what is wrong in plain word
       email: 'asha@',
       audience: 'PETS',
       address: { line1: '', postalCode: '5600' },
-      options: [{ duration: 'MONTHLY', priceMinor: 50 }, { duration: 'WEEKLY', priceMinor: 20_000_000 }],
+      options: [
+        { duration: 'MONTHLY', priceMinor: 50 },
+        { duration: 'WEEKLY', priceMinor: 20_000_000 },
+      ],
       maxSimultaneousBooks: 'three',
       homeDelivery: 'yes',
       extra: 1,
@@ -64,7 +67,15 @@ describe('a refused input names every field and says what is wrong in plain word
       { path: 'options', label: 'Option', message: 'Add at least one.' },
       { path: 'audience', label: 'Audience', message: 'Required.' },
     ]);
-    const twice = issuesFor(z.strictObject({ code: z.string().min(3).regex(/^[A-Z]+$/) }), { code: 'a' });
+    const twice = issuesFor(
+      z.strictObject({
+        code: z
+          .string()
+          .min(3)
+          .regex(/^[A-Z]+$/),
+      }),
+      { code: 'a' },
+    );
     expect(twice).toEqual([{ path: 'code', label: 'Code', message: 'Enter at least 3 characters.' }]);
   });
 
@@ -79,15 +90,11 @@ describe('a refused input names every field and says what is wrong in plain word
       { path: 'options.0.priceMinor', label: 'Option 1 price', message: 'Enter a valid amount.' },
     ]);
     // Text where a number goes is still asked for as a number.
-    expect(issuesFor(member.pick({ maxSimultaneousBooks: true }), { maxSimultaneousBooks: 'three' })).toEqual([
-      { path: 'maxSimultaneousBooks', label: 'Books at a time', message: 'Enter a number.' },
-    ]);
+    expect(issuesFor(member.pick({ maxSimultaneousBooks: true }), { maxSimultaneousBooks: 'three' })).toEqual([{ path: 'maxSimultaneousBooks', label: 'Books at a time', message: 'Enter a number.' }]);
   });
 
   it('a rule across fields is reported where the schema puts it', () => {
-    const range = z
-      .strictObject({ from: z.iso.date(), to: z.iso.date() })
-      .refine((v) => v.to >= v.from, { path: ['to'], message: 'The end date is before the start date' });
+    const range = z.strictObject({ from: z.iso.date(), to: z.iso.date() }).refine((v) => v.to >= v.from, { path: ['to'], message: 'The end date is before the start date' });
     expect(issuesFor(range, { from: '2026-12-20', to: '2026-12-18' })).toEqual([{ path: 'to', label: 'To date', message: 'The end date is before the start date.' }]);
   });
 

@@ -25,11 +25,22 @@ const state = (asleep = false) => ({
   now: NOW,
   sleep: { mode: 'HOURS', asleep, until: asleep ? NOW + 3_600_000 : null, wakeMinutes: 10 },
 });
-const roster = { ok: true, people: [{ id: 'e1', name: 'Asha', photoUrl: null }, { id: 'e2', name: 'Ravi', photoUrl: null }] };
+const roster = {
+  ok: true,
+  people: [
+    { id: 'e1', name: 'Asha', photoUrl: null },
+    { id: 'e2', name: 'Ravi', photoUrl: null },
+  ],
+};
 
 beforeEach(() => {
   calls = [];
-  answer = (c) => (c.method === 'POST' ? { status: 200, body: { ok: true, name: 'Asha', photoUrl: null, punch: 'IN', at: NOW, late: true, lateMinutes: 12, date: '2026-12-19' } } : c.url.includes('roster') ? { status: 200, body: roster } : { status: 200, body: state() });
+  answer = (c) =>
+    c.method === 'POST'
+      ? { status: 200, body: { ok: true, name: 'Asha', photoUrl: null, punch: 'IN', at: NOW, late: true, lateMinutes: 12, date: '2026-12-19' } }
+      : c.url.includes('roster')
+        ? { status: 200, body: roster }
+        : { status: 200, body: state() };
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     const c: Call = { url, method: init.method ?? 'GET', key: (init.headers as Record<string, string> | undefined)?.['X-Kiosk-Key'] ?? null, body: init.body ? JSON.parse(String(init.body)) : null };
     calls.push(c);
@@ -78,7 +89,12 @@ describe('the check-in kiosk page', () => {
 
   it('a wrong PIN says so in plain words and empties the dots', async () => {
     localStorage.setItem(KIOSK_KEY_STORE, KEY);
-    answer = (c) => (c.method === 'POST' ? { status: 409, body: { ok: false, reason: 'PIN_WRONG', error: "That PIN isn't right. 4 tries left." } } : c.url.includes('roster') ? { status: 200, body: roster } : { status: 200, body: state() });
+    answer = (c) =>
+      c.method === 'POST'
+        ? { status: 409, body: { ok: false, reason: 'PIN_WRONG', error: "That PIN isn't right. 4 tries left." } }
+        : c.url.includes('roster')
+          ? { status: 200, body: roster }
+          : { status: 200, body: state() };
     const user = userEvent.setup();
     show();
     await user.click(await screen.findByRole('button', { name: 'Ravi' }));
@@ -98,9 +114,16 @@ describe('the check-in kiosk page', () => {
 
   it('where the branch checks where staff check in, each punch sends where the tablet is', async () => {
     localStorage.setItem(KIOSK_KEY_STORE, KEY);
-    const getCurrentPosition = vi.fn((ok: PositionCallback, _fail?: PositionErrorCallback | null, _options?: PositionOptions) => ok({ coords: { latitude: 12.97, longitude: 77.59, accuracy: 30 } } as GeolocationPosition));
+    const getCurrentPosition = vi.fn((ok: PositionCallback, _fail?: PositionErrorCallback | null, _options?: PositionOptions) =>
+      ok({ coords: { latitude: 12.97, longitude: 77.59, accuracy: 30 } } as GeolocationPosition),
+    );
     vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
-    answer = (c) => (c.method === 'POST' ? { status: 409, body: { ok: false, reason: 'KIOSK_AWAY', error: "This device is about 8 km from Central." } } : c.url.includes('roster') ? { status: 200, body: roster } : { status: 200, body: { ...state(), needsPosition: true } });
+    answer = (c) =>
+      c.method === 'POST'
+        ? { status: 409, body: { ok: false, reason: 'KIOSK_AWAY', error: 'This device is about 8 km from Central.' } }
+        : c.url.includes('roster')
+          ? { status: 200, body: roster }
+          : { status: 200, body: { ...state(), needsPosition: true } };
     const user = userEvent.setup();
     show();
     await user.click(await screen.findByRole('button', { name: 'Asha' }));

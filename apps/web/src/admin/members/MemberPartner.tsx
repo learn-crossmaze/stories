@@ -61,11 +61,7 @@ export function MemberPartner({ orgId, m, canManage, canView, onChanged }: { org
   return (
     <section className="card" aria-labelledby="member-partner">
       <h2 id="member-partner">{pt.memberPartner}</h2>
-      {p ? (
-        <p>{canView ? <Link to={paths.adminPartner(p.partnerId)}>{pt.linkedVia(p.name, p.via)}</Link> : pt.linkedVia(p.name, p.via)}</p>
-      ) : (
-        <p className="muted">{pt.memberNoPartner}</p>
-      )}
+      {p ? <p>{canView ? <Link to={paths.adminPartner(p.partnerId)}>{pt.linkedVia(p.name, p.via)}</Link> : pt.linkedVia(p.name, p.via)}</p> : <p className="muted">{pt.memberNoPartner}</p>}
       {canManage &&
         m.status !== 'CLOSED' &&
         (p ? (

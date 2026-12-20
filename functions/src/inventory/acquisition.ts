@@ -28,10 +28,7 @@ export interface AcquisitionLine {
  * branch's pattern, barcode uniqueness, members waiting for each title — and
  * a `write()` for the write phase. New copies go to waiting reservations first.
  */
-export async function planAcquisition(
-  tx: Transaction,
-  opts: { orgId: string; branch: DocumentSnapshot; locationId: string | null; condition: string; actorUid: string; lines: AcquisitionLine[] },
-) {
+export async function planAcquisition(tx: Transaction, opts: { orgId: string; branch: DocumentSnapshot; locationId: string | null; condition: string; actorUid: string; lines: AcquisitionLine[] }) {
   const { orgId, branch } = opts;
   // The codes and the waiting members don't depend on each other, so they are read together. Only the
   // codes can refuse (CODE_TAKEN), and the barcodes are checked after them, so that refusal still comes first.
@@ -88,8 +85,14 @@ export async function planAcquisition(
           updatedAt: FieldValue.serverTimestamp(),
         });
         tx.create(db.collection(`${ref.path}/events`).doc(), {
-          type: 'ACQUIRED', actorUid: opts.actorUid, fromStatus: null, toStatus: status, condition: opts.condition,
-          note: null, ref: null, at: FieldValue.serverTimestamp(),
+          type: 'ACQUIRED',
+          actorUid: opts.actorUid,
+          fromStatus: null,
+          toStatus: status,
+          condition: opts.condition,
+          note: null,
+          ref: null,
+          at: FieldValue.serverTimestamp(),
         });
       });
       // Hand new copies to members already waiting for this title here.

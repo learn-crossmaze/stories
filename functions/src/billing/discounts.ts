@@ -99,15 +99,7 @@ export const memberDiscountOf = (v: unknown): MemberDiscount | null => (v && typ
  * module On at the member's branch, offered today, for this plan) and works out what it takes off `priceMinor` and
  * whether a second person must approve it.
  */
-export async function readSaleDiscount(
-  tx: Pick<Transaction, 'get'>,
-  orgId: string,
-  branchId: string,
-  discountId: string,
-  planId: string,
-  priceMinor: number,
-  actor: Actor,
-): Promise<MemberDiscount> {
+export async function readSaleDiscount(tx: Pick<Transaction, 'get'>, orgId: string, branchId: string, discountId: string, planId: string, priceMinor: number, actor: Actor): Promise<MemberDiscount> {
   await requireModuleAt(orgId, 'discounts', branchId);
   const [snap, settings] = await Promise.all([tx.get(discountsCol(orgId).doc(discountId)), tx.get(discountSettingsRef(orgId))]);
   if (!snap.exists) throw errors.notFound('Discount');
@@ -117,8 +109,15 @@ export async function readSaleDiscount(
   const offMinor = discountOff(d, priceMinor);
   const needsApproval = offMinor > approvalAboveOf(settings);
   return {
-    discountId, name: d.name, kind: d.kind, percent: d.percent, amountMinor: d.amountMinor, offMinor,
-    status: memberDiscountMachine.start(needsApproval ? 'AWAITING_APPROVAL' : 'APPROVED'), needsApproval, givenBy: who(actor),
+    discountId,
+    name: d.name,
+    kind: d.kind,
+    percent: d.percent,
+    amountMinor: d.amountMinor,
+    offMinor,
+    status: memberDiscountMachine.start(needsApproval ? 'AWAITING_APPROVAL' : 'APPROVED'),
+    needsApproval,
+    givenBy: who(actor),
   };
 }
 
@@ -132,7 +131,16 @@ export function countDiscount(tx: Transaction, orgId: string, branchId: string, 
   const month = dateKeyIST(at).slice(0, 7);
   tx.set(
     discountStatsRef(orgId, d.discountId, branchId, month),
-    { discountId: d.discountId, name: d.name, branchId, month, count: FieldValue.increment(1), offMinor: FieldValue.increment(d.offMinor), paidMinor: FieldValue.increment(paidMinor), updatedAt: FieldValue.serverTimestamp() },
+    {
+      discountId: d.discountId,
+      name: d.name,
+      branchId,
+      month,
+      count: FieldValue.increment(1),
+      offMinor: FieldValue.increment(d.offMinor),
+      paidMinor: FieldValue.increment(paidMinor),
+      updatedAt: FieldValue.serverTimestamp(),
+    },
     { merge: true },
   );
 }
@@ -143,7 +151,18 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a date (YYYY-MM-DD)
 
 function view(d: DocumentSnapshot) {
   const x = d.data() as Discount;
-  return { id: d.id, name: x.name, kind: x.kind, percent: x.percent, amountMinor: x.amountMinor, planIds: x.planIds ?? [], validFrom: x.validFrom, validTo: x.validTo, status: x.status, note: x.note ?? '' };
+  return {
+    id: d.id,
+    name: x.name,
+    kind: x.kind,
+    percent: x.percent,
+    amountMinor: x.amountMinor,
+    planIds: x.planIds ?? [],
+    validFrom: x.validFrom,
+    validTo: x.validTo,
+    status: x.status,
+    note: x.note ?? '',
+  };
 }
 
 /**
@@ -186,38 +205,48 @@ export const save = command('discounts-save', saveSchema, async ({ actor, input,
     if (plans.some((p) => !p.exists)) throw errors.invalid('One of the plans chosen no longer exists.', 'planIds');
   }
   const after = {
-    name: input.name, kind: input.kind, percent: input.kind === 'PERCENT' ? input.percent : null, amountMinor: input.kind === 'AMOUNT' ? input.amountMinor : null,
-    planIds: [...new Set(input.planIds)], validFrom: input.validFrom, validTo: input.validTo, note: input.note,
+    name: input.name,
+    kind: input.kind,
+    percent: input.kind === 'PERCENT' ? input.percent : null,
+    amountMinor: input.kind === 'AMOUNT' ? input.amountMinor : null,
+    planIds: [...new Set(input.planIds)],
+    validFrom: input.validFrom,
+    validTo: input.validTo,
+    note: input.note,
   };
   if (before) tx.update(ref, { ...after, updatedBy: actor.uid, updatedAt: FieldValue.serverTimestamp() });
   else tx.create(ref, { ...after, status: discountMachine.start('ACTIVE'), createdBy: actor.uid, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-    action: 'discount.save', entityType: 'discount', entityId: ref.id, branchId: null,
-    before: before ? view(before) : null, after,
+    action: 'discount.save',
+    entityType: 'discount',
+    entityId: ref.id,
+    branchId: null,
+    before: before ? view(before) : null,
+    after,
   });
   return { discountId: ref.id };
 });
 
 /** Stops offering a discount, or offers it again (`discounts.manage` for all branches). */
-export const setStatus = command(
-  'discounts-setStatus',
-  z.strictObject({ orgId: id, discountId: id, status: z.enum(['ACTIVE', 'ARCHIVED']) }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('discounts.manage', input.orgId, ALL_BRANCHES, tx);
-    const ref = discountsCol(input.orgId).doc(input.discountId);
-    const snap = await tx.get(ref);
-    if (!snap.exists) throw errors.notFound('Discount');
-    const from = snap.get('status') as DiscountStatus;
-    if (from === input.status) return { discountId: ref.id, status: from };
-    const action = input.status === 'ARCHIVED' ? 'discount.archive' : 'discount.restore';
-    tx.update(ref, { status: discountMachine.assert(from, input.status, { action }), updatedBy: actor.uid, updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: input.status === 'ARCHIVED' ? 'discount.archive' : 'discount.restore', entityType: 'discount', entityId: ref.id, branchId: null,
-      before: { status: from }, after: { status: input.status },
-    });
-    return { discountId: ref.id, status: input.status };
-  },
-);
+export const setStatus = command('discounts-setStatus', z.strictObject({ orgId: id, discountId: id, status: z.enum(['ACTIVE', 'ARCHIVED']) }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('discounts.manage', input.orgId, ALL_BRANCHES, tx);
+  const ref = discountsCol(input.orgId).doc(input.discountId);
+  const snap = await tx.get(ref);
+  if (!snap.exists) throw errors.notFound('Discount');
+  const from = snap.get('status') as DiscountStatus;
+  if (from === input.status) return { discountId: ref.id, status: from };
+  const action = input.status === 'ARCHIVED' ? 'discount.archive' : 'discount.restore';
+  tx.update(ref, { status: discountMachine.assert(from, input.status, { action }), updatedBy: actor.uid, updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: input.status === 'ARCHIVED' ? 'discount.archive' : 'discount.restore',
+    entityType: 'discount',
+    entityId: ref.id,
+    branchId: null,
+    before: { status: from },
+    after: { status: input.status },
+  });
+  return { discountId: ref.id, status: input.status };
+});
 
 /** The amount above which a discount needs a second person (`discounts.manage` for all branches). A plan already sold keeps its decision. */
 export const saveSettings = command(
@@ -229,8 +258,12 @@ export const saveSettings = command(
     const before = approvalAboveOf(await tx.get(ref));
     tx.set(ref, { approvalAboveMinor: input.approvalAboveMinor, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'config.discounts', entityType: 'config', entityId: 'discounts', branchId: null,
-      before: { approvalAboveMinor: before }, after: { approvalAboveMinor: input.approvalAboveMinor },
+      action: 'config.discounts',
+      entityType: 'config',
+      entityId: 'discounts',
+      branchId: null,
+      before: { approvalAboveMinor: before },
+      after: { approvalAboveMinor: input.approvalAboveMinor },
     });
     return { approvalAboveMinor: input.approvalAboveMinor };
   },
@@ -262,10 +295,11 @@ export const toApprove = query('discounts-toApprove', z.strictObject({ orgId: id
   const { perms, branchIds } = await actor.permissions(input.orgId);
   if (!perms.has('discounts.approve')) throw errors.forbidden();
   const waiting = db.collection(`orgs/${input.orgId}/subscriptions`).where('memberDiscount.status', '==', 'AWAITING_APPROVAL');
-  const snaps = branchIds.includes(ALL_BRANCHES)
-    ? [await waiting.limit(100).get()]
-    : await Promise.all(branchIds.slice(0, 30).map((b) => waiting.where('branchId', '==', b).limit(50).get()));
-  const rows = snaps.flatMap((s) => s.docs).filter((s) => s.get('status') === 'PENDING_PAYMENT').map(waitingView);
+  const snaps = branchIds.includes(ALL_BRANCHES) ? [await waiting.limit(100).get()] : await Promise.all(branchIds.slice(0, 30).map((b) => waiting.where('branchId', '==', b).limit(50).get()));
+  const rows = snaps
+    .flatMap((s) => s.docs)
+    .filter((s) => s.get('status') === 'PENDING_PAYMENT')
+    .map(waitingView);
   rows.sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));
   return { waiting: rows.map(({ mine, ...r }) => ({ ...r, givenByMe: mine === actor.uid })) };
 });
@@ -284,8 +318,13 @@ interface Decided {
 async function afterDecide(r: Decided, ctx: AfterContext<{ orgId: string }>) {
   if (!r.tell) return;
   const notice: Notice = {
-    orgId: ctx.orgId, kind: r.status === 'APPROVED' ? 'discount.approved' : 'discount.rejected', title: r.tell.title, body: r.tell.body,
-    link: `${LINKS.members}/${r.memberId}`, key: ctx.requestId, branchId: r.branchId,
+    orgId: ctx.orgId,
+    kind: r.status === 'APPROVED' ? 'discount.approved' : 'discount.rejected',
+    title: r.tell.title,
+    body: r.tell.body,
+    link: `${LINKS.members}/${r.memberId}`,
+    key: ctx.requestId,
+    branchId: r.branchId,
   };
   await notifyNew([{ uid: r.tell.uid, notice }], ctx.uid);
 }
@@ -320,7 +359,11 @@ export const decide = command(
     });
     if (!approve) markRequestsCancelled(tx, open, actor.uid, 'Discount rejected');
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: approve ? 'subscription.discountApprove' : 'subscription.discountReject', entityType: 'subscription', entityId: ref.id, branchId, memberId: snap.get('memberId') as string,
+      action: approve ? 'subscription.discountApprove' : 'subscription.discountReject',
+      entityType: 'subscription',
+      entityId: ref.id,
+      branchId,
+      memberId: snap.get('memberId') as string,
       before: { discount: d.name, offMinor: d.offMinor, status: d.status },
       after: { status, ...(approve ? {} : { subscription: 'CANCELLED' }) },
       reason: input.note || null,
@@ -350,7 +393,11 @@ export async function askApprovers(orgId: string, branchId: string, r: { subscri
   const list = (branchOnly.length ? branchOnly : forAll.filter((uid) => uid !== ctx.uid)).map((uid) => ({
     uid,
     notice: {
-      orgId, kind: 'discount.toApprove', branchId, key: ctx.requestId, link: LINKS.discountApprovals,
+      orgId,
+      kind: 'discount.toApprove',
+      branchId,
+      key: ctx.requestId,
+      link: LINKS.discountApprovals,
       title: `Discount to approve: ${r.discount.name} for ${r.memberName}`,
       body: `${rupees(r.discount.offMinor)} off, given by ${r.discount.givenBy.name}. The payment waits for your decision.`,
     } satisfies Notice,
@@ -384,8 +431,13 @@ export const report = query(
     const snap = await q.orderBy('month').get();
     return {
       rows: snap.docs.map((d) => ({
-        discountId: d.get('discountId') as string, name: d.get('name') as string, branchId: d.get('branchId') as string, month: d.get('month') as string,
-        count: (d.get('count') as number) ?? 0, offMinor: (d.get('offMinor') as number) ?? 0, paidMinor: (d.get('paidMinor') as number) ?? 0,
+        discountId: d.get('discountId') as string,
+        name: d.get('name') as string,
+        branchId: d.get('branchId') as string,
+        month: d.get('month') as string,
+        count: (d.get('count') as number) ?? 0,
+        offMinor: (d.get('offMinor') as number) ?? 0,
+        paidMinor: (d.get('paidMinor') as number) ?? 0,
       })),
     };
   },

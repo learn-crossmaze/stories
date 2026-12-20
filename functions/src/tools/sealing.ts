@@ -93,7 +93,9 @@ async function sealDocument(ref: DocumentReference, apply: boolean, total: SealC
       else changes.push([field, sealSecret(value, ref, field)]);
     }
     here.sealed = changes.length;
-    here.unknown = textFields(snap.data() ?? {}).filter((f) => !fields.includes(f)).map((f) => `${ref.path} ${f}`);
+    here.unknown = textFields(snap.data() ?? {})
+      .filter((f) => !fields.includes(f))
+      .map((f) => `${ref.path} ${f}`);
     // update() reads a dotted key as a path into a map (couriers.PORTER.apiKey) and leaves the rest of the document as it is.
     if (apply && changes.length) tx.update(ref, Object.fromEntries(changes));
     return here;
@@ -169,7 +171,9 @@ async function checkKey(orgIds: string[]): Promise<number> {
           if (!(e instanceof SealedValueError)) throw e;
           // The key opens the functions' own check value, so it is theirs: this one value was changed or copied here.
           if (proven) {
-            throw new Error(`${snap.ref.path} ${field} does not open with the functions' key: it was changed or copied from elsewhere. Nothing was written. Enter it again on the branch's settings page, then run again.`);
+            throw new Error(
+              `${snap.ref.path} ${field} does not open with the functions' key: it was changed or copied from elsewhere. Nothing was written. Enter it again on the branch's settings page, then run again.`,
+            );
           }
           throw new Error(NOT_THEIR_KEY(`${snap.ref.path} ${field}`));
         }
@@ -194,8 +198,18 @@ export async function sealStoredSecrets({ apply, allowUncheckedKey = false, page
     );
   }
   const total: SealCounts = {
-    orgs: 0, branches: 0, keyChecked, sealed: 0, alreadySealed: 0, unknownFields: [],
-    members: 0, rekeyed: 0, legacyRemoved: 0, indexDone: 0, conflicts: [], strays: 0,
+    orgs: 0,
+    branches: 0,
+    keyChecked,
+    sealed: 0,
+    alreadySealed: 0,
+    unknownFields: [],
+    members: 0,
+    rekeyed: 0,
+    legacyRemoved: 0,
+    indexDone: 0,
+    conflicts: [],
+    strays: 0,
   };
   for (const org of orgs) {
     total.orgs++;
@@ -237,7 +251,10 @@ export async function sealStoredSecrets({ apply, allowUncheckedKey = false, page
     const sealed = total.sealed - before.sealed;
     const rekeyed = total.rekeyed - before.rekeyed;
     const removed = total.legacyRemoved - before.legacyRemoved;
-    if (sealed || rekeyed || removed) log(`orgs/${org.id}: ${sealed} secrets ${apply ? 'sealed' : 'to seal'}, ${rekeyed} index entries ${apply ? 'written under the keyed id' : 'to write under the keyed id'}, ${removed} old entries ${apply ? 'removed' : 'to remove'}`);
+    if (sealed || rekeyed || removed)
+      log(
+        `orgs/${org.id}: ${sealed} secrets ${apply ? 'sealed' : 'to seal'}, ${rekeyed} index entries ${apply ? 'written under the keyed id' : 'to write under the keyed id'}, ${removed} old entries ${apply ? 'removed' : 'to remove'}`,
+      );
   }
   return total;
 }

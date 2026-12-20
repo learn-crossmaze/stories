@@ -66,10 +66,7 @@ function part<K extends string>(title: string, lines: { key: K; count: number; a
 
 /** The summary's figures in plain words: what waits for the person, then yesterday. */
 export function summaryText(s: Pick<UnreadSummary, 'waiting' | 'happened'>): string {
-  return [
-    part('Waiting for you', s.waiting, WAITING, 'Nothing is waiting for you.'),
-    part('Yesterday', s.happened, HAPPENED, 'Nothing to report from yesterday.'),
-  ].join('\n\n');
+  return [part('Waiting for you', s.waiting, WAITING, 'Nothing is waiting for you.'), part('Yesterday', s.happened, HAPPENED, 'Nothing to report from yesterday.')].join('\n\n');
 }
 
 const dayFmt = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' });
@@ -83,11 +80,7 @@ export const dayText = (day: string) => dayFmt.format(new Date(`${day}T12:00:00+
  * tried at one branch reaches those who work there, as the console shows them the summary. Undefined: nowhere, so no
  * email.
  */
-export async function emailBranchOf(
-  branchIds: readonly string[],
-  everyBranch: readonly string[],
-  wanted: (branchId: string | null) => Promise<boolean>,
-): Promise<string | null | undefined> {
+export async function emailBranchOf(branchIds: readonly string[], everyBranch: readonly string[], wanted: (branchId: string | null) => Promise<boolean>): Promise<string | null | undefined> {
   const tried: readonly (string | null)[] = branchIds.includes(ALL_BRANCHES) ? [null, ...everyBranch] : branchIds;
   for (const b of tried) if (await wanted(b)) return b;
   return undefined;
@@ -120,11 +113,7 @@ export async function emailOrgSummaries(orgId: string, now = new Date()): Promis
   const emailOn = jobGate('email');
   const event = notifyEvent(SUMMARY_EVENT)!;
   // Read afresh to decide; the queue checks its own copy again (read first, as anything that queues outside a command).
-  const [settings, branches] = await Promise.all([
-    readNotifySettings(orgId),
-    db.collection(`orgs/${orgId}/branches`).select('name', 'status').get(),
-    primeNotifySettings(orgId),
-  ]);
+  const [settings, branches] = await Promise.all([readNotifySettings(orgId), db.collection(`orgs/${orgId}/branches`).select('name', 'status').get(), primeNotifySettings(orgId)]);
   const names = new Map(branches.docs.map((b) => [b.id, String(b.get('name') ?? '')]));
   const everyBranch = branches.docs
     .filter((b) => b.get('status') === 'ACTIVE')

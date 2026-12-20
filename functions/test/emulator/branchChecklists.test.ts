@@ -89,9 +89,18 @@ describe('templates and schedules', () => {
     // Items keep their keys when the template changes, so answers keep their item.
     const before = (await db.doc(`orgs/${org}/checklistTemplates/${own.checklistId}`).get()).get('items') as { key: string; label: string }[];
     expect(before.map((i) => i.key)).toEqual(['i1', 'i2']);
-    await template(seniorC, { checklistId: own.checklistId, items: [{ key: 'i2', label: 'Reading area clean', needsPhoto: true }, { label: 'Returns box emptied', needsPhoto: false }] });
+    await template(seniorC, {
+      checklistId: own.checklistId,
+      items: [
+        { key: 'i2', label: 'Reading area clean', needsPhoto: true },
+        { label: 'Returns box emptied', needsPhoto: false },
+      ],
+    });
     const after = (await db.doc(`orgs/${org}/checklistTemplates/${own.checklistId}`).get()).get('items') as { key: string; label: string }[];
-    expect(after.map((i) => [i.key, i.label])).toEqual([['i2', 'Reading area clean'], ['i3', 'Returns box emptied']]);
+    expect(after.map((i) => [i.key, i.label])).toEqual([
+      ['i2', 'Reading area clean'],
+      ['i3', 'Returns box emptied'],
+    ]);
     expect(await failure(template(seniorN, { checklistId: own.checklistId, branchId: cen }))).toBe('FORBIDDEN');
     const entries = await expectDetailsApart(org, 'checklist.saveTemplate', 'checklists.manage');
     expect(entries).toHaveLength(3);
@@ -154,7 +163,11 @@ describe("filling in today's checklist", () => {
     const saved = await api<{ photoId: string }>('checklists-savePhoto', { runId, itemKey: 'i2', photo }, worker);
     expect((await run(runId)).photos).toEqual({ i2: saved.photoId });
 
-    const sent = await api<{ status: string; late: boolean; notDone: number }>('checklists-submit', { runId, answers: { ...answers, i1: { done: false, note: 'Fuse blown, electrician called' } } }, worker);
+    const sent = await api<{ status: string; late: boolean; notDone: number }>(
+      'checklists-submit',
+      { runId, answers: { ...answers, i1: { done: false, note: 'Fuse blown, electrician called' } } },
+      worker,
+    );
     expect(sent).toMatchObject({ status: 'SUBMITTED', late: false, notDone: 1 });
     expect(await run(runId)).toMatchObject({ status: 'SUBMITTED', submittedBy: { uid: worker.uid }, answers: { i1: { done: false, note: 'Fuse blown, electrician called' }, i2: { done: true } } });
     // Nothing changes after it is submitted.
@@ -202,8 +215,22 @@ describe('missed days and the history', () => {
     await db.doc(`orgs/${org}/checklistSchedules/${scheduleId}`).update({ activeFrom: daysAgo(2) });
     // One of the two days was started but not submitted; the other never started.
     await db.doc(`orgs/${org}/checklistRuns/${scheduleId}__${daysAgo(1)}`).set({
-      branchId: cen, scheduleId, checklistId, name: 'Opening', kind: 'OPENING', day: daysAgo(1), dueBy: '23:59', items: [{ key: 'i1', label: 'Shutter down and locked', needsPhoto: false }],
-      photos: {}, photoCount: 0, answers: null, status: 'OPEN', late: false, startedBy: { uid: worker.uid, name: 'Worker' }, submittedBy: null, submittedAt: null,
+      branchId: cen,
+      scheduleId,
+      checklistId,
+      name: 'Opening',
+      kind: 'OPENING',
+      day: daysAgo(1),
+      dueBy: '23:59',
+      items: [{ key: 'i1', label: 'Shutter down and locked', needsPhoto: false }],
+      photos: {},
+      photoCount: 0,
+      answers: null,
+      status: 'OPEN',
+      late: false,
+      startedBy: { uid: worker.uid, name: 'Worker' },
+      submittedBy: null,
+      submittedAt: null,
     });
     // An earlier day can't be filled in any more.
     expect(await failure(api('checklists-submit', { runId: `${scheduleId}__${daysAgo(1)}`, answers: { i1: { done: true, note: '' } } }, worker))).toBe('CHECKLIST_NOT_TODAY');
@@ -244,8 +271,22 @@ describe('missed days and the history', () => {
     const other = await schedule(checklistId);
     await db.doc(`orgs/${org}/checklistSchedules/${other.scheduleId}`).update({ activeFrom: daysAgo(5) });
     await db.doc(`orgs/${org}/checklistRuns/${other.scheduleId}__${daysAgo(1)}`).set({
-      branchId: cen, scheduleId: other.scheduleId, checklistId, name: 'Closing', kind: 'CLOSING', day: daysAgo(1), dueBy: '23:59', items: [{ key: 'i1', label: 'Shutter down and locked', needsPhoto: false }],
-      photos: {}, photoCount: 0, answers: null, status: 'OPEN', late: false, startedBy: { uid: worker.uid, name: 'Worker' }, submittedBy: null, submittedAt: null,
+      branchId: cen,
+      scheduleId: other.scheduleId,
+      checklistId,
+      name: 'Closing',
+      kind: 'CLOSING',
+      day: daysAgo(1),
+      dueBy: '23:59',
+      items: [{ key: 'i1', label: 'Shutter down and locked', needsPhoto: false }],
+      photos: {},
+      photoCount: 0,
+      answers: null,
+      status: 'OPEN',
+      late: false,
+      startedBy: { uid: worker.uid, name: 'Worker' },
+      submittedBy: null,
+      submittedAt: null,
     });
     await schedule(checklistId, seniorC, { scheduleId: other.scheduleId, status: 'PAUSED' });
 

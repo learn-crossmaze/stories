@@ -20,11 +20,17 @@ describe('notification registry', () => {
 
   it('gives every event a channel, and every email wording only values it can fill', () => {
     for (const e of NOTIFY_EVENTS) {
-      expect(CHANNELS.some((c) => e.channels[c]), e.key).toBe(true);
+      expect(
+        CHANNELS.some((c) => e.channels[c]),
+        e.key,
+      ).toBe(true);
       const email = e.channels.email;
       if (!email) continue;
       const known = emailVariables(e).map((v) => v.key);
-      expect([...placeholders(email.subject), ...placeholders(email.body)].filter((p) => !known.includes(p)), e.key).toEqual([]);
+      expect(
+        [...placeholders(email.subject), ...placeholders(email.body)].filter((p) => !known.includes(p)),
+        e.key,
+      ).toEqual([]);
       expect(email.subject.trim(), e.key).not.toBe('');
     }
   });
@@ -115,7 +121,16 @@ describe('rendering an email', () => {
 
 describe('ZeptoMail', () => {
   afterEach(() => vi.unstubAllGlobals());
-  const message = { to: 'asha@example.com', toName: 'Asha', fromAddress: 'notifications@stories.test', fromName: 'Stories', replyTo: 'central@stories.test', subject: 'Hi', html: '<p>Hi</p>', text: 'Hi' };
+  const message = {
+    to: 'asha@example.com',
+    toName: 'Asha',
+    fromAddress: 'notifications@stories.test',
+    fromName: 'Stories',
+    replyTo: 'central@stories.test',
+    subject: 'Hi',
+    html: '<p>Hi</p>',
+    text: 'Hi',
+  };
 
   it('sends the body ZeptoMail takes, with the token pasted with or without its scheme', async () => {
     expect(zeptoBody(message)).toEqual({

@@ -16,7 +16,11 @@ import { bucket, IMAGE_TYPES, saveFile } from '../core/storage.js';
 import { type AlbumPhoto, loadAlbum, loadPhoto, MAX_PHOTO_BYTES, MAX_PHOTOS, MAX_TAGS, MAX_THUMB_BYTES, photosCol, requireDraft, saidNoToPhotos } from './model.js';
 
 const doer = (actor: Actor, requestId: string) => ({ actorUid: actor.uid, actorEmail: actor.email, requestId });
-const base64Of = (bytes: number) => z.string().min(8).max(Math.ceil((bytes * 4) / 3) + 4);
+const base64Of = (bytes: number) =>
+  z
+    .string()
+    .min(8)
+    .max(Math.ceil((bytes * 4) / 3) + 4);
 
 /** An image sent as base64, recognised by its first bytes (never by the name or type the browser gave). */
 function imageOf(base64: string, max: number, what: string) {
@@ -60,16 +64,29 @@ export const add = command<typeof addSchema, { photoId: string; photoCount: numb
     requireDraft(album);
     if (album.photoCount >= MAX_PHOTOS) throw errors.conflict('ALBUM_FULL');
     const photo: AlbumPhoto = {
-      albumId: input.albumId, branchId: album.branchId, path: staged.path, thumbPath: staged.thumbPath, width: input.width, height: input.height,
-      bytes: staged.bytes, caption: input.caption, memberIds: [], addedBy: actor.uid,
+      albumId: input.albumId,
+      branchId: album.branchId,
+      path: staged.path,
+      thumbPath: staged.thumbPath,
+      width: input.width,
+      height: input.height,
+      bytes: staged.bytes,
+      caption: input.caption,
+      memberIds: [],
+      addedBy: actor.uid,
     };
     tx.create(photosCol(input.orgId).doc(staged.photoId), { ...photo, addedAt: FieldValue.serverTimestamp() });
     tx.update(ref, {
-      photoCount: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp(),
+      photoCount: FieldValue.increment(1),
+      updatedAt: FieldValue.serverTimestamp(),
       ...(album.coverPhotoId ? {} : { coverPhotoId: staged.photoId, coverThumbPath: staged.thumbPath }),
     });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'album.photo.add', entityType: 'album', entityId: input.albumId, branchId: album.branchId, after: { photoId: staged.photoId, bytes: staged.bytes },
+      action: 'album.photo.add',
+      entityType: 'album',
+      entityId: input.albumId,
+      branchId: album.branchId,
+      after: { photoId: staged.photoId, bytes: staged.bytes },
     });
     return { photoId: staged.photoId, photoCount: album.photoCount + 1 };
   },
@@ -114,8 +131,12 @@ export const update = command(
     if (members.some((m) => m.get('homeBranchId') !== album.branchId)) throw errors.invalid('Tag members of this album’s branch only.', 'memberIds');
     tx.update(ref, { caption: input.caption, memberIds, updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'album.photo.tag', entityType: 'album', entityId: photo.albumId, branchId: album.branchId,
-      before: { memberIds: photo.memberIds }, after: { photoId: input.photoId, memberIds },
+      action: 'album.photo.tag',
+      entityType: 'album',
+      entityId: photo.albumId,
+      branchId: album.branchId,
+      before: { memberIds: photo.memberIds },
+      after: { photoId: input.photoId, memberIds },
     });
     const saidNo = members.filter(saidNoToPhotos).map((m) => ({ memberId: m.id, name: (m.get('fullName') as string) ?? '' }));
     return { photoId: input.photoId, saidNo };
@@ -136,11 +157,17 @@ export const remove = command(
     const next = others?.docs.find((d) => d.id !== input.photoId) ?? null;
     tx.delete(ref);
     tx.update(albumRef, {
-      photoCount: FieldValue.increment(-1), updatedAt: FieldValue.serverTimestamp(),
+      photoCount: FieldValue.increment(-1),
+      updatedAt: FieldValue.serverTimestamp(),
       ...(others ? { coverPhotoId: next?.id ?? null, coverThumbPath: (next?.get('thumbPath') as string | undefined) ?? null } : {}),
     });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'album.photo.remove', entityType: 'album', entityId: photo.albumId, branchId: album.branchId, before: { photoId: input.photoId, memberIds: photo.memberIds }, after: null,
+      action: 'album.photo.remove',
+      entityType: 'album',
+      entityId: photo.albumId,
+      branchId: album.branchId,
+      before: { photoId: input.photoId, memberIds: photo.memberIds },
+      after: null,
     });
     return { photoId: input.photoId, files: [photo.path, photo.thumbPath].filter((p): p is string => !!p) };
   },

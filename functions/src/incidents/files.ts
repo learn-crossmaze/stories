@@ -41,9 +41,13 @@ export const addFile = command<typeof addSchema, { incidentId: string; fileId: s
     tx.create(filesCol(input.orgId).doc(staged.fileId), { ...record, addedAt: FieldValue.serverTimestamp() });
     tx.update(ref, { fileCount: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: incident.restricted ? 'incident.restricted.addFile' : 'incident.addFile', entityType: 'incident', entityId: input.incidentId, branchId: incident.branchId,
+      action: incident.restricted ? 'incident.restricted.addFile' : 'incident.addFile',
+      entityType: 'incident',
+      entityId: input.incidentId,
+      branchId: incident.branchId,
       // The file's id, type and size, never its name (a name can say who is in the photo: D83).
-      before: null, after: { fileId: staged.fileId, contentType: staged.file.contentType, size: staged.file.size },
+      before: null,
+      after: { fileId: staged.fileId, contentType: staged.file.contentType, size: staged.file.size },
     });
     return { incidentId: input.incidentId, fileId: staged.fileId };
   },
@@ -81,8 +85,13 @@ export const removeFile = command(
     tx.delete(fileRef);
     tx.update(ref, { fileCount: FieldValue.increment(-1), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: incident.restricted ? 'incident.restricted.removeFile' : 'incident.removeFile', entityType: 'incident', entityId: input.incidentId, branchId: incident.branchId, reason: input.reason,
-      before: { fileId: input.fileId, contentType: f.contentType, size: f.size }, after: null,
+      action: incident.restricted ? 'incident.restricted.removeFile' : 'incident.removeFile',
+      entityType: 'incident',
+      entityId: input.incidentId,
+      branchId: incident.branchId,
+      reason: input.reason,
+      before: { fileId: input.fileId, contentType: f.contentType, size: f.size },
+      after: null,
     });
     return { incidentId: input.incidentId, removed: { path: f.path, bucket: f.bucket } };
   },
@@ -98,7 +107,10 @@ export const file = query('incidents-file', z.strictObject({ orgId: id, incident
   if (!f || f.incidentId !== input.incidentId) throw errors.notFound('File');
   actor.assertDecided();
   await recordAuditNow(doer(actor), input.orgId, {
-    action: incident.restricted ? 'incident.restricted.viewFile' : 'incident.viewFile', entityType: 'incident', entityId: input.incidentId, branchId: incident.branchId,
+    action: incident.restricted ? 'incident.restricted.viewFile' : 'incident.viewFile',
+    entityType: 'incident',
+    entityId: input.incidentId,
+    branchId: incident.branchId,
   });
   return readStored(f);
 });

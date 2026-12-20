@@ -147,7 +147,21 @@ export function PayBillDialog({ orgId, bill, onClose, onDone }: { orgId: string;
 }
 
 /** Bills in a table, each with what can be done with it now. */
-export function BillTable({ orgId, bills, label, canManage, showOrder, onChanged }: { orgId: string; bills: Bill[]; label: string; canManage: boolean; showOrder?: boolean; onChanged: (note: string) => void }) {
+export function BillTable({
+  orgId,
+  bills,
+  label,
+  canManage,
+  showOrder,
+  onChanged,
+}: {
+  orgId: string;
+  bills: Bill[];
+  label: string;
+  canManage: boolean;
+  showOrder?: boolean;
+  onChanged: (note: string) => void;
+}) {
   const [paying, setPaying] = useState<Bill | null>(null);
   const [cancelling, setCancelling] = useState<Bill | null>(null);
   return (

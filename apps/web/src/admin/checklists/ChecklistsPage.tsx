@@ -47,7 +47,10 @@ const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 /** How often a schedule has its checklist, in words. */
 export function whenText(s: Pick<Schedule, 'frequency' | 'weekdays' | 'monthDay'>) {
   if (s.frequency === 'DAILY') return ck.frequency.DAILY;
-  if (s.frequency === 'WEEKLY') return WEEKDAYS.filter((d) => s.weekdays.includes(d)).map((d) => ck.weekdayShort[d]).join(', ');
+  if (s.frequency === 'WEEKLY')
+    return WEEKDAYS.filter((d) => s.weekdays.includes(d))
+      .map((d) => ck.weekdayShort[d])
+      .join(', ');
   return ck.monthDay(s.monthDay ?? 1);
 }
 
@@ -411,7 +414,21 @@ function TemplatesTab({ orgId, branchId }: { orgId: string; branchId: string }) 
   );
 }
 
-function ScheduleDialog({ orgId, branchId, templates, existing, onClose, onSaved }: { orgId: string; branchId: string; templates: Template[]; existing?: Schedule; onClose: () => void; onSaved: () => void }) {
+function ScheduleDialog({
+  orgId,
+  branchId,
+  templates,
+  existing,
+  onClose,
+  onSaved,
+}: {
+  orgId: string;
+  branchId: string;
+  templates: Template[];
+  existing?: Schedule;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [checklistId, setChecklistId] = useState(existing?.checklistId ?? templates[0]?.checklistId ?? '');
   const [frequency, setFrequency] = useState<Frequency>(existing?.frequency ?? 'DAILY');
   const [weekdays, setWeekdays] = useState<Weekday[]>(existing?.weekdays ?? []);
@@ -452,7 +469,9 @@ function ScheduleDialog({ orgId, branchId, templates, existing, onClose, onSaved
             {touched && errors.weekdays && <p className="field-error">{errors.weekdays}</p>}
           </fieldset>
         )}
-        {frequency === 'MONTHLY' && <TextField name="monthDay" label={ck.monthDayLabel} hint={ck.monthDayHint} type="number" value={monthDay} onChange={setMonthDay} error={touched ? errors.monthDay : undefined} />}
+        {frequency === 'MONTHLY' && (
+          <TextField name="monthDay" label={ck.monthDayLabel} hint={ck.monthDayHint} type="number" value={monthDay} onChange={setMonthDay} error={touched ? errors.monthDay : undefined} />
+        )}
         <TextField name="dueBy" label={ck.dueByLabel} hint={ck.dueByHint} type="time" value={dueBy} onChange={setDueBy} error={touched ? errors.dueBy : undefined} />
         <SelectField
           name="status"

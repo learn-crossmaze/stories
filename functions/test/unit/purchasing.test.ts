@@ -11,7 +11,18 @@ import { monthsBetween } from '../../src/purchasing/reports.js';
 // an order's figures and who approves it, a delivery counted on its lines, a bill checked against what came, the
 // months a report covers, and the order's PDF. Synthetic data only.
 
-const book = (over: Partial<LineInput> = {}): LineInput => ({ kind: 'BOOK', bookId: 'b1', isbn: null, title: 'The Blue Umbrella', author: '', quantity: 5, unitPriceMinor: 25000, discountBp: 0, gstBp: 0, ...over });
+const book = (over: Partial<LineInput> = {}): LineInput => ({
+  kind: 'BOOK',
+  bookId: 'b1',
+  isbn: null,
+  title: 'The Blue Umbrella',
+  author: '',
+  quantity: 5,
+  unitPriceMinor: 25000,
+  discountBp: 0,
+  gstBp: 0,
+  ...over,
+});
 
 describe('vendors', () => {
   it('takes a GSTIN only with its state code, PAN, Z and the right check character', () => {
@@ -65,13 +76,27 @@ describe('a delivery', () => {
   const lines = orderLines([book({ quantity: 5 }), book({ kind: 'OTHER', bookId: null, title: 'Covers', quantity: 2 })]);
 
   it('is counted on its lines, adds up a line named twice, and moves the order to partly or fully received', () => {
-    const first = applyDelivery(lines, [{ lineId: 'L1', quantity: 2 }, { lineId: 'L1', quantity: 1 }], '');
+    const first = applyDelivery(
+      lines,
+      [
+        { lineId: 'L1', quantity: 2 },
+        { lineId: 'L1', quantity: 1 },
+      ],
+      '',
+    );
     expect(first.received).toEqual([{ lineId: 'L1', title: 'The Blue Umbrella', quantity: 3, excess: 0 }]);
     expect(first.lines[0].receivedQty).toBe(3);
     expect(first.status).toBe('PARTLY_RECEIVED');
     // The lines given are not changed: the caller writes the new ones.
     expect(lines[0].receivedQty).toBe(0);
-    const rest = applyDelivery(first.lines, [{ lineId: 'L1', quantity: 2 }, { lineId: 'L2', quantity: 2 }], '');
+    const rest = applyDelivery(
+      first.lines,
+      [
+        { lineId: 'L1', quantity: 2 },
+        { lineId: 'L2', quantity: 2 },
+      ],
+      '',
+    );
     expect(rest.status).toBe('RECEIVED');
     expect(statusAfterDelivery(rest.lines)).toBe('RECEIVED');
   });
@@ -139,11 +164,23 @@ describe('the order as a PDF', () => {
     const lines = orderLines(Array.from({ length: 60 }, (_, i) => book({ title: `Title number ${i + 1} with a rather long name that will not fit its column`, author: 'रस्किन बॉन्ड', quantity: 2 })));
     const bytes = await purchaseOrderPdf(
       {
-        number: 'PO-2026-00001', status: 'APPROVED', orderDate: '2026-12-18', expectedOn: '2026-12-24', notes: 'Deliver before noon.\nCall Ravi on arrival.',
-        lines, totals: totalsOf(lines), vendor: { name: 'Lotus Book Distributors', gstin: null, phone: '+91 98765 43210', email: 'orders@lotus.test', address: null, paymentTermsDays: 30 },
-        approvedBy: 'Asha', raisedBy: 'Meera',
+        number: 'PO-2026-00001',
+        status: 'APPROVED',
+        orderDate: '2026-12-18',
+        expectedOn: '2026-12-24',
+        notes: 'Deliver before noon.\nCall Ravi on arrival.',
+        lines,
+        totals: totalsOf(lines),
+        vendor: { name: 'Lotus Book Distributors', gstin: null, phone: '+91 98765 43210', email: 'orders@lotus.test', address: null, paymentTermsDays: 30 },
+        approvedBy: 'Asha',
+        raisedBy: 'Meera',
       },
-      { orgName: 'Stories Corporate', gstin: '', branch: { name: 'Central', lines: ['12 MG Road', 'Bengaluru, Karnataka 560001'], phone: '+91 80 1234 5678', email: '' }, terms: 'Quote our order number.' },
+      {
+        orgName: 'Stories Corporate',
+        gstin: '',
+        branch: { name: 'Central', lines: ['12 MG Road', 'Bengaluru, Karnataka 560001'], phone: '+91 80 1234 5678', email: '' },
+        terms: 'Quote our order number.',
+      },
     );
     expect(Buffer.from(bytes).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     const pdf = await PDFDocument.load(bytes);
@@ -154,14 +191,24 @@ describe('the order as a PDF', () => {
   it('runs long notes and terms on to the next page, never over the foot of the page', async () => {
     const lines = orderLines(Array.from({ length: 45 }, (_, i) => book({ title: `Title number ${i + 1}`, quantity: 1 })));
     // The most an order's notes and the terms hold (1,000 characters each), in many short lines.
-    const many = (what: string) => Array.from({ length: 40 }, (_, i) => `${what} line ${i + 1}: keep it dry.`).join('\n').slice(0, 1000);
+    const many = (what: string) =>
+      Array.from({ length: 40 }, (_, i) => `${what} line ${i + 1}: keep it dry.`)
+        .join('\n')
+        .slice(0, 1000);
     const notes = many('Note');
     const terms = many('Term');
     const bytes = await purchaseOrderPdf(
       {
-        number: 'PO-2026-00002', status: 'APPROVED', orderDate: '2026-12-18', expectedOn: null, notes,
-        lines, totals: totalsOf(lines), vendor: { name: 'Lotus Book Distributors', gstin: null, phone: '', email: '', address: null, paymentTermsDays: 0 },
-        approvedBy: null, raisedBy: 'Meera',
+        number: 'PO-2026-00002',
+        status: 'APPROVED',
+        orderDate: '2026-12-18',
+        expectedOn: null,
+        notes,
+        lines,
+        totals: totalsOf(lines),
+        vendor: { name: 'Lotus Book Distributors', gstin: null, phone: '', email: '', address: null, paymentTermsDays: 0 },
+        approvedBy: null,
+        raisedBy: 'Meera',
       },
       { orgName: 'Stories Corporate', gstin: '', branch: { name: 'Central', lines: [], phone: '', email: '' }, terms },
     );

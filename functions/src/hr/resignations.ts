@@ -23,18 +23,7 @@ import { employeeMachine, moveAction, resignationMachine, type ResignationStatus
 import { ownEmployee } from './attendance.js';
 import { auditCtx, date } from './common.js';
 import { addHistory } from './employees.js';
-import {
-  type ChecklistItem,
-  checklistTemplate,
-  employeeFacts,
-  employeeRef,
-  hrConfigRef,
-  noticeDaysFor,
-  noticeSettingsOf,
-  profileRef,
-  requireFor,
-  startChecklist,
-} from './model.js';
+import { type ChecklistItem, checklistTemplate, employeeFacts, employeeRef, hrConfigRef, noticeDaysFor, noticeSettingsOf, profileRef, requireFor, startChecklist } from './model.js';
 
 export const resignationsCol = (orgId: string) => db.collection(`orgs/${orgId}/resignations`);
 const resignationRef = (orgId: string, resignationId: string) => db.doc(`orgs/${orgId}/resignations/${resignationId}`);
@@ -91,23 +80,21 @@ function assetsItem(item: ExitItem, held: HeldAsset[], now: string): ExitItem {
  * The required exit items not done yet (what keeps the offboarding from completing). The assets item counts only while
  * the asset register is in use somewhere in the organization (`assetsOn`).
  */
-export const exitOpen = (items: ExitItem[] | null | undefined, assetsOn = true) =>
-  (items ?? []).filter((i) => i.required && !i.done && (assetsOn || i.key !== ASSETS_ITEM));
+export const exitOpen = (items: ExitItem[] | null | undefined, assetsOn = true) => (items ?? []).filter((i) => i.required && !i.done && (assetsOn || i.key !== ASSETS_ITEM));
 
 /** "Take back first: …" for a refusal naming what is still held. */
-export const heldText = (held: HeldAsset[]) => held.slice(0, 20).map((a) => `${a.tag} ${a.name}`).join(', ');
+export const heldText = (held: HeldAsset[]) =>
+  held
+    .slice(0, 20)
+    .map((a) => `${a.tag} ${a.name}`)
+    .join(', ');
 
 /**
  * Called by the asset register as an asset is handed to or taken back from someone (assets/moves.ts), in its read
  * phase: when that person has an accepted resignation whose exit checklist has the assets item, the item follows what
  * they hold once the move is done. Returns the write, or null when there is nothing to follow.
  */
-export async function followExitAssets(
-  tx: Transaction,
-  orgId: string,
-  employee: DocumentSnapshot,
-  change: { asset: HeldAsset; held: boolean },
-): Promise<((w: Transaction) => void) | null> {
+export async function followExitAssets(tx: Transaction, orgId: string, employee: DocumentSnapshot, change: { asset: HeldAsset; held: boolean }): Promise<((w: Transaction) => void) | null> {
   const rid = (employee.get('resignationId') as string | null | undefined) ?? null;
   const rstatus = employee.get('resignationStatus') as ResignationStatus | null | undefined;
   if (!rid || (rstatus !== 'ACCEPTED' && rstatus !== 'COMPLETED') || employee.get('status') === 'OFFBOARDED') return null;
@@ -174,7 +161,10 @@ export const submit = command(
       throw errors.conflict('RESIGNATION_OPEN', 'You have already handed in your resignation. Withdraw it first to hand in another.');
     }
     if (employee.get('status') !== 'ACTIVE') {
-      throw errors.conflict('NOT_RESIGNABLE', employee.get('status') === 'NOTICE_PERIOD' ? 'You are already serving your notice period.' : 'Only someone working here can hand in a resignation. Ask HR.');
+      throw errors.conflict(
+        'NOT_RESIGNABLE',
+        employee.get('status') === 'NOTICE_PERIOD' ? 'You are already serving your notice period.' : 'Only someone working here can hand in a resignation. Ask HR.',
+      );
     }
     const today = dateKeyIST(new Date());
     checkLastDay(input.lastDay, today);
@@ -357,7 +347,11 @@ export const checkItem = command(
       const held = employee.exists ? await heldAssets(tx, input.orgId, employee.id) : null;
       if (input.done && held?.length) {
         if (!input.waiver) {
-          throw errors.conflict('ASSETS_HELD', `${snap.get('employeeName')} still holds: ${heldText(held)}. Take them back under Assets, or say why they stay (written off, or to be recovered later).`, 'waiver');
+          throw errors.conflict(
+            'ASSETS_HELD',
+            `${snap.get('employeeName')} still holds: ${heldText(held)}. Take them back under Assets, or say why they stay (written off, or to be recovered later).`,
+            'waiver',
+          );
         }
         if (input.note.length < 3) throw errors.invalid('Note what is written off, or how and when it will be recovered.', 'note');
       }
@@ -371,7 +365,11 @@ export const checkItem = command(
       entityId: snap.id,
       branchId: (employee.get('branchId') as string | null) ?? null,
       before: { [item.key]: item.done },
-      after: { [item.key]: input.done, note: input.done ? input.note || null : null, ...(input.key === ASSETS_ITEM ? { waiver: changed.waiver ?? null, held: (changed.held ?? []).map((a) => a.tag) } : {}) },
+      after: {
+        [item.key]: input.done,
+        note: input.done ? input.note || null : null,
+        ...(input.key === ASSETS_ITEM ? { waiver: changed.waiver ?? null, held: (changed.held ?? []).map((a) => a.tag) } : {}),
+      },
     });
     return { resignationId: snap.id };
   },
@@ -379,7 +377,16 @@ export const checkItem = command(
 
 // ---- Notices (after the commit, each once per request).
 
-type ResignationNotice = { orgId: string; employeeId: string; employeeName: string; employeeUid: string | null; managerUid: string | null; branchId: string | null; what: 'SUBMITTED' | 'WITHDRAWN' | 'ACCEPTED' | 'ENDED'; lastDay: string };
+type ResignationNotice = {
+  orgId: string;
+  employeeId: string;
+  employeeName: string;
+  employeeUid: string | null;
+  managerUid: string | null;
+  branchId: string | null;
+  what: 'SUBMITTED' | 'WITHDRAWN' | 'ACCEPTED' | 'ENDED';
+  lastDay: string;
+};
 
 function noticeFor(r: DocumentData, what: ResignationNotice['what']): ResignationNotice {
   return {
@@ -408,18 +415,51 @@ async function tellHr(orgId: string, n: ResignationNotice, key: string, actorUid
       ? { orgId, kind: 'resignation.submitted', title: `${n.employeeName} handed in their resignation`, body: `Proposed last working day: ${n.lastDay}.`, link, key, branchId: n.branchId }
       : n.what === 'WITHDRAWN'
         ? { orgId, kind: 'resignation.withdrawn', title: `${n.employeeName} withdrew their resignation`, link, key, branchId: n.branchId }
-        : { orgId, kind: 'resignation.ended', title: `${n.employeeName}'s last working day has passed`, body: 'Their sign-in has ended and their offboarding has started: finish its checklist and the exit checklist, then complete it.', link, key, branchId: n.branchId };
+        : {
+            orgId,
+            kind: 'resignation.ended',
+            title: `${n.employeeName}'s last working day has passed`,
+            body: 'Their sign-in has ended and their offboarding has started: finish its checklist and the exit checklist, then complete it.',
+            link,
+            key,
+            branchId: n.branchId,
+          };
   const people = new Set([...(await hrFor(orgId, n)), ...(n.managerUid && n.managerUid !== n.employeeUid ? [n.managerUid] : [])]);
-  await notifyNew([...people].map((uid) => ({ uid, notice })), actorUid);
+  await notifyNew(
+    [...people].map((uid) => ({ uid, notice })),
+    actorUid,
+  );
 }
 
 /** A resignation accepted: to the person, and their manager. */
 async function tellPerson(orgId: string, n: ResignationNotice, key: string, actorUid?: string) {
   const list = [
-    { uid: n.employeeUid, notice: { orgId, kind: 'resignation.accepted' as const, title: 'Your resignation is accepted', body: `Your last working day is ${n.lastDay}.`, link: LINKS.myResignation, key, branchId: n.branchId } },
+    {
+      uid: n.employeeUid,
+      notice: {
+        orgId,
+        kind: 'resignation.accepted' as const,
+        title: 'Your resignation is accepted',
+        body: `Your last working day is ${n.lastDay}.`,
+        link: LINKS.myResignation,
+        key,
+        branchId: n.branchId,
+      },
+    },
   ];
   if (n.managerUid && n.managerUid !== n.employeeUid) {
-    list.push({ uid: n.managerUid, notice: { orgId, kind: 'resignation.accepted' as const, title: `${n.employeeName}'s resignation is accepted`, body: `Their last working day is ${n.lastDay}.`, link: LINKS.resignations, key, branchId: n.branchId } });
+    list.push({
+      uid: n.managerUid,
+      notice: {
+        orgId,
+        kind: 'resignation.accepted' as const,
+        title: `${n.employeeName}'s resignation is accepted`,
+        body: `Their last working day is ${n.lastDay}.`,
+        link: LINKS.resignations,
+        key,
+        branchId: n.branchId,
+      },
+    });
   }
   await notifyNew(list, actorUid);
 }

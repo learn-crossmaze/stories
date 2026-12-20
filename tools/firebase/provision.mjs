@@ -90,11 +90,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Enables a Google API on the project and waits until the enable completes. */
 async function enableApi(service) {
-  let op = await google(
-    'POST',
-    `https://serviceusage.googleapis.com/v1/projects/${PROJECT}/services/${service}:enable`,
-    {},
-  );
+  let op = await google('POST', `https://serviceusage.googleapis.com/v1/projects/${PROJECT}/services/${service}:enable`, {});
   for (let i = 0; !op.done && op.name && i < 60; i++) {
     await sleep(3000);
     op = await google('GET', `https://serviceusage.googleapis.com/v1/${op.name}`);
@@ -127,9 +123,7 @@ if (projects.some((p) => p.projectId === PROJECT)) {
 
 // 2. Web app + SDK config ------------------------------------------------------
 step('Web app');
-let webApp = firebase('apps:list', 'WEB', '--project', PROJECT).find(
-  (a) => a.displayName === 'Stories Web',
-);
+let webApp = firebase('apps:list', 'WEB', '--project', PROJECT).find((a) => a.displayName === 'Stories Web');
 if (!webApp) {
   webApp = firebase('apps:create', 'WEB', 'Stories Web', '--project', PROJECT);
   console.log(`  created ${webApp.appId}`);
@@ -138,10 +132,7 @@ if (!webApp) {
 }
 const sdk = firebase('apps:sdkconfig', 'WEB', webApp.appId, '--project', PROJECT).sdkConfig;
 const configPath = join(root, 'apps/web/.env.production');
-const previousKey =
-  (existsSync(configPath) ? readFileSync(configPath, 'utf8') : '').match(
-    /^VITE_APP_CHECK_RECAPTCHA_ENTERPRISE_KEY=(.*)$/m,
-  )?.[1] ?? '';
+const previousKey = (existsSync(configPath) ? readFileSync(configPath, 'utf8') : '').match(/^VITE_APP_CHECK_RECAPTCHA_ENTERPRISE_KEY=(.*)$/m)?.[1] ?? '';
 const lines = {
   VITE_STORIES_FLAVOR: 'prod',
   VITE_FIREBASE_PROJECT_ID: sdk.projectId,
@@ -156,7 +147,9 @@ const lines = {
 writeFileSync(
   configPath,
   '# Public Firebase web config, written by tools/firebase/provision.mjs. Not secret.\n' +
-    Object.entries(lines).map(([k, v]) => `${k}=${v}`).join('\n') +
+    Object.entries(lines)
+      .map(([k, v]) => `${k}=${v}`)
+      .join('\n') +
     '\n',
 );
 console.log('  wrote apps/web/.env.production');
@@ -176,12 +169,7 @@ const dbs = await whenApiReady(() => firebase('firestore:databases:list', '--pro
 if ((dbs ?? []).some((d) => d.name?.endsWith('/databases/(default)'))) {
   console.log('  exists');
 } else {
-  firebase(
-    'firestore:databases:create', '(default)',
-    '--location', LOCATION,
-    '--delete-protection', 'ENABLED',
-    '--project', PROJECT,
-  );
+  firebase('firestore:databases:create', '(default)', '--location', LOCATION, '--delete-protection', 'ENABLED', '--project', PROJECT);
   console.log('  created');
 }
 
@@ -190,12 +178,9 @@ step('Authentication (email/password)');
 await enableApi('identitytoolkit.googleapis.com');
 try {
   await whenApiReady(() =>
-    google(
-      'PATCH',
-      `https://identitytoolkit.googleapis.com/admin/v2/projects/${PROJECT}/config` +
-        '?updateMask=signIn.email.enabled,signIn.email.passwordRequired',
-      { signIn: { email: { enabled: true, passwordRequired: true } } },
-    ),
+    google('PATCH', `https://identitytoolkit.googleapis.com/admin/v2/projects/${PROJECT}/config` + '?updateMask=signIn.email.enabled,signIn.email.passwordRequired', {
+      signIn: { email: { enabled: true, passwordRequired: true } },
+    }),
   );
   console.log('  email/password enabled');
 } catch (e) {

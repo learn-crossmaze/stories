@@ -94,22 +94,18 @@ export const deletePlan = query('copies-deletePlan', z.strictObject(target), asy
 });
 
 /** Deletes a copy added by mistake, with its history and barcode; its number comes back if it was the last issued. */
-export const deleteCopy = command(
-  'copies-delete',
-  z.strictObject({ ...target, ...deleteConfirm }),
-  async ({ actor, input, requestId }, tx): Promise<RecordDeleted & { copyId: string }> => {
-    const d = await planCopyDelete(tx, actor, input.orgId, input.copyId);
-    const plan = d.plan();
-    const done = d.write(tx, input.confirm);
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'copy.delete',
-      entityType: 'copy',
-      entityId: input.copyId,
-      branchId: plan.branchId,
-      reason: input.reason,
-      before: { code: plan.number, bookTitle: plan.name, removed: Object.fromEntries(plan.removes.map((r) => [r.key, r.count])) },
-      after: { deleted: true, numberReused: plan.numberReused },
-    });
-    return { ...done, copyId: input.copyId };
-  },
-);
+export const deleteCopy = command('copies-delete', z.strictObject({ ...target, ...deleteConfirm }), async ({ actor, input, requestId }, tx): Promise<RecordDeleted & { copyId: string }> => {
+  const d = await planCopyDelete(tx, actor, input.orgId, input.copyId);
+  const plan = d.plan();
+  const done = d.write(tx, input.confirm);
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'copy.delete',
+    entityType: 'copy',
+    entityId: input.copyId,
+    branchId: plan.branchId,
+    reason: input.reason,
+    before: { code: plan.number, bookTitle: plan.name, removed: Object.fromEntries(plan.removes.map((r) => [r.key, r.count])) },
+    after: { deleted: true, numberReused: plan.numberReused },
+  });
+  return { ...done, copyId: input.copyId };
+});

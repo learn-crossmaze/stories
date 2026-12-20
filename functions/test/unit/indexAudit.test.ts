@@ -14,18 +14,68 @@ const desc = (field: string) => ({ field, dir: 'DESCENDING' });
 
 const config: IndexConfig = {
   indexes: [
-    { collectionGroup: 'loans', queryScope: 'COLLECTION', fields: [{ fieldPath: 'memberId', order: 'ASCENDING' }, { fieldPath: 'issuedAt', order: 'DESCENDING' }] },
-    { collectionGroup: 'loans', queryScope: 'COLLECTION', fields: [{ fieldPath: 'branchId', order: 'ASCENDING' }, { fieldPath: 'status', order: 'ASCENDING' }, { fieldPath: 'dueAt', order: 'ASCENDING' }] },
-    { collectionGroup: 'copies', queryScope: 'COLLECTION', fields: [{ fieldPath: 'tags', arrayConfig: 'CONTAINS' }, { fieldPath: 'code', order: 'ASCENDING' }] },
+    {
+      collectionGroup: 'loans',
+      queryScope: 'COLLECTION',
+      fields: [
+        { fieldPath: 'memberId', order: 'ASCENDING' },
+        { fieldPath: 'issuedAt', order: 'DESCENDING' },
+      ],
+    },
+    {
+      collectionGroup: 'loans',
+      queryScope: 'COLLECTION',
+      fields: [
+        { fieldPath: 'branchId', order: 'ASCENDING' },
+        { fieldPath: 'status', order: 'ASCENDING' },
+        { fieldPath: 'dueAt', order: 'ASCENDING' },
+      ],
+    },
+    {
+      collectionGroup: 'copies',
+      queryScope: 'COLLECTION',
+      fields: [
+        { fieldPath: 'tags', arrayConfig: 'CONTAINS' },
+        { fieldPath: 'code', order: 'ASCENDING' },
+      ],
+    },
     // Two indexes Firestore merges for status == and branchId == ordered by at.
-    { collectionGroup: 'events', queryScope: 'COLLECTION', fields: [{ fieldPath: 'status', order: 'ASCENDING' }, { fieldPath: 'at', order: 'DESCENDING' }] },
-    { collectionGroup: 'events', queryScope: 'COLLECTION', fields: [{ fieldPath: 'branchId', order: 'ASCENDING' }, { fieldPath: 'at', order: 'DESCENDING' }] },
-    { collectionGroup: 'memberships', queryScope: 'COLLECTION_GROUP', fields: [{ fieldPath: 'orgId', order: 'ASCENDING' }, { fieldPath: 'status', order: 'ASCENDING' }] },
+    {
+      collectionGroup: 'events',
+      queryScope: 'COLLECTION',
+      fields: [
+        { fieldPath: 'status', order: 'ASCENDING' },
+        { fieldPath: 'at', order: 'DESCENDING' },
+      ],
+    },
+    {
+      collectionGroup: 'events',
+      queryScope: 'COLLECTION',
+      fields: [
+        { fieldPath: 'branchId', order: 'ASCENDING' },
+        { fieldPath: 'at', order: 'DESCENDING' },
+      ],
+    },
+    {
+      collectionGroup: 'memberships',
+      queryScope: 'COLLECTION_GROUP',
+      fields: [
+        { fieldPath: 'orgId', order: 'ASCENDING' },
+        { fieldPath: 'status', order: 'ASCENDING' },
+      ],
+    },
   ],
   fieldOverrides: [
     { collectionGroup: 'perfStats', fieldPath: 'calls', indexes: [] },
     { collectionGroup: 'idempotency', fieldPath: 'expireAt', indexes: [] },
-    { collectionGroup: 'members', fieldPath: 'email', indexes: [{ queryScope: 'COLLECTION', order: 'ASCENDING' }, { queryScope: 'COLLECTION_GROUP', order: 'ASCENDING' }] },
+    {
+      collectionGroup: 'members',
+      fieldPath: 'email',
+      indexes: [
+        { queryScope: 'COLLECTION', order: 'ASCENDING' },
+        { queryScope: 'COLLECTION_GROUP', order: 'ASCENDING' },
+      ],
+    },
   ],
 };
 
@@ -68,13 +118,25 @@ describe('what needs a composite index', () => {
 
   it('a range on another field than the order is ordered after it, in the order’s direction', () => {
     expect(missingIndex(shape({ filters: [{ field: 'dueAt', op: 'GREATER_THAN' }], orders: [desc('issuedAt')] }), config)).toBe('composite index (issuedAt desc, dueAt desc)');
-    expect(missingIndex(shape({ filters: [{ field: 'b', op: 'NOT_EQUAL' }, { field: 'a', op: 'LESS_THAN' }] }), config)).toBe('composite index (a asc, b asc)');
+    expect(
+      missingIndex(
+        shape({
+          filters: [
+            { field: 'b', op: 'NOT_EQUAL' },
+            { field: 'a', op: 'LESS_THAN' },
+          ],
+        }),
+        config,
+      ),
+    ).toBe('composite index (a asc, b asc)');
   });
 
   it('collection group queries use the indexes of their scope', () => {
     expect(missingIndex(shape({ group: true, collection: 'memberships', filters: [eq('orgId'), eq('status')] }), config)).toBeNull();
     expect(missingIndex(shape({ group: true, collection: 'memberships', filters: [eq('orgId')], orders: [asc('status')] }), config)).toBeNull();
-    expect(missingIndex(shape({ group: true, collection: 'memberships', filters: [eq('orgId')], orders: [asc('createdAt')] }), config)).toBe('collection-group composite index (orgId ==, createdAt asc)');
+    expect(missingIndex(shape({ group: true, collection: 'memberships', filters: [eq('orgId')], orders: [asc('createdAt')] }), config)).toBe(
+      'collection-group composite index (orgId ==, createdAt asc)',
+    );
     expect(missingIndex(shape({ collection: 'memberships', filters: [eq('orgId')], orders: [asc('status')] }), config)).toBe('composite index (orgId ==, status asc)');
   });
 

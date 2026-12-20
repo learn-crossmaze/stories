@@ -83,7 +83,14 @@ export async function accessTo(actor: Actor, orgId: string, entry: Pick<VaultEnt
 export function entryRow(d: DocumentSnapshot, withAccess: boolean) {
   const e = d.data() as VaultEntry;
   return {
-    id: d.id, branchId: e.branchId, name: e.name, kind: e.kind, username: e.username, url: e.url, notes: e.notes, status: e.status,
+    id: d.id,
+    branchId: e.branchId,
+    name: e.name,
+    kind: e.kind,
+    username: e.username,
+    url: e.url,
+    notes: e.notes,
+    status: e.status,
     // Who may see it is for those who keep the vault; the others only learn that they may.
     ...(withAccess ? { roles: e.roles, people: e.people, shown: e.shown, lastShownBy: e.lastShownBy, valueChangedBy: e.valueChangedBy } : {}),
   };

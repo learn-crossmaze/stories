@@ -8,7 +8,22 @@ import { useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
-import { archiveEntry, type EntryInput, listEntries, MAX_PEOPLE, MAX_ROLES, MAX_VALUE, restoreEntry, saveEntry, showPassword, VAULT_KINDS, vaultChoices, type VaultEntry, type VaultKind, vaultReport } from '../../data/vault';
+import {
+  archiveEntry,
+  type EntryInput,
+  listEntries,
+  MAX_PEOPLE,
+  MAX_ROLES,
+  MAX_VALUE,
+  restoreEntry,
+  saveEntry,
+  showPassword,
+  VAULT_KINDS,
+  vaultChoices,
+  type VaultEntry,
+  type VaultKind,
+  vaultReport,
+} from '../../data/vault';
 import { when } from '../../shared/format';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
@@ -50,7 +65,11 @@ function ShowDialog({ entry, value, onClose }: { entry: VaultEntry; value: strin
           </output>
         </dd>
       </dl>
-      {note && <p role="status" className="muted small">{note}</p>}
+      {note && (
+        <p role="status" className="muted small">
+          {note}
+        </p>
+      )}
       <div className="row">
         <button type="button" className="btn btn-filled" onClick={() => void copy()}>
           {vt.copy}
@@ -73,7 +92,10 @@ function EntryDialog({ orgId, branchId, entry, onClose, onDone }: { orgId: strin
   // Never filled in from the server: it doesn't send the password back.
   const [value, setValue] = useState('');
   const [touched, setTouched] = useState(false);
-  const set = <K extends keyof EntryInput>(k: K) => (v: EntryInput[K]) => setF((s) => ({ ...s, [k]: v }));
+  const set =
+    <K extends keyof EntryInput>(k: K) =>
+    (v: EntryInput[K]) =>
+      setF((s) => ({ ...s, [k]: v }));
   const problems = {
     name: f.name.trim().length >= 2 ? undefined : vt.nameError,
     value: !entry && !value ? vt.valueError : undefined,
@@ -112,8 +134,23 @@ function EntryDialog({ orgId, branchId, entry, onClose, onDone }: { orgId: strin
           <ErrorState message={choices.error} onRetry={choices.reload} />
         ) : (
           <>
-            <MultiPick name="roles" legend={vt.roles} options={(choices.data?.roles ?? []).map((r) => ({ value: r.id, label: r.label }))} value={f.roles} onChange={set('roles')} max={MAX_ROLES} error={err('roles')} />
-            <MultiPick name="peopleUids" legend={vt.people} options={(choices.data?.staff ?? []).map((s) => ({ value: s.uid, label: s.name }))} value={f.peopleUids} onChange={set('peopleUids')} max={MAX_PEOPLE} />
+            <MultiPick
+              name="roles"
+              legend={vt.roles}
+              options={(choices.data?.roles ?? []).map((r) => ({ value: r.id, label: r.label }))}
+              value={f.roles}
+              onChange={set('roles')}
+              max={MAX_ROLES}
+              error={err('roles')}
+            />
+            <MultiPick
+              name="peopleUids"
+              legend={vt.people}
+              options={(choices.data?.staff ?? []).map((s) => ({ value: s.uid, label: s.name }))}
+              value={f.peopleUids}
+              onChange={set('peopleUids')}
+              max={MAX_PEOPLE}
+            />
           </>
         )}
         <FormError error={error} />

@@ -43,7 +43,16 @@ import { assetsWaived, heldText, resignationForMove, resignationsCol } from './r
  * employeesBackfill.ts.
  */
 
-const code = z.union([z.literal(''), z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{2,24}$/, 'must be 2–24 letters, digits or dashes')]).default('');
+const code = z
+  .union([
+    z.literal(''),
+    z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z0-9-]{2,24}$/, 'must be 2–24 letters, digits or dashes'),
+  ])
+  .default('');
 const note = z.string().trim().max(500).default('');
 
 type Ctx = CallContext<unknown> & { requestId?: string };
@@ -103,7 +112,9 @@ async function resolvePlacement(
       const direct = manager.get('managerId') === self;
       throw errors.conflict(
         'MANAGER_LOOP',
-        direct ? `${manager.get('fullName')} reports to this person, so they can't also be their manager. Choose another manager.` : `${manager.get('fullName')} reports, through others, to this person, so they can't be their manager. Choose another manager.`,
+        direct
+          ? `${manager.get('fullName')} reports to this person, so they can't also be their manager. Choose another manager.`
+          : `${manager.get('fullName')} reports, through others, to this person, so they can't be their manager. Choose another manager.`,
         'managerId',
       );
     }
@@ -153,7 +164,19 @@ export async function addDraftEmployee(
   tx: Transaction,
   actor: Actor,
   requestId: string | undefined,
-  input: { orgId: string; fullName: string; email: string; phone: string; employeeId?: string; branchId: string | null; departmentId: string | null; designationId: string | null; managerId: string | null; employmentType: (typeof EMPLOYMENT_TYPES)[number]; joiningDate: string | null },
+  input: {
+    orgId: string;
+    fullName: string;
+    email: string;
+    phone: string;
+    employeeId?: string;
+    branchId: string | null;
+    departmentId: string | null;
+    designationId: string | null;
+    managerId: string | null;
+    employmentType: (typeof EMPLOYMENT_TYPES)[number];
+    joiningDate: string | null;
+  },
   source: 'HR' | 'HIRING' = 'HR',
 ) {
   const { branch, fields } = await resolvePlacement(tx, input.orgId, null, input);
@@ -187,7 +210,13 @@ export async function addDraftEmployee(
   };
   tx.create(ref, { ...record, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   addHistory(tx, actor, input.orgId, ref.id, { type: 'CREATED', effectiveDate: dateKeyIST(new Date()), changes: { status: { from: null, to: 'DRAFT' } } });
-  recordAudit(tx, auditFor(actor, requestId), input.orgId, { action: 'employee.create', entityType: 'employee', entityId: ref.id, branchId: input.branchId, after: { code: record.code, fullName: record.fullName, uid, source } });
+  recordAudit(tx, auditFor(actor, requestId), input.orgId, {
+    action: 'employee.create',
+    entityType: 'employee',
+    entityId: ref.id,
+    branchId: input.branchId,
+    after: { code: record.code, fullName: record.fullName, uid, source },
+  });
   return { employeeId: ref.id, code: staffId.employeeId, linked: uid !== null };
 }
 
@@ -216,14 +245,25 @@ export const update = command(
       if (!dup.empty && dup.docs[0].id !== input.employeeId) throw errors.conflict('DUPLICATE_EMPLOYEE', `${dup.docs[0].get('fullName')} already uses this email.`, 'email');
     }
 
-    const next: Record<string, unknown> = { ...fields, fullName: input.fullName, phone: input.phone, email, emailLower: email?.toLowerCase() ?? null, employmentType: input.employmentType, joiningDate: input.joiningDate };
-    const diff = (keys: readonly string[]) =>
-      Object.fromEntries(keys.filter((k) => (snap.get(k) ?? null) !== (next[k] ?? null)).map((k) => [k, { from: snap.get(k) ?? null, to: next[k] ?? null }]));
+    const next: Record<string, unknown> = {
+      ...fields,
+      fullName: input.fullName,
+      phone: input.phone,
+      email,
+      emailLower: email?.toLowerCase() ?? null,
+      employmentType: input.employmentType,
+      joiningDate: input.joiningDate,
+    };
+    const diff = (keys: readonly string[]) => Object.fromEntries(keys.filter((k) => (snap.get(k) ?? null) !== (next[k] ?? null)).map((k) => [k, { from: snap.get(k) ?? null, to: next[k] ?? null }]));
     const job = diff(JOB_FIELDS);
     const details = diff(DETAIL_FIELDS);
     if (!Object.keys(job).length && !Object.keys(details).length) return { employeeId: input.employeeId, changed: false };
     // History shows names, not ids.
-    for (const [k, label] of [['departmentId', 'departmentName'], ['designationId', 'designationName'], ['managerId', 'managerName']] as const) {
+    for (const [k, label] of [
+      ['departmentId', 'departmentName'],
+      ['designationId', 'designationName'],
+      ['managerId', 'managerName'],
+    ] as const) {
       if (job[k]) job[k] = { from: snap.get(label) ?? job[k].from, to: next[label] ?? job[k].to };
     }
 
@@ -379,7 +419,7 @@ export const checkItem = command(
     const items = (snap.get(input.list) ?? []) as ChecklistItem[];
     const item = items.find((i) => i.key === input.key);
     if (!item) throw errors.notFound('Checklist item');
-    const next = items.map((i) => (i.key === input.key ? { ...i, done: input.done, doneBy: input.done ? actor.email ?? actor.uid : null, doneAt: input.done ? new Date().toISOString() : null } : i));
+    const next = items.map((i) => (i.key === input.key ? { ...i, done: input.done, doneBy: input.done ? (actor.email ?? actor.uid) : null, doneAt: input.done ? new Date().toISOString() : null } : i));
     tx.update(snap.ref, { [input.list]: next, updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, auditCtx(ctx), input.orgId, {
       action: 'employee.checklist',
@@ -398,42 +438,43 @@ export const checkItem = command(
  * self-service). A roles-only employee ID the account had is replaced by the
  * record's ID.
  */
-export const linkAccount = command(
-  'employees-linkAccount',
-  z.strictObject({ orgId: id, employeeId: id, email: z.email().transform((e) => e.toLowerCase()) }),
-  async (ctx, tx) => {
-    const { actor, input } = ctx;
-    const snap = await loadEmployee(tx, input.orgId, input.employeeId);
-    await requireFor(actor, 'employees.edit', input.orgId, snap.get('branchId'), tx);
-    if (snap.get('uid')) throw errors.conflict('ALREADY_LINKED', 'This employee is already linked to a Stories account.');
-    const account = await accountFor(input.email);
-    if (!account) throw errors.conflict('USER_NOT_FOUND', 'No Stories account uses this email. Ask the person to sign up first, then try again.');
-    const other = await findEmployeeFor(tx, input.orgId, account.uid, null);
-    if (other) throw errors.conflict('DUPLICATE_EMPLOYEE', `This account already belongs to ${other.get('fullName')} (${other.get('code')}).`);
-    const dup = await tx.get(employeesCol(input.orgId).where('emailLower', '==', input.email).limit(2));
-    const clash = dup.docs.find((d) => d.id !== input.employeeId);
-    if (clash) throw errors.conflict('DUPLICATE_EMPLOYEE', `${clash.get('fullName')} (${clash.get('code')}) already uses this email.`);
+export const linkAccount = command('employees-linkAccount', z.strictObject({ orgId: id, employeeId: id, email: z.email().transform((e) => e.toLowerCase()) }), async (ctx, tx) => {
+  const { actor, input } = ctx;
+  const snap = await loadEmployee(tx, input.orgId, input.employeeId);
+  await requireFor(actor, 'employees.edit', input.orgId, snap.get('branchId'), tx);
+  if (snap.get('uid')) throw errors.conflict('ALREADY_LINKED', 'This employee is already linked to a Stories account.');
+  const account = await accountFor(input.email);
+  if (!account) throw errors.conflict('USER_NOT_FOUND', 'No Stories account uses this email. Ask the person to sign up first, then try again.');
+  const other = await findEmployeeFor(tx, input.orgId, account.uid, null);
+  if (other) throw errors.conflict('DUPLICATE_EMPLOYEE', `This account already belongs to ${other.get('fullName')} (${other.get('code')}).`);
+  const dup = await tx.get(employeesCol(input.orgId).where('emailLower', '==', input.email).limit(2));
+  const clash = dup.docs.find((d) => d.id !== input.employeeId);
+  if (clash) throw errors.conflict('DUPLICATE_EMPLOYEE', `${clash.get('fullName')} (${clash.get('code')}) already uses this email.`);
 
-    const mRef = db.doc(`users/${account.uid}/memberships/${input.orgId}`);
-    const m = await tx.get(mRef);
-    const oldCode = (m.get('employeeId') as string | undefined) ?? null;
-    const code = snap.get('code') as string;
-    const oldIndex = oldCode && oldCode !== code ? await tx.get(employeeCodeRef(input.orgId, oldCode)) : null;
-    if (oldIndex?.exists && oldIndex.get('employeeDocId') && oldIndex.get('employeeDocId') !== input.employeeId) {
-      throw errors.conflict('DUPLICATE_EMPLOYEE', `This account already uses employee ID ${oldCode}.`);
-    }
-    const relink = await lettersToRelink(tx, input.orgId, input.employeeId);
-    const profile = await tx.get(profileRef(input.orgId, input.employeeId));
+  const mRef = db.doc(`users/${account.uid}/memberships/${input.orgId}`);
+  const m = await tx.get(mRef);
+  const oldCode = (m.get('employeeId') as string | undefined) ?? null;
+  const code = snap.get('code') as string;
+  const oldIndex = oldCode && oldCode !== code ? await tx.get(employeeCodeRef(input.orgId, oldCode)) : null;
+  if (oldIndex?.exists && oldIndex.get('employeeDocId') && oldIndex.get('employeeDocId') !== input.employeeId) {
+    throw errors.conflict('DUPLICATE_EMPLOYEE', `This account already uses employee ID ${oldCode}.`);
+  }
+  const relink = await lettersToRelink(tx, input.orgId, input.employeeId);
+  const profile = await tx.get(profileRef(input.orgId, input.employeeId));
 
-    if (oldIndex?.exists && oldIndex.get('uid') === account.uid) tx.delete(oldIndex.ref);
-    if (m.exists) tx.update(mRef, { employeeId: code });
-    tx.set(employeeCodeRef(input.orgId, code), { uid: account.uid, employeeDocId: input.employeeId });
-    const linked = { uid: account.uid, email: input.email, emailLower: input.email };
-    tx.update(snap.ref, { ...linked, ...employeeFacts({ ...snap.data(), ...linked }, profile.data()), updatedAt: FieldValue.serverTimestamp() });
-    relink(account.uid);
-    addHistory(tx, actor, input.orgId, input.employeeId, { type: 'ACCOUNT', effectiveDate: dateKeyIST(new Date()), changes: { account: { from: null, to: input.email } } });
-    recordAudit(tx, auditCtx(ctx), input.orgId, { action: 'employee.linkAccount', entityType: 'employee', entityId: input.employeeId, branchId: snap.get('branchId'), after: { uid: account.uid, email: input.email, replacedEmployeeId: oldCode !== code ? oldCode : null } });
-    return { employeeId: input.employeeId, uid: account.uid };
-  },
-);
-
+  if (oldIndex?.exists && oldIndex.get('uid') === account.uid) tx.delete(oldIndex.ref);
+  if (m.exists) tx.update(mRef, { employeeId: code });
+  tx.set(employeeCodeRef(input.orgId, code), { uid: account.uid, employeeDocId: input.employeeId });
+  const linked = { uid: account.uid, email: input.email, emailLower: input.email };
+  tx.update(snap.ref, { ...linked, ...employeeFacts({ ...snap.data(), ...linked }, profile.data()), updatedAt: FieldValue.serverTimestamp() });
+  relink(account.uid);
+  addHistory(tx, actor, input.orgId, input.employeeId, { type: 'ACCOUNT', effectiveDate: dateKeyIST(new Date()), changes: { account: { from: null, to: input.email } } });
+  recordAudit(tx, auditCtx(ctx), input.orgId, {
+    action: 'employee.linkAccount',
+    entityType: 'employee',
+    entityId: input.employeeId,
+    branchId: snap.get('branchId'),
+    after: { uid: account.uid, email: input.email, replacedEmployeeId: oldCode !== code ? oldCode : null },
+  });
+  return { employeeId: input.employeeId, uid: account.uid };
+});

@@ -16,7 +16,29 @@ import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { id, reason } from '../core/schemas.js';
 import { vendorBillMachine } from '../machines/purchasing.js';
-import { addDays, type BillFlag, type BillKey, billKeyRef, type BillLine, billNumberKey, billsCol, billView, day, figuresFor, MAX_AMOUNT, MAX_QUANTITY, paise, type PurchaseOrder, personOf, rupees, settingsOf, settingsRef, spendRef, todayIST, type VendorBill } from './model.js';
+import {
+  addDays,
+  type BillFlag,
+  type BillKey,
+  billKeyRef,
+  type BillLine,
+  billNumberKey,
+  billsCol,
+  billView,
+  day,
+  figuresFor,
+  MAX_AMOUNT,
+  MAX_QUANTITY,
+  paise,
+  type PurchaseOrder,
+  personOf,
+  rupees,
+  settingsOf,
+  settingsRef,
+  spendRef,
+  todayIST,
+  type VendorBill,
+} from './model.js';
 import { readOrder } from './orders.js';
 
 /** Orders a bill can be recorded against: approved, and not cancelled. */
@@ -93,7 +115,13 @@ export const save = command('purchasing-saveBill', saveSchema, async ({ actor, i
     if (!o.lines.some((l) => l.lineId === b.lineId)) throw errors.invalid('This isn’t a line of the order.', `lines.${i}.lineId`);
   });
   const settings = settingsOf(settingsDoc);
-  const check = checkBill(o, input.lines, input.amountMinor, settings.billToleranceMinor, same.map((b) => b.orderNumber));
+  const check = checkBill(
+    o,
+    input.lines,
+    input.amountMinor,
+    settings.billToleranceMinor,
+    same.map((b) => b.orderNumber),
+  );
   if (check.flags.length && input.differenceNote.length < 3) {
     throw errors.conflict('BILL_DIFFERENCE', `The bill differs: ${check.flags.map((f) => flagWords(f, input.billNumber)).join('; ')}. Say why, or correct it.`, 'differenceNote');
   }
@@ -135,7 +163,15 @@ export const save = command('purchasing-saveBill', saveSchema, async ({ actor, i
   const inc = FieldValue.increment;
   tx.set(
     spendRef(input.orgId, o.branchId, month),
-    { branchId: o.branchId, month, billedMinor: inc(input.amountMinor), gstMinor: inc(input.gstMinor), count: inc(1), vendors: { [o.vendor.id]: { name: o.vendor.name, billedMinor: inc(input.amountMinor), gstMinor: inc(input.gstMinor), count: inc(1) } }, updatedAt: FieldValue.serverTimestamp() },
+    {
+      branchId: o.branchId,
+      month,
+      billedMinor: inc(input.amountMinor),
+      gstMinor: inc(input.gstMinor),
+      count: inc(1),
+      vendors: { [o.vendor.id]: { name: o.vendor.name, billedMinor: inc(input.amountMinor), gstMinor: inc(input.gstMinor), count: inc(1) } },
+      updatedAt: FieldValue.serverTimestamp(),
+    },
     { merge: true },
   );
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
@@ -170,7 +206,11 @@ export const pay = command(
     const paid = { paidOn: input.paidOn, reference: input.reference, by: personOf(actor) };
     tx.update(snap.ref, { status, paid, updatedAt: FieldValue.serverTimestamp() });
     const inc = FieldValue.increment;
-    tx.set(spendRef(input.orgId, b.branchId, b.month), { paidMinor: inc(b.amountMinor), vendors: { [b.vendor.id]: { paidMinor: inc(b.amountMinor) } }, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    tx.set(
+      spendRef(input.orgId, b.branchId, b.month),
+      { paidMinor: inc(b.amountMinor), vendors: { [b.vendor.id]: { paidMinor: inc(b.amountMinor) } }, updatedAt: FieldValue.serverTimestamp() },
+      { merge: true },
+    );
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'purchase.billPaid',
       entityType: 'vendorBill',
@@ -207,7 +247,13 @@ export const cancel = command('purchasing-cancelBill', z.strictObject({ orgId: i
   const inc = FieldValue.increment;
   tx.set(
     spendRef(input.orgId, b.branchId, b.month),
-    { billedMinor: inc(-b.amountMinor), gstMinor: inc(-b.gstMinor), count: inc(-1), vendors: { [b.vendor.id]: { billedMinor: inc(-b.amountMinor), gstMinor: inc(-b.gstMinor), count: inc(-1) } }, updatedAt: FieldValue.serverTimestamp() },
+    {
+      billedMinor: inc(-b.amountMinor),
+      gstMinor: inc(-b.gstMinor),
+      count: inc(-1),
+      vendors: { [b.vendor.id]: { billedMinor: inc(-b.amountMinor), gstMinor: inc(-b.gstMinor), count: inc(-1) } },
+      updatedAt: FieldValue.serverTimestamp(),
+    },
     { merge: true },
   );
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {

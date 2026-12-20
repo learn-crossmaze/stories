@@ -72,7 +72,14 @@ export const DEFAULT_SETTINGS: StatutorySettings = {
   effectiveFrom: '2000-01',
   pf: { enabled: true, employeeRate: 12, employerRate: 12, epsRate: 8.33, wageCeiling: 15000, capAtCeiling: true },
   esi: { enabled: true, employeeRate: 0.75, employerRate: 3.25, grossLimit: 21000 },
-  pt: { enabled: true, slabs: [{ from: 0, amount: 0 }, { from: 25000, amount: 200 }], februaryAmount: null },
+  pt: {
+    enabled: true,
+    slabs: [
+      { from: 0, amount: 0 },
+      { from: 25000, amount: 200 },
+    ],
+    februaryAmount: null,
+  },
 };
 
 export interface Adjustment {
@@ -144,7 +151,13 @@ export function computePay(input: { structure: SalaryStructure; settings: Statut
   const full = monthlyGross(structure);
   const payable = Math.min(input.daysInMonth, Math.max(0, input.payableDays));
   const earned = input.daysInMonth > 0 && full > 0 ? prorate(full, payable, input.daysInMonth) : 0;
-  const parts = full > 0 ? allocate(earned, structure.earnings.map((c) => c.amount)) : structure.earnings.map(() => 0);
+  const parts =
+    full > 0
+      ? allocate(
+          earned,
+          structure.earnings.map((c) => c.amount),
+        )
+      : structure.earnings.map(() => 0);
   const earnings = structure.earnings.map((c, i) => ({ ...c, full: c.amount, amount: parts[i] }));
   const gross = earned + sum(inputs.otherEarnings);
 
@@ -197,7 +210,11 @@ export function inWords(rupees: number): string {
   let n = Math.floor(Math.abs(rupees));
   if (n === 0) return 'Zero';
   const parts: string[] = [];
-  for (const [size, label] of [[10_000_000, 'Crore'], [100_000, 'Lakh'], [1000, 'Thousand']] as const) {
+  for (const [size, label] of [
+    [10_000_000, 'Crore'],
+    [100_000, 'Lakh'],
+    [1000, 'Thousand'],
+  ] as const) {
     if (n >= size) {
       parts.push(`${size === 10_000_000 ? inWords(Math.floor(n / size)) : below100(Math.floor(n / size))} ${label}`);
       n %= size;

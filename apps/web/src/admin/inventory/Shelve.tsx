@@ -2,18 +2,7 @@ import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { label } from '../../data/common';
-import {
-  type Copy,
-  findCopy,
-  listLocations,
-  SHELVE_BATCH,
-  shelveCopies,
-  shelveGroups,
-  unshelvedCopies,
-  UNSHELVED_PAGE,
-  usualShelf,
-  usualShelfGroups,
-} from '../../data/inventory';
+import { type Copy, findCopy, listLocations, SHELVE_BATCH, shelveCopies, shelveGroups, unshelvedCopies, UNSHELVED_PAGE, usualShelf, usualShelfGroups } from '../../data/inventory';
 import { useAsync } from '../../shared/useAsync';
 import { paths } from '../../paths';
 import { t } from '../../strings';
@@ -157,7 +146,10 @@ function BranchShelving({ orgId, branchId }: { orgId: string; branchId: string }
       const where = back.length === 1 ? [shelfName(back[0].locationId)] : back.map((r) => `${shelfOf(r.locationId)?.code ?? '—'} (${r.copyIds.length})`);
       if (ids.length) setMsg({ tone: 'ok', text: lt.shelveBackDone(ids.length, where) });
       if (refused.length) setError(refused.map((r) => lt.shelveBackFailed(shelfName(r.locationId), r.error ?? '')).join(' '));
-      settle(ids, refused.some((r) => r.copyIds.length > SHELVE_BATCH));
+      settle(
+        ids,
+        refused.some((r) => r.copyIds.length > SHELVE_BATCH),
+      );
     }, 'usual').then(refocus);
 
   // While the list is being read again, a save waits: one that finished first would be undone on screen when the
@@ -206,12 +198,7 @@ function BranchShelving({ orgId, branchId }: { orgId: string; branchId: string }
                 {pending === 'usual' ? t.saving : lt.shelveBack(usualCount)}
               </button>
             )}
-            <button
-              type="button"
-              className={`btn ${anyUsual ? 'btn-outlined' : 'btn-filled'}`}
-              disabled={saveHeld || !shelf || ticked.length === 0}
-              onClick={() => void shelveOnPicked()}
-            >
+            <button type="button" className={`btn ${anyUsual ? 'btn-outlined' : 'btn-filled'}`} disabled={saveHeld || !shelf || ticked.length === 0} onClick={() => void shelveOnPicked()}>
               {pending === 'shelf' ? t.saving : lt.shelveSubmit(ticked.length, shelfOf(shelf)?.code)}
             </button>
             {/* A label that was lost or never printed: no shelf is needed for this. */}
@@ -232,12 +219,7 @@ function BranchShelving({ orgId, branchId }: { orgId: string; branchId: string }
               <thead>
                 <tr>
                   <th scope="col" className="check-col">
-                    <input
-                      type="checkbox"
-                      aria-label={lt.shelveSelectAll}
-                      checked={allPicked}
-                      onChange={() => setPicked(allPicked ? [] : rows.map((r) => r.id))}
-                    />
+                    <input type="checkbox" aria-label={lt.shelveSelectAll} checked={allPicked} onChange={() => setPicked(allPicked ? [] : rows.map((r) => r.id))} />
                   </th>
                   <th scope="col">{lt.copy}</th>
                   <th scope="col">{lt.title}</th>

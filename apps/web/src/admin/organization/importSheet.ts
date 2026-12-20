@@ -103,4 +103,8 @@ export function reportSheet(rows: ImportRow[]): Sheet {
   return { name: im.reportSheetName, rows: [[im.colRow, im.colColumn, im.colLevel, im.colProblem, im.colFix], ...lines], widths: [6, 22, 12, 60, 60] };
 }
 
-export const reportName = (kind: ImportKind, fileName: string) => `${im.reportFile}-${kind.toLowerCase()}-${fileName.replace(/\.[^.]+$/, '').replace(/[^a-z0-9-]+/gi, '-').slice(0, 40)}`;
+export const reportName = (kind: ImportKind, fileName: string) =>
+  `${im.reportFile}-${kind.toLowerCase()}-${fileName
+    .replace(/\.[^.]+$/, '')
+    .replace(/[^a-z0-9-]+/gi, '-')
+    .slice(0, 40)}`;

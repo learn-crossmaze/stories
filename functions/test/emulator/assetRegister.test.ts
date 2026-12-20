@@ -122,7 +122,13 @@ describe('the register', () => {
     expect(await failure(ask('assets-document', { assetId, documentId }, seniorN))).toBe('FORBIDDEN');
     expect((await asset(assetId)).documentCount).toBe(1);
     await api('assets-removeDocument', { assetId, documentId }, seniorC);
-    expect((await bucket().file(doc.path as string).exists())[0]).toBe(false);
+    expect(
+      (
+        await bucket()
+          .file(doc.path as string)
+          .exists()
+      )[0],
+    ).toBe(false);
     expect((await asset(assetId)).documentCount).toBe(0);
     await expectDetailsApart(org, 'asset.addDocument', 'assets.view');
     await expectDetailsApart(org, 'asset.removeDocument', 'assets.view');
@@ -189,7 +195,12 @@ describe('handing out, moving, repairs and disposal', () => {
     expect(await failure(api('assets-repair', { assetId, step: 'BACK', costMinor: 250000 }, seniorC))).toBe('INVALID_INPUT');
     await api('assets-repair', { assetId, step: 'BACK', costMinor: 250000, condition: 'GOOD' }, seniorC);
     await api('assets-repair', { assetId, step: 'FIXED', note: 'Keyboard replaced on site', costMinor: 80000, condition: 'GOOD' }, seniorC);
-    expect((await events(assetId)).filter((e) => e.costMinor).map((e) => e.costMinor).sort()).toEqual([250000, 80000]);
+    expect(
+      (await events(assetId))
+        .filter((e) => e.costMinor)
+        .map((e) => e.costMinor)
+        .sort(),
+    ).toEqual([250000, 80000]);
     expect(await failure(api('assets-repair', { assetId, step: 'BACK', condition: 'GOOD' }, seniorC))).toBe('NOT_PENDING');
 
     expect(await failure(api('assets-dispose', { assetId, on: inDays(2), reason: 'Beyond repair' }, seniorC))).toBe('INVALID_INPUT');
@@ -248,7 +259,7 @@ describe('leaving, and deleting an employee added by mistake', () => {
 
   // Review 2026-12-20: an asset counts by its own branch. Someone of head office (where the register is Off) who holds
   // an asset of a branch trying it out is still asked to hand it back, and their profile lists it.
-  it('offboarding waits for an asset held at a branch where the register is On, whatever the employee\'s own branch', async () => {
+  it("offboarding waits for an asset held at a branch where the register is On, whatever the employee's own branch", async () => {
     const { employeeId } = await call<{ employeeId: string }>(emp.create, hr, { orgId: org, fullName: 'Head Office Clerk', branchId: null });
     await db.doc(`orgs/${org}/employees/${employeeId}`).update({ status: 'ACTIVE' });
     const { assetId, tag } = await add(seniorC);
@@ -377,7 +388,12 @@ describe('leaving, and deleting an employee added by mistake', () => {
     await takeBack(assetId);
     const after = await call<DeletePlan>(hrDelete.deletePlan, sa, { orgId: org, employeeId }, null);
     expect(after.blockers).toEqual([]);
-    expect(after.removes).toEqual(expect.arrayContaining([{ key: 'circularAcks', count: 1 }, { key: 'assetHistory', count: 2 }]));
+    expect(after.removes).toEqual(
+      expect.arrayContaining([
+        { key: 'circularAcks', count: 1 },
+        { key: 'assetHistory', count: 2 },
+      ]),
+    );
     await call(hrDelete.deleteEmployee, sa, { orgId: org, employeeId, confirm: after.number, reason: 'Added to the wrong organization' });
     expect((await db.doc(`orgs/${org}/circularAcks/circ_1_someone`).get()).exists).toBe(false);
     const history = (await events(assetId)).filter((e) => e.kind === 'HANDED_OUT' || e.kind === 'RETURNED');

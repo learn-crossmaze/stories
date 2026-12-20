@@ -45,8 +45,18 @@ vi.mock('../data/billing', async (importOriginal) => ({
 const { PlansPage } = await import('../admin/members/Plans');
 
 const plan = (over: Partial<Plan> = {}): Plan => ({
-  id: 'pl1', name: 'Reader', description: '', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], discount: null, depositMinor: 50000,
-  maxSimultaneousBooks: 2, audiences: ['ADULTS'], deliveryEligible: false, renewalWindowDays: 30, status: 'ACTIVE', version: 1,
+  id: 'pl1',
+  name: 'Reader',
+  description: '',
+  options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+  discount: null,
+  depositMinor: 50000,
+  maxSimultaneousBooks: 2,
+  audiences: ['ADULTS'],
+  deliveryEligible: false,
+  renewalWindowDays: 30,
+  status: 'ACTIVE',
+  version: 1,
   ...over,
 });
 
@@ -79,7 +89,12 @@ describe('Plans page', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.find((c) => c.action === 'plans-create')).toMatchObject({
-      orgId: 'o1', name: 'Family', options: [{ duration: 'MONTHLY', priceMinor: 45000 }], depositMinor: 100000, maxSimultaneousBooks: 2, discount: null,
+      orgId: 'o1',
+      name: 'Family',
+      options: [{ duration: 'MONTHLY', priceMinor: 45000 }],
+      depositMinor: 100000,
+      maxSimultaneousBooks: 2,
+      discount: null,
     });
     await waitFor(() => expect(world.reads).toBe(2));
   });
@@ -94,7 +109,9 @@ describe('Plans page', () => {
     await user.clear(deposit);
     await user.type(deposit, '750');
     await user.click(within(dialog).getByRole('button', { name: t.save }));
-    await waitFor(() => expect(calls.find((c) => c.action === 'plans-update')).toMatchObject({ orgId: 'o1', planId: 'pl1', depositMinor: 75000, options: [{ duration: 'MONTHLY', priceMinor: 30000 }] }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.action === 'plans-update')).toMatchObject({ orgId: 'o1', planId: 'pl1', depositMinor: 75000, options: [{ duration: 'MONTHLY', priceMinor: 30000 }] }),
+    );
   });
 
   it('shows what the server found wrong at each field, and the rest above the buttons', async () => {

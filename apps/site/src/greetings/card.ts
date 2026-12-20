@@ -36,7 +36,7 @@ function wrap(text: string, font: string, width: number, measure: Measure) {
 }
 
 /** "1st", "2nd", "77th": for anniversaries in titles and wishes. */
-export const ordinal = (k: number) => `${k}${['th', 'st', 'nd', 'rd'][k % 100 >> 3 ^ 1 && k % 10] || 'th'}`;
+export const ordinal = (k: number) => `${k}${['th', 'st', 'nd', 'rd'][((k % 100) >> 3) ^ 1 && k % 10] || 'th'}`;
 
 /** Which of an occasion's lists to use in a year: they take turns. */
 export const turn = <T>(list: readonly T[], year: number) => list[((year % list.length) + list.length) % list.length];

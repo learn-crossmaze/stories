@@ -16,6 +16,10 @@ describe('core/firebase.ts', () => {
 
     expect(db).toBeDefined();
     expect(getApp().name).toBe('[DEFAULT]');
-    expect(getApps().map((app) => app.name).sort()).toEqual(['[DEFAULT]', FUNCTIONS_SDK_APP]);
+    expect(
+      getApps()
+        .map((app) => app.name)
+        .sort(),
+    ).toEqual(['[DEFAULT]', FUNCTIONS_SDK_APP]);
   });
 });

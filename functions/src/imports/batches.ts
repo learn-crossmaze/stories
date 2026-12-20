@@ -35,7 +35,12 @@ async function loadBatch(tx: Transaction, orgId: string, batchId: string) {
  */
 function startJob(tx: Transaction, orgId: string, batchId: string, patch: Record<string, unknown>) {
   tx.update(batchRef(orgId, batchId), {
-    ...patch, run: randomUUID(), cursor: 0, lease: FieldValue.delete(), heartbeatAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+    ...patch,
+    run: randomUUID(),
+    cursor: 0,
+    lease: FieldValue.delete(),
+    heartbeatAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
   });
   tx.set(workingRef(orgId, batchId), { orgId, batchId, heartbeatAt: FieldValue.serverTimestamp() });
   tx.create(tasksCol(orgId).doc(), { batchId, at: FieldValue.serverTimestamp() });
@@ -52,8 +57,16 @@ export const create = command(
       orgId: id,
       kind: z.enum(IMPORT_KINDS),
       fileName: z.string().trim().min(1).max(200),
-      rowCount: z.number().int().min(1).max(MAX_ROWS, `A file can have at most ${MAX_ROWS.toLocaleString('en-IN')} rows: split it into several files.`),
-      lastRow: z.number().int().min(1).max(MAX_LINE, `A file can be at most ${MAX_LINE.toLocaleString('en-IN')} lines long: split it into several files.`),
+      rowCount: z
+        .number()
+        .int()
+        .min(1)
+        .max(MAX_ROWS, `A file can have at most ${MAX_ROWS.toLocaleString('en-IN')} rows: split it into several files.`),
+      lastRow: z
+        .number()
+        .int()
+        .min(1)
+        .max(MAX_LINE, `A file can be at most ${MAX_LINE.toLocaleString('en-IN')} lines long: split it into several files.`),
       keepNumbers: z.boolean().default(false),
     })
     .refine((v) => v.lastRow >= v.rowCount, { message: 'must be at least the number of rows', path: ['lastRow'] }),
@@ -77,7 +90,9 @@ export const create = command(
       updatedAt: FieldValue.serverTimestamp(),
     });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'import.create', entityType: 'import', entityId: ref.id,
+      action: 'import.create',
+      entityType: 'import',
+      entityId: ref.id,
       after: { kind: input.kind, fileName: input.fileName, rowCount: input.rowCount, lastRow: input.lastRow, keepNumbers: input.keepNumbers },
     });
     return { batchId: ref.id };
@@ -93,7 +108,10 @@ export const addRows = command(
   'imports-addRows',
   z.strictObject({
     ...batchInput,
-    rows: z.array(z.strictObject({ n: z.number().int().min(1).max(MAX_LINE), cells: z.record(z.string().max(40), cell) })).min(1).max(ROWS_PER_CALL),
+    rows: z
+      .array(z.strictObject({ n: z.number().int().min(1).max(MAX_LINE), cells: z.record(z.string().max(40), cell) }))
+      .min(1)
+      .max(ROWS_PER_CALL),
   }),
   async ({ actor, input }, tx) => {
     await mayImport(actor, input.orgId, tx);
@@ -133,7 +151,11 @@ export const check = command(
     const status = importBatchMachine.assert(from, 'CHECKING', { subject: 'This import' });
     startJob(tx, input.orgId, input.batchId, { status, phase: 'KEYS', received, progress: { done: 0, total: rowCount }, rollbackRefused: FieldValue.delete() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'import.check', entityType: 'import', entityId: input.batchId, before: { status: from }, after: { status, rows: received },
+      action: 'import.check',
+      entityType: 'import',
+      entityId: input.batchId,
+      before: { status: from },
+      after: { status, rows: received },
     });
     return { status };
   },
@@ -154,7 +176,11 @@ export const run = command(
     if (!ready) throw errors.conflict('IMPORT_NOTHING_TO_DO');
     startJob(tx, input.orgId, input.batchId, { status, phase: 'APPLY', runBy: { uid: actor.uid, email: actor.email }, progress: { done: 0, total: ready }, startedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'import.run', entityType: 'import', entityId: input.batchId, before: { status: from }, after: { status, rows: ready },
+      action: 'import.run',
+      entityType: 'import',
+      entityId: input.batchId,
+      before: { status: from },
+      after: { status, rows: ready },
     });
     return { status };
   },
@@ -174,10 +200,20 @@ export const rollback = command(
     const total = (batch.get('counts.DONE') as number | undefined) ?? 0;
     if (!total) throw errors.conflict('IMPORT_NOTHING_TO_DO', 'Nothing was imported in this import, so there is nothing to roll back.');
     startJob(tx, input.orgId, input.batchId, {
-      status, phase: 'VERIFY', runBy: { uid: actor.uid, email: actor.email }, reason: input.reason, progress: { done: 0, total }, rollbackRefused: FieldValue.delete(),
+      status,
+      phase: 'VERIFY',
+      runBy: { uid: actor.uid, email: actor.email },
+      reason: input.reason,
+      progress: { done: 0, total },
+      rollbackRefused: FieldValue.delete(),
     });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'import.rollback', entityType: 'import', entityId: input.batchId, reason: input.reason, before: { status: from, imported: total }, after: { status },
+      action: 'import.rollback',
+      entityType: 'import',
+      entityId: input.batchId,
+      reason: input.reason,
+      before: { status: from, imported: total },
+      after: { status },
     });
     return { status };
   },
@@ -196,7 +232,11 @@ export const cancel = command(
     const status = importBatchMachine.assert(from, 'CANCELLED', { subject: 'This import' });
     tx.update(batch.ref, { status, cancelledBy: actor.uid, cancelledAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'import.cancel', entityType: 'import', entityId: input.batchId, before: { status: from }, after: { status },
+      action: 'import.cancel',
+      entityType: 'import',
+      entityId: input.batchId,
+      before: { status: from },
+      after: { status },
     });
     return { status };
   },
@@ -221,14 +261,22 @@ export const stop = command(
     // The rows as they stand: a stopped batch never reached the end of its phase, which counts them.
     const counts = await countRows(input.orgId, input.batchId, tx);
     tx.update(batch.ref, {
-      status, phase: null, cursor: 0, counts, lease: FieldValue.delete(),
+      status,
+      phase: null,
+      cursor: 0,
+      counts,
+      lease: FieldValue.delete(),
       stopped: { from, reason: input.reason, by: actor.uid, byEmail: actor.email, at: FieldValue.serverTimestamp() },
       updatedAt: FieldValue.serverTimestamp(),
     });
     tx.delete(workingRef(input.orgId, input.batchId));
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'import.stop', entityType: 'import', entityId: input.batchId, reason: input.reason,
-      before: { status: from, phase: (batch.get('phase') as string | null) ?? null }, after: { status, imported: counts.DONE, rolledBack: counts.ROLLED_BACK },
+      action: 'import.stop',
+      entityType: 'import',
+      entityId: input.batchId,
+      reason: input.reason,
+      before: { status: from, phase: (batch.get('phase') as string | null) ?? null },
+      after: { status, imported: counts.DONE, rolledBack: counts.ROLLED_BACK },
     });
     return { status };
   },
@@ -251,9 +299,7 @@ const shown = (snap: FirebaseFirestore.DocumentSnapshot) => {
     progress: (d.progress ?? { done: 0, total: 0 }) as { done: number; total: number },
     rollbackRefused: (d.rollbackRefused ?? null) as { count: number; rows: { n: number; reason: string }[] } | null,
     reason: (d.reason as string | undefined) ?? null,
-    stopped: d.stopped
-      ? { from: d.stopped.from as ImportStatus, reason: d.stopped.reason as string, byEmail: (d.stopped.byEmail as string | null) ?? null, at: time(d.stopped.at) }
-      : null,
+    stopped: d.stopped ? { from: d.stopped.from as ImportStatus, reason: d.stopped.reason as string, byEmail: (d.stopped.byEmail as string | null) ?? null, at: time(d.stopped.at) } : null,
     createdByEmail: (d.createdByEmail as string | null) ?? null,
     createdAt: time(d.createdAt),
     checkedAt: time(d.checkedAt),
@@ -288,7 +334,10 @@ export const rows = query(
     await mayImport(actor, input.orgId);
     let q = rowsCol(input.orgId, input.batchId).orderBy('n');
     if (input.state) q = rowsCol(input.orgId, input.batchId).where('state', '==', input.state).orderBy('n');
-    const snap = await q.startAfter(input.after).limit(input.limit + 1).get();
+    const snap = await q
+      .startAfter(input.after)
+      .limit(input.limit + 1)
+      .get();
     const docs = snap.docs.slice(0, input.limit);
     return {
       rows: docs.map((d) => ({

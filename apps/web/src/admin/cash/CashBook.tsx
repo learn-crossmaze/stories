@@ -282,7 +282,21 @@ function ReceiveDialog({ orgId, handover, onClose, onDone }: { orgId: string; ha
 }
 
 /** Closing a day: the drawer's count (by notes and coins if wished) against the book, with a note for a difference. */
-function CloseDialog({ orgId, branchId, day, expectedMinor, onClose, onDone }: { orgId: string; branchId: string; day: string; expectedMinor: number; onClose: () => void; onDone: (note: string) => void }) {
+function CloseDialog({
+  orgId,
+  branchId,
+  day,
+  expectedMinor,
+  onClose,
+  onDone,
+}: {
+  orgId: string;
+  branchId: string;
+  day: string;
+  expectedMinor: number;
+  onClose: () => void;
+  onDone: (note: string) => void;
+}) {
   const [byNotes, setByNotes] = useState(false);
   const [notes, setNotes] = useState<Partial<Record<Denomination, string>>>({});
   const [counted, setCounted] = useState('');
@@ -460,58 +474,58 @@ function EntryTable({ orgId, entries, showBook, onCorrect }: { orgId: string; en
   const openReceipt = (e: Entry) => void opening.run(() => viewFiles([{ key: `receipt:${e.entryId}`, name: `${cb.receipt} ${e.number}`, load: () => fetchReceipt(orgId, e.entryId) }]));
   return (
     <>
-    {opening.error && <FormError error={opening.error} />}
-    <TableWrap label={cb.entriesLabel}>
-      <table className="table">
-        <thead>
-          <tr>
-            <th scope="col">{cb.colNumber}</th>
-            {showBook && <th scope="col">{cb.colBook}</th>}
-            <th scope="col">{cb.colKind}</th>
-            <th scope="col">{cb.colNote}</th>
-            <th scope="col" className="num">
-              {cb.colIn}
-            </th>
-            <th scope="col" className="num">
-              {cb.colOut}
-            </th>
-            <th scope="col" className="num">
-              {cb.colBalance}
-            </th>
-            <th scope="col">{cb.colBy}</th>
-            <th scope="col">
-              <span className="sr-only">{cb.colActions}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {entries.map((e) => (
-            <tr key={e.entryId}>
-              <td>{e.number}</td>
-              {showBook && <td>{cb.books[e.book]}</td>}
-              <td>{cb.kind[e.kind]}</td>
-              <td className="small">{details(e)}</td>
-              <td className="num">{e.direction === 'IN' ? money(e.amountMinor) : ''}</td>
-              <td className="num">{e.direction === 'OUT' ? money(e.amountMinor) : ''}</td>
-              <td className="num">{money(e.balanceAfterMinor)}</td>
-              <td className="small">{e.by}</td>
-              <td className="cell-actions">
-                {e.hasReceipt && (
-                  <button type="button" className="btn btn-text" onClick={() => openReceipt(e)} aria-label={cb.openReceipt(e.number)}>
-                    {cb.receipt}
-                  </button>
-                )}
-                {onCorrect && (
-                  <button type="button" className="btn btn-text" onClick={() => onCorrect(e)} aria-label={cb.correctLabel(e.number)}>
-                    {cb.correct}
-                  </button>
-                )}
-              </td>
+      {opening.error && <FormError error={opening.error} />}
+      <TableWrap label={cb.entriesLabel}>
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col">{cb.colNumber}</th>
+              {showBook && <th scope="col">{cb.colBook}</th>}
+              <th scope="col">{cb.colKind}</th>
+              <th scope="col">{cb.colNote}</th>
+              <th scope="col" className="num">
+                {cb.colIn}
+              </th>
+              <th scope="col" className="num">
+                {cb.colOut}
+              </th>
+              <th scope="col" className="num">
+                {cb.colBalance}
+              </th>
+              <th scope="col">{cb.colBy}</th>
+              <th scope="col">
+                <span className="sr-only">{cb.colActions}</span>
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </TableWrap>
+          </thead>
+          <tbody>
+            {entries.map((e) => (
+              <tr key={e.entryId}>
+                <td>{e.number}</td>
+                {showBook && <td>{cb.books[e.book]}</td>}
+                <td>{cb.kind[e.kind]}</td>
+                <td className="small">{details(e)}</td>
+                <td className="num">{e.direction === 'IN' ? money(e.amountMinor) : ''}</td>
+                <td className="num">{e.direction === 'OUT' ? money(e.amountMinor) : ''}</td>
+                <td className="num">{money(e.balanceAfterMinor)}</td>
+                <td className="small">{e.by}</td>
+                <td className="cell-actions">
+                  {e.hasReceipt && (
+                    <button type="button" className="btn btn-text" onClick={() => openReceipt(e)} aria-label={cb.openReceipt(e.number)}>
+                      {cb.receipt}
+                    </button>
+                  )}
+                  {onCorrect && (
+                    <button type="button" className="btn btn-text" onClick={() => onCorrect(e)} aria-label={cb.correctLabel(e.number)}>
+                      {cb.correct}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableWrap>
     </>
   );
 }
@@ -525,7 +539,17 @@ function entriesSheet(branchName: string, day: string, entries: Entry[]) {
       name: cb.sheetDay,
       rows: [
         [c.day, c.number, c.book, c.kind, c.note, c.in, c.out, c.balance, c.by],
-        ...entries.map((e) => [e.day, e.number, cb.books[e.book], cb.kind[e.kind], details(e), e.direction === 'IN' ? inRupees(e.amountMinor) : '', e.direction === 'OUT' ? inRupees(e.amountMinor) : '', inRupees(e.balanceAfterMinor), e.by]),
+        ...entries.map((e) => [
+          e.day,
+          e.number,
+          cb.books[e.book],
+          cb.kind[e.kind],
+          details(e),
+          e.direction === 'IN' ? inRupees(e.amountMinor) : '',
+          e.direction === 'OUT' ? inRupees(e.amountMinor) : '',
+          inRupees(e.balanceAfterMinor),
+          e.by,
+        ]),
       ],
     },
   };
@@ -700,7 +724,21 @@ function BranchCash({ orgId, branchId, branchName }: { orgId: string; branchId: 
   );
 }
 
-function EntriesSection({ orgId, branchName, data, entries, showBook, onCorrect }: { orgId: string; branchName: string; data: DayBook; entries: Entry[]; showBook: boolean; onCorrect: ((e: Entry) => void) | null }) {
+function EntriesSection({
+  orgId,
+  branchName,
+  data,
+  entries,
+  showBook,
+  onCorrect,
+}: {
+  orgId: string;
+  branchName: string;
+  data: DayBook;
+  entries: Entry[];
+  showBook: boolean;
+  onCorrect: ((e: Entry) => void) | null;
+}) {
   return (
     <section className="section" aria-label={cb.entriesLabel}>
       <div className="page-header-row">

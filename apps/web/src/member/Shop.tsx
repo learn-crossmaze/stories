@@ -50,7 +50,12 @@ function ShopBody({ m }: { m: Membership }) {
     });
   const order = () =>
     act('order', async () => {
-      const r = await placeOrder(m.orgId, m.memberId, chosen.map((i) => ({ itemId: i.id, qty: qty[i.id] })), fulfilment);
+      const r = await placeOrder(
+        m.orgId,
+        m.memberId,
+        chosen.map((i) => ({ itemId: i.id, qty: qty[i.id] })),
+        fulfilment,
+      );
       setQty({});
       orders.reload();
       const p = await payOrder(m.orgId, r.shopOrderId);

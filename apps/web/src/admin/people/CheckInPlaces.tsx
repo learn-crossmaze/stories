@@ -71,7 +71,15 @@ function AreaDialog({ orgId, branch, onClose, onSaved }: { orgId: string; branch
           <TextField label={atx.latitude} name="area.lat" type="number" value={lat} onChange={setLat} error={touched ? errors.lat : undefined} />
           <TextField label={atx.longitude} name="area.lng" type="number" value={lng} onChange={setLng} error={touched ? errors.lng : undefined} />
         </div>
-        <TextField label={atx.radius} name="area.radiusM" type="number" value={radius} onChange={setRadius} hint={atx.radiusHint(AREA_RADIUS.min, AREA_RADIUS.max)} error={touched ? errors.radius : undefined} />
+        <TextField
+          label={atx.radius}
+          name="area.radiusM"
+          type="number"
+          value={radius}
+          onChange={setRadius}
+          hint={atx.radiusHint(AREA_RADIUS.min, AREA_RADIUS.max)}
+          error={touched ? errors.radius : undefined}
+        />
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={t.save} onCancel={onClose} />
       </Form>

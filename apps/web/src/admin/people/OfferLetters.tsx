@@ -72,9 +72,24 @@ function blankTerms(orgId: string, e: Employee | null) {
  * template in force at the employee's branch). Given `candidates` instead of
  * an employee, it starts by picking one.
  */
-export function OfferDialog({ orgId, employee, candidates, onClose, onReleased }: { orgId: string; employee?: Employee; candidates?: Employee[]; onClose: () => void; onReleased: (number: string) => void }) {
+export function OfferDialog({
+  orgId,
+  employee,
+  candidates,
+  onClose,
+  onReleased,
+}: {
+  orgId: string;
+  employee?: Employee;
+  candidates?: Employee[];
+  onClose: () => void;
+  onReleased: (number: string) => void;
+}) {
   const [f, setF] = useState(() => blankTerms(orgId, employee ?? null));
-  const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  const set =
+    <K extends keyof typeof f>(k: K) =>
+    (v: (typeof f)[K]) =>
+      setF((x) => ({ ...x, [k]: v }));
   const [touched, setTouched] = useState(false);
   const { pending: busy, error, run: act } = useAction();
   const today = todayIST();
@@ -186,7 +201,19 @@ const NO_VALUES: Record<LetterField, string> = { designation: '', department: ''
  * The form asks only for the values the template uses; blanks come from the
  * employee record.
  */
-export function IssueLetterDialog({ orgId, employee, candidates, onClose, onIssued }: { orgId: string; employee?: Employee; candidates?: Employee[]; onClose: () => void; onIssued: (msg: string) => void }) {
+export function IssueLetterDialog({
+  orgId,
+  employee,
+  candidates,
+  onClose,
+  onIssued,
+}: {
+  orgId: string;
+  employee?: Employee;
+  candidates?: Employee[];
+  onClose: () => void;
+  onIssued: (msg: string) => void;
+}) {
   const { branchName } = useWorkspace();
   const data = useAsync(async () => {
     const [templates, defaults] = await Promise.all([listTemplates(orgId), templateDefaults(orgId)]);
@@ -296,8 +323,7 @@ export function IssueLetterDialog({ orgId, employee, candidates, onClose, onIssu
         />
         {(elsewhere.length > 0 || offers.length > 0) && (
           <p className="muted small">
-            {elsewhere.length > 0 && ht.letterNotForBranch(elsewhere.map(labelOf).join(', '), branchId ? branchName(branchId) : ht.headOffice)}{' '}
-            {offers.length > 0 && ht.letterOffersElsewhere}
+            {elsewhere.length > 0 && ht.letterNotForBranch(elsewhere.map(labelOf).join(', '), branchId ? branchName(branchId) : ht.headOffice)} {offers.length > 0 && ht.letterOffersElsewhere}
           </p>
         )}
         <div className="form-grid">

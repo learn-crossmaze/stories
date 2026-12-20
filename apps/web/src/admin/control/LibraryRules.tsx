@@ -172,13 +172,7 @@ export function LibraryRulesPage() {
       ) : (
         <>
           <Form key={org.id} orgId={org.id} rules={data.data.rules} defaults={data.data.defaults} onSaved={data.reload} />
-          <BranchRules
-            orgId={org.id}
-            org={data.data.rules}
-            branches={branches.filter((b) => b.status === 'ACTIVE')}
-            own={data.data.branches ?? {}}
-            onSaved={data.reload}
-          />
+          <BranchRules orgId={org.id} org={data.data.rules} branches={branches.filter((b) => b.status === 'ACTIVE')} own={data.data.branches ?? {}} onSaved={data.reload} />
           <RefundLimitSection orgId={org.id} branches={branches.filter((b) => b.status === 'ACTIVE')} />
         </>
       )}

@@ -8,7 +8,13 @@ import { type Permission, PERMISSION_CODES } from '../generated/rbac';
 
 const claims = (o: StoriesClaims['o'], sa = false): StoriesClaims => ({ v: 1, sa, o });
 const member = (uid: string, roles: StaffMembership['roles'], branchIds: string[]): StaffMembership => ({
-  uid, orgId: 'corp', email: `${uid}@x.in`, displayName: uid, roles, branchIds, status: 'ACTIVE',
+  uid,
+  orgId: 'corp',
+  email: `${uid}@x.in`,
+  displayName: uid,
+  roles,
+  branchIds,
+  status: 'ACTIVE',
 });
 
 describe('claims', () => {
@@ -59,7 +65,10 @@ describe('navigation', () => {
   // 2026-12-20: My interviews is for those who have been booked to interview in this organization (their profile's
   // interviewsIn, set by hiring-bookInterview), not for everyone (docs/HIRING.md §1).
   it('shows My interviews only to those booked to interview in the organization', () => {
-    const mine = (person: { interviewsIn?: string[] }) => visibleMenu(emp, 'corp', undefined, person).filter(isGroup).flatMap((g) => g.items.map((i) => i.label));
+    const mine = (person: { interviewsIn?: string[] }) =>
+      visibleMenu(emp, 'corp', undefined, person)
+        .filter(isGroup)
+        .flatMap((g) => g.items.map((i) => i.label));
     expect(mine({})).not.toContain('My interviews');
     expect(mine({ interviewsIn: ['elsewhere'] })).not.toContain('My interviews');
     expect(mine({ interviewsIn: ['corp'] })).toContain('My interviews');
@@ -239,7 +248,11 @@ describe('navigation', () => {
     // 'purchasing' since they see the branch's purchase orders (2026-12-19); 'branchOps' since they report problems, fill
     // in checklists and see the branch's assets (2026-12-18, D67); 'organization' since they record incidents and anyone
     // may be shown a password (2026-12-20). Staff and Master control stay dropped.
-    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'money', 'purchasing', 'branchOps', 'organization', 'me', 'help']);
+    expect(
+      visibleMenu(lib, 'corp')
+        .filter(isGroup)
+        .map((g) => g.id),
+    ).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'money', 'purchasing', 'branchOps', 'organization', 'me', 'help']);
   });
 });
 

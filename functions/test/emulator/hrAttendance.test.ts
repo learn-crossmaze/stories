@@ -42,9 +42,7 @@ beforeEach(async () => {
   }
   const idOf = async (u: TestUser) => (await db.collection(`orgs/${org}/employees`).where('uid', '==', u.uid).get()).docs[0].id;
   [workerId, libId] = await Promise.all([idOf(worker), idOf(lib)]);
-  shiftId = (
-    await call<{ shiftId: string }>(schedule.saveShift, hr, { orgId: org, name: 'Morning', start: '09:30', end: '18:00', breakMinutes: 30, graceMinutes: 10 })
-  ).shiftId;
+  shiftId = (await call<{ shiftId: string }>(schedule.saveShift, hr, { orgId: org, name: 'Morning', start: '09:30', end: '18:00', breakMinutes: 30, graceMinutes: 10 })).shiftId;
   await call(schedule.assignShift, bm, { orgId: org, employeeId: workerId, shiftId, weeklyOffs: ['SUN'] });
   await call(schedule.assignShift, bm, { orgId: org, employeeId: libId, shiftId, weeklyOffs: ['SUN'] });
 });

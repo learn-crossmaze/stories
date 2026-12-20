@@ -31,8 +31,7 @@ function storedChoices(cfg: ModuleConfig, branchId: string | null): Record<Modul
  * where its one switch is, and those with one switch for the whole organization (policy circulars) only on the
  * organization's list (the server refuses them anywhere else).
  */
-const switchedHere = (headOffice: boolean, branchId: string | null) =>
-  MODULE_KEYS.filter((k) => (!headOfficeOnly(k) || (headOffice && !branchId)) && (!orgWideOnly(k) || !branchId));
+const switchedHere = (headOffice: boolean, branchId: string | null) => MODULE_KEYS.filter((k) => (!headOfficeOnly(k) || (headOffice && !branchId)) && (!orgWideOnly(k) || !branchId));
 
 function Switches({ orgId, headOffice, cfg, editable, onSaved }: { orgId: string; headOffice: boolean; cfg: ModuleConfig; editable: boolean; onSaved: () => void }) {
   const { branches, branchName } = useWorkspace();

@@ -4,8 +4,7 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'website',
   title: 'Website and enquiries',
-  summary:
-    'Change what storiesforall.in shows (contact details, branch pages, offers, jobs, blog posts, festival greetings, testimonials) and follow up the enquiries and calls it brings in.',
+  summary: 'Change what storiesforall.in shows (contact details, branch pages, offers, jobs, blog posts, festival greetings, testimonials) and follow up the enquiries and calls it brings in.',
   where: 'Website; Enquiries → Submissions, Calls',
   roles: ['WEBSITE_EDITOR', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'],
   routes: [paths.web],
@@ -33,7 +32,7 @@ export const guide: Guide = {
       title: 'Follow up an enquiry',
       steps: [
         'Open Submissions. "To follow up" lists the enquiries nobody has handled yet: membership enquiries, messages, franchise enquiries and job applications.',
-        'Call or WhatsApp the person from the row; download a job applicant\'s CV from the enquiry.',
+        "Call or WhatsApp the person from the row; download a job applicant's CV from the enquiry.",
         'Write a note on the enquiry, or press "Mark followed up" on its row (Undo is offered).',
         'Calls lists every tap on a call or WhatsApp button, by branch and page. Both pages can be exported to CSV.',
       ],
@@ -50,7 +49,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
-    'Website Editors (and a Branch Owner with all branches) can change everything; Branch Owners and Senior Librarians change their own branches\' pages and enquiries.',
+    "Website Editors (and a Branch Owner with all branches) can change everything; Branch Owners and Senior Librarians change their own branches' pages and enquiries.",
     'Offers show only between their dates once published, and stop by themselves.',
     'Every save and publish is in the audit log; publishes are also listed on the Website overview.',
     'Who is told about each new enquiry is set in Connections.',

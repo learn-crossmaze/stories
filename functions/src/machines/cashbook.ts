@@ -20,7 +20,13 @@ export const cashHandoverMachine = new StateMachine<CashHandoverStatus>({
   },
   initial: ['SUBMITTED'],
   transitions: [
-    { from: 'SUBMITTED', to: 'RECEIVED', note: 'The receiver counted it and confirms the amount (a difference from what was handed over is flagged).', permission: 'cash.manage', action: 'cash.handoverReceive' },
+    {
+      from: 'SUBMITTED',
+      to: 'RECEIVED',
+      note: 'The receiver counted it and confirms the amount (a difference from what was handed over is flagged).',
+      permission: 'cash.manage',
+      action: 'cash.handoverReceive',
+    },
     { from: 'SUBMITTED', to: 'RETURNED', note: 'The receiver sends it back, with a reason.', permission: 'cash.manage', action: 'cash.handoverReturn' },
     { from: 'SUBMITTED', to: 'WITHDRAWN', note: 'The branch takes it back before it was received, with a reason.', permission: 'cash.manage', action: 'cash.handoverWithdraw' },
   ],

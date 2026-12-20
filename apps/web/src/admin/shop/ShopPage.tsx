@@ -56,7 +56,11 @@ function SellDialog({ orgId, branchId, onClose, onDone }: { orgId: string; branc
     setTouched(true);
     if (!member || !linesOk) return;
     const r = await sellAtCounter(orgId, branchId, {
-      memberId: member.id, lines: lines.map((l) => ({ itemId: l.itemId, qty: Number(l.qty) })), method, reference: reference.trim(), handOver: handNow,
+      memberId: member.id,
+      lines: lines.map((l) => ({ itemId: l.itemId, qty: Number(l.qty) })),
+      method,
+      reference: reference.trim(),
+      handOver: handNow,
       ...(mayShort && short.trim().length >= 3 ? { shortReason: short.trim() } : {}),
     });
     onDone(sh.sold(r.number, r.receiptNumber));
@@ -104,7 +108,10 @@ function SellDialog({ orgId, branchId, onClose, onDone }: { orgId: string; branc
                   label={sh.lineN(i + 1)}
                   value={l.itemId}
                   onChange={(itemId) => set(i, { itemId })}
-                  options={[{ value: '', label: sh.pickItem }, ...forSale.filter((it) => it.id === l.itemId || !lines.some((x) => x.itemId === it.id)).map((it) => ({ value: it.id, label: `${it.name} · ${money(it.priceMinor)}` }))]}
+                  options={[
+                    { value: '', label: sh.pickItem },
+                    ...forSale.filter((it) => it.id === l.itemId || !lines.some((x) => x.itemId === it.id)).map((it) => ({ value: it.id, label: `${it.name} · ${money(it.priceMinor)}` })),
+                  ]}
                 />
                 <TextField name={`lines.${i}.qty`} type="number" label={sh.qty} value={l.qty} onChange={(qty) => set(i, { qty })} error={touched && !whole(l.qty) ? sh.qtyError : undefined} />
                 {lines.length > 1 && (
@@ -171,7 +178,12 @@ function BranchOrders({ orgId, branchId }: { orgId: string; branchId: string }) 
             {sh.sell}
           </button>
         )}
-        <SelectField<OrderStatus | ''> label={sh.filter} value={status} onChange={setStatus} options={[{ value: '', label: sh.filterAll }, ...ORDER_STATUSES.map((s) => ({ value: s, label: sh.status[s] }))]} />
+        <SelectField<OrderStatus | ''>
+          label={sh.filter}
+          value={status}
+          onChange={setStatus}
+          options={[{ value: '', label: sh.filterAll }, ...ORDER_STATUSES.map((s) => ({ value: s, label: sh.status[s] }))]}
+        />
       </div>
       {message && <Notice tone="ok">{message}</Notice>}
       {act.error && <Notice tone="error">{act.error}</Notice>}

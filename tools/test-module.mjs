@@ -18,7 +18,12 @@ import { fileURLToPath } from 'node:url';
 import { AREAS, parseArgs, pick, SUITES } from './lib/test-areas.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const testFiles = (dir) => (existsSync(`${root}${dir}`) ? readdirSync(`${root}${dir}`).filter((f) => /\.test\.[cm]?[jt]sx?$/.test(f)).sort() : []);
+const testFiles = (dir) =>
+  existsSync(`${root}${dir}`)
+    ? readdirSync(`${root}${dir}`)
+        .filter((f) => /\.test\.[cm]?[jt]sx?$/.test(f))
+        .sort()
+    : [];
 
 // Runs unconditionally (no "is this the main module?" test, which a symlinked path fools into running nothing and
 // reporting success); the areas and the rules that pick files are in tools/lib/test-areas.mjs.
@@ -35,7 +40,11 @@ if (args.includes('--list')) {
     const p = pick([area], testFiles);
     console.log(`\n${area}: ${Object.values(p).flat().join(', ') || '(no test files)'}`);
   }
-  const none = Object.entries(SUITES).flatMap(([suite, { dir }]) => testFiles(dir).filter((f) => !everyArea[suite].includes(f)).map((f) => `${dir}/${f}`));
+  const none = Object.entries(SUITES).flatMap(([suite, { dir }]) =>
+    testFiles(dir)
+      .filter((f) => !everyArea[suite].includes(f))
+      .map((f) => `${dir}/${f}`),
+  );
   console.log(`\nIn no area: ${none.join(', ') || 'none'}`);
   process.exit(0);
 }
@@ -59,8 +68,7 @@ const run = (label, command, cwd = root) => {
   }
 };
 const list = (suite) => files[suite].map(SUITES[suite].as).join(' ');
-const firebase = (only, command) =>
-  `npx firebase emulators:exec --project demo-stories --only ${only}${config ? ` --config ${config}` : ''} "${command}"`;
+const firebase = (only, command) => `npx firebase emulators:exec --project demo-stories --only ${only}${config ? ` --config ${config}` : ''} "${command}"`;
 const emulator = !args.includes('--no-emulator');
 const backend = files.functionsUnit.length || (emulator && files.functionsEmulator.length);
 
@@ -74,7 +82,6 @@ if (files.site.length) run('Type check (website)', 'npm run typecheck -w apps/si
 if (files.functionsUnit.length) run('Functions unit tests', `npx vitest run ${list('functionsUnit')}`, `${root}functions`);
 if (files.web.length) run('Web app tests', `npm run test -w apps/web -- ${list('web')}`);
 if (files.site.length) run('Website tests', `npm run test -w apps/site -- ${list('site')}`);
-if (emulator && files.functionsEmulator.length)
-  run('Functions emulator tests', firebase('firestore,auth,storage', `cd functions && npx vitest run ${list('functionsEmulator')}`));
+if (emulator && files.functionsEmulator.length) run('Functions emulator tests', firebase('firestore,auth,storage', `cd functions && npx vitest run ${list('functionsEmulator')}`));
 if (emulator && files.rules.length) run('Security Rules tests', firebase('firestore', `npx vitest run ${list('rules')}`));
 console.log(`\n${names.join(', ')}: all checks passed.${emulator ? '' : ' (Emulator suites skipped: --no-emulator.)'}`);

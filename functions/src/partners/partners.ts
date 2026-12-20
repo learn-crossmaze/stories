@@ -44,7 +44,10 @@ const partnerFields = {
   code: partnerCode,
   contact: z.strictObject({
     name: z.string().trim().min(2).max(80),
-    phone: z.string().trim().regex(/^\+?[0-9 ]{8,16}$/, 'must be a valid phone number'),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9 ]{8,16}$/, 'must be a valid phone number'),
     email: z.email().trim().max(200).nullable().default(null),
   }),
   branchId: id.nullable(),
@@ -73,9 +76,20 @@ const iso = (v: unknown) => (v instanceof Timestamp ? v.toDate().toISOString() :
 function partnerRow(snap: FirebaseFirestore.DocumentSnapshot) {
   const p = snap.data() as Partner & { createdAt?: unknown; updatedAt?: unknown };
   return {
-    id: snap.id, name: p.name, kind: p.kind, code: p.code, contact: p.contact, branchId: p.branchId, terms: p.terms,
-    startDate: p.startDate, renewalDate: p.renewalDate, remindDays: p.remindDays, status: p.status, memberCount: p.memberCount ?? 0,
-    note: p.note ?? '', updatedAt: iso(p.updatedAt),
+    id: snap.id,
+    name: p.name,
+    kind: p.kind,
+    code: p.code,
+    contact: p.contact,
+    branchId: p.branchId,
+    terms: p.terms,
+    startDate: p.startDate,
+    renewalDate: p.renewalDate,
+    remindDays: p.remindDays,
+    status: p.status,
+    memberCount: p.memberCount ?? 0,
+    note: p.note ?? '',
+    updatedAt: iso(p.updatedAt),
   };
 }
 
@@ -181,16 +195,13 @@ export const save = command(
     await actor.require('partners.manage', orgId, placeOf(fields.branchId), tx);
     const old = partnerId ? await loadPartner(tx, orgId, partnerId) : null;
     if (old) await actor.require('partners.manage', orgId, placeOf(old.p.branchId), tx);
-    const [codeIndex, branch] = await Promise.all([
-      tx.get(partnerCodeRef(orgId, fields.code)),
-      fields.branchId ? tx.get(db.doc(`orgs/${orgId}/branches/${fields.branchId}`)) : null,
-    ]);
+    const [codeIndex, branch] = await Promise.all([tx.get(partnerCodeRef(orgId, fields.code)), fields.branchId ? tx.get(db.doc(`orgs/${orgId}/branches/${fields.branchId}`)) : null]);
     await checkPlans(tx, orgId, fields.terms);
     if (branch && (!branch.exists || branch.get('status') !== 'ACTIVE')) throw errors.notFound('Branch');
     if (old?.p.status === 'ENDED') throw errors.conflict('PARTNER_ENDED');
     if (codeIndex.exists && codeIndex.get('partnerId') !== partnerId) throw errors.conflict('PARTNER_CODE_TAKEN', undefined, 'code');
     if (old && old.p.branchId !== fields.branchId && (old.p.memberCount ?? 0) > 0) {
-      throw errors.invalid("Members are linked to this partner at its branch: unlink them before moving it to another branch.", 'branchId');
+      throw errors.invalid('Members are linked to this partner at its branch: unlink them before moving it to another branch.', 'branchId');
     }
     const ref = old?.ref ?? partnersCol(orgId).doc();
     if (old && old.p.code !== fields.code) tx.delete(partnerCodeRef(orgId, old.p.code));
@@ -200,12 +211,21 @@ export const save = command(
       tx.update(ref, { ...after, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
     } else {
       tx.create(ref, {
-        ...after, status: partnerMachine.start('ACTIVE'), memberCount: 0, remindedFor: null, lapsedTold: false,
-        createdAt: FieldValue.serverTimestamp(), createdBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
+        ...after,
+        status: partnerMachine.start('ACTIVE'),
+        memberCount: 0,
+        remindedFor: null,
+        lapsedTold: false,
+        createdAt: FieldValue.serverTimestamp(),
+        createdBy: actor.uid,
+        updatedAt: FieldValue.serverTimestamp(),
       });
     }
     recordAudit(tx, doer(actor, requestId), orgId, {
-      action: old ? 'partner.update' : 'partner.create', entityType: 'partner', entityId: ref.id, branchId: fields.branchId,
+      action: old ? 'partner.update' : 'partner.create',
+      entityType: 'partner',
+      entityId: ref.id,
+      branchId: fields.branchId,
       before: old ? { name: old.p.name, code: old.p.code, branchId: old.p.branchId, terms: old.p.terms, startDate: old.p.startDate, renewalDate: old.p.renewalDate } : null,
       after: { name: fields.name, code: fields.code, branchId: fields.branchId, terms: fields.terms, startDate: fields.startDate, renewalDate: fields.renewalDate },
     });
@@ -217,91 +237,93 @@ export const save = command(
  * Renews a tie-up to a new renewal date (after the current one and after today): an active one stays active; a lapsed
  * one is active again, and its terms apply to plans sold from now on.
  */
-export const renew = command(
-  'partners-renew',
-  z.strictObject({ orgId: id, partnerId: id, renewalDate: date }),
-  async ({ actor, input, requestId }, tx) => {
-    const { ref, p } = await loadPartner(tx, input.orgId, input.partnerId);
-    await actor.require('partners.manage', input.orgId, placeOf(p.branchId), tx);
-    if (p.status === 'ENDED') throw errors.conflict('PARTNER_ENDED');
-    if (input.renewalDate <= p.renewalDate || input.renewalDate <= dateKeyIST(new Date())) {
-      throw errors.invalid('Choose a renewal date after the current one and after today.', 'renewalDate');
-    }
-    const status = p.status === 'LAPSED' ? partnerMachine.assert(p.status, 'ACTIVE', { action: 'partner.renew' }) : p.status;
-    tx.update(ref, { status, renewalDate: input.renewalDate, remindedFor: null, lapsedTold: false, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
-    recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'partner.renew', entityType: 'partner', entityId: input.partnerId, branchId: p.branchId,
-      before: { status: p.status, renewalDate: p.renewalDate }, after: { status, renewalDate: input.renewalDate },
-    });
-    return { status, renewalDate: input.renewalDate };
-  },
-);
+export const renew = command('partners-renew', z.strictObject({ orgId: id, partnerId: id, renewalDate: date }), async ({ actor, input, requestId }, tx) => {
+  const { ref, p } = await loadPartner(tx, input.orgId, input.partnerId);
+  await actor.require('partners.manage', input.orgId, placeOf(p.branchId), tx);
+  if (p.status === 'ENDED') throw errors.conflict('PARTNER_ENDED');
+  if (input.renewalDate <= p.renewalDate || input.renewalDate <= dateKeyIST(new Date())) {
+    throw errors.invalid('Choose a renewal date after the current one and after today.', 'renewalDate');
+  }
+  const status = p.status === 'LAPSED' ? partnerMachine.assert(p.status, 'ACTIVE', { action: 'partner.renew' }) : p.status;
+  tx.update(ref, { status, renewalDate: input.renewalDate, remindedFor: null, lapsedTold: false, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
+  recordAudit(tx, doer(actor, requestId), input.orgId, {
+    action: 'partner.renew',
+    entityType: 'partner',
+    entityId: input.partnerId,
+    branchId: p.branchId,
+    before: { status: p.status, renewalDate: p.renewalDate },
+    after: { status, renewalDate: input.renewalDate },
+  });
+  return { status, renewalDate: input.renewalDate };
+});
 
 /**
  * Ends a tie-up for good, with a reason. Its members stay linked (their history), but pay normal prices from their next
  * plan; its code is freed for another partner.
  */
-export const end = command(
-  'partners-end',
-  z.strictObject({ orgId: id, partnerId: id, reason }),
-  async ({ actor, input, requestId }, tx) => {
-    const { ref, p } = await loadPartner(tx, input.orgId, input.partnerId);
-    await actor.require('partners.manage', input.orgId, placeOf(p.branchId), tx);
-    if (p.status === 'ENDED') throw errors.conflict('PARTNER_ENDED');
-    const status = partnerMachine.assert(p.status, 'ENDED', { action: 'partner.end' });
-    tx.update(ref, { status, endedReason: input.reason, endedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
-    tx.delete(partnerCodeRef(input.orgId, p.code));
-    recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'partner.end', entityType: 'partner', entityId: input.partnerId, branchId: p.branchId,
-      before: { status: p.status }, after: { status }, reason: input.reason,
-    });
-    return { status };
-  },
-);
+export const end = command('partners-end', z.strictObject({ orgId: id, partnerId: id, reason }), async ({ actor, input, requestId }, tx) => {
+  const { ref, p } = await loadPartner(tx, input.orgId, input.partnerId);
+  await actor.require('partners.manage', input.orgId, placeOf(p.branchId), tx);
+  if (p.status === 'ENDED') throw errors.conflict('PARTNER_ENDED');
+  const status = partnerMachine.assert(p.status, 'ENDED', { action: 'partner.end' });
+  tx.update(ref, { status, endedReason: input.reason, endedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
+  tx.delete(partnerCodeRef(input.orgId, p.code));
+  recordAudit(tx, doer(actor, requestId), input.orgId, {
+    action: 'partner.end',
+    entityType: 'partner',
+    entityId: input.partnerId,
+    branchId: p.branchId,
+    before: { status: p.status },
+    after: { status },
+    reason: input.reason,
+  });
+  return { status };
+});
 
 // ------------------------------------------------------------------ members
 
 /** Staff link a member to an active partner with their home branch (a member is linked to one partner at a time). */
-export const link = command(
-  'partners-link',
-  z.strictObject({ orgId: id, partnerId: id, memberId: id }),
-  async ({ actor, input, requestId }, tx) => {
-    const { snap: memberSnap, member } = await loadMember(tx, input.orgId, input.memberId);
-    await actor.require('partners.manage', input.orgId, member.homeBranchId, tx);
-    const { ref, p } = await loadPartner(tx, input.orgId, input.partnerId);
-    if (member.partner?.partnerId) throw errors.conflict('PARTNER_LINKED');
-    if (member.status === 'CLOSED') throw errors.conflict('MEMBER_INACTIVE', 'This membership is closed.');
-    if (p.status !== 'ACTIVE') throw errors.conflict('PARTNER_NOT_ACTIVE');
-    if (!partnerAt(p, member.homeBranchId)) throw errors.conflict('PARTNER_OTHER_BRANCH');
-    const partner = linkMember(tx, ref, p, 'STAFF');
-    tx.update(memberSnap.ref, { partner, updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'partner.link', entityType: 'member', entityId: input.memberId, branchId: member.homeBranchId, memberId: input.memberId,
-      after: { partnerId: input.partnerId, name: p.name, via: 'STAFF' },
-    });
-    return { partnerId: input.partnerId, name: p.name };
-  },
-);
+export const link = command('partners-link', z.strictObject({ orgId: id, partnerId: id, memberId: id }), async ({ actor, input, requestId }, tx) => {
+  const { snap: memberSnap, member } = await loadMember(tx, input.orgId, input.memberId);
+  await actor.require('partners.manage', input.orgId, member.homeBranchId, tx);
+  const { ref, p } = await loadPartner(tx, input.orgId, input.partnerId);
+  if (member.partner?.partnerId) throw errors.conflict('PARTNER_LINKED');
+  if (member.status === 'CLOSED') throw errors.conflict('MEMBER_INACTIVE', 'This membership is closed.');
+  if (p.status !== 'ACTIVE') throw errors.conflict('PARTNER_NOT_ACTIVE');
+  if (!partnerAt(p, member.homeBranchId)) throw errors.conflict('PARTNER_OTHER_BRANCH');
+  const partner = linkMember(tx, ref, p, 'STAFF');
+  tx.update(memberSnap.ref, { partner, updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, doer(actor, requestId), input.orgId, {
+    action: 'partner.link',
+    entityType: 'member',
+    entityId: input.memberId,
+    branchId: member.homeBranchId,
+    memberId: input.memberId,
+    after: { partnerId: input.partnerId, name: p.name, via: 'STAFF' },
+  });
+  return { partnerId: input.partnerId, name: p.name };
+});
 
 /**
  * Unlinks a member from their partner, with a reason. Their current plan keeps the price it was sold at; their next
  * one is at normal prices.
  */
-export const unlink = command(
-  'partners-unlink',
-  z.strictObject({ orgId: id, partnerId: id, memberId: id, reason }),
-  async ({ actor, input, requestId }, tx) => {
-    const { snap: memberSnap, member } = await loadMember(tx, input.orgId, input.memberId);
-    await actor.require('partners.manage', input.orgId, member.homeBranchId, tx);
-    const partnerRef = partnersCol(input.orgId).doc(input.partnerId);
-    const partnerSnap = await tx.get(partnerRef);
-    if (member.partner?.partnerId !== input.partnerId) throw errors.conflict('PARTNER_NOT_LINKED');
-    if (partnerSnap.exists) tx.update(partnerRef, { memberCount: FieldValue.increment(-1), updatedAt: FieldValue.serverTimestamp() });
-    tx.update(memberSnap.ref, { partner: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'partner.unlink', entityType: 'member', entityId: input.memberId, branchId: member.homeBranchId, memberId: input.memberId,
-      before: { partnerId: input.partnerId, name: member.partner.name }, reason: input.reason,
-    });
-    return { unlinked: true };
-  },
-);
+export const unlink = command('partners-unlink', z.strictObject({ orgId: id, partnerId: id, memberId: id, reason }), async ({ actor, input, requestId }, tx) => {
+  const { snap: memberSnap, member } = await loadMember(tx, input.orgId, input.memberId);
+  await actor.require('partners.manage', input.orgId, member.homeBranchId, tx);
+  const partnerRef = partnersCol(input.orgId).doc(input.partnerId);
+  const partnerSnap = await tx.get(partnerRef);
+  if (member.partner?.partnerId !== input.partnerId) throw errors.conflict('PARTNER_NOT_LINKED');
+  if (partnerSnap.exists) tx.update(partnerRef, { memberCount: FieldValue.increment(-1), updatedAt: FieldValue.serverTimestamp() });
+  tx.update(memberSnap.ref, { partner: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, doer(actor, requestId), input.orgId, {
+    action: 'partner.unlink',
+    entityType: 'member',
+    entityId: input.memberId,
+    branchId: member.homeBranchId,
+    memberId: input.memberId,
+    before: { partnerId: input.partnerId, name: member.partner.name },
+    reason: input.reason,
+  });
+  return { unlinked: true };
+});

@@ -407,7 +407,18 @@ describe('joining with an invitation', () => {
     expect(await joined(hr, applicationId, {}, requestId)).toEqual(r);
     expect(r).toMatchObject({ employeeId, welcomeEmail: 'SENDING', invited: { inviteId: expect.any(String), linkNo: 1 } });
     const invite = (await db.doc(`invites/${r.invited!.inviteId}`).get()).data()!;
-    expect(invite).toMatchObject({ kind: 'STAFF', status: 'PENDING', email: MEERA, roles: ['EMPLOYEE'], branchIds: [central], source: 'HIRING', employeeId, applicationId, sentLinkNo: 1, sentWith: 'joining_welcome' });
+    expect(invite).toMatchObject({
+      kind: 'STAFF',
+      status: 'PENDING',
+      email: MEERA,
+      roles: ['EMPLOYEE'],
+      branchIds: [central],
+      source: 'HIRING',
+      employeeId,
+      applicationId,
+      sentLinkNo: 1,
+      sentWith: 'joining_welcome',
+    });
     // One email: the joining email, carrying the invitation's link (no invitation email of its own). It is sent
     // from Invite, not queued, so the link is kept nowhere (only its digest, on the invitation).
     expect(logOnlyEmail.sent.filter((m) => m.to === MEERA)).toHaveLength(1);
@@ -464,7 +475,11 @@ describe('the places of an opening', () => {
   it('two candidates marked joined at once for the last place: one takes it, the other is told in plain words', async () => {
     const { openingId } = await addOpening(bm, { positions: 2 });
     const offers: { applicationId: string }[] = [];
-    for (const [name, phone, email] of [['Asha Rao', '+91 98765 10001', 'asha@example.test'], ['Bela Shah', '+91 98765 10002', 'bela@example.test'], ['Kiran Das', '+91 98765 10003', 'kiran@example.test']]) {
+    for (const [name, phone, email] of [
+      ['Asha Rao', '+91 98765 10001', 'asha@example.test'],
+      ['Bela Shah', '+91 98765 10002', 'bela@example.test'],
+      ['Kiran Das', '+91 98765 10003', 'kiran@example.test'],
+    ]) {
       const { applicationId } = await addApplication(bm, openingId, { name, phone, email });
       await move(bm, applicationId, 'SHORTLISTED');
       await call(applications.makeOffer, bm, { orgId: org, applicationId });
@@ -548,9 +563,21 @@ describe("the website's job applications", () => {
     const path = filePath('cv', { submissionId: id, file: 'resume.pdf' });
     await saveFile(path, Buffer.from(PDF, 'base64'), { contentType: 'application/pdf' });
     await db.doc(`siteSubmissions/${id}`).set({
-      form: 'JOB', name: 'Ravi Kumar', phone: '98765 11111', email: 'ravi@example.test', message: 'I love books.', experience: 'Two years at a school library',
-      branchId: null, branchName: null, orgId: null, jobId: null, jobTitle: 'Librarian', resume: { path, name: 'ravi.pdf', type: 'application/pdf' },
-      handled: false, createdAt: Timestamp.now(), ...over,
+      form: 'JOB',
+      name: 'Ravi Kumar',
+      phone: '98765 11111',
+      email: 'ravi@example.test',
+      message: 'I love books.',
+      experience: 'Two years at a school library',
+      branchId: null,
+      branchName: null,
+      orgId: null,
+      jobId: null,
+      jobTitle: 'Librarian',
+      resume: { path, name: 'ravi.pdf', type: 'application/pdf' },
+      handled: false,
+      createdAt: Timestamp.now(),
+      ...over,
     });
   }
 

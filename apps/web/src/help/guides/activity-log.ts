@@ -4,8 +4,7 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'activity-log',
   title: 'Activity log',
-  summary:
-    'Every change anyone makes in Stories is recorded: who did what, to which record, and when. The details (before and after) show only to people who may see that kind of record.',
+  summary: 'Every change anyone makes in Stories is recorded: who did what, to which record, and when. The details (before and after) show only to people who may see that kind of record.',
   where: 'Organization → Audit log',
   roles: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN'],
   routes: [paths.adminAudit],
@@ -15,15 +14,15 @@ export const guide: Guide = {
       steps: [
         'Open Organization → Audit log. The newest entries come first: when, the action, the record and who did it.',
         'Choose a branch to see only its entries, or "All my branches".',
-        'Open an entry\'s Details to see the values before and after.',
+        "Open an entry's Details to see the values before and after.",
         'Press a record\'s name ("Show only this record") to follow its changes; "Show all records" goes back.',
       ],
     },
     {
-      title: 'A member\'s or employee\'s own history',
+      title: "A member's or employee's own history",
       steps: [
-        'On a member\'s page, the Audit trail tab lists everything done for that member (loans, payments, reservations, deposits).',
-        'On an employee\'s profile, the History tab lists the changes to their record with the dates they apply from.',
+        "On a member's page, the Audit trail tab lists everything done for that member (loans, payments, reservations, deposits).",
+        "On an employee's profile, the History tab lists the changes to their record with the dates they apply from.",
       ],
     },
   ],

@@ -22,7 +22,10 @@ export const FILE_TYPES: { type: string; ext: string; matches: (b: Buffer) => bo
 export const uploadOf = (maxBytes: number) =>
   z.strictObject({
     fileName: z.string().trim().min(1).max(120),
-    content: z.string().min(8).max(Math.ceil((maxBytes * 4) / 3) + 4),
+    content: z
+      .string()
+      .min(8)
+      .max(Math.ceil((maxBytes * 4) / 3) + 4),
   });
 
 /** A file sent with a command (5 MB at most). */

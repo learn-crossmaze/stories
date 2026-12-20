@@ -36,7 +36,16 @@ export function wireTaps() {
     const card = a.closest<HTMLElement>('.card, section, footer');
     const branch = a.dataset.tapName || card?.querySelector('h3, h1')?.textContent?.trim() || '';
     const place = card?.querySelector('h2, h3')?.textContent?.trim() || (a.closest('footer') ? 'Footer' : '');
-    const body = JSON.stringify({ channel: whatsapp ? 'whatsapp' : 'phone', number, branch: branch.slice(0, 80), page: location.pathname, place: place.slice(0, 120), source: source(), visit, device: device() });
+    const body = JSON.stringify({
+      channel: whatsapp ? 'whatsapp' : 'phone',
+      number,
+      branch: branch.slice(0, 80),
+      page: location.pathname,
+      place: place.slice(0, 120),
+      source: source(),
+      visit,
+      device: device(),
+    });
     try {
       if (!navigator.sendBeacon?.('/api/tap', body)) void fetch('/api/tap', { method: 'POST', body, keepalive: true });
     } catch {

@@ -54,7 +54,16 @@ const overview = () => ({
       variables: [{ key: 'member_name', label: 'Member', sample: 'Asha' }],
       body: BODY,
       added: !!own,
-      template: { event: e.key, enabled: own?.enabled ?? false, name: `stories_${e.key}`, language: 'en', body: own?.body ?? BODY, status: own?.status ?? 'NOT_SUBMITTED', reason: null, metaId: own?.metaId ?? null },
+      template: {
+        event: e.key,
+        enabled: own?.enabled ?? false,
+        name: `stories_${e.key}`,
+        language: 'en',
+        body: own?.body ?? BODY,
+        status: own?.status ?? 'NOT_SUBMITTED',
+        reason: null,
+        metaId: own?.metaId ?? null,
+      },
     };
   }),
 });
@@ -179,7 +188,11 @@ describe('submitAllTemplates', () => {
     world.hold.forEach((go) => go());
     world.hold = null;
     const result = await run;
-    expect(sent('whatsapp-submitTemplate').map((c) => c.event).sort()).toEqual(['book_lost', 'books_issued', 'books_returned']);
+    expect(
+      sent('whatsapp-submitTemplate')
+        .map((c) => c.event)
+        .sort(),
+    ).toEqual(['book_lost', 'books_issued', 'books_returned']);
     expect(world.together).toBe(3);
     expect(result.sent.sort()).toEqual(['book_lost', 'books_issued']);
     expect(result.failed).toEqual([{ event: 'books_returned', label: 'Books returned', error: 'WhatsApp: There is already English content for this template.' }]);
@@ -329,7 +342,11 @@ describe('the WhatsApp page', () => {
     // Both reworded ones and the never-sent one are counted, and the reworded ones are really sent.
     await user.click(await screen.findByRole('button', { name: wt.submitAll(3) }));
     expect(await screen.findByText(wt.submittedAll(2, 0))).toBeInTheDocument();
-    expect(sent('whatsapp-submitTemplate').map((c) => c.event).sort()).toEqual(['books_issued', 'books_returned']);
+    expect(
+      sent('whatsapp-submitTemplate')
+        .map((c) => c.event)
+        .sort(),
+    ).toEqual(['books_issued', 'books_returned']);
     expect(world.saved.books_issued).toMatchObject({ status: 'PENDING', body: `${BODY} Thank you for reading with us.` });
     expect(world.saved.books_returned.status).toBe('PENDING');
     // The one Meta already had under that name is linked, not sent again; it is the only one to switch on.

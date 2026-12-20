@@ -6,8 +6,13 @@ import type { PublicSnapshot } from './data';
 
 const SITE = 'https://storiesforall.in';
 const SCHEMA_DAY: Record<string, string> = {
-  MON: 'https://schema.org/Monday', TUE: 'https://schema.org/Tuesday', WED: 'https://schema.org/Wednesday', THU: 'https://schema.org/Thursday',
-  FRI: 'https://schema.org/Friday', SAT: 'https://schema.org/Saturday', SUN: 'https://schema.org/Sunday',
+  MON: 'https://schema.org/Monday',
+  TUE: 'https://schema.org/Tuesday',
+  WED: 'https://schema.org/Wednesday',
+  THU: 'https://schema.org/Thursday',
+  FRI: 'https://schema.org/Friday',
+  SAT: 'https://schema.org/Saturday',
+  SUN: 'https://schema.org/Sunday',
 };
 const PERIOD_NAME: Record<string, string> = { MONTHLY: 'monthly', QUARTERLY: '3 months', HALF_YEARLY: '6 months', ANNUAL: 'yearly' };
 const amount = (minor: number) => (minor / 100).toFixed(2);

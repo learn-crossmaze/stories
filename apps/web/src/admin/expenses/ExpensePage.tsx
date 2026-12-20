@@ -203,7 +203,9 @@ export function ExpensePage() {
             ))}
         </dl>
       </section>
-      {open === 'edit' && <ExpenseDialog orgId={org.id} branchId={e.branchId} existing={e} onClose={() => setOpen(null)} onSaved={(r, sent) => after(sent ? ex.submitted(r.number) : ex.saved(r.number))} />}
+      {open === 'edit' && (
+        <ExpenseDialog orgId={org.id} branchId={e.branchId} existing={e} onClose={() => setOpen(null)} onSaved={(r, sent) => after(sent ? ex.submitted(r.number) : ex.saved(r.number))} />
+      )}
       {open === 'withdraw' && (
         <Dialog title={ex.withdrawTitle} onClose={() => setOpen(null)} narrow busy={action.busy}>
           <p className="muted">{ex.withdrawBody}</p>

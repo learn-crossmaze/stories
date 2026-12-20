@@ -49,12 +49,14 @@ const lotusPond: Design = (r, p) => {
   s += sun(sx, 300, 105, '#ffc93c');
   s += `<ellipse cx="540" cy="525" rx="490" ry="118" fill="#8fd3f0" ${OUTLINE}/>`;
   for (let i = 0; i < 5; i++) {
-    const x = between(r, 180, 900), y = 455 + i * 32 + between(r, -6, 6);
+    const x = between(r, 180, 900),
+      y = 455 + i * 32 + between(r, -6, 6);
     s += `<path d="M${n(x - 45)} ${n(y)} h90" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".75"/>`;
   }
   const pads = whole(r, 1, 3);
   for (let i = 0; i < pads; i++) {
-    const x = 200 + (680 / pads) * (i + 0.5) + between(r, -40, 40), y = between(r, 460, 480);
+    const x = 200 + (680 / pads) * (i + 0.5) + between(r, -40, 40),
+      y = between(r, 460, 480);
     s += `<path d="M${n(x)} ${n(y)} l${n(between(r, 30, 50))} -12 a52 18 0 1 1 -10 -8 z" fill="#3f9b52" ${OUTLINE}/>`;
   }
   const count = whole(r, 2, 3);
@@ -63,9 +65,13 @@ const lotusPond: Design = (r, p) => {
     const big = count === 3 && i === 1 ? 1.5 : count === 2 ? 1.4 : 1.2;
     s += lotus(x, between(r, 560, 585) - (count === 3 && i === 1 ? 10 : 0), big, pick(r, [p.acc[0], p.acc[1], p.acc[4]]), '#ffd6e5');
   });
-  for (const [x, side] of [[between(r, 70, 110), 1], [between(r, 970, 1010), -1]] as const) {
+  for (const [x, side] of [
+    [between(r, 70, 110), 1],
+    [between(r, 970, 1010), -1],
+  ] as const) {
     for (let j = 0; j < 3; j++) {
-      const bx = x + side * j * 26, h = 200 - j * 45;
+      const bx = x + side * j * 26,
+        h = 200 - j * 45;
       s += `<path d="M${n(bx)} 600 q${n(side * 10)} ${n(-h / 2)} ${n(side * 4)} ${n(-h)}" fill="none" stroke="#3f9b52" stroke-width="9" stroke-linecap="round"/>`;
       s += `<rect x="${n(bx + side * 4 - 9)}" y="${n(600 - h - 8)}" width="18" height="52" rx="9" fill="#8d5a3b" ${OUTLINE}/>`;
     }
@@ -96,10 +102,13 @@ const catStretch: Design = (r, p) => {
   const left = r() < 0.5;
   let s = sun(left ? between(r, 830, 900) : between(r, 180, 250), between(r, 140, 180), 72, '#ffc93c');
   s += cloud(left ? between(r, 260, 380) : between(r, 700, 820), between(r, 150, 210), 0.8);
-  const matCol = pick(r, p.acc), cx = between(r, 520, 580);
+  const matCol = pick(r, p.acc),
+    cx = between(r, 520, 580);
   s += `<rect x="${n(cx - 300)}" y="606" width="600" height="30" rx="15" fill="${matCol}" ${OUTLINE}/>`;
   s += stretchingCat(cx + 20, 606, '#f4a259', '#d9822b', p.ink);
-  const rolls = whole(r, 1, 2), rx = left ? 70 : 860, others = p.acc.filter((c) => c !== matCol);
+  const rolls = whole(r, 1, 2),
+    rx = left ? 70 : 860,
+    others = p.acc.filter((c) => c !== matCol);
   for (let i = 0; i < rolls; i++) s += rolledMat(rx + (left ? 0 : i * 18), 640 - i * 62, 150, 31, others[(i + whole(r, 0, 3)) % others.length]);
   const px = left ? between(r, 920, 960) : between(r, 110, 150);
   for (let j = 0; j < 5; j++) s += leaf(px, 540, between(r, 80, 110), j % 2 ? GREEN : '#3f9b52', -150 + j * 30 + between(r, -6, 6));
@@ -112,21 +121,35 @@ const catStretch: Design = (r, p) => {
 
 /** Doctors' Day A: a stethoscope wrapped round a big heart with a heartbeat line. */
 const stethoHeart: Design = (r, p) => {
-  const hx = between(r, 500, 580), hy = 360, hs = 125, flip = r() < 0.5 ? 1 : -1;
+  const hx = between(r, 500, 580),
+    hy = 360,
+    hs = 125,
+    flip = r() < 0.5 ? 1 : -1;
   let s = '';
-  const slots = [[120, 120], [960, 120], [150, 320], [930, 320], [320, 70], [770, 70]];
+  const slots = [
+    [120, 120],
+    [960, 120],
+    [150, 320],
+    [930, 320],
+    [320, 70],
+    [770, 70],
+  ];
   for (let i = 0; i < slots.length; i++) {
-    const x = slots[i][0] + between(r, -30, 30), y = slots[i][1] + between(r, -25, 25);
-    const k = whole(r, 0, 2), c = pick(r, p.acc);
+    const x = slots[i][0] + between(r, -30, 30),
+      y = slots[i][1] + between(r, -25, 25);
+    const k = whole(r, 0, 2),
+      c = pick(r, p.acc);
     s += k === 0 ? plus(x, y, between(r, 18, 26), c) : k === 1 ? sparkle(x, y, between(r, 14, 22), c) : heart(x, y, between(r, 16, 22), c);
   }
   s += heart(hx, hy, hs, pick(r, ['#f45b69', '#ff6f91', '#ef476f']));
   s += `<path d="M${n(hx - 110)} ${n(hy + 5)} h40 l22 -48 l30 100 l28 -92 l20 40 h60" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const ex = hx + flip * 10, tube = `M${n(ex - 95)} 60 Q${n(ex - 110)} 180 ${n(ex)} 205 Q${n(ex + 110)} 180 ${n(ex + 95)} 60 M${n(ex)} 205 C${n(ex + flip * 330)} 200 ${n(ex + flip * 330)} 600 ${n(ex + flip * 60)} 600 S${n(ex - flip * 300)} 580 ${n(ex - flip * 300)} 500`;
+  const ex = hx + flip * 10,
+    tube = `M${n(ex - 95)} 60 Q${n(ex - 110)} 180 ${n(ex)} 205 Q${n(ex + 110)} 180 ${n(ex + 95)} 60 M${n(ex)} 205 C${n(ex + flip * 330)} 200 ${n(ex + flip * 330)} 600 ${n(ex + flip * 60)} 600 S${n(ex - flip * 300)} 580 ${n(ex - flip * 300)} 500`;
   s += `<path d="${tube}" fill="none" stroke="#fff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>`;
   s += `<path d="${tube}" fill="none" stroke="${p.ink}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>`;
   for (const side of [-1, 1]) s += `<circle cx="${n(ex + side * 95)}" cy="52" r="16" fill="${p.acc[3]}" ${OUTLINE}/>`;
-  const cx = ex - flip * 300, cy = 450;
+  const cx = ex - flip * 300,
+    cy = 450;
   s += `<circle cx="${n(cx)}" cy="${cy}" r="52" fill="#b0bec5" ${OUTLINE}/><circle cx="${n(cx)}" cy="${cy}" r="32" fill="${pick(r, p.acc)}"/><circle cx="${n(cx - 10)}" cy="${cy - 10}" r="9" fill="#fff" opacity=".6"/>`;
   return s;
 };
@@ -153,17 +176,21 @@ function teddy(x: number, y: number, fur: string, light: string, ink: string, ti
 
 /** Doctors' Day B: a first-aid kit, a teddy with a plaster and a thermometer. */
 const firstAid: Design = (r, p) => {
-  const kitCol = pick(r, [p.acc[0], p.acc[2], p.acc[4]]), swap = r() < 0.5;
-  const kx = swap ? between(r, 600, 660) : between(r, 420, 480), tx = swap ? between(r, 250, 300) : between(r, 780, 830);
+  const kitCol = pick(r, [p.acc[0], p.acc[2], p.acc[4]]),
+    swap = r() < 0.5;
+  const kx = swap ? between(r, 600, 660) : between(r, 420, 480),
+    tx = swap ? between(r, 250, 300) : between(r, 780, 830);
   let s = '';
   for (let i = 0; i < 5; i++) s += plus(between(r, 80, 1000), between(r, 50, 200), between(r, 14, 22), pick(r, p.acc));
-  s += `<path d="M${n(kx - 70)} 360 v-50 a26 26 0 0 1 26 -26 h88 a26 26 0 0 1 26 26 v50" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round"/>
+  s +=
+    `<path d="M${n(kx - 70)} 360 v-50 a26 26 0 0 1 26 -26 h88 a26 26 0 0 1 26 26 v50" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round"/>
 <path d="M${n(kx - 70)} 360 v-50 a26 26 0 0 1 26 -26 h88 a26 26 0 0 1 26 26 v50" fill="none" stroke="${p.ink}" stroke-width="22" stroke-linecap="round"/>
 <rect x="${n(kx - 190)}" y="350" width="380" height="290" rx="34" fill="${kitCol}" ${OUTLINE}/>
 <rect x="${n(kx - 190)}" y="420" width="380" height="16" fill="#fff" opacity=".35"/>
 <circle cx="${n(kx)}" cy="510" r="88" fill="#fff"/>` + plus(kx, 510, 62, kitCol, false);
   s += teddy(tx, 640, '#c98b5a', '#f1d3b3', '#5a3a22', between(r, -6, 6));
-  const thx = swap ? between(r, 880, 940) : between(r, 140, 200), tilt = swap ? 18 : -18;
+  const thx = swap ? between(r, 880, 940) : between(r, 140, 200),
+    tilt = swap ? 18 : -18;
   s += `<g transform="rotate(${tilt} ${n(thx)} 640)"><rect x="${n(thx - 24)}" y="330" width="48" height="300" rx="24" fill="#fff" ${soft(p, 6)}/>
 <rect x="${n(thx - 8)}" y="380" width="16" height="230" rx="8" fill="#e8382a"/><circle cx="${n(thx)}" cy="610" r="34" fill="#e8382a" ${OUTLINE}/>
 <path d="M${n(thx + 12)} 400 h10 M${n(thx + 12)} 440 h10 M${n(thx + 12)} 480 h10 M${n(thx + 12)} 520 h10" stroke="${p.ink}" stroke-width="4" stroke-linecap="round" opacity=".4"/></g>`;
@@ -189,7 +216,8 @@ const trophy: Design = (r, p) => {
   let s = confetti(r, p.acc, 36);
   s += medal(between(r, 150, 210), between(r, 280, 330), 58, '#ffc93c', [p.acc[0], p.acc[2]], between(r, -8, 4));
   s += medal(between(r, 870, 930), between(r, 250, 300), 52, '#c0c8d0', [p.acc[1], p.acc[4]], between(r, -4, 8));
-  const gold = '#ffc93c', deep = '#f0a500';
+  const gold = '#ffc93c',
+    deep = '#f0a500';
   s += `<path d="M${n(tx - 150)} 200 c-110 0 -110 150 20 170 M${n(tx + 150)} 200 c110 0 110 150 -20 170" fill="none" stroke="#fff" stroke-width="40" stroke-linecap="round"/>
 <path d="M${n(tx - 150)} 200 c-110 0 -110 150 20 170 M${n(tx + 150)} 200 c110 0 110 150 -20 170" fill="none" stroke="${deep}" stroke-width="28" stroke-linecap="round"/>
 <path d="M${n(tx - 175)} 150 h350 q0 260 -175 270 q-175 -10 -175 -270 z" fill="${gold}" ${OUTLINE}/>
@@ -225,7 +253,15 @@ function football(x: number, y: number, R: number, p: Palette, spin: number) {
 
 /** Sports Day B: a football, cricket bat and ball, shuttlecock, cones and a skipping rope on the grass. */
 const playground: Design = (r, p) => {
-  let s = bunting(40, 30, 1040, 30, [...p.acc].sort(() => r() - 0.5), 11, 30);
+  let s = bunting(
+    40,
+    30,
+    1040,
+    30,
+    [...p.acc].sort(() => r() - 0.5),
+    11,
+    30,
+  );
   s += cloud(between(r, 400, 460), between(r, 190, 220), 0.75);
   s += `<path d="M30 600 q270 -40 520 -10 t500 0 v50 h-1020 z" fill="${GREEN}" opacity=".55"/>`;
   // cricket stumps with a bat leaning on them
@@ -246,7 +282,8 @@ const playground: Design = (r, p) => {
 <path d="M${n(fx - 190)} 632 q130 30 220 0 t180 -10" fill="none" stroke="${rc}" stroke-width="10" stroke-linecap="round"/>
 <rect x="${n(fx - 260)}" y="618" width="76" height="30" rx="15" fill="${p.ink}" ${OUTLINE}/><rect x="${n(fx + 206)}" y="606" width="76" height="30" rx="15" fill="${p.ink}" ${OUTLINE}/>`;
   // shuttlecock flying with motion lines
-  const shx = between(r, 760, 820), shy = between(r, 210, 250);
+  const shx = between(r, 760, 820),
+    shy = between(r, 210, 250);
   s += `<g transform="rotate(${n(between(r, 30, 50))} ${n(shx)} ${n(shy)})">
 <path d="M${n(shx - 42)} ${n(shy)} l-32 -140 h148 l-32 140 z" fill="#fff" ${soft(p)}/>
 <path d="M${n(shx - 16)} ${n(shy)} l-10 -138 M${n(shx + 16)} ${n(shy)} l10 -138" stroke="${p.ink}" stroke-width="4" opacity=".25"/>
@@ -254,7 +291,8 @@ const playground: Design = (r, p) => {
 <path d="M${n(shx - 44)} ${n(shy + 10)} h88 a44 44 0 0 1 -88 0 z" fill="#fff4c2" ${OUTLINE}/></g>`;
   for (let i = 0; i < 3; i++) s += `<path d="M${n(shx - 120 - i * 22)} ${n(shy + 80 + i * 32)} l-80 46" stroke="${p.ink}" stroke-width="7" stroke-linecap="round" opacity=".2"/>`;
   // cones on the right
-  const cones = whole(r, 2, 3), cc = pick(r, p.acc);
+  const cones = whole(r, 2, 3),
+    cc = pick(r, p.acc);
   spaced(r, cones, cones === 2 ? 880 : 850, 990, 8).forEach((x, i) => {
     const h = i === 0 ? 150 : 115;
     s += `<path d="M${n(x - 56)} 630 L${n(x - 16)} ${n(630 - h)} h32 L${n(x + 56)} 630 z" fill="${cc}" ${OUTLINE}/>
@@ -299,19 +337,25 @@ function globe(x: number, y: number, R: number, tilt: number) {
 
 /** Teachers' Day A: an apple on a stack of books, with a pencil pot and a globe. */
 const booksApple: Design = (r, p) => {
-  const bx = between(r, 500, 580), books = whole(r, 3, 4), cols = [...p.acc].sort(() => r() - 0.5);
+  const bx = between(r, 500, 580),
+    books = whole(r, 3, 4),
+    cols = [...p.acc].sort(() => r() - 0.5);
   let s = '';
   for (let i = 0; i < 4; i++) s += star(between(r, 80, 1000), between(r, 40, 150), between(r, 14, 22), pick(r, p.acc), between(r, 0, 1));
   let y = 640;
   for (let i = 0; i < books; i++) {
-    const w = between(r, 320, 360) - i * 18, h = between(r, 74, 86), x = bx - w / 2 + between(r, -18, 18);
+    const w = between(r, 320, 360) - i * 18,
+      h = between(r, 74, 86),
+      x = bx - w / 2 + between(r, -18, 18);
     y -= h;
     s += `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" rx="10" fill="${cols[i % cols.length]}" ${OUTLINE}/>
 <rect x="${n(x + w - 26)}" y="${n(y + 10)}" width="20" height="${n(h - 20)}" rx="4" fill="#fff" opacity=".8"/>
 <rect x="${n(x + 26)}" y="${n(y + h / 2 - 7)}" width="${n(w * 0.4)}" height="14" rx="7" fill="#fff" opacity=".45"/>`;
   }
   s += apple(bx + between(r, -40, 40), y + 4, 1.4);
-  const left = r() < 0.5, px = left ? between(r, 160, 200) : between(r, 880, 920), gx = left ? between(r, 880, 900) : between(r, 180, 200);
+  const left = r() < 0.5,
+    px = left ? between(r, 160, 200) : between(r, 880, 920),
+    gx = left ? between(r, 880, 900) : between(r, 180, 200);
   const items = whole(r, 3, 4);
   for (let i = 0; i < items; i++) {
     const a = -90 + (i - (items - 1) / 2) * 12;
@@ -324,7 +368,8 @@ const booksApple: Design = (r, p) => {
 
 /** Teachers' Day B: a little chalkboard with doodles, an apple on its ledge and crayons in front. */
 const chalkboard: Design = (r, p) => {
-  const cx = between(r, 510, 570), chalk = 'stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".9"';
+  const cx = between(r, 510, 570),
+    chalk = 'stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".9"';
   let s = `<path d="M${n(cx - 230)} 640 L${n(cx - 160)} 120 M${n(cx + 230)} 640 L${n(cx + 160)} 120" stroke="#fff" stroke-width="34" stroke-linecap="round"/>
 <path d="M${n(cx - 230)} 640 L${n(cx - 160)} 120 M${n(cx + 230)} 640 L${n(cx + 160)} 120" stroke="${WOOD}" stroke-width="22" stroke-linecap="round"/>
 <rect x="${n(cx - 270)}" y="110" width="540" height="350" rx="24" fill="${WOOD}" ${OUTLINE}/>
@@ -340,9 +385,11 @@ const chalkboard: Design = (r, p) => {
       }
       return d;
     },
-    (x: number, y: number) => `<path d="M${n(x - 50)} ${n(y - 5)} L${n(x)} ${n(y - 55)} L${n(x + 50)} ${n(y - 5)} M${n(x - 38)} ${n(y - 15)} V${n(y + 55)} H${n(x + 38)} V${n(y - 15)} M${n(x - 12)} ${n(y + 55)} v-36 h24 v36" ${chalk}/>`,
+    (x: number, y: number) =>
+      `<path d="M${n(x - 50)} ${n(y - 5)} L${n(x)} ${n(y - 55)} L${n(x + 50)} ${n(y - 5)} M${n(x - 38)} ${n(y - 15)} V${n(y + 55)} H${n(x + 38)} V${n(y - 15)} M${n(x - 12)} ${n(y + 55)} v-36 h24 v36" ${chalk}/>`,
     (x: number, y: number) => star(x, y, 56, 'none', 0).replace(/stroke="#fff" stroke-width="4"/, 'stroke="#fff" stroke-width="7" opacity=".9"'),
-    (x: number, y: number) => `<path d="M${n(x)} ${n(y + 40)} C${n(x - 80)} ${n(y - 10)} ${n(x - 40)} ${n(y - 70)} ${n(x)} ${n(y - 25)} C${n(x + 40)} ${n(y - 70)} ${n(x + 80)} ${n(y - 10)} ${n(x)} ${n(y + 40)} Z" ${chalk}/>`,
+    (x: number, y: number) =>
+      `<path d="M${n(x)} ${n(y + 40)} C${n(x - 80)} ${n(y - 10)} ${n(x - 40)} ${n(y - 70)} ${n(x)} ${n(y - 25)} C${n(x + 40)} ${n(y - 70)} ${n(x + 80)} ${n(y - 10)} ${n(x)} ${n(y + 40)} Z" ${chalk}/>`,
     (x: number, y: number) => {
       let d = `<path d="M${n(x)} ${n(y + 60)} V${n(y + 10)}" ${chalk}/><circle cx="${n(x)}" cy="${n(y - 15)}" r="12" ${chalk}/>`;
       for (let i = 0; i < 6; i++) {
@@ -358,7 +405,9 @@ const chalkboard: Design = (r, p) => {
   s += `<rect x="${n(cx + 120)}" y="434" width="40" height="14" rx="6" fill="#fff" ${soft(p, 3)}/>`;
   s += apple(cx - between(r, 120, 170), 452, 0.62);
   // crayons on the floor in front of the easel
-  const count = whole(r, 3, 5), left = r() < 0.5, x0 = left ? between(r, 40, 60) : between(r, 820, 835);
+  const count = whole(r, 3, 5),
+    left = r() < 0.5,
+    x0 = left ? between(r, 40, 60) : between(r, 820, 835);
   for (let i = 0; i < count; i++) s += crayon(x0 + between(r, -6, 6), 640 - i * 26 - between(r, 0, 4), 170, 30, p.acc[i % p.acc.length], between(r, -6, 6));
   s += `<g transform="translate(${left ? n(between(r, 880, 920)) : n(between(r, 140, 180))} 560)">${star(0, 0, 50, pick(r, p.acc), between(r, 0, 1))}</g>`;
   return s;
@@ -382,8 +431,13 @@ const wheel = (x: number, y: number, R: number, ink: string) =>
 
 /** Children's Day A: a toy train carrying blocks, with balloons tied on and a kite above. */
 const toyTrain: Design = (r, p) => {
-  const cars = whole(r, 2, 3), carW = 170, gap = 26, engW = 230;
-  const total = engW + cars * (carW + gap), x0 = 540 - total / 2 + between(r, -30, 30), base = 600;
+  const cars = whole(r, 2, 3),
+    carW = 170,
+    gap = 26,
+    engW = 230;
+  const total = engW + cars * (carW + gap),
+    x0 = 540 - total / 2 + between(r, -30, 30),
+    base = 600;
   const cols = [...p.acc].sort(() => r() - 0.5);
   let s = `<path d="M40 640 H1040" stroke="${p.ink}" stroke-width="8" stroke-linecap="round" opacity=".25"/>`;
   for (let x = 60; x < 1040; x += 60) s += `<rect x="${x}" y="634" width="30" height="12" rx="4" fill="${WOOD}" opacity=".6"/>`;
@@ -397,12 +451,16 @@ const toyTrain: Design = (r, p) => {
     s += wheel(x + 42, base + 6, 30, p.ink) + wheel(x + carW - 42, base + 6, 30, p.ink);
     const kind = (i + whole(r, 0, 2)) % 3;
     if (kind === 0) s += block(x + 22, base - 120, 62, cols[(i + 2) % 5], '#fff') + block(x + 92, base - 120, 52, cols[(i + 3) % 5], '#fff');
-    else if (kind === 1) s += `<circle cx="${n(x + 60)}" cy="${base - 160}" r="40" fill="${cols[(i + 2) % 5]}" ${OUTLINE}/><path d="M${n(x + 22)} ${base - 160} h76" stroke="#fff" stroke-width="8"/>` + block(x + 104, base - 120, 50, cols[(i + 3) % 5], '#fff');
+    else if (kind === 1)
+      s +=
+        `<circle cx="${n(x + 60)}" cy="${base - 160}" r="40" fill="${cols[(i + 2) % 5]}" ${OUTLINE}/><path d="M${n(x + 22)} ${base - 160} h76" stroke="#fff" stroke-width="8"/>` +
+        block(x + 104, base - 120, 50, cols[(i + 3) % 5], '#fff');
     else s += star(x + carW / 2, base - 170, 52, '#ffc93c', between(r, -0.3, 0.3));
     tops.push(x + carW / 2);
     x += carW + gap;
   }
-  const ec = cols[cars % cols.length], ex = x;
+  const ec = cols[cars % cols.length],
+    ex = x;
   s += `<rect x="${n(ex)}" y="${base - 120}" width="${engW - 40}" height="110" rx="18" fill="${ec}" ${OUTLINE}/>
 <rect x="${n(ex)}" y="${base - 240}" width="110" height="140" rx="18" fill="${cols[(cars + 1) % 5]}" ${OUTLINE}/>
 <rect x="${n(ex + 22)}" y="${base - 214}" width="66" height="54" rx="12" fill="#fff" ${soft(p, 4)}/>
@@ -414,7 +472,8 @@ const toyTrain: Design = (r, p) => {
   const sx = ex + engW - 72;
   s += `<circle cx="${n(sx + 20)}" cy="${base - 240}" r="24" fill="#fff" ${soft(p, 4)}/><circle cx="${n(sx + 60)}" cy="${base - 288}" r="32" fill="#fff" ${soft(p, 4)}/><circle cx="${n(sx + 110)}" cy="${base - 345}" r="40" fill="#fff" ${soft(p, 4)}/>`;
   // balloons tied to the last carriage
-  const tie = tops[0], bc = whole(r, 2, 3);
+  const tie = tops[0],
+    bc = whole(r, 2, 3);
   for (let i = 0; i < bc; i++) s += balloon(tie - 60 + i * 60 + between(r, -10, 10), base - 120 - 256 - 63 + between(r, -20, 0) - (i === 1 ? 40 : 0), cols[(i + 1) % 5], p.ink, r, 50);
   s += kite(between(r, 760, 880), between(r, 100, 140), 0.75, pick(r, p.acc), pick(r, p.acc), between(r, -15, 15));
   return s;
@@ -422,7 +481,8 @@ const toyTrain: Design = (r, p) => {
 
 /** A red rose with a curled bud; (x, y) is the middle of the flower. */
 function rose(x: number, y: number, R: number) {
-  const red = '#e8283c', dark = '#b81d30';
+  const red = '#e8283c',
+    dark = '#b81d30';
   return `<path d="M${n(x)} ${n(y + R * 0.9)} V${n(y + R * 3.4)}" stroke="#fff" stroke-width="26" stroke-linecap="round"/>
 <path d="M${n(x)} ${n(y + R * 0.9)} V${n(y + R * 3.4)}" stroke="#3f9b52" stroke-width="16" stroke-linecap="round"/>
 ${leaf(x, y + R * 2.1, R * 1.3, GREEN, -35)}${leaf(x, y + R * 2.7, R * 1.2, GREEN, -150)}
@@ -435,15 +495,19 @@ ${leaf(x, y + R * 2.1, R * 1.3, GREEN, -35)}${leaf(x, y + R * 2.7, R * 1.2, GREE
 
 /** Children's Day B: a red rose among balloons and confetti, with building blocks on the floor. */
 const roseBalloons: Design = (r, p) => {
-  const cols = [...p.acc].sort(() => r() - 0.5), rx = between(r, 510, 570);
+  const cols = [...p.acc].sort(() => r() - 0.5),
+    rx = between(r, 510, 570);
   let s = confetti(r, p.acc, 16, { x0: 40, x1: 360, y0: 20, y1: 420 }) + confetti(r, p.acc, 16, { x0: 720, x1: 1040, y0: 20, y1: 420 });
-  const bl = whole(r, 1, 2), br = 3 - bl;
+  const bl = whole(r, 1, 2),
+    br = 3 - bl;
   for (let i = 0; i < bl; i++) s += balloon(between(r, 120, 160) + i * 110, between(r, 120, 170) + i * 50, cols[i], p.ink, r, 54);
   for (let i = 0; i < br; i++) s += balloon(between(r, 920, 960) - i * 110, between(r, 120, 170) + i * 50, cols[(i + 2) % 5], p.ink, r, 54);
   s += rose(rx, 200, 105);
   s += `<path d="M${n(rx - 60)} 470 q60 30 120 0 l-20 34 l20 30 q-60 -24 -120 0 l20 -30 z" fill="${pick(r, p.acc)}" ${OUTLINE}/>`;
   // blocks on the floor, a tower on one side and a pair on the other
-  const left = r() < 0.5, tx = left ? between(r, 140, 190) : between(r, 820, 870), ox = left ? between(r, 780, 830) : between(r, 160, 210);
+  const left = r() < 0.5,
+    tx = left ? between(r, 140, 190) : between(r, 820, 870),
+    ox = left ? between(r, 780, 830) : between(r, 160, 210);
   const tower = whole(r, 2, 3);
   for (let i = 0; i < tower; i++) s += block(tx + between(r, -6, 6), 640 - i * 92, 90, cols[(i + 1) % 5], '#fff');
   s += block(ox, 640, 84, cols[3], '#fff') + block(ox + 104, 640, 84, cols[4], '#fff') + block(ox + 52 + between(r, -8, 8), 556, 78, cols[0], '#fff');

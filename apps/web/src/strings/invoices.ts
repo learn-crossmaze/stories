@@ -23,8 +23,7 @@ export const iv = {
 
   // ---- the invoices page
   invoicesTitle: 'Tax invoices and credit notes',
-  invoicesIntro:
-    'Every payment a branch with a GSTIN takes has a tax invoice; every refund of it a credit note. They are numbered without gaps for each financial year and never changed once issued.',
+  invoicesIntro: 'Every payment a branch with a GSTIN takes has a tax invoice; every refund of it a credit note. They are numbered without gaps for each financial year and never changed once issued.',
   tabList: 'Invoices and credit notes',
   tabSummary: 'Monthly GST summary',
   month: 'Month',
@@ -63,8 +62,7 @@ export const iv = {
   setUp: 'Set up GST invoices',
 
   // ---- the summary
-  summaryIntro:
-    'What the month’s GST return asks for, for each GSTIN: the invoices and credit notes issued, and the sales to members (B2C) by tax rate and place of supply, after credit notes.',
+  summaryIntro: 'What the month’s GST return asks for, for each GSTIN: the invoices and credit notes issued, and the sales to members (B2C) by tax rate and place of supply, after credit notes.',
   summaryEmpty: 'No invoices or credit notes this month',
   invoicesLine: 'Invoices issued',
   creditNotesLine: 'Credit notes issued',
@@ -188,7 +186,8 @@ export const iv = {
 
   // ---- approvals
   approvalsTitle: 'Discount approvals',
-  approvalsIntro: 'Plans sold with a discount above the amount staff may give. Approve one and the payment can be taken; reject it and the plan is cancelled, to be sold again. Nobody decides their own.',
+  approvalsIntro:
+    'Plans sold with a discount above the amount staff may give. Approve one and the payment can be taken; reject it and the plan is cancelled, to be sold again. Nobody decides their own.',
   approvalsEmpty: 'Nothing waiting for approval',
   colGivenBy: 'Given by',
   colPlan: 'Plan',

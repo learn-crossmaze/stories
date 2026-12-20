@@ -101,14 +101,16 @@ export const listEnquiries = (orgId: string, branchId: string, view: ListView = 
 export const enquiryForm = (orgId: string, branchId: string) => call<{ owners: Owner[]; plans: { id: string; name: string }[] }>('enquiries-form', { orgId, branchId });
 export const getEnquiry = (orgId: string, enquiryId: string) => call<EnquiryDetail>('enquiries-get', { orgId, enquiryId });
 /** The day's list: today's follow-ups and the latest overdue ones (`moreOverdue`: older overdue ones were left off). */
-export const dueFollowUps = (orgId: string, branchId: string, mine = false) =>
-  call<{ today: string; items: DueItem[]; moreOverdue?: boolean }>('enquiries-due', { orgId, branchId, mine });
+export const dueFollowUps = (orgId: string, branchId: string, mine = false) => call<{ today: string; items: DueItem[]; moreOverdue?: boolean }>('enquiries-due', { orgId, branchId, mine });
 /** One branch's figures, or (`branchId` null) every branch's where Enquiries is On: then no branch is sent at all. */
-export const enquiriesOverview = (orgId: string, branchId: string | null, months: Overview['months']) =>
-  call<Overview>('enquiries-overview', { orgId, ...(branchId ? { branchId } : {}), months });
+export const enquiriesOverview = (orgId: string, branchId: string | null, months: Overview['months']) => call<Overview>('enquiries-overview', { orgId, ...(branchId ? { branchId } : {}), months });
 
-export const createEnquiry = (orgId: string, branchId: string, input: EnquiryInput, extra: { referrerCode?: string; followUpOn?: string | null; followUpNote?: string; allowDuplicate?: boolean } = {}) =>
-  command<{ enquiryId: string }>('enquiries-create', { orgId, branchId, ...input, ...extra });
+export const createEnquiry = (
+  orgId: string,
+  branchId: string,
+  input: EnquiryInput,
+  extra: { referrerCode?: string; followUpOn?: string | null; followUpNote?: string; allowDuplicate?: boolean } = {},
+) => command<{ enquiryId: string }>('enquiries-create', { orgId, branchId, ...input, ...extra });
 export const updateEnquiry = (orgId: string, enquiryId: string, version: number, input: EnquiryInput, allowDuplicate = false) =>
   command<{ enquiryId: string }>('enquiries-update', { orgId, enquiryId, version, ...input, allowDuplicate });
 export const setEnquiryStatus = (orgId: string, enquiryId: string, change: { status: 'CONTACTED' | 'VISIT_BOOKED' | 'LOST'; lostReason?: LostReason | null; note?: string; visitOn?: string | null }) =>

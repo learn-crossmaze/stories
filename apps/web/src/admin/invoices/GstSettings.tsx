@@ -4,7 +4,18 @@
 // functions/src/invoices/settings.ts.
 import { useState } from 'react';
 
-import { CHARGE_KINDS, type ChargeKind, type ChargeTax, GSTIN_SHAPE, invoiceSettings, type InvoiceSettings, type Registration, saveBranchRegistration, saveInvoiceSettings, SERIES_SHAPE } from '../../data/invoices';
+import {
+  CHARGE_KINDS,
+  type ChargeKind,
+  type ChargeTax,
+  GSTIN_SHAPE,
+  invoiceSettings,
+  type InvoiceSettings,
+  type Registration,
+  saveBranchRegistration,
+  saveInvoiceSettings,
+  SERIES_SHAPE,
+} from '../../data/invoices';
 import { STATE_CODES, stateName } from '../../shared/states';
 import { ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
@@ -37,12 +48,32 @@ function RegistrationFields({ value, onChange, touched }: { value: Registration;
   const set = (change: Partial<Registration>) => onChange({ ...value, ...change });
   return (
     <>
-      <TextField name="registration.legalName" label={iv.legalName} hint={iv.legalNameHint} value={value.legalName} onChange={(legalName) => set({ legalName })} error={touched ? e.legalName : undefined} />
+      <TextField
+        name="registration.legalName"
+        label={iv.legalName}
+        hint={iv.legalNameHint}
+        value={value.legalName}
+        onChange={(legalName) => set({ legalName })}
+        error={touched ? e.legalName : undefined}
+      />
       <TextField name="registration.gstin" label={iv.gstin} hint={iv.gstinHint} value={value.gstin} onChange={(gstin) => set({ gstin: gstin.toUpperCase() })} error={touched ? e.gstin : undefined} />
       <SelectField name="registration.stateCode" label={iv.state} hint={iv.stateHint} value={value.stateCode} onChange={(stateCode) => set({ stateCode })} options={stateOptions} />
       <TextField name="registration.address" label={iv.address} value={value.address} onChange={(address) => set({ address })} />
-      <TextField name="registration.invoiceSeries" label={iv.invoiceSeries} hint={iv.seriesHint} value={value.invoiceSeries} onChange={(invoiceSeries) => set({ invoiceSeries: invoiceSeries.toUpperCase() })} error={touched ? e.invoiceSeries : undefined} />
-      <TextField name="registration.creditNoteSeries" label={iv.creditNoteSeries} value={value.creditNoteSeries} onChange={(creditNoteSeries) => set({ creditNoteSeries: creditNoteSeries.toUpperCase() })} error={touched ? e.creditNoteSeries : undefined} />
+      <TextField
+        name="registration.invoiceSeries"
+        label={iv.invoiceSeries}
+        hint={iv.seriesHint}
+        value={value.invoiceSeries}
+        onChange={(invoiceSeries) => set({ invoiceSeries: invoiceSeries.toUpperCase() })}
+        error={touched ? e.invoiceSeries : undefined}
+      />
+      <TextField
+        name="registration.creditNoteSeries"
+        label={iv.creditNoteSeries}
+        value={value.creditNoteSeries}
+        onChange={(creditNoteSeries) => set({ creditNoteSeries: creditNoteSeries.toUpperCase() })}
+        error={touched ? e.creditNoteSeries : undefined}
+      />
     </>
   );
 }
@@ -92,8 +123,21 @@ function OrgForm({ orgId, settings, onSaved }: { orgId: string; settings: Invoic
               const e = chargeErrors(k);
               return (
                 <div key={k} className="span-2 form-grid">
-                  <TextField name={`charges.${k}.sac`} label={iv.sac(k)} value={charges[k].sac} onChange={(sac) => setCharges((c) => ({ ...c, [k]: { ...c[k], sac } }))} error={touched ? e.sac : undefined} />
-                  <TextField name={`charges.${k}.ratePercent`} label={iv.rate(k)} type="number" value={charges[k].rate} onChange={(rate) => setCharges((c) => ({ ...c, [k]: { ...c[k], rate } }))} error={touched ? e.rate : undefined} />
+                  <TextField
+                    name={`charges.${k}.sac`}
+                    label={iv.sac(k)}
+                    value={charges[k].sac}
+                    onChange={(sac) => setCharges((c) => ({ ...c, [k]: { ...c[k], sac } }))}
+                    error={touched ? e.sac : undefined}
+                  />
+                  <TextField
+                    name={`charges.${k}.ratePercent`}
+                    label={iv.rate(k)}
+                    type="number"
+                    value={charges[k].rate}
+                    onChange={(rate) => setCharges((c) => ({ ...c, [k]: { ...c[k], rate } }))}
+                    error={touched ? e.rate : undefined}
+                  />
                 </div>
               );
             })}

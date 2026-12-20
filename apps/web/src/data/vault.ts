@@ -51,15 +51,13 @@ export interface Showing {
   at: string | null;
 }
 
-export const listEntries = (orgId: string, branchId: string, show: 'ACTIVE' | 'ARCHIVED' = 'ACTIVE') =>
-  call<{ entries: VaultEntry[]; canManage: boolean }>('vault-list', { orgId, branchId, show });
+export const listEntries = (orgId: string, branchId: string, show: 'ACTIVE' | 'ARCHIVED' = 'ACTIVE') => call<{ entries: VaultEntry[]; canManage: boolean }>('vault-list', { orgId, branchId, show });
 /** Saves an entry; `value` left out keeps the stored password (the server never sends it back). */
 export const saveEntry = (orgId: string, branchId: string, vaultEntryId: string | null, input: EntryInput, value?: string) =>
   command<{ vaultEntryId: string }>('vault-save', { orgId, branchId, vaultEntryId, ...input, ...(value !== undefined ? { value } : {}) });
 export const archiveEntry = (orgId: string, vaultEntryId: string, reason: string) => command('vault-archive', { orgId, vaultEntryId, reason });
 export const restoreEntry = (orgId: string, vaultEntryId: string, reason: string) => command('vault-restore', { orgId, vaultEntryId, reason });
-export const vaultChoices = (orgId: string, branchId: string) =>
-  call<{ staff: StaffRef[]; roles: { id: string; label: string; custom: boolean }[] }>('vault-choices', { orgId, branchId });
+export const vaultChoices = (orgId: string, branchId: string) => call<{ staff: StaffRef[]; roles: { id: string; label: string; custom: boolean }[] }>('vault-choices', { orgId, branchId });
 /** Who had which password shown, newest first: for those who keep the vault. */
 export const vaultReport = (orgId: string, branchId: string | null, vaultEntryId: string | null = null) =>
   call<{ shows: Showing[] }>('vault-report', { orgId, branchId, vaultEntryId }).then((r) => r.shows);

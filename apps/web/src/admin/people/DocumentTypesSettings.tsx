@@ -10,19 +10,7 @@ import { t } from '../../strings';
 import { ht } from '../../strings/hr';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
 
-function TypeDialog({
-  orgId,
-  type,
-  checklist,
-  onClose,
-  onSaved,
-}: {
-  orgId: string;
-  type?: DocumentType;
-  checklist: ChecklistTemplateItem[];
-  onClose: () => void;
-  onSaved: () => void;
-}) {
+function TypeDialog({ orgId, type, checklist, onClose, onSaved }: { orgId: string; type?: DocumentType; checklist: ChecklistTemplateItem[]; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(type?.name ?? '');
   const [category, setCategory] = useState<DocumentCategory>(type?.category ?? 'OTHER');
   const [required, setRequired] = useState(type?.required ?? false);
@@ -65,9 +53,7 @@ function TypeDialog({
             onChange={setChecklistKey}
             options={[{ value: '', label: ht.typeChecklistNone }, ...checklist.map((i) => ({ value: i.key, label: i.label }))]}
           />
-          {hasExpiry && (
-            <TextField label={ht.typeReminderDays} type="number" value={reminderDays} onChange={setReminderDays} error={touched ? errors.reminderDays : undefined} />
-          )}
+          {hasExpiry && <TextField label={ht.typeReminderDays} type="number" value={reminderDays} onChange={setReminderDays} error={touched ? errors.reminderDays : undefined} />}
         </div>
         <fieldset className="choices">
           <legend className="sr-only">{ht.documentTypes}</legend>
@@ -95,7 +81,9 @@ export function DocumentTypesSection({ orgId, checklist }: { orgId: string; chec
   return (
     <section className="section" aria-labelledby="doc-types">
       <div className="page-header-row">
-        <h2 className="sr-only" id="doc-types">{ht.documentTypes}</h2>
+        <h2 className="sr-only" id="doc-types">
+          {ht.documentTypes}
+        </h2>
         <button type="button" className="btn btn-outlined" onClick={() => setEditing('new')}>
           <Icon name="plus" /> {ht.documentTypeNew}
         </button>
@@ -124,9 +112,7 @@ export function DocumentTypesSection({ orgId, checklist }: { orgId: string; chec
                   <td>
                     {x.name}
                     <div className="muted small">
-                      {[x.required && ht.typeFlags.required, x.hasExpiry && `${ht.typeFlags.expiry} (${x.reminderDays}d)`, x.selfUpload && ht.typeFlags.self]
-                        .filter(Boolean)
-                        .join(' · ')}
+                      {[x.required && ht.typeFlags.required, x.hasExpiry && `${ht.typeFlags.expiry} (${x.reminderDays}d)`, x.selfUpload && ht.typeFlags.self].filter(Boolean).join(' · ')}
                     </div>
                   </td>
                   <td>{ht.categories[x.category]}</td>
@@ -151,9 +137,7 @@ export function DocumentTypesSection({ orgId, checklist }: { orgId: string; chec
           </table>
         </TableWrap>
       )}
-      {editing && (
-        <TypeDialog orgId={orgId} type={editing === 'new' ? undefined : editing} checklist={checklist} onClose={() => setEditing(null)} onSaved={types.reload} />
-      )}
+      {editing && <TypeDialog orgId={orgId} type={editing === 'new' ? undefined : editing} checklist={checklist} onClose={() => setEditing(null)} onSaved={types.reload} />}
       {archiving && (
         <ConfirmWithReason
           title={ht.typeArchiveTitle(archiving.name)}

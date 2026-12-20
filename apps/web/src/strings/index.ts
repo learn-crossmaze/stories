@@ -31,10 +31,8 @@ export const t = {
   greeting: (name: string) => `Hello, ${name}`,
   greetingFallback: 'Hello, reader',
   noMembershipTitle: 'No membership linked yet',
-  noMembershipMessage:
-    'Subscriptions open soon. Once you subscribe you can borrow within your plan and exchange books as often as you like.',
-  meNotLinked: (email: string) =>
-    `We couldn't find a library membership for ${email}. Ask your branch to add this email to your membership, then open this page again.`,
+  noMembershipMessage: 'Subscriptions open soon. Once you subscribe you can borrow within your plan and exchange books as often as you like.',
+  meNotLinked: (email: string) => `We couldn't find a library membership for ${email}. Ask your branch to add this email to your membership, then open this page again.`,
   meVerifyEmail: (email: string) => `Verify ${email} first (check your inbox for the link), then open this page again to see your membership.`,
   meViewing: 'Showing membership of',
   meJoinTitle: 'Become a member',
@@ -117,8 +115,7 @@ export const t = {
   upIntro: 'Move to a bigger plan today. The new plan starts as soon as it is paid, and the days left on the current plan are taken off its price.',
   upCurrent: (plan: string, price: string, days: number) => `Current plan: ${plan} · ${price} for ${days} days`,
   upLeft: (left: number, total: number, credit: string) => `${left} of ${total} days left, worth ${credit}`,
-  upHowWorkedOut: (price: string, left: number, total: number, credit: string) =>
-    `${price} × ${left} days left ÷ ${total} days in the term = ${credit} (rounded down to whole rupees).`,
+  upHowWorkedOut: (price: string, left: number, total: number, credit: string) => `${price} × ${left} days left ÷ ${total} days in the term = ${credit} (rounded down to whole rupees).`,
   upChoose: 'Choose the new plan',
   upBooks: (n: number) => `${n} ${n === 1 ? 'book' : 'books'} at a time`,
   upPayNow: (amount: string) => `Pay ${amount} now`,
@@ -194,8 +191,7 @@ export const t = {
   errorGeneric: 'Something went wrong on our side. Please try again.',
   errorNetwork: 'You appear to be offline. Check your connection and try again.',
   errorLoad: "We couldn't load this. Check your connection and try again.",
-  errorServerOutdated:
-    "This feature needs the latest server update, which hasn't been deployed yet. Ask the administrator to run `npm run deploy:backend`, then try again.",
+  errorServerOutdated: "This feature needs the latest server update, which hasn't been deployed yet. Ask the administrator to run `npm run deploy:backend`, then try again.",
   errorIndex: 'This list is still being set up on the server (a database index is building). Try again in a few minutes; if it persists, run the backend deploy again.',
   errorForbidden: "You don't have permission to see this.",
   // A form the server refused (shared/formIssues.tsx): each problem is shown at its field.

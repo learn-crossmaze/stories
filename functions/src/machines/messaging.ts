@@ -100,7 +100,7 @@ export const emailMachine = new StateMachine<EmailStatus>({
       to: 'FAILED',
       note:
         'Refused for good, out of tries, sent without an answer (not sent again, in case it went out), or interrupted for 15 minutes. ' +
-        "Five failures in an organization in a day alert those who manage its settings.",
+        'Five failures in an organization in a day alert those who manage its settings.',
       by: ['system'],
     },
   ],

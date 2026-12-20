@@ -4,4 +4,9 @@
  * Without this pdf-lib refuses the whole document.
  */
 export const pdfText = (s: string) =>
-  s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/₹/g, 'Rs.').replace(/[^\n\x20-\x7E\xA0-\xFF]/g, '?');
+  s
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[–—]/g, '-')
+    .replace(/₹/g, 'Rs.')
+    .replace(/[^\n\x20-\x7E\xA0-\xFF]/g, '?');

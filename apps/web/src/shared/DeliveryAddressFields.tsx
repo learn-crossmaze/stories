@@ -27,8 +27,7 @@ export const addressToSend = (a: DeliveryAddress): DeliveryAddress => {
   return { ...rest, postalCode: rest.postalCode.trim(), placeId: rest.placeId ?? null };
 };
 
-export const addressProblem = (a: DeliveryAddress) =>
-  a.line1.trim().length < 3 || a.city.trim().length < 2 || a.state.trim().length < 2 || !/^\d{6}$/.test(a.postalCode.trim());
+export const addressProblem = (a: DeliveryAddress) => a.line1.trim().length < 3 || a.city.trim().length < 2 || a.state.trim().length < 2 || !/^\d{6}$/.test(a.postalCode.trim());
 
 export function MapPinField({ label, hint, value, onChange }: { label: string; hint: string; value: Geo | null; onChange: (g: Geo | null) => void }) {
   const [text, setText] = useState(value ? `${value.lat}, ${value.lng}` : '');
@@ -111,13 +110,7 @@ export function DeliveryAddressFields({
       <TextField label={dt.address.landmark} value={value.landmark} onChange={set('landmark')} />
       <TextField label={dt.address.city} value={value.city} onChange={set('city')} autoComplete="address-level2" error={err(value.city.trim().length < 2)} />
       <TextField label={dt.address.state} value={value.state} onChange={set('state')} autoComplete="address-level1" error={err(value.state.trim().length < 2)} />
-      <TextField
-        label={dt.address.postalCode}
-        value={value.postalCode}
-        onChange={set('postalCode')}
-        autoComplete="postal-code"
-        error={err(!/^\d{6}$/.test(value.postalCode.trim())) ?? pinWarning}
-      />
+      <TextField label={dt.address.postalCode} value={value.postalCode} onChange={set('postalCode')} autoComplete="postal-code" error={err(!/^\d{6}$/.test(value.postalCode.trim())) ?? pinWarning} />
       <MapPinField label={dt.address.map} hint={dt.address.mapHint} value={value.geo} onChange={(geo) => onChange({ ...value, geo, placeId: null, checked: false })} />
     </div>
   );

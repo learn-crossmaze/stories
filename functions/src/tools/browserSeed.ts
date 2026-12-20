@@ -79,14 +79,30 @@ await once('an event photo album, published', `${org}/albums`, async () => {
 });
 await once('a feedback form, published', `${org}/feedbackForms`, async () => {
   const { formId } = await act('feedback-saveForm', {
-    title: 'How are we doing?', intro: 'Two minutes, please.', branchIds: [CENTRAL], audience: 'ANYONE',
-    questions: [{ kind: 'RATING', label: 'How was your visit?' }, { kind: 'TEXT', label: 'Anything else?', required: false }],
+    title: 'How are we doing?',
+    intro: 'Two minutes, please.',
+    branchIds: [CENTRAL],
+    audience: 'ANYONE',
+    questions: [
+      { kind: 'RATING', label: 'How was your visit?' },
+      { kind: 'TEXT', label: 'Anything else?', required: false },
+    ],
   });
   await act('feedback-publish', { formId });
 });
 await once('an enquiry', `${org}/enquiries`, () => act('enquiries-create', { branchId: CENTRAL, source: 'WALK_IN', name: 'Meera Pillai', phone: '98765 11111' }));
 await once('an expense', `${org}/expenses`, () =>
-  act('expenses-save', { branchId: CENTRAL, kind: 'EXPENSE', categoryId: 'stationery', vendor: 'Corner stationers', description: 'Printer paper', billDate: today, amountMinor: 120000, file: { fileName: 'bill.pdf', content: PDF }, submit: true }),
+  act('expenses-save', {
+    branchId: CENTRAL,
+    kind: 'EXPENSE',
+    categoryId: 'stationery',
+    vendor: 'Corner stationers',
+    description: 'Printer paper',
+    billDate: today,
+    amountMinor: 120000,
+    file: { fileName: 'bill.pdf', content: PDF },
+    submit: true,
+  }),
 );
 await once('a vendor and a purchase order', `${org}/purchaseOrders`, async () => {
   const { vendorId } = await act('vendors-save', { name: 'Lotus Book Distributors', contactName: 'Ravi', phone: '98765 43210', email: 'orders@lotus.test', paymentTermsDays: 30 });
@@ -95,7 +111,13 @@ await once('a vendor and a purchase order', `${org}/purchaseOrders`, async () =>
 });
 await once('a partner', `${org}/partners`, () =>
   act('partners-save', {
-    name: 'Greenwood High School', kind: 'SCHOOL', code: 'GREENWOOD', branchId: CENTRAL, terms: { discountBps: 1000 }, startDate: inDays(-30), renewalDate: inDays(335),
+    name: 'Greenwood High School',
+    kind: 'SCHOOL',
+    code: 'GREENWOOD',
+    branchId: CENTRAL,
+    terms: { discountBps: 1000 },
+    startDate: inDays(-30),
+    renewalDate: inDays(335),
     contact: { name: 'Mrs Lata Menon', phone: '+91 98450 12345', email: 'office@greenwood.test' },
   }),
 );
@@ -104,18 +126,39 @@ await once('an upkeep task', `${org}/upkeepTasks`, () =>
 );
 await once('a checklist run', `${org}/checklistRuns`, async () => {
   const { checklistId } = await act('checklists-saveTemplate', {
-    checklistId: null, branchId: CENTRAL, name: 'Opening', kind: 'OPENING', items: [{ label: 'Lights and fans switched on', needsPhoto: false }, { label: 'Reading area clean', needsPhoto: false }],
+    checklistId: null,
+    branchId: CENTRAL,
+    name: 'Opening',
+    kind: 'OPENING',
+    items: [
+      { label: 'Lights and fans switched on', needsPhoto: false },
+      { label: 'Reading area clean', needsPhoto: false },
+    ],
   });
   const { scheduleId } = await act('checklists-saveSchedule', { branchId: CENTRAL, scheduleId: null, checklistId, frequency: 'DAILY', dueBy: '23:59' });
   await act('checklists-start', { scheduleId });
 });
 await once('an asset', `${org}/assets`, () =>
-  act('assets-save', { assetId: null, branchId: CENTRAL, name: 'Counter PC', category: 'PC', serial: 'SN-001', purchase: { date: inDays(-200), priceMinor: 4500000, vendorId: null, vendorName: 'Probe Computers', invoiceNumber: 'PC-1001' } }),
+  act('assets-save', {
+    assetId: null,
+    branchId: CENTRAL,
+    name: 'Counter PC',
+    category: 'PC',
+    serial: 'SN-001',
+    purchase: { date: inDays(-200), priceMinor: 4500000, vendorId: null, vendorName: 'Probe Computers', invoiceNumber: 'PC-1001' },
+  }),
 );
 await once('an incident', `${org}/incidents`, () =>
   act('incidents-record', {
-    branchId: CENTRAL, occurredOn: inDays(-2), occurredAt: '16:30', place: 'Children’s reading room', kind: 'INJURY', severity: 'MEDIUM',
-    people: [{ kind: 'VISITOR', name: 'A visiting parent' }], description: 'A child slipped near the low shelves and grazed a knee.', actionTaken: 'First aid given at the desk.',
+    branchId: CENTRAL,
+    occurredOn: inDays(-2),
+    occurredAt: '16:30',
+    place: 'Children’s reading room',
+    kind: 'INJURY',
+    severity: 'MEDIUM',
+    people: [{ kind: 'VISITOR', name: 'A visiting parent' }],
+    description: 'A child slipped near the low shelves and grazed a knee.',
+    actionTaken: 'First aid given at the desk.',
   }),
 );
 await once('a job opening with an application', `${org}/jobApplications`, async () => {
@@ -124,11 +167,18 @@ await once('a job opening with an application', `${org}/jobApplications`, async 
 });
 await once('a circular', `${org}/circulars`, () =>
   act('circulars-save', {
-    circularId: null, title: 'Leave policy for next year', body: 'From January, casual leave is credited monthly.', audience: { branchIds: [], roles: [], departmentIds: [] }, ackBy: null, publish: true,
+    circularId: null,
+    title: 'Leave policy for next year',
+    body: 'From January, casual leave is credited monthly.',
+    audience: { branchIds: [], roles: [], departmentIds: [] },
+    ackBy: null,
+    publish: true,
   }),
 );
 // The website's own content belongs to no organization.
-await once('a website offer', 'sitePromotions', () => act('site-save', { kind: 'promotion', draft: { title: 'New year offer', message: 'One month free', startOn: today, endOn: inDays(10), placement: 'BAR' } }, null));
+await once('a website offer', 'sitePromotions', () =>
+  act('site-save', { kind: 'promotion', draft: { title: 'New year offer', message: 'One month free', startOn: today, endOn: inDays(10), placement: 'BAR' } }, null),
+);
 await once('a website job', 'siteJobs', () =>
   act('site-save', { kind: 'job', draft: { title: 'Librarian', location: 'Stories Central', overview: 'Help readers find books.', responsibilities: ['Run storytime'] } }, null),
 );

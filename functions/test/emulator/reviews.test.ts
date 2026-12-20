@@ -55,7 +55,12 @@ const get = (by: TestUser, week = W, branchId = cen) => call<Got>(reviews.get, b
 const saveMinutes = (by: TestUser, version: number, minutes: string, week = W) =>
   call<{ version: number }>(reviews.save, by, { orgId: org, branchId: cen, week, version, minutes, attendees: 'Asha, Ravi', agenda: [{ text: 'Shelf audit', done: true }] });
 const addAction = (by: TestUser, over: Record<string, unknown> = {}, requestId?: string) =>
-  call<{ actionId: string }>(actions.add, by, { orgId: org, branchId: cen, week: W, text: 'Call members whose terms ended', ownerUid: null, ownerName: 'Asha', dueOn: addDays(W, 4), ...over }, requestId);
+  call<{ actionId: string }>(
+    actions.add,
+    by,
+    { orgId: org, branchId: cen, week: W, text: 'Call members whose terms ended', ownerUid: null, ownerName: 'Asha', dueOn: addDays(W, 4), ...over },
+    requestId,
+  );
 
 beforeEach(async () => {
   await resetEmulators();
@@ -70,8 +75,17 @@ beforeEach(async () => {
   await give(librarian, ['LIBRARIAN'], [cen]);
   // Someone who keeps the reviews but sees none of the figures' pages (a role of the organization's own).
   await db.doc(`users/${minutesOnly.uid}/memberships/${org}`).set({
-    orgId: org, orgName: 'Stories Corporate', orgType: 'CORPORATE', uid: minutesOnly.uid, email: minutesOnly.email, displayName: 'Minutes Keeper',
-    roles: [], customRoles: ['role_minutes'], customPerms: ['reviews.manage'], branchIds: [cen], status: 'ACTIVE',
+    orgId: org,
+    orgName: 'Stories Corporate',
+    orgType: 'CORPORATE',
+    uid: minutesOnly.uid,
+    email: minutesOnly.email,
+    displayName: 'Minutes Keeper',
+    roles: [],
+    customRoles: ['role_minutes'],
+    customPerms: ['reviews.manage'],
+    branchIds: [cen],
+    status: 'ACTIVE',
   });
 });
 
@@ -146,7 +160,10 @@ describe('a weekly review', () => {
     const both = await Promise.allSettled([saveMinutes(seniorC, 2, 'Mine'), saveMinutes(owner, 2, 'Theirs')]);
     expect(both.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
     expect(((both.find((o) => o.status === 'rejected') as PromiseRejectedResult).reason as { details: { reason: string } }).details.reason).toBe('CHANGED_MEANWHILE');
-    expect(await refusal(saveMinutes(seniorC, 2, 'Stale'))).toEqual({ reason: 'CHANGED_MEANWHILE', message: 'Someone else changed this since you opened it. Reload it to see their changes, then make yours again.' });
+    expect(await refusal(saveMinutes(seniorC, 2, 'Stale'))).toEqual({
+      reason: 'CHANGED_MEANWHILE',
+      message: 'Someone else changed this since you opened it. Reload it to see their changes, then make yours again.',
+    });
     // Two saves were kept: the first, and the one of the two at once that won. Entries have random ids, so each is
     // found by what it recorded, not by its place in the list.
     const saves = await expectDetailsApart(org, 'review.save', 'reviews.manage');
@@ -184,7 +201,10 @@ describe('action points', () => {
 
   it('refuses an owner from another branch, no owner, a due date before the week, and a closed review', async () => {
     await start(seniorC);
-    expect(await refusal(addAction(seniorC, { ownerUid: seniorN.uid, ownerName: '' }))).toMatchObject({ reason: 'INVALID_INPUT', message: expect.stringContaining('Choose someone who works at this branch.') });
+    expect(await refusal(addAction(seniorC, { ownerUid: seniorN.uid, ownerName: '' }))).toMatchObject({
+      reason: 'INVALID_INPUT',
+      message: expect.stringContaining('Choose someone who works at this branch.'),
+    });
     expect(await refusal(addAction(seniorC, { ownerName: '' }))).toMatchObject({ message: expect.stringContaining('Choose who will do it, or write their name.') });
     expect(await refusal(addAction(seniorC, { dueOn: addDays(W, -1) }))).toMatchObject({ message: expect.stringContaining("The due date can't be before the week of the review.") });
     expect(await failure(addAction(seniorN))).toBe('FORBIDDEN');
@@ -199,12 +219,21 @@ describe('action points', () => {
     const late = await addAction(seniorC, { week: LAST, text: 'Fix the shelf labels', dueOn: addDays(LAST, 3) });
     await call(reviews.close, seniorC, { orgId: org, branchId: cen, week: LAST });
     // This week: both still to do, carried over from last week.
-    expect((await get(seniorC)).actions.map((a) => [a.id, a.status, a.raisedWeek])).toEqual([[actionId, 'OPEN', LAST], [late.actionId, 'OPEN', LAST]]);
+    expect((await get(seniorC)).actions.map((a) => [a.id, a.status, a.raisedWeek])).toEqual([
+      [actionId, 'OPEN', LAST],
+      [late.actionId, 'OPEN', LAST],
+    ]);
     await call(actions.setDone, seniorC, { orgId: org, actionId, done: true });
     expect((await db.doc(`orgs/${org}/reviewActions/${actionId}`).get()).data()).toMatchObject({ status: 'DONE', doneWeek: W, doneBy: seniorC.uid });
-    expect((await get(seniorC)).actions.map((a) => [a.id, a.status])).toEqual([[late.actionId, 'OPEN'], [actionId, 'DONE']]);
+    expect((await get(seniorC)).actions.map((a) => [a.id, a.status])).toEqual([
+      [late.actionId, 'OPEN'],
+      [actionId, 'DONE'],
+    ]);
     // Last week's closed review still shows them as they stood then.
-    expect((await get(seniorC, LAST)).actions.map((a) => [a.id, a.status])).toEqual([[actionId, 'OPEN'], [late.actionId, 'OPEN']]);
+    expect((await get(seniorC, LAST)).actions.map((a) => [a.id, a.status])).toEqual([
+      [actionId, 'OPEN'],
+      [late.actionId, 'OPEN'],
+    ]);
     // A done one doesn't change until it is marked not done; marking it done twice is a wrong move.
     expect(await refusal(call(actions.update, seniorC, { orgId: org, actionId, text: 'Changed', ownerUid: null, ownerName: 'Asha', dueOn: W }))).toEqual({
       reason: 'ACTION_DONE',
@@ -247,7 +276,15 @@ describe('action points', () => {
     await start(seniorC);
     type Listed = { thisWeek: string; reviews: { week: string; status: string }[]; openActions: number; overdueActions: number };
     const list = await call<Listed>(reviews.list, seniorC, { orgId: org, branchId: cen }, null);
-    expect(list).toMatchObject({ thisWeek: W, reviews: [{ week: W, status: 'OPEN' }, { week: LAST, status: 'OPEN' }], openActions: 1, overdueActions: 1 });
+    expect(list).toMatchObject({
+      thisWeek: W,
+      reviews: [
+        { week: W, status: 'OPEN' },
+        { week: LAST, status: 'OPEN' },
+      ],
+      openActions: 1,
+      overdueActions: 1,
+    });
     expect(await failure(call(reviews.list, librarian, { orgId: org, branchId: cen }, null))).toBe('FORBIDDEN');
     // Years of reviews: every week stays on the list, so older minutes can still be opened.
     const older = Array.from({ length: 60 }, (_, i) => addDays(LAST, -7 * (i + 1)));

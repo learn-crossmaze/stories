@@ -76,7 +76,10 @@ export function ExpenseDialog({
 
   const categories = form.data?.categories ?? [];
   // One no longer in use stays chosen on an expense that has it.
-  const options = [...categories.map((c) => ({ value: c.id, label: c.name })), ...(existing && !categories.some((c) => c.id === existing.category.id) ? [{ value: existing.category.id, label: existing.category.name }] : [])];
+  const options = [
+    ...categories.map((c) => ({ value: c.id, label: c.name })),
+    ...(existing && !categories.some((c) => c.id === existing.category.id) ? [{ value: existing.category.id, label: existing.category.name }] : []),
+  ];
   const chosen = categoryId || options[0]?.value || '';
   const paise = paiseOf(amount);
   const gstPaise = gst.trim() ? paiseOrZero(gst) : 0;
@@ -296,7 +299,11 @@ function BranchExpenses({ orgId, branchId, branchName }: { orgId: string; branch
       ) : list.error && !list.data ? (
         <ErrorState message={list.error} onRetry={list.reload} />
       ) : !rows.length ? (
-        view === 'ALL' ? <EmptyState icon="payments" title={ex.empty} message={ex.emptyHint} /> : <p className="muted">{ex.emptyView}</p>
+        view === 'ALL' ? (
+          <EmptyState icon="payments" title={ex.empty} message={ex.emptyHint} />
+        ) : (
+          <p className="muted">{ex.emptyView}</p>
+        )
       ) : (
         <ExpenseTable list={rows} label={ex.listLabel} />
       )}

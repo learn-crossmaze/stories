@@ -7,7 +7,16 @@ import { consolePatterns } from '../admin/AdminApp';
 import { ApiError } from '../data/api';
 import { routes as appRoutes } from '../routes';
 import {
-  type ClientErrorBody, clientErrorBody, type ErrorReport, isFault, MAX_SENT_PER_PAGE, maskText, reportError, routePattern, sendErrorsToServer, setErrorSink,
+  type ClientErrorBody,
+  clientErrorBody,
+  type ErrorReport,
+  isFault,
+  MAX_SENT_PER_PAGE,
+  maskText,
+  reportError,
+  routePattern,
+  sendErrorsToServer,
+  setErrorSink,
   stopSendingErrors,
 } from '../shared/reportError';
 
@@ -16,12 +25,7 @@ import {
 const routes: RouteObject[] = [
   {
     path: '/',
-    children: [
-      { index: true },
-      { path: 'members', children: [{ index: true }, { path: ':memberId', children: [{ path: 'edit' }] }] },
-      { path: '/settings/branches/:branchId' },
-      { path: '*' },
-    ],
+    children: [{ index: true }, { path: 'members', children: [{ index: true }, { path: ':memberId', children: [{ path: 'edit' }] }] }, { path: '/settings/branches/:branchId' }, { path: '*' }],
   },
 ];
 

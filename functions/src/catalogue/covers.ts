@@ -22,8 +22,7 @@ export { bucket, downloadUrl, IMAGE_TYPES };
 /** Public catalogues whose cover images staff may import by URL (no other hosts: no fetching arbitrary addresses). */
 const COVER_HOSTS = new Set(['books.google.com', 'books.googleusercontent.com', 'covers.openlibrary.org']);
 /** Open Library serves its covers from the Internet Archive: a redirect may go there, and nowhere else new. */
-const allowedHop = (url: URL, first: boolean) =>
-  url.protocol === 'https:' && (COVER_HOSTS.has(url.hostname) || (!first && (url.hostname === 'archive.org' || url.hostname.endsWith('.archive.org'))));
+const allowedHop = (url: URL, first: boolean) => url.protocol === 'https:' && (COVER_HOSTS.has(url.hostname) || (!first && (url.hostname === 'archive.org' || url.hostname.endsWith('.archive.org'))));
 const MAX_REDIRECTS = 3;
 
 const unavailable = () => errors.conflict('COVER_UNAVAILABLE', "The cover couldn't be downloaded. Add it from a photo instead.");
@@ -104,9 +103,16 @@ export const setCover = query(
   'books-setCover',
   z.strictObject({
     bookId: id,
-    image: z.string().max(Math.ceil((MAX_COVER_BYTES * 4) / 3) + 4).nullable().default(null),
+    image: z
+      .string()
+      .max(Math.ceil((MAX_COVER_BYTES * 4) / 3) + 4)
+      .nullable()
+      .default(null),
     /** Instead of `image`: a cover from a book-details search (Google Books / Open Library only). */
-    imageUrl: z.url({ protocol: /^https$/ }).max(500).optional(),
+    imageUrl: z
+      .url({ protocol: /^https$/ })
+      .max(500)
+      .optional(),
     requestId: requestIdSchema,
   }),
   async ({ actor, input }) => {
@@ -162,12 +168,20 @@ export const setCover = query(
       // Not saved: remove the file just uploaded (unless a retry of this request saved it meanwhile).
       if (cover) {
         const now = await ref.get().catch(() => null);
-        if (now?.get('coverPath') !== cover.coverPath) await bucket().file(cover.coverPath).delete({ ignoreNotFound: true }).catch(() => undefined);
+        if (now?.get('coverPath') !== cover.coverPath)
+          await bucket()
+            .file(cover.coverPath)
+            .delete({ ignoreNotFound: true })
+            .catch(() => undefined);
       }
       throw e;
     }
     // Best effort: an orphaned old image is harmless; a failed delete must not fail the call.
-    if (previousPath && previousPath !== cover?.coverPath) await bucket().file(previousPath).delete({ ignoreNotFound: true }).catch(() => undefined);
+    if (previousPath && previousPath !== cover?.coverPath)
+      await bucket()
+        .file(previousPath)
+        .delete({ ignoreNotFound: true })
+        .catch(() => undefined);
     return { bookId: input.bookId, coverUrl: cover?.coverUrl ?? null };
   },
 );

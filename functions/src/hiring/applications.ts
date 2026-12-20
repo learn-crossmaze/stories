@@ -374,7 +374,9 @@ export const move = command(
       stage: input.to,
       /** After an offer: whether the draft employee record went with the rejection, or why it stays (plain words). */
       draft: !draft ? null : removed ? { removed: true as const, files: removed.files, folders: removed.folders } : { removed: false as const, keep: (draft as { keep: string }).keep || null },
-      cancelledInterview: cancel ? { id: cancel.interview.id, uids: cancel.interview.get('interviewerUids') as string[], candidate: app.get('name') as string, branchId: app.get('branchId') as string } : null,
+      cancelledInterview: cancel
+        ? { id: cancel.interview.id, uids: cancel.interview.get('interviewerUids') as string[], candidate: app.get('name') as string, branchId: app.get('branchId') as string }
+        : null,
     };
   },
   // The interviewers of an interview cancelled with the rejection are told it is off; a draft removed with it loses its
@@ -383,8 +385,19 @@ export const move = command(
     if (result.draft?.removed) await removeRecordFiles({ number: '', numberReused: false, files: result.draft.files, folders: result.draft.folders });
     const c = result.cancelledInterview;
     if (!c) return;
-    const notice: Notice = { orgId, kind: 'interview.cancelled', title: `Interview with ${c.candidate} cancelled`, body: 'The application was closed.', link: LINKS.myInterviews, key: requestId, branchId: c.branchId };
-    await notifyNew(c.uids.map((u) => ({ uid: u, notice })), uid);
+    const notice: Notice = {
+      orgId,
+      kind: 'interview.cancelled',
+      title: `Interview with ${c.candidate} cancelled`,
+      body: 'The application was closed.',
+      link: LINKS.myInterviews,
+      key: requestId,
+      branchId: c.branchId,
+    };
+    await notifyNew(
+      c.uids.map((u) => ({ uid: u, notice })),
+      uid,
+    );
   },
 );
 
@@ -490,7 +503,12 @@ export const joined = command(
         ? await planJoiningInvite(tx, actor, { orgId: input.orgId, name: app.get('name') as string, email, ...input.access, at: branchId, employeeId, applicationId: app.id })
         : null;
 
-    tx.update(app.ref, { stage: 'JOINED', joiningDate: input.joiningDate, history: pushHistory(historyEntry(actor, 'JOINED', `Joins on ${input.joiningDate}`)), updatedAt: FieldValue.serverTimestamp() });
+    tx.update(app.ref, {
+      stage: 'JOINED',
+      joiningDate: input.joiningDate,
+      history: pushHistory(historyEntry(actor, 'JOINED', `Joins on ${input.joiningDate}`)),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
     tx.update(employee.ref, {
       status: 'ONBOARDING',
       statusChangedAt: FieldValue.serverTimestamp(),
@@ -527,7 +545,9 @@ export const joined = command(
       openingClosed: closes,
       welcomeEmail,
       invited: invite ? { inviteId: invite.inviteId, linkNo: invite.linkNo } : null,
-      welcome: email ? { email, name: app.get('name') as string, jobTitle: (opening.get('designationName') as string | null) ?? (opening.get('title') as string), joiningDate: input.joiningDate, branchId } : null,
+      welcome: email
+        ? { email, name: app.get('name') as string, jobTitle: (opening.get('designationName') as string | null) ?? (opening.get('title') as string), joiningDate: input.joiningDate, branchId }
+        : null,
     };
   },
   async (result, { orgId }) => {

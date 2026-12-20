@@ -97,8 +97,7 @@ export interface LoggedEmail {
 export type ChoiceChange = { [K in keyof EventChoice]?: EventChoice[K] | null };
 
 export const loadNotifications = (orgId: string) => call<NotifyOverview>('notifications-overview', { orgId });
-export const setNotifications = (orgId: string, branchId: string | null, events: Record<string, ChoiceChange>) =>
-  command<{ changed: string[] }>('notifications-set', { orgId, branchId, events });
+export const setNotifications = (orgId: string, branchId: string | null, events: Record<string, ChoiceChange>) => command<{ changed: string[] }>('notifications-set', { orgId, branchId, events });
 export const loadEmailLog = (orgId: string) => call<{ emails: LoggedEmail[] }>('notifications-emailLog', { orgId });
 
 /** Whether a channel is on: a branch's own choice, else the organization's, else the standard one (core/notifySettings.ts). */

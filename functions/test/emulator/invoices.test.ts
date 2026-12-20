@@ -51,16 +51,30 @@ async function refusal(p: Promise<unknown>): Promise<{ reason: string; message: 
 const reasonOf = (r: PromiseSettledResult<unknown>) => ((r as PromiseRejectedResult).reason as { details?: { reason?: string } }).details?.reason;
 
 const registration = (over: Record<string, unknown> = {}) => ({
-  legalName: 'Stories Library Private Limited', gstin: GSTIN_KA, stateCode: 'KA', address: '12 MG Road, Bengaluru', invoiceSeries: 'INV/', creditNoteSeries: 'CN/', ...over,
+  legalName: 'Stories Library Private Limited',
+  gstin: GSTIN_KA,
+  stateCode: 'KA',
+  address: '12 MG Road, Bengaluru',
+  invoiceSeries: 'INV/',
+  creditNoteSeries: 'CN/',
+  ...over,
 });
 const charges = { SUBSCRIPTION: { sac: '999293', ratePercent: 18 }, DELIVERY_FEE: { sac: '996812', ratePercent: 18 } };
-const gstOn = (over: Record<string, unknown> = {}, requestId?: string) =>
-  api('invoices-saveSettings', { registration: registration(), charges, pricesIncludeTax: true, ...over }, owner, requestId);
+const gstOn = (over: Record<string, unknown> = {}, requestId?: string) => api('invoices-saveSettings', { registration: registration(), charges, pricesIncludeTax: true, ...over }, owner, requestId);
 
 const member = (name: string, branchId = cen, addr: Record<string, string> | null = address, by: TestUser = lib) =>
-  api<{ memberId: string }>('members-register', { homeBranchId: branchId, fullName: name, dob: '1990-05-01', phone: `98765${String(Math.floor(Math.random() * 90000) + 10000)}`, address: addr }, by).then((r) => r.memberId);
-const sell = <R = { subscriptionId: string; amountDue: { totalMinor: number; taxMinor: number }; paymentId?: string; receiptNumber?: string; invoiceNumber?: string | null; discountToApprove: unknown }>(
-  memberId: string, over: Record<string, unknown> = {}, by: TestUser = lib, requestId?: string,
+  api<{ memberId: string }>(
+    'members-register',
+    { homeBranchId: branchId, fullName: name, dob: '1990-05-01', phone: `98765${String(Math.floor(Math.random() * 90000) + 10000)}`, address: addr },
+    by,
+  ).then((r) => r.memberId);
+const sell = <
+  R = { subscriptionId: string; amountDue: { totalMinor: number; taxMinor: number }; paymentId?: string; receiptNumber?: string; invoiceNumber?: string | null; discountToApprove: unknown },
+>(
+  memberId: string,
+  over: Record<string, unknown> = {},
+  by: TestUser = lib,
+  requestId?: string,
 ) => api<R>('subscriptions-create', { memberId, planId, ...over }, by, requestId);
 const paid = (memberId: string, total: number, over: Record<string, unknown> = {}, by: TestUser = lib) =>
   sell(memberId, { payment: { method: 'OFFLINE_UPI', amountMinor: total, reference: 'UPI12345' }, ...over }, by);
@@ -90,9 +104,19 @@ beforeEach(async () => {
   await give(lib, ['LIBRARIAN'], [cen]);
   await give(libN, ['LIBRARIAN'], [nth]);
   await give(finance, ['FINANCE_ADMIN'], ['*']);
-  planId = (await api<{ planId: string }>('plans-create', {
-    name: 'Learner', options: [{ duration: 'MONTHLY', priceMinor: PRICE }], depositMinor: DEPOSIT, maxSimultaneousBooks: 2, audiences: ['ADULTS'],
-  }, sa)).planId;
+  planId = (
+    await api<{ planId: string }>(
+      'plans-create',
+      {
+        name: 'Learner',
+        options: [{ duration: 'MONTHLY', priceMinor: PRICE }],
+        depositMinor: DEPOSIT,
+        maxSimultaneousBooks: 2,
+        audiences: ['ADULTS'],
+      },
+      sa,
+    )
+  ).planId;
 });
 
 describe('receipts', () => {
@@ -106,8 +130,13 @@ describe('receipts', () => {
     expect(first.invoiceNumber).toBeNull();
     const p = await payment(first.paymentId!);
     expect(p.receipt).toMatchObject({
-      number: `CEN-R${FY}-00001`, memberName: 'Asha Rao', depositHeldMinor: DEPOSIT,
-      items: [{ label: 'Learner plan (Monthly)', amountMinor: PRICE }, { label: 'Security deposit (refundable)', amountMinor: DEPOSIT }],
+      number: `CEN-R${FY}-00001`,
+      memberName: 'Asha Rao',
+      depositHeldMinor: DEPOSIT,
+      items: [
+        { label: 'Learner plan (Monthly)', amountMinor: PRICE },
+        { label: 'Security deposit (refundable)', amountMinor: DEPOSIT },
+      ],
     });
     expect(p.invoice).toBeNull();
     const pdf = await ask<{ fileName: string; content: string }>('payments-receipt', { paymentId: first.paymentId }, lib);
@@ -155,7 +184,9 @@ describe('GST settings', () => {
   it('are set by those who configure invoices for all branches, a branch’s own GSTIN by them at the branch; checked in plain words and audited', async () => {
     expect(await failure(api('invoices-saveSettings', { registration: registration(), charges, pricesIncludeTax: true }, lib))).toBe('FORBIDDEN');
     expect(await failure(api('invoices-saveSettings', { registration: registration(), charges, pricesIncludeTax: true }, ownerC))).toBe('FORBIDDEN');
-    const bad = await refusal(api('invoices-saveSettings', { registration: registration({ gstin: `${GSTIN_KA.slice(0, 14)}${GSTIN_KA[14] === 'A' ? 'B' : 'A'}` }), charges, pricesIncludeTax: true }, owner));
+    const bad = await refusal(
+      api('invoices-saveSettings', { registration: registration({ gstin: `${GSTIN_KA.slice(0, 14)}${GSTIN_KA[14] === 'A' ? 'B' : 'A'}` }), charges, pricesIncludeTax: true }, owner),
+    );
     expect(bad).toMatchObject({ reason: 'INVALID_INPUT', message: expect.stringMatching(/GSTIN isn’t right/) });
     expect(bad.issues.map((i) => i.path)).toContain('registration.gstin');
     const wrongState = await refusal(api('invoices-saveSettings', { registration: registration({ stateCode: 'TN' }), charges, pricesIncludeTax: true }, owner));
@@ -198,7 +229,11 @@ describe('tax invoices', () => {
     expect([a.invoiceNumber, m.invoiceNumber]).toEqual([`INV/${FY}/00001`, `INV/${FY}/00002`]);
     const within = (await invoice(`inv_${a.paymentId}`))!;
     expect(within).toMatchObject({
-      type: 'INVOICE', place: 'KA', interState: false, receiptNo: `CEN-R${FY}-00001`, supplier: { gstin: GSTIN_KA },
+      type: 'INVOICE',
+      place: 'KA',
+      interState: false,
+      receiptNo: `CEN-R${FY}-00001`,
+      supplier: { gstin: GSTIN_KA },
       totals: { taxableMinor: 100_000, cgstMinor: 9_000, sgstMinor: 9_000, igstMinor: 0, taxMinor: 18_000, totalMinor: PRICE },
     });
     expect(within.lines).toEqual([expect.objectContaining({ kind: 'SUBSCRIPTION', sac: '999293', rateBps: 1800 })]);
@@ -293,9 +328,15 @@ describe('credit notes and the monthly summary', () => {
     expect(entry).toBeTruthy();
     // The summary: for all branches only; invoices less credit notes per rate and place of supply.
     expect(await failure(ask('invoices-summary', { month: MONTH }, ownerC))).toBe('FORBIDDEN');
-    const summary = await ask<{ registrations: { gstin: string; invoices: { count: number; totalMinor: number }; creditNotes: { count: number; totalMinor: number }; b2c: { rateBps: number; place: string; taxableMinor: number }[] }[]; creditNotes: { number: string }[] }>(
-      'invoices-summary', { month: MONTH }, finance,
-    );
+    const summary = await ask<{
+      registrations: {
+        gstin: string;
+        invoices: { count: number; totalMinor: number };
+        creditNotes: { count: number; totalMinor: number };
+        b2c: { rateBps: number; place: string; taxableMinor: number }[];
+      }[];
+      creditNotes: { number: string }[];
+    }>('invoices-summary', { month: MONTH }, finance);
     expect(summary.registrations).toHaveLength(1);
     expect(summary.registrations[0]).toMatchObject({ gstin: GSTIN_KA, invoices: { count: 1, totalMinor: PRICE }, creditNotes: { count: 2, totalMinor: PRICE } });
     expect(summary.registrations[0].b2c).toEqual([{ rateBps: 1800, place: 'KA', taxableMinor: 0, cgstMinor: 0, sgstMinor: 0, igstMinor: 0 }]);
@@ -308,7 +349,9 @@ describe('credit notes and the monthly summary', () => {
     await api('payments-setRefundLimit', { branchId: null, amountMinor: 50_000 }, sa);
     const sale = await paid(await member('Asha Rao'), PRICE + DEPOSIT);
     const { refundRequestId } = await api<{ refundRequestId: string }>(
-      'payments-requestRefund', { paymentId: sale.paymentId, amountMinor: 59_000, depositMinor: 20_000, method: 'OFFLINE_CASH', reason: 'Plan downgraded' }, lib,
+      'payments-requestRefund',
+      { paymentId: sale.paymentId, amountMinor: 59_000, depositMinor: 20_000, method: 'OFFLINE_CASH', reason: 'Plan downgraded' },
+      lib,
     );
     expect(await invoice(`cn_rf_${refundRequestId}`)).toBeUndefined();
     await api('payments-decideRefund', { refundRequestId, decision: 'APPROVE', note: '' }, owner);
@@ -351,7 +394,9 @@ describe('member discounts', () => {
     const p = await payment(sale.paymentId!);
     expect(p.receipt.notes).toEqual([{ label: 'Staff family (member discount)', amountMinor: 11_800 }]);
     expect((await invoice(`inv_${sale.paymentId}`))!.lines[0]).toMatchObject({
-      discountMinor: 11_800, totalMinor: PRICE - 11_800, deductions: [{ label: 'Staff family (member discount)', amountMinor: 11_800, kind: 'DISCOUNT' }],
+      discountMinor: 11_800,
+      totalMinor: PRICE - 11_800,
+      deductions: [{ label: 'Staff family (member discount)', amountMinor: 11_800, kind: 'DISCOUNT' }],
     });
     const sub = (await db.doc(`orgs/${org}/subscriptions/${sale.subscriptionId}`).get()).data()!;
     expect(sub.memberDiscount).toMatchObject({ discountId: id, offMinor: 11_800, status: 'APPROVED', needsApproval: false, givenBy: { uid: lib.uid } });
@@ -371,7 +416,8 @@ describe('member discounts', () => {
     const s = await sell(asha, { discountId: id }, seniorC);
     expect(s.discountToApprove).toMatchObject({ discount: { status: 'AWAITING_APPROVAL', offMinor: 11_800 } });
     expect(await refusal(api('payments-recordOffline', { subscriptionId: s.subscriptionId, method: 'OFFLINE_CASH', amountMinor: PRICE - 11_800 + DEPOSIT }, lib))).toMatchObject({
-      reason: 'DISCOUNT_NEEDS_APPROVAL', message: expect.stringMatching(/waiting for a second person/),
+      reason: 'DISCOUNT_NEEDS_APPROVAL',
+      message: expect.stringMatching(/waiting for a second person/),
     });
     // Those who approve at the branch are told, never the giver.
     expect(await notices(seniorC2, 'discount.toApprove')).toHaveLength(1);
@@ -397,14 +443,17 @@ describe('member discounts', () => {
       expect(sub.status).toBe('CANCELLED');
       expect(await auditEntries(org, 'subscription.discountReject')).toHaveLength(1);
     }
-    expect(await notices(seniorC, 'discount.approved').then((a) => a.length) + (await notices(seniorC, 'discount.rejected')).length).toBe(1);
+    expect((await notices(seniorC, 'discount.approved').then((a) => a.length)) + (await notices(seniorC, 'discount.rejected')).length).toBe(1);
   });
 
   it('rejected, the plan waiting for payment is cancelled with the reason', async () => {
     await api('discounts-saveSettings', { approvalAboveMinor: 0 }, owner);
     const id = await discount({ kind: 'AMOUNT', percent: null, amountMinor: 5_000 });
     const s = await sell(await member('Asha Rao'), { discountId: id }, lib);
-    expect(await refusal(api('discounts-decide', { subscriptionId: s.subscriptionId, decision: 'REJECT', note: '' }, seniorC))).toMatchObject({ reason: 'INVALID_INPUT', message: expect.stringMatching(/Say why/) });
+    expect(await refusal(api('discounts-decide', { subscriptionId: s.subscriptionId, decision: 'REJECT', note: '' }, seniorC))).toMatchObject({
+      reason: 'INVALID_INPUT',
+      message: expect.stringMatching(/Say why/),
+    });
     const requestId = randomUUID();
     await api('discounts-decide', { subscriptionId: s.subscriptionId, decision: 'REJECT', note: 'Not a staff family member' }, seniorC, requestId);
     await api('discounts-decide', { subscriptionId: s.subscriptionId, decision: 'REJECT', note: 'Not a staff family member' }, seniorC, requestId);
@@ -416,7 +465,9 @@ describe('member discounts', () => {
   });
 
   it('is refused for a plan it doesn’t cover, outside its dates, and while the Member discounts module is off', async () => {
-    const other = (await api<{ planId: string }>('plans-create', { name: 'Reader', options: [{ duration: 'MONTHLY', priceMinor: 50_000 }], depositMinor: 0, maxSimultaneousBooks: 1, audiences: ['ADULTS'] }, sa)).planId;
+    const other = (
+      await api<{ planId: string }>('plans-create', { name: 'Reader', options: [{ duration: 'MONTHLY', priceMinor: 50_000 }], depositMinor: 0, maxSimultaneousBooks: 1, audiences: ['ADULTS'] }, sa)
+    ).planId;
     const id = await discount();
     const asha = await member('Asha Rao');
     expect(await refusal(sell(asha, { discountId: id, planId: other }))).toMatchObject({ reason: 'DISCOUNT_NOT_USABLE', message: expect.stringMatching(/isn’t for this plan/) });

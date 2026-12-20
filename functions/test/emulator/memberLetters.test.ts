@@ -29,7 +29,12 @@ async function grant(u: TestUser, roles: string[], branchIds: string[]) {
 const register = async (fullName: string, extra: Record<string, unknown> = {}) =>
   (await call<{ memberId: string }>(members.register, lib, { orgId: org, homeBranchId: central, fullName, dob: '1990-05-01', phone: phone(), address, ...extra })).memberId;
 const issue = (memberIds: string[], extra: Record<string, unknown> = {}, by = lib, requestId?: string) =>
-  call<{ issued: { letterId: string; number: string; memberId: string }[]; skipped: number }>(letters.issue, by, { orgId: org, docTemplateId: 'membership', memberIds, send: false, ...extra }, requestId);
+  call<{ issued: { letterId: string; number: string; memberId: string }[]; skipped: number }>(
+    letters.issue,
+    by,
+    { orgId: org, docTemplateId: 'membership', memberIds, send: false, ...extra },
+    requestId,
+  );
 
 /** GET /api/verify?code=… as the website asks it. */
 async function verify(code: string, method = 'GET') {
@@ -64,16 +69,28 @@ beforeEach(async () => {
   await grant(bm, ['SENIOR_LIBRARIAN'], [central]);
   await grant(lib, ['LIBRARIAN'], [central]);
   await grant(northLib, ['LIBRARIAN'], [north]);
-  plan = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Reader Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 0, maxSimultaneousBooks: 2,
-    audiences: ['CHILDREN', 'TEENS', 'ADULTS'], deliveryEligible: false,
-  })).planId;
+  plan = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Reader Two',
+      options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+      depositMinor: 0,
+      maxSimultaneousBooks: 2,
+      audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
+      deliveryEligible: false,
+    })
+  ).planId;
 });
 
 describe('templates', () => {
   const template = (extra: Record<string, unknown> = {}) => ({
-    orgId: org, title: 'Summer reading award', kind: 'CUSTOM', layout: 'CERTIFICATE', heading: 'Summer Reader',
-    body: 'Presented to\n{{member_name}}\nfor reading {{books_read}} books this summer at {{branch_name}}.', ...extra,
+    orgId: org,
+    title: 'Summer reading award',
+    kind: 'CUSTOM',
+    layout: 'CERTIFICATE',
+    heading: 'Summer Reader',
+    body: 'Presented to\n{{member_name}}\nfor reading {{books_read}} books this summer at {{branch_name}}.',
+    ...extra,
   });
 
   it('are written by head office; unknown placeholders are refused in plain words', async () => {
@@ -152,7 +169,9 @@ describe('issuing', () => {
   // The calls name members, not a branch, so the router can't check the switch: each action checks it at the home branch.
   it('Member letters switched off at one branch: nothing is issued, previewed or listed for its members there', async () => {
     const atCentral = await register('Asha Rao', { email: 'asha@stories.test' });
-    const { issued: [before] } = await issue([atCentral]);
+    const {
+      issued: [before],
+    } = await issue([atCentral]);
     const atNorth = (await call<{ memberId: string }>(members.register, northLib, { orgId: org, homeBranchId: north, fullName: 'Ravi Kumar', dob: '1990-05-01', phone: phone(), address })).memberId;
     await call(modules.set, sa, { orgId: org, branchId: central, states: { memberLetters: 'OFF' } });
 
@@ -167,7 +186,12 @@ describe('issuing', () => {
     expect(await failure(call(letters.mine, asha, { orgId: org, memberId: atCentral }, null))).toBe('MODULE_OFF');
     // Someone without the permission is still told FORBIDDEN, not about the switch.
     expect(await failure(issue([atCentral], {}, northLib))).toBe('FORBIDDEN');
-    expect(await db.collection(`orgs/${org}/memberLetters`).get().then((q) => q.docs.map((d) => d.id))).toEqual([before.letterId]);
+    expect(
+      await db
+        .collection(`orgs/${org}/memberLetters`)
+        .get()
+        .then((q) => q.docs.map((d) => d.id)),
+    ).toEqual([before.letterId]);
 
     // Where it is on, all as before.
     const north1 = await issue([atNorth], {}, northLib);
@@ -185,13 +209,21 @@ describe('issuing', () => {
 describe('the register, the website check and the member app', () => {
   it('anyone with the code sees only what is needed; a withdrawn one says it is no longer valid', async () => {
     const memberId = await register('Asha Rao Kumar', { email: 'asha@stories.test' });
-    const { issued: [one] } = await issue([memberId]);
+    const {
+      issued: [one],
+    } = await issue([memberId]);
     const { verifyCode } = await get(`memberLetters/${one.letterId}`);
 
     const ok = await verify(verifyCode.toLowerCase());
     expect(ok.code).toBe(200);
     expect(ok.body.document).toEqual({
-      valid: true, title: 'Membership certificate', number: one.number, issuedOn: expect.any(String), issuedTo: 'Asha K.', library: 'Stories Corporate', branch: 'Central',
+      valid: true,
+      title: 'Membership certificate',
+      number: one.number,
+      issuedOn: expect.any(String),
+      issuedTo: 'Asha K.',
+      library: 'Stories Corporate',
+      branch: 'Central',
     });
     expect(JSON.stringify(ok.body)).not.toContain('Rao Kumar');
     expect((await verify('ABCDEFGHJK')).code).toBe(404);

@@ -18,7 +18,11 @@ const snapshot: PublicSnapshot = {
   orgs: [{ id: 'corp', name: 'Stories for All', type: 'CORPORATE' }],
   branches: [
     {
-      id: 'b1', orgId: 'corp', name: 'Indiranagar', phone: '+91 72599 21508', email: null,
+      id: 'b1',
+      orgId: 'corp',
+      name: 'Indiranagar',
+      phone: '+91 72599 21508',
+      email: null,
       address: { line1: '12, 100 Feet Road', line2: '', city: 'Bengaluru', state: 'Karnataka', postalCode: '560038' },
       hours: ['MON', 'TUE', 'SUN'].map((day) => ({ day, open: '10:00', close: '19:00' })),
       weeklyOffs: ['SUN'],
@@ -27,7 +31,14 @@ const snapshot: PublicSnapshot = {
   ],
   plans: [
     {
-      id: 'p1', orgId: 'corp', name: 'Reader', description: '', booksAtATime: 3, depositMinor: 100000, audiences: ['ADULTS'], homeDelivery: true,
+      id: 'p1',
+      orgId: 'corp',
+      name: 'Reader',
+      description: '',
+      booksAtATime: 3,
+      depositMinor: 100000,
+      audiences: ['ADULTS'],
+      homeDelivery: true,
       prices: [
         { duration: 'MONTHLY', months: 1, listPriceMinor: 40000, priceMinor: 36000, discountLabel: '10% off' },
         { duration: 'ANNUAL', months: 12, listPriceMinor: 400000, priceMinor: 399900, discountLabel: null },

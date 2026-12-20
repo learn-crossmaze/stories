@@ -8,8 +8,14 @@ export const sk = {
   tabs: { levels: 'At this branch', moves: 'Moves', transfers: 'Transfers', counts: 'Counts', items: 'Items' },
   category: { BOOKMARK: 'Bookmarks', BAG: 'Bags', STATIONERY: 'Stationery', MERCHANDISE: 'Merchandise', SUPPLY: 'Branch supplies', OTHER: 'Other' } satisfies Record<ItemCategory, string>,
   moveKind: {
-    RECEIVED: 'Received', TRANSFER_OUT: 'Sent to a branch', TRANSFER_IN: 'Came from a branch', TRANSFER_BACK: 'Transfer cancelled',
-    USED: 'Used at the branch', SOLD: 'Sold', WRITTEN_OFF: 'Written off', COUNT: 'Count',
+    RECEIVED: 'Received',
+    TRANSFER_OUT: 'Sent to a branch',
+    TRANSFER_IN: 'Came from a branch',
+    TRANSFER_BACK: 'Transfer cancelled',
+    USED: 'Used at the branch',
+    SOLD: 'Sold',
+    WRITTEN_OFF: 'Written off',
+    COUNT: 'Count',
   } satisfies Record<MoveKind, string>,
 
   // ---- levels

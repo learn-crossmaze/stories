@@ -14,7 +14,8 @@ const getSite = vi.fn();
 const deleteSite = vi.fn();
 vi.mock('../data/site', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/site')>()),
-  getSite, deleteSite,
+  getSite,
+  deleteSite,
 }));
 vi.mock('../admin/Workspace', () => ({ useWorkspace: () => ({ org: { id: 'o1' }, myBranches: [] }) }));
 
@@ -24,13 +25,43 @@ const { AskHost } = await import('../shared/Ask');
 const { fakeAuth } = await import('./fakeAuth');
 
 const draft: PostDraft = {
-  title: 'Summer reading', slug: 'summer-reading', summary: '', design: 'CLASSIC', cover: null, intro: '', sections: [], quote: null, takeaways: [],
-  books: [], author: { name: 'Priya', role: '' }, branch: null, tags: [], cta: null, hidden: false,
+  title: 'Summer reading',
+  slug: 'summer-reading',
+  summary: '',
+  design: 'CLASSIC',
+  cover: null,
+  intro: '',
+  sections: [],
+  quote: null,
+  takeaways: [],
+  books: [],
+  author: { name: 'Priya', role: '' },
+  branch: null,
+  tags: [],
+  cta: null,
+  hidden: false,
 };
 const post: Item<PostDraft> = {
-  id: 'p1', exists: true, status: 'LIVE', isLive: true, changed: false, liveSlug: 'summer-reading', liveOn: null, previewToken: null, review: null,
-  updatedAt: '2026-11-12T10:00:00.000Z', updatedBy: 'Priya', publishedAt: null, publishedBy: null, canPublish: true, canDelete: true,
-  kind: 'post', orgId: null, branchName: null, createdBy: 'Priya', draft,
+  id: 'p1',
+  exists: true,
+  status: 'LIVE',
+  isLive: true,
+  changed: false,
+  liveSlug: 'summer-reading',
+  liveOn: null,
+  previewToken: null,
+  review: null,
+  updatedAt: '2026-11-12T10:00:00.000Z',
+  updatedBy: 'Priya',
+  publishedAt: null,
+  publishedBy: null,
+  canPublish: true,
+  canDelete: true,
+  kind: 'post',
+  orgId: null,
+  branchName: null,
+  createdBy: 'Priya',
+  draft,
 };
 
 function open() {

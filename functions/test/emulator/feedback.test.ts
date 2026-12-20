@@ -53,7 +53,10 @@ const close = (by: TestUser, formId: string) => call<{ status: string }>(forms.c
 
 interface Results {
   form: { title: string; status: string; open: boolean; canEdit: boolean };
-  branches: { branchId: string; tally: { responses: number; ratings: Record<string, { n: number; sum: number; c4?: number }>; choices: Record<string, Record<string, number>>; texts: Record<string, number> } }[];
+  branches: {
+    branchId: string;
+    tally: { responses: number; ratings: Record<string, { n: number; sum: number; c4?: number }>; choices: Record<string, Record<string, number>>; texts: Record<string, number> };
+  }[];
   comments: { branchId: string; source: string; texts: { key: string; text: string }[] }[];
 }
 const results = (by: TestUser, formId: string, branchId?: string) => call<Results>(forms.results, by, { orgId: org, formId, ...(branchId ? { branchId } : {}) }, null);
@@ -99,7 +102,11 @@ describe('making a feedback form', () => {
     expect(version).toBe(1);
     const stored = (await db.doc(`orgs/${org}/feedbackForms/${formId}`).get()).data()!;
     expect(stored).toMatchObject({ status: 'DRAFT', branchIds: [cen], audience: 'ANYONE', closesOn: null, version: 1 });
-    expect(stored.questions.map((q: { key: string; required: boolean }) => [q.key, q.required])).toEqual([['q1', true], ['q2', false], ['q3', false]]);
+    expect(stored.questions.map((q: { key: string; required: boolean }) => [q.key, q.required])).toEqual([
+      ['q1', true],
+      ['q2', false],
+      ['q3', false],
+    ]);
 
     expect(await failure(save(librarian))).toBe('FORBIDDEN');
     expect(await failure(save(stranger))).toBe('FORBIDDEN');
@@ -171,8 +178,15 @@ describe('making a feedback form', () => {
     await save(seniorN, { title: 'North only', branchIds: [nth] });
     type Listed = { forms: { id: string; title: string; canEdit: boolean }[] };
     const titles = async (u: TestUser) => (await call<Listed>(forms.forms, u, { orgId: org }, null)).forms.map((f) => [f.title, f.canEdit]).sort();
-    expect(await titles(seniorC)).toEqual([['Both', false], ['Central only', true]]);
-    expect(await titles(owner)).toEqual([['Both', true], ['Central only', true], ['North only', true]]);
+    expect(await titles(seniorC)).toEqual([
+      ['Both', false],
+      ['Central only', true],
+    ]);
+    expect(await titles(owner)).toEqual([
+      ['Both', true],
+      ['Central only', true],
+      ['North only', true],
+    ]);
     expect(await failure(call(forms.forms, librarian, { orgId: org }, null))).toBe('FORBIDDEN');
     expect(await failure(call(forms.forms, seniorC, { orgId: org, branchId: nth }, null))).toBe('FORBIDDEN');
     // Results of a form at a branch one doesn't manage: as if it weren't there.
@@ -303,7 +317,10 @@ describe("the website's feedback page", () => {
     expect(JSON.stringify(saved.docs[0].data())).not.toContain(IP);
     expect(await auditEntries(org, 'feedback.answer')).toEqual([]);
     await close(seniorC, open);
-    expect(await post({ o: org, b: cen, f: open, answers: { q1: 4 } })).toMatchObject({ code: 409, body: { ok: false, error: 'This form is closed and takes no more answers. Thank you all the same!' } });
+    expect(await post({ o: org, b: cen, f: open, answers: { q1: 4 } })).toMatchObject({
+      code: 409,
+      body: { ok: false, error: 'This form is closed and takes no more answers. Thank you all the same!' },
+    });
   });
 
   it('limits answers per visitor and from everyone together, counting every try', async () => {
@@ -328,7 +345,10 @@ describe("the website's feedback page", () => {
 
   it('reaches the page through the website function', async () => {
     const { r, res } = reply();
-    await (fns.sitePublic as unknown as (req: unknown, res: unknown) => Promise<void>)({ method: 'GET', path: '/api/feedback', url: `/api/feedback?o=${org}&b=${cen}`, query: { o: org, b: cen }, headers: {}, ip: IP }, res);
+    await (fns.sitePublic as unknown as (req: unknown, res: unknown) => Promise<void>)(
+      { method: 'GET', path: '/api/feedback', url: `/api/feedback?o=${org}&b=${cen}`, query: { o: org, b: cen }, headers: {}, ip: IP },
+      res,
+    );
     expect(r).toMatchObject({ code: 200, body: { ok: true, branch: { id: cen } } });
   });
 });
@@ -339,14 +359,20 @@ describe('results and their export', () => {
     await publish(owner, formId);
     const answer = async (b: string, q1: number, ip: string) => {
       const { r, res } = reply();
-      await handleFeedbackPublic({ method: 'POST', path: '/api/feedback', body: { o: org, b, f: formId, answers: { q1, q3: `Note ${q1}` } }, headers: { 'x-forwarded-for': ip }, ip } as never, res as never);
+      await handleFeedbackPublic(
+        { method: 'POST', path: '/api/feedback', body: { o: org, b, f: formId, answers: { q1, q3: `Note ${q1}` } }, headers: { 'x-forwarded-for': ip }, ip } as never,
+        res as never,
+      );
       expect(r.code).toBe(200);
     };
     await answer(cen, 5, '198.51.100.10');
     await answer(cen, 3, '198.51.100.11');
     await answer(nth, 1, '198.51.100.12');
     const all = await results(owner, formId);
-    expect(all.branches.map((b) => [b.branchId, b.tally.responses, b.tally.ratings.q1.sum])).toEqual([[cen, 2, 8], [nth, 1, 1]]);
+    expect(all.branches.map((b) => [b.branchId, b.tally.responses, b.tally.ratings.q1.sum])).toEqual([
+      [cen, 2, 8],
+      [nth, 1, 1],
+    ]);
     expect(all.comments).toHaveLength(3);
     const central = await results(seniorC, formId);
     expect(central.branches.map((b) => b.branchId)).toEqual([cen]);

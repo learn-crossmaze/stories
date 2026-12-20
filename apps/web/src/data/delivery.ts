@@ -128,8 +128,11 @@ export const OPEN: DeliveryStatus[] = ['REQUESTED', 'OUT', 'RETURNING'];
 const at = (orgId: string, branchId: string) => ({ orgId, branchId });
 
 export const deliverySettings = (orgId: string, branchId: string) => call<SettingsView>('deliveries-settings', at(orgId, branchId));
-export const saveDeliverySettings = (orgId: string, branchId: string, s: Omit<DeliverySettings, 'couriers'> & { couriers: Record<string, { enabled: boolean; environment: 'LIVE' | 'TEST'; apiKey: string }> }) =>
-  command('deliveries-saveSettings', { ...at(orgId, branchId), ...s });
+export const saveDeliverySettings = (
+  orgId: string,
+  branchId: string,
+  s: Omit<DeliverySettings, 'couriers'> & { couriers: Record<string, { enabled: boolean; environment: 'LIVE' | 'TEST'; apiKey: string }> },
+) => command('deliveries-saveSettings', { ...at(orgId, branchId), ...s });
 /** The branch's open visits. `closed` is empty unless asked for: what closed in the last 14 days is read only for the Done tab. */
 export const listDeliveries = (orgId: string, branchId: string, closed = false) =>
   call<{ open: Delivery[]; closed: Delivery[] }>('deliveries-list', closed ? { ...at(orgId, branchId), closed: true } : at(orgId, branchId));
@@ -155,8 +158,7 @@ export interface ReadyHold {
   bookTitle: string;
   copyCode: string | null;
 }
-export const getDelivery = (orgId: string, deliveryId: string) =>
-  call<{ delivery: Delivery; memberLoans: MemberLoan[]; holds: ReadyHold[] }>('deliveries-get', { orgId, deliveryId });
+export const getDelivery = (orgId: string, deliveryId: string) => call<{ delivery: Delivery; memberLoans: MemberLoan[]; holds: ReadyHold[] }>('deliveries-get', { orgId, deliveryId });
 export const myDeliveries = (orgId: string) => call<{ deliveries: (Delivery & { memberLoans: MemberLoan[] })[] }>('deliveries-mine', { orgId });
 
 export interface RequestInput {
@@ -240,8 +242,7 @@ export const reportDelivery = (
 ) => command<{ status: DeliveryStatus }>('deliveries-report', { orgId, deliveryId, ...r });
 export const receiveDelivery = (orgId: string, deliveryId: string) => command<{ status: DeliveryStatus; returned: number }>('deliveries-receive', { orgId, deliveryId });
 export const cancelDelivery = (orgId: string, deliveryId: string, reason: string) => command('deliveries-cancel', { orgId, deliveryId, reason });
-export const recordDeliveryFee = (orgId: string, deliveryId: string, method: string, reference: string) =>
-  command('deliveries-recordFee', { orgId, deliveryId, method, reference });
+export const recordDeliveryFee = (orgId: string, deliveryId: string, method: string, reference: string) => command('deliveries-recordFee', { orgId, deliveryId, method, reference });
 
 /** Coordinates from "12.97, 77.59" or a Google Maps link (same rules as the server). */
 export function coordsFromText(text: string): Geo | null {
@@ -252,7 +253,12 @@ export function coordsFromText(text: string): Geo | null {
     // Keep it as typed.
   }
   // Each number is `-?(?:\d+\.\d+|\d+)` (the same as `-?\d+(?:\.\d+)?`, with no quantifier inside another).
-  const patterns = [/!3d(-?(?:\d+\.\d+|\d+))!4d(-?(?:\d+\.\d+|\d+))/, /@(-?(?:\d+\.\d+|\d+)),\s*(-?(?:\d+\.\d+|\d+))/, /[?&](?:q|query|ll|destination)=(-?(?:\d+\.\d+|\d+)),\s*(-?(?:\d+\.\d+|\d+))/, /^(-?(?:\d+\.\d+|\d+))\s*,\s*(-?(?:\d+\.\d+|\d+))$/];
+  const patterns = [
+    /!3d(-?(?:\d+\.\d+|\d+))!4d(-?(?:\d+\.\d+|\d+))/,
+    /@(-?(?:\d+\.\d+|\d+)),\s*(-?(?:\d+\.\d+|\d+))/,
+    /[?&](?:q|query|ll|destination)=(-?(?:\d+\.\d+|\d+)),\s*(-?(?:\d+\.\d+|\d+))/,
+    /^(-?(?:\d+\.\d+|\d+))\s*,\s*(-?(?:\d+\.\d+|\d+))$/,
+  ];
   for (const p of patterns) {
     const m = t.match(p);
     if (!m) continue;

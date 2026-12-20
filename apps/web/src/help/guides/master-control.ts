@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'master-control',
   title: 'Master control and the organization',
   summary:
-    'Every setting in one place: the parts of Stories in use (modules), branding, roles, library rules and the settings that may differ by branch. Also the organization\'s branches, departments and who has access.',
+    "Every setting in one place: the parts of Stories in use (modules), branding, roles, library rules and the settings that may differ by branch. Also the organization's branches, departments and who has access.",
   where: 'Master control; Organization → Branches, Departments, Staff access, Organizations',
   roles: ['SUPER_ADMIN', 'BRANCH_OWNER'],
   routes: [
@@ -37,7 +37,7 @@ export const guide: Guide = {
         'Under "Switches for", choose the whole organization or one branch. A branch follows the organization unless set differently.',
         'Change the states and press "Save switches". Everyone sees the change within a minute; nothing recorded is lost.',
         'Only a Super Admin changes the switches; Branch Owners see them here.',
-        'The Website belongs to head office: it is switched on or off once, on head office\'s list, for everyone.',
+        "The Website belongs to head office: it is switched on or off once, on head office's list, for everyone.",
       ],
     },
     {
@@ -54,7 +54,7 @@ export const guide: Guide = {
       steps: [
         'Open Master control → Branding (Branch Owners with all branches).',
         'Upload the logo (PNG or JPEG, at most 500 KB), choose the brand colour and a short name.',
-        'Save. They show in the console\'s menu and buttons, the member area, library ID cards, and payslips and letters.',
+        "Save. They show in the console's menu and buttons, the member area, library ID cards, and payslips and letters.",
       ],
     },
     {
@@ -68,7 +68,7 @@ export const guide: Guide = {
     {
       title: 'Roles and access',
       steps: [
-        'Ready-made roles (Branch Owner, Librarian, HR Admin and the others) are given on an employee\'s Access tab.',
+        "Ready-made roles (Branch Owner, Librarian, HR Admin and the others) are given on an employee's Access tab.",
         'Master control → Roles: press "New role" to make one of your own from the permissions you hold, for your branches.',
         'Organization → Staff access lists everyone who can sign in, with their roles and branches: "Manage" opens their Access tab, "Revoke" removes it.',
       ],
@@ -96,7 +96,7 @@ export const guide: Guide = {
       title: 'Archive a branch',
       steps: [
         'Organization → Branches: press "Archive" on the branch.',
-        'If the branch still has open work (plans, books on loan, deposits, copies, deliveries, transfers, staff, unpaid payment links, cancelled links the gateway hasn\'t closed yet, refunds waiting for approval or refunds still on their way), Stories lists each with its count. Each line opens the page where it is dealt with.',
+        "If the branch still has open work (plans, books on loan, deposits, copies, deliveries, transfers, staff, unpaid payment links, cancelled links the gateway hasn't closed yet, refunds waiting for approval or refunds still on their way), Stories lists each with its count. Each line opens the page where it is dealt with.",
         'Finish it or move it to another branch, then press "Check again". Only when nothing is left can you give a reason and archive the branch.',
         'An archived branch stays in history and reports but can no longer be edited or used.',
       ],
@@ -105,8 +105,8 @@ export const guide: Guide = {
       title: 'Refunds that need a second person',
       steps: [
         'Open Master control → Library rules and find "Refunds that need a second person".',
-        'Enter the amount in rupees above which a refund must be approved by someone else, or leave it empty for no limit. It counts all the refunds on one payment together, so a large refund can\'t be split into small ones.',
-        'A branch may keep its own limit, or follow the organisation\'s.',
+        "Enter the amount in rupees above which a refund must be approved by someone else, or leave it empty for no limit. It counts all the refunds on one payment together, so a large refund can't be split into small ones.",
+        "A branch may keep its own limit, or follow the organisation's.",
       ],
     },
   ],
@@ -122,7 +122,7 @@ export const guide: Guide = {
   tips: [
     'Every save is checked on the server and written to the audit log; it takes effect at once.',
     'Keys for payments, WhatsApp and couriers are never shown again once saved: a page only says one is set.',
-    'Head-office staff (no branch) always use the organization\'s values.',
+    "Head-office staff (no branch) always use the organization's values.",
     'Versions (Super Admins) shows which version runs and what changed in each release.',
     'Notifications and Email, Speed and Leftover files have guides of their own.',
   ],

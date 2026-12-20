@@ -76,7 +76,14 @@ export function PaymentGatewayDialog({ orgId, branch, onClose, onSaved }: { orgI
           {lt.pgEnabled}
         </label>
         <div className="span-2">
-          <TextField label={lt.pgKeyId} value={f.keyId} onChange={(keyId) => setF({ ...f, keyId })} hint={live ? lt.pgLive : lt.pgKeyIdHint} error={touched ? errors.keyId : undefined} autoComplete="off" />
+          <TextField
+            label={lt.pgKeyId}
+            value={f.keyId}
+            onChange={(keyId) => setF({ ...f, keyId })}
+            hint={live ? lt.pgLive : lt.pgKeyIdHint}
+            error={touched ? errors.keyId : undefined}
+            autoComplete="off"
+          />
         </div>
         <TextField
           label={lt.pgKeySecret}
@@ -308,7 +315,11 @@ export function CollectOnlineDialog({
           </button>
         </div>
       ) : status === 'PAID' ? (
-        needsAttention ? <Notice tone="warn">{lt.olAttention(needsAttention)}</Notice> : <Notice tone="ok">{lt.olPaid}</Notice>
+        needsAttention ? (
+          <Notice tone="warn">{lt.olAttention(needsAttention)}</Notice>
+        ) : (
+          <Notice tone="ok">{lt.olPaid}</Notice>
+        )
       ) : status !== 'OPEN' ? (
         <Notice tone="warn">{lt.olClosed(status.toLowerCase())}</Notice>
       ) : (
@@ -336,7 +347,11 @@ export function CollectOnlineDialog({
           </p>
         </div>
       )}
-      {error && <p className="field-error" role="alert">{error}</p>}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
       <div className="dialog-actions">
         {req && status === 'OPEN' && (
           <>

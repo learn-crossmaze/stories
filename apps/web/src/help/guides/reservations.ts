@@ -4,8 +4,7 @@ import { ask, COUNTER, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'reservations',
   title: 'Reservations',
-  summary:
-    'Hold a title for a member. A copy on the shelf is set aside for pickup at once; otherwise the member joins the waiting list and gets the next copy that comes back.',
+  summary: 'Hold a title for a member. A copy on the shelf is set aside for pickup at once; otherwise the member joins the waiting list and gets the next copy that comes back.',
   where: 'Circulation → Reservations',
   roles: COUNTER,
   routes: [paths.adminReservations],
@@ -50,9 +49,9 @@ export const guide: Guide = {
   ],
   tips: [
     'A member can have one open reservation per title.',
-    'Held and waiting reservations count towards the books the member\'s plan allows at a time.',
-    'A copy is held for 48 hours unless Library rules (or the branch\'s own setting) say otherwise.',
-    'Reserving needs a plan in force and an active membership, at the member\'s home branch.',
+    "Held and waiting reservations count towards the books the member's plan allows at a time.",
+    "A copy is held for 48 hours unless Library rules (or the branch's own setting) say otherwise.",
+    "Reserving needs a plan in force and an active membership, at the member's home branch.",
     'Members can also reserve from their own account on the website.',
   ],
 };

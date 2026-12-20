@@ -5,18 +5,7 @@ import { downloadFile, openFile } from './files';
 
 export type TemplateKind = 'WELCOME' | 'CHALLENGE' | 'MEMBERSHIP' | 'CUSTOM';
 export type Layout = 'LETTER' | 'CERTIFICATE';
-export const PLACEHOLDER_NAMES = [
-  'member_name',
-  'member_number',
-  'plan_name',
-  'plan_ends',
-  'member_since',
-  'branch_name',
-  'books_read',
-  'organization_name',
-  'issue_date',
-  'challenge_name',
-] as const;
+export const PLACEHOLDER_NAMES = ['member_name', 'member_number', 'plan_name', 'plan_ends', 'member_since', 'branch_name', 'books_read', 'organization_name', 'issue_date', 'challenge_name'] as const;
 
 export interface DocTemplate {
   id: string;

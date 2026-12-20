@@ -110,12 +110,17 @@ export function CircularPage() {
             </button>
           )}
           {c.status === 'PUBLISHED' && (
-            <button type="button" className="btn btn-outlined" disabled={action.busy} onClick={() =>
+            <button
+              type="button"
+              className="btn btn-outlined"
+              disabled={action.busy}
+              onClick={() =>
                 void action.run(async () => {
                   await remindCircular(orgId, c.circularId);
                   setDone(cc.reminded);
                 })
-              }>
+              }
+            >
               {cc.remind}
             </button>
           )}
@@ -137,7 +142,11 @@ export function CircularPage() {
         <p className="note-text">{c.body}</p>
         {c.pdf && (
           <p>
-            <button type="button" className="btn btn-outlined" onClick={() => void viewFiles([{ key: `circular:${c.circularId}:${c.version}`, name: c.title, load: () => fetchCircularPdf(orgId, c.circularId) }])}>
+            <button
+              type="button"
+              className="btn btn-outlined"
+              onClick={() => void viewFiles([{ key: `circular:${c.circularId}:${c.version}`, name: c.title, load: () => fetchCircularPdf(orgId, c.circularId) }])}
+            >
               {cc.openPdf} ({c.pdf.fileName})
             </button>
           </p>
@@ -170,12 +179,7 @@ export function CircularPage() {
         </section>
       )}
       {open === 'edit' && (
-        <CircularDialog
-          orgId={orgId}
-          existing={c}
-          onClose={() => setOpen(null)}
-          onSaved={(r) => after(r.status === 'DRAFT' ? cc.saved : r.version > 1 ? cc.republished(r.version) : cc.published)}
-        />
+        <CircularDialog orgId={orgId} existing={c} onClose={() => setOpen(null)} onSaved={(r) => after(r.status === 'DRAFT' ? cc.saved : r.version > 1 ? cc.republished(r.version) : cc.published)} />
       )}
       {open === 'withdraw' && (
         <ConfirmWithReason

@@ -110,8 +110,10 @@ export const runHistory = (orgId: string, branchId: string, opts: { month: strin
 
 export const listTemplates = (orgId: string, branchId: string, archived = false) =>
   call<{ everywhere: boolean; standard: Record<ChecklistKind, { label: string; needsPhoto: boolean }[]>; templates: Template[] }>('checklists-templates', { orgId, branchId, archived });
-export const saveTemplate = (orgId: string, t: { checklistId: string | null; branchId: string | null; name: string; kind: ChecklistKind; items: { key?: string; label: string; needsPhoto: boolean }[] }) =>
-  command<{ checklistId: string }>('checklists-saveTemplate', { orgId, ...t });
+export const saveTemplate = (
+  orgId: string,
+  t: { checklistId: string | null; branchId: string | null; name: string; kind: ChecklistKind; items: { key?: string; label: string; needsPhoto: boolean }[] },
+) => command<{ checklistId: string }>('checklists-saveTemplate', { orgId, ...t });
 export const archiveTemplate = (orgId: string, checklistId: string) => command('checklists-archiveTemplate', { orgId, checklistId });
 export const listSchedules = (orgId: string, branchId: string) => call<{ schedules: Schedule[] }>('checklists-schedules', { orgId, branchId }).then((r) => r.schedules);
 export const saveSchedule = (orgId: string, s: Omit<Schedule, 'scheduleId'> & { scheduleId: string | null }) => command<{ scheduleId: string }>('checklists-saveSchedule', { orgId, ...s });

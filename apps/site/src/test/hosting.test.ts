@@ -39,7 +39,11 @@ function inlineHashes(file: string, envFile: string) {
   const html = read(file).replace(/%(VITE_[A-Z_]+)%/g, (_, k: string) => envValue(envFile, k));
   return [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
 }
-const directive = (csp: string, name: string) => csp.split(';').map((d) => d.trim()).find((d) => d.startsWith(`${name} `)) ?? '';
+const directive = (csp: string, name: string) =>
+  csp
+    .split(';')
+    .map((d) => d.trim())
+    .find((d) => d.startsWith(`${name} `)) ?? '';
 
 describe('website headers', () => {
   it('lets the member area ask for the location (home delivery) and keeps the rest of the site locked down', () => {

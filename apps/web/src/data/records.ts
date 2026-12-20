@@ -52,7 +52,12 @@ export function birthdaySpans(range: BirthdayRange, now = new Date()): [string, 
   if (range === 'today') return [[md, feb28(md)]];
   if (range === 'month') return [[`${md.slice(0, 2)}-01`, `${md.slice(0, 2)}-31`]];
   const last = addDays(day, 6).slice(5);
-  return last >= md ? [[md, feb28(last)]] : [[md, '12-31'], ['01-01', feb28(last)]];
+  return last >= md
+    ? [[md, feb28(last)]]
+    : [
+        [md, '12-31'],
+        ['01-01', feb28(last)],
+      ];
 }
 
 export interface BirthdayPerson {
@@ -91,7 +96,11 @@ export async function memberBirthdays(orgId: string, branchId: string, range: Bi
   const docs = found.flatMap((s) => s.docs);
   // A child has no phone of their own: their guardian's (a member of the same branch) is read once each.
   const guardianIds = [...new Set(docs.map((d) => (d.get('isMinor') ? (d.get('guardian.memberId') as string | undefined) : undefined)).filter((g): g is string => !!g))];
-  const guardians = new Map((await Promise.all(guardianIds.map((g) => getDoc(doc(db(), `orgs/${orgId}/members/${g}`)).catch(() => null)))).flatMap((g) => (g?.exists() ? [[g.id, (g.get('phone') as string | null) ?? null] as const] : [])));
+  const guardians = new Map(
+    (await Promise.all(guardianIds.map((g) => getDoc(doc(db(), `orgs/${orgId}/members/${g}`)).catch(() => null)))).flatMap((g) =>
+      g?.exists() ? [[g.id, (g.get('phone') as string | null) ?? null] as const] : [],
+    ),
+  );
   return docs.map((d) => {
     const g = d.get('guardian') as { memberId: string; name: string } | null;
     return {

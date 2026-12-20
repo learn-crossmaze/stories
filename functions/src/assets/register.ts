@@ -161,7 +161,18 @@ export const get = query('assets-get', z.strictObject({ orgId: id, assetId: id }
     writtenOff,
     events: events.docs.map((e) => {
       const ev = e.data() as AssetEvent & { at?: FirebaseFirestore.Timestamp };
-      return { eventId: e.id, kind: ev.kind, name: ev.name, condition: ev.condition, note: ev.note, costMinor: ev.costMinor, fromBranchId: ev.fromBranchId, toBranchId: ev.toBranchId, by: ev.by.name, at: ev.at?.toDate().toISOString() ?? null };
+      return {
+        eventId: e.id,
+        kind: ev.kind,
+        name: ev.name,
+        condition: ev.condition,
+        note: ev.note,
+        costMinor: ev.costMinor,
+        fromBranchId: ev.fromBranchId,
+        toBranchId: ev.toBranchId,
+        by: ev.by.name,
+        at: ev.at?.toDate().toISOString() ?? null,
+      };
     }),
     documents: documents.docs.map((d) => {
       const doc = d.data() as AssetDocument;
@@ -198,14 +209,26 @@ export const held = query('assets-held', z.strictObject({ orgId: id, holderId: i
   // The same reading of what someone holds as their exit checklist's (core/assetHolders.ts).
   const inUse = (await heldAssetDocs(input.orgId, input.holderId)) ?? [];
   const today = todayIST();
-  return { assets: inUse.map((d) => assetView(d, today)).map(({ assetId, tag, name, category, serial, branchId, holder, condition }) => ({ assetId, tag, name, category, serial, branchId, since: holder?.since ?? null, condition })) };
+  return {
+    assets: inUse
+      .map((d) => assetView(d, today))
+      .map(({ assetId, tag, name, category, serial, branchId, holder, condition }) => ({ assetId, tag, name, category, serial, branchId, since: holder?.since ?? null, condition })),
+  };
 });
 
 /** The assets the caller holds (My profile). */
 export const mine = query('assets-mine', z.strictObject({ orgId: id }), async ({ actor, input }) => {
   await actor.requireMember(input.orgId);
   const snap = await assetsCol(input.orgId).where('holder.uid', '==', actor.uid).get();
-  return { assets: snap.docs.map((d) => ({ assetId: d.id, tag: d.get('tag') as string, name: d.get('name') as string, category: d.get('category') as string, since: (d.get('holder.since') as string | undefined) ?? null })) };
+  return {
+    assets: snap.docs.map((d) => ({
+      assetId: d.id,
+      tag: d.get('tag') as string,
+      name: d.get('name') as string,
+      category: d.get('category') as string,
+      since: (d.get('holder.since') as string | undefined) ?? null,
+    })),
+  };
 });
 
 /** The employees at a branch an asset may be handed to (those at work there, and those of no branch). */
@@ -275,4 +298,3 @@ export async function readManaged(actor: Actor, orgId: string, assetId: string, 
   await actor.require('assets.manage', orgId, r.a.branchId, tx);
   return r;
 }
-

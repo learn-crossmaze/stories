@@ -28,7 +28,10 @@ function LeaveTypeDialog({ orgId, type, onClose, onSaved }: { orgId: string; typ
     allowHalfDay: type?.allowHalfDay ?? true,
     unlimited: type?.unlimited ?? false,
   });
-  const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  const set =
+    <K extends keyof typeof f>(k: K) =>
+    (v: (typeof f)[K]) =>
+      setF((x) => ({ ...x, [k]: v }));
   const [touched, setTouched] = useState(false);
   const errors = {
     name: f.name.trim().length >= 2 ? undefined : t.required,
@@ -96,7 +99,9 @@ export function LeaveTypesSection({ orgId }: { orgId: string }) {
   return (
     <section className="section" aria-labelledby="leave-types">
       <div className="page-header-row">
-        <h2 className="sr-only" id="leave-types">{ht.leaveTypes}</h2>
+        <h2 className="sr-only" id="leave-types">
+          {ht.leaveTypes}
+        </h2>
         <button type="button" className="btn btn-outlined" onClick={() => setEditing('new')}>
           <Icon name="plus" /> {ht.leaveTypeNew}
         </button>
@@ -122,8 +127,7 @@ export function LeaveTypesSection({ orgId }: { orgId: string }) {
               {(types.data ?? []).map((ty) => (
                 <tr key={ty.id}>
                   <td>
-                    {ty.name} ({ty.code})
-                    <div className="muted small">{ht.leaveFlags(ty)}</div>
+                    {ty.name} ({ty.code})<div className="muted small">{ht.leaveFlags(ty)}</div>
                   </td>
                   <td>
                     <StatusBadge status={ty.status} />
@@ -167,7 +171,21 @@ export function LeaveTypesSection({ orgId }: { orgId: string }) {
 }
 
 /** One branch's leave types: a list of its own, or every type of the organization. */
-function BranchTypesDialog({ orgId, branch, types, own, onClose, onSaved }: { orgId: string; branch: Branch; types: LeaveType[]; own: string[] | undefined; onClose: () => void; onSaved: () => void }) {
+function BranchTypesDialog({
+  orgId,
+  branch,
+  types,
+  own,
+  onClose,
+  onSaved,
+}: {
+  orgId: string;
+  branch: Branch;
+  types: LeaveType[];
+  own: string[] | undefined;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   // Comp-off is not on a branch's list: each person's leave policy decides it.
   const active = types.filter((ty) => ty.status === 'ACTIVE' && ty.id !== COMP_OFF_TYPE);
   const [mine, setMine] = useState(!!own);
@@ -188,11 +206,7 @@ function BranchTypesDialog({ orgId, branch, types, own, onClose, onSaved }: { or
           <div className="choices">
             {active.map((ty) => (
               <label key={ty.id} className="check">
-                <input
-                  type="checkbox"
-                  checked={picked.includes(ty.id)}
-                  onChange={(e) => setPicked((p) => (e.target.checked ? [...p, ty.id] : p.filter((x) => x !== ty.id)))}
-                />
+                <input type="checkbox" checked={picked.includes(ty.id)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, ty.id] : p.filter((x) => x !== ty.id)))} />
                 {ty.name} ({ty.code})
               </label>
             ))}

@@ -116,16 +116,23 @@ describe('what reading the entry loads, as Node loaded it', () => {
   it('reads the probe’s URLs as paths in the functions folder', () => {
     const dir = join(tmpdir(), 'fn');
     const url = (p) => pathToFileURL(join(dir, p)).href;
-    assert.deepEqual(relativeLoads([{ url: url('lib/index.js'), parent: null }, { url: 'node:fs', parent: url('lib/index.js') }], dir), [
-      { file: 'lib/index.js', parent: null },
-      { file: 'node:fs', parent: 'lib/index.js' },
-    ]);
+    assert.deepEqual(
+      relativeLoads(
+        [
+          { url: url('lib/index.js'), parent: null },
+          { url: 'node:fs', parent: url('lib/index.js') },
+        ],
+        dir,
+      ),
+      [
+        { file: 'lib/index.js', parent: null },
+        { file: 'node:fs', parent: 'lib/index.js' },
+      ],
+    );
   });
 
   it('tells how a file came to be loaded, by our file names and package names', () => {
-    assert.deepEqual(loadChain(LOADS, 'node_modules/google-gax/build/src/index.js'), [
-      'lib/index.js', 'firebase-functions', 'firebase-admin', '@google-cloud/firestore', 'google-gax',
-    ]);
+    assert.deepEqual(loadChain(LOADS, 'node_modules/google-gax/build/src/index.js'), ['lib/index.js', 'firebase-functions', 'firebase-admin', '@google-cloud/firestore', 'google-gax']);
   });
 
   it('lets firebase-functions load what it needs, the Firestore SDK included, and sums it up', () => {
@@ -236,7 +243,12 @@ describe('the upload, as the Firebase CLI lists it', () => {
   }
 
   it('reads the default codebase and adds the CLI’s own ignores', () => {
-    const config = functionsConfig({ functions: [{ source: 'other', codebase: 'x' }, { source: 'functions', ignore: ['src/**'] }] });
+    const config = functionsConfig({
+      functions: [
+        { source: 'other', codebase: 'x' },
+        { source: 'functions', ignore: ['src/**'] },
+      ],
+    });
     assert.equal(config.source, 'functions');
     assert.deepEqual(uploadIgnores(config), ['src/**', 'firebase-debug.log', 'firebase-debug.*.log', '.runtimeconfig.json']);
     assert.equal(functionsConfig({ functions: { source: 'functions' } }).source, 'functions');

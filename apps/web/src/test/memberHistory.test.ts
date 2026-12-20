@@ -5,8 +5,16 @@ import type { AuditEntry } from '../data/org';
 import { lt } from '../strings/library';
 
 const entry = (action: string): AuditEntry => ({
-  id: 'x', actorUid: 'u', actorEmail: 'lib@stories.test', action, entityType: 'member', entityId: 'm', branchId: 'b',
-  hasDetails: true, reason: null, at: new Date(),
+  id: 'x',
+  actorUid: 'u',
+  actorEmail: 'lib@stories.test',
+  action,
+  entityType: 'member',
+  entityId: 'm',
+  branchId: 'b',
+  hasDetails: true,
+  reason: null,
+  at: new Date(),
 });
 const opened = (after: unknown) => ({ before: null, after });
 
@@ -15,7 +23,9 @@ suite('member audit trail wording', () => {
     expect(describe(entry('circulation.issue'), opened({ copies: ['COPY-1'], titles: ['Treasure Island'] }))).toBe('Borrowed Treasure Island');
     expect(describe(entry('circulation.issue'), opened({ copies: ['COPY-1'] }))).toBe('Borrowed COPY-1');
     expect(describe(entry('circulation.return'), opened({ copies: ['COPY-1'], titles: ['Kidnapped'] }))).toBe('Returned Kidnapped');
-    expect(describe(entry('payment.recordOffline'), opened({ amountMinor: 229900, method: 'OFFLINE_CASH', endAt: '2026-12-27T00:00:00.000Z' }))).toMatch(/^Paid ₹2,299 \(Cash\) · active until 27 Dec 2026$/);
+    expect(describe(entry('payment.recordOffline'), opened({ amountMinor: 229900, method: 'OFFLINE_CASH', endAt: '2026-12-27T00:00:00.000Z' }))).toMatch(
+      /^Paid ₹2,299 \(Cash\) · active until 27 Dec 2026$/,
+    );
   });
 
   it('says what happened without the private part until the details are read (or for a reader who may not see them)', () => {

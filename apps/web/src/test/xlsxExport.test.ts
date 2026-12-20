@@ -33,7 +33,15 @@ describe('the .xlsx writer', () => {
   });
 
   it('keeps the heading row bold and in view, sizes the columns, and names the tab as Excel allows', () => {
-    const parts = xlsxParts({ name: 'Payroll: 2026/11 [Central]', rows: [['Name', 'Net pay'], ['Asha Rao', 25000], ['Total', 25000]], boldRows: [1, 3] });
+    const parts = xlsxParts({
+      name: 'Payroll: 2026/11 [Central]',
+      rows: [
+        ['Name', 'Net pay'],
+        ['Asha Rao', 25000],
+        ['Total', 25000],
+      ],
+      boldRows: [1, 3],
+    });
     expect(Object.keys(parts).sort()).toEqual(['[Content_Types].xml', '_rels/.rels', 'xl/_rels/workbook.xml.rels', 'xl/styles.xml', 'xl/workbook.xml', 'xl/worksheets/sheet1.xml']);
     const sheet = parts['xl/worksheets/sheet1.xml'];
     expect(sheet).toContain('<c r="A1" s="1" t="inlineStr">');

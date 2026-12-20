@@ -32,8 +32,7 @@ export const deliveryMachine = new StateMachine<DeliveryStatus>({
     {
       from: 'OUT',
       to: 'RETURNING',
-      note:
-        'Books are coming back to the branch: collected at the door, not delivered, sent back by a cancellation, or dropped at the branch by the courier app.',
+      note: 'Books are coming back to the branch: collected at the door, not delivered, sent back by a cancellation, or dropped at the branch by the courier app.',
       permission: ['delivery.execute', 'delivery.manage'],
       by: ['system'],
       action: ['delivery.delivered', 'delivery.failed', 'delivery.cancel', 'delivery.courierDone'],

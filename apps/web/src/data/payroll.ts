@@ -36,7 +36,14 @@ export const DEFAULT_SETTINGS: StatutorySettings = {
   effectiveFrom: '2000-01',
   pf: { enabled: true, employeeRate: 12, employerRate: 12, epsRate: 8.33, wageCeiling: 15000, capAtCeiling: true },
   esi: { enabled: true, employeeRate: 0.75, employerRate: 3.25, grossLimit: 21000 },
-  pt: { enabled: true, slabs: [{ from: 0, amount: 0 }, { from: 25000, amount: 200 }], februaryAmount: null },
+  pt: {
+    enabled: true,
+    slabs: [
+      { from: 0, amount: 0 },
+      { from: 25000, amount: 200 },
+    ],
+    februaryAmount: null,
+  },
 };
 
 export interface Salary {

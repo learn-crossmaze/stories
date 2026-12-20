@@ -122,13 +122,19 @@ export const publicSettings = (s: DeliverySettings) => ({
 export const settingsSchema = {
   enabled: z.boolean(),
   feeMinor: z.number().int().min(0).max(1_000_000),
-  pincodes: z.array(z.string().trim().regex(/^\d{6}$/, 'must be 6-digit PIN codes')).max(300).default([]),
+  pincodes: z
+    .array(
+      z
+        .string()
+        .trim()
+        .regex(/^\d{6}$/, 'must be 6-digit PIN codes'),
+    )
+    .max(300)
+    .default([]),
   slots: z.array(slot).max(8).default([]),
   location: geo.nullable().default(null),
   methods: z.strictObject({ OWN: z.boolean(), MANUAL: z.boolean() }),
-  couriers: z
-    .partialRecord(z.enum(COURIER_KEYS), z.strictObject({ enabled: z.boolean(), environment: z.enum(['LIVE', 'TEST']), apiKey: z.string().trim().max(400).default('') }))
-    .default({}),
+  couriers: z.partialRecord(z.enum(COURIER_KEYS), z.strictObject({ enabled: z.boolean(), environment: z.enum(['LIVE', 'TEST']), apiKey: z.string().trim().max(400).default('') })).default({}),
   feeBands: z
     .array(feeBand)
     .max(8)
@@ -163,7 +169,12 @@ export async function courierConnection(orgId: string, branchId: string, key: st
 export function coordsFromText(text: string): { lat: number; lng: number } | null {
   const t = decodeURIComponent(text.trim());
   // Each number is `-?(?:\d+\.\d+|\d+)` (the same as `-?\d+(?:\.\d+)?`, with no quantifier inside another).
-  const patterns = [/!3d(-?(?:\d+\.\d+|\d+))!4d(-?(?:\d+\.\d+|\d+))/, /@(-?(?:\d+\.\d+|\d+)),\s*(-?(?:\d+\.\d+|\d+))/, /[?&](?:q|query|ll|destination)=(-?(?:\d+\.\d+|\d+)),\s*(-?(?:\d+\.\d+|\d+))/, /^(-?(?:\d+\.\d+|\d+))\s*,\s*(-?(?:\d+\.\d+|\d+))$/];
+  const patterns = [
+    /!3d(-?(?:\d+\.\d+|\d+))!4d(-?(?:\d+\.\d+|\d+))/,
+    /@(-?(?:\d+\.\d+|\d+)),\s*(-?(?:\d+\.\d+|\d+))/,
+    /[?&](?:q|query|ll|destination)=(-?(?:\d+\.\d+|\d+)),\s*(-?(?:\d+\.\d+|\d+))/,
+    /^(-?(?:\d+\.\d+|\d+))\s*,\s*(-?(?:\d+\.\d+|\d+))$/,
+  ];
   for (const p of patterns) {
     const m = t.match(p);
     if (!m) continue;

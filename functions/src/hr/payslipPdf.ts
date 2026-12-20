@@ -22,11 +22,7 @@ async function newDocument(title: string, brand: LetterheadBrand | undefined): P
   const pdf = await PDFDocument.create();
   pdf.setTitle(title);
   pdf.setProducer('Stories');
-  const [font, bold, logo] = await Promise.all([
-    pdf.embedFont(StandardFonts.Helvetica),
-    pdf.embedFont(StandardFonts.HelveticaBold),
-    embedLogo(pdf, (brand ?? NO_LETTERHEAD_BRAND).logo),
-  ]);
+  const [font, bold, logo] = await Promise.all([pdf.embedFont(StandardFonts.Helvetica), pdf.embedFont(StandardFonts.HelveticaBold), embedLogo(pdf, (brand ?? NO_LETTERHEAD_BRAND).logo)]);
   return { pdf, kit: { font, bold, logo } };
 }
 

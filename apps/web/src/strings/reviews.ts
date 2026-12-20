@@ -6,7 +6,8 @@ const n = (count: number, one: string, many: string) => `${count} ${count === 1 
 
 export const rv = {
   nav: 'Weekly reviews',
-  intro: "Once a week, sit down with the branch's figures: what went well, what didn't, and what to do about it. Each action point has an owner and a due date, and comes back every week until it is done.",
+  intro:
+    "Once a week, sit down with the branch's figures: what went well, what didn't, and what to do about it. Each action point has an owner and a due date, and comes back every week until it is done.",
   week: 'Week',
   weekOf: (monday: string) => `Week of ${monday}`,
   thisWeek: 'this week',

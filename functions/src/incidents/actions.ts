@@ -29,60 +29,75 @@ export const addAction = command(
     const actions = [...incident.actions, action];
     tx.update(ref, { actions, involved: involvedOf({ ...incident, actions }), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: incident.restricted ? 'incident.restricted.addAction' : 'incident.addAction', entityType: 'incident', entityId: input.incidentId, branchId: incident.branchId,
+      action: incident.restricted ? 'incident.restricted.addAction' : 'incident.addAction',
+      entityType: 'incident',
+      entityId: input.incidentId,
+      branchId: incident.branchId,
       // The action's id, owner and day, never what it says (it may name the people involved: D83).
-      before: null, after: { actionId: action.id, ownerUid: owner.uid, dueOn: action.dueOn },
+      before: null,
+      after: { actionId: action.id, ownerUid: owner.uid, dueOn: action.dueOn },
     });
-    const tell = owner.uid === actor.uid
-      ? null
-      : { orgId: input.orgId, incidentId: input.incidentId, branchId: incident.branchId, number: incident.number, restricted: incident.restricted, to: [owner.uid], kind: 'incident.action' as const, title: 'An action on an incident was given to you' };
+    const tell =
+      owner.uid === actor.uid
+        ? null
+        : {
+            orgId: input.orgId,
+            incidentId: input.incidentId,
+            branchId: incident.branchId,
+            number: incident.number,
+            restricted: incident.restricted,
+            to: [owner.uid],
+            kind: 'incident.action' as const,
+            title: 'An action on an incident was given to you',
+          };
     return { incidentId: input.incidentId, actionId: action.id, tell };
   },
   (r, ctx) => tellAbout(r.tell, ctx),
 );
 
 /** Marks a follow-up action done (or not done after all): by its owner, or those handling the incident. */
-export const setActionDone = command(
-  'incidents-setActionDone',
-  z.strictObject({ orgId: id, incidentId: id, actionId: id, done: z.boolean() }),
-  async ({ actor, input, requestId }, tx) => {
-    const { ref, incident } = await loadIncident(tx, input.orgId, input.incidentId);
-    const r = await rightsOver(actor, input.orgId, incident, tx);
-    requireSee(r);
-    const action = incident.actions.find((a) => a.id === input.actionId);
-    if (!action) throw errors.notFound('Action');
-    if (!r.manage && !r.handler && action.owner.uid !== actor.uid) throw errors.forbidden('Only the action’s owner, or those handling the incident, can mark it.');
-    requireOpen(incident);
-    if (action.done === input.done) return { incidentId: input.incidentId, done: input.done };
-    // An array element can't hold a server timestamp: the time of the transaction is close enough.
-    const actions = incident.actions.map((a) => (a.id === action.id ? { ...a, done: input.done, doneAt: input.done ? Timestamp.now() : null, doneBy: input.done ? staffOf(actor) : null } : a));
-    tx.update(ref, { actions, updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: incident.restricted ? 'incident.restricted.actionDone' : 'incident.actionDone', entityType: 'incident', entityId: input.incidentId, branchId: incident.branchId,
-      before: { actionId: action.id, done: action.done }, after: { actionId: action.id, done: input.done },
-    });
-    return { incidentId: input.incidentId, done: input.done };
-  },
-);
+export const setActionDone = command('incidents-setActionDone', z.strictObject({ orgId: id, incidentId: id, actionId: id, done: z.boolean() }), async ({ actor, input, requestId }, tx) => {
+  const { ref, incident } = await loadIncident(tx, input.orgId, input.incidentId);
+  const r = await rightsOver(actor, input.orgId, incident, tx);
+  requireSee(r);
+  const action = incident.actions.find((a) => a.id === input.actionId);
+  if (!action) throw errors.notFound('Action');
+  if (!r.manage && !r.handler && action.owner.uid !== actor.uid) throw errors.forbidden('Only the action’s owner, or those handling the incident, can mark it.');
+  requireOpen(incident);
+  if (action.done === input.done) return { incidentId: input.incidentId, done: input.done };
+  // An array element can't hold a server timestamp: the time of the transaction is close enough.
+  const actions = incident.actions.map((a) => (a.id === action.id ? { ...a, done: input.done, doneAt: input.done ? Timestamp.now() : null, doneBy: input.done ? staffOf(actor) : null } : a));
+  tx.update(ref, { actions, updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, doer(actor, requestId), input.orgId, {
+    action: incident.restricted ? 'incident.restricted.actionDone' : 'incident.actionDone',
+    entityType: 'incident',
+    entityId: input.incidentId,
+    branchId: incident.branchId,
+    before: { actionId: action.id, done: action.done },
+    after: { actionId: action.id, done: input.done },
+  });
+  return { incidentId: input.incidentId, done: input.done };
+});
 
 /** Takes a follow-up action off an incident, with a reason (it was a mistake, or no longer needed). */
-export const removeAction = command(
-  'incidents-removeAction',
-  z.strictObject({ orgId: id, incidentId: id, actionId: id, reason }),
-  async ({ actor, input, requestId }, tx) => {
-    const { ref, incident } = await loadIncident(tx, input.orgId, input.incidentId);
-    const r = await rightsOver(actor, input.orgId, incident, tx);
-    requireSee(r);
-    if (!r.manage && !r.handler) throw errors.forbidden('Only those who handle the branch’s incidents, or its handler, can remove actions.');
-    requireOpen(incident);
-    const action = incident.actions.find((a) => a.id === input.actionId);
-    if (!action) throw errors.notFound('Action');
-    const actions = incident.actions.filter((a) => a.id !== action.id);
-    tx.update(ref, { actions, involved: involvedOf({ ...incident, actions }), updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: incident.restricted ? 'incident.restricted.removeAction' : 'incident.removeAction', entityType: 'incident', entityId: input.incidentId, branchId: incident.branchId, reason: input.reason,
-      before: { actionId: action.id, ownerUid: action.owner.uid, dueOn: action.dueOn, done: action.done }, after: null,
-    });
-    return { incidentId: input.incidentId };
-  },
-);
+export const removeAction = command('incidents-removeAction', z.strictObject({ orgId: id, incidentId: id, actionId: id, reason }), async ({ actor, input, requestId }, tx) => {
+  const { ref, incident } = await loadIncident(tx, input.orgId, input.incidentId);
+  const r = await rightsOver(actor, input.orgId, incident, tx);
+  requireSee(r);
+  if (!r.manage && !r.handler) throw errors.forbidden('Only those who handle the branch’s incidents, or its handler, can remove actions.');
+  requireOpen(incident);
+  const action = incident.actions.find((a) => a.id === input.actionId);
+  if (!action) throw errors.notFound('Action');
+  const actions = incident.actions.filter((a) => a.id !== action.id);
+  tx.update(ref, { actions, involved: involvedOf({ ...incident, actions }), updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, doer(actor, requestId), input.orgId, {
+    action: incident.restricted ? 'incident.restricted.removeAction' : 'incident.removeAction',
+    entityType: 'incident',
+    entityId: input.incidentId,
+    branchId: incident.branchId,
+    reason: input.reason,
+    before: { actionId: action.id, ownerUid: action.owner.uid, dueOn: action.dueOn, done: action.done },
+    after: null,
+  });
+  return { incidentId: input.incidentId };
+});

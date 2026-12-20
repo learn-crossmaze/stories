@@ -263,10 +263,7 @@ describe('the leave types a branch uses', () => {
   });
 
   it('two branches set their leave types at the same time and both keep them', async () => {
-    await Promise.all([
-      call(leave.setBranchTypes, hr, { orgId: org, branchId: cen, typeIds: ['sick'] }),
-      call(leave.setBranchTypes, hr, { orgId: org, branchId: nth, typeIds: ['casual', 'lop'] }),
-    ]);
+    await Promise.all([call(leave.setBranchTypes, hr, { orgId: org, branchId: cen, typeIds: ['sick'] }), call(leave.setBranchTypes, hr, { orgId: org, branchId: nth, typeIds: ['casual', 'lop'] })]);
     const config = await db.doc(`orgs/${org}/config/leave`).get();
     expect(config.get('branches')).toEqual({ [cen]: { typeIds: ['sick'] }, [nth]: { typeIds: ['casual', 'lop'] } });
     expect(await auditEntries(org, 'leaveType.branch')).toHaveLength(2);

@@ -39,18 +39,15 @@ export const guide: Guide = {
     },
     {
       title: 'Close the review',
-      steps: [
-        'Press "Close the review" when the meeting is over: the agenda, minutes and action points are kept as they are then.',
-        'Press "Open it again" to change a closed review.',
-      ],
+      steps: ['Press "Close the review" when the meeting is over: the agenda, minutes and action points are kept as they are then.', 'Press "Open it again" to change a closed review.'],
     },
   ],
   flows: [
     flow(
       'An action point',
-      start('Raised in a week\'s review', WHO.managers),
+      start("Raised in a week's review", WHO.managers),
       step('An owner on the staff gets a notice', WHO.stories),
-      ask('Done by the next review?', { label: 'No', text: 'It comes back in the next week\'s review, marked overdue once its day has passed' }),
+      ask('Done by the next review?', { label: 'No', text: "It comes back in the next week's review, marked overdue once its day has passed" }),
       step('Marked done', WHO.managers),
       end('Kept with the week it was done in'),
     ),

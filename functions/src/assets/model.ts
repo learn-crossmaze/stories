@@ -127,7 +127,13 @@ export async function requireViewer(actor: Actor, orgId: string, branchId: strin
 }
 
 /** Writes one event of an asset's history (in the write phase of a transaction). */
-export function writeEvent(tx: Transaction, orgId: string, assetId: string, a: Pick<Asset, 'tag' | 'branchId'>, e: Partial<Omit<AssetEvent, 'assetId' | 'tag' | 'by'>> & { kind: EventKind; by: Doer }) {
+export function writeEvent(
+  tx: Transaction,
+  orgId: string,
+  assetId: string,
+  a: Pick<Asset, 'tag' | 'branchId'>,
+  e: Partial<Omit<AssetEvent, 'assetId' | 'tag' | 'by'>> & { kind: EventKind; by: Doer },
+) {
   tx.create(eventsCol(orgId).doc(), {
     assetId,
     tag: a.tag,

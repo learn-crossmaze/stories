@@ -59,7 +59,11 @@ export async function sweep(
     last = page.docs[page.docs.length - 1];
   }
   const log = result.failed || !result.complete ? logger.warn : logger.info;
-  log(`${name}: ${result.changed} changed, ${result.failed} failed, ${result.processed} checked${result.complete ? '' : ' (time budget reached; the next run continues)'}`, { job: name, ...result, ms: Date.now() - started });
+  log(`${name}: ${result.changed} changed, ${result.failed} failed, ${result.processed} checked${result.complete ? '' : ' (time budget reached; the next run continues)'}`, {
+    job: name,
+    ...result,
+    ms: Date.now() - started,
+  });
   return result;
 }
 

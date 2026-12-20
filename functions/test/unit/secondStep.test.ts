@@ -9,10 +9,24 @@ import { ROLES, SECOND_STEP_ROLES } from '../../src/generated/rbac.js';
 // emulators (test/emulator/secondStep.test.ts).
 
 const m = (roles: Membership['roles'], status: Membership['status'] = 'ACTIVE', customRoles: string[] = []): Membership => ({
-  orgId: 'o', orgName: 'o', orgType: 'CORPORATE', uid: 'u', email: null, displayName: null, roles, branchIds: ['*'], status, customRoles, customPerms: [],
+  orgId: 'o',
+  orgName: 'o',
+  orgType: 'CORPORATE',
+  uid: 'u',
+  email: null,
+  displayName: null,
+  roles,
+  branchIds: ['*'],
+  status,
+  customRoles,
+  customPerms: [],
 });
 const profile = (extra: Partial<UserProfile> = {}): UserProfile => ({ uid: 'u', email: 'u@stories.test', displayName: null, platformRoles: [], status: 'ACTIVE', claimsVersion: 1, ...extra });
-const refusal = async (p: Promise<unknown>) => p.then(() => 'let in', (e: { details?: { reason?: string } }) => e.details?.reason ?? String(e));
+const refusal = async (p: Promise<unknown>) =>
+  p.then(
+    () => 'let in',
+    (e: { details?: { reason?: string } }) => e.details?.reason ?? String(e),
+  );
 
 describe('who must pass it', () => {
   it('Super Admins and holders of a role marked for it, in an active membership; never a disabled account', () => {

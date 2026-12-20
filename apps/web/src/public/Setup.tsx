@@ -58,12 +58,7 @@ export function SetupPage() {
     );
   } else {
     body = (
-      <button
-        type="button"
-        className="btn btn-filled"
-        disabled={busy}
-        onClick={() => run(() => command('platform-bootstrapSuperAdmin', {}).then(() => undefined))}
-      >
+      <button type="button" className="btn btn-filled" disabled={busy} onClick={() => run(() => command('platform-bootstrapSuperAdmin', {}).then(() => undefined))}>
         {busy ? t.loading : t.setupClaim}
       </button>
     );

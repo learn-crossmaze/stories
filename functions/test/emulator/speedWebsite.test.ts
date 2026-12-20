@@ -22,8 +22,7 @@ let org: string, central: string, north: string;
 const post = (over: Record<string, unknown> = {}) => ({ title: 'Ten books for rainy days', slug: 'ten-books-for-rainy-days', summary: 'Cosy reads.', design: 'BOOKLIST', ...over });
 const postDoc = async (id: string) => (await db.doc(`sitePosts/${id}`).get()).data();
 const publishLog = async (itemId: string) => (await db.collection('sitePublishLog').where('itemId', '==', itemId).get()).docs.map((d) => d.get('action') as string);
-const audits = async (entityId: string) =>
-  (await db.collection(`orgs/${org}/auditLogs`).where('entityId', '==', entityId).get()).docs.map((d) => d.get('action') as string).sort();
+const audits = async (entityId: string) => (await db.collection(`orgs/${org}/auditLogs`).where('entityId', '==', entityId).get()).docs.map((d) => d.get('action') as string).sort();
 
 /** What the editor's bar shows of an item: every command's answer must agree with a fresh read on these. */
 const STANDING = ['id', 'exists', 'status', 'isLive', 'changed', 'liveSlug', 'liveOn', 'previewToken', 'updatedBy', 'publishedBy', 'canPublish', 'canDelete'] as const;
@@ -48,11 +47,30 @@ describe('website: save and publish in one call', () => {
   it('saves and publishes a new post in one transaction, with both audit entries and one publish log row', async () => {
     const requestId = randomUUID();
     const saved = await call<View>(site.save, editor, { kind: 'post', draft: post(), publish: true }, requestId);
-    expect(saved).toMatchObject({ exists: true, status: 'LIVE', isLive: true, changed: false, liveSlug: 'ten-books-for-rainy-days', liveOn: todayInIndia(), review: null, canPublish: true, canDelete: true, result: 'publish' });
+    expect(saved).toMatchObject({
+      exists: true,
+      status: 'LIVE',
+      isLive: true,
+      changed: false,
+      liveSlug: 'ten-books-for-rainy-days',
+      liveOn: todayInIndia(),
+      review: null,
+      canPublish: true,
+      canDelete: true,
+      result: 'publish',
+    });
     expect(saved.previewToken).toEqual(expect.any(String));
     expect(await postDoc(saved.id)).toMatchObject({
-      isLive: true, changed: false, review: null, slug: 'ten-books-for-rainy-days', liveSlug: 'ten-books-for-rainy-days', liveOn: todayInIndia(), liveBranchId: null,
-      live: { title: 'Ten books for rainy days' }, publishedBy: { uid: editor.uid }, createdBy: { uid: editor.uid },
+      isLive: true,
+      changed: false,
+      review: null,
+      slug: 'ten-books-for-rainy-days',
+      liveSlug: 'ten-books-for-rainy-days',
+      liveOn: todayInIndia(),
+      liveBranchId: null,
+      live: { title: 'Ten books for rainy days' },
+      publishedBy: { uid: editor.uid },
+      createdBy: { uid: editor.uid },
     });
     expect(await publishLog(saved.id)).toEqual(['publish']);
     expect(await audits(saved.id)).toEqual(['site.post.publish', 'site.post.save']);
@@ -180,12 +198,32 @@ describe('website: lists and Publish all', () => {
     const theirs = await call<View>(site.save, editor, { kind: 'post', draft: post({ title: 'Head office news', slug: 'head-office-news', design: 'NOTICE' }), publish: true });
     await call(site.save, editor, { kind: 'post', id: theirs.id, draft: post({ title: 'Head office news, again', slug: 'head-office-news', design: 'NOTICE' }) });
 
-    type Row = { id: string; title: string; status: string; slug: string; liveSlug: string | null; design: string; liveOn: string | null; by: string; mine: boolean; updatedBy: string; updatedAt: string };
+    type Row = {
+      id: string;
+      title: string;
+      status: string;
+      slug: string;
+      liveSlug: string | null;
+      design: string;
+      liveOn: string | null;
+      by: string;
+      mine: boolean;
+      updatedBy: string;
+      updatedAt: string;
+    };
     const list = async (who: TestUser) => (await call<{ items: Row[] }>(site.list, who, { kind: 'post' }, null)).items;
     const all = await list(editor);
     expect(all.map((p) => p.id).sort()).toEqual([mine.id, theirs.id].sort());
     expect(all.find((p) => p.id === theirs.id)).toMatchObject({
-      title: 'Head office news, again', status: 'CHANGED', slug: 'head-office-news', liveSlug: 'head-office-news', design: 'NOTICE', liveOn: todayInIndia(), by: 'web', mine: true, updatedBy: 'web',
+      title: 'Head office news, again',
+      status: 'CHANGED',
+      slug: 'head-office-news',
+      liveSlug: 'head-office-news',
+      design: 'NOTICE',
+      liveOn: todayInIndia(),
+      by: 'web',
+      mine: true,
+      updatedBy: 'web',
     });
     expect(all.find((p) => p.id === mine.id)).toMatchObject({ title: 'Ten books for rainy days', status: 'IN_REVIEW', design: 'BOOKLIST', liveSlug: null, liveOn: null, by: 'lib', mine: false });
     expect(all[0].updatedAt).toEqual(expect.any(String));
@@ -228,7 +266,21 @@ describe('website: lists and Publish all', () => {
 describe('website: enquiries from the list', () => {
   const reply = () => {
     const r = { code: 0, body: undefined as unknown };
-    const res = { status(n: number) { r.code = n; return res; }, set() { return res; }, json(b: unknown) { r.body = b; }, send(b?: unknown) { r.body = b; } };
+    const res = {
+      status(n: number) {
+        r.code = n;
+        return res;
+      },
+      set() {
+        return res;
+      },
+      json(b: unknown) {
+        r.body = b;
+      },
+      send(b?: unknown) {
+        r.body = b;
+      },
+    };
     return { r, res };
   };
   const submit = async (body: Record<string, unknown>, ip: string) => {

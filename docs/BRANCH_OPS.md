@@ -18,15 +18,15 @@ below, each only where its module is On at the branch; circulars, which have one
 
 ## Permissions
 
-| Permission | Who has it | What it allows |
-|---|---|---|
-| `upkeep.report` | Owner, Senior Librarian, Librarian, Delivery, HR, Finance, Employee | report a problem at the branch; see the tasks one reported or was given; mark one's own done; sign off one's own report |
-| `upkeep.manage` | Owner, Senior Librarian | see every task at the branch, give them to someone, mark a handyman's done, sign off, reopen, cancel, record the cost |
-| `checklists.fill` | Owner, Senior Librarian, Librarian, Employee | fill in the branch's checklists due today |
-| `checklists.manage` | Owner, Senior Librarian | make checklists and the branch's schedules, see the history and the late and missed ones |
-| `circulars.publish` | Owner, HR (organization-wide) | write, publish, replace, withdraw circulars, remind, see the report |
-| `assets.view` | Owner, Senior Librarian, Librarian, HR, Finance | see the branch's assets, their history and documents, the report |
-| `assets.manage` | Owner, Senior Librarian, Finance | add and change assets, hand out, take back, move, repair, dispose of them, their documents |
+| Permission          | Who has it                                                          | What it allows                                                                                                          |
+| ------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `upkeep.report`     | Owner, Senior Librarian, Librarian, Delivery, HR, Finance, Employee | report a problem at the branch; see the tasks one reported or was given; mark one's own done; sign off one's own report |
+| `upkeep.manage`     | Owner, Senior Librarian                                             | see every task at the branch, give them to someone, mark a handyman's done, sign off, reopen, cancel, record the cost   |
+| `checklists.fill`   | Owner, Senior Librarian, Librarian, Employee                        | fill in the branch's checklists due today                                                                               |
+| `checklists.manage` | Owner, Senior Librarian                                             | make checklists and the branch's schedules, see the history and the late and missed ones                                |
+| `circulars.publish` | Owner, HR (organization-wide)                                       | write, publish, replace, withdraw circulars, remind, see the report                                                     |
+| `assets.view`       | Owner, Senior Librarian, Librarian, HR, Finance                     | see the branch's assets, their history and documents, the report                                                        |
+| `assets.manage`     | Owner, Senior Librarian, Finance                                    | add and change assets, hand out, take back, move, repair, dispose of them, their documents                              |
 
 Each is checked at the record's own branch. Employee holds `upkeep.report` and `checklists.fill` and still starts on
 My profile (`apps/web/src/auth/claims.ts` SELF_SERVICE). Everyone on staff reads the circulars addressed to them and
@@ -57,7 +57,7 @@ The states ([moves](STATE_MACHINES.md)):
 - **CANCELLED** — by a manager, with the reason, while it is open.
 
 The cost is recorded by a manager when marking it done, or later once it is done or closed. Where **Bills and expenses** is On at the branch and the
-person may raise expenses there, a done or closed task offers *Raise the bill as an expense*: it opens Expenses with
+person may raise expenses there, a done or closed task offers _Raise the bill as an expense_: it opens Expenses with
 the task's number, title and place as the description, the handyman as the vendor and the cost filled in; the expense
 is then raised, approved and paid as any other (docs/EXPENSES.md). Nothing is copied back to the task.
 
@@ -86,8 +86,8 @@ Each morning, a day (up to 7 days back) that ended with a schedule's run not sub
 those who set the branch's checklists are told (`checklist_missed`, once per branch and day). Past days are judged by
 the schedule as it is now, so changing which checklist is due or on which days starts it afresh from the day of the
 change (as switching it on again does); only its time leaves that alone. A run started on a day that has passed and
-never submitted is missed whatever the schedule says now. *Late and missed* lists
-the last 30 days; *History* a month; the Dashboard counts today's checklists still to fill in, the late ones and (for
+never submitted is missed whatever the schedule says now. _Late and missed_ lists
+the last 30 days; _History_ a month; the Dashboard counts today's checklists still to fill in, the late ones and (for
 managers) those late or missed in 30 days.
 
 ## 3. Policy circulars
@@ -96,7 +96,7 @@ A circular (`circulars/{circularId}`) has a title, its text, an optional PDF, wh
 departments; each empty for all of them, all three empty for everyone on staff), an optional acknowledge-by date and
 a **version**. Those with `circulars.publish` (organization-wide) save it as a draft or publish it; everyone it is for
 is told (`circular_published`). Changing a published one publishes it again as the next version; the earlier ones are
-kept (`versions/{n}`), and everyone acknowledges the new one again. *Withdraw* (with the reason) takes it down; it stays
+kept (`versions/{n}`), and everyone acknowledges the new one again. _Withdraw_ (with the reason) takes it down; it stays
 listed.
 
 Staff see their circulars after signing in (a window, once a session, when any wait) and under My employment → My
@@ -106,7 +106,7 @@ the circular is not for (`NOT_IN_AUDIENCE`). Who is addressed is worked out from
 so someone joining later is counted from then.
 
 The **report** (`circulars-report`, exportable) lists everyone it is for and when they acknowledged the version in
-force. *Remind those who haven't* tells them at once; each morning from two days before the acknowledge-by date until
+force. _Remind those who haven't_ tells them at once; each morning from two days before the acknowledge-by date until
 a week after it, those who haven't are reminded (`circular_reminder`, once a day).
 
 ## 4. The asset register
@@ -117,16 +117,16 @@ the purchase (date, price in whole paise, one of the organization's vendors from
 invoice number), the warranty and AMC end dates, its condition (GOOD, FAIR, POOR), notes, who holds it and since when,
 and its status:
 
-- **IN_STORE** — at the branch. *Hand out* to an employee working at the branch (or of no branch) with its condition;
+- **IN_STORE** — at the branch. _Hand out_ to an employee working at the branch (or of no branch) with its condition;
   they are told (`asset_handed`) and see it under My assets.
-- **ASSIGNED** — with someone. *Take back* with its condition.
-- **IN_REPAIR** — *Send for repair* (where and what is wrong) from the store; *Back from repair* with what it cost and
+- **ASSIGNED** — with someone. _Take back_ with its condition.
+- **IN_REPAIR** — _Send for repair_ (where and what is wrong) from the store; _Back from repair_ with what it cost and
   its condition. A repair done where it stands is logged without a state change.
-- **DISPOSED** — *Dispose of* with the day, the reason (needed) and what it fetched. Final: nothing more is done with it,
+- **DISPOSED** — _Dispose of_ with the day, the reason (needed) and what it fetched. Final: nothing more is done with it,
   and its record stays. Also from ASSIGNED, for an asset still with someone who has left when their exit checklist
-  wrote it off (`WRITE_OFF`; see *Leaving* below): nobody holds it after.
+  wrote it off (`WRITE_OFF`; see _Leaving_ below): nobody holds it after.
 
-*Move to another branch* needs `assets.manage` at both branches and the asset in store. Something it can't do in its
+_Move to another branch_ needs `assets.manage` at both branches and the asset in store. Something it can't do in its
 state is refused (`ASSET_BUSY`). Every step is an event in its history (`assetEvents/{eventId}`, naming the employee
 where there is one). Up to 20 documents (invoice, warranty card, AMC contract, other; PDF or photo) are kept with it
 (`assets/{assetId}/attachments/{id}`; not `documents`, a name the rules open to HR everywhere for employees' documents).
@@ -139,12 +139,12 @@ asked) gives the totals, what they cost, the warranties and AMCs ending within 3
 **Leaving.** While someone serves notice or is leaving, their Lifecycle tab lists the assets they hold
 (`assets-held`, for those who see the branch's assets or run its exits), and completing the exit is refused while
 they hold any (`ASSETS_HELD`, `hr/employees.ts`) unless their resignation's exit checklist records why they stay
-with them. Handing out and taking back an asset keeps that checklist's *Assets returned* item in step in the same
+with them. Handing out and taking back an asset keeps that checklist's _Assets returned_ item in step in the same
 transaction (ticked once nothing is held, opened again when something new is handed out; docs/HRMS.md §16, D85).
 What someone holds is worked out in one place, `core/assetHolders.ts`, which `assets-held`, the exit checklist and the
-exit's check all use (HR never imports this module, D27). An asset the exit checklist *wrote off* stays with the person
-who left until it is disposed of: its page says so, and *Dispose of* works without taking it back (review 2026-12-20).
-One *to be recovered later* is taken back as usual when it comes back.
+exit's check all use (HR never imports this module, D27). An asset the exit checklist _wrote off_ stays with the person
+who left until it is disposed of: its page says so, and _Dispose of_ works without taking it back (review 2026-12-20).
+One _to be recovered later_ is taken back as usual when it comes back.
 An asset counts by its own branch, not the employee's: both look
 wherever the module is On, so someone of head office, or of a branch without the register, who holds an asset of a
 branch trying it out is still asked to hand it back. Deleting a mistaken employee record is

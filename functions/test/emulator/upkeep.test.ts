@@ -54,8 +54,7 @@ interface Reported {
 }
 const report = (by: TestUser, over: Record<string, unknown> = {}, requestId?: string) =>
   api<Reported>('upkeep-report', { branchId: cen, title: 'Leaking tap in the washroom', where: 'Staff washroom', urgency: 'HIGH', photo, ...over }, by, requestId);
-const assign = (taskId: string, to: Record<string, unknown>, by: TestUser = seniorC, over: Record<string, unknown> = {}) =>
-  api('upkeep-assign', { taskId, to, dueOn: TOMORROW, ...over }, by);
+const assign = (taskId: string, to: Record<string, unknown>, by: TestUser = seniorC, over: Record<string, unknown> = {}) => api('upkeep-assign', { taskId, to, dueOn: TOMORROW, ...over }, by);
 const toWorker = () => ({ kind: 'STAFF', uid: worker.uid });
 const done = (taskId: string, by: TestUser, over: Record<string, unknown> = {}) => api('upkeep-markDone', { taskId, note: 'Washer replaced', photo, ...over }, by);
 const task = async (id: string) => (await db.doc(`orgs/${org}/upkeepTasks/${id}`).get()).data()!;
@@ -88,7 +87,13 @@ describe('reporting a problem', () => {
     expect(photos.size).toBe(1);
     const p = photos.docs[0];
     expect(p.get('path')).toBe(`upkeep/${org}/${first.taskId}/${p.id}.png`);
-    expect((await bucket().file(p.get('path') as string).exists())[0]).toBe(true);
+    expect(
+      (
+        await bucket()
+          .file(p.get('path') as string)
+          .exists()
+      )[0],
+    ).toBe(true);
     expect(await ask('upkeep-photo', { taskId: first.taskId, photoId: p.id }, seniorC)).toEqual({ fileName: 'leak.png', contentType: 'image/png', content: PNG });
     // Those who run the branch's upkeep hear of it; another branch's don't.
     expect(await notices(seniorC, 'upkeep.reported')).toHaveLength(1);

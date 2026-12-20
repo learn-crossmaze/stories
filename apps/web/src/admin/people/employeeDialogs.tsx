@@ -10,19 +10,7 @@ import { IfscField } from '../components/IfscField';
 import { ht } from '../../strings/hr';
 
 // Dialogs on the employee profile: personal details, bank account, status changes.
-export function PersonalDialog({
-  orgId,
-  employee,
-  profile,
-  onClose,
-  onSaved,
-}: {
-  orgId: string;
-  employee: Employee;
-  profile: PrivateProfile;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
+export function PersonalDialog({ orgId, employee, profile, onClose, onSaved }: { orgId: string; employee: Employee; profile: PrivateProfile; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState({
     dob: profile.dob ?? '',
     gender: profile.gender ?? '',
@@ -56,12 +44,7 @@ export function PersonalDialog({
       <form onSubmit={submit} noValidate>
         <div className="form-grid">
           <TextField label={ht.dob} type="date" value={f.dob} onChange={set('dob')} />
-          <SelectField
-            label={ht.gender}
-            value={f.gender}
-            onChange={set('gender')}
-            options={Object.entries(ht.genders).map(([value, label]) => ({ value, label }))}
-          />
+          <SelectField label={ht.gender} value={f.gender} onChange={set('gender')} options={Object.entries(ht.genders).map(([value, label]) => ({ value, label }))} />
           <TextField label={ht.bloodGroup} value={f.bloodGroup} onChange={set('bloodGroup')} />
           <TextField label={ht.personalEmail} type="email" value={f.personalEmail} onChange={set('personalEmail')} />
           <TextField label={ht.personalPhone} type="tel" value={f.personalPhone} onChange={set('personalPhone')} />
@@ -82,19 +65,7 @@ export function PersonalDialog({
   );
 }
 
-export function BankDialog({
-  orgId,
-  employee,
-  profile,
-  onClose,
-  onSaved,
-}: {
-  orgId: string;
-  employee: Employee;
-  profile: PrivateProfile;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
+export function BankDialog({ orgId, employee, profile, onClose, onSaved }: { orgId: string; employee: Employee; profile: PrivateProfile; onClose: () => void; onSaved: () => void }) {
   const [accountHolder, setHolder] = useState(profile.bank?.accountHolder ?? employee.fullName);
   const [accountNumber, setNumber] = useState('');
   const [ifsc, setIfsc] = useState(profile.bank?.ifsc ?? '');
@@ -149,19 +120,7 @@ export function BankDialog({
   );
 }
 
-export function TransitionDialog({
-  orgId,
-  employee,
-  step,
-  onClose,
-  onDone,
-}: {
-  orgId: string;
-  employee: Employee;
-  step: Transition;
-  onClose: () => void;
-  onDone: () => void;
-}) {
+export function TransitionDialog({ orgId, employee, step, onClose, onDone }: { orgId: string; employee: Employee; step: Transition; onClose: () => void; onDone: () => void }) {
   const dateLabel = ht.stepDate[step];
   const needsReason = step === 'RESIGN' || step === 'START_OFFBOARDING';
   const initialDate = step === 'ACTIVATE' ? (employee.joiningDate ?? '') : step === 'START_OFFBOARDING' ? (employee.noticeEndDate ?? '') : '';

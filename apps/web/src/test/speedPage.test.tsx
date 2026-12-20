@@ -36,7 +36,17 @@ const { mostReads, slowest } = await import('../data/speed');
 const { paths } = await import('../paths');
 
 const call = (name: string, over: Partial<Record<string, number>> = {}) => ({
-  name, calls: 10, avgMs: 100, maxMs: 300, avgReads: 2, maxReads: 4, reads: 20, slow: 0, refused: 0, failed: 0, ...over,
+  name,
+  calls: 10,
+  avgMs: 100,
+  maxMs: 300,
+  avgReads: 2,
+  maxReads: 4,
+  reads: 20,
+  slow: 0,
+  refused: 0,
+  failed: 0,
+  ...over,
 });
 const REPORT = {
   days: 7,
@@ -65,7 +75,11 @@ const rowsOf = (heading: string) => {
   return within(section)
     .getAllByRole('row')
     .slice(1)
-    .map((r) => within(r).getAllByRole('cell').map((c) => c.textContent));
+    .map((r) =>
+      within(r)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    );
 };
 
 describe('Master control → Speed', () => {

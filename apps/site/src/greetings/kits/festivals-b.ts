@@ -12,10 +12,15 @@ const MARIGOLD = ['#ff9f1c', '#ffc93c'];
 const MARIGOLD_MID = '#e8750a';
 const LEAF = ['#2fa84f', '#46b862'];
 const LEAF_DARK = '#1f7a3a';
-const BRASS = '#f2b134', BRASS_LIGHT = '#ffd36b', BRASS_DARK = '#d98e1a';
-const STEEL = '#cfd6df', STEEL_LIGHT = '#eef2f6';
+const BRASS = '#f2b134',
+  BRASS_LIGHT = '#ffd36b',
+  BRASS_DARK = '#d98e1a';
+const STEEL = '#cfd6df',
+  STEEL_LIGHT = '#eef2f6';
 const CREAM = '#fff4c2';
-const CLAY = '#c75b2a', CLAY_LIGHT = '#e07a3f', OIL = '#8a3b16';
+const CLAY = '#c75b2a',
+  CLAY_LIGHT = '#e07a3f',
+  OIL = '#8a3b16';
 const FLAME = '#ffb300';
 const SAFFRON = '#ff9933';
 const RED = '#e8382a';
@@ -96,12 +101,15 @@ const brassPlate = (y: number, rx: number) =>
 
 /** A string of marigolds hanging from the top, ending in a mango leaf or a tassel. */
 const marigoldStrand: Piece = (r, p) => {
-  const count = whole(r, 5, 6), step = 132 / count, start = MARIGOLD[whole(r, 0, 1)];
+  const count = whole(r, 5, 6),
+    step = 132 / count,
+    start = MARIGOLD[whole(r, 0, 1)];
   let s = hook(p.ink, -80) + `<line x1="0" y1="-80" x2="0" y2="${n(-80 + step * count)}" stroke="#2f8f46" stroke-width="5"/>`;
   const end = -80 + step * count;
-  s += r() < 0.5
-    ? mangoLeaf(-4, end - 6, 48, LEAF[0], 22) + mangoLeaf(4, end - 6, 48, LEAF[1], -22)
-    : `<path d="M-8 ${n(end)} v38 M0 ${n(end)} v44 M8 ${n(end)} v38" stroke="${pick(r, p.acc)}" stroke-width="5" stroke-linecap="round"/><circle cx="0" cy="${n(end)}" r="9" fill="${RED}" ${OUTLINE}/>`;
+  s +=
+    r() < 0.5
+      ? mangoLeaf(-4, end - 6, 48, LEAF[0], 22) + mangoLeaf(4, end - 6, 48, LEAF[1], -22)
+      : `<path d="M-8 ${n(end)} v38 M0 ${n(end)} v44 M8 ${n(end)} v38" stroke="${pick(r, p.acc)}" stroke-width="5" stroke-linecap="round"/><circle cx="0" cy="${n(end)}" r="9" fill="${RED}" ${OUTLINE}/>`;
   for (let i = 0; i < count; i++) s += bloom(0, -80 + step * i + step / 2, step * 0.62, i % 2 ? (start === MARIGOLD[0] ? MARIGOLD[1] : MARIGOLD[0]) : start);
   return s;
 };
@@ -153,7 +161,8 @@ const diyaCluster: Piece = (r, p) => {
 
 /** A round rangoli of petals and dots. */
 const rangoli: Piece = (r, p) => {
-  const petals = 8 + 2 * whole(r, 0, 2), rot = r() * Math.PI;
+  const petals = 8 + 2 * whole(r, 0, 2),
+    rot = r() * Math.PI;
   let s = flower(0, 0, petals, 78, 30, p.acc, GOLD, rot, 26);
   s += flower(0, 0, petals, 54, 22, [...p.acc.slice(2), ...p.acc.slice(0, 2)], GOLD, rot + Math.PI / petals, 22);
   for (let i = 0; i < 16; i++) {
@@ -165,7 +174,9 @@ const rangoli: Piece = (r, p) => {
 
 /** A rangoli with a lit diya in the middle. */
 const rangoliDiya: Piece = (r, p) => {
-  const cols = shuffle(r, p.acc), rot = r() * Math.PI, petals = pick(r, [12, 16]);
+  const cols = shuffle(r, p.acc),
+    rot = r() * Math.PI,
+    petals = pick(r, [12, 16]);
   let s = '';
   for (let i = 0; i < 24; i++) {
     const a = rot + (2 * Math.PI * i) / 24;
@@ -178,36 +189,42 @@ const rangoliDiya: Piece = (r, p) => {
 };
 
 /** A star-shaped sky lantern (aakash kandil) with streamers, hanging from the top. */
-const starKandil = (hang: boolean): Piece => (r, p) => {
-  const [c, c2] = shuffle(r, p.acc);
-  const tail = (x: number, side: number) =>
-    `<path d="M${x} 36 q${side * 8} 22 ${side * -2} 50" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/><path d="M${x} 36 q${side * 8} 22 ${side * -2} 50" fill="none" stroke="${c2}" stroke-width="6" stroke-linecap="round"/>`;
-  let s = (hang ? hook(p.ink, -70) : '') + tail(-34, -1) + tail(34, 1) + tail(-18, -1) + tail(18, 1);
-  s += `<circle cx="0" cy="-8" r="52" fill="#ffe08a" opacity=".4"/>`;
-  s += star(0, -8, 64, c) + star(0, -8, 38, CREAM) + star(0, -8, 20, c2);
-  s += `<circle cx="0" cy="-8" r="5" fill="#fff"/>`;
-  return s;
-};
+const starKandil =
+  (hang: boolean): Piece =>
+  (r, p) => {
+    const [c, c2] = shuffle(r, p.acc);
+    const tail = (x: number, side: number) =>
+      `<path d="M${x} 36 q${side * 8} 22 ${side * -2} 50" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/><path d="M${x} 36 q${side * 8} 22 ${side * -2} 50" fill="none" stroke="${c2}" stroke-width="6" stroke-linecap="round"/>`;
+    let s = (hang ? hook(p.ink, -70) : '') + tail(-34, -1) + tail(34, 1) + tail(-18, -1) + tail(18, 1);
+    s += `<circle cx="0" cy="-8" r="52" fill="#ffe08a" opacity=".4"/>`;
+    s += star(0, -8, 64, c) + star(0, -8, 38, CREAM) + star(0, -8, 20, c2);
+    s += `<circle cx="0" cy="-8" r="5" fill="#fff"/>`;
+    return s;
+  };
 
 /** A diamond sky lantern (akash kandil) with tassels. */
-const kandil = (hang: boolean): Piece => (r, p) => {
-  const c = pick(r, p.acc);
-  return `${hang ? hook(p.ink, -62) : ''}
+const kandil =
+  (hang: boolean): Piece =>
+  (r, p) => {
+    const c = pick(r, p.acc);
+    return `${hang ? hook(p.ink, -62) : ''}
 <path d="M0 -64 L52 -10 L0 44 L-52 -10 Z" fill="${c}" ${OUTLINE}/>
 <path d="M-52 -10 H52 M0 -64 V44" stroke="#fff4c2" stroke-width="5"/>
 <path d="M-26 44 L0 70 L26 44" fill="${GOLD}" ${OUTLINE}/>
 <path d="M-12 70 v24 M0 72 v22 M12 70 v24" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`;
-};
+  };
 
 /** A sparkler (phuljhadi) fizzing with sparks. */
 const phuljhadi: Piece = (r) => {
-  const tx = 22, ty = -24;
+  const tx = 22,
+    ty = -24;
   let s = `<line x1="-62" y1="90" x2="${tx}" y2="${ty}" stroke="#fff" stroke-width="10" stroke-linecap="round"/><line x1="-62" y1="90" x2="${tx}" y2="${ty}" stroke="#8d8f99" stroke-width="5" stroke-linecap="round"/>
 <line x1="-62" y1="90" x2="-38" y2="57" stroke="#8d5a3b" stroke-width="9" stroke-linecap="round"/>`;
   s += `<circle cx="${tx}" cy="${ty}" r="40" fill="#ffe08a" opacity=".45"/>`;
   const rays = whole(r, 16, 20);
   for (let i = 0; i < rays; i++) {
-    const a = (2 * Math.PI * i) / rays + between(r, -0.1, 0.1), len = between(r, 36, 62);
+    const a = (2 * Math.PI * i) / rays + between(r, -0.1, 0.1),
+      len = between(r, 36, 62);
     const c = pick(r, ['#ffb300', '#ffd23f', '#ff7a1c']);
     s += `<line x1="${n(tx + Math.cos(a) * 12)}" y1="${n(ty + Math.sin(a) * 12)}" x2="${n(tx + Math.cos(a) * len)}" y2="${n(ty + Math.sin(a) * len)}" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`;
     if (i % 3 === 0) s += sparkle(tx + Math.cos(a) * (len + 8), ty + Math.sin(a) * (len + 8), 7, c);
@@ -221,8 +238,16 @@ const firework: Piece = (r, p) => burst(0, 0, between(r, 62, 76), pick(r, p.acc)
 /** A brass plate of laddoos and diamond barfis. */
 const sweets: Piece = (r, p) => {
   let s = brassPlate(40, 90);
-  for (const x of [-72, 72]) s += `<path d="M${x} -2 l16 18 l-16 18 l-16 -18 z" fill="#f4f1ea" ${soft(p.ink, 3)}/><path d="M${x - 8} 8 l8 -8" stroke="#c9ccd6" stroke-width="3" stroke-linecap="round"/>`;
-  for (const [x, y] of [[-44, 24], [0, 26], [44, 24], [-22, -10], [22, -10], [0, -44]]) {
+  for (const x of [-72, 72])
+    s += `<path d="M${x} -2 l16 18 l-16 18 l-16 -18 z" fill="#f4f1ea" ${soft(p.ink, 3)}/><path d="M${x - 8} 8 l8 -8" stroke="#c9ccd6" stroke-width="3" stroke-linecap="round"/>`;
+  for (const [x, y] of [
+    [-44, 24],
+    [0, 26],
+    [44, 24],
+    [-22, -10],
+    [22, -10],
+    [0, -44],
+  ]) {
     s += `<circle cx="${x}" cy="${y}" r="24" fill="#ffa62b" ${OUTLINE}/><circle cx="${x - 8}" cy="${y - 8}" r="5" fill="#fff4c2"/>`;
     for (let k = 0; k < 3; k++) s += `<circle cx="${n(x + between(r, -12, 12))}" cy="${n(y + between(r, -4, 14))}" r="2" fill="#e07a12"/>`;
   }
@@ -248,7 +273,8 @@ function wedge(R1: number, R2: number, a0: number, a1: number, fill: string, str
 
 /** A pookalam: a round carpet of flower petals in rings of many colours. */
 const pookalam: Piece = (r, p) => {
-  const cols = shuffle(r, p.acc), rot = r() * Math.PI;
+  const cols = shuffle(r, p.acc),
+    rot = r() * Math.PI;
   let s = '';
   const scallops = 30;
   for (let i = 0; i < scallops; i++) {
@@ -272,7 +298,8 @@ const pookalam: Piece = (r, p) => {
 
 /** A small, simpler pookalam for scatters. */
 const pookalamSmall: Piece = (r, p) => {
-  const cols = shuffle(r, p.acc), rot = r() * Math.PI;
+  const cols = shuffle(r, p.acc),
+    rot = r() * Math.PI;
   let s = '';
   for (let i = 0; i < 8; i++) s += wedge(56, 86, rot + (Math.PI * i) / 4, rot + (Math.PI * (i + 1)) / 4, i % 2 ? MARIGOLD[0] : RED, 4);
   s += `<circle cx="0" cy="0" r="56" fill="${MARIGOLD[1]}" ${OUTLINE}/>`;
@@ -282,7 +309,9 @@ const pookalamSmall: Piece = (r, p) => {
 
 /** A snake boat (chundan vallam) with oars and a festive umbrella, on the water. */
 const snakeBoat: Piece = (r, p) => {
-  const cols = shuffle(r, p.acc), oars = whole(r, 7, 9), lean = between(r, 10, 16);
+  const cols = shuffle(r, p.acc),
+    oars = whole(r, 7, 9),
+    lean = between(r, 10, 16);
   let s = '';
   // Oars dipping into the water.
   for (let i = 0; i < oars; i++) {
@@ -290,7 +319,10 @@ const snakeBoat: Piece = (r, p) => {
     s += `<line x1="${n(x)}" y1="0" x2="${n(x - lean)}" y2="44" stroke="#8d6e63" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="${n(x - lean - 1)}" cy="47" rx="4" ry="8" fill="${cols[(i % 2) + 2]}" stroke="#fff" stroke-width="2" transform="rotate(${n(lean * 1.6)} ${n(x - lean - 1)} 47)"/>`;
   }
   // Festive umbrellas (muthukuda) on deck.
-  for (const [ux, c] of [[between(r, -58, -48), cols[0]], [between(r, 4, 14), cols[1]]] as const) {
+  for (const [ux, c] of [
+    [between(r, -58, -48), cols[0]],
+    [between(r, 4, 14), cols[1]],
+  ] as const) {
     const top = -50;
     s += `<line x1="${n(ux)}" y1="12" x2="${n(ux)}" y2="${top}" stroke="#8d6e63" stroke-width="4"/>
 <path d="M${n(ux - 30)} ${top + 6} Q${n(ux - 28)} ${top - 26} ${n(ux)} ${top - 28} Q${n(ux + 28)} ${top - 26} ${n(ux + 30)} ${top + 6} Z" fill="${GOLD}" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>
@@ -304,7 +336,8 @@ const snakeBoat: Piece = (r, p) => {
 <circle cx="92" cy="-76" r="6" fill="${GOLD}" stroke="#fff" stroke-width="3"/>`;
   for (let i = 0; i < 6; i++) s += `<circle cx="${-66 + 22 * i}" cy="22" r="3" fill="${CREAM}"/>`;
   // Water.
-  const wave = (y: number, c2: string) => `<path d="M-94 ${y} q11 -7 23.5 0 t23.5 0 t23.5 0 t23.5 0 t23.5 0 t23.5 0 t23.5 0 t23.5 0" fill="none" stroke="${c2}" stroke-width="6" stroke-linecap="round"/>`;
+  const wave = (y: number, c2: string) =>
+    `<path d="M-94 ${y} q11 -7 23.5 0 t23.5 0 t23.5 0 t23.5 0 t23.5 0 t23.5 0 t23.5 0 t23.5 0" fill="none" stroke="${c2}" stroke-width="6" stroke-linecap="round"/>`;
   s += wave(56, '#5ec3ea') + wave(72, '#8fd3f0');
   return at(s, 0, 4);
 };
@@ -313,13 +346,24 @@ const snakeBoat: Piece = (r, p) => {
 const nilavilakku: Piece = (r, p) => {
   let s = `<path d="M0 -95 q8 12 0 22 q-8 -10 0 -22 z" fill="${BRASS_DARK}"/><path d="M-7 -74 h14 l10 40 h-34 z" fill="${BRASS}" ${OUTLINE}/>
 <ellipse cx="0" cy="-58" rx="13" ry="5" fill="${BRASS_DARK}"/>`;
-  for (const [x, h] of [[-56, 26], [-28, 32], [28, 32], [56, 26]]) s += flame(x, -34, h, false);
+  for (const [x, h] of [
+    [-56, 26],
+    [-28, 32],
+    [28, 32],
+    [56, 26],
+  ])
+    s += flame(x, -34, h, false);
   s += `<circle cx="0" cy="-50" r="44" fill="#ffe08a" opacity=".35"/>`;
   s += `<path d="M-74 -34 Q0 -42 74 -34 Q62 -6 0 -4 Q-62 -6 -74 -34 Z" fill="${BRASS}" ${OUTLINE}/>
 <ellipse cx="0" cy="-34" rx="74" ry="9" fill="${BRASS_LIGHT}" ${OUTLINE}/>
 <path d="M-56 -22 Q0 -12 56 -22" fill="none" stroke="${BRASS_DARK}" stroke-width="4" stroke-dasharray="2 8" stroke-linecap="round"/>
 <rect x="-10" y="-6" width="20" height="70" fill="${BRASS}" ${OUTLINE}/>`;
-  for (const [y, rx] of [[2, 20], [26, 15], [50, 18]]) s += `<ellipse cx="0" cy="${y}" rx="${rx}" ry="8" fill="${BRASS_DARK}" ${OUTLINE}/>`;
+  for (const [y, rx] of [
+    [2, 20],
+    [26, 15],
+    [50, 18],
+  ])
+    s += `<ellipse cx="0" cy="${y}" rx="${rx}" ry="8" fill="${BRASS_DARK}" ${OUTLINE}/>`;
   s += `<path d="M-30 60 Q0 52 30 60 L56 80 H-56 Z" fill="${BRASS}" ${OUTLINE}/>
 <rect x="-74" y="78" width="148" height="14" rx="6" fill="${BRASS_DARK}" ${OUTLINE}/>
 <path d="M-4 -2 V58" stroke="${BRASS_LIGHT}" stroke-width="4" opacity=".8"/>`;
@@ -331,7 +375,9 @@ const nilavilakku: Piece = (r, p) => {
 
 /** A palm-leaf umbrella (olakkuda), the kind Mahabali carries, with a gold border and tassels. */
 const olakkuda: Piece = (r, p) => {
-  const c = pick(r, p.acc), palm = '#e3b768', rib = '#b98a3e';
+  const c = pick(r, p.acc),
+    palm = '#e3b768',
+    rib = '#b98a3e';
   let s = `<path d="M0 6 V80 q0 12 -12 12 q-10 0 -12 -10" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M0 6 V80 q0 12 -12 12 q-10 0 -12 -10" fill="none" stroke="#8d5a3b" stroke-width="6" stroke-linecap="round"/>`;
   for (let i = 0; i < 9; i++) {
     const x = -80 + 20 * i;
@@ -339,7 +385,9 @@ const olakkuda: Piece = (r, p) => {
   }
   s += `<path d="M-92 18 Q-90 -66 0 -72 Q90 -66 92 18 Q46 4 0 6 Q-46 4 -92 18 Z" fill="${palm}" ${OUTLINE}/>`;
   for (let i = 1; i < 10; i++) {
-    const t = i / 10, x = -92 + 184 * t, y = 18 - 4 * 14 * t * (1 - t) * 0.98;
+    const t = i / 10,
+      x = -92 + 184 * t,
+      y = 18 - 4 * 14 * t * (1 - t) * 0.98;
     s += `<path d="M0 -70 Q${n(x * 0.55)} ${n(-50 + 40 * Math.abs(t - 0.5))} ${n(x)} ${n(y)}" fill="none" stroke="${rib}" stroke-width="2.5" opacity=".75"/>`;
   }
   s += `<path d="M-86 4 Q0 -14 86 4" fill="none" stroke="${c}" stroke-width="7"/><path d="M-80 -12 Q0 -30 80 -12" fill="none" stroke="${GOLD}" stroke-width="4" stroke-dasharray="3 7" stroke-linecap="round"/>
@@ -370,44 +418,74 @@ const coconutTree: Piece = (r) => {
   const lean = between(r, -8, 8);
   let s = `<path d="M-6 92 Q${n(-16 + lean)} 30 ${n(4 + lean)} -26" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round"/><path d="M-6 92 Q${n(-16 + lean)} 30 ${n(4 + lean)} -26" fill="none" stroke="#a1724e" stroke-width="15" stroke-linecap="round"/>`;
   for (let i = 0; i < 5; i++) {
-    const t = 0.1 + i * 0.17, y = 92 - 118 * t, x = (1 - t) * (1 - t) * -6 + 2 * (1 - t) * t * (-16 + lean) + t * t * (4 + lean);
+    const t = 0.1 + i * 0.17,
+      y = 92 - 118 * t,
+      x = (1 - t) * (1 - t) * -6 + 2 * (1 - t) * t * (-16 + lean) + t * t * (4 + lean);
     s += `<path d="M${n(x - 7)} ${n(y)} q7 4 14 0" fill="none" stroke="#7d5538" stroke-width="3" stroke-linecap="round"/>`;
   }
-  const tx = 4 + lean, ty = -30;
+  const tx = 4 + lean,
+    ty = -30;
   const frond = (ang: number, len: number, fill: string) => {
-    const a = (ang * Math.PI) / 180, ex = tx + Math.cos(a) * len, ey = ty + Math.sin(a) * len + len * 0.35;
+    const a = (ang * Math.PI) / 180,
+      ex = tx + Math.cos(a) * len,
+      ey = ty + Math.sin(a) * len + len * 0.35;
     const side = Math.cos(a) >= 0 ? 1 : -1;
-    const mx = tx + Math.cos(a) * len * 0.55, my = ty + Math.sin(a) * len * 0.55 - 26;
+    const mx = tx + Math.cos(a) * len * 0.55,
+      my = ty + Math.sin(a) * len * 0.55 - 26;
     return `<path d="M${n(tx)} ${n(ty)} Q${n(mx - side * 4)} ${n(my - 14)} ${n(ex)} ${n(ey)} Q${n(mx + side * 6)} ${n(my + 16)} ${n(tx)} ${n(ty)} Z" fill="${fill}" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>
 <path d="M${n(tx)} ${n(ty)} Q${n(mx)} ${n(my - 4)} ${n(ex)} ${n(ey)}" fill="none" stroke="#fff" stroke-width="2" opacity=".6"/>`;
   };
-  for (const [ang, len, k] of [[-165, 92, 0], [-15, 92, 1], [-130, 74, 1], [-50, 74, 0], [-95, 58, 1], [160, 70, 1], [20, 70, 0]] as const) s += frond(ang, len, LEAF[k]);
-  for (const [dx, dy] of [[-8, 8], [8, 8], [0, 18]]) s += `<circle cx="${n(tx + dx)}" cy="${n(ty + dy)}" r="9" fill="#7d5538" stroke="#fff" stroke-width="3"/>`;
+  for (const [ang, len, k] of [
+    [-165, 92, 0],
+    [-15, 92, 1],
+    [-130, 74, 1],
+    [-50, 74, 0],
+    [-95, 58, 1],
+    [160, 70, 1],
+    [20, 70, 0],
+  ] as const)
+    s += frond(ang, len, LEAF[k]);
+  for (const [dx, dy] of [
+    [-8, 8],
+    [8, 8],
+    [0, 18],
+  ])
+    s += `<circle cx="${n(tx + dx)}" cy="${n(ty + dy)}" r="9" fill="#7d5538" stroke="#fff" stroke-width="3"/>`;
   return s;
 };
 
 /** A bunch of bananas with its flower, hanging. */
-const bananas = (hang: boolean): Piece => (r, p) => {
-  const ripe = r() < 0.6 ? '#ffd23f' : '#c9d93a';
-  let s = hang ? hook(p.ink, -80) : '';
-  s += `<line x1="0" y1="-82" x2="0" y2="62" stroke="#7d6a3a" stroke-width="8" stroke-linecap="round"/>`;
-  for (const [y, count, w] of [[-50, 4, 44], [-12, 5, 56], [26, 4, 44]] as const) {
-    for (let i = 0; i < count; i++) {
-      const t = i / (count - 1) - 0.5, ex = t * w * 2.2, ey = y - 22 + Math.abs(t) * 16;
-      const d = `M${n(t * 8)} ${y + 10} Q${n(ex * 0.9)} ${y + 12} ${n(ex)} ${n(ey)}`;
-      s += `<path d="${d}" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${ripe}" stroke-width="13" stroke-linecap="round"/><circle cx="${n(ex)}" cy="${n(ey)}" r="2.5" fill="#6d5a2a"/>`;
+const bananas =
+  (hang: boolean): Piece =>
+  (r, p) => {
+    const ripe = r() < 0.6 ? '#ffd23f' : '#c9d93a';
+    let s = hang ? hook(p.ink, -80) : '';
+    s += `<line x1="0" y1="-82" x2="0" y2="62" stroke="#7d6a3a" stroke-width="8" stroke-linecap="round"/>`;
+    for (const [y, count, w] of [
+      [-50, 4, 44],
+      [-12, 5, 56],
+      [26, 4, 44],
+    ] as const) {
+      for (let i = 0; i < count; i++) {
+        const t = i / (count - 1) - 0.5,
+          ex = t * w * 2.2,
+          ey = y - 22 + Math.abs(t) * 16;
+        const d = `M${n(t * 8)} ${y + 10} Q${n(ex * 0.9)} ${y + 12} ${n(ex)} ${n(ey)}`;
+        s += `<path d="${d}" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${ripe}" stroke-width="13" stroke-linecap="round"/><circle cx="${n(ex)}" cy="${n(ey)}" r="2.5" fill="#6d5a2a"/>`;
+      }
     }
-  }
-  s += `<path d="M0 54 Q22 70 0 94 Q-22 70 0 54 Z" fill="#8e3b5a" ${OUTLINE}/><path d="M-6 66 q6 4 12 0" stroke="#c4627f" stroke-width="3" fill="none"/>`;
-  return hang ? s : at(s, 0, -4);
-};
+    s += `<path d="M0 54 Q22 70 0 94 Q-22 70 0 54 Z" fill="#8e3b5a" ${OUTLINE}/><path d="M-6 66 q6 4 12 0" stroke="#c4627f" stroke-width="3" fill="none"/>`;
+    return hang ? s : at(s, 0, -4);
+  };
 
 /** A tender coconut leaf decoration (kuruthola), knotted at the top with long fringes. */
 const kuruthola: Piece = (r, p) => {
   const strips = 9;
   let s = hook(p.ink, -74);
   for (let i = 0; i < strips; i++) {
-    const t = i / (strips - 1) - 0.5, ex = t * 130, ey = 80 - Math.abs(t) * 40 + between(r, -6, 6);
+    const t = i / (strips - 1) - 0.5,
+      ex = t * 130,
+      ey = 80 - Math.abs(t) * 40 + between(r, -6, 6);
     s += `<path d="M0 -48 Q${n(ex * 0.4)} 10 ${n(ex)} ${n(ey)}" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M0 -48 Q${n(ex * 0.4)} 10 ${n(ex)} ${n(ey)}" fill="none" stroke="${i % 2 ? '#e6df7a' : '#cfd45a'}" stroke-width="6" stroke-linecap="round"/>`;
   }
   s += `<path d="M0 -78 L18 -58 L0 -38 L-18 -58 Z" fill="#cfd45a" ${OUTLINE}/><path d="M-9 -68 L9 -48 M9 -68 L-9 -48" stroke="#b5b84a" stroke-width="3"/>`;
@@ -422,7 +500,8 @@ const chethi: Piece = (r) => {
   const reds = ['#e8302a', '#f0533a', '#d7263d'];
   const spots: [number, number][] = [];
   for (let ring = 0; ring < 3; ring++) {
-    const count = [1, 6, 12][ring], R = [0, 22, 44][ring];
+    const count = [1, 6, 12][ring],
+      R = [0, 22, 44][ring];
     for (let i = 0; i < count; i++) {
       const a = (2 * Math.PI * i) / count + ring;
       spots.push([Math.cos(a) * R, -12 + Math.sin(a) * R * 0.9]);
@@ -447,7 +526,8 @@ const modakPlate: Piece = (r, p) => {
   let s = brassPlate(52, 92);
   const size = 26;
   for (let row = 0; row < 3; row++) {
-    const count = 3 - row, y = 56 - row * size * 1.2;
+    const count = 3 - row,
+      y = 56 - row * size * 1.2;
     for (let i = 0; i < count; i++) s += modak((i - (count - 1) / 2) * size * 2.05, y, size, mix ? MODAK[(i + row) % 2] : MODAK[0], p.ink);
   }
   s += `<path d="M0 -50 q-14 -18 -22 -34 M0 -50 q2 -20 0 -38 M0 -50 q12 -16 22 -32" fill="none" stroke="${LEAF[0]}" stroke-width="4" stroke-linecap="round"/>`;
@@ -456,7 +536,8 @@ const modakPlate: Piece = (r, p) => {
 };
 
 /** One big modak. */
-const modakOne: Piece = (r, p) => modak(0, 74, 80, pick(r, MODAK), p.ink) + `<path d="M0 -50 q-12 -14 -24 -16 M0 -50 q2 -18 -2 -34 M0 -50 q12 -14 24 -16" stroke="${LEAF[0]}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+const modakOne: Piece = (r, p) =>
+  modak(0, 74, 80, pick(r, MODAK), p.ink) + `<path d="M0 -50 q-12 -14 -24 -16 M0 -50 q2 -18 -2 -34 M0 -50 q12 -14 24 -16" stroke="${LEAF[0]}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
 
 /** Three modaks together. */
 const modakTrio: Piece = (r, p) => {
@@ -469,7 +550,8 @@ const chhatri: Piece = (r, p) => {
   const [c1, c2, c3] = shuffle(r, p.acc);
   let s = `<line x1="0" y1="0" x2="0" y2="92" stroke="#fff" stroke-width="12" stroke-linecap="round"/><line x1="0" y1="0" x2="0" y2="92" stroke="${BRASS_DARK}" stroke-width="7" stroke-linecap="round"/>`;
   for (let i = 0; i < 9; i++) {
-    const x = -80 + 20 * i, len = i % 2 ? 26 : 38;
+    const x = -80 + 20 * i,
+      len = i % 2 ? 26 : 38;
     s += `<path d="M${x} 6 v${len}" stroke="${GOLD}" stroke-width="3"/><path d="M${x} ${6 + len} l-5 12 h10 z" fill="${i % 2 ? c2 : RED}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>`;
   }
   s += `<path d="M-88 6 Q-86 -60 0 -66 Q86 -60 88 6 Z" fill="${c1}" ${OUTLINE}/>
@@ -483,7 +565,10 @@ const chhatri: Piece = (r, p) => {
 
 /** A cheerful little mouse (Mushak) holding a modak. */
 const mushak: Piece = (r, p) => {
-  const fur = pick(r, ['#b0aec4', '#b8a99a', '#a9b4c2']), belly = '#ecebf3', pink = '#ffb3c7', x = 540;
+  const fur = pick(r, ['#b0aec4', '#b8a99a', '#a9b4c2']),
+    belly = '#ecebf3',
+    pink = '#ffb3c7',
+    x = 540;
   let s = `<path d="M${x + 100} 600 q120 20 110 -70 q-6 -50 40 -60" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
 <path d="M${x + 100} 600 q120 20 110 -70 q-6 -50 40 -60" fill="none" stroke="${pink}" stroke-width="12" stroke-linecap="round"/>`;
   s += `<ellipse cx="${x}" cy="500" rx="120" ry="128" fill="${fur}" ${OUTLINE}/>
@@ -507,7 +592,14 @@ const mushak: Piece = (r, p) => {
 const kalash: Piece = (r, p) => {
   const band = pick(r, p.acc);
   let s = '';
-  for (const [ang, len] of [[-150, 56], [-120, 58], [-60, 58], [-30, 56], [-90, 50]] as const) s += mangoLeaf(0, -28, len, LEAF[Math.abs(ang) % 60 ? 1 : 0], ang + 90 + 180);
+  for (const [ang, len] of [
+    [-150, 56],
+    [-120, 58],
+    [-60, 58],
+    [-30, 56],
+    [-90, 50],
+  ] as const)
+    s += mangoLeaf(0, -28, len, LEAF[Math.abs(ang) % 60 ? 1 : 0], ang + 90 + 180);
   s += `<ellipse cx="0" cy="-48" rx="24" ry="30" fill="#8d5a3b" ${OUTLINE}/><path d="M-6 -78 q6 -12 14 -14 M0 -78 q-4 -10 -12 -12" stroke="#c49a6c" stroke-width="4" fill="none" stroke-linecap="round"/>
 <path d="M-14 -60 q-4 10 -2 22" stroke="#a87650" stroke-width="3" fill="none"/>`;
   s += `<path d="M-28 -24 h56 l-6 14 h-44 z" fill="${BRASS_DARK}" ${OUTLINE}/>
@@ -524,12 +616,20 @@ const hibiscus: Piece = (r) => {
   let s = leafAt(-50, 52, 60, LEAF[0], 150) + leafAt(52, 56, 54, LEAF[1], 30);
   for (let i = 0; i < 5; i++) {
     const a = rot + (2 * Math.PI * i) / 5 - Math.PI / 2;
-    const x = Math.cos(a) * 42, y = Math.sin(a) * 42;
+    const x = Math.cos(a) * 42,
+      y = Math.sin(a) * 42;
     s += `<ellipse cx="${n(x)}" cy="${n(y)}" rx="44" ry="34" transform="rotate(${n((a * 180) / Math.PI)} ${n(x)} ${n(y)})" fill="${i % 2 ? '#e8302a' : '#f0453a'}" ${OUTLINE}/>`;
   }
   s += `<circle cx="0" cy="0" r="18" fill="#a3172b"/>
 <path d="M0 0 Q14 -26 34 -52" fill="none" stroke="#f7d1d5" stroke-width="5" stroke-linecap="round"/>`;
-  for (const [dx, dy] of [[30, -54], [38, -50], [34, -44], [40, -58], [28, -60]]) s += `<circle cx="${dx}" cy="${dy}" r="3.5" fill="#ffd23f"/>`;
+  for (const [dx, dy] of [
+    [30, -54],
+    [38, -50],
+    [34, -44],
+    [40, -58],
+    [28, -60],
+  ])
+    s += `<circle cx="${dx}" cy="${dy}" r="3.5" fill="#ffd23f"/>`;
   return s;
 };
 const leafAt = (x: number, y: number, len: number, fill: string, angle: number) =>
@@ -540,7 +640,9 @@ const durva: Piece = (r) => {
   let s = '';
   const blades = 11;
   for (let i = 0; i < blades; i++) {
-    const t = i / (blades - 1) - 0.5, tipx = t * 150 + between(r, -6, 6), tipy = -86 + Math.abs(t) * 70 + between(r, -6, 6);
+    const t = i / (blades - 1) - 0.5,
+      tipx = t * 150 + between(r, -6, 6),
+      tipy = -86 + Math.abs(t) * 70 + between(r, -6, 6);
     s += `<path d="M${n(t * 12 - 4)} 58 Q${n(tipx * 0.3 - 6)} ${n(tipy * 0.4)} ${n(tipx)} ${n(tipy)} Q${n(tipx * 0.3 + 8)} ${n(tipy * 0.4 + 6)} ${n(t * 12 + 5)} 58 Z" fill="${i % 3 ? LEAF[i % 2] : LEAF_DARK}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>`;
   }
   s += `<path d="M-6 58 L-12 92 M0 58 V94 M6 58 L12 92" stroke="${LEAF_DARK}" stroke-width="4" stroke-linecap="round"/>
@@ -590,7 +692,9 @@ const bowArrows: Piece = (r, p) => {
   s += arrow(-30) + arrow(30);
   // A marigold garland draped along the bow.
   for (let i = 1; i < 8; i++) {
-    const t = i / 8, x = (1 - t) * (1 - t) * -26 + 2 * (1 - t) * t * 86 + t * t * -26, y = -86 + 172 * t;
+    const t = i / 8,
+      x = (1 - t) * (1 - t) * -26 + 2 * (1 - t) * t * 86 + t * t * -26,
+      y = -86 + 172 * t;
     if (Math.abs(y) > 22) s += bloom(x + 2, y, 8.5, MARIGOLD[i % 2]);
   }
   s += `<path d="M30 10 q10 24 0 44 M34 10 q22 18 22 40" fill="none" stroke="${ribbon}" stroke-width="6" stroke-linecap="round"/>`;
@@ -599,7 +703,10 @@ const bowArrows: Piece = (r, p) => {
 
 /** The decorated Mysuru Dasara elephant with its cloth and golden howdah. */
 const elephant: Piece = (r, p) => {
-  const cols = shuffle(r, p.acc), grey = '#9ea7b8', ear = '#8a93a6', gold = GOLD;
+  const cols = shuffle(r, p.acc),
+    grey = '#9ea7b8',
+    ear = '#8a93a6',
+    gold = GOLD;
   let e = `<path d="M290 420 q-30 40 -20 120" fill="none" stroke="${grey}" stroke-width="10" stroke-linecap="round"/><circle cx="270" cy="545" r="10" fill="${p.ink}" opacity=".5"/>`;
   e += `<rect x="345" y="490" width="66" height="150" rx="22" fill="${ear}" ${OUTLINE}/><rect x="620" y="490" width="66" height="150" rx="22" fill="${ear}" ${OUTLINE}/>`;
   e += `<ellipse cx="500" cy="440" rx="220" ry="150" fill="${grey}" ${OUTLINE}/>
@@ -628,10 +735,12 @@ const elephant: Piece = (r, p) => {
 
 /** Mysuru Palace at night, its outline lit with rows of little lights. */
 const palace: Piece = (r, _p) => {
-  const body = pick(r, ['#5a4b8f', '#4a5a9a', '#6b4a7f']), light = '#ffe27a';
+  const body = pick(r, ['#5a4b8f', '#4a5a9a', '#6b4a7f']),
+    light = '#ffe27a';
   const dotsLine = (x1: number, y1: number, x2: number, y2: number, step = 9) => {
     let d = '';
-    const len = Math.hypot(x2 - x1, y2 - y1), k = Math.max(1, Math.round(len / step));
+    const len = Math.hypot(x2 - x1, y2 - y1),
+      k = Math.max(1, Math.round(len / step));
     for (let i = 0; i <= k; i++) d += `<circle cx="${n(x1 + ((x2 - x1) * i) / k)}" cy="${n(y1 + ((y2 - y1) * i) / k)}" r="2.6" fill="${light}"/>`;
     return d;
   };
@@ -674,10 +783,12 @@ const palace: Piece = (r, _p) => {
 /** A saffron pennant (two stacked triangles) on a pole. */
 const pennant: Piece = (r) => {
   const wave = between(r, 4, 10);
-  return `<line x1="-50" y1="-80" x2="-50" y2="92" stroke="#fff" stroke-width="12" stroke-linecap="round"/><line x1="-50" y1="-80" x2="-50" y2="92" stroke="#8d5a3b" stroke-width="7" stroke-linecap="round"/>
+  return (
+    `<line x1="-50" y1="-80" x2="-50" y2="92" stroke="#fff" stroke-width="12" stroke-linecap="round"/><line x1="-50" y1="-80" x2="-50" y2="92" stroke="#8d5a3b" stroke-width="7" stroke-linecap="round"/>
 <path d="M-48 -74 Q20 ${n(-62 - wave)} 80 -40 L-4 -22 Q30 ${n(-10 + wave)} 72 6 Q10 ${n(22 + wave)} -48 32 Z" fill="${SAFFRON}" ${OUTLINE}/>
 <path d="M-40 -60 Q4 -54 40 -42" fill="none" stroke="#ffc58a" stroke-width="5" stroke-linecap="round"/>
-<circle cx="-50" cy="-84" r="9" fill="${GOLD}" ${OUTLINE}/>` + bloom(-50, 50, 11, MARIGOLD[0]);
+<circle cx="-50" cy="-84" r="9" fill="${GOLD}" ${OUTLINE}/>` + bloom(-50, 50, 11, MARIGOLD[0])
+  );
 };
 
 /** A saffron pennant hanging from the string, point down. */
@@ -690,9 +801,15 @@ const pennantHang: Piece = (r, p) => {
 /** Apta leaves, the "gold" friends give each other at Dussehra: one green, one golden. */
 const aptaLeaves: Piece = () => {
   const apta = (x: number, y: number, s: number, fill: string, vein: string, rot: number) =>
-    at(`<path d="M0 60 C-10 40 -70 30 -64 -20 C-60 -54 -20 -60 -4 -30 L0 -40 L4 -30 C20 -60 60 -54 64 -20 C70 30 10 40 0 60 Z" fill="${fill}" ${OUTLINE}/>
+    at(
+      `<path d="M0 60 C-10 40 -70 30 -64 -20 C-60 -54 -20 -60 -4 -30 L0 -40 L4 -30 C20 -60 60 -54 64 -20 C70 30 10 40 0 60 Z" fill="${fill}" ${OUTLINE}/>
 <path d="M0 56 V-30 M0 20 Q-24 6 -44 -14 M0 20 Q24 6 44 -14 M0 -2 Q-16 -14 -26 -36 M0 -2 Q16 -14 26 -36" fill="none" stroke="${vein}" stroke-width="3" stroke-linecap="round"/>
-<path d="M0 58 q-2 14 -8 22" stroke="${vein}" stroke-width="5" fill="none" stroke-linecap="round"/>`, x, y, s, rot);
+<path d="M0 58 q-2 14 -8 22" stroke="${vein}" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+      x,
+      y,
+      s,
+      rot,
+    );
   return apta(-30, 8, 0.82, LEAF[0], '#bfe8c6', -20) + apta(34, -2, 0.86, GOLD, '#fff4c2', 18) + sparkle(70, -66, 14, '#fff') + sparkle(54, -80, 7, GOLD);
 };
 
@@ -701,10 +818,19 @@ const mysorePak: Piece = (r, p) => {
   let s = brassPlate(46, 90);
   const block = (x: number, y: number) => {
     let b = `<path d="M${x - 24} ${y} l24 -10 l24 10 l-24 10 z" fill="#ffd56b" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M${x - 24} ${y} v24 l24 10 v-24 z" fill="#f2b134" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M${x + 24} ${y} v24 l-24 10 v-24 z" fill="#e39a1f" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`;
-    for (let k = 0; k < 3; k++) b += `<circle cx="${n(x - 14 + between(r, -4, 4) + k * 5)}" cy="${n(y + 10 + k * 6)}" r="1.8" fill="#c97f12"/><circle cx="${n(x + 10 + k * 4)}" cy="${n(y + 10 + between(r, 0, 14))}" r="1.8" fill="#b06e0c"/>`;
+    for (let k = 0; k < 3; k++)
+      b += `<circle cx="${n(x - 14 + between(r, -4, 4) + k * 5)}" cy="${n(y + 10 + k * 6)}" r="1.8" fill="#c97f12"/><circle cx="${n(x + 10 + k * 4)}" cy="${n(y + 10 + between(r, 0, 14))}" r="1.8" fill="#b06e0c"/>`;
     return b;
   };
-  for (const [x, y] of [[-48, 12], [0, 16], [48, 12], [-24, -18], [24, -18], [0, -48]]) s += block(x, y);
+  for (const [x, y] of [
+    [-48, 12],
+    [0, 16],
+    [48, 12],
+    [-24, -18],
+    [24, -18],
+    [0, -48],
+  ])
+    s += block(x, y);
   return s + `<circle cx="-80" cy="38" r="5" fill="${pick(r, p.acc)}"/><circle cx="80" cy="38" r="5" fill="${pick(r, p.acc)}"/>`;
 };
 
@@ -719,7 +845,9 @@ const dussehraKit: Kit = {
 
 /** A white gurdwara with domes and golden tops, outlined with little lights. */
 const gurdwara: Piece = (r, p) => {
-  const white = '#fbfaf6', light = GOLD, ink = p.ink;
+  const white = '#fbfaf6',
+    light = GOLD,
+    ink = p.ink;
   const dome = (cx: number, base: number, w: number, h: number) =>
     `<path d="M${cx - w} ${base} Q${cx - w * 1.45} ${base - h * 0.5} ${cx} ${base - h} Q${cx + w * 1.45} ${base - h * 0.5} ${cx + w} ${base} Z" fill="${white}" ${soft(ink, 4)}/>
 <path d="M${cx} ${base - h} v-7" stroke="${BRASS_DARK}" stroke-width="3"/><path d="M${cx - 4} ${base - h - 6} q4 -12 8 0 z" fill="${GOLD}"/><circle cx="${cx}" cy="${base - h - 13}" r="3" fill="${GOLD}"/>`;
@@ -806,9 +934,12 @@ const lightStrand: Piece = (r, p) => {
   const cols = [GOLD, ...shuffle(r, p.acc).slice(0, 2)];
   let s = `<path d="M0 -95 V80" fill="none" stroke="${p.ink}" stroke-width="3" opacity=".4"/>`;
   for (let i = 0; i < 5; i++) {
-    const y = -72 + 36 * i, c = cols[i % cols.length], side = i % 2 ? 1 : -1;
+    const y = -72 + 36 * i,
+      c = cols[i % cols.length],
+      side = i % 2 ? 1 : -1;
     const x = 0;
-    const bx = x + side * 12, by = y + 14;
+    const bx = x + side * 12,
+      by = y + 14;
     s += `<circle cx="${n(bx)}" cy="${by}" r="24" fill="${c}" opacity=".22"/><path d="M${n(x)} ${y} L${n(bx - side * 4)} ${by - 12}" stroke="${p.ink}" stroke-width="3" opacity=".4"/>
 <ellipse cx="${n(bx)}" cy="${by}" rx="11" ry="15" fill="${c}" stroke="#fff" stroke-width="3" transform="rotate(${-side * 20} ${n(bx)} ${by})"/><rect x="${n(bx - side * 4 - 5)}" y="${by - 19}" width="10" height="8" rx="2" fill="${p.ink}" opacity=".5" transform="rotate(${-side * 20} ${n(bx)} ${by})"/>`;
   }
@@ -824,18 +955,36 @@ const guruNanakKit: Kit = {
 
 // ---------------------------------------------------------------- Christmas
 
-const XRED = '#e23b3b', XGREEN = '#2e9e55';
+const XRED = '#e23b3b',
+  XGREEN = '#2e9e55';
 
 /** A Christmas tree with baubles, a garland and a star on top. */
 const tree: Piece = (r, p) => {
   const cols = shuffle(r, [...p.acc, XRED, GOLD]);
   let s = `<rect x="-14" y="66" width="28" height="22" rx="4" fill="#8d5a3b" ${OUTLINE}/>`;
-  const tiers: [number, number, number][] = [[70, 76, 14], [30, 60, -26], [-12, 42, -62]];
-  for (const [base, w, top] of tiers)
-    s += `<path d="M${-w} ${base} Q0 ${base + 12} ${w} ${base} L0 ${top} Z" fill="${XGREEN}" ${OUTLINE}/>`;
+  const tiers: [number, number, number][] = [
+    [70, 76, 14],
+    [30, 60, -26],
+    [-12, 42, -62],
+  ];
+  for (const [base, w, top] of tiers) s += `<path d="M${-w} ${base} Q0 ${base + 12} ${w} ${base} L0 ${top} Z" fill="${XGREEN}" ${OUTLINE}/>`;
   s += `<path d="M-56 46 Q0 64 50 30" fill="none" stroke="${GOLD}" stroke-width="4" stroke-dasharray="1 8" stroke-linecap="round"/><path d="M-40 8 Q0 24 38 -6" fill="none" stroke="${GOLD}" stroke-width="4" stroke-dasharray="1 8" stroke-linecap="round"/>`;
-  const balls: [number, number][] = [[-48, 62], [-12, 68], [30, 64], [56, 60], [-30, 26], [8, 30], [36, 20], [-16, -8], [14, -14], [0, -38]];
-  balls.forEach(([x, y], i) => (s += `<circle cx="${x}" cy="${y}" r="${i > 7 ? 6 : 8}" fill="${cols[i % cols.length]}" stroke="#fff" stroke-width="2.5"/><circle cx="${x - 2}" cy="${y - 2}" r="2" fill="#fff" opacity=".8"/>`));
+  const balls: [number, number][] = [
+    [-48, 62],
+    [-12, 68],
+    [30, 64],
+    [56, 60],
+    [-30, 26],
+    [8, 30],
+    [36, 20],
+    [-16, -8],
+    [14, -14],
+    [0, -38],
+  ];
+  balls.forEach(
+    ([x, y], i) =>
+      (s += `<circle cx="${x}" cy="${y}" r="${i > 7 ? 6 : 8}" fill="${cols[i % cols.length]}" stroke="#fff" stroke-width="2.5"/><circle cx="${x - 2}" cy="${y - 2}" r="2" fill="#fff" opacity=".8"/>`),
+  );
   s += star(0, -72, 22, GOLD);
   return s + sparkle(-62, -60, 9, '#fff') + sparkle(64, -36, 7, GOLD);
 };
@@ -851,11 +1000,15 @@ const wreath: Piece = (r, p) => {
   let s = `<circle cx="0" cy="-4" r="62" fill="none" stroke="${LEAF_DARK}" stroke-width="30"/>`;
   const count = 22;
   for (let i = 0; i < count; i++) {
-    const a = (2 * Math.PI * i) / count, R = i % 2 ? 72 : 52, x = Math.cos(a) * R, y = -4 + Math.sin(a) * R;
+    const a = (2 * Math.PI * i) / count,
+      R = i % 2 ? 72 : 52,
+      x = Math.cos(a) * R,
+      y = -4 + Math.sin(a) * R;
     s += `<ellipse cx="${n(x)}" cy="${n(y)}" rx="18" ry="9" fill="${LEAF[i % 2]}" stroke="#fff" stroke-width="2.5" transform="rotate(${n((a * 180) / Math.PI + 60)} ${n(x)} ${n(y)})"/>`;
   }
   for (let i = 0; i < 9; i++) {
-    const a = (2 * Math.PI * i) / 9 + 0.3, R = 62;
+    const a = (2 * Math.PI * i) / 9 + 0.3,
+      R = 62;
     s += `<circle cx="${n(Math.cos(a) * R)}" cy="${n(-4 + Math.sin(a) * R)}" r="6" fill="${i % 3 === 2 ? pick(r, p.acc) : XRED}" stroke="#fff" stroke-width="2"/>`;
   }
   s += `<path d="M0 62 l-26 -18 q-8 16 2 30 z M0 62 l26 -18 q8 16 -2 30 z" fill="${XRED}" ${OUTLINE}/>
@@ -866,7 +1019,8 @@ const wreath: Piece = (r, p) => {
 
 /** A cheerful snowman with a scarf and a hat. */
 const snowman: Piece = (r, p) => {
-  const scarf = pick(r, [...p.acc, XRED]), snow = '#ffffff';
+  const scarf = pick(r, [...p.acc, XRED]),
+    snow = '#ffffff';
   let s = `<path d="M-34 6 L-74 -18 M-62 -12 l-6 -14 M34 6 L74 -22 M62 -14 l8 -12" stroke="#8d5a3b" stroke-width="5" stroke-linecap="round"/>
 <circle cx="0" cy="52" r="42" fill="${snow}" ${soft(p.ink)}/><circle cx="0" cy="-2" r="32" fill="${snow}" ${soft(p.ink)}/><circle cx="0" cy="-48" r="24" fill="${snow}" ${soft(p.ink)}/>`;
   for (const y of [-8, 6, 40]) s += `<circle cx="0" cy="${y}" r="4" fill="${p.ink}" opacity=".8"/>`;
@@ -874,50 +1028,64 @@ const snowman: Piece = (r, p) => {
 <path d="M0 -46 l22 5 l-22 3 z" fill="#ff8a3d"/><path d="M-9 -38 q9 7 18 0" fill="none" stroke="${p.ink}" stroke-width="2.5" stroke-linecap="round"/>
 <circle cx="-14" cy="-42" r="4" fill="#ffb3c7" opacity=".7"/><circle cx="14" cy="-42" r="4" fill="#ffb3c7" opacity=".7"/>
 <path d="M-26 -28 Q0 -18 26 -28 L24 -20 Q0 -10 -24 -20 Z" fill="${scarf}" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><path d="M14 -20 l6 26 l10 -4 l-6 -22 z" fill="${scarf}" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>`;
-  s += r() < 0.5
-    ? `<rect x="-30" y="-74" width="60" height="9" rx="4" fill="${p.ink}"/><rect x="-19" y="-96" width="38" height="26" rx="4" fill="${p.ink}"/><rect x="-19" y="-80" width="38" height="6" fill="${XRED}"/>`
-    : `<path d="M-24 -66 Q0 -96 24 -66 Z" fill="${scarf}" stroke="#fff" stroke-width="3"/><rect x="-26" y="-70" width="52" height="9" rx="4" fill="#fff" ${soft(p.ink, 2)}/><circle cx="0" cy="-88" r="7" fill="#fff" ${soft(p.ink, 2)}/>`;
+  s +=
+    r() < 0.5
+      ? `<rect x="-30" y="-74" width="60" height="9" rx="4" fill="${p.ink}"/><rect x="-19" y="-96" width="38" height="26" rx="4" fill="${p.ink}"/><rect x="-19" y="-80" width="38" height="6" fill="${XRED}"/>`
+      : `<path d="M-24 -66 Q0 -96 24 -66 Z" fill="${scarf}" stroke="#fff" stroke-width="3"/><rect x="-26" y="-70" width="52" height="9" rx="4" fill="#fff" ${soft(p.ink, 2)}/><circle cx="0" cy="-88" r="7" fill="#fff" ${soft(p.ink, 2)}/>`;
   return s;
 };
 
 /** A gingerbread house with icing, sweets on the roof and a lit window. */
 const gingerHouse: Piece = (r, p) => {
-  const ginger = '#c27a45', cols = shuffle(r, [...p.acc, XRED]);
+  const ginger = '#c27a45',
+    cols = shuffle(r, [...p.acc, XRED]);
   let s = `<rect x="34" y="-70" width="18" height="34" fill="${ginger}" ${OUTLINE}/><rect x="31" y="-74" width="24" height="8" rx="3" fill="#fff"/>
 <rect x="-66" y="-6" width="132" height="92" rx="4" fill="${ginger}" ${OUTLINE}/>
 <path d="M-88 4 L0 -78 L88 4 Z" fill="#a8602f" ${OUTLINE}/>
 <path d="M-82 2 Q-71 14 -60 2 Q-49 14 -38 2 Q-27 14 -16 2 Q-5 14 6 2 Q17 14 28 2 Q39 14 50 2 Q61 14 72 2 Q78 10 84 2" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`;
-  for (const [x, y, i] of [[-34, -22, 0], [0, -46, 1], [34, -22, 2], [0, -14, 3]] as const) s += `<circle cx="${x}" cy="${y}" r="7" fill="${cols[i]}" stroke="#fff" stroke-width="2.5"/>`;
+  for (const [x, y, i] of [
+    [-34, -22, 0],
+    [0, -46, 1],
+    [34, -22, 2],
+    [0, -14, 3],
+  ] as const)
+    s += `<circle cx="${x}" cy="${y}" r="7" fill="${cols[i]}" stroke="#fff" stroke-width="2.5"/>`;
   s += `<path d="M-16 86 v-34 a16 16 0 0 1 32 0 v34 z" fill="#7d4524" stroke="#fff" stroke-width="3"/><circle cx="8" cy="70" r="2.5" fill="${GOLD}"/>
 <rect x="-56" y="20" width="26" height="24" rx="3" fill="#ffe08a" stroke="#fff" stroke-width="3"/><path d="M-43 20 v24 M-56 32 h26" stroke="#fff" stroke-width="2.5"/>
 <rect x="30" y="20" width="26" height="24" rx="3" fill="#ffe08a" stroke="#fff" stroke-width="3"/><path d="M43 20 v24 M30 32 h26" stroke="#fff" stroke-width="2.5"/>`;
-  for (let i = 0; i < 6; i++) s += `<path d="M${-60 + 8 * i} 86 v-8" stroke="${i % 2 ? XRED : '#fff'}" stroke-width="5"/><path d="M${20 + 8 * i} 86 v-8" stroke="${i % 2 ? XGREEN : '#fff'}" stroke-width="5"/>`;
+  for (let i = 0; i < 6; i++)
+    s += `<path d="M${-60 + 8 * i} 86 v-8" stroke="${i % 2 ? XRED : '#fff'}" stroke-width="5"/><path d="M${20 + 8 * i} 86 v-8" stroke="${i % 2 ? XGREEN : '#fff'}" stroke-width="5"/>`;
   return s;
 };
 
 /** A red and white candy cane with a little bow. */
-const candyCane = (hang: boolean): Piece => (_r, p) => {
-  const d = hang ? 'M24 90 V-34 A30 30 0 0 0 -36 -34 V-20' : 'M24 90 V-34 A30 30 0 0 0 -36 -34 V-14';
-  let s = hang ? hook(p.ink, -64, -6) : '';
-  s += `<path d="${d}" fill="none" stroke="${p.ink}" stroke-opacity=".2" stroke-width="30" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#fff" stroke-width="24" stroke-linecap="round"/>
+const candyCane =
+  (hang: boolean): Piece =>
+  (_r, p) => {
+    const d = hang ? 'M24 90 V-34 A30 30 0 0 0 -36 -34 V-20' : 'M24 90 V-34 A30 30 0 0 0 -36 -34 V-14';
+    let s = hang ? hook(p.ink, -64, -6) : '';
+    s += `<path d="${d}" fill="none" stroke="${p.ink}" stroke-opacity=".2" stroke-width="30" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#fff" stroke-width="24" stroke-linecap="round"/>
 <path d="${d}" fill="none" stroke="${XRED}" stroke-width="24" stroke-dasharray="12 12"/>`;
-  s += `<path d="M24 24 l-22 -12 v26 z M24 24 l22 -12 v26 z" fill="${XGREEN}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="24" r="6" fill="${GOLD}" stroke="#fff" stroke-width="2"/>`;
-  return hang ? s : at(s, 6, 0);
-};
+    s += `<path d="M24 24 l-22 -12 v26 z M24 24 l22 -12 v26 z" fill="${XGREEN}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="24" r="6" fill="${GOLD}" stroke="#fff" stroke-width="2"/>`;
+    return hang ? s : at(s, 6, 0);
+  };
 
 /** A Christmas stocking with a fluffy cuff, on its loop. */
-const stocking = (hang: boolean): Piece => (r, p) => {
-  const body = pick(r, [XRED, XRED, ...p.acc]), patch = body === XRED ? XGREEN : XRED;
-  let s = hang ? hook(p.ink, -80, -6) : '';
-  s += `<path d="M-6 -80 q14 -6 14 8" fill="none" stroke="${p.ink}" stroke-width="3" opacity=".45"/>
+const stocking =
+  (hang: boolean): Piece =>
+  (r, p) => {
+    const body = pick(r, [XRED, XRED, ...p.acc]),
+      patch = body === XRED ? XGREEN : XRED;
+    let s = hang ? hook(p.ink, -80, -6) : '';
+    s += `<path d="M-6 -80 q14 -6 14 8" fill="none" stroke="${p.ink}" stroke-width="3" opacity=".45"/>
 <path d="M-40 -56 H28 V28 Q30 50 54 50 Q80 50 82 70 Q82 92 52 92 H-6 Q-40 92 -40 54 Z" fill="${body}" ${OUTLINE}/>
 <path d="M50 50 Q80 50 82 70 Q82 92 52 92 Z" fill="${patch}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
 <path d="M-40 60 Q-40 92 -6 92 L-6 60 Z" fill="${patch}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
 <rect x="-48" y="-82" width="86" height="30" rx="14" fill="#fff" ${soft(p.ink, 3)}/>`;
-  for (let i = 0; i < 4; i++) s += `<circle cx="${-30 + 20 * i}" cy="-67" r="5" fill="#eef2f6"/>`;
-  s += star(-6, 4, 14, GOLD);
-  return hang ? s : at(s, -16, 0);
-};
+    for (let i = 0; i < 4; i++) s += `<circle cx="${-30 + 20 * i}" cy="-67" r="5" fill="#eef2f6"/>`;
+    s += star(-6, 4, 14, GOLD);
+    return hang ? s : at(s, -16, 0);
+  };
 
 /** A gold star with twinkles. */
 const xStar: Piece = (r) => star(0, 6, 82, GOLD, between(r, -0.15, 0.15)) + star(0, 6, 40, '#ffe08a') + sparkle(-74, -70, 12, '#fff') + sparkle(72, 70, 10, '#fff');
@@ -926,29 +1094,40 @@ const xStar: Piece = (r) => star(0, 6, 82, GOLD, between(r, -0.15, 0.15)) + star
 const starHang: Piece = (r, p) => hook(p.ink, -62) + star(0, 8, 70, pick(r, [GOLD, GOLD, ...p.acc])) + star(0, 8, 32, '#ffe08a');
 
 /** A Christmas bauble. */
-const bauble = (hang: boolean): Piece => (r, p) => {
-  const c = pick(r, [...p.acc, XRED]), c2 = pick(r, [GOLD, '#fff']);
-  let s = hang ? hook(p.ink, -66) + `<ellipse cx="0" cy="-66" rx="8" ry="6" fill="none" stroke="${BRASS_DARK}" stroke-width="3"/>` : '';
-  s += `<rect x="-14" y="-62" width="28" height="18" rx="4" fill="${BRASS}" ${OUTLINE}/>
+const bauble =
+  (hang: boolean): Piece =>
+  (r, p) => {
+    const c = pick(r, [...p.acc, XRED]),
+      c2 = pick(r, [GOLD, '#fff']);
+    let s = hang ? hook(p.ink, -66) + `<ellipse cx="0" cy="-66" rx="8" ry="6" fill="none" stroke="${BRASS_DARK}" stroke-width="3"/>` : '';
+    s += `<rect x="-14" y="-62" width="28" height="18" rx="4" fill="${BRASS}" ${OUTLINE}/>
 <circle cx="0" cy="16" r="66" fill="${c}" ${OUTLINE}/>
 <path d="M-62 4 Q0 22 62 4 M-62 30 Q0 48 62 30" fill="none" stroke="${c2}" stroke-width="6"/>`;
-  if (r() < 0.5) for (let i = 0; i < 5; i++) s += `<circle cx="${-40 + 20 * i}" cy="${n(17 + 10 * Math.sin((i / 4) * Math.PI))}" r="4" fill="${c2}"/>`;
-  else for (let i = 0; i < 4; i++) s += star(-36 + 24 * i, 17 + 9 * Math.sin(((i + 0.5) / 4) * Math.PI), 6, c2);
-  s += `<ellipse cx="-30" cy="-16" rx="12" ry="18" fill="#fff" opacity=".45" transform="rotate(30 -30 -16)"/>`;
-  return hang ? s : at(s, 0, 4);
-};
+    if (r() < 0.5) for (let i = 0; i < 5; i++) s += `<circle cx="${-40 + 20 * i}" cy="${n(17 + 10 * Math.sin((i / 4) * Math.PI))}" r="4" fill="${c2}"/>`;
+    else for (let i = 0; i < 4; i++) s += star(-36 + 24 * i, 17 + 9 * Math.sin(((i + 0.5) / 4) * Math.PI), 6, c2);
+    s += `<ellipse cx="-30" cy="-16" rx="12" ry="18" fill="#fff" opacity=".45" transform="rotate(30 -30 -16)"/>`;
+    return hang ? s : at(s, 0, 4);
+  };
 
 /** Two golden bells with a red bow and holly. */
-const bells = (hang: boolean): Piece => (_r, p) => {
-  const bellShape = (rot: number) =>
-    at(`<path d="M0 -50 Q30 -50 34 -6 Q36 22 50 34 H-50 Q-36 22 -34 -6 Q-30 -50 0 -50 Z" fill="${GOLD}" ${OUTLINE}/><rect x="-54" y="30" width="108" height="10" rx="5" fill="${BRASS_DARK}" ${OUTLINE}/><circle cx="0" cy="48" r="9" fill="${BRASS_DARK}" ${OUTLINE}/><path d="M-18 -34 Q-24 -10 -20 14" fill="none" stroke="${BRASS_LIGHT}" stroke-width="6" stroke-linecap="round"/>`, 0, 0, 0.82, rot);
-  let s = hang ? hook(p.ink, -66) : '';
-  s += at(bellShape(-24), -34, 10) + at(bellShape(24), 34, 10);
-  s += leafAt(-30, -52, 40, XGREEN, -20) + leafAt(30, -52, 40, LEAF[1], 20);
-  s += `<path d="M0 -56 l-28 -18 q-8 16 2 30 z M0 -56 l28 -18 q8 16 -2 30 z" fill="${XRED}" ${OUTLINE}/><circle cx="0" cy="-56" r="9" fill="${XRED}" ${OUTLINE}/>
+const bells =
+  (hang: boolean): Piece =>
+  (_r, p) => {
+    const bellShape = (rot: number) =>
+      at(
+        `<path d="M0 -50 Q30 -50 34 -6 Q36 22 50 34 H-50 Q-36 22 -34 -6 Q-30 -50 0 -50 Z" fill="${GOLD}" ${OUTLINE}/><rect x="-54" y="30" width="108" height="10" rx="5" fill="${BRASS_DARK}" ${OUTLINE}/><circle cx="0" cy="48" r="9" fill="${BRASS_DARK}" ${OUTLINE}/><path d="M-18 -34 Q-24 -10 -20 14" fill="none" stroke="${BRASS_LIGHT}" stroke-width="6" stroke-linecap="round"/>`,
+        0,
+        0,
+        0.82,
+        rot,
+      );
+    let s = hang ? hook(p.ink, -66) : '';
+    s += at(bellShape(-24), -34, 10) + at(bellShape(24), 34, 10);
+    s += leafAt(-30, -52, 40, XGREEN, -20) + leafAt(30, -52, 40, LEAF[1], 20);
+    s += `<path d="M0 -56 l-28 -18 q-8 16 2 30 z M0 -56 l28 -18 q8 16 -2 30 z" fill="${XRED}" ${OUTLINE}/><circle cx="0" cy="-56" r="9" fill="${XRED}" ${OUTLINE}/>
 <path d="M-4 -50 l-10 22 M4 -50 l10 22" stroke="${XRED}" stroke-width="7" stroke-linecap="round"/>`;
-  return hang ? s : at(s, 0, 10);
-};
+    return hang ? s : at(s, 0, 10);
+  };
 
 /** Holly leaves with red berries. */
 const holly: Piece = (r) => {
@@ -960,13 +1139,19 @@ const holly: Piece = (r) => {
     return `<g transform="rotate(${rot})"><path d="${d} Z" fill="${fill}" ${OUTLINE}/><path d="M0 -4 V-74" stroke="#fff" stroke-width="3" opacity=".6"/></g>`;
   };
   let s = at(hollyLeaf(-62, XGREEN) + hollyLeaf(62, LEAF[1]) + hollyLeaf(0, LEAF[0]), 0, 40, 1.05);
-  for (const [x, y] of [[-12, 40], [12, 40], [0, 58]]) s += `<circle cx="${x}" cy="${y}" r="13" fill="${XRED}" ${OUTLINE}/><circle cx="${x - 4}" cy="${y - 4}" r="3.5" fill="#fff" opacity=".7"/>`;
+  for (const [x, y] of [
+    [-12, 40],
+    [12, 40],
+    [0, 58],
+  ])
+    s += `<circle cx="${x}" cy="${y}" r="13" fill="${XRED}" ${OUTLINE}/><circle cx="${x - 4}" cy="${y - 4}" r="3.5" fill="#fff" opacity=".7"/>`;
   return at(s, 0, -2) + (r() < 0.5 ? sparkle(70, -60, 10, '#fff') : '');
 };
 
 /** One present. */
 const present: Piece = (r, p) => {
-  const body = pick(r, [...p.acc, XRED]), yellow = /^#(?:ff[bcd]|d8b)/i.test(body);
+  const body = pick(r, [...p.acc, XRED]),
+    yellow = /^#(?:ff[bcd]|d8b)/i.test(body);
   return gift(-70, -40, 140, 116, body, yellow ? XRED : pick(r, [CREAM, GOLD])) + sparkle(78, -70, 12, GOLD);
 };
 

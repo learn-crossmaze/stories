@@ -48,7 +48,19 @@ export const im = {
   } satisfies Record<ImportField, string>,
   example: {
     MEMBERS: [
-      { oldNumber: 'OLD-1001', fullName: 'Asha Rao', dob: '12/05/1985', phone: '98765 43210', email: 'asha@example.com', branch: 'CEN', addressLine1: '12 MG Road', city: 'Bengaluru', state: 'Karnataka', pinCode: '560001', joinedOn: '01/06/2021' },
+      {
+        oldNumber: 'OLD-1001',
+        fullName: 'Asha Rao',
+        dob: '12/05/1985',
+        phone: '98765 43210',
+        email: 'asha@example.com',
+        branch: 'CEN',
+        addressLine1: '12 MG Road',
+        city: 'Bengaluru',
+        state: 'Karnataka',
+        pinCode: '560001',
+        joinedOn: '01/06/2021',
+      },
       { oldNumber: 'OLD-1002', fullName: 'Ravi Rao', dob: '03/09/2016', branch: 'CEN', guardianOldNumber: 'OLD-1001', relationship: 'Mother' },
     ],
     SUBSCRIPTIONS: [{ oldNumber: 'OLD-1001', plan: 'Monthly Two', startDate: '01/12/2026', endDate: '31/12/2026', amountPaid: '300' }],
@@ -65,8 +77,7 @@ export const im = {
   template: 'Download the template',
   templateHint: 'Fill it in, or use your own export with these column headings. Dates may be written 31/12/2026 or 2026-12-31; amounts in rupees.',
   keepNumbers: 'Keep the old member numbers where they fit',
-  keepNumbersHint:
-    "An old number that fits the branch's numbering (for example CEN-M000123) and is free is kept; any other member gets a new number. The old number is always kept on the record.",
+  keepNumbersHint: "An old number that fits the branch's numbering (for example CEN-M000123) and is free is kept; any other member gets a new number. The old number is always kept on the record.",
   chooseFile: 'Choose the file',
   fileHint: 'An Excel (.xlsx) or CSV file, at most 20,000 rows. Split a bigger list into several files.',
   reading: 'Reading…',
@@ -121,8 +132,7 @@ export const im = {
   doneIntro: 'Done. Rows left out were already imported earlier; rows that failed say why below.',
   rollBack: 'Roll back',
   rollBackTitle: 'Roll back this import?',
-  rollBackBody:
-    'Everything this file brought in is removed, as if it had never been imported. This is only possible while nothing has happened to it since: no payments, loans, returns or changes.',
+  rollBackBody: 'Everything this file brought in is removed, as if it had never been imported. This is only possible while nothing has happened to it since: no payments, loans, returns or changes.',
   rollBackRefused: (n: number) =>
     `Not rolled back: ${n === 1 ? 'one record' : `${n.toLocaleString('en-IN')} records`} it brought in ${n === 1 ? 'has' : 'have'} been used or changed since, so nothing was removed.`,
   rolledBackIntro: 'What this file brought in has been removed.',

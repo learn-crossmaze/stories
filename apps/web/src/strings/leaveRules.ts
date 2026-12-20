@@ -94,8 +94,7 @@ export const lr = {
   changeNote: 'Changes to a policy in use apply from next month. What was credited and finalized stays as it was.',
 
   // ---- A person's policy (employee profile → Leave)
-  policyLine: (name: string, how: 'OWN' | 'JOB_TITLE' | 'DEFAULT') =>
-    `Leave policy: ${name} (${how === 'OWN' ? 'picked for this person' : how === 'JOB_TITLE' ? 'their job title’s' : 'the default'})`,
+  policyLine: (name: string, how: 'OWN' | 'JOB_TITLE' | 'DEFAULT') => `Leave policy: ${name} (${how === 'OWN' ? 'picked for this person' : how === 'JOB_TITLE' ? 'their job title’s' : 'the default'})`,
   changePolicy: 'Change leave policy',
   assignTitle: (name: string) => `Leave policy for ${name}`,
   assignFollow: 'Follow their job title’s policy',

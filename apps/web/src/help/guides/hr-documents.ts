@@ -4,8 +4,7 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'hr-documents',
   title: 'HR documents and letters',
-  summary:
-    'Employees\' documents (Aadhaar, PAN, bank proof, certificates) checked by a verifier, and the offer, appointment and other letters sent to them, worded by letter templates.',
+  summary: "Employees' documents (Aadhaar, PAN, bank proof, certificates) checked by a verifier, and the offer, appointment and other letters sent to them, worded by letter templates.",
   where: 'Staff → Documents, Letters; Master control → Document types, Letter templates',
   roles: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
   routes: [paths.adminDocuments, paths.adminOffers, paths.adminSettingsDocuments, paths.adminSettingsLetters],
@@ -35,7 +34,7 @@ export const guide: Guide = {
         'A released offer shows "Waiting for an answer" under its status until the person answers.',
         'If they can sign in to Stories, they open My profile → Your offer letter, read it and press "I accept" or "Decline" (with a reason). If you linked their account after releasing the offer, it is theirs to answer as soon as you link it.',
         'If they can\'t sign in yet, press "Joining link" on the offer, then "Make the link" and "Copy link", and send it to them. It opens the offer on the website, where they read it and answer.',
-        'The link is shown only once. Making a new one stops the old one. Once they answer, or the date to accept by passes, the link only says so: it no longer shows the terms or the letter. A replaced or withdrawn offer\'s link says only that it is not available.',
+        "The link is shown only once. Making a new one stops the old one. Once they answer, or the date to accept by passes, the link only says so: it no longer shows the terms or the letter. A replaced or withdrawn offer's link says only that it is not available.",
         'You are told when they answer. The offer then shows Accepted or Declined, by whom, how and when (and why, for a decline). Stories keeps the time, the browser and the internet addresses the answer came through with it.',
         'Offers released before offers could be answered online are not answered online: settle them with a signed copy as before.',
       ],
@@ -44,7 +43,7 @@ export const guide: Guide = {
       title: 'Issue another letter',
       steps: [
         'On Letters, press "Issue letter" and pick the employee and the letter (an appointment letter, or a custom letter such as experience or relieving).',
-        'Fields left blank are filled from the employee\'s record. Preview, then issue.',
+        "Fields left blank are filled from the employee's record. Preview, then issue.",
         'A new letter replaces an earlier one of the same kind.',
       ],
     },
@@ -70,7 +69,11 @@ export const guide: Guide = {
     flow(
       'A document',
       start('Upload a document (the employee, or HR for them)', WHO.employee),
-      ask('Uploaded by the employee, or by a verifier about themselves?', { label: 'No', text: 'A verifier uploaded it for someone else: it is verified at once' }, { yes: 'Yes: it waits for a verifier' }),
+      ask(
+        'Uploaded by the employee, or by a verifier about themselves?',
+        { label: 'No', text: 'A verifier uploaded it for someone else: it is verified at once' },
+        { yes: 'Yes: it waits for a verifier' },
+      ),
       step('Review pending: look at the file', WHO.hr),
       ask('Correct and readable?', { label: 'No', text: 'Reject with a reason: the employee uploads it again', to: 'n1' }),
       step('Verified (ticks its onboarding item, if any)', WHO.hr),
@@ -79,9 +82,9 @@ export const guide: Guide = {
   ],
   tips: [
     'Files are PDF, JPEG or PNG of 5 MB at most; large photos are made smaller before sending.',
-    'Documents open in the console\'s file viewer, never as a public link.',
+    "Documents open in the console's file viewer, never as a public link.",
     'Nobody can issue or release their own letters, or make a joining link for their own offer.',
-    'An answer can\'t be changed online. If something changes, withdraw or replace the letter.',
-    'A branch\'s own letter template replaces the all-branches one for its staff.',
+    "An answer can't be changed online. If something changes, withdraw or replace the letter.",
+    "A branch's own letter template replaces the all-branches one for its staff.",
   ],
 };

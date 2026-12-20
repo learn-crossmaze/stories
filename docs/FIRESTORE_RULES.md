@@ -26,29 +26,29 @@ letter templates, one payroll settings row, one salary row), in the shape the co
 
 ## Current rules (Phase 0)
 
-| Path | Read | Write |
-|---|---|---|
-| `users/{uid}` | owner (`get`), also before the second sign-in step | functions |
-| `users/{uid}/memberships/{orgId}` | owner | functions |
-| collection group `memberships` | `staff.view` in `resource.data.orgId`; branch-scoped viewers only rows overlapping their branches | functions |
-| `orgs/{o}` | any role in `o` (`get`); Super Admin (`list`) | functions |
-| `orgs/{o}/branches/*`, `orgs/{o}/departments/*` | any role in `o` | functions |
-| `orgs/{o}/auditLogs/*` | `audit.view` in `o`; branch-scoped auditors only entries with their `branchId` | never (functions only) |
-| `orgs/{o}/auditDetails/*` | one at a time (`get`): `audit.view` and the entry's `need` (the permission that opens that kind of record; null: none more) in `o`, at the entry's `branchId` (null: all-branches readers only); docs/RBAC.md §5.1 | never (functions only) |
-| `idempotency/*`, `rateLimits/*`, `platform/*`, `platformAuditLogs/*`, `orgs/{o}/branchCodes/*`, `signinCodes/*`, `perfStats/*` | nobody | functions |
+| Path                                                                                                                           | Read                                                                                                                                                                                                               | Write                  |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
+| `users/{uid}`                                                                                                                  | owner (`get`), also before the second sign-in step                                                                                                                                                                 | functions              |
+| `users/{uid}/memberships/{orgId}`                                                                                              | owner                                                                                                                                                                                                              | functions              |
+| collection group `memberships`                                                                                                 | `staff.view` in `resource.data.orgId`; branch-scoped viewers only rows overlapping their branches                                                                                                                  | functions              |
+| `orgs/{o}`                                                                                                                     | any role in `o` (`get`); Super Admin (`list`)                                                                                                                                                                      | functions              |
+| `orgs/{o}/branches/*`, `orgs/{o}/departments/*`                                                                                | any role in `o`                                                                                                                                                                                                    | functions              |
+| `orgs/{o}/auditLogs/*`                                                                                                         | `audit.view` in `o`; branch-scoped auditors only entries with their `branchId`                                                                                                                                     | never (functions only) |
+| `orgs/{o}/auditDetails/*`                                                                                                      | one at a time (`get`): `audit.view` and the entry's `need` (the permission that opens that kind of record; null: none more) in `o`, at the entry's `branchId` (null: all-branches readers only); docs/RBAC.md §5.1 | never (functions only) |
+| `idempotency/*`, `rateLimits/*`, `platform/*`, `platformAuditLogs/*`, `orgs/{o}/branchCodes/*`, `signinCodes/*`, `perfStats/*` | nobody                                                                                                                                                                                                             | functions              |
 
 ### Phase 1
 
-| Path | Read |
-|---|---|
-| `books`, `authors`, `publishers`, `categories` | any signed-in user (`isbnIndex`, `counters` closed) |
-| `orgs/{o}/copies/*` (+ `events`) | `books.view` at the holding **or** owning branch |
-| `orgs/{o}/members/*` | `members.view` at the home branch |
-| `orgs/{o}/subscriptions`, `loans`, `exchanges`, `reservations` | `members.view` at the record's branch |
-| `orgs/{o}/payments` | `payments.view` at the branch |
-| `orgs/{o}/depositAccounts/*` (+ `transactions` via the account), `depositAdjustments` | `deposits.view` at the branch |
-| `orgs/{o}/transfers` | `books.view` at the sending or receiving branch |
-| `orgs/{o}/plans` (+ `versions`), `config`, `branches/*/locations` | any role in the org |
+| Path                                                                                  | Read                                                |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `books`, `authors`, `publishers`, `categories`                                        | any signed-in user (`isbnIndex`, `counters` closed) |
+| `orgs/{o}/copies/*` (+ `events`)                                                      | `books.view` at the holding **or** owning branch    |
+| `orgs/{o}/members/*`                                                                  | `members.view` at the home branch                   |
+| `orgs/{o}/subscriptions`, `loans`, `exchanges`, `reservations`                        | `members.view` at the record's branch               |
+| `orgs/{o}/payments`                                                                   | `payments.view` at the branch                       |
+| `orgs/{o}/depositAccounts/*` (+ `transactions` via the account), `depositAdjustments` | `deposits.view` at the branch                       |
+| `orgs/{o}/transfers`                                                                  | `books.view` at the sending or receiving branch     |
+| `orgs/{o}/plans` (+ `versions`), `config`, `branches/*/locations`                     | any role in the org                                 |
 
 A `get` of a document that doesn't exist is allowed with the module permission (it reveals only absence), so pages
 can show "not found". `canAt()` checks "all branches" first so org-wide staff can list without a branch filter.

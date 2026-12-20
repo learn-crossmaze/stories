@@ -97,7 +97,8 @@ const isSelf = (actor: Actor, employee: DocumentSnapshot) => !!employee.get('uid
 async function verifyEffects(tx: Transaction, actor: Actor, orgId: string, employee: DocumentSnapshot, typeId: string, type: DocumentType, keepId: string) {
   const older = await tx.get(documentsCol(orgId, employee.id).where('typeId', '==', typeId).where('status', 'in', ['VERIFIED', 'EXPIRED']));
   return () => {
-    for (const d of older.docs) if (d.id !== keepId) tx.update(d.ref, { status: hrDocumentMachine.assert(d.get('status'), 'SUPERSEDED'), supersededBy: keepId, updatedAt: FieldValue.serverTimestamp() });
+    for (const d of older.docs)
+      if (d.id !== keepId) tx.update(d.ref, { status: hrDocumentMachine.assert(d.get('status'), 'SUPERSEDED'), supersededBy: keepId, updatedAt: FieldValue.serverTimestamp() });
     const items = (employee.get('onboarding') ?? null) as ChecklistItem[] | null;
     if (type.checklistKey && employee.get('status') === 'ONBOARDING' && items?.some((i) => i.key === type.checklistKey && !i.done)) {
       const next = items.map((i) => (i.key === type.checklistKey ? { ...i, done: true, doneBy: actor.email ?? actor.uid, doneAt: new Date().toISOString() } : i));
@@ -111,7 +112,10 @@ const uploadSchema = z.strictObject({
   employeeId: id,
   typeId: id,
   fileName: z.string().trim().min(1).max(120),
-  content: z.string().min(8).max(Math.ceil((MAX_DOCUMENT_BYTES * 4) / 3) + 4),
+  content: z
+    .string()
+    .min(8)
+    .max(Math.ceil((MAX_DOCUMENT_BYTES * 4) / 3) + 4),
   number: z.string().trim().max(40).default(''),
   issuedOn: z.union([z.literal(''), date]).default(''),
   expiresOn: z.union([z.literal(''), date]).default(''),
@@ -253,31 +257,27 @@ export const review = command(
 );
 
 /** Removes a document from the employee's file (kept for the record, no longer counted). */
-export const remove = command(
-  'documents-remove',
-  z.strictObject({ orgId: id, employeeId: id, documentId: id, reason }),
-  async ({ actor, input, requestId }, tx) => {
-    const employee = await loadEmployee(tx, input.orgId, input.employeeId);
-    const ref = documentsCol(input.orgId, input.employeeId).doc(input.documentId);
-    const doc = await tx.get(ref);
-    if (!doc.exists || doc.get('status') === 'REMOVED') throw errors.notFound('Document');
-    const staff = await isDocumentStaff(actor, input.orgId, employee, tx);
-    // Employees may withdraw their own upload until HR has accepted it.
-    const ownDraft = isSelf(actor, employee) && doc.get('uploadedBy') === actor.uid && ['PENDING', 'REJECTED'].includes(doc.get('status'));
-    if (!staff && !ownDraft) throw errors.forbidden();
-    tx.update(ref, { status: hrDocumentMachine.assert(doc.get('status'), 'REMOVED'), removedBy: actor.uid, removedReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: 'employee.document.remove',
-      entityType: 'employee',
-      entityId: input.employeeId,
-      branchId: employee.get('branchId') ?? null,
-      before: { documentId: doc.id, status: doc.get('status') },
-      after: { status: 'REMOVED' },
-      reason: input.reason,
-    });
-    return { documentId: doc.id };
-  },
-);
+export const remove = command('documents-remove', z.strictObject({ orgId: id, employeeId: id, documentId: id, reason }), async ({ actor, input, requestId }, tx) => {
+  const employee = await loadEmployee(tx, input.orgId, input.employeeId);
+  const ref = documentsCol(input.orgId, input.employeeId).doc(input.documentId);
+  const doc = await tx.get(ref);
+  if (!doc.exists || doc.get('status') === 'REMOVED') throw errors.notFound('Document');
+  const staff = await isDocumentStaff(actor, input.orgId, employee, tx);
+  // Employees may withdraw their own upload until HR has accepted it.
+  const ownDraft = isSelf(actor, employee) && doc.get('uploadedBy') === actor.uid && ['PENDING', 'REJECTED'].includes(doc.get('status'));
+  if (!staff && !ownDraft) throw errors.forbidden();
+  tx.update(ref, { status: hrDocumentMachine.assert(doc.get('status'), 'REMOVED'), removedBy: actor.uid, removedReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: 'employee.document.remove',
+    entityType: 'employee',
+    entityId: input.employeeId,
+    branchId: employee.get('branchId') ?? null,
+    before: { documentId: doc.id, status: doc.get('status') },
+    after: { status: 'REMOVED' },
+    reason: input.reason,
+  });
+  return { documentId: doc.id };
+});
 
 /**
  * Returns the file (base64) to someone allowed to see it, and records that they
@@ -316,7 +316,12 @@ export const saveType = command(
     hasExpiry: z.boolean(),
     reminderDays: z.number().int().min(1).max(365).default(30),
     selfUpload: z.boolean(),
-    checklistKey: z.string().trim().regex(/^[a-z0-9-]{1,40}$/).nullable().default(null),
+    checklistKey: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9-]{1,40}$/)
+      .nullable()
+      .default(null),
   }),
   async ({ actor, input, requestId }, tx) => {
     await actor.require('hr.config', input.orgId, undefined, tx);
@@ -338,29 +343,25 @@ export const saveType = command(
 );
 
 /** Stops offering a document type for new uploads (documents already on file keep it). */
-export const archiveType = command(
-  'documentTypes-archive',
-  z.strictObject({ orgId: id, typeId: id, reason }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('hr.config', input.orgId, undefined, tx);
-    const ref = typeRef(input.orgId, input.typeId);
-    const snap = await tx.get(ref);
-    const current = snap.exists ? (snap.data() as DocumentType) : DEFAULT_DOCUMENT_TYPES[input.typeId];
-    if (!current) throw errors.notFound('Document type');
-    if (current.status === 'ARCHIVED') throw errors.conflict('ARCHIVED', 'This document type is already archived.');
-    const { updatedAt: _u, updatedBy: _b, ...rest } = current as DocumentType & { updatedAt?: unknown; updatedBy?: unknown };
-    tx.set(ref, { ...rest, status: 'ARCHIVED', updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: 'documentType.archive',
-      entityType: 'documentType',
-      entityId: input.typeId,
-      before: { status: 'ACTIVE' },
-      after: { status: 'ARCHIVED' },
-      reason: input.reason,
-    });
-    return { typeId: input.typeId };
-  },
-);
+export const archiveType = command('documentTypes-archive', z.strictObject({ orgId: id, typeId: id, reason }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('hr.config', input.orgId, undefined, tx);
+  const ref = typeRef(input.orgId, input.typeId);
+  const snap = await tx.get(ref);
+  const current = snap.exists ? (snap.data() as DocumentType) : DEFAULT_DOCUMENT_TYPES[input.typeId];
+  if (!current) throw errors.notFound('Document type');
+  if (current.status === 'ARCHIVED') throw errors.conflict('ARCHIVED', 'This document type is already archived.');
+  const { updatedAt: _u, updatedBy: _b, ...rest } = current as DocumentType & { updatedAt?: unknown; updatedBy?: unknown };
+  tx.set(ref, { ...rest, status: 'ARCHIVED', updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: 'documentType.archive',
+    entityType: 'documentType',
+    entityId: input.typeId,
+    before: { status: 'ACTIVE' },
+    after: { status: 'ARCHIVED' },
+    reason: input.reason,
+  });
+  return { typeId: input.typeId };
+});
 
 /**
  * Marks verified documents whose expiry date has passed as EXPIRED; returns

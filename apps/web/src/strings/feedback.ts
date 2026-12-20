@@ -9,7 +9,8 @@ export const fb = {
   navPosters: 'QR posters',
 
   // ---- the list
-  intro: 'Ask members and visitors what they think. Make a form, publish it for your branches, and share its link or QR code. Answers come in from the member app and, for a form open to everyone, from the website.',
+  intro:
+    'Ask members and visitors what they think. Make a form, publish it for your branches, and share its link or QR code. Answers come in from the member app and, for a form open to everyone, from the website.',
   newForm: 'New form',
   listLabel: 'Feedback forms',
   colTitle: 'Form',
@@ -41,7 +42,7 @@ export const fb = {
   published: (title: string) => `"${title}" is published.`,
   closed: (title: string) => `"${title}" is closed.`,
   saved: (title: string) => `"${title}" is saved.`,
-  onlyYours: 'Forms shared with branches you don\'t manage are changed by someone who manages them all.',
+  onlyYours: "Forms shared with branches you don't manage are changed by someone who manages them all.",
 
   // ---- the editor
   editorNew: 'New feedback form',
@@ -106,7 +107,8 @@ export const fb = {
   colFrom: 'From',
 
   // ---- posters
-  postersIntro: "Print a poster or flyer with a QR code people scan with their phone camera: to join the library, to give feedback, or to call or message the branch. It uses your organization's logo and colour.",
+  postersIntro:
+    "Print a poster or flyer with a QR code people scan with their phone camera: to join the library, to give feedback, or to call or message the branch. It uses your organization's logo and colour.",
   posterKind: 'Poster',
   kindJoin: 'Scan to join',
   kindFeedback: 'Scan to give feedback',
@@ -127,7 +129,7 @@ export const fb = {
   contactHeadline: 'Talk to us on WhatsApp',
   contactLine: 'Scan to send us a message, or call us.',
   call: (phone: string) => `Call ${phone}`,
-  noPhone: "This branch has no phone number. Add one under Organization → Branches, or write the WhatsApp number here.",
+  noPhone: 'This branch has no phone number. Add one under Organization → Branches, or write the WhatsApp number here.',
   noFeedbackForm: 'No form open to everyone is published at this branch yet: people who scan will read that there are no questions right now. Publish one under Feedback.',
   scanHint: 'Point your phone camera at the code',
 };

@@ -77,7 +77,11 @@ function ExploreBody({ m }: { m: Membership }) {
               </li>
             ))}
           </ul>
-          {list.error && <p className="form-error" role="alert">{list.error}</p>}
+          {list.error && (
+            <p className="form-error" role="alert">
+              {list.error}
+            </p>
+          )}
           {list.hasMore && (
             <button type="button" className="btn btn-outlined load-more" disabled={list.loading} onClick={list.loadMore}>
               {list.loading ? t.loading : t.loadMore}
@@ -133,8 +137,7 @@ function BookPanel({ m, book, onReserved }: { m: Membership; book: Book; onReser
             {branches.map((b) => (
               <li key={b.branchId}>
                 <span>
-                  <strong>{b.branchName}</strong>{' '}
-                  <span className="muted small">· {b.branchId === home ? mt.reserveHomeBranch : mt.reserveOtherBranch}</span>
+                  <strong>{b.branchName}</strong> <span className="muted small">· {b.branchId === home ? mt.reserveHomeBranch : mt.reserveOtherBranch}</span>
                   <br />
                   <span className={b.available ? 'ok small' : 'muted small'}>{b.total ? t.meOnShelf(b.available, b.total) : b.branchId === home ? t.meNotStocked : mt.notStockedThere}</span>
                 </span>

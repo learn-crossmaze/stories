@@ -41,7 +41,8 @@ const { resetBackendState } = await import('../data/api');
 const { AccessPanel } = await import('../admin/people/employeePanels');
 
 const org = { id: 'o1', name: 'Org', type: 'CORPORATE', status: 'ACTIVE' } as Org;
-const employee = (over: Partial<Employee> = {}) => ({ id: 'e1', orgId: 'o1', code: 'EMP-1', uid: null, email: 'asha@example.test', fullName: 'Asha Rao', branchId: 'b1', status: 'ONBOARDING', ...over }) as Employee;
+const employee = (over: Partial<Employee> = {}) =>
+  ({ id: 'e1', orgId: 'o1', code: 'EMP-1', uid: null, email: 'asha@example.test', fullName: 'Asha Rao', branchId: 'b1', status: 'ONBOARDING', ...over }) as Employee;
 const panel = (e: Employee, onChanged = vi.fn()) => {
   render(
     <MemoryRouter>
@@ -78,9 +79,7 @@ describe('employee profile → Access', () => {
     await user.click(dialog.getByRole('button', { name: t.staffGiveAccess }));
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
     // One command: the roles, which also link the account.
-    expect(calls.filter((c) => c.action !== 'roles-list')).toEqual([
-      expect.objectContaining({ action: 'staff-setRoles', email: 'asha@example.test', roles: ['LIBRARIAN'], branchIds: ['b1'] }),
-    ]);
+    expect(calls.filter((c) => c.action !== 'roles-list')).toEqual([expect.objectContaining({ action: 'staff-setRoles', email: 'asha@example.test', roles: ['LIBRARIAN'], branchIds: ['b1'] })]);
   });
 
   it('does not preset a branch the viewer cannot give', async () => {

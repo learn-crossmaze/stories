@@ -65,11 +65,7 @@ describe('counting the documents a call reads', () => {
 
   it('keeps the counts of calls served at the same time apart', async () => {
     await Promise.all(['a', 'b', 'c'].map((id) => db.doc(`perfTest/${id}`).set({ n: 1 })));
-    await Promise.all([
-      timed('test-one', () => db.doc('perfTest/a').get()),
-      timed('test-three', () => db.collection('perfTest').get()),
-      timed('test-one', () => db.doc('perfTest/b').get()),
-    ]);
+    await Promise.all([timed('test-one', () => db.doc('perfTest/a').get()), timed('test-three', () => db.collection('perfTest').get()), timed('test-one', () => db.doc('perfTest/b').get())]);
     const byName = Object.fromEntries(pendingTallies().map((t) => [t.name, t]));
     expect(byName['test-one']).toMatchObject({ n: 2, reads: 2, maxReads: 1 });
     expect(byName['test-three']).toMatchObject({ n: 1, reads: 3, maxReads: 3 });
@@ -137,7 +133,15 @@ describe('Master control → Speed', () => {
     const second = flushPerf(true);
     expect(await Promise.all([first, second])).toEqual([true, true]);
     expect((await perfRef(today()).get()).get('calls')['books-create']).toEqual({
-      name: 'books-create', n: 7, ms: 3100, maxMs: 2500, reads: 18, maxReads: 7, slow: 1, refused: 1, failed: 1,
+      name: 'books-create',
+      n: 7,
+      ms: 3100,
+      maxMs: 2500,
+      reads: 18,
+      maxReads: 7,
+      slow: 1,
+      refused: 1,
+      failed: 1,
     });
   });
 
@@ -147,7 +151,11 @@ describe('Master control → Speed', () => {
     expect((await perfRef(today()).get()).get('calls')['test-first']).toMatchObject({ n: 1 });
     await timed('test-first', async () => 2);
     expect((await perfRef(today()).get()).get('calls')['test-first']).toMatchObject({ n: 1 }); // not due yet
-    expect(pendingTallies().map((t) => t.name).sort()).toEqual([FLUSH_NAME, 'test-first']);
+    expect(
+      pendingTallies()
+        .map((t) => t.name)
+        .sort(),
+    ).toEqual([FLUSH_NAME, 'test-first']);
     expect(await flushPerf(false, new Date(Date.now() + FLUSH_MS))).toBe(true);
     const calls = (await perfRef(today()).get()).get('calls');
     expect(calls['test-first']).toMatchObject({ n: 2 });

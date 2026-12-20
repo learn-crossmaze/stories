@@ -125,8 +125,7 @@ async function readUpgrade(tx: Pick<Transaction, 'get'>, orgId: string, memberId
 type UpgradeReads = Awaited<ReturnType<typeof readUpgrade>>;
 
 /** An unpaid upgrade whose price has lapsed (it is cancelled when a new quote is taken). */
-const lapsedUpgrade = (pending: UpgradeReads['pending'], now: Date) =>
-  !!pending && pending.get('kind') === 'UPGRADE' && (pending.get('upgrade.validUntil') as Timestamp).toMillis() < now.getTime();
+const lapsedUpgrade = (pending: UpgradeReads['pending'], now: Date) => !!pending && pending.get('kind') === 'UPGRADE' && (pending.get('upgrade.validUntil') as Timestamp).toMillis() < now.getTime();
 
 /** Who is asking: staff at the counter, or the member online (who can't take a plan the partner pays for). */
 export type UpgradeBy = 'STAFF' | 'MEMBER';
@@ -211,11 +210,7 @@ function quote(r: UpgradeReads, now: Date, by: UpgradeBy): UpgradeQuote {
 export const quoteSchema = z.strictObject({ orgId: id, memberId: id });
 
 /** Upgrade prices for every eligible plan and billing option (staff: subscriptions-upgradeQuote; members: me-upgradeQuote). */
-export async function upgradeQuote(
-  { input }: CallContext<z.infer<typeof quoteSchema>>,
-  authorize: (member: Member) => Promise<void>,
-  by: UpgradeBy,
-): Promise<UpgradeQuote> {
+export async function upgradeQuote({ input }: CallContext<z.infer<typeof quoteSchema>>, authorize: (member: Member) => Promise<void>, by: UpgradeBy): Promise<UpgradeQuote> {
   const r = await readUpgrade(direct, input.orgId, input.memberId);
   await authorize(r.member);
   return quote(r, new Date(), by);
@@ -233,12 +228,7 @@ export const upgradeSchema = z.strictObject({
  * pro-rata breakdown stored on it. Paying it (at the counter or online)
  * ends the current term today and starts the new one (writeSettlement).
  */
-export async function startUpgrade(
-  { actor, input, requestId }: CallContext<z.infer<typeof upgradeSchema>>,
-  tx: Transaction,
-  authorize: (member: Member) => Promise<void>,
-  by: UpgradeBy,
-) {
+export async function startUpgrade({ actor, input, requestId }: CallContext<z.infer<typeof upgradeSchema>>, tx: Transaction, authorize: (member: Member) => Promise<void>, by: UpgradeBy) {
   const now = new Date();
   const r = await readUpgrade(tx, input.orgId, input.memberId);
   await authorize(r.member);
@@ -256,13 +246,17 @@ export async function startUpgrade(
   if (r.pending) {
     // A lapsed upgrade quote gives way to the new one.
     tx.update(r.pending.ref, {
-      status: subscriptionMachine.assert(r.pending.get('status'), 'CANCELLED'), cancelReason: 'Upgrade price lapsed', updatedAt: FieldValue.serverTimestamp(),
+      status: subscriptionMachine.assert(r.pending.get('status'), 'CANCELLED'),
+      cancelReason: 'Upgrade price lapsed',
+      updatedAt: FieldValue.serverTimestamp(),
     });
     markRequestsCancelled(tx, lapsedRequests, actor.uid, 'Upgrade price lapsed');
   }
   const ref = db.collection(`orgs/${input.orgId}/subscriptions`).doc();
   const amountDue = {
-    subscriptionMinor: o.subscriptionMinor, depositMinor: o.depositMinor, totalMinor: o.totalMinor,
+    subscriptionMinor: o.subscriptionMinor,
+    depositMinor: o.depositMinor,
+    totalMinor: o.totalMinor,
     ...(o.taxRateBps === null ? {} : { taxMinor: o.taxMinor, taxRateBps: o.taxRateBps }),
   };
   const upgrade = {
@@ -317,7 +311,11 @@ export async function startUpgrade(
   });
   if (r.term?.rollover) tx.update(r.memberSnap.ref, r.term.rollover);
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-    action: 'subscription.upgrade', entityType: 'subscription', entityId: ref.id, branchId: r.member.homeBranchId, memberId: input.memberId,
+    action: 'subscription.upgrade',
+    entityType: 'subscription',
+    entityId: ref.id,
+    branchId: r.member.homeBranchId,
+    memberId: input.memberId,
     after: {
       from: { subscriptionId: cur.subscriptionId, planName: cur.planName, unusedDays: cur.unusedDays, termDays: cur.termDays, creditMinor: cur.creditMinor },
       to: { planId: input.planId, planVersion: plan.version, duration: o.duration, priceMinor: o.priceMinor },

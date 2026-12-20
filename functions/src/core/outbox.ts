@@ -110,7 +110,10 @@ export class Outbox {
     const { name, collection, machine } = this.spec;
     const queued = await sweep(
       `${name}.reapQueued`,
-      db.collectionGroup(collection).where('status', '==', 'QUEUED').where('at', '<=', Timestamp.fromMillis(now - QUEUED_GRACE_MS)),
+      db
+        .collectionGroup(collection)
+        .where('status', '==', 'QUEUED')
+        .where('at', '<=', Timestamp.fromMillis(now - QUEUED_GRACE_MS)),
       async (doc) => {
         // A retry not yet due: skip it here, without a transaction.
         if (((doc.get('nextAttemptAt') as Timestamp | undefined)?.toMillis() ?? 0) > now) return false;
@@ -120,12 +123,19 @@ export class Outbox {
     );
     const stuck = await sweep(
       `${name}.reapSending`,
-      db.collectionGroup(collection).where('status', '==', 'SENDING').where('attemptAt', '<=', Timestamp.fromMillis(now - SENDING_GRACE_MS)),
+      db
+        .collectionGroup(collection)
+        .where('status', '==', 'SENDING')
+        .where('attemptAt', '<=', Timestamp.fromMillis(now - SENDING_GRACE_MS)),
       (doc) =>
         db.runTransaction(async (tx) => {
           const m = await tx.get(doc.ref);
           if (m.get('status') !== 'SENDING') return false;
-          tx.update(doc.ref, { status: machine.assert(m.get('status'), 'FAILED'), error: 'Sending was interrupted. It was not retried, in case the message went out.', failedAt: FieldValue.serverTimestamp() });
+          tx.update(doc.ref, {
+            status: machine.assert(m.get('status'), 'FAILED'),
+            error: 'Sending was interrupted. It was not retried, in case the message went out.',
+            failedAt: FieldValue.serverTimestamp(),
+          });
           return true;
         }),
       { budgetMs: 60_000 },

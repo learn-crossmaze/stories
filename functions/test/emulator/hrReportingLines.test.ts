@@ -56,7 +56,9 @@ const applyLeave = (by: TestUser, from = d1) => call<{ leaveId: string }>(leave.
 const decideLeave = (by: TestUser, leaveId: string) => call(leave.decide, by, { orgId: org, leaveId, decision: 'APPROVE', note: '' });
 /** Moves a request's hours into the past, as if a day had gone by. */
 const timePasses = (collection: string, id: string, hoursAgo = 1) =>
-  db.doc(`orgs/${org}/${collection}/${id}`).update({ 'line.escalateAt': Timestamp.fromMillis(Date.now() - hoursAgo * 3_600_000), 'line.next': Timestamp.fromMillis(Date.now() - hoursAgo * 3_600_000) });
+  db
+    .doc(`orgs/${org}/${collection}/${id}`)
+    .update({ 'line.escalateAt': Timestamp.fromMillis(Date.now() - hoursAgo * 3_600_000), 'line.next': Timestamp.fromMillis(Date.now() - hoursAgo * 3_600_000) });
 
 beforeEach(async () => {
   await resetEmulators();
@@ -164,7 +166,13 @@ describe('a request with a manager', () => {
 
   it('sends attendance corrections to the manager first too', async () => {
     await lineOn(hr);
-    const { correctionId } = await call<{ correctionId: string }>(att.requestCorrection, worker, { orgId: org, date: addDays(today, -1), checkIn: '09:00', checkOut: '17:00', reason: 'Forgot to check in' });
+    const { correctionId } = await call<{ correctionId: string }>(att.requestCorrection, worker, {
+      orgId: org,
+      date: addDays(today, -1),
+      checkIn: '09:00',
+      checkOut: '17:00',
+      reason: 'Forgot to check in',
+    });
     expect((await db.doc(`orgs/${org}/attendanceCorrections/${correctionId}`).get()).get('line')).toMatchObject({ managerUid: bm.uid });
     expect(await failure(call(att.decideCorrection, hr, { orgId: org, correctionId, decision: 'APPROVE' }))).toBe('WITH_MANAGER');
     await call(att.decideCorrection, bm, { orgId: org, correctionId, decision: 'APPROVE' });

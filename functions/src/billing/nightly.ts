@@ -80,7 +80,10 @@ export async function checkPayments(now = Date.now()) {
   // 1. Open payment requests: paid at Razorpay but never recorded here?
   await sweep(
     'payments.nightlyRequests',
-    db.collectionGroup('paymentRequests').where('status', '==', 'OPEN').where('expiresAt', '>=', Timestamp.fromMillis(now - DAY_MS)),
+    db
+      .collectionGroup('paymentRequests')
+      .where('status', '==', 'OPEN')
+      .where('expiresAt', '>=', Timestamp.fromMillis(now - DAY_MS)),
     async (doc) => {
       if (millis(doc.get('createdAt')) > now - SETTLE_MS) return false;
       counts.requestsChecked += 1;
@@ -248,7 +251,12 @@ async function alertStuck(now: number, requests: StuckRequest[]): Promise<number
         const written = await notifyNew(holders.map((uid) => ({ uid, notice })));
         if (written) told += 1;
         logger.warn('payments.nightly: stuck for over a day', {
-          orgId: s.orgId, branchId: s.branchId, what, refunds: s.refunds, requests: s.requests.map((r) => `${r.gatewayId}:${r.problem}`), told: written,
+          orgId: s.orgId,
+          branchId: s.branchId,
+          what,
+          refunds: s.refunds,
+          requests: s.requests.map((r) => `${r.gatewayId}:${r.problem}`),
+          told: written,
         });
       }
     } catch (e) {

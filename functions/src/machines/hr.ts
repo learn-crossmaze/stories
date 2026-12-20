@@ -72,13 +72,19 @@ export const compOffMachine = new StateMachine<CompOffStatus>({
   title: 'comp-off',
   collection: 'orgs/{orgId}/compOffs',
   summary:
-    "A day (or half day) worked on a weekly off or holiday, from the attendance, asked to be given back as a comp-off. Approved, it is credited " +
+    'A day (or half day) worked on a weekly off or holiday, from the attendance, asked to be given back as a comp-off. Approved, it is credited ' +
     "to the person's Comp-off balance and expires after the days their leave policy allows (at the latest at the end of the year); what is " +
     'left of it then lapses. One per person and day.',
   states: { PENDING: 'waiting for a decision', APPROVED: 'credited', REJECTED: 'rejected', CANCELLED: 'withdrawn', EXPIRED: 'expired' },
   initial: ['PENDING'],
   transitions: [
-    { from: 'PENDING', to: 'APPROVED', note: "Approved by a leave approver for the person's branch (never their own): the days are credited.", permission: 'leave.approve', action: 'leave.compOffApprove' },
+    {
+      from: 'PENDING',
+      to: 'APPROVED',
+      note: "Approved by a leave approver for the person's branch (never their own): the days are credited.",
+      permission: 'leave.approve',
+      action: 'leave.compOffApprove',
+    },
     { from: 'PENDING', to: 'REJECTED', note: 'Rejected, with the reason.', permission: 'leave.approve', action: 'leave.compOffReject' },
     { from: 'PENDING', to: 'CANCELLED', note: 'Withdrawn by the person.', by: ['employee'], action: 'leave.compOffCancel' },
     { from: 'REJECTED', to: 'PENDING', note: 'Asked for again for the same day.', permission: 'leave.approve', by: ['employee'], action: 'leave.compOffRequest' },
@@ -123,7 +129,7 @@ export const calendarRequestMachine = new StateMachine<CalendarRequestStatus>({
   title: 'branch calendar request',
   collection: 'orgs/{orgId}/calendarRequests',
   summary:
-    "A branch manager asks for a holiday, an extra working day or a half day at their branch on one date, with the reason; HR decides. " +
+    'A branch manager asks for a holiday, an extra working day or a half day at their branch on one date, with the reason; HR decides. ' +
     "Approved, it is the branch's calendar entry for that date, which attendance and leave go by. Nothing changes a finalized month: asking, " +
     'deciding and undoing are refused there. One open request per branch and date.',
   states: { PENDING: 'waiting for HR', APPROVED: "in the branch's calendar", REJECTED: 'rejected', CANCELLED: 'withdrawn' },
@@ -186,8 +192,7 @@ export const payrollRunMachine = new StateMachine<PayrollRunStatus>({
   title: 'payroll run',
   collection: 'orgs/{orgId}/payrollRuns',
   summary:
-    "A month's payroll for one branch (or head office), worked out from finalized attendance. Once submitted or approved, nothing it is " +
-    'worked out from may change; an approved run is final.',
+    "A month's payroll for one branch (or head office), worked out from finalized attendance. Once submitted or approved, nothing it is " + 'worked out from may change; an approved run is final.',
   states: { PREPARING: 'being prepared', DRAFT: 'a draft', SUBMITTED: 'waiting for approval', APPROVED: 'approved' },
   initial: ['PREPARING'],
   transitions: [
@@ -353,7 +358,13 @@ export const hrDocumentMachine = new StateMachine<HrDocumentStatus>({
   },
   initial: ['PENDING', 'VERIFIED'],
   transitions: [
-    { from: 'PENDING', to: 'VERIFIED', note: "Verified by someone other than who uploaded it; a matching onboarding step is ticked.", permission: 'documents.verify', action: 'employee.document.verify' },
+    {
+      from: 'PENDING',
+      to: 'VERIFIED',
+      note: 'Verified by someone other than who uploaded it; a matching onboarding step is ticked.',
+      permission: 'documents.verify',
+      action: 'employee.document.verify',
+    },
     { from: 'PENDING', to: 'REJECTED', note: 'Not accepted, with the reason; the employee uploads it again as a new document.', permission: 'documents.verify', action: 'employee.document.reject' },
     {
       from: 'VERIFIED',
@@ -418,9 +429,7 @@ export const letterMachine = new StateMachine<LetterStatus>({
   name: 'letter',
   title: 'letter',
   collection: 'orgs/{orgId}/offerLetters',
-  summary:
-    'An offer, appointment or custom letter issued to an employee, numbered and filed as a verified document on their file. Never by the ' +
-    'person it is for.',
+  summary: 'An offer, appointment or custom letter issued to an employee, numbered and filed as a verified document on their file. Never by the ' + 'person it is for.',
   states: { RELEASED: 'released to the employee', SUPERSEDED: 'replaced by a newer letter', WITHDRAWN: 'withdrawn' },
   initial: ['RELEASED'],
   transitions: [
@@ -486,7 +495,13 @@ export const resignationMachine = new StateMachine<ResignationStatus>({
       action: 'resignation.accept',
     },
     { from: 'SUBMITTED', to: 'WITHDRAWN', note: 'Withdrawn by the person before HR accepts it.', by: ['employee'], action: 'resignation.withdraw' },
-    { from: 'ACCEPTED', to: 'WITHDRAWN', note: 'HR lets the person stay: the notice period ends and they are active again (Withdraw resignation on the employee).', permission: 'employees.lifecycle', action: moveAction('WITHDRAW_RESIGNATION') },
+    {
+      from: 'ACCEPTED',
+      to: 'WITHDRAWN',
+      note: 'HR lets the person stay: the notice period ends and they are active again (Withdraw resignation on the employee).',
+      permission: 'employees.lifecycle',
+      action: moveAction('WITHDRAW_RESIGNATION'),
+    },
     {
       from: 'ACCEPTED',
       to: 'COMPLETED',

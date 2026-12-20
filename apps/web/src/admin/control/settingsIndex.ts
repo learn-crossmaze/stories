@@ -72,9 +72,7 @@ export const SETTINGS_PAGES = SETTINGS_AREAS.filter((a) => !a.daily).map(({ to, 
  * whose only settings are the catalogue's lists and shelves: those are part of their daily Collection pages.
  */
 export const SETTINGS_REQUIRES = [
-  ...new Set(
-    SETTINGS_AREAS.filter((a) => !a.daily).flatMap((a) => (a.requires === 'superAdmin' || a.requires === null ? [] : Array.isArray(a.requires) ? a.requires : [a.requires])),
-  ),
+  ...new Set(SETTINGS_AREAS.filter((a) => !a.daily).flatMap((a) => (a.requires === 'superAdmin' || a.requires === null ? [] : Array.isArray(a.requires) ? a.requires : [a.requires]))),
 ];
 
 export interface SettingsMatch {

@@ -60,10 +60,15 @@ if (args.build) {
   const vite = ['vite', 'build', '--logLevel', 'warn'];
   run('Build the staff console for the emulators', 'npx', [...vite, '--mode', 'emulator', '--outDir', join(root, publics.app), '--emptyOutDir'], { cwd: join(root, 'apps/web'), env });
   run('Build the website', 'npx', [...vite, '--outDir', join(root, publics.site), '--emptyOutDir'], { cwd: join(root, 'apps/site'), env });
-  run('Build the member area into the website (account/)', 'npx', [...vite, '--config', 'vite.member.config.ts', '--mode', 'emulator', '--outDir', join(root, publics.site, 'account'), '--emptyOutDir'], {
-    cwd: join(root, 'apps/web'),
-    env,
-  });
+  run(
+    'Build the member area into the website (account/)',
+    'npx',
+    [...vite, '--config', 'vite.member.config.ts', '--mode', 'emulator', '--outDir', join(root, publics.site, 'account'), '--emptyOutDir'],
+    {
+      cwd: join(root, 'apps/web'),
+      env,
+    },
+  );
   run('Build the functions', 'npm', ['--prefix', 'functions', 'run', 'build']);
 }
 for (const p of Object.values(publics)) {

@@ -36,7 +36,23 @@ import { useWorkspace } from '../Workspace';
 import { IncidentDialog } from './IncidentForm';
 import { SEVERITY_TONE, STATUS_TONE } from './IncidentsPage';
 
-function StaffPick({ orgId, incidentId, value, onChange, label, error, name }: { orgId: string; incidentId: string; value: string; onChange: (v: string) => void; label: string; error?: string; name: string }) {
+function StaffPick({
+  orgId,
+  incidentId,
+  value,
+  onChange,
+  label,
+  error,
+  name,
+}: {
+  orgId: string;
+  incidentId: string;
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+  error?: string;
+  name: string;
+}) {
   const staff = useAsync(() => incidentStaff(orgId, incidentId), [orgId, incidentId]);
   return (
     <SelectField
@@ -144,11 +160,7 @@ function FileDialog({ orgId, incident, onClose, onDone }: { orgId: string; incid
   );
 }
 
-type Open =
-  | { kind: 'edit' | 'assign' | 'action' | 'close' | 'file' | 'reopen' | 'restrict' }
-  | { kind: 'removeAction'; action: FollowUp }
-  | { kind: 'removeFile'; file: IncidentFile }
-  | null;
+type Open = { kind: 'edit' | 'assign' | 'action' | 'close' | 'file' | 'reopen' | 'restrict' } | { kind: 'removeAction'; action: FollowUp } | { kind: 'removeFile'; file: IncidentFile } | null;
 
 function Body({ orgId, incidentId }: { orgId: string; incidentId: string }) {
   const { branchName } = useWorkspace();
@@ -172,8 +184,7 @@ function Body({ orgId, incidentId }: { orgId: string; incidentId: string }) {
       await setFollowUpDone(orgId, i.id, a.id, !a.done);
       done();
     }, a.id);
-  const view = (f: IncidentFile) =>
-    void act.run(() => openIncidentFile(orgId, i.id, f.id), f.id);
+  const view = (f: IncidentFile) => void act.run(() => openIncidentFile(orgId, i.id, f.id), f.id);
   return (
     <>
       <header className="page-header">

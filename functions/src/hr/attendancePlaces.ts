@@ -43,7 +43,9 @@ export interface FieldDayNote {
 }
 
 export const fieldDayOf = (snap: DocumentSnapshot | undefined): FieldDayNote | null =>
-  snap?.exists ? { kind: snap.get('kind') as FieldDayNote['kind'], branchId: (snap.get('atBranchId') as string | null) ?? null, branchName: (snap.get('atBranchName') as string | null) ?? null } : null;
+  snap?.exists
+    ? { kind: snap.get('kind') as FieldDayNote['kind'], branchId: (snap.get('atBranchId') as string | null) ?? null, branchName: (snap.get('atBranchName') as string | null) ?? null }
+    : null;
 
 export const position = z.strictObject({
   lat: z.number().min(-90).max(90),
@@ -56,7 +58,14 @@ export const position = z.strictObject({
  * LOCATION_NEEDED). Nothing is checked where the rule is off at the person's branch, or where the branch they
  * work at that day has no area.
  */
-export async function placeForPunch(tx: Transaction, orgId: string, employee: DocumentSnapshot, day: string, where: Position | null | undefined, punch: 'IN' | 'OUT'): Promise<{ place: PlaceNote; fieldDay: FieldDayNote | null }> {
+export async function placeForPunch(
+  tx: Transaction,
+  orgId: string,
+  employee: DocumentSnapshot,
+  day: string,
+  where: Position | null | undefined,
+  punch: 'IN' | 'OUT',
+): Promise<{ place: PlaceNote; fieldDay: FieldDayNote | null }> {
   const home = (employee.get('branchId') as string | null) ?? null;
   const [rules, field] = await Promise.all([rulesAt(tx, orgId, home), tx.get(fieldDayRef(orgId, employee.id, day))]);
   const fieldDay = fieldDayOf(field);
@@ -85,14 +94,22 @@ export function branchArea(rules: { checkInArea: boolean }, branch: DocumentSnap
  * (`PUNCH`), and is refused outside the area (OUTSIDE_AREA when set up, KIOSK_AWAY at a punch). Null when nothing is
  * checked; else how far it was, kept on the day.
  */
-export async function kioskAtBranch(tx: Transaction, orgId: string, branch: DocumentSnapshot, where: Position | null | undefined, when: 'SETUP' | 'PUNCH'): Promise<{ distanceM: number; accuracyM: number } | null> {
+export async function kioskAtBranch(
+  tx: Transaction,
+  orgId: string,
+  branch: DocumentSnapshot,
+  where: Position | null | undefined,
+  when: 'SETUP' | 'PUNCH',
+): Promise<{ distanceM: number; accuracyM: number } | null> {
   const area = branchArea(await rulesAt(tx, orgId, branch.id), branch);
   if (!area) return null;
   const name = (branch.get('name') as string | undefined) ?? 'the branch';
   if (!where) {
     throw errors.conflict(
       'LOCATION_NEEDED',
-      when === 'SETUP' ? `Let Stories use this device's location: a kiosk for ${name} is set up at the branch.` : `This kiosk can't tell where it is. Let this page use the device's location, or ask a manager.`,
+      when === 'SETUP'
+        ? `Let Stories use this device's location: a kiosk for ${name} is set up at the branch.`
+        : `This kiosk can't tell where it is. Let this page use the device's location, or ask a manager.`,
     );
   }
   const verdict = judgeArea(area, where);
@@ -112,31 +129,27 @@ export async function fieldDayOn(tx: Transaction, orgId: string, employeeId: str
 const area = z.strictObject({ lat: position.shape.lat, lng: position.shape.lng, radiusM: z.number().int().min(MIN_RADIUS_M).max(MAX_RADIUS_M) });
 
 /** A manager sets (or clears, with null) the branch's check-in area: from where they stand, or typed in. */
-export const setCheckInArea = command(
-  'attendance-setCheckInArea',
-  z.strictObject({ orgId: id, branchId: id, area: area.nullable() }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('attendance.manage', input.orgId, input.branchId, tx);
-    const ref = db.doc(`orgs/${input.orgId}/branches/${input.branchId}`);
-    const branch = await tx.get(ref);
-    if (!branch.exists) throw errors.notFound('Branch');
-    if (branch.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot be changed.');
-    const before: CheckInArea | null = areaOf(branch.get('checkInArea'));
-    tx.update(ref, {
-      checkInArea: input.area ? { ...input.area, setBy: actor.uid, setAt: FieldValue.serverTimestamp() } : FieldValue.delete(),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: 'branch.checkInArea',
-      entityType: 'branch',
-      entityId: input.branchId,
-      branchId: input.branchId,
-      before,
-      after: input.area,
-    });
-    return { branchId: input.branchId, area: input.area };
-  },
-);
+export const setCheckInArea = command('attendance-setCheckInArea', z.strictObject({ orgId: id, branchId: id, area: area.nullable() }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('attendance.manage', input.orgId, input.branchId, tx);
+  const ref = db.doc(`orgs/${input.orgId}/branches/${input.branchId}`);
+  const branch = await tx.get(ref);
+  if (!branch.exists) throw errors.notFound('Branch');
+  if (branch.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot be changed.');
+  const before: CheckInArea | null = areaOf(branch.get('checkInArea'));
+  tx.update(ref, {
+    checkInArea: input.area ? { ...input.area, setBy: actor.uid, setAt: FieldValue.serverTimestamp() } : FieldValue.delete(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: 'branch.checkInArea',
+    entityType: 'branch',
+    entityId: input.branchId,
+    branchId: input.branchId,
+    before,
+    after: input.area,
+  });
+  return { branchId: input.branchId, area: input.area };
+});
 
 /** Field days are set from today up to this far ahead, at most this many at once. */
 export const FIELD_DAYS_AHEAD = 90;
@@ -209,26 +222,22 @@ export const setFieldDays = command(
 );
 
 /** Takes back a field day that has not happened yet (one that has stays, as it was). */
-export const removeFieldDay = command(
-  'attendance-removeFieldDay',
-  z.strictObject({ orgId: id, employeeId: id, date }),
-  async ({ actor, input, requestId }, tx) => {
-    const employee = await loadEmployee(tx, input.orgId, input.employeeId);
-    const home = (employee.get('branchId') as string | null) ?? null;
-    await requireFor(actor, 'attendance.manage', input.orgId, home, tx);
-    if (employee.get('uid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't change your own field days. Ask your manager.");
-    const ref = fieldDayRef(input.orgId, employee.id, input.date);
-    const snap = await tx.get(ref);
-    if (!snap.exists) throw errors.notFound('Field day');
-    if (input.date < businessDate(Date.now())) throw errors.conflict('NOT_OPEN', 'This day has passed: its field day stays as it was.');
-    tx.delete(ref);
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: 'attendance.fieldDayRemoved',
-      entityType: 'employee',
-      entityId: employee.id,
-      branchId: home,
-      before: { date: input.date, kind: snap.get('kind'), atBranchId: snap.get('atBranchId') ?? null },
-    });
-    return { employeeId: employee.id, date: input.date };
-  },
-);
+export const removeFieldDay = command('attendance-removeFieldDay', z.strictObject({ orgId: id, employeeId: id, date }), async ({ actor, input, requestId }, tx) => {
+  const employee = await loadEmployee(tx, input.orgId, input.employeeId);
+  const home = (employee.get('branchId') as string | null) ?? null;
+  await requireFor(actor, 'attendance.manage', input.orgId, home, tx);
+  if (employee.get('uid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't change your own field days. Ask your manager.");
+  const ref = fieldDayRef(input.orgId, employee.id, input.date);
+  const snap = await tx.get(ref);
+  if (!snap.exists) throw errors.notFound('Field day');
+  if (input.date < businessDate(Date.now())) throw errors.conflict('NOT_OPEN', 'This day has passed: its field day stays as it was.');
+  tx.delete(ref);
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: 'attendance.fieldDayRemoved',
+    entityType: 'employee',
+    entityId: employee.id,
+    branchId: home,
+    before: { date: input.date, kind: snap.get('kind'), atBranchId: snap.get('atBranchId') ?? null },
+  });
+  return { employeeId: employee.id, date: input.date };
+});

@@ -84,14 +84,36 @@ async function signInWith(permissions: string[], branches = ['b1']) {
   world.claims = { v: 1, sa: false, o: { o1: { r: [], b: branches, p: codes.join('') } } };
 }
 const page = (path: string, element: React.ReactNode, at: string) =>
-  render(<RouterProvider router={createMemoryRouter([{ path, element }, { path: '*', element: <p>elsewhere</p> }], { initialEntries: [at] })} />);
+  render(
+    <RouterProvider
+      router={createMemoryRouter(
+        [
+          { path, element },
+          { path: '*', element: <p>elsewhere</p> },
+        ],
+        { initialEntries: [at] },
+      )}
+    />,
+  );
 
 beforeEach(() => {
   calls.length = 0;
   world.respond = (data: Sent) => (data.action === 'copies-availability' ? stock(0) : {});
   world.claims = { v: 1, sa: true, o: {} };
   world.branch = { id: 'b1', name: 'Central' };
-  world.book = { id: 'bk1', code: 'BOOK-000001', title: 'Treasure Island', subtitle: '', authorNames: ['R. L. Stevenson'], genres: [], categoryNames: [], language: 'en', ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE', status: 'ACTIVE' } as unknown as Book;
+  world.book = {
+    id: 'bk1',
+    code: 'BOOK-000001',
+    title: 'Treasure Island',
+    subtitle: '',
+    authorNames: ['R. L. Stevenson'],
+    genres: [],
+    categoryNames: [],
+    language: 'en',
+    ageGroup: 'ADULTS',
+    readingLevel: 'INTERMEDIATE',
+    status: 'ACTIVE',
+  } as unknown as Book;
   world.held = [];
 });
 
@@ -131,7 +153,10 @@ describe('the reserve dialog', () => {
     expect(await within(dialog).findByText(lt.reserveWaiting('Kidnapped'))).toBeInTheDocument();
     expect(within(dialog).getByText(lt.reserveHeld('Treasure Island', 'CEN-000007'))).toBeInTheDocument();
 
-    expect(placed().map((c) => [c.orgId, c.memberId, c.bookId, c.branchId])).toEqual([['o1', 'm1', 'bk1', 'b1'], ['o1', 'm1', 'bk2', 'b1']]);
+    expect(placed().map((c) => [c.orgId, c.memberId, c.bookId, c.branchId])).toEqual([
+      ['o1', 'm1', 'bk1', 'b1'],
+      ['o1', 'm1', 'bk2', 'b1'],
+    ]);
     expect(placed()[0].requestId).toBeTruthy();
     expect(placed()[0].requestId).not.toBe(placed()[1].requestId);
     expect(onDone).toHaveBeenCalledTimes(2);
@@ -163,7 +188,8 @@ describe('reserving from a book’s page', () => {
 
   it('finds the member, then reserves this title for them at the branch being worked at', async () => {
     const user = userEvent.setup();
-    world.respond = (data: Sent) => (data.action === 'copies-availability' ? stock(2) : data.action === 'reservations-place' ? { reservationId: 'r1', status: 'ALLOCATED', copyCode: 'CEN-000007' } : {});
+    world.respond = (data: Sent) =>
+      data.action === 'copies-availability' ? stock(2) : data.action === 'reservations-place' ? { reservationId: 'r1', status: 'ALLOCATED', copyCode: 'CEN-000007' } : {};
     open();
     await user.click(await screen.findByRole('button', { name: lt.reserveForMember }));
     const dialog = await screen.findByRole('dialog', { name: lt.placeReservation });
@@ -213,7 +239,20 @@ describe('reserving from a book’s page', () => {
 
 describe('the Reservations page', () => {
   const held = (n: number): Reservation =>
-    ({ id: `r${n}`, bookId: `bk${n}`, bookTitle: `Book ${n}`, memberId: `m${n}`, memberName: `Member ${n}`, memberCode: `M-${n}`, branchId: 'b1', status: 'ALLOCATED', allocatedCopyId: `cp${n}`, allocatedCopyCode: `C-${n}`, holdUntil: null, queuedAt: null }) as Reservation;
+    ({
+      id: `r${n}`,
+      bookId: `bk${n}`,
+      bookTitle: `Book ${n}`,
+      memberId: `m${n}`,
+      memberName: `Member ${n}`,
+      memberCode: `M-${n}`,
+      branchId: 'b1',
+      status: 'ALLOCATED',
+      allocatedCopyId: `cp${n}`,
+      allocatedCopyCode: `C-${n}`,
+      holdUntil: null,
+      queuedAt: null,
+    }) as Reservation;
   const open = () => page(paths.adminReservations, <ReservationsPage />, paths.adminReservations);
 
   it('leads from a book ready for pickup to the desk with its member chosen', async () => {

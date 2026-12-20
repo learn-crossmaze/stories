@@ -1,24 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
-import {
-  assertFails,
-  assertSucceeds,
-  initializeTestEnvironment,
-} from '@firebase/rules-unit-testing';
-import {
-  collection,
-  collectionGroup,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  orderBy,
-  query,
-  setDoc,
-  updateDoc,
-  where,
-} from 'firebase/firestore';
+import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, setDoc, updateDoc, where } from 'firebase/firestore';
 
 // Claims shape: { v, sa, o: { orgId: { r: [roleCodes], b: [branchIds] | ['*'], p: 'permission codes' } } } — docs/RBAC.md §4.
 // Tests give role codes (and optionally extra permissions `x`, as from a role of one's own); `p` is worked out as the
@@ -29,8 +12,14 @@ const FRAN2 = 'org-fran2';
 const RBAC = JSON.parse(readFileSync('firebase/rules-src/permissions.json', 'utf8'));
 const CODES = JSON.parse(readFileSync('firebase/rules-src/permission-codes.json', 'utf8'));
 const permsFor = ({ r = [], b = [], x = [] }) => {
-  const held = Object.entries(RBAC.permissions).filter(([, roles]) => roles.some((c) => r.includes(c))).map(([p]) => p);
-  return [...new Set([...held, ...x])].filter((p) => b.includes('*') || !RBAC.orgWide.list.includes(p)).map((p) => CODES[p]).sort().join('');
+  const held = Object.entries(RBAC.permissions)
+    .filter(([, roles]) => roles.some((c) => r.includes(c)))
+    .map(([p]) => p);
+  return [...new Set([...held, ...x])]
+    .filter((p) => b.includes('*') || !RBAC.orgWide.list.includes(p))
+    .map((p) => CODES[p])
+    .sort()
+    .join('');
 };
 const claims = (o = {}, sa = false) => ({
   v: 1,
@@ -453,9 +442,7 @@ describe('staff directory (memberships collection group)', () => {
 
   it('branch managers list only staff overlapping their branches', async () => {
     const bm = as('bea', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
-    await assertSucceeds(
-      getDocs(query(collectionGroup(bm, 'memberships'), where('orgId', '==', CORP), where('branchIds', 'array-contains-any', ['cen']))),
-    );
+    await assertSucceeds(getDocs(query(collectionGroup(bm, 'memberships'), where('orgId', '==', CORP), where('branchIds', 'array-contains-any', ['cen']))));
     await assertFails(getDocs(query(collectionGroup(bm, 'memberships'), where('orgId', '==', CORP))));
   });
 
@@ -487,7 +474,16 @@ describe('library (Phase 1)', () => {
     await assertFails(getDoc(doc(emp(), `orgs/${CORP}/copies/c-cen`)));
     // Labels for new stock: copies received at the branch between two dates.
     const received = (db, branch) =>
-      getDocs(query(collection(db, `orgs/${CORP}/copies`), where('currentBranchId', '==', branch), where('acquiredAt', '>=', new Date('2026-01-01')), where('acquiredAt', '<', new Date('2027-01-01')), orderBy('acquiredAt'), limit(1000)));
+      getDocs(
+        query(
+          collection(db, `orgs/${CORP}/copies`),
+          where('currentBranchId', '==', branch),
+          where('acquiredAt', '>=', new Date('2026-01-01')),
+          where('acquiredAt', '<', new Date('2027-01-01')),
+          orderBy('acquiredAt'),
+          limit(1000),
+        ),
+      );
     await assertSucceeds(received(lib(), 'cen'));
     await assertFails(received(lib(), 'nth'));
     await assertFails(received(emp(), 'cen'));
@@ -584,7 +580,7 @@ describe('HRMS employee records', () => {
     await assertFails(getDoc(doc(bmCen(), `orgs/${CORP}/employees/e-cen/private/profile`)));
   });
 
-  it('an employee reads their own record and personal details, nobody else\'s', async () => {
+  it("an employee reads their own record and personal details, nobody else's", async () => {
     await assertSucceeds(getDocs(query(collection(alice(), `orgs/${CORP}/employees`), where('uid', '==', 'alice'))));
     await assertSucceeds(getDoc(doc(alice(), `orgs/${CORP}/employees/e-cen/private/profile`)));
     await assertSucceeds(getDoc(doc(alice(), `orgs/${CORP}/employees/e-cen/history/h1`)));
@@ -712,7 +708,7 @@ describe('HRMS leave', () => {
     await assertFails(setDoc(doc(bmCen(), `orgs/${CORP}/shortLeaves/s1`), { status: 'APPROVED' }));
   });
 
-  it('a branch\'s calendar is read in the org; its requests by viewers at the branch and the asker; nobody writes', async () => {
+  it("a branch's calendar is read in the org; its requests by viewers at the branch and the asker; nobody writes", async () => {
     await assertSucceeds(getDoc(doc(alice(), `orgs/${CORP}/branchCalendar/nth_2026-11-09`)));
     await assertFails(getDoc(doc(as('zed', claims({})), `orgs/${CORP}/branchCalendar/nth_2026-11-09`)));
     await assertSucceeds(getDoc(doc(hrAdmin(), `orgs/${CORP}/calendarRequests/c1`)));
@@ -993,7 +989,12 @@ describe('default deny', () => {
       }
       await assertFails(setDoc(doc(owner, `orgs/${CORP}/${path}/x`), { orgId: CORP, branchId: 'cen', status: 'OPEN' }));
     }
-    for (const [parent, sub] of [['upkeepTasks', 'photos'], ['checklistRuns', 'photos'], ['circulars', 'versions'], ['assets', 'attachments']]) {
+    for (const [parent, sub] of [
+      ['upkeepTasks', 'photos'],
+      ['checklistRuns', 'photos'],
+      ['circulars', 'versions'],
+      ['assets', 'attachments'],
+    ]) {
       for (const who of [owner, senior, root]) await assertFails(getDocs(collection(who, `orgs/${CORP}/${parent}/x/${sub}`)));
     }
     await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/upkeepTasks`), where('branchId', '==', 'cen'))));

@@ -4,8 +4,7 @@ import { ask, end, EVERYONE, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'my-employment',
   title: 'My employment',
-  summary:
-    'Your own job in Stories: your profile, checking in and out, asking for leave, your payslips, and how the console looks for you. Your organization may not use every part.',
+  summary: 'Your own job in Stories: your profile, checking in and out, asking for leave, your payslips, and how the console looks for you. Your organization may not use every part.',
   where: 'My employment',
   roles: EVERYONE,
   routes: [paths.adminMe],
@@ -23,7 +22,7 @@ export const guide: Guide = {
       title: 'Check in at the kiosk',
       steps: [
         'Where your branch has a kiosk at the door, open My attendance and press "Set PIN": choose 4 to 6 digits you can remember (not 1234 or 1111).',
-        'At the kiosk, tap your name and enter your PIN, or hold your staff card\'s QR code to its camera. The kiosk says whether you checked in or out.',
+        "At the kiosk, tap your name and enter your PIN, or hold your staff card's QR code to its camera. The kiosk says whether you checked in or out.",
         'Five wrong PINs stop it for 15 minutes: check in on your phone meanwhile, or ask your manager.',
       ],
     },
@@ -46,10 +45,7 @@ export const guide: Guide = {
     },
     {
       title: 'See your payslips',
-      steps: [
-        'Open My payslips. A month shows once its payroll is approved.',
-        'Press "View" to open the payslip in the file viewer, or "Download" to save the PDF.',
-      ],
+      steps: ['Open My payslips. A month shows once its payroll is approved.', 'Press "View" to open the payslip in the file viewer, or "Download" to save the PDF.'],
     },
     {
       title: 'See the assets you hold',

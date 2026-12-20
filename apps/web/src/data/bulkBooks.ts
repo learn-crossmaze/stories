@@ -14,8 +14,19 @@ export async function catalogueByIsbn(isbn: string): Promise<Candidate | null> {
   if (snap.empty) return null;
   const b = withId<Book>(snap.docs[0]);
   return {
-    source: 'catalogue', title: b.title, subtitle: b.subtitle ?? '', authors: b.authorNames, publisher: b.publisherName, year: b.publicationYear,
-    isbn, language: b.language, synopsis: '', genres: b.genres, subjects: [], coverUrl: b.coverUrl ?? null, existingBookId: b.id,
+    source: 'catalogue',
+    title: b.title,
+    subtitle: b.subtitle ?? '',
+    authors: b.authorNames,
+    publisher: b.publisherName,
+    year: b.publicationYear,
+    isbn,
+    language: b.language,
+    synopsis: '',
+    genres: b.genres,
+    subjects: [],
+    coverUrl: b.coverUrl ?? null,
+    existingBookId: b.id,
   };
 }
 
@@ -87,7 +98,10 @@ export async function bulkCreateBooks(items: BulkItem[], options: ChunkOptions<B
 }
 
 /** Attaches a cover found during lookup; a failed download just leaves the book without one. */
-export const importCover = (bookId: string, imageUrl: string) => command('books-setCover', { bookId, imageUrl }).then(() => true).catch(() => false);
+export const importCover = (bookId: string, imageUrl: string) =>
+  command('books-setCover', { bookId, imageUrl })
+    .then(() => true)
+    .catch(() => false);
 
 /** Covers fetched at a time: each is a full-size download on the server. */
 export const COVER_IMPORTS = 3;

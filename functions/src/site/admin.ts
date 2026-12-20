@@ -21,21 +21,7 @@ import { id } from '../core/schemas.js';
 import { downloadUrl, IMAGE_TYPES } from '../catalogue/covers.js';
 import { saveFile } from '../core/storage.js';
 import { inboxCounts } from './inbox.js';
-import {
-  type BranchDraft,
-  collectionOf,
-  draftSchema,
-  type Kind,
-  KINDS,
-  LISTS,
-  type PostDraft,
-  promotionWindow,
-  type PromotionDraft,
-  SINGLETONS,
-  slugify,
-  titleOf,
-  todayInIndia,
-} from './content.js';
+import { type BranchDraft, collectionOf, draftSchema, type Kind, KINDS, LISTS, type PostDraft, promotionWindow, type PromotionDraft, SINGLETONS, slugify, titleOf, todayInIndia } from './content.js';
 
 type Draft = Record<string, unknown>;
 interface Person {
@@ -173,7 +159,12 @@ const refOf = (kind: Kind, itemId: string) => db.doc(`${collectionOf[kind]}/${SI
 /** Equality that ignores key order (Firestore hands maps back sorted). */
 function stable(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(stable);
-  if (v && typeof v === 'object' && !(v instanceof Date)) return Object.fromEntries(Object.entries(v as object).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, stable(x)]));
+  if (v && typeof v === 'object' && !(v instanceof Date))
+    return Object.fromEntries(
+      Object.entries(v as object)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([k, x]) => [k, stable(x)]),
+    );
   return v;
 }
 export const sameContent = (a: unknown, b: unknown) => JSON.stringify(stable(a)) === JSON.stringify(stable(b));
@@ -354,8 +345,26 @@ export const overview = query('site-overview', z.strictObject({}), async ({ acto
  * sections). A row may use nothing else: a field missing here comes back empty with no error, so add it here first.
  */
 const LIST_FIELDS = [
-  'kind', 'draft.title', 'draft.name', 'draft.slug', 'draft.design', 'draft.placement', 'draft.startOn', 'draft.endOn', 'draft.hidden', 'draft.branch',
-  'live.startOn', 'live.endOn', 'isLive', 'changed', 'review', 'liveSlug', 'liveOn', 'createdBy', 'updatedAt', 'updatedBy',
+  'kind',
+  'draft.title',
+  'draft.name',
+  'draft.slug',
+  'draft.design',
+  'draft.placement',
+  'draft.startOn',
+  'draft.endOn',
+  'draft.hidden',
+  'draft.branch',
+  'live.startOn',
+  'live.endOn',
+  'isLive',
+  'changed',
+  'review',
+  'liveSlug',
+  'liveOn',
+  'createdBy',
+  'updatedAt',
+  'updatedBy',
 ] as const;
 const BRANCH_LIST_FIELDS = ['kind', 'draft.slug', 'draft.hidden', 'isLive', 'changed', 'review', 'liveSlug', 'updatedAt', 'updatedBy'] as const;
 /** A list row's item: what the masks above leave of a stored one (`live` only where it was read, and then only its dates). */
@@ -377,7 +386,10 @@ export const list = query('site-list', z.strictObject({ kind: z.enum(LISTS) }), 
       : [...new Set(r.memberships.filter((m) => holds(m, 'website.branch')).map((m) => m.orgId))];
     const [branches, pages] = await Promise.all([
       Promise.all(orgs.map((o) => db.collection(`orgs/${o}/branches`).where('status', '==', 'ACTIVE').get())),
-      db.collection('siteBranches').select(...BRANCH_LIST_FIELDS).get(),
+      db
+        .collection('siteBranches')
+        .select(...BRANCH_LIST_FIELDS)
+        .get(),
     ]);
     const byId = new Map(pages.docs.map((d) => [d.id, listDoc(d)]));
     return {
@@ -403,7 +415,12 @@ export const list = query('site-list', z.strictObject({ kind: z.enum(LISTS) }), 
   }
   if (input.kind !== 'post' && !isManager(r)) throw errors.forbidden();
   if (input.kind === 'post' && !canWrite(r)) throw errors.forbidden();
-  const snap = await db.collection(collectionOf[input.kind]).orderBy('updatedAt', 'desc').limit(300).select(...LIST_FIELDS).get();
+  const snap = await db
+    .collection(collectionOf[input.kind])
+    .orderBy('updatedAt', 'desc')
+    .limit(300)
+    .select(...LIST_FIELDS)
+    .get();
   return {
     items: snap.docs
       .map((d) => ({ id: d.id, doc: listDoc(d) }))
@@ -449,13 +466,7 @@ export const get = query('site-get', z.strictObject({ ...itemRef, orgId: id.opti
   }
   if (!doc && input.kind === 'post' && input.id) throw errors.notFound('Post');
   if (!canEdit(r, actor.uid, input.kind, doc, itemId, orgId)) throw errors.forbidden();
-  const draft =
-    doc?.draft ??
-    (input.kind === 'branch'
-      ? parseDraft('branch', { slug: slugify(branchName ?? 'branch') || 'branch' })
-      : SINGLETONS[input.kind]
-        ? parseDraft(input.kind, {})
-        : null);
+  const draft = doc?.draft ?? (input.kind === 'branch' ? parseDraft('branch', { slug: slugify(branchName ?? 'branch') || 'branch' }) : SINGLETONS[input.kind] ? parseDraft(input.kind, {}) : null);
   const about = { kind: input.kind, orgId, branchName, draft, createdBy: doc?.createdBy?.name ?? null };
   if (doc) return { ...about, ...viewOf(r, actor, input.kind, itemId, doc, orgId) };
   // Nothing saved yet (a branch page or one of the single pages): a blank draft, and what the caller may do with it.
@@ -576,7 +587,12 @@ export const save = command(
       recordAudit(tx, auditCtx, org, { action: `site.${input.kind}.${going.action}`, ...entity });
       // Tell the writer their post went live (a new post's writer is the person publishing: nobody to tell).
       if (input.kind === 'post' && going.action === 'publish' && doc?.createdBy && org) {
-        notify(tx, doc.createdBy.uid, { orgId: org, kind: 'site.post.published', title: `Your post “${titleOf('post', draft)}” is on the website`, link: `/website/blog/${itemId}`, key: requestId }, actor.uid);
+        notify(
+          tx,
+          doc.createdBy.uid,
+          { orgId: org, kind: 'site.post.published', title: `Your post “${titleOf('post', draft)}” is on the website`, link: `/website/blog/${itemId}`, key: requestId },
+          actor.uid,
+        );
       }
     }
     return { ...viewOf(r, actor, input.kind, itemId, asWritten(doc, write), orgId), ...(input.publish ? { result: going.action } : {}) };
@@ -617,7 +633,13 @@ export const publish = command('site-publish', itemInput, async ({ actor, input,
     // Tell the writer their post went live.
     if (input.kind === 'post' && result === 'publish' && doc.createdBy) {
       const org = auditOrg(r, b?.orgId);
-      if (org) notify(tx, doc.createdBy.uid, { orgId: org, kind: 'site.post.published', title: `Your post “${titleOf('post', doc.draft)}” is on the website`, link: `/website/blog/${itemId}`, key: requestId }, actor.uid);
+      if (org)
+        notify(
+          tx,
+          doc.createdBy.uid,
+          { orgId: org, kind: 'site.post.published', title: `Your post “${titleOf('post', doc.draft)}” is on the website`, link: `/website/blog/${itemId}`, key: requestId },
+          actor.uid,
+        );
     }
   }
   return { ...viewOf(r, actor, input.kind, itemId, asWritten(doc, patch), doc.orgId ?? null), result };
@@ -700,7 +722,10 @@ export const publishAll = command('site-publishAll', z.strictObject({}), async (
   const items = snaps.flatMap((s) => s.docs).map((d) => ({ id: d.id, doc: d.data() as SiteDoc }));
   // Addresses must stay unique among what goes live.
   const slugs = new Map<string, string>();
-  for (const [k, live] of [['post', livePosts], ['branch', liveBranches]] as const) {
+  for (const [k, live] of [
+    ['post', livePosts],
+    ['branch', liveBranches],
+  ] as const) {
     for (const d of live.docs) slugs.set(`${k}:${d.get('liveSlug') as string}`, d.id);
   }
   for (const { id: itemId, doc } of items.slice(0, 100)) {
@@ -736,26 +761,22 @@ export const MAX_IMAGE_BYTES = 2_000_000;
  * same request writes the same file. Pictures are public once the item using them is published (the address is
  * unguessable until then).
  */
-export const uploadImage = query(
-  'site-uploadImage',
-  z.strictObject({ image: z.string().max(Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 4), requestId: requestIdSchema }),
-  async ({ actor, input }) => {
-    const r = await rightsOf(actor);
-    if (!isManager(r) && !canWrite(r)) throw errors.forbidden();
-    actor.assertDecided();
-    const bytes = Buffer.from(input.image, 'base64');
-    const kindOf = IMAGE_TYPES.find((t) => t.matches(bytes));
-    if (!kindOf) throw errors.invalid('The picture must be a JPEG, PNG or WebP image.');
-    if (bytes.length > MAX_IMAGE_BYTES) throw errors.invalid('The picture is too large (2 MB at most).');
-    const path = filePath('siteImage', { month: todayInIndia().slice(0, 7), file: `${input.requestId}.${kindOf.ext}` });
-    const token = input.requestId;
-    const file = await saveFile(path, bytes, {
-      contentType: kindOf.type,
-      metadata: { cacheControl: 'public, max-age=31536000, immutable', metadata: { firebaseStorageDownloadTokens: token, uploadedBy: actor.uid } },
-    });
-    return { url: downloadUrl(file.bucket.name, path, token) };
-  },
-);
+export const uploadImage = query('site-uploadImage', z.strictObject({ image: z.string().max(Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 4), requestId: requestIdSchema }), async ({ actor, input }) => {
+  const r = await rightsOf(actor);
+  if (!isManager(r) && !canWrite(r)) throw errors.forbidden();
+  actor.assertDecided();
+  const bytes = Buffer.from(input.image, 'base64');
+  const kindOf = IMAGE_TYPES.find((t) => t.matches(bytes));
+  if (!kindOf) throw errors.invalid('The picture must be a JPEG, PNG or WebP image.');
+  if (bytes.length > MAX_IMAGE_BYTES) throw errors.invalid('The picture is too large (2 MB at most).');
+  const path = filePath('siteImage', { month: todayInIndia().slice(0, 7), file: `${input.requestId}.${kindOf.ext}` });
+  const token = input.requestId;
+  const file = await saveFile(path, bytes, {
+    contentType: kindOf.type,
+    metadata: { cacheControl: 'public, max-age=31536000, immutable', metadata: { firebaseStorageDownloadTokens: token, uploadedBy: actor.uid } },
+  });
+  return { url: downloadUrl(file.bucket.name, path, token) };
+});
 
 export const routes = {
   'site-overview': overview,

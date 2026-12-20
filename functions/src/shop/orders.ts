@@ -18,22 +18,7 @@ import { putShopOrder, shopOnVisit, takeShopOrderOff } from '../delivery/shopOrd
 import { SHOP_ORDER_STATUSES, shopOrderMachine } from '../machines/shop.js';
 import { BranchStock } from '../stock/ledger.js';
 import { loadItems } from '../stock/model.js';
-import {
-  canHold,
-  FULFILMENTS,
-  holdItems,
-  itemsText,
-  loadOrder,
-  orderLines,
-  orderStock,
-  ordersCol,
-  orderView,
-  paymentsCol,
-  priceLines,
-  releaseItems,
-  sellHeld,
-  type ShopOrder,
-} from './model.js';
+import { canHold, FULFILMENTS, holdItems, itemsText, loadOrder, orderLines, orderStock, ordersCol, orderView, paymentsCol, priceLines, releaseItems, sellHeld, type ShopOrder } from './model.js';
 import { closeLink } from './online.js';
 import { readShopPayment } from './payment.js';
 
@@ -52,17 +37,13 @@ async function requireOrders(actor: Actor, orgId: string, branchId: string, tx?:
 }
 
 /** A branch's orders, newest first (one status, or all). */
-export const list = query(
-  'shop-orders',
-  z.strictObject({ orgId: id, branchId: id, status: z.enum(SHOP_ORDER_STATUSES).optional() }),
-  async ({ actor, input }) => {
-    await requireOrders(actor, input.orgId, input.branchId);
-    let q = ordersCol(input.orgId).where('branchId', '==', input.branchId);
-    if (input.status) q = q.where('status', '==', input.status);
-    const snap = await q.orderBy('placedAt', 'desc').limit(100).get();
-    return { orders: snap.docs.map(orderView) };
-  },
-);
+export const list = query('shop-orders', z.strictObject({ orgId: id, branchId: id, status: z.enum(SHOP_ORDER_STATUSES).optional() }), async ({ actor, input }) => {
+  await requireOrders(actor, input.orgId, input.branchId);
+  let q = ordersCol(input.orgId).where('branchId', '==', input.branchId);
+  if (input.status) q = q.where('status', '==', input.status);
+  const snap = await q.orderBy('placedAt', 'desc').limit(100).get();
+  return { orders: snap.docs.map(orderView) };
+});
 
 /** One order. */
 export const get = query('shop-order', z.strictObject({ orgId: id, shopOrderId: id }), async ({ actor, input }) => {
@@ -79,8 +60,15 @@ export const get = query('shop-order', z.strictObject({ orgId: id, shopOrderId: 
 export const sell = command(
   'shop-sell',
   z.strictObject({
-    orgId: id, branchId: id, memberId: id, lines: orderLines(1000), method: z.enum(COUNTER_METHODS), reference: z.string().trim().max(60).default(''),
-    handOver: z.boolean().default(true), fulfilment: z.enum(FULFILMENTS).default('COLLECT'), shortReason: reason.optional(),
+    orgId: id,
+    branchId: id,
+    memberId: id,
+    lines: orderLines(1000),
+    method: z.enum(COUNTER_METHODS),
+    reference: z.string().trim().max(60).default(''),
+    handOver: z.boolean().default(true),
+    fulfilment: z.enum(FULFILMENTS).default('COLLECT'),
+    shortReason: reason.optional(),
   }),
   async ({ actor, input, requestId }, tx) => {
     await actor.require('shop.sell', input.orgId, input.branchId, tx);
@@ -92,10 +80,19 @@ export const sell = command(
     const branch = await tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`));
     if (!branch.exists) throw errors.notFound('Branch');
     if (branch.get('status') === 'ARCHIVED') throw errors.conflict('BRANCH_ARCHIVED');
-    const items = await loadItems(tx, input.orgId, input.lines.map((l) => l.itemId));
+    const items = await loadItems(
+      tx,
+      input.orgId,
+      input.lines.map((l) => l.itemId),
+    );
     const { lines, totalMinor } = priceLines(input.lines, items);
     const stock = await BranchStock.read(tx, input.orgId, input.branchId, items);
-    const code = await reserveCodes(tx, { kind: 'shopOrder', pattern: DEFAULT_PATTERNS.shopOrder, values: { BRANCH: (branch.get('code') as string | undefined) || 'HO' }, base: `orgs/${input.orgId}/counters` });
+    const code = await reserveCodes(tx, {
+      kind: 'shopOrder',
+      pattern: DEFAULT_PATTERNS.shopOrder,
+      values: { BRANCH: (branch.get('code') as string | undefined) || 'HO' },
+      base: `orgs/${input.orgId}/counters`,
+    });
     const payments = await readShopPayment(tx, input.orgId, input.branchId, input.method === 'OFFLINE_CASH' ? actor : null);
     const ref = ordersCol(input.orgId).doc();
     const number = code.codes[0];
@@ -107,22 +104,60 @@ export const sell = command(
     code.commit();
     stock.write(tx);
     const { paymentId, receiptNumber } = payments.write({
-      orderId: ref.id, orderNumber: number, branchId: input.branchId, member, lines, amountMinor: totalMinor, method: input.method,
-      reference: input.reference || null, gateway: null, recordedBy: actor.uid,
+      orderId: ref.id,
+      orderNumber: number,
+      branchId: input.branchId,
+      member,
+      lines,
+      amountMinor: totalMinor,
+      method: input.method,
+      reference: input.reference || null,
+      gateway: null,
+      recordedBy: actor.uid,
     });
     const status = shopOrderMachine.start(input.handOver ? 'HANDED_OVER' : 'PAID');
     const order: ShopOrder = {
-      number, branchId: input.branchId, memberId: input.memberId, memberCode: (member.get('code') as string) ?? '', memberName: (member.get('fullName') as string) ?? '',
-      channel: 'COUNTER', fulfilment: input.fulfilment, lines, totalMinor, status, held: !input.handOver, holdUntil: null, pay: null, paymentId, deliveryId: null,
-      refund: null, cancelReason: null, placedBy: actor.uid,
+      number,
+      branchId: input.branchId,
+      memberId: input.memberId,
+      memberCode: (member.get('code') as string) ?? '',
+      memberName: (member.get('fullName') as string) ?? '',
+      channel: 'COUNTER',
+      fulfilment: input.fulfilment,
+      lines,
+      totalMinor,
+      status,
+      held: !input.handOver,
+      holdUntil: null,
+      pay: null,
+      paymentId,
+      deliveryId: null,
+      refund: null,
+      cancelReason: null,
+      placedBy: actor.uid,
     };
     tx.create(ref, {
-      ...order, placedAt: FieldValue.serverTimestamp(), paidAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+      ...order,
+      placedAt: FieldValue.serverTimestamp(),
+      paidAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
       ...(input.handOver ? { handedOverAt: FieldValue.serverTimestamp(), handedOverBy: actor.uid } : {}),
     });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'shop.sell', entityType: 'shopOrder', entityId: ref.id, branchId: input.branchId, memberId: input.memberId,
-      after: { number, totalMinor, method: input.method, receiptNumber, status, lines: lines.map((l) => ({ sku: l.sku, qty: l.qty })), ...(input.shortReason ? { shortReason: input.shortReason } : {}) },
+      action: 'shop.sell',
+      entityType: 'shopOrder',
+      entityId: ref.id,
+      branchId: input.branchId,
+      memberId: input.memberId,
+      after: {
+        number,
+        totalMinor,
+        method: input.method,
+        receiptNumber,
+        status,
+        lines: lines.map((l) => ({ sku: l.sku, qty: l.qty })),
+        ...(input.shortReason ? { shortReason: input.shortReason } : {}),
+      },
     });
     return { shopOrderId: ref.id, number, status, paymentId, receiptNumber };
   },
@@ -146,7 +181,11 @@ async function heldStock(tx: FirebaseFirestore.Transaction, orgId: string, order
  */
 function tellReady(tx: FirebaseFirestore.Transaction, orgId: string, orderId: string, order: ShopOrder, deliveryId: string | null) {
   queueEvent(tx, {
-    id: `shop_ready_${orderId}_${deliveryId ?? 'COLLECT'}`, orgId, branchId: order.branchId, event: 'shop_order_ready', memberId: order.memberId,
+    id: `shop_ready_${orderId}_${deliveryId ?? 'COLLECT'}`,
+    orgId,
+    branchId: order.branchId,
+    event: 'shop_order_ready',
+    memberId: order.memberId,
     vars: { order_number: order.number, items: itemsText(order.lines), how: deliveryId ? 'It comes with your next home delivery' : 'Collect it at the counter' },
     ref: { shopOrderId: orderId },
   });
@@ -177,10 +216,22 @@ export const ready = command('shop-ready', z.strictObject({ orgId: id, shopOrder
   if (order.status !== 'PAID') throw errors.conflict('ORDER_STATE');
   const stock = await heldStock(tx, input.orgId, order);
   stock.write(tx);
-  tx.update(ref, { status: shopOrderMachine.assert(order.status, 'READY', { action: 'shop.ready' }), held: true, fulfilment: 'COLLECT', readyAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  tx.update(ref, {
+    status: shopOrderMachine.assert(order.status, 'READY', { action: 'shop.ready' }),
+    held: true,
+    fulfilment: 'COLLECT',
+    readyAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
   tellReady(tx, input.orgId, ref.id, order, null);
   recordAudit(tx, doer(actor, requestId), input.orgId, {
-    action: 'shop.ready', entityType: 'shopOrder', entityId: ref.id, branchId: order.branchId, memberId: order.memberId, before: { status: 'PAID' }, after: { status: 'READY', how: 'COLLECT' },
+    action: 'shop.ready',
+    entityType: 'shopOrder',
+    entityId: ref.id,
+    branchId: order.branchId,
+    memberId: order.memberId,
+    before: { status: 'PAID' },
+    after: { status: 'READY', how: 'COLLECT' },
   });
   return { shopOrderId: ref.id, status: 'READY' as const };
 });
@@ -201,12 +252,22 @@ export const addToDelivery = command('shop-addToDelivery', z.strictObject({ orgI
   stock.write(tx);
   putShopOrder(tx, next.ref, next.data() as Delivery, { orderId: ref.id, number: order.number, items: itemsText(order.lines) });
   tx.update(ref, {
-    status: shopOrderMachine.assert(order.status, 'READY', { action: 'shop.ready' }), held: true, fulfilment: 'DELIVERY', deliveryId: next.id,
-    readyAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+    status: shopOrderMachine.assert(order.status, 'READY', { action: 'shop.ready' }),
+    held: true,
+    fulfilment: 'DELIVERY',
+    deliveryId: next.id,
+    readyAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
   });
   tellReady(tx, input.orgId, ref.id, order, next.id);
   recordAudit(tx, doer(actor, requestId), input.orgId, {
-    action: 'shop.ready', entityType: 'shopOrder', entityId: ref.id, branchId: order.branchId, memberId: order.memberId, before: { status: 'PAID' }, after: { status: 'READY', how: 'DELIVERY', deliveryId: next.id },
+    action: 'shop.ready',
+    entityType: 'shopOrder',
+    entityId: ref.id,
+    branchId: order.branchId,
+    memberId: order.memberId,
+    before: { status: 'PAID' },
+    after: { status: 'READY', how: 'DELIVERY', deliveryId: next.id },
   });
   return { shopOrderId: ref.id, status: 'READY' as const, deliveryId: next.id };
 });
@@ -225,11 +286,20 @@ export const handOver = command('shop-handOver', z.strictObject({ orgId: id, sho
   stock.write(tx);
   visit?.takeOff();
   tx.update(ref, {
-    status: shopOrderMachine.assert(order.status, 'HANDED_OVER', { action: 'shop.handOver' }), held: false,
-    handedOverAt: FieldValue.serverTimestamp(), handedOverBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
+    status: shopOrderMachine.assert(order.status, 'HANDED_OVER', { action: 'shop.handOver' }),
+    held: false,
+    handedOverAt: FieldValue.serverTimestamp(),
+    handedOverBy: actor.uid,
+    updatedAt: FieldValue.serverTimestamp(),
   });
   recordAudit(tx, doer(actor, requestId), input.orgId, {
-    action: 'shop.handOver', entityType: 'shopOrder', entityId: ref.id, branchId: order.branchId, memberId: order.memberId, before: { status: order.status }, after: { status: 'HANDED_OVER' },
+    action: 'shop.handOver',
+    entityType: 'shopOrder',
+    entityId: ref.id,
+    branchId: order.branchId,
+    memberId: order.memberId,
+    before: { status: order.status },
+    after: { status: 'HANDED_OVER' },
   });
   return { shopOrderId: ref.id, status: 'HANDED_OVER' as const };
 });
@@ -257,14 +327,34 @@ export const cancel = command(
     }
     visit?.takeOff();
     tx.update(ref, {
-      status: shopOrderMachine.assert(order.status, 'CANCELLED', { action: 'shop.cancel' }), held: false, holdUntil: null, deliveryId: null,
-      refund: paid ? 'DUE' : null, cancelReason: input.reason, cancelledAt: FieldValue.serverTimestamp(), cancelledBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
+      status: shopOrderMachine.assert(order.status, 'CANCELLED', { action: 'shop.cancel' }),
+      held: false,
+      holdUntil: null,
+      deliveryId: null,
+      refund: paid ? 'DUE' : null,
+      cancelReason: input.reason,
+      cancelledAt: FieldValue.serverTimestamp(),
+      cancelledBy: actor.uid,
+      updatedAt: FieldValue.serverTimestamp(),
     });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'shop.cancel', entityType: 'shopOrder', entityId: ref.id, branchId: order.branchId, memberId: order.memberId, reason: input.reason,
-      before: { status: order.status }, after: { status: 'CANCELLED', refundDue: paid },
+      action: 'shop.cancel',
+      entityType: 'shopOrder',
+      entityId: ref.id,
+      branchId: order.branchId,
+      memberId: order.memberId,
+      reason: input.reason,
+      before: { status: order.status },
+      after: { status: 'CANCELLED', refundDue: paid },
     });
-    return { shopOrderId: ref.id, status: 'CANCELLED' as const, refundDue: paid, paymentId: order.paymentId, link: order.status === 'PLACED' ? (order.pay?.gatewayId ?? null) : null, branchId: order.branchId };
+    return {
+      shopOrderId: ref.id,
+      status: 'CANCELLED' as const,
+      refundDue: paid,
+      paymentId: order.paymentId,
+      link: order.status === 'PLACED' ? (order.pay?.gatewayId ?? null) : null,
+      branchId: order.branchId,
+    };
   },
   async (r, ctx) => {
     if (r.link) await closeLink(ctx.orgId, r.branchId, r.link);
@@ -274,10 +364,7 @@ export const cancel = command(
 /** Whether a payment was refunded in full, with no refund of it still under way. */
 export async function refundedInFull(tx: FirebaseFirestore.Transaction, orgId: string, paymentId: string | null): Promise<boolean> {
   if (!paymentId) return false;
-  const [pay, open] = await Promise.all([
-    tx.get(paymentsCol(orgId).doc(paymentId)),
-    tx.get(paymentsCol(orgId).where('refundOf', '==', paymentId).where('status', 'in', OPEN_REFUND).limit(1)),
-  ]);
+  const [pay, open] = await Promise.all([tx.get(paymentsCol(orgId).doc(paymentId)), tx.get(paymentsCol(orgId).where('refundOf', '==', paymentId).where('status', 'in', OPEN_REFUND).limit(1))]);
   return pay.exists && ((pay.get('refundedMinor') as number | undefined) ?? 0) >= (pay.get('amountMinor') as number) && open.empty;
 }
 
@@ -287,9 +374,20 @@ export const markRefunded = command('shop-markRefunded', z.strictObject({ orgId:
   await requireOrders(actor, input.orgId, order.branchId, tx);
   if (order.status !== 'CANCELLED' || order.refund !== 'DUE') throw errors.conflict('ORDER_STATE');
   if (!(await refundedInFull(tx, input.orgId, order.paymentId))) throw errors.conflict('REFUND_NOT_DONE');
-  tx.update(ref, { status: shopOrderMachine.assert(order.status, 'REFUNDED', { action: 'shop.refunded' }), refund: 'DONE', refundedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  tx.update(ref, {
+    status: shopOrderMachine.assert(order.status, 'REFUNDED', { action: 'shop.refunded' }),
+    refund: 'DONE',
+    refundedAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
   recordAudit(tx, doer(actor, requestId), input.orgId, {
-    action: 'shop.refunded', entityType: 'shopOrder', entityId: ref.id, branchId: order.branchId, memberId: order.memberId, before: { status: 'CANCELLED' }, after: { status: 'REFUNDED' },
+    action: 'shop.refunded',
+    entityType: 'shopOrder',
+    entityId: ref.id,
+    branchId: order.branchId,
+    memberId: order.memberId,
+    before: { status: 'CANCELLED' },
+    after: { status: 'REFUNDED' },
   });
   return { shopOrderId: ref.id, status: 'REFUNDED' as const };
 });

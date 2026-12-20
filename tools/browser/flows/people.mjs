@@ -78,11 +78,15 @@ export const flows = [
       let row = null;
       for (let i = 0; i < n && !row; i++) {
         const text = await rows.nth(i).innerText();
-        if (text.includes('Family function') || text.includes(day) || text.includes(new Date(`${day}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }))) row = rows.nth(i);
+        if (text.includes('Family function') || text.includes(day) || text.includes(new Date(`${day}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })))
+          row = rows.nth(i);
       }
       if (!row) throw new Error(`no row for the leave on ${day}`);
       await row.getByRole('button', { name: 'Approve leave for Esha Employee' }).click();
-      await dialog(page).getByRole('button', { name: /^Approve/ }).last().click();
+      await dialog(page)
+        .getByRole('button', { name: /^Approve/ })
+        .last()
+        .click();
       await until(async () => (await findDocs(s, CORP, 'leaveRequests', { employeeId: esha.id, from: day })).some((r) => r.id === request.id && r.status === 'APPROVED'), 'the leave approved');
     },
   },
@@ -108,7 +112,10 @@ export const flows = [
         return now?.status === 'DRAFT' && now.prepareId !== run.prepareId;
       }, 'the run worked out again');
       step('the figures to check');
-      await page.getByRole('button', { name: /^View payslip for Esha Employee/ }).first().waitFor();
+      await page
+        .getByRole('button', { name: /^View payslip for Esha Employee/ })
+        .first()
+        .waitFor();
       await page.getByRole('button', { name: 'Submit for approval' }).waitFor();
     },
   },

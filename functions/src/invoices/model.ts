@@ -67,11 +67,7 @@ export const DEFAULT_SETTINGS: InvoiceSettings = { registration: null, charges: 
 
 // ------------------------------------------------------------------ input checks
 
-export const seriesField = z
-  .string()
-  .trim()
-  .toUpperCase()
-  .regex(SERIES_SHAPE, 'must be 1 to 6 capital letters, digits, / or -, starting with a letter or digit');
+export const seriesField = z.string().trim().toUpperCase().regex(SERIES_SHAPE, 'must be 1 to 6 capital letters, digits, / or -, starting with a letter or digit');
 
 export const registrationSchema = z
   .strictObject({
@@ -90,7 +86,13 @@ const rate = z
   .min(0)
   .max(MAX_RATE_BPS / 100)
   .refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, 'can have at most two decimals');
-export const chargeSchema = z.strictObject({ sac: z.string().trim().regex(/^\d{4,8}$/, 'must be 4 to 8 digits'), ratePercent: rate });
+export const chargeSchema = z.strictObject({
+  sac: z
+    .string()
+    .trim()
+    .regex(/^\d{4,8}$/, 'must be 4 to 8 digits'),
+  ratePercent: rate,
+});
 
 // ------------------------------------------------------------------ reading the settings
 

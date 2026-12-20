@@ -91,7 +91,13 @@ function partsOf(uid: string, notice: Notice): Part[] {
       ref: whatsapp.ref(notice.orgId, copy),
       write: (writer) =>
         whatsapp.queue(writer, {
-          id: copy, orgId: notice.orgId, branchId: null, event: 'staff_alert', uid, vars: { title: notice.title, details: notice.body ?? '' }, ref: { kind: notice.kind },
+          id: copy,
+          orgId: notice.orgId,
+          branchId: null,
+          event: 'staff_alert',
+          uid,
+          vars: { title: notice.title, details: notice.body ?? '' },
+          ref: { kind: notice.kind },
           notice: { event: event.key, branchId },
         }),
     });
@@ -103,7 +109,15 @@ function partsOf(uid: string, notice: Notice): Part[] {
     parts.push({
       ref: email.ref(notice.orgId, copy),
       write: (writer) =>
-        email.queue(writer, { id: copy, orgId: notice.orgId, branchId, event: event.key, uid, vars: { title: notice.title, details: notice.body ?? '', link: notice.link ?? '' }, ref: { kind: notice.kind } }),
+        email.queue(writer, {
+          id: copy,
+          orgId: notice.orgId,
+          branchId,
+          event: event.key,
+          uid,
+          vars: { title: notice.title, details: notice.body ?? '', link: notice.link ?? '' },
+          ref: { kind: notice.kind },
+        }),
     });
   }
   return parts;

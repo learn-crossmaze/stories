@@ -4,8 +4,7 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'deliveries',
   title: 'Home deliveries',
-  summary:
-    'Take books to members\' homes and bring them back: by your own delivery staff, by another courier, or by a courier app. A visit can deliver, pick up, or exchange books.',
+  summary: "Take books to members' homes and bring them back: by your own delivery staff, by another courier, or by a courier app. A visit can deliver, pick up, or exchange books.",
   where: 'Circulation → Deliveries; My employment → My deliveries; Master control → Delivery (and Maps, for a Super Admin)',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON'],
   routes: [paths.opsDeliveries, paths.adminMyDeliveries, paths.adminSettingsDelivery],
@@ -17,9 +16,9 @@ export const guide: Guide = {
         'Open Deliveries and press "New delivery". Members whose plan includes home delivery can also book from their account.',
         'Find the member and choose Delivery, Pickup or Exchange, the date (today to 14 days ahead) and a time slot.',
         'Tick the ready reservations to bring and the borrowed books to collect. Add a note such as "any two adventure books".',
-        'Check the address (it starts from the member\'s last one) and save. Nothing moves until the visit is dispatched.',
+        "Check the address (it starts from the member's last one) and save. Nothing moves until the visit is dispatched.",
         'Where Google Maps is on, type the address in "Find the address" and choose it from the list: the lines and the map pin are filled in and the location counts as checked. Check the house or flat number.',
-        'Where the branch charges by distance, the fee is worked out from the road distance when you save; the visit shows how it was set. Only a place Google Maps confirms for the address counts: a map pin it can\'t match to the address typed is kept for the rider, but the flat fee applies.',
+        "Where the branch charges by distance, the fee is worked out from the road distance when you save; the visit shows how it was set. Only a place Google Maps confirms for the address counts: a map pin it can't match to the address typed is kept for the rider, but the flat fee applies.",
       ],
     },
     {
@@ -94,7 +93,7 @@ export const guide: Guide = {
   tips: [
     'A member can have only one open visit at a time.',
     'The fee is set per branch in Master control → Delivery; it can be waived when dispatching or later.',
-    'A member\'s plan must include home delivery for them to book it themselves; staff may book for anyone.',
+    "A member's plan must include home delivery for them to book it themselves; staff may book for anyone.",
     'Cancelling a visit that is already out brings its books back to be received, and waives any fee due.',
     'Branch settings (PIN codes, time slots, map location, couriers and their keys, fee bands, the handover code) are in Master control → Delivery.',
     'With Maps off or not answering, deliveries carry on: addresses are typed, the flat fee applies and runs are put in nearest-next order.',

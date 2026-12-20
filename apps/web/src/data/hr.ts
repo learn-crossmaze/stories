@@ -114,7 +114,6 @@ export interface ChecklistTemplateItem {
   required: boolean;
 }
 
-
 /** The most employees the directory reads. */
 export const DIRECTORY_LIMIT = 1000;
 

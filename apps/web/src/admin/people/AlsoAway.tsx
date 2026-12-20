@@ -105,17 +105,7 @@ export function AlsoAwayDialog({
  * Approving several at once: each request with its busiest day, and the warning where one would leave the branch (or
  * the department) short, before they are approved together.
  */
-export function ApproveManyDialog({
-  orgId,
-  requests,
-  onApprove,
-  onClose,
-}: {
-  orgId: string;
-  requests: LeaveRequest[];
-  onApprove: () => void;
-  onClose: () => void;
-}) {
+export function ApproveManyDialog({ orgId, requests, onApprove, onClose }: { orgId: string; requests: LeaveRequest[]; onApprove: () => void; onClose: () => void }) {
   const ids = requests.map((r) => r.id).join(',');
   const found = useAsync(() => Promise.all(requests.map((r) => alsoAway(orgId, r.id))), [orgId, ids]);
   const warned = found.data?.filter((a) => a.warn).length ?? 0;

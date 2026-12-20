@@ -20,18 +20,7 @@ import { cancelAtGateway, closeAtRazorpay, markRequestsCancelled, readOpenReques
 import { readSettlement, settlementProblem, taxProblem, writeSettlement } from './subscriptions.js';
 import { upgradeProblem } from './upgrade.js';
 import { queueWhatsApp, rupeesText } from '../messaging/whatsapp.js';
-import {
-  gatewayError,
-  KEY_ID,
-  loadCredentials,
-  modeOf,
-  type PaymentLink,
-  type Payment,
-  privateRef,
-  type QrCode,
-  rzp,
-  verifySignature,
-} from './razorpay.js';
+import { gatewayError, KEY_ID, loadCredentials, modeOf, type PaymentLink, type Payment, privateRef, type QrCode, rzp, verifySignature } from './razorpay.js';
 
 const LINK_DAYS = 7;
 const QR_MINUTES = 30;
@@ -139,56 +128,60 @@ export async function requestOnlinePayment(
   authorize: (subscription: FirebaseFirestore.DocumentSnapshot) => Promise<void>,
   notify: boolean,
 ) {
-    const col = db.collection(`orgs/${input.orgId}/paymentRequests`);
-    const subRef = db.doc(`orgs/${input.orgId}/subscriptions/${input.subscriptionId}`);
-    // A repeated call returns the request it made, but only once the caller is allowed to act on this subscription:
-    // a requestId alone must never show a payment request (its link, its amount) to anyone else.
-    const [current, replay] = await Promise.all([subRef.get(), col.where('requestId', '==', input.requestId).limit(1).get()]);
-    if (!current.exists) throw errors.notFound('Subscription');
-    await authorize(current);
-    actor.assertDecided();
-    if (!replay.empty) {
-      if (replay.docs[0].get('subscriptionId') !== input.subscriptionId) {
-        throw errors.requestIdReused();
-      }
-      return describe(replay.docs[0]);
+  const col = db.collection(`orgs/${input.orgId}/paymentRequests`);
+  const subRef = db.doc(`orgs/${input.orgId}/subscriptions/${input.subscriptionId}`);
+  // A repeated call returns the request it made, but only once the caller is allowed to act on this subscription:
+  // a requestId alone must never show a payment request (its link, its amount) to anyone else.
+  const [current, replay] = await Promise.all([subRef.get(), col.where('requestId', '==', input.requestId).limit(1).get()]);
+  if (!current.exists) throw errors.notFound('Subscription');
+  await authorize(current);
+  actor.assertDecided();
+  if (!replay.empty) {
+    if (replay.docs[0].get('subscriptionId') !== input.subscriptionId) {
+      throw errors.requestIdReused();
     }
+    return describe(replay.docs[0]);
+  }
 
-    // Read and claim: only one call at a time may ask Razorpay for this subscription and channel
-    // (two at once would make two payment links). The lock lapses by itself if this call dies.
-    const lockRef = db.doc(`orgs/${input.orgId}/paymentRequestLocks/${input.subscriptionId}_${input.channel}`);
-    const claimed = await db.runTransaction(async (tx) => {
-      const sub = await tx.get(subRef);
-      if (!sub.exists) throw errors.notFound('Subscription');
-      await authorize(sub);
-      if (sub.get('status') !== 'PENDING_PAYMENT') throw errors.conflict('NOT_PENDING', 'This subscription is not waiting for payment (it may already be paid).');
-      // A discount above the limit is approved by a second person before the payment can be taken (billing/discounts.ts).
-      const held = discountHold(memberDiscountOf(sub.get('memberDiscount')));
-      if (held) throw errors.conflict('DISCOUNT_NEEDS_APPROVAL', held);
-      // GST added on top at the sale is charged only with its tax invoice (subscriptions.ts `taxProblem`).
-      if (((sub.get('amountDue.taxMinor') as number | undefined) ?? 0) > 0 && !(await readTaxTerms(tx, input.orgId, sub.get('branchId') as string))) {
-        throw errors.conflict('GST_TERMS_CHANGED');
-      }
-      const [open, lock] = await Promise.all([tx.get(col.where('subscriptionId', '==', input.subscriptionId).where('status', '==', 'OPEN')), tx.get(lockRef)]);
-      const reusable = open.docs.find((d) => (input.channel === 'LINK' ? d.get('channel') === 'LINK' : d.get('channel') !== 'LINK') && (d.get('expiresAt') as Timestamp).toMillis() > Date.now() + 60_000);
-      if (reusable) return { reusable, sub };
-      if (lock.exists && (lock.get('expiresAt') as Timestamp).toMillis() > Date.now()) {
-        throw errors.conflict('REQUEST_IN_PROGRESS', 'A payment request for this subscription is being made right now. Try again in a moment.');
-      }
-      tx.set(lockRef, { requestId: input.requestId, createdAt: FieldValue.serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + LOCK_MS) });
-      return { reusable: null, sub };
-    });
-    if (claimed.reusable) return describe(claimed.reusable);
-    try {
-      return await makeRequest({ actor, input }, claimed.sub, lockRef, notify);
-    } catch (e) {
-      // Release the claim (if it is still ours) so the next try doesn't wait for it to lapse.
-      await db.runTransaction(async (tx) => {
+  // Read and claim: only one call at a time may ask Razorpay for this subscription and channel
+  // (two at once would make two payment links). The lock lapses by itself if this call dies.
+  const lockRef = db.doc(`orgs/${input.orgId}/paymentRequestLocks/${input.subscriptionId}_${input.channel}`);
+  const claimed = await db.runTransaction(async (tx) => {
+    const sub = await tx.get(subRef);
+    if (!sub.exists) throw errors.notFound('Subscription');
+    await authorize(sub);
+    if (sub.get('status') !== 'PENDING_PAYMENT') throw errors.conflict('NOT_PENDING', 'This subscription is not waiting for payment (it may already be paid).');
+    // A discount above the limit is approved by a second person before the payment can be taken (billing/discounts.ts).
+    const held = discountHold(memberDiscountOf(sub.get('memberDiscount')));
+    if (held) throw errors.conflict('DISCOUNT_NEEDS_APPROVAL', held);
+    // GST added on top at the sale is charged only with its tax invoice (subscriptions.ts `taxProblem`).
+    if (((sub.get('amountDue.taxMinor') as number | undefined) ?? 0) > 0 && !(await readTaxTerms(tx, input.orgId, sub.get('branchId') as string))) {
+      throw errors.conflict('GST_TERMS_CHANGED');
+    }
+    const [open, lock] = await Promise.all([tx.get(col.where('subscriptionId', '==', input.subscriptionId).where('status', '==', 'OPEN')), tx.get(lockRef)]);
+    const reusable = open.docs.find(
+      (d) => (input.channel === 'LINK' ? d.get('channel') === 'LINK' : d.get('channel') !== 'LINK') && (d.get('expiresAt') as Timestamp).toMillis() > Date.now() + 60_000,
+    );
+    if (reusable) return { reusable, sub };
+    if (lock.exists && (lock.get('expiresAt') as Timestamp).toMillis() > Date.now()) {
+      throw errors.conflict('REQUEST_IN_PROGRESS', 'A payment request for this subscription is being made right now. Try again in a moment.');
+    }
+    tx.set(lockRef, { requestId: input.requestId, createdAt: FieldValue.serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + LOCK_MS) });
+    return { reusable: null, sub };
+  });
+  if (claimed.reusable) return describe(claimed.reusable);
+  try {
+    return await makeRequest({ actor, input }, claimed.sub, lockRef, notify);
+  } catch (e) {
+    // Release the claim (if it is still ours) so the next try doesn't wait for it to lapse.
+    await db
+      .runTransaction(async (tx) => {
         const lock = await tx.get(lockRef);
         if (lock.get('requestId') === input.requestId) tx.delete(lockRef);
-      }).catch(() => undefined);
-      throw e;
-    }
+      })
+      .catch(() => undefined);
+    throw e;
+  }
 }
 
 /** Asks Razorpay for the link / QR code, then records it (the caller holds the subscription's claim). */
@@ -198,127 +191,138 @@ async function makeRequest(
   lockRef: FirebaseFirestore.DocumentReference,
   notify: boolean,
 ) {
-    const branchId = sub.get('branchId') as string;
-    // An upgrade's price holds only until its quote lapses; its link closes then too.
-    const lapses = sub.get('kind') === 'UPGRADE' ? (sub.get('upgrade.validUntil') as Timestamp).toMillis() : Infinity;
-    if (lapses < Date.now() + 20 * 60_000) {
-      throw errors.conflict('UPGRADE_STALE', 'This upgrade price has lapsed. Cancel it and take a fresh quote (the credit for the days left has changed).');
-    }
-    const until = (ms: number) => new Date(Math.min(Date.now() + ms, lapses));
-    const creds = await loadCredentials(null, input.orgId, branchId);
-    const member = await db.doc(`orgs/${input.orgId}/members/${sub.get('memberId')}`).get();
-    const amount = sub.get('amountDue.totalMinor') as number;
-    if (amount < 100) throw errors.invalid('Online payments need an amount of at least ₹1.');
-    const notes = { orgId: input.orgId, branchId, subscriptionId: input.subscriptionId, memberId: member.id };
-    const description = `${sub.get('planSnapshot.name')} · ${member.get('code')}`.slice(0, 250);
-    const phone = (member.get('phone') as string | null) ?? null;
-    const email = (member.get('email') as string | null) || null;
+  const branchId = sub.get('branchId') as string;
+  // An upgrade's price holds only until its quote lapses; its link closes then too.
+  const lapses = sub.get('kind') === 'UPGRADE' ? (sub.get('upgrade.validUntil') as Timestamp).toMillis() : Infinity;
+  if (lapses < Date.now() + 20 * 60_000) {
+    throw errors.conflict('UPGRADE_STALE', 'This upgrade price has lapsed. Cancel it and take a fresh quote (the credit for the days left has changed).');
+  }
+  const until = (ms: number) => new Date(Math.min(Date.now() + ms, lapses));
+  const creds = await loadCredentials(null, input.orgId, branchId);
+  const member = await db.doc(`orgs/${input.orgId}/members/${sub.get('memberId')}`).get();
+  const amount = sub.get('amountDue.totalMinor') as number;
+  if (amount < 100) throw errors.invalid('Online payments need an amount of at least ₹1.');
+  const notes = { orgId: input.orgId, branchId, subscriptionId: input.subscriptionId, memberId: member.id };
+  const description = `${sub.get('planSnapshot.name')} · ${member.get('code')}`.slice(0, 250);
+  const phone = (member.get('phone') as string | null) ?? null;
+  const email = (member.get('email') as string | null) || null;
 
-    let channel: Channel = input.channel;
-    let gatewayId: string;
-    let url: string | null = null;
-    let qrImageUrl: string | null = null;
-    let expiresAt: Date;
-    let sentTo = { sms: null as string | null, email: null as string | null };
-    const makeLink = async (notify: boolean) => {
-      if (notify && !phone && !email) throw errors.invalid('Add a mobile number or email to the member to send a payment link.');
-      const sms = notify && creds.settings.notifySms && !!phone;
-      const mail = notify && creds.settings.notifyEmail && !!email;
-      const expire = until(LINK_DAYS * 86_400_000);
-      const link = await rzp<PaymentLink>(creds, 'POST', '/payment_links', {
-        amount,
-        currency: 'INR',
-        accept_partial: false,
-        description,
-        reference_id: `${input.subscriptionId.slice(0, 24)}-${Date.now().toString(36)}`,
-        customer: { name: member.get('fullName'), ...(phone ? { contact: phone } : {}), ...(email ? { email } : {}) },
-        notify: { sms, email: mail },
-        reminder_enable: notify,
-        expire_by: Math.floor(expire.getTime() / 1000),
-        notes,
-      });
-      sentTo = { sms: sms ? phone : null, email: mail ? email : null };
-      return { link, expire };
-    };
+  let channel: Channel = input.channel;
+  let gatewayId: string;
+  let url: string | null = null;
+  let qrImageUrl: string | null = null;
+  let expiresAt: Date;
+  let sentTo = { sms: null as string | null, email: null as string | null };
+  const makeLink = async (notify: boolean) => {
+    if (notify && !phone && !email) throw errors.invalid('Add a mobile number or email to the member to send a payment link.');
+    const sms = notify && creds.settings.notifySms && !!phone;
+    const mail = notify && creds.settings.notifyEmail && !!email;
+    const expire = until(LINK_DAYS * 86_400_000);
+    const link = await rzp<PaymentLink>(creds, 'POST', '/payment_links', {
+      amount,
+      currency: 'INR',
+      accept_partial: false,
+      description,
+      reference_id: `${input.subscriptionId.slice(0, 24)}-${Date.now().toString(36)}`,
+      customer: { name: member.get('fullName'), ...(phone ? { contact: phone } : {}), ...(email ? { email } : {}) },
+      notify: { sms, email: mail },
+      reminder_enable: notify,
+      expire_by: Math.floor(expire.getTime() / 1000),
+      notes,
+    });
+    sentTo = { sms: sms ? phone : null, email: mail ? email : null };
+    return { link, expire };
+  };
 
-    try {
-      if (input.channel === 'LINK') {
-        const { link, expire } = await makeLink(notify);
+  try {
+    if (input.channel === 'LINK') {
+      const { link, expire } = await makeLink(notify);
+      gatewayId = link.id;
+      url = link.short_url;
+      expiresAt = expire;
+    } else {
+      const close = until(QR_MINUTES * 60_000);
+      try {
+        const qr = await rzp<QrCode>(creds, 'POST', '/payments/qr_codes', {
+          type: 'upi_qr',
+          name: String(creds.branch.get('name') ?? 'Stories').slice(0, 40),
+          usage: 'single_use',
+          fixed_amount: true,
+          payment_amount: amount,
+          description,
+          close_by: Math.floor(close.getTime() / 1000),
+          notes,
+        });
+        gatewayId = qr.id;
+        qrImageUrl = qr.image_url;
+        expiresAt = close;
+      } catch (e) {
+        // Accounts without the QR Codes product: show a payment link as a QR code (it opens any UPI app).
+        logger.warn('payments-createRequest: UPI QR unavailable, using a payment link QR', e instanceof Error ? e.message : e);
+        const { link, expire } = await makeLink(false);
+        channel = 'QR_LINK';
         gatewayId = link.id;
         url = link.short_url;
         expiresAt = expire;
-      } else {
-        const close = until(QR_MINUTES * 60_000);
-        try {
-          const qr = await rzp<QrCode>(creds, 'POST', '/payments/qr_codes', {
-            type: 'upi_qr',
-            name: String(creds.branch.get('name') ?? 'Stories').slice(0, 40),
-            usage: 'single_use',
-            fixed_amount: true,
-            payment_amount: amount,
-            description,
-            close_by: Math.floor(close.getTime() / 1000),
-            notes,
-          });
-          gatewayId = qr.id;
-          qrImageUrl = qr.image_url;
-          expiresAt = close;
-        } catch (e) {
-          // Accounts without the QR Codes product: show a payment link as a QR code (it opens any UPI app).
-          logger.warn('payments-createRequest: UPI QR unavailable, using a payment link QR', e instanceof Error ? e.message : e);
-          const { link, expire } = await makeLink(false);
-          channel = 'QR_LINK';
-          gatewayId = link.id;
-          url = link.short_url;
-          expiresAt = expire;
-        }
       }
-    } catch (e) {
-      gatewayError(e);
     }
+  } catch (e) {
+    gatewayError(e);
+  }
 
-    const ref = requestRef(input.orgId, gatewayId!);
-    // Record it, unless the subscription was cancelled or paid meanwhile: then the new link is cancelled at once.
-    const stillPending = await db.runTransaction(async (tx) => {
-      const [now, lock] = await Promise.all([tx.get(sub.ref), tx.get(lockRef)]);
-      const pending = now.get('status') === 'PENDING_PAYMENT';
-      if (lock.get('requestId') === input.requestId) tx.delete(lockRef);
-      tx.create(ref, {
-        gateway: 'razorpay',
-        mode: creds.settings.mode,
-        channel,
-        gatewayId: gatewayId!,
-        url,
-        qrImageUrl,
-        subscriptionId: input.subscriptionId,
-        memberId: member.id,
-        memberCode: member.get('code'),
-        memberName: member.get('fullName'),
-        branchId,
-        amountMinor: amount,
-        status: paymentRequestMachine.start(pending ? 'OPEN' : 'CANCELLED'),
-        ...(pending ? {} : { cancelReason: 'The subscription was no longer waiting for payment', cancelledAt: FieldValue.serverTimestamp() }),
-        sentTo,
-        requestId: input.requestId,
-        createdBy: actor.uid,
-        createdAt: FieldValue.serverTimestamp(),
-        expiresAt: Timestamp.fromDate(expiresAt!),
-      });
-      // Staff sending a link: it also goes on WhatsApp when the branch sends payment links there.
-      if (pending && notify && channel === 'LINK' && url) {
-        queueWhatsApp(tx, { orgId: input.orgId, branchId, event: 'payment_link', memberId: member.id, vars: { amount: rupeesText(amount), payment_link: url }, ref: { subscriptionId: input.subscriptionId } });
-      }
-      recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId: input.requestId }, input.orgId, {
-        action: 'payment.requestOnline', entityType: 'subscription', entityId: input.subscriptionId, branchId, memberId: member.id,
-        after: { channel, gatewayId: gatewayId!, amountMinor: amount, sentTo, ...(pending ? {} : { cancelled: true }) },
-      });
-      return pending;
+  const ref = requestRef(input.orgId, gatewayId!);
+  // Record it, unless the subscription was cancelled or paid meanwhile: then the new link is cancelled at once.
+  const stillPending = await db.runTransaction(async (tx) => {
+    const [now, lock] = await Promise.all([tx.get(sub.ref), tx.get(lockRef)]);
+    const pending = now.get('status') === 'PENDING_PAYMENT';
+    if (lock.get('requestId') === input.requestId) tx.delete(lockRef);
+    tx.create(ref, {
+      gateway: 'razorpay',
+      mode: creds.settings.mode,
+      channel,
+      gatewayId: gatewayId!,
+      url,
+      qrImageUrl,
+      subscriptionId: input.subscriptionId,
+      memberId: member.id,
+      memberCode: member.get('code'),
+      memberName: member.get('fullName'),
+      branchId,
+      amountMinor: amount,
+      status: paymentRequestMachine.start(pending ? 'OPEN' : 'CANCELLED'),
+      ...(pending ? {} : { cancelReason: 'The subscription was no longer waiting for payment', cancelledAt: FieldValue.serverTimestamp() }),
+      sentTo,
+      requestId: input.requestId,
+      createdBy: actor.uid,
+      createdAt: FieldValue.serverTimestamp(),
+      expiresAt: Timestamp.fromDate(expiresAt!),
     });
-    if (!stillPending) {
-      await cancelAtGateway(input.orgId, [gatewayId!]);
-      throw errors.conflict('NOT_PENDING', 'This subscription is not waiting for payment any more (it was paid or cancelled just now).');
+    // Staff sending a link: it also goes on WhatsApp when the branch sends payment links there.
+    if (pending && notify && channel === 'LINK' && url) {
+      queueWhatsApp(tx, {
+        orgId: input.orgId,
+        branchId,
+        event: 'payment_link',
+        memberId: member.id,
+        vars: { amount: rupeesText(amount), payment_link: url },
+        ref: { subscriptionId: input.subscriptionId },
+      });
     }
-    return describe(await ref.get());
+    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId: input.requestId }, input.orgId, {
+      action: 'payment.requestOnline',
+      entityType: 'subscription',
+      entityId: input.subscriptionId,
+      branchId,
+      memberId: member.id,
+      after: { channel, gatewayId: gatewayId!, amountMinor: amount, sentTo, ...(pending ? {} : { cancelled: true }) },
+    });
+    return pending;
+  });
+  if (!stillPending) {
+    await cancelAtGateway(input.orgId, [gatewayId!]);
+    throw errors.conflict('NOT_PENDING', 'This subscription is not waiting for payment any more (it was paid or cancelled just now).');
+  }
+  return describe(await ref.get());
 }
 
 export const createRequest = query('payments-createRequest', createRequestSchema, (ctx) =>
@@ -396,32 +400,63 @@ export async function applyGatewayPayment(orgId: string, gatewayId: string, paid
         email: null,
       });
       tx.create(payRef, {
-        memberId: s.memberId, memberCode: s.member.code, branchId: s.branchId, subscriptionId: s.subscriptionId, purpose: 'SUBSCRIPTION',
-        direction: 'IN', lines: [{ type: 'UNAPPLIED', amountMinor: paid.amountMinor }], amountMinor: paid.amountMinor, currency: 'INR',
-        method, reference: paid.paymentId, gateway: { provider: 'razorpay', requestId: gatewayId, paymentId: paid.paymentId, channel },
-        status: 'NEEDS_ATTENTION', note: problem, recordedBy: system.uid, at: FieldValue.serverTimestamp(),
+        memberId: s.memberId,
+        memberCode: s.member.code,
+        branchId: s.branchId,
+        subscriptionId: s.subscriptionId,
+        purpose: 'SUBSCRIPTION',
+        direction: 'IN',
+        lines: [{ type: 'UNAPPLIED', amountMinor: paid.amountMinor }],
+        amountMinor: paid.amountMinor,
+        currency: 'INR',
+        method,
+        reference: paid.paymentId,
+        gateway: { provider: 'razorpay', requestId: gatewayId, paymentId: paid.paymentId, channel },
+        status: 'NEEDS_ATTENTION',
+        note: problem,
+        recordedBy: system.uid,
+        at: FieldValue.serverTimestamp(),
         ...papers,
       });
       // Paid after all: there is nothing left for the nightly check to close (gatewayCancelFailedAt).
       tx.update(ref, {
-        status: paymentRequestMachine.assert(req.get('status'), 'PAID'), paidAt: FieldValue.serverTimestamp(), paymentId: payRef.id, gatewayPaymentId: paid.paymentId, needsAttention: problem, gatewayCancelFailedAt: FieldValue.delete(),
+        status: paymentRequestMachine.assert(req.get('status'), 'PAID'),
+        paidAt: FieldValue.serverTimestamp(),
+        paymentId: payRef.id,
+        gatewayPaymentId: paid.paymentId,
+        needsAttention: problem,
+        gatewayCancelFailedAt: FieldValue.delete(),
       });
       recordAudit(tx, { actorUid: system.uid, actorEmail: null }, orgId, {
-        action: 'payment.onlineUnapplied', entityType: 'subscription', entityId: s.subscriptionId, branchId: s.branchId, memberId: s.memberId,
+        action: 'payment.onlineUnapplied',
+        entityType: 'subscription',
+        entityId: s.subscriptionId,
+        branchId: s.branchId,
+        memberId: s.memberId,
         after: { gatewayPaymentId: paid.paymentId, amountMinor: paid.amountMinor, problem, receiptNumber: papers.receipt.number },
       });
       return { applied: false, reason: 'NEEDS_ATTENTION', problem };
     }
     // The subscription's other open link or QR code would take a second payment.
     const others = (await readOpenRequests(tx, orgId, [s.subscriptionId])).filter((d) => d.id !== gatewayId);
-    const r = writeSettlement(tx, s, {
-      method,
-      reference: paid.paymentId,
-      gateway: { provider: 'razorpay', requestId: gatewayId, paymentId: paid.paymentId, channel },
-    }, system, undefined);
+    const r = writeSettlement(
+      tx,
+      s,
+      {
+        method,
+        reference: paid.paymentId,
+        gateway: { provider: 'razorpay', requestId: gatewayId, paymentId: paid.paymentId, channel },
+      },
+      system,
+      undefined,
+    );
     tx.update(ref, {
-      status: paymentRequestMachine.assert(req.get('status'), 'PAID'), paidAt: FieldValue.serverTimestamp(), paymentId: r.paymentId,
-      gatewayPaymentId: paid.paymentId, paidWith: paid.method, gatewayCancelFailedAt: FieldValue.delete(),
+      status: paymentRequestMachine.assert(req.get('status'), 'PAID'),
+      paidAt: FieldValue.serverTimestamp(),
+      paymentId: r.paymentId,
+      gatewayPaymentId: paid.paymentId,
+      paidWith: paid.method,
+      gatewayCancelFailedAt: FieldValue.delete(),
     });
     markRequestsCancelled(tx, others, system.uid, 'Paid through another request');
     return { applied: true, paymentId: r.paymentId, cancelledRequestIds: others.map((d) => d.id) };
@@ -524,36 +559,36 @@ export const checkRequest = query('payments-checkRequest', z.strictObject({ orgI
  * transaction then records it if the request is still open. Naturally
  * idempotent: a request already cancelled (here or at Razorpay) is done.
  */
-export const cancelRequest = query(
-  'payments-cancelRequest',
-  z.strictObject({ orgId: id, paymentRequestId: id, requestId: requestIdSchema.optional() }),
-  async ({ actor, input }) => {
-    const ref = requestRef(input.orgId, input.paymentRequestId);
-    const req = await ref.get();
-    if (!req.exists) throw errors.notFound('Payment request');
-    await actor.require('payments.recordOffline', input.orgId, req.get('branchId'));
-    actor.assertDecided();
-    if (req.get('status') === 'CANCELLED') return { requestId: req.id };
-    if (req.get('status') !== 'OPEN') throw errors.conflict('NOT_OPEN', 'This payment request is no longer open.');
-    const creds = await loadCredentials(null, input.orgId, req.get('branchId'), { requireEnabled: false });
-    try {
-      await closeAtRazorpay(creds, req.get('channel'), req.id);
-    } catch (e) {
-      gatewayError(e);
-    }
-    await db.runTransaction(async (tx) => {
-      const now = await tx.get(ref);
-      if (now.get('status') === 'CANCELLED') return;
-      if (now.get('status') !== 'OPEN') throw errors.conflict('NOT_OPEN', 'This payment request is no longer open (it was paid just now).');
-      tx.update(ref, { status: paymentRequestMachine.assert(now.get('status'), 'CANCELLED'), cancelledBy: actor.uid, cancelledAt: FieldValue.serverTimestamp() });
-      recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId: input.requestId }, input.orgId, {
-        action: 'payment.requestCancelled', entityType: 'subscription', entityId: req.get('subscriptionId'), branchId: req.get('branchId'), memberId: req.get('memberId'),
-        after: { gatewayId: req.id },
-      });
+export const cancelRequest = query('payments-cancelRequest', z.strictObject({ orgId: id, paymentRequestId: id, requestId: requestIdSchema.optional() }), async ({ actor, input }) => {
+  const ref = requestRef(input.orgId, input.paymentRequestId);
+  const req = await ref.get();
+  if (!req.exists) throw errors.notFound('Payment request');
+  await actor.require('payments.recordOffline', input.orgId, req.get('branchId'));
+  actor.assertDecided();
+  if (req.get('status') === 'CANCELLED') return { requestId: req.id };
+  if (req.get('status') !== 'OPEN') throw errors.conflict('NOT_OPEN', 'This payment request is no longer open.');
+  const creds = await loadCredentials(null, input.orgId, req.get('branchId'), { requireEnabled: false });
+  try {
+    await closeAtRazorpay(creds, req.get('channel'), req.id);
+  } catch (e) {
+    gatewayError(e);
+  }
+  await db.runTransaction(async (tx) => {
+    const now = await tx.get(ref);
+    if (now.get('status') === 'CANCELLED') return;
+    if (now.get('status') !== 'OPEN') throw errors.conflict('NOT_OPEN', 'This payment request is no longer open (it was paid just now).');
+    tx.update(ref, { status: paymentRequestMachine.assert(now.get('status'), 'CANCELLED'), cancelledBy: actor.uid, cancelledAt: FieldValue.serverTimestamp() });
+    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId: input.requestId }, input.orgId, {
+      action: 'payment.requestCancelled',
+      entityType: 'subscription',
+      entityId: req.get('subscriptionId'),
+      branchId: req.get('branchId'),
+      memberId: req.get('memberId'),
+      after: { gatewayId: req.id },
     });
-    return { requestId: req.id };
-  },
-);
+  });
+  return { requestId: req.id };
+});
 
 // ------------------------------------------------------------------ webhook
 

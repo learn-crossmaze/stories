@@ -1,18 +1,5 @@
 // Members, the member list and its renewal filters.
-import {
-  collection,
-  doc,
-  type DocumentSnapshot,
-  getCountFromServer,
-  getDoc,
-  getDocs,
-  limit,
-  orderBy,
-  query,
-  type QueryConstraint,
-  Timestamp,
-  where,
-} from 'firebase/firestore';
+import { collection, doc, type DocumentSnapshot, getCountFromServer, getDoc, getDocs, limit, orderBy, query, type QueryConstraint, Timestamp, where } from 'firebase/firestore';
 
 import { call } from './api';
 import { AgeGroup, db, fromServer, Page, page, withId } from './common';
@@ -123,9 +110,9 @@ export async function searchMembers(orgId: string, branchId: string, q: string):
   const find = (word: string) => {
     const known = asked.get(word);
     if (known) return known;
-    const rows = getDocs(
-      query(collection(db(), `orgs/${orgId}/members`), where('homeBranchId', '==', branchId), where('searchTokens', 'array-contains', word), limit(SEARCH_LIMIT)),
-    ).then((snap) => fromServer(snap).docs.map((d) => withId<Member>(d)));
+    const rows = getDocs(query(collection(db(), `orgs/${orgId}/members`), where('homeBranchId', '==', branchId), where('searchTokens', 'array-contains', word), limit(SEARCH_LIMIT))).then((snap) =>
+      fromServer(snap).docs.map((d) => withId<Member>(d)),
+    );
     asked.set(word, rows);
     return rows;
   };
@@ -223,9 +210,7 @@ export async function getMember(orgId: string, memberId: string): Promise<Member
 }
 
 export async function wardsOf(orgId: string, branchId: string, guardianId: string): Promise<Member[]> {
-  const snap = await getDocs(
-    query(collection(db(), `orgs/${orgId}/members`), where('homeBranchId', '==', branchId), where('guardian.memberId', '==', guardianId), limit(20)),
-  );
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/members`), where('homeBranchId', '==', branchId), where('guardian.memberId', '==', guardianId), limit(20)));
   return snap.docs.map((d) => withId<Member>(d));
 }
 

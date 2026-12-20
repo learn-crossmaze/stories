@@ -10,7 +10,11 @@ import { ht } from '../strings/hr';
 // everything showing it read again once.
 const load = vi.fn<(orgId: string, uid: string) => Promise<OnboardingState>>();
 const myEmployee = vi.fn();
-const seen = vi.hoisted(() => ({ card: null as { me?: unknown; onPunched?: unknown } | null, documents: null as null | (() => void), checklist: null as null | { list: string; onChanged: () => void } }));
+const seen = vi.hoisted(() => ({
+  card: null as { me?: unknown; onPunched?: unknown } | null,
+  documents: null as null | (() => void),
+  checklist: null as null | { list: string; onChanged: () => void },
+}));
 
 vi.mock('../data/services', () => ({ services: () => ({ db: {}, fns: {} }) }));
 vi.mock('firebase/functions', () => ({ httpsCallable: () => async () => ({ data: {} }) }));

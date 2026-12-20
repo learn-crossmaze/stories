@@ -10,16 +10,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
 import { RENEWAL_DUE_DAYS } from '../../data/members';
 import { moduleStateAt } from '../../data/modules';
-import {
-  readSummary,
-  snoozeSummary,
-  type Summary,
-  SUMMARY_READ_EVENT,
-  summaryReads,
-  summaryToday,
-  type SummaryToday,
-  type WaitingKey,
-} from '../../data/insights';
+import { readSummary, snoozeSummary, type Summary, SUMMARY_READ_EVENT, summaryReads, summaryToday, type SummaryToday, type WaitingKey } from '../../data/insights';
 import { paths } from '../../paths';
 import { firstName } from '../../shared/format';
 import { reportError } from '../../shared/reportError';

@@ -27,7 +27,8 @@ export const ar = {
   } satisfies Record<EventKind, string>,
 
   // ---- the list
-  intro: 'The branch’s equipment, each with its tag. Hand it to someone and take it back with its condition, move it to another branch, log repairs, and keep its invoice and warranty. Reminders go before a warranty or AMC ends.',
+  intro:
+    'The branch’s equipment, each with its tag. Hand it to someone and take it back with its condition, move it to another branch, log repairs, and keep its invoice and warranty. Reminders go before a warranty or AMC ends.',
   show: 'Show',
   add: 'Add an asset',
   listLabel: 'Assets',

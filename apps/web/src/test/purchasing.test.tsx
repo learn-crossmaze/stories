@@ -48,22 +48,67 @@ const { PurchaseOrdersPage } = await import('../admin/purchasing/PurchaseOrdersP
 const { PurchaseOrderPage } = await import('../admin/purchasing/PurchaseOrderPage');
 
 const lotus: Vendor = {
-  vendorId: 'v1', name: 'Lotus Books', contactName: 'Ravi', phone: '+91 98765 43210', email: 'orders@lotus.test', gstin: null, address: null, paymentTermsDays: 30,
-  bank: { accountName: 'Lotus Books', bankName: 'HDFC Bank', ifsc: 'HDFC0001234', last4: '5678' }, notes: '', status: 'ACTIVE',
+  vendorId: 'v1',
+  name: 'Lotus Books',
+  contactName: 'Ravi',
+  phone: '+91 98765 43210',
+  email: 'orders@lotus.test',
+  gstin: null,
+  address: null,
+  paymentTermsDays: 30,
+  bank: { accountName: 'Lotus Books', bankName: 'HDFC Bank', ifsc: 'HDFC0001234', last4: '5678' },
+  notes: '',
+  status: 'ACTIVE',
 };
 const settings = { selfApproveMinor: 500000, branchLimitMinor: 5000000, billToleranceMinor: 100, gstin: '', terms: '' };
 const line = (over: Partial<Order['lines'][number]> = {}): Order['lines'][number] => ({
-  lineId: 'L1', kind: 'BOOK', bookId: 'b1', isbn: '9780140449136', title: 'The Blue Umbrella', author: 'Ruskin Bond', quantity: 4, unitPriceMinor: 25000, discountBp: 1000, gstBp: 0,
-  ...lineFigures({ unitPriceMinor: 25000, discountBp: 1000, gstBp: 0 }, 4), receivedQty: 2, billedQty: 0, short: 2, excess: 0, ...over,
+  lineId: 'L1',
+  kind: 'BOOK',
+  bookId: 'b1',
+  isbn: '9780140449136',
+  title: 'The Blue Umbrella',
+  author: 'Ruskin Bond',
+  quantity: 4,
+  unitPriceMinor: 25000,
+  discountBp: 1000,
+  gstBp: 0,
+  ...lineFigures({ unitPriceMinor: 25000, discountBp: 1000, gstBp: 0 }, 4),
+  receivedQty: 2,
+  billedQty: 0,
+  short: 2,
+  excess: 0,
+  ...over,
 });
 const order = (over: Partial<Order> = {}): Order => ({
-  orderId: 'po1', number: 'PO-2026-00001', branchId: 'cen', vendor: { id: 'v1', name: 'Lotus Books', gstin: null, email: 'orders@lotus.test', phone: '', paymentTermsDays: 30 },
-  orderDate: '2026-12-10', expectedOn: null, notes: '', lines: [line()], totals: lineFigures({ unitPriceMinor: 25000, discountBp: 1000, gstBp: 0 }, 4), status: 'PENDING',
-  approval: { level: 'BRANCH', selfApproveMinor: 500000, branchLimitMinor: 5000000 }, createdBy: { uid: 'slc', name: 'Meera' }, submittedAt: null, decidedBy: null, decidedAt: null,
-  decisionNote: '', sent: null, billedMinor: 0, closeReason: '', cancelReason: '', createdAt: null, ...over,
+  orderId: 'po1',
+  number: 'PO-2026-00001',
+  branchId: 'cen',
+  vendor: { id: 'v1', name: 'Lotus Books', gstin: null, email: 'orders@lotus.test', phone: '', paymentTermsDays: 30 },
+  orderDate: '2026-12-10',
+  expectedOn: null,
+  notes: '',
+  lines: [line()],
+  totals: lineFigures({ unitPriceMinor: 25000, discountBp: 1000, gstBp: 0 }, 4),
+  status: 'PENDING',
+  approval: { level: 'BRANCH', selfApproveMinor: 500000, branchLimitMinor: 5000000 },
+  createdBy: { uid: 'slc', name: 'Meera' },
+  submittedAt: null,
+  decidedBy: null,
+  decidedAt: null,
+  decisionNote: '',
+  sent: null,
+  billedMinor: 0,
+  closeReason: '',
+  cancelReason: '',
+  createdAt: null,
+  ...over,
 });
 const detail = (over: Partial<Order> = {}, can: Partial<OrderDetail['can']> = {}, sendTo: string | null = null): OrderDetail => ({
-  order: order(over), receipts: [], bills: [], sendTo, can: { edit: false, withdraw: false, decide: false, send: false, receiveItems: false, bill: false, cancel: false, close: false, ...can },
+  order: order(over),
+  receipts: [],
+  bills: [],
+  sendTo,
+  can: { edit: false, withdraw: false, decide: false, send: false, receiveItems: false, bill: false, cancel: false, close: false, ...can },
 });
 
 const route = (path: string) =>
@@ -112,8 +157,14 @@ describe('vendors', () => {
     await user.click(within(dialog).getByRole('button', { name: pu.saveVendor }));
     await waitFor(() => expect(sent('vendors-save')).toHaveLength(1));
     expect(sent('vendors-save')[0]).toMatchObject({
-      orgId: 'corp', vendorId: null, name: 'Paper Mart', phone: '080 2345 6789', gstin: '29ABCDE1234F1Z5', paymentTermsDays: 30,
-      bank: { accountName: 'Paper Mart', bankName: 'SBI', ifsc: 'SBIN0001234', accountNumber: '12345678901' }, address: null,
+      orgId: 'corp',
+      vendorId: null,
+      name: 'Paper Mart',
+      phone: '080 2345 6789',
+      gstin: '29ABCDE1234F1Z5',
+      paymentTermsDays: 30,
+      bank: { accountName: 'Paper Mart', bankName: 'SBI', ifsc: 'SBIN0001234', accountNumber: '12345678901' },
+      address: null,
     });
     expect(await screen.findByText(pu.vendorSaved('Paper Mart'))).toBeInTheDocument();
   });
@@ -127,7 +178,8 @@ describe('vendors', () => {
   });
 
   it('shows those who see purchasing at some branches only the names, terms and status', async () => {
-    world.respond = ((d: Sent) => (d.action === 'vendors-list' ? { vendors: [{ vendorId: 'v1', name: 'Lotus Books', paymentTermsDays: 30, status: 'ACTIVE' }], details: false, canManage: false } : {})) as never;
+    world.respond = ((d: Sent) =>
+      d.action === 'vendors-list' ? { vendors: [{ vendorId: 'v1', name: 'Lotus Books', paymentTermsDays: 30, status: 'ACTIVE' }], details: false, canManage: false } : {}) as never;
     route(paths.adminVendors);
     expect(await screen.findByText('Lotus Books')).toBeInTheDocument();
     expect(screen.getByText(pu.vendorsSummaryOnly)).toBeInTheDocument();
@@ -173,7 +225,12 @@ describe('raising a purchase order', () => {
     await user.click(within(dialog).getByRole('button', { name: pu.saveSubmit }));
     await waitFor(() => expect(sent('purchasing-save')).toHaveLength(1));
     expect(sent('purchasing-save')[0]).toMatchObject({
-      orgId: 'corp', branchId: 'cen', orderId: null, vendorId: 'v1', expectedOn: null, submit: true,
+      orgId: 'corp',
+      branchId: 'cen',
+      orderId: null,
+      vendorId: 'v1',
+      expectedOn: null,
+      submit: true,
       lines: [{ kind: 'OTHER', bookId: null, isbn: null, title: 'Book covers (roll)', quantity: 4, unitPriceMinor: 12550, discountBp: 0, gstBp: 1800 }],
     });
     // The order opens on its own page.
@@ -226,7 +283,11 @@ describe('an order', () => {
   it('records a bill against what came, says how it differs from the order’s prices, and sends the reason', async () => {
     const user = userEvent.setup();
     world.respond = ((d: Sent) =>
-      d.action === 'purchasing-get' ? detail({ status: 'PARTLY_RECEIVED' }, { bill: true }) : d.action === 'purchasing-saveBill' ? { billId: 'bl1', dueOn: '2027-01-17', flags: [], expectedMinor: 45000, differenceMinor: 5000 } : {}) as never;
+      d.action === 'purchasing-get'
+        ? detail({ status: 'PARTLY_RECEIVED' }, { bill: true })
+        : d.action === 'purchasing-saveBill'
+          ? { billId: 'bl1', dueOn: '2027-01-17', flags: [], expectedMinor: 45000, differenceMinor: 5000 }
+          : {}) as never;
     route(paths.adminPurchaseOrder('po1'));
     await user.click(await screen.findByRole('button', { name: pu.recordBill }));
     const dialog = await screen.findByRole('dialog', { name: pu.billTitle('PO-2026-00001') });
@@ -239,6 +300,14 @@ describe('an order', () => {
     await user.type(within(dialog).getByLabelText(pu.differenceNote), 'Carriage charged');
     await user.click(within(dialog).getByRole('button', { name: pu.saveBill }));
     await waitFor(() => expect(sent('purchasing-saveBill')).toHaveLength(1));
-    expect(sent('purchasing-saveBill')[0]).toMatchObject({ orderId: 'po1', billNumber: 'INV-101', lines: [{ lineId: 'L1', quantity: 2 }], amountMinor: 50000, gstMinor: 0, dueOn: null, differenceNote: 'Carriage charged' });
+    expect(sent('purchasing-saveBill')[0]).toMatchObject({
+      orderId: 'po1',
+      billNumber: 'INV-101',
+      lines: [{ lineId: 'L1', quantity: 2 }],
+      amountMinor: 50000,
+      gstMinor: 0,
+      dueOn: null,
+      differenceNote: 'Carriage charged',
+    });
   });
 });

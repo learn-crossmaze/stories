@@ -11,11 +11,11 @@ until they are marked done.
   `functions/src/machines/reviews.ts` ([STATE_MACHINES.md](STATE_MACHINES.md)).
 - Web: `apps/web/src/admin/reviews/ReviewsPage.tsx`, `apps/web/src/data/reviews.ts`, the words in
   `apps/web/src/strings/reviews.ts`.
-- Help: the *Weekly branch reviews* guide (`apps/web/src/help/guides/reviews.ts`).
+- Help: the _Weekly branch reviews_ guide (`apps/web/src/help/guides/reviews.ts`).
 
 ## 1. The module and who uses it
 
-Everything here is the **`reviews` module** (*Weekly branch reviews*, docs/MODULE_SWITCHES.md), **Off on the live
+Everything here is the **`reviews` module** (_Weekly branch reviews_, docs/MODULE_SWITCHES.md), **Off on the live
 project until a Super Admin switches it on** (`isNew`, D37/D39), for the organization or one branch; On in the
 emulators.
 
@@ -34,14 +34,14 @@ its top how many action points are still to do at the branch and how many are ov
 counts as the dashboard and the monthly report (`functions/src/insights/figures.ts`: aggregates, no record read one
 by one), and keeps them on the review, so the minutes sit next to the numbers the meeting saw. One review per branch
 and week: its id is `{branchId}__{week}`, so two people starting it at once make one (the second is told
-`REVIEW_STARTED`). Started before the week is over, the figures are *the week so far*; **Take the figures again**
+`REVIEW_STARTED`). Started before the week is over, the figures are _the week so far_; **Take the figures again**
 (`reviews-refreshFigures`, open reviews only) takes them afresh, for the whole week once it is over.
 
-| Part | Figures | Taken where the module is On | Shown to a reader with |
-|---|---|---|---|
-| Members | joined, renewals due and renewed, memberships ending in the next 7 days | always (core) | `members.view` |
-| Lending | books issued, returned, exchanges | `desk` | `members.view` |
-| Reservations | waiting, books held for pickup (as they stand) | `reservations` | `members.view` |
+| Part         | Figures                                                                 | Taken where the module is On | Shown to a reader with |
+| ------------ | ----------------------------------------------------------------------- | ---------------------------- | ---------------------- |
+| Members      | joined, renewals due and renewed, memberships ending in the next 7 days | always (core)                | `members.view`         |
+| Lending      | books issued, returned, exchanges                                       | `desk`                       | `members.view`         |
+| Reservations | waiting, books held for pickup (as they stand)                          | `reservations`               | `members.view`         |
 
 Reservations waiting, books held and memberships ending in the next 7 days are counted **as they stand** when the
 figures are taken, not for a week, so the week before has none of them (its column shows a dash and a line under the
@@ -62,9 +62,9 @@ once the week is over: on a Wednesday every week is "down".
 ## 3. Agenda, minutes, closing
 
 The **agenda** starts from what the figures suggest and, when there are any, the action points still to do; staff
-change, add (30 at most), remove and tick items as they are talked about, and *Add the suggested items* brings back
+change, add (30 at most), remove and tick items as they are talked about, and _Add the suggested items_ brings back
 any suggestion removed. With it are **who came** (names, up to 500 characters) and the **minutes** (up to 10,000).
-*Save* (`reviews-save`) keeps all three together; a save from a screen that showed an older version is refused
+_Save_ (`reviews-save`) keeps all three together; a save from a screen that showed an older version is refused
 (`CHANGED_MEANWHILE`: reload to see the other person's changes, then make yours again).
 
 **Closing** the review (`reviews-close`) when the meeting is over keeps, on the review, the action points as they
@@ -80,23 +80,23 @@ the commit, keyed by the request, so a retry doesn't tell them twice); so does a
 
 **Carried over until done:** a week's review shows every action point raised in that week or before that is still to
 do, those raised that week, and those done that week. One still to do after its due date is marked **overdue**.
-*Mark done* (`reviews-setActionDone`) records the week it was done in; *Not done after all* carries it over again.
+_Mark done_ (`reviews-setActionDone`) records the week it was done in; _Not done after all_ carries it over again.
 While it is to do, its words, owner, due date and a note on how it is going may change (`reviews-updateAction`);
 once done, it is marked not done first (`ACTION_DONE`). States (`reviewActionMachine`): `OPEN` → `DONE` → `OPEN`.
 
 ## 5. Actions
 
-| Action | Kind | Permission (at the branch) | Input |
-|---|---|---|---|
-| `reviews-list` | query | `reviews.manage` | `orgId, branchId` → every review's week, status and closing time (newest first; one a week at most, so the list stays small), action points to do and overdue |
-| `reviews-get` | query | `reviews.manage` | `orgId, branchId, week` → the review (or null), the figures and suggestions the reader may see, its action points, the branch's staff (names) |
-| `reviews-start` | command, audited `review.start` | `reviews.manage` | `orgId, branchId, week` (a Monday) |
-| `reviews-refreshFigures` | command, audited `review.figures` | `reviews.manage` | `orgId, branchId, week, version?` |
-| `reviews-save` | command, audited `review.save` | `reviews.manage` | `orgId, branchId, week, version, agenda[{text, done}], minutes, attendees` |
-| `reviews-close` / `reviews-reopen` | command, audited `review.close` / `review.reopen` | `reviews.manage` | `orgId, branchId, week, version?` |
-| `reviews-addAction` | command, audited `review.addAction`; tells the owner | `reviews.manage` | `orgId, branchId, week, text, ownerUid \| null, ownerName, dueOn` |
-| `reviews-updateAction` | command, audited `review.updateAction`; tells a new owner | `reviews.manage` at the action point's branch | `orgId, actionId, text, ownerUid \| null, ownerName, dueOn, note` |
-| `reviews-setActionDone` | command, audited `review.actionDone` / `review.actionUndone` | `reviews.manage` at the action point's branch | `orgId, actionId, done` |
+| Action                             | Kind                                                         | Permission (at the branch)                    | Input                                                                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reviews-list`                     | query                                                        | `reviews.manage`                              | `orgId, branchId` → every review's week, status and closing time (newest first; one a week at most, so the list stays small), action points to do and overdue |
+| `reviews-get`                      | query                                                        | `reviews.manage`                              | `orgId, branchId, week` → the review (or null), the figures and suggestions the reader may see, its action points, the branch's staff (names)                 |
+| `reviews-start`                    | command, audited `review.start`                              | `reviews.manage`                              | `orgId, branchId, week` (a Monday)                                                                                                                            |
+| `reviews-refreshFigures`           | command, audited `review.figures`                            | `reviews.manage`                              | `orgId, branchId, week, version?`                                                                                                                             |
+| `reviews-save`                     | command, audited `review.save`                               | `reviews.manage`                              | `orgId, branchId, week, version, agenda[{text, done}], minutes, attendees`                                                                                    |
+| `reviews-close` / `reviews-reopen` | command, audited `review.close` / `review.reopen`            | `reviews.manage`                              | `orgId, branchId, week, version?`                                                                                                                             |
+| `reviews-addAction`                | command, audited `review.addAction`; tells the owner         | `reviews.manage`                              | `orgId, branchId, week, text, ownerUid \| null, ownerName, dueOn`                                                                                             |
+| `reviews-updateAction`             | command, audited `review.updateAction`; tells a new owner    | `reviews.manage` at the action point's branch | `orgId, actionId, text, ownerUid \| null, ownerName, dueOn, note`                                                                                             |
+| `reviews-setActionDone`            | command, audited `review.actionDone` / `review.actionUndone` | `reviews.manage` at the action point's branch | `orgId, actionId, done`                                                                                                                                       |
 
 Every action is in the `reviews` module (refused with `MODULE_OFF` where it is off at the branch). The audit details
 of `review.*` need `reviews.manage` (docs/RBAC.md §5.1). Refusals in plain words: `REVIEW_STARTED`,
@@ -105,10 +105,10 @@ the branch, a due date before the week, a week not started yet.
 
 ## 6. Data and indexes
 
-| Collection (under `orgs/{orgId}/`) | Holds |
-|---|---|
+| Collection (under `orgs/{orgId}/`) | Holds                                                                                                                                                                                                                                                                                                                         |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `branchReviews/{branchId}__{week}` | orgId, branchId, branchName, week, status (`OPEN`, `CLOSED`), figures {week, previous} (every part On at the branch when taken), complete (the week was over), figuresAt, agenda[{text, done}], minutes, attendees, snapshot (the action points at closing, null while open), version, closedAt/By, created/updated at and by |
-| `reviewActions/{actionId}` | orgId, branchId, text, owner {uid \| null, name}, dueOn, status (`OPEN`, `DONE`), raisedWeek, doneWeek, note, doneAt/By, created/updated at and by |
+| `reviewActions/{actionId}`         | orgId, branchId, text, owner {uid \| null, name}, dueOn, status (`OPEN`, `DONE`), raisedWeek, doneWeek, note, doneAt/By, created/updated at and by                                                                                                                                                                            |
 
 Both are read and written only by the functions (the rules deny clients). Composite index: `branchReviews`
 (`branchId`, `week` descending) for the list; the action points' queries are equalities only.

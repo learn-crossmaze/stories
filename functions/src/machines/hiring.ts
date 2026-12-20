@@ -59,11 +59,17 @@ export const jobApplicationMachine = new StateMachine<ApplicationStage>({
     {
       from: 'INTERVIEW_BOOKED',
       to: 'INTERVIEWED',
-      note: "Every interviewer of the interview has given their notes and rating (each only their own; they need no hiring permission).",
+      note: 'Every interviewer of the interview has given their notes and rating (each only their own; they need no hiring permission).',
       by: ['employee'],
       action: 'hiring.interviewFeedback',
     },
-    { from: 'SHORTLISTED', to: 'OFFERED', note: 'Make offer: an employee record is added for the candidate, and the offer letter is made from it.', permission: 'hiring.manage', action: 'hiring.offer' },
+    {
+      from: 'SHORTLISTED',
+      to: 'OFFERED',
+      note: 'Make offer: an employee record is added for the candidate, and the offer letter is made from it.',
+      permission: 'hiring.manage',
+      action: 'hiring.offer',
+    },
     { from: 'INTERVIEWED', to: 'OFFERED', note: 'Make offer, after the interview.', permission: 'hiring.manage', action: 'hiring.offer' },
     {
       from: 'OFFERED',

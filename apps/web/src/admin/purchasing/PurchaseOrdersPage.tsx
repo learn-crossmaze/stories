@@ -115,7 +115,11 @@ function BranchOrders({ orgId, branchId, branchName }: { orgId: string; branchId
       ) : list.error && !list.data ? (
         <ErrorState message={list.error} onRetry={list.reload} />
       ) : !rows.length ? (
-        view === 'OPEN' ? <EmptyState icon="parcel" title={pu.noOrders} message={pu.noOrdersHint} /> : <p className="muted">{pu.emptyView}</p>
+        view === 'OPEN' ? (
+          <EmptyState icon="parcel" title={pu.noOrders} message={pu.noOrdersHint} />
+        ) : (
+          <p className="muted">{pu.emptyView}</p>
+        )
       ) : (
         <OrderTable list={rows} label={pu.ordersLabel} />
       )}

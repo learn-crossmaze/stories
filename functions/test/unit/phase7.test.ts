@@ -90,7 +90,18 @@ describe('Google Maps calls', () => {
     const answer = (extra: object) =>
       setMapsTransport(async () => ({
         status: 200,
-        body: JSON.stringify({ status: 'OK', results: [{ place_id: 'ChIJabcdefghij', formatted_address: '12 MG Road, Bengaluru', geometry: { location: { lat: 12.97, lng: 77.6 }, location_type: 'ROOFTOP' }, address_components: [{ long_name: '560001', types: ['postal_code'] }], ...extra }] }),
+        body: JSON.stringify({
+          status: 'OK',
+          results: [
+            {
+              place_id: 'ChIJabcdefghij',
+              formatted_address: '12 MG Road, Bengaluru',
+              geometry: { location: { lat: 12.97, lng: 77.6 }, location_type: 'ROOFTOP' },
+              address_components: [{ long_name: '560001', types: ['postal_code'] }],
+              ...extra,
+            },
+          ],
+        }),
       }));
     answer({});
     expect(await maps.geocode('12 MG Road')).toMatchObject({ geo: { lat: 12.97, lng: 77.6 }, postalCode: '560001', line1: '12 MG Road' });
@@ -113,7 +124,12 @@ describe('Google Maps calls', () => {
     expect(await maps.bestOrder({ lat: 0, lng: 0 }, stops)).toEqual({ order: [2, 0, 1], meters: 9000, seconds: 1200 });
     setMapsTransport(async () => ({ status: 200, body: JSON.stringify({ routes: [{ distanceMeters: 9000, optimizedIntermediateWaypointIndex: [2, 2, 1] }] }) }));
     expect((await maps.bestOrder({ lat: 0, lng: 0 }, stops)).order).toEqual([0, 1, 2]);
-    await expect(maps.bestOrder({ lat: 0, lng: 0 }, Array.from({ length: 26 }, () => stops[0]))).rejects.toThrow('at most 25');
+    await expect(
+      maps.bestOrder(
+        { lat: 0, lng: 0 },
+        Array.from({ length: 26 }, () => stops[0]),
+      ),
+    ).rejects.toThrow('at most 25');
   });
 });
 

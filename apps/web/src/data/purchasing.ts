@@ -172,7 +172,18 @@ export interface ReceivableOrder {
   orderDate: string;
   expectedOn: string | null;
   status: OrderStatus;
-  lines: { lineId: string; bookId: string | null; isbn: string | null; title: string; author: string; quantity: number; receivedQty: number; toCome: number; unitPriceMinor: number; discountBp: number }[];
+  lines: {
+    lineId: string;
+    bookId: string | null;
+    isbn: string | null;
+    title: string;
+    author: string;
+    quantity: number;
+    receivedQty: number;
+    toCome: number;
+    unitPriceMinor: number;
+    discountBp: number;
+  }[];
 }
 
 export interface PurchasingSettings {
@@ -194,8 +205,34 @@ export interface SpendRow {
 export interface Report {
   branches: { branchId: string; name: string; code: string }[];
   months: string[];
-  openOrders: { orderId: string; number: string; branchId: string; vendor: string; orderDate: string; expectedOn: string | null; status: OrderStatus; totalMinor: number; billedMinor: number; toComeMinor: number; overdue: boolean }[];
-  pendingDeliveries: { orderId: string; number: string; branchId: string; vendor: string; lineId: string; kind: LineKind; title: string; isbn: string | null; ordered: number; received: number; toCome: number; expectedOn: string | null; overdue: boolean }[];
+  openOrders: {
+    orderId: string;
+    number: string;
+    branchId: string;
+    vendor: string;
+    orderDate: string;
+    expectedOn: string | null;
+    status: OrderStatus;
+    totalMinor: number;
+    billedMinor: number;
+    toComeMinor: number;
+    overdue: boolean;
+  }[];
+  pendingDeliveries: {
+    orderId: string;
+    number: string;
+    branchId: string;
+    vendor: string;
+    lineId: string;
+    kind: LineKind;
+    title: string;
+    isbn: string | null;
+    ordered: number;
+    received: number;
+    toCome: number;
+    expectedOn: string | null;
+    overdue: boolean;
+  }[];
   spend: { byVendor: (SpendRow & { vendorId: string; name: string })[]; byBranch: (SpendRow & { branchId: string })[]; total: SpendRow };
 }
 
@@ -283,7 +320,13 @@ export function lineFigures(l: Pick<LineInput, 'unitPriceMinor' | 'discountBp' |
 
 export const totalsOf = (lines: LineFigures[]): LineFigures =>
   lines.reduce(
-    (t, l) => ({ grossMinor: t.grossMinor + l.grossMinor, discountMinor: t.discountMinor + l.discountMinor, taxableMinor: t.taxableMinor + l.taxableMinor, gstMinor: t.gstMinor + l.gstMinor, totalMinor: t.totalMinor + l.totalMinor }),
+    (t, l) => ({
+      grossMinor: t.grossMinor + l.grossMinor,
+      discountMinor: t.discountMinor + l.discountMinor,
+      taxableMinor: t.taxableMinor + l.taxableMinor,
+      gstMinor: t.gstMinor + l.gstMinor,
+      totalMinor: t.totalMinor + l.totalMinor,
+    }),
     { grossMinor: 0, discountMinor: 0, taxableMinor: 0, gstMinor: 0, totalMinor: 0 },
   );
 

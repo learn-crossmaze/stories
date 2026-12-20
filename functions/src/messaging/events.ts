@@ -40,7 +40,10 @@ export const WORDS_PER_VALUE = 3;
 
 /** Words in a body other than its {{values}}. */
 export const fixedWords = (body: string) =>
-  body.replace(/\{\{[^}]*\}\}/g, ' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  body
+    .replace(/\{\{[^}]*\}\}/g, ' ')
+    .split(/\s+/)
+    .filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 
 /** Why Meta would reject the body as too short for its values, or null. */
 export function tooFewWords(body: string): string | null {

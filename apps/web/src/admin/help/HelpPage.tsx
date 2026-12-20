@@ -61,11 +61,7 @@ function AllGuides() {
   const { guides, audiences } = shown(show, me, moduleState);
   const found = searchGuides(guides, q, moreText);
   const typed = q.trim();
-  const options: { value: Show; label: string }[] = [
-    { value: 'me', label: hp.forMe },
-    ...ROLE_KEYS.map((r) => ({ value: r as Show, label: ROLES[r].label })),
-    { value: 'all', label: hp.forAll },
-  ];
+  const options: { value: Show; label: string }[] = [{ value: 'me', label: hp.forMe }, ...ROLE_KEYS.map((r) => ({ value: r as Show, label: ROLES[r].label })), { value: 'all', label: hp.forAll }];
   return (
     <>
       <header className="page-header">
@@ -187,11 +183,7 @@ function OneGuide({ guideKey }: { guideKey: string }) {
           </Link>
         )}
       </header>
-      {off ? (
-        <p className="notice notice-warn">{hp.guideOff(MODULES[entry.module as ModuleKey]?.label ?? entry.module ?? '')}</p>
-      ) : (
-        <GuideView guide={guide} />
-      )}
+      {off ? <p className="notice notice-warn">{hp.guideOff(MODULES[entry.module as ModuleKey]?.label ?? entry.module ?? '')}</p> : <GuideView guide={guide} />}
       <p>
         <Link to={paths.adminHelp}>{hp.backToGuides}</Link>
       </p>

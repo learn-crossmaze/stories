@@ -101,7 +101,11 @@ export function SendToBranches({
   /** Reads the copies and marks those that can't be sent (not on this branch's shelf any more); returns how many. */
   const readStatus = async (which: ReceivedCopy[]): Promise<number> => {
     // Thirty to a read, and only the copies at this branch: one not among them has left the shelf here.
-    const read = await getCopies(orgId, which.map((c) => c.id), branchId);
+    const read = await getCopies(
+      orgId,
+      which.map((c) => c.id),
+      branchId,
+    );
     const asked = new Set(which.map((c) => c.id));
     const off = new Set(which.filter((c) => read.get(c.id)?.status !== 'AVAILABLE' || read.get(c.id)?.currentBranchId !== branchId).map((c) => c.id));
     update((all) => all.map((c) => (asked.has(c.id) ? { ...c, unsure: false, kept: c.kept || off.has(c.id) } : c)));
@@ -153,7 +157,11 @@ export function SendToBranches({
     setResults([]);
     setGone(0);
     const numbers: SendPlan = Object.fromEntries(rows.map((r) => [r.bookId, Object.fromEntries(targets.map((b) => [b.id, numberOf(r.bookId, b.id)]))]));
-    const loads = assignCopies(rows.map((r) => ({ bookId: r.bookId, title: r.title, copies: r.free })), targets.map((b) => b.id), numbers);
+    const loads = assignCopies(
+      rows.map((r) => ({ bookId: r.bookId, title: r.title, copies: r.free })),
+      targets.map((b) => b.id),
+      numbers,
+    );
     const out: { branchId: string; sent: number; error?: string }[] = [];
     const sentIds = new Set<string>();
     let taken = false;
@@ -165,7 +173,12 @@ export function SendToBranches({
         const result: (typeof out)[number] = { branchId: to.branchId, sent: 0 };
         try {
           for (const load of transferLoads(to.copies)) {
-            await sendToBranch(orgId, branchId, to.branchId, load.map((c) => c.id));
+            await sendToBranch(
+              orgId,
+              branchId,
+              to.branchId,
+              load.map((c) => c.id),
+            );
             result.sent += load.length;
             for (const c of load) sentIds.add(c.id);
             update((all) => all.map((c) => (sentIds.has(c.id) && !c.to ? { ...c, to: to.branchId } : c)));

@@ -31,7 +31,10 @@ const counts = {
   quantity: z.number().int().min(1).max(50),
   acquisitionCostMinor: money,
   /** The line of the purchase order picked (`purchaseOrderId`) this title is for (docs/PURCHASING.md §5). */
-  poLineId: z.string().regex(/^L\d{1,3}$/, 'must be a line of the purchase order').optional(),
+  poLineId: z
+    .string()
+    .regex(/^L\d{1,3}$/, 'must be a line of the purchase order')
+    .optional(),
 };
 const item = z.union([z.strictObject({ bookId: id, ...counts }), z.strictObject({ book: bulkBookSchema, ...counts })]);
 
@@ -71,7 +74,10 @@ export const receive = command(
     await activeLocation(tx, input.orgId, input.branchId, input.locationId);
 
     // Titles: new ones planned (an ISBN already in the catalogue becomes an existing title), existing ones read.
-    const books = await planNewBooks(tx, newItems.map((i) => i.book));
+    const books = await planNewBooks(
+      tx,
+      newItems.map((i) => i.book),
+    );
     // The same title listed twice (or an ISBN that turns out to be in the catalogue) is one line.
     const lines = new Map<string, { quantity: number; cost: number }>();
     for (const i of input.items) {
@@ -127,9 +133,15 @@ export const receive = command(
     plan.write();
     const received = plan.results.map((r, i) => ({ ...r, title: acquisition[i].title, isNew: !!acquisition[i].isNew }));
     const copies = received.reduce((n, r) => n + r.codes.length, 0);
-    const delivery = order?.write(requestId, acquisition.filter((l) => l.purchaseOrder).reduce((n, l) => n + l.quantity, 0));
+    const delivery = order?.write(
+      requestId,
+      acquisition.filter((l) => l.purchaseOrder).reduce((n, l) => n + l.quantity, 0),
+    );
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'copies.receive', entityType: 'branch', entityId: input.branchId, branchId: input.branchId,
+      action: 'copies.receive',
+      entityType: 'branch',
+      entityId: input.branchId,
+      branchId: input.branchId,
       after: {
         copies,
         titles: received.map((r) => `${r.title} ×${r.codes.length}`),

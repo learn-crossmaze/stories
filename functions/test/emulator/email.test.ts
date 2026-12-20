@@ -37,12 +37,7 @@ let org: string, central: string, north: string, memberId: string;
 const KEY = 'zm-send-mail-token-123';
 
 const setUpEmail = (extra: Record<string, unknown> = {}, by = sa, requestId?: string) =>
-  call<{ enabled: boolean; hasApiKey: boolean }>(
-    emailSettings.saveSettings,
-    by,
-    { enabled: true, fromName: 'Stories', fromAddress: 'notifications@stories.test', apiKey: KEY, ...extra },
-    requestId,
-  );
+  call<{ enabled: boolean; hasApiKey: boolean }>(emailSettings.saveSettings, by, { enabled: true, fromName: 'Stories', fromAddress: 'notifications@stories.test', apiKey: KEY, ...extra }, requestId);
 const choose = (events: Record<string, Record<string, unknown>>, opts: { by?: TestUser; branchId?: string | null; requestId?: string } = {}) =>
   call<{ changed: string[] }>(notifications.set, opts.by ?? owner, { orgId: org, branchId: opts.branchId ?? null, events }, opts.requestId);
 const outbox = async () => (await db.collection(`orgs/${org}/emailOutbox`).get()).docs;
@@ -53,10 +48,19 @@ const receipt = command('test-emailReceipt', z.strictObject({ orgId: id, fail: z
   actor.recordDecision();
   await tx.get(db.doc(`orgs/${input.orgId}`));
   queueEvent(tx, {
-    orgId: input.orgId, branchId: central, event: 'payment_receipt', memberId,
+    orgId: input.orgId,
+    branchId: central,
+    event: 'payment_receipt',
+    memberId,
     vars: {
-      paid_for: 'the Monthly <b>Two</b> plan (Monthly)', plan_name: 'Monthly <b>Two</b>', amount: '₹1,300', paid_on: '18 Dec 2026',
-      payment_method: 'cash at the counter', payment_id: 'pay_1', receipt_number: 'CEN-R2627-00001', valid_until: '17 Jan 2027',
+      paid_for: 'the Monthly <b>Two</b> plan (Monthly)',
+      plan_name: 'Monthly <b>Two</b>',
+      amount: '₹1,300',
+      paid_on: '18 Dec 2026',
+      payment_method: 'cash at the counter',
+      payment_id: 'pay_1',
+      receipt_number: 'CEN-R2627-00001',
+      valid_until: '17 Jan 2027',
     },
   });
   if (input.fail) throw new Error('the change failed after queueing');
@@ -77,9 +81,16 @@ beforeEach(async () => {
   await call(staff.setRoles, sa, { orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
   await call(staff.setRoles, sa, { orgId: org, email: bm.email, roles: ['BRANCH_OWNER'], branchIds: [central] });
   await call(staff.setRoles, sa, { orgId: org, email: emp.email, roles: ['LIBRARIAN'], branchIds: [central] });
-  memberId = (await call<{ memberId: string }>(members.register, owner, {
-    orgId: org, homeBranchId: central, fullName: 'Asha Rao', dob: '1990-05-01', phone: '9876500001', email: 'asha@example.com',
-  })).memberId;
+  memberId = (
+    await call<{ memberId: string }>(members.register, owner, {
+      orgId: org,
+      homeBranchId: central,
+      fullName: 'Asha Rao',
+      dob: '1990-05-01',
+      phone: '9876500001',
+      email: 'asha@example.com',
+    })
+  ).memberId;
 });
 
 describe('Master control → Email', () => {
@@ -145,9 +156,10 @@ describe('Master control → Notifications', () => {
     // The same again (another request) changes nothing and records nothing.
     expect(await choose({ books_issued: { whatsapp: false } })).toEqual({ changed: [] });
 
-    const page = await call<{ events: { key: string; channels: Record<string, unknown>; org: Record<string, unknown>; email: { subject: string } | null }[]; email: { ready: boolean; module: string } }>(
-      notifications.overview, owner, { orgId: org }, null,
-    );
+    const page = await call<{
+      events: { key: string; channels: Record<string, unknown>; org: Record<string, unknown>; email: { subject: string } | null }[];
+      email: { ready: boolean; module: string };
+    }>(notifications.overview, owner, { orgId: org }, null);
     const leave = page.events.find((e) => e.key === 'leave_decided')!;
     expect(leave.channels).toEqual({ inApp: { standard: true, required: false }, whatsapp: { standard: true, required: false }, email: { standard: false, required: false } });
     expect(leave.org).toEqual(words);
@@ -193,7 +205,10 @@ describe('Master control → Notifications', () => {
 
     // A payslip notice at Central follows Central; at North, the organization.
     const notice = (branchId: string, key: string): Notice => ({ orgId: org, kind: 'payslip.published', title: 'Your payslip for November 2026 is ready', link: '/me/payslips', key, branchId });
-    await notifyNew([{ uid: emp.uid, notice: notice(central, 'r1') }, { uid: owner.uid, notice: notice(north, 'r1') }]);
+    await notifyNew([
+      { uid: emp.uid, notice: notice(central, 'r1') },
+      { uid: owner.uid, notice: notice(north, 'r1') },
+    ]);
     expect((await outbox()).map((d) => d.id)).toEqual([`staff_${noticeId('r1', owner.uid, 'payslip.published')}`]);
 
     await choose({ payslip_ready: { email: null, whatsapp: null } }, { branchId: central });
@@ -384,9 +399,16 @@ describe('sending email', () => {
   it('a payment emails its receipt, and a renewal its new term, where switched on', async () => {
     await setUpEmail();
     await choose({ payment_receipt: { email: true }, plan_renewed: { email: true } });
-    const planId = (await call<{ planId: string }>(plans.create, sa, {
-      orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 2, audiences: ['ADULTS'],
-    })).planId;
+    const planId = (
+      await call<{ planId: string }>(plans.create, sa, {
+        orgId: org,
+        name: 'Monthly Two',
+        options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+        depositMinor: 100000,
+        maxSimultaneousBooks: 2,
+        audiences: ['ADULTS'],
+      })
+    ).planId;
     const pay = async () => {
       const s = await call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, owner, { orgId: org, memberId, planId });
       await call(subs.recordOfflinePayment, owner, { orgId: org, subscriptionId: s.subscriptionId, method: 'OFFLINE_UPI', amountMinor: s.amountDue.totalMinor, reference: 'UPI-778' });
@@ -431,7 +453,14 @@ describe('sending email', () => {
 
   // Which summaries go, when and once is the insights suite's (functions/test/emulator/insights.test.ts, "by email at 11 am").
   it('the daily summary is an email of its own, off until the organization chooses it, worded with its values', async () => {
-    const summary = (uid: string) => ({ id: `summary_test_${uid}`, orgId: org, branchId: central, event: 'daily_summary', uid, vars: { date: '18 Dec 2026', branch_name: 'Central', summary: '12 books issued.' } });
+    const summary = (uid: string) => ({
+      id: `summary_test_${uid}`,
+      orgId: org,
+      branchId: central,
+      event: 'daily_summary',
+      uid,
+      vars: { date: '18 Dec 2026', branch_name: 'Central', summary: '12 books issued.' },
+    });
     // The settings read first, as the 11 am job reads them before it queues one.
     const queue = async (uid: string) => {
       await primeNotifySettings(org);
@@ -458,16 +487,31 @@ describe('the settings on a server that has not read them yet', () => {
 
   it('an online payment (Razorpay’s webhook, outside any command) reads them first: no receipt while off, the receipt when on', async () => {
     await setUpEmail();
-    const planId = (await call<{ planId: string }>(plans.create, sa, {
-      orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 2, audiences: ['ADULTS'],
-    })).planId;
+    const planId = (
+      await call<{ planId: string }>(plans.create, sa, {
+        orgId: org,
+        name: 'Monthly Two',
+        options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+        depositMinor: 100000,
+        maxSimultaneousBooks: 2,
+        audiences: ['ADULTS'],
+      })
+    ).planId;
     /** A member's plan waiting for an online payment through a payment link, and that payment arriving by webhook. */
     const payOnline = async (who: string, gatewayId: string) => {
       const s = await call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, owner, { orgId: org, memberId: who, planId });
       const due = s.amountDue.totalMinor;
       await db.doc(`orgs/${org}/paymentRequests/${gatewayId}`).set({
-        gateway: 'razorpay', mode: 'test', channel: 'LINK', gatewayId, subscriptionId: s.subscriptionId, memberId: who, branchId: central, amountMinor: due,
-        status: 'OPEN', expiresAt: Timestamp.fromMillis(Date.now() + 86_400_000),
+        gateway: 'razorpay',
+        mode: 'test',
+        channel: 'LINK',
+        gatewayId,
+        subscriptionId: s.subscriptionId,
+        memberId: who,
+        branchId: central,
+        amountMinor: due,
+        status: 'OPEN',
+        expiresAt: Timestamp.fromMillis(Date.now() + 86_400_000),
       });
       // The webhook's own server, just started: it has read nothing yet.
       clearNotifySettingsCache();
@@ -478,9 +522,16 @@ describe('the settings on a server that has not read them yet', () => {
     expect(await outbox()).toHaveLength(0);
 
     await choose({ payment_receipt: { email: true } });
-    const ravi = (await call<{ memberId: string }>(members.register, owner, {
-      orgId: org, homeBranchId: central, fullName: 'Ravi Kumar', dob: '1988-03-02', phone: '9876500002', email: 'ravi@example.com',
-    })).memberId;
+    const ravi = (
+      await call<{ memberId: string }>(members.register, owner, {
+        orgId: org,
+        homeBranchId: central,
+        fullName: 'Ravi Kumar',
+        dob: '1988-03-02',
+        phone: '9876500002',
+        email: 'ravi@example.com',
+      })
+    ).memberId;
     expect(await payOnline(ravi, 'plink_b')).toMatchObject({ applied: true });
     const [receipt] = await outbox();
     expect(receipt.data()).toMatchObject({ event: 'payment_receipt', memberId: ravi, branchId: central, status: 'QUEUED' });

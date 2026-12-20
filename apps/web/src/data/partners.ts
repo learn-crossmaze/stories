@@ -65,11 +65,9 @@ export interface PartnerDetail {
 }
 
 export const listPartners = (orgId: string) => call<{ partners: Partner[] }>('partners-list', { orgId });
-export const partnerChoices = (orgId: string, branchId: string) =>
-  call<{ partners: { id: string; name: string; kind: PartnerKind; code: string }[] }>('partners-choices', { orgId, branchId });
+export const partnerChoices = (orgId: string, branchId: string) => call<{ partners: { id: string; name: string; kind: PartnerKind; code: string }[] }>('partners-choices', { orgId, branchId });
 export const getPartner = (orgId: string, partnerId: string) => call<PartnerDetail>('partners-get', { orgId, partnerId });
-export const savePartner = (orgId: string, partnerId: string | null, p: PartnerInput) =>
-  command<{ partnerId: string }>('partners-save', { orgId, ...(partnerId ? { partnerId } : {}), ...p });
+export const savePartner = (orgId: string, partnerId: string | null, p: PartnerInput) => command<{ partnerId: string }>('partners-save', { orgId, ...(partnerId ? { partnerId } : {}), ...p });
 export const renewPartner = (orgId: string, partnerId: string, renewalDate: string) => command<{ status: PartnerStatus }>('partners-renew', { orgId, partnerId, renewalDate });
 export const endPartner = (orgId: string, partnerId: string, reason: string) => command<{ status: PartnerStatus }>('partners-end', { orgId, partnerId, reason });
 export const linkPartner = (orgId: string, partnerId: string, memberId: string) => command<{ partnerId: string; name: string }>('partners-link', { orgId, partnerId, memberId });

@@ -320,8 +320,7 @@ export const ct = {
 
   // Master control → Branding (docs/DECISIONS.md D30).
   brandTitle: 'Branding',
-  brandIntro:
-    'Your organization’s logo, colour and short name. They show in the staff console’s menu, the member area, ID cards, and on payslips and letters.',
+  brandIntro: 'Your organization’s logo, colour and short name. They show in the staff console’s menu, the member area, ID cards, and on payslips and letters.',
   brandShortName: 'Short name',
   brandShortNameHint:
     'A few words where the full name doesn’t fit: the menu, ID cards, the member area. Left empty, the menu and ID cards say “Stories” with your full name, and the member area shows your full name beside your logo.',
@@ -365,8 +364,7 @@ export const ct = {
   savedFor: (branch: string) => `Saved for ${branch}.`,
 
   rolesTitle: 'Roles',
-  rolesIntro:
-    'What each role lets people do. Use the ready-made roles, or make roles of your own, permission by permission. Give roles to people in Staff access.',
+  rolesIntro: 'What each role lets people do. Use the ready-made roles, or make roles of your own, permission by permission. Give roles to people in Staff access.',
   rolesIntroOwner: 'You can make roles from the permissions you hold yourself, for your own branches.',
   newRole: 'New role',
   readyMade: 'Ready-made roles',
@@ -545,8 +543,7 @@ export const ct = {
     'Deleted files cannot be brought back. Each file is checked again first: one a record has started to use since you looked stays. The deletion is recorded in the platform log.',
   leftoversDeleteYes: 'Delete them',
   leftoversDeleting: (done: number, n: number) => `Deleting… ${done} of ${n} checked.`,
-  leftoversDeleted: (n: number, size: string, kept: number) =>
-    `Deleted ${n} file${n === 1 ? '' : 's'} (${size}).${kept ? ` ${kept} stayed: a record uses ${kept === 1 ? 'it' : 'them'} now.` : ''}`,
+  leftoversDeleted: (n: number, size: string, kept: number) => `Deleted ${n} file${n === 1 ? '' : 's'} (${size}).${kept ? ` ${kept} stayed: a record uses ${kept === 1 ? 'it' : 'them'} now.` : ''}`,
   // Delete a member, employee or copy added by mistake (Super Admins; admin/components/DeleteRecord.tsx).
   recordDeleteRecord: 'Delete',
   recordDeleteRecordLabel: (what: string) => `Delete this ${what}, added by mistake`,

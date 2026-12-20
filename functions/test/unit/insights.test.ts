@@ -98,8 +98,15 @@ describe('the daily summary by email', () => {
 
   it('words each line as the console does, money in rupees, and says when a part has nothing', () => {
     const text = summaryText({
-      waiting: [{ key: 'leave', count: 2 }, { key: 'holds', count: 1 }, { key: 'renewals', count: 3 }],
-      happened: [{ key: 'issued', count: 1 }, { key: 'received', count: 3, amountMinor: 420_050 }],
+      waiting: [
+        { key: 'leave', count: 2 },
+        { key: 'holds', count: 1 },
+        { key: 'renewals', count: 3 },
+      ],
+      happened: [
+        { key: 'issued', count: 1 },
+        { key: 'received', count: 3, amountMinor: 420_050 },
+      ],
     });
     expect(text).toBe(
       [
@@ -113,9 +120,15 @@ describe('the daily summary by email', () => {
         '- 3 payments received, ₹4,200.50',
       ].join('\n'),
     );
-    expect(summaryText({ waiting: [], happened: [{ key: 'joined', count: 1 }, { key: 'received', count: 1, amountMinor: 130_000 }] })).toBe(
-      'Nothing is waiting for you.\n\nYesterday:\n- 1 new member\n- 1 payment received, ₹1,300',
-    );
+    expect(
+      summaryText({
+        waiting: [],
+        happened: [
+          { key: 'joined', count: 1 },
+          { key: 'received', count: 1, amountMinor: 130_000 },
+        ],
+      }),
+    ).toBe('Nothing is waiting for you.\n\nYesterday:\n- 1 new member\n- 1 payment received, ₹1,300');
     expect(summaryText({ waiting: [{ key: 'deposits', count: 1 }], happened: [] })).toBe('Waiting for you:\n- 1 deposit change to approve\n\nNothing to report from yesterday.');
     // A line a newer server wrote is left out, as the console leaves it out.
     expect(summaryText({ waiting: [{ key: 'unknown' as never, count: 4 }], happened: [] })).toBe('Nothing is waiting for you.\n\nNothing to report from yesterday.');
@@ -123,7 +136,10 @@ describe('the daily summary by email', () => {
 
   it('is about the first of the person’s branches where it is wanted (with every branch, the organization first); and names their branches', async () => {
     const every = ['cen', 'nth', 'sth'];
-    const at = (...wanted: (string | null)[]) => async (b: string | null) => wanted.includes(b);
+    const at =
+      (...wanted: (string | null)[]) =>
+      async (b: string | null) =>
+        wanted.includes(b);
     // Wanted for the organization (and so at every branch that follows it).
     const everywhere = at(null, 'cen', 'nth', 'sth');
     expect(await emailBranchOf(['cen'], every, everywhere)).toBe('cen');
@@ -136,7 +152,12 @@ describe('the daily summary by email', () => {
     // Wanted nowhere, or no branches at all: no email.
     expect(await emailBranchOf(['*'], every, at())).toBeUndefined();
     expect(await emailBranchOf([], every, everywhere)).toBeUndefined();
-    const names = new Map([['cen', 'Central'], ['nth', 'North'], ['sth', 'South'], ['est', 'East']]);
+    const names = new Map([
+      ['cen', 'Central'],
+      ['nth', 'North'],
+      ['sth', 'South'],
+      ['est', 'East'],
+    ]);
     expect(branchesText(['cen'], names)).toBe('Central');
     expect(branchesText(['cen', 'nth'], names)).toBe('Central and North');
     expect(branchesText(['cen', 'nth', 'sth'], names)).toBe('Central, North and South');

@@ -6,8 +6,21 @@ import { useNavigate } from 'react-router';
 import { errorText, type FieldIssue } from '../../data/api';
 import { type Book, getBook, searchBooks } from '../../data/catalogue';
 import {
-  type BookRef, deleteSite, discardSite, getSite, type Item, type ItemView, type Kind, type ListKind, publishSite, requestReview, saveSite, type SiteImage,
-  type SiteStatus, unpublishSite, uploadSiteImage,
+  type BookRef,
+  deleteSite,
+  discardSite,
+  getSite,
+  type Item,
+  type ItemView,
+  type Kind,
+  type ListKind,
+  publishSite,
+  requestReview,
+  saveSite,
+  type SiteImage,
+  type SiteStatus,
+  unpublishSite,
+  uploadSiteImage,
 } from '../../data/site';
 import { confirmAsk } from '../../shared/Ask';
 import { BookCover } from '../../shared/BookCover';
@@ -47,9 +60,25 @@ export function ImageField({ label, value, onChange, hint }: { label: string; va
       <legend>{label}</legend>
       {hint && <p className="muted small">{hint}</p>}
       <div className="image-row">
-        {value ? <img className="image-thumb" src={value.url} alt="" /> : <span className="image-thumb empty" aria-hidden="true"><Icon name="camera" /></span>}
+        {value ? (
+          <img className="image-thumb" src={value.url} alt="" />
+        ) : (
+          <span className="image-thumb empty" aria-hidden="true">
+            <Icon name="camera" />
+          </span>
+        )}
         <div className="image-actions">
-          <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/*" hidden aria-label={label} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
+          <input
+            ref={input}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/*"
+            hidden
+            aria-label={label}
+            onChange={(e) => {
+              void pick(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
           <button type="button" className="btn btn-outlined" disabled={busy} onClick={() => input.current?.click()}>
             {busy ? st.uploading : value ? st.changePicture : st.addPicture}
           </button>
@@ -126,21 +155,44 @@ export function ImagesField({ label, value, onChange, max, hint }: { label: stri
             <img className="image-thumb" src={img.url} alt="" />
             <TextField label={`${st.altText} (${i + 1})`} value={img.alt} onChange={(alt) => onChange(value.map((x, j) => (j === i ? { ...x, alt } : x)))} />
             <span className="row-buttons">
-              <button type="button" className="btn btn-text" disabled={i === 0} onClick={() => onChange(move(value, i, -1))} aria-label={st.moveUp}>↑</button>
-              <button type="button" className="btn btn-text" disabled={i === value.length - 1} onClick={() => onChange(move(value, i, 1))} aria-label={st.moveDown}>↓</button>
-              <button type="button" className="btn btn-text" onClick={() => onChange(value.filter((_, j) => j !== i))}>{st.remove}</button>
+              <button type="button" className="btn btn-text" disabled={i === 0} onClick={() => onChange(move(value, i, -1))} aria-label={st.moveUp}>
+                ↑
+              </button>
+              <button type="button" className="btn btn-text" disabled={i === value.length - 1} onClick={() => onChange(move(value, i, 1))} aria-label={st.moveDown}>
+                ↓
+              </button>
+              <button type="button" className="btn btn-text" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+                {st.remove}
+              </button>
             </span>
           </li>
         ))}
       </ul>
-      <input ref={input} type="file" accept="image/*" multiple hidden aria-label={label} onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        aria-label={label}
+        onChange={(e) => {
+          void add(e.target.files);
+          e.target.value = '';
+        }}
+      />
       {value.length < max && (
         <button type="button" className="btn btn-outlined align-start" disabled={busy} onClick={() => input.current?.click()}>
           <Icon name="plus" /> {busy ? st.uploading : st.addPictures}
         </button>
       )}
-      <span className="muted small" role="status">{progress ? st.uploadingOf(Math.min(progress.done + 1, progress.total), progress.total) : ''}</span>
-      {error && <span className="field-error" role="alert">{error}</span>}
+      <span className="muted small" role="status">
+        {progress ? st.uploadingOf(Math.min(progress.done + 1, progress.total), progress.total) : ''}
+      </span>
+      {error && (
+        <span className="field-error" role="alert">
+          {error}
+        </span>
+      )}
     </fieldset>
   );
 }
@@ -153,7 +205,16 @@ export const move = <T,>(list: T[], i: number, by: number) => {
 };
 
 /** A repeatable list of rows (FAQs, activities, notices…): add, remove and reorder. */
-export function ListEditor<T>({ legend, items, onChange, make, max, addLabel, children, hint }: {
+export function ListEditor<T>({
+  legend,
+  items,
+  onChange,
+  make,
+  max,
+  addLabel,
+  children,
+  hint,
+}: {
   legend: string;
   items: T[];
   onChange: (v: T[]) => void;
@@ -171,9 +232,15 @@ export function ListEditor<T>({ legend, items, onChange, make, max, addLabel, ch
         <div className="list-row" key={i}>
           <div className="list-row-fields">{children(item, (v) => onChange(items.map((x, j) => (j === i ? v : x))), i)}</div>
           <span className="row-buttons">
-            <button type="button" className="btn btn-text" disabled={i === 0} onClick={() => onChange(move(items, i, -1))} aria-label={st.moveUp}>↑</button>
-            <button type="button" className="btn btn-text" disabled={i === items.length - 1} onClick={() => onChange(move(items, i, 1))} aria-label={st.moveDown}>↓</button>
-            <button type="button" className="btn btn-text" onClick={() => onChange(items.filter((_, j) => j !== i))}>{st.remove}</button>
+            <button type="button" className="btn btn-text" disabled={i === 0} onClick={() => onChange(move(items, i, -1))} aria-label={st.moveUp}>
+              ↑
+            </button>
+            <button type="button" className="btn btn-text" disabled={i === items.length - 1} onClick={() => onChange(move(items, i, 1))} aria-label={st.moveDown}>
+              ↓
+            </button>
+            <button type="button" className="btn btn-text" onClick={() => onChange(items.filter((_, j) => j !== i))}>
+              {st.remove}
+            </button>
           </span>
         </div>
       ))}
@@ -197,7 +264,13 @@ export function WordsField({ label, value, onChange, hint, max }: { label: strin
       value={text}
       onChange={(v) => {
         setText(v);
-        onChange(v.split(',').map((x) => x.trim()).filter(Boolean).slice(0, max));
+        onChange(
+          v
+            .split(',')
+            .map((x) => x.trim())
+            .filter(Boolean)
+            .slice(0, max),
+        );
       }}
     />
   );
@@ -278,14 +351,24 @@ export function BookPicker({ legend, value, onChange, max, hint, notes = true }:
           const b = known[ref.bookId];
           return (
             <li key={ref.bookId}>
-              {b ? <BookCover title={b.title} author={b.authorNames.join(', ')} seed={b.id} url={b.coverUrl} size="sm" /> : <span className="image-thumb empty" aria-hidden="true"><Icon name="book" /></span>}
+              {b ? (
+                <BookCover title={b.title} author={b.authorNames.join(', ')} seed={b.id} url={b.coverUrl} size="sm" />
+              ) : (
+                <span className="image-thumb empty" aria-hidden="true">
+                  <Icon name="book" />
+                </span>
+              )}
               <div className="list-row-fields">
                 <strong>{b ? b.title : st.bookFromCatalogue}</strong>
                 {notes && <TextField label={st.bookNote} value={ref.note} onChange={(note) => onChange(value.map((x, j) => (j === i ? { ...x, note } : x)))} />}
               </div>
               <span className="row-buttons">
-                <button type="button" className="btn btn-text" disabled={i === 0} onClick={() => onChange(move(value, i, -1))} aria-label={st.moveUp}>↑</button>
-                <button type="button" className="btn btn-text" onClick={() => onChange(value.filter((_, j) => j !== i))}>{st.remove}</button>
+                <button type="button" className="btn btn-text" disabled={i === 0} onClick={() => onChange(move(value, i, -1))} aria-label={st.moveUp}>
+                  ↑
+                </button>
+                <button type="button" className="btn btn-text" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+                  {st.remove}
+                </button>
               </span>
             </li>
           );
@@ -293,7 +376,15 @@ export function BookPicker({ legend, value, onChange, max, hint, notes = true }:
       </ul>
       {value.length < max && (
         <div className="toolbar">
-          <input className="search" type="search" value={q} placeholder={st.findBook} aria-label={st.findBook} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), void search())} />
+          <input
+            className="search"
+            type="search"
+            value={q}
+            placeholder={st.findBook}
+            aria-label={st.findBook}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), void search())}
+          />
           <button type="button" className="btn btn-outlined" disabled={busy} onClick={() => void search()}>
             {st.search}
           </button>
@@ -327,7 +418,17 @@ export interface EditorState {
 }
 
 /** The bar at the top of an editor: how it stands, and Save, Preview, Publish and the rest. */
-export function PublishBar({ kind, state, onSave, onPublish, onUnpublish, onDiscard, onDelete, onReview, message }: {
+export function PublishBar({
+  kind,
+  state,
+  onSave,
+  onPublish,
+  onUnpublish,
+  onDiscard,
+  onDelete,
+  onReview,
+  message,
+}: {
   kind: Kind;
   state: EditorState;
   onSave: () => void;
@@ -390,7 +491,11 @@ export function PublishBar({ kind, state, onSave, onPublish, onUnpublish, onDisc
           )
         )}
       </div>
-      {message && text && <p className={`notice notice-${message.tone === 'ok' ? 'ok' : 'error'} publish-message`} role={message.tone === 'error' ? 'alert' : 'status'}>{text}</p>}
+      {message && text && (
+        <p className={`notice notice-${message.tone === 'ok' ? 'ok' : 'error'} publish-message`} role={message.tone === 'error' ? 'alert' : 'status'}>
+          {text}
+        </p>
+      )}
       <span className="sr-only">{kind}</span>
     </div>
   );
@@ -466,7 +571,14 @@ export type ItemInfo = Omit<Item<unknown>, 'draft'>;
  * answers, so nothing is read again behind the person's back (a second read used to replace what they had typed
  * meanwhile). The draft on screen is replaced only when an item is first read and after "Go back to the live version".
  */
-export function useSiteItem<D extends object>({ kind, id, orgId, blank, readNew = false, pathOf }: {
+export function useSiteItem<D extends object>({
+  kind,
+  id,
+  orgId,
+  blank,
+  readNew = false,
+  pathOf,
+}: {
   kind: Kind;
   /** The item; 'new' for one not saved yet; nothing for the single pages (site settings, page sections, festival greetings). */
   id?: string;
@@ -565,25 +677,37 @@ export function useSiteItem<D extends object>({ kind, id, orgId, blank, readNew 
     save: () => void e.run('save', () => send(false), st.saved),
     /** Unsaved changes (or an item never saved) are saved and published in one request; otherwise the saved draft is published. */
     publish: (ok: string) =>
-      void e.run('publish', async () => {
-        if (e.dirty || !saved) await send(true);
-        else patch(await publishSite(kind, itemId));
-      }, ok),
+      void e.run(
+        'publish',
+        async () => {
+          if (e.dirty || !saved) await send(true);
+          else patch(await publishSite(kind, itemId));
+        },
+        ok,
+      ),
     unpublish: () => void e.run('unpublish', async () => patch(await unpublishSite(kind as ListKind, itemId!)), st.takenDown),
     review: () =>
-      void e.run('review', async () => {
-        const postId = e.dirty || !saved ? await send(false) : itemId!;
-        patch(await requestReview(postId));
-      }, st.reviewSent),
+      void e.run(
+        'review',
+        async () => {
+          const postId = e.dirty || !saved ? await send(false) : itemId!;
+          patch(await requestReview(postId));
+        },
+        st.reviewSent,
+      ),
     /** Throws unpublished changes away: the one time the item is read again, to put the live copy back on screen. */
     discard: () =>
-      void e.run('discard', async () => {
-        await discardSite(kind, itemId);
-        const { draft, ...rest } = await getSite<D>(kind, itemId, orgId);
-        if (!mounted.current) return;
-        setInfo(rest);
-        e.reset(draft);
-      }, st.discarded),
+      void e.run(
+        'discard',
+        async () => {
+          await discardSite(kind, itemId);
+          const { draft, ...rest } = await getSite<D>(kind, itemId, orgId);
+          if (!mounted.current) return;
+          setInfo(rest);
+          e.reset(draft);
+        },
+        st.discarded,
+      ),
     /** Asks first (in the app's own dialog), then deletes and goes back to the list. */
     remove: (title: string, listPath: string) =>
       void confirmAsk({ title: st.deleteTitle(title), message: st.deleteConfirm, confirmLabel: st.delete, danger: true }).then((yes) => {

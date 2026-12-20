@@ -50,7 +50,10 @@ export const resetTemplateCache = () => (cached = null);
 
 export function originOf(req: Pick<Request, 'headers'>) {
   if (process.env.SITE_TEMPLATE_ORIGIN) return process.env.SITE_TEMPLATE_ORIGIN;
-  const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '').split(',')[0].trim().toLowerCase();
+  const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
   return `https://${SITE_HOSTS.includes(host) ? host : SITE_HOSTS[2]}`;
 }
 
@@ -97,7 +100,12 @@ async function postView(doc: SiteDoc, draft: PostDraft): Promise<PostView> {
 async function postPage(doc: SiteDoc, draft: PostDraft, preview: boolean): Promise<Page> {
   const view = await postView(doc, draft);
   const path = `/blog/${draft.slug}`;
-  const related = preview ? [] : (await livePosts(4)).filter((p) => p.liveSlug !== draft.slug).slice(0, 3).map(cardOf);
+  const related = preview
+    ? []
+    : (await livePosts(4))
+        .filter((p) => p.liveSlug !== draft.slug)
+        .slice(0, 3)
+        .map(cardOf);
   return {
     status: 200,
     title: draft.title,
@@ -127,10 +135,7 @@ async function branchPage(doc: SiteDoc, draft: BranchDraft, preview: boolean): P
   const snap = await (preview ? ref.get() : cachedDoc(ref));
   if (!snap.exists || snap.get('status') !== 'ACTIVE') return null;
   const branch = toPublicBranch(snap, doc.orgId);
-  const [books, posts] = await Promise.all([
-    booksById(draft.picks.map((p) => p.bookId)),
-    db.collection('sitePosts').where('liveBranchId', '==', doc.branchId).limit(12).get(),
-  ]);
+  const [books, posts] = await Promise.all([booksById(draft.picks.map((p) => p.bookId)), db.collection('sitePosts').where('liveBranchId', '==', doc.branchId).limit(12).get()]);
   const path = `/branches/${draft.slug}`;
   return {
     status: 200,
@@ -169,7 +174,11 @@ export async function resolvePage(path: string, search: URLSearchParams): Promis
     if (!doc || !doc.previewToken || token.length < 20 || token !== doc.previewToken) return missing('preview', path);
     const page = second === 'post' ? await postPage(doc, doc.draft as unknown as PostDraft, true) : await branchPage(doc, doc.draft as unknown as BranchDraft, true);
     if (!page) return missing('preview', path);
-    return { ...page, title: `Preview: ${page.title}`, main: `<p class="preview-banner" role="status">Preview of the saved draft. Only people with this link can see it; it isn’t on the website until it is published.</p>${page.main}` };
+    return {
+      ...page,
+      title: `Preview: ${page.title}`,
+      main: `<p class="preview-banner" role="status">Preview of the saved draft. Only people with this link can see it; it isn’t on the website until it is published.</p>${page.main}`,
+    };
   }
 
   if (first === 'blog' && parts.length === 1) {
@@ -214,12 +223,11 @@ export async function resolvePage(path: string, search: URLSearchParams): Promis
   }
 
   if (first === 'careers' && parts.length === 1) {
-    const [jobs, sections, settings] = await Promise.all([
-      db.collection('siteJobs').where('isLive', '==', true).get(),
-      db.doc('siteContent/sections').get(),
-      db.doc('siteContent/settings').get(),
-    ]);
-    const open = jobs.docs.map((d) => ({ id: d.id, job: d.get('live') as JobDraft })).filter((j) => j.job && !j.job.hidden).sort((a, b) => a.job.title.localeCompare(b.job.title));
+    const [jobs, sections, settings] = await Promise.all([db.collection('siteJobs').where('isLive', '==', true).get(), db.doc('siteContent/sections').get(), db.doc('siteContent/settings').get()]);
+    const open = jobs.docs
+      .map((d) => ({ id: d.id, job: d.get('live') as JobDraft }))
+      .filter((j) => j.job && !j.job.hidden)
+      .sort((a, b) => a.job.title.localeCompare(b.job.title));
     const perks = ((sections.get('live') as SectionsDraft | undefined) ?? sectionsDraft.parse({})).careerPerks;
     const email = ((settings.get('live') as SettingsDraft | undefined) ?? settingsDraft.parse({})).contact.careersEmail;
     return {
@@ -270,6 +278,10 @@ export async function handleSitePages(req: Request, res: Res) {
     res.send(fill(html, page));
   } catch (e) {
     logger.error('site: page failed', { path: url.pathname, error: e instanceof Error ? e.message : String(e) });
-    res.status(503).set('Cache-Control', 'no-store').set('Content-Type', 'text/html; charset=utf-8').send('<!doctype html><title>Stories for All</title><p>This page is unavailable just now. Please try again in a minute.</p>');
+    res
+      .status(503)
+      .set('Cache-Control', 'no-store')
+      .set('Content-Type', 'text/html; charset=utf-8')
+      .send('<!doctype html><title>Stories for All</title><p>This page is unavailable just now. Please try again in a minute.</p>');
   }
 }

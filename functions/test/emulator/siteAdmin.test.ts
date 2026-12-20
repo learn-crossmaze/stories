@@ -16,8 +16,12 @@ let sa: TestUser, editor: TestUser, bm: TestUser, lib: TestUser, otherBm: TestUs
 let org: string, central: string, north: string;
 
 const post = (over: Record<string, unknown> = {}) => ({
-  title: 'Ten books for rainy days', slug: 'ten-books-for-rainy-days', summary: 'Cosy reads.', design: 'BOOKLIST',
-  intro: 'When it pours, **read**.\n\n- Tea\n- A blanket', ...over,
+  title: 'Ten books for rainy days',
+  slug: 'ten-books-for-rainy-days',
+  summary: 'Cosy reads.',
+  design: 'BOOKLIST',
+  intro: 'When it pours, **read**.\n\n- Tea\n- A blanket',
+  ...over,
 });
 const day = (offset: number) => new Date(Date.parse(`${todayInIndia()}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
 
@@ -26,7 +30,16 @@ beforeEach(async () => {
   sa = await createUser('sa@stories.test', { superAdmin: true });
   [editor, bm, lib, otherBm] = await Promise.all(['web@stories.test', 'bm@stories.test', 'lib@stories.test', 'bm2@stories.test'].map((e) => createUser(e)));
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories for All', type: 'CORPORATE' })).orgId;
-  central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact: { phone: '7259921508' }, operatingHours: [{ day: 'MON', open: '10:00', close: '19:00' }] })).branchId;
+  central = (
+    await call<{ branchId: string }>(branches.create, sa, {
+      orgId: org,
+      code: 'CEN',
+      name: 'Central',
+      address,
+      contact: { phone: '7259921508' },
+      operatingHours: [{ day: 'MON', open: '10:00', close: '19:00' }],
+    })
+  ).branchId;
   north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
   await call(staff.setRoles, sa, { orgId: org, email: editor.email, roles: ['WEBSITE_EDITOR'], branchIds: ['*'] });
   await call(staff.setRoles, sa, { orgId: org, email: bm.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [central] });
@@ -87,7 +100,8 @@ describe('website: blog posts', () => {
     expect(html).toContain('<link rel="canonical" href="https://storiesforall.in/blog/ten-books-for-rainy-days" />');
     expect(html).toContain('"@type":"BlogPosting"');
     // The site's default social card gives way to the page's own picture, so a shared link shows one.
-    const template = '<head>\n    <meta property="og:image" content="https://storiesforall.in/og-image.png" />\n    <meta property="og:image:width" content="1200" />\n<!--ssr:head--></head><main><!--ssr:main--></main>';
+    const template =
+      '<head>\n    <meta property="og:image" content="https://storiesforall.in/og-image.png" />\n    <meta property="og:image:width" content="1200" />\n<!--ssr:head--></head><main><!--ssr:main--></main>';
     const withImage = fill(template, { ...page, image: 'https://example.com/cover.jpg' });
     expect(withImage.match(/property="og:image"/g)).toHaveLength(1);
     expect(withImage).toContain('content="https://example.com/cover.jpg"');
@@ -107,9 +121,15 @@ describe('website: blog posts', () => {
 
 describe('website: branch pages', () => {
   const page = (over: Record<string, unknown> = {}) => ({
-    slug: 'central', tagline: 'Your neighbourhood library', intro: 'Two floors of books.', amenities: ['WIFI', 'KIDS_CORNER'],
+    slug: 'central',
+    tagline: 'Your neighbourhood library',
+    intro: 'Two floors of books.',
+    amenities: ['WIFI', 'KIDS_CORNER'],
     librarian: { name: 'Priya Rao', title: 'Head librarian', bio: 'Loves picture books.', since: 2026, languages: ['Kannada', 'English'], favourites: ['Matilda'] },
-    notices: [{ text: 'Closed for Diwali', from: day(2), to: day(3), closed: true }, { text: 'Old notice', from: day(-9), to: day(-8) }],
+    notices: [
+      { text: 'Closed for Diwali', from: day(2), to: day(3), closed: true },
+      { text: 'Old notice', from: day(-9), to: day(-8) },
+    ],
     ...over,
   });
 
@@ -138,7 +158,12 @@ describe('website: branch pages', () => {
 describe('website: promotions, settings, publish all', () => {
   it('only the website team runs promotions; the website shows those running today', async () => {
     expect(await failure(call(site.save, bm, { kind: 'promotion', draft: { title: 'Diwali offer', startOn: day(0), endOn: day(5) } }))).toBe('FORBIDDEN');
-    const running = (await call<{ id: string }>(site.save, editor, { kind: 'promotion', draft: { title: 'Diwali offer', message: 'One month free', code: 'diwali25', startOn: day(0), endOn: day(5), placement: 'BAR' } })).id;
+    const running = (
+      await call<{ id: string }>(site.save, editor, {
+        kind: 'promotion',
+        draft: { title: 'Diwali offer', message: 'One month free', code: 'diwali25', startOn: day(0), endOn: day(5), placement: 'BAR' },
+      })
+    ).id;
     const later = (await call<{ id: string }>(site.save, editor, { kind: 'promotion', draft: { title: 'Christmas', startOn: day(30), endOn: day(35) } })).id;
     await call(site.publish, editor, { kind: 'promotion', id: running });
     await call(site.publish, editor, { kind: 'promotion', id: later });
@@ -175,10 +200,24 @@ describe('website: promotions, settings, publish all', () => {
 describe('website: enquiries, calls, jobs, testimonials, sections', () => {
   const reply = () => {
     const r = { code: 0, body: undefined as unknown };
-    const res = { status(n: number) { r.code = n; return res; }, set() { return res; }, json(b: unknown) { r.body = b; }, send(b?: unknown) { r.body = b; } };
+    const res = {
+      status(n: number) {
+        r.code = n;
+        return res;
+      },
+      set() {
+        return res;
+      },
+      json(b: unknown) {
+        r.body = b;
+      },
+      send(b?: unknown) {
+        r.body = b;
+      },
+    };
     return { r, res };
   };
-  const post = (path: string, body: unknown, ip = '203.0.113.7') => ({ method: 'POST', path, url: path, body, headers: { 'x-forwarded-for': ip }, ip } as never);
+  const post = (path: string, body: unknown, ip = '203.0.113.7') => ({ method: 'POST', path, url: path, body, headers: { 'x-forwarded-for': ip }, ip }) as never;
 
   it('saves enquiries from the website, alerts the branch managers, and shows them to the right people', async () => {
     const { r, res } = reply();
@@ -235,7 +274,10 @@ describe('website: enquiries, calls, jobs, testimonials, sections', () => {
   });
 
   it('keeps job applications with their CV private, and lists the jobs on Careers', async () => {
-    const { id: jobId } = await call<{ id: string }>(site.save, editor, { kind: 'job', draft: { title: 'Librarian', location: 'Stories Central', overview: 'Help readers find books.', responsibilities: ['Run storytime'] } });
+    const { id: jobId } = await call<{ id: string }>(site.save, editor, {
+      kind: 'job',
+      draft: { title: 'Librarian', location: 'Stories Central', overview: 'Help readers find books.', responsibilities: ['Run storytime'] },
+    });
     await call(site.publish, editor, { kind: 'job', id: jobId });
     const page = await resolvePage('/careers', new URLSearchParams());
     expect(page.main).toContain('Librarian');
@@ -252,14 +294,20 @@ describe('website: enquiries, calls, jobs, testimonials, sections', () => {
     // Not a branch's enquiry: branch managers don't see it.
     expect(await failure(call(inbox.resumeFile, bm, { id: sub.id }, null))).toBe('NOT_FOUND');
     const notPdf = reply();
-    await handleSitePublic(post('/api/submit', { form: 'JOB', name: 'Ravi Kumar', phone: '9876543210', resume: { name: 'x.exe', data: Buffer.from('MZ....').toString('base64') } }, '198.51.100.1'), notPdf.res as never);
+    await handleSitePublic(
+      post('/api/submit', { form: 'JOB', name: 'Ravi Kumar', phone: '9876543210', resume: { name: 'x.exe', data: Buffer.from('MZ....').toString('base64') } }, '198.51.100.1'),
+      notPdf.res as never,
+    );
     expect(notPdf.r.code).toBe(400);
   });
 
   it('counts taps on call and WhatsApp buttons, without keeping who tapped', async () => {
     for (const channel of ['phone', 'whatsapp', 'phone']) {
       const { res } = reply();
-      await handleSitePublic(post('/api/tap', JSON.stringify({ channel, number: '+91 72599 21508', branch: 'Central', page: '/branches/central', place: 'Visit us', device: 'Phone', visit: 'abc123def' })), res as never);
+      await handleSitePublic(
+        post('/api/tap', JSON.stringify({ channel, number: '+91 72599 21508', branch: 'Central', page: '/branches/central', place: 'Visit us', device: 'Phone', visit: 'abc123def' })),
+        res as never,
+      );
     }
     const { items } = await call<{ items: { channel: string; number: string }[] }>(inbox.calls, editor, { days: 7 }, null);
     expect(items.map((i) => i.channel).sort()).toEqual(['phone', 'phone', 'whatsapp']);
@@ -299,7 +347,10 @@ describe('website: enquiries, calls, jobs, testimonials, sections', () => {
   it('publishes testimonials, page sections and contact details to the website', async () => {
     const { id: t } = await call<{ id: string }>(site.save, editor, { kind: 'testimonial', draft: { quote: 'My daughter reads a book a day now!', name: 'Meera S.', detail: 'Member since 2026' } });
     await call(site.publish, editor, { kind: 'testimonial', id: t });
-    await call(site.save, editor, { kind: 'sections', draft: { promises: [{ title: 'No due dates', text: 'Keep it while you read.' }], faqs: [{ q: 'Can I pause my plan?', a: 'Yes, at your branch.' }] } });
+    await call(site.save, editor, {
+      kind: 'sections',
+      draft: { promises: [{ title: 'No due dates', text: 'Keep it while you read.' }], faqs: [{ q: 'Can I pause my plan?', a: 'Yes, at your branch.' }] },
+    });
     await call(site.publish, editor, { kind: 'sections' });
     await call(site.save, editor, { kind: 'settings', draft: { contact: { email: 'hello@storiesforall.in' }, banner: { heading: 'Every book begins a', highlight: 'new story.' } } });
     await call(site.publish, editor, { kind: 'settings' });
@@ -314,10 +365,13 @@ describe('website: enquiries, calls, jobs, testimonials, sections', () => {
   it('lists who can change the website, and who hears about enquiries', async () => {
     const { people } = await call<{ people: { email: string; level: string }[] }>(inbox.admins, editor, {}, null);
     expect(Object.fromEntries(people.map((p) => [p.email, p.level]))).toMatchObject({
-      'sa@stories.test': 'MANAGER', 'web@stories.test': 'MANAGER', 'bm@stories.test': 'BRANCH', 'lib@stories.test': 'WRITER',
+      'sa@stories.test': 'MANAGER',
+      'web@stories.test': 'MANAGER',
+      'bm@stories.test': 'BRANCH',
+      'lib@stories.test': 'WRITER',
     });
     await call(inbox.saveConnections, editor, { alerts: ['WEB@stories.test'], alertBranchManagers: false });
-    expect((await call<{ alerts: string[]; alertBranchManagers: boolean }>(inbox.connections, editor, {}, null))).toMatchObject({ alerts: ['web@stories.test'], alertBranchManagers: false });
+    expect(await call<{ alerts: string[]; alertBranchManagers: boolean }>(inbox.connections, editor, {}, null)).toMatchObject({ alerts: ['web@stories.test'], alertBranchManagers: false });
     expect(await failure(call(inbox.saveConnections, editor, { alerts: ['nobody@stories.test'], alertBranchManagers: true }))).toBe('USER_NOT_FOUND');
   });
 });

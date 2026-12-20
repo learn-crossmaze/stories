@@ -95,9 +95,25 @@ function Connection({ orgId, data, onSaved }: { orgId: string; data: MetaSetting
         <TextField name="pageId" label={eq.fbPageId} hint={eq.fbPageIdHint} value={f.pageId} onChange={(pageId) => setF({ ...f, pageId })} autoComplete="off" />
         <TextField name="pageName" label={eq.fbPageName} value={f.pageName} onChange={(pageName) => setF({ ...f, pageName })} autoComplete="off" />
         <div className="span-2">
-          <TextField name="pageToken" label={eq.fbPageToken} type="password" hint={keyHint(data.keys.pageToken)} value={keys.pageToken} onChange={(pageToken) => setKeys({ ...keys, pageToken })} autoComplete="new-password" />
+          <TextField
+            name="pageToken"
+            label={eq.fbPageToken}
+            type="password"
+            hint={keyHint(data.keys.pageToken)}
+            value={keys.pageToken}
+            onChange={(pageToken) => setKeys({ ...keys, pageToken })}
+            autoComplete="new-password"
+          />
         </div>
-        <TextField name="appSecret" label={eq.fbAppSecret} type="password" hint={keyHint(data.keys.appSecret)} value={keys.appSecret} onChange={(appSecret) => setKeys({ ...keys, appSecret })} autoComplete="new-password" />
+        <TextField
+          name="appSecret"
+          label={eq.fbAppSecret}
+          type="password"
+          hint={keyHint(data.keys.appSecret)}
+          value={keys.appSecret}
+          onChange={(appSecret) => setKeys({ ...keys, appSecret })}
+          autoComplete="new-password"
+        />
         <TextField
           name="verifyToken"
           label={eq.fbVerifyToken}
@@ -108,7 +124,14 @@ function Connection({ orgId, data, onSaved }: { orgId: string; data: MetaSetting
           autoComplete="new-password"
         />
         <div className="span-2">
-          <SelectField name="defaultBranchId" label={eq.fbDefaultBranch} hint={eq.fbDefaultBranchHint} value={f.defaultBranchId} onChange={(defaultBranchId) => setF({ ...f, defaultBranchId })} options={branchOptions} />
+          <SelectField
+            name="defaultBranchId"
+            label={eq.fbDefaultBranch}
+            hint={eq.fbDefaultBranchHint}
+            value={f.defaultBranchId}
+            onChange={(defaultBranchId) => setF({ ...f, defaultBranchId })}
+            options={branchOptions}
+          />
         </div>
         <fieldset className="choices span-2">
           <legend>{eq.fbForms}</legend>
@@ -118,7 +141,13 @@ function Connection({ orgId, data, onSaved }: { orgId: string; data: MetaSetting
               <span>
                 {x.name || x.formId} <span className="muted small mono">{x.formId}</span>
               </span>
-              <SelectField name={`forms.${i}.branchId`} label={eq.fbFormBranch} value={x.branchId} onChange={(branchId) => setForms((list) => list.map((y, j) => (j === i ? { ...y, branchId } : y)))} options={branchOptions} />
+              <SelectField
+                name={`forms.${i}.branchId`}
+                label={eq.fbFormBranch}
+                value={x.branchId}
+                onChange={(branchId) => setForms((list) => list.map((y, j) => (j === i ? { ...y, branchId } : y)))}
+                options={branchOptions}
+              />
               <button type="button" className="btn btn-text" onClick={() => setForms((list) => list.filter((_, j) => j !== i))}>
                 {eq.fbRemoveForm(x.name || x.formId)}
               </button>
@@ -186,9 +215,7 @@ function Leads({ orgId, data, onChanged }: { orgId: string; data: MetaSettings; 
               {data.leads.map((l) => (
                 <tr key={l.id}>
                   <td className="nowrap">{l.receivedAt ? when(new Date(l.receivedAt)) : '—'}</td>
-                  <td className="mono small">
-                    {l.enquiryId ? <Link to={paths.adminEnquiry(l.enquiryId)}>{eq.openEnquiry}</Link> : l.id}
-                  </td>
+                  <td className="mono small">{l.enquiryId ? <Link to={paths.adminEnquiry(l.enquiryId)}>{eq.openEnquiry}</Link> : l.id}</td>
                   <td className="small">
                     {data.forms[l.formId]?.name || l.formId}
                     {l.branchId && <span className="muted"> · {branchName(l.branchId)}</span>}

@@ -27,8 +27,7 @@ vi.mock('firebase/functions', () => ({
     world.calls.push(data);
     if (data.action === 'vault-list') return { data: { entries: world.entries, canManage: world.canManage } };
     if (data.action === 'vault-show') return { data: { value: SECRET } };
-    if (data.action === 'vault-choices')
-      return { data: { roles: [{ id: 'LIBRARIAN', label: 'Librarian', custom: false }], staff: [{ uid: 'u2', name: 'Ravi Kumar' }] } };
+    if (data.action === 'vault-choices') return { data: { roles: [{ id: 'LIBRARIAN', label: 'Librarian', custom: false }], staff: [{ uid: 'u2', name: 'Ravi Kumar' }] } };
     if (data.action === 'vault-report') return { data: { shows: [] } };
     return { data: { vaultEntryId: 'v1' } };
   },

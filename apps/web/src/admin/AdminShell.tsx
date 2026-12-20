@@ -131,14 +131,7 @@ function AccountMenu() {
 
   return (
     <div className="account" ref={ref}>
-      <button
-        ref={button}
-        type="button"
-        className="account-button"
-        aria-expanded={open}
-        aria-controls={menuId}
-        onClick={() => setOpen((o) => !o)}
-      >
+      <button ref={button} type="button" className="account-button" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen((o) => !o)}>
         {/* Named by what it shows (WCAG 2.5.3), with words for those who don't see it; on a phone the name is hidden
             from sight only. */}
         <span className="sr-only">{`${t.accountMenu}: `}</span>
@@ -423,13 +416,7 @@ function Shell() {
               )}
               <HelpButton />
               <QuickFind />
-              <button
-                type="button"
-                className={`icon-button refresh-button${refreshing ? ' spinning' : ''}`}
-                aria-label={t.refreshPage}
-                title={t.refreshPage}
-                onClick={refresh}
-              >
+              <button type="button" className={`icon-button refresh-button${refreshing ? ' spinning' : ''}`} aria-label={t.refreshPage} title={t.refreshPage} onClick={refresh}>
                 <Icon name="refresh" />
               </button>
               <NotificationBell />

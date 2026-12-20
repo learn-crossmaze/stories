@@ -26,7 +26,18 @@ describe('branch settings', () => {
 
   it("uses a branch's own timings for a shift, else the shift's, as the server does", () => {
     const evening = { start: '14:00', end: '22:00', breakMinutes: 30, graceMinutes: 10, halfDayMinutes: 240, fullDayMinutes: 540 };
-    const shift = { id: 's1', name: 'Morning', status: 'ACTIVE', start: '09:30', end: '18:00', breakMinutes: 30, graceMinutes: 10, halfDayMinutes: 240, fullDayMinutes: 480, branches: { b2: evening } } as Shift;
+    const shift = {
+      id: 's1',
+      name: 'Morning',
+      status: 'ACTIVE',
+      start: '09:30',
+      end: '18:00',
+      breakMinutes: 30,
+      graceMinutes: 10,
+      halfDayMinutes: 240,
+      fullDayMinutes: 480,
+      branches: { b2: evening },
+    } as Shift;
     expect(timingsAt(shift, 'b2')).toEqual(evening);
     expect(timingsAt(shift, 'b1')).toMatchObject({ start: '09:30', end: '18:00', fullDayMinutes: 480 });
     // Head office staff have no branch.

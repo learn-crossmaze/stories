@@ -102,6 +102,13 @@ export const referralRewardMachine = new StateMachine<ReferralRewardStatus>({
   states: { AVAILABLE: "waiting for the referrer's next plan", USED: 'used on a plan that was paid' },
   initial: ['AVAILABLE'],
   transitions: [
-    { from: 'AVAILABLE', to: 'USED', note: 'The plan it came off was paid (at the counter or online).', permission: 'payments.recordOffline', by: ['member', 'system'], action: ['payment.recordOffline', 'payment.online'] },
+    {
+      from: 'AVAILABLE',
+      to: 'USED',
+      note: 'The plan it came off was paid (at the counter or online).',
+      permission: 'payments.recordOffline',
+      by: ['member', 'system'],
+      action: ['payment.recordOffline', 'payment.online'],
+    },
   ],
 });

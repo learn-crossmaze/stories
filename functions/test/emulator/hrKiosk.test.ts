@@ -141,7 +141,7 @@ describe('setting a kiosk up', () => {
   });
 });
 
-describe("a kiosk where the branch checks where staff check in", () => {
+describe('a kiosk where the branch checks where staff check in', () => {
   const CENTRAL = { lat: 12.9716, lng: 77.5946 };
   /** A point `metres` north of the branch (one degree of latitude is about 111,195 m). */
   const near = (metres: number, accuracy = 10) => ({ lat: CENTRAL.lat + metres / 111_195, lng: CENTRAL.lng, accuracy });
@@ -153,7 +153,8 @@ describe("a kiosk where the branch checks where staff check in", () => {
 
   it('is set up only at the branch: the device says where it is, and far away is refused with a plain reason', async () => {
     const s = secret();
-    const make = (position?: ReturnType<typeof near>) => call<{ kioskId: string }>(kiosk.create, bm, { orgId: org, branchId: central, name: 'Front door', secret: s, ...(position ? { position } : {}) });
+    const make = (position?: ReturnType<typeof near>) =>
+      call<{ kioskId: string }>(kiosk.create, bm, { orgId: org, branchId: central, name: 'Front door', secret: s, ...(position ? { position } : {}) });
     expect(await failure(make())).toBe('LOCATION_NEEDED');
     const far = await make(near(5000)).catch((e: { message: string; details: { reason: string } }) => e);
     expect(far).toMatchObject({ details: { reason: 'OUTSIDE_AREA' } });
@@ -192,7 +193,10 @@ describe('what the kiosk shows', () => {
   it('the branch and the time, and first names and photos only; a wrong key gets nothing', async () => {
     const { key, kioskId } = await makeKiosk(bm, central);
     const state = await api(key, 'GET');
-    expect(state).toMatchObject({ status: 200, body: { ok: true, kiosk: { name: 'Front door', branchName: 'Central' }, org: { name: 'Stories Corporate' }, needsPosition: false, sleep: { mode: 'HOURS' } } });
+    expect(state).toMatchObject({
+      status: 200,
+      body: { ok: true, kiosk: { name: 'Front door', branchName: 'Central' }, org: { name: 'Stories Corporate' }, needsPosition: false, sleep: { mode: 'HOURS' } },
+    });
     expect((await db.doc(`orgs/${org}/kiosks/${kioskId}`).get()).get('lastSeenAt')).toBeTruthy();
     const roster = await api(key, 'GET', undefined, { part: 'roster' });
     const people = roster.body.people as Record<string, unknown>[];
@@ -332,21 +336,28 @@ describe('checking in and out at the kiosk', () => {
     expect((await auditEntries(org, 'kiosk.cardRenewed'))[0]).toMatchObject({ entityId: workerId, after: { people: 1 } });
   });
 
-  it("an overnight shift left open: closed by a tap soon after it ends, else the tap checks in for tonight and yesterday stays a missed check-out; a field day counts on the day it is for", async () => {
+  it('an overnight shift left open: closed by a tap soon after it ends, else the tap checks in for tonight and yesterday stays a missed check-out; a field day counts on the day it is for', async () => {
     const yesterday = businessDate(Date.now() - 86_400_000);
     const { shiftId } = await call<{ shiftId: string }>(schedule.saveShift, sa, { orgId: org, name: 'Night', start: '22:00', end: '06:00', breakMinutes: 30, graceMinutes: 10 });
     await call(schedule.assignShift, bm, { orgId: org, employeeId: workerId, shiftId, weeklyOffs: null });
     await call(schedule.assignShift, northBm, { orgId: org, employeeId: otherId, shiftId, weeklyOffs: null });
     await setPin(other, '2580');
     const openNight = (employeeId: string, branchId: string) =>
-      db.doc(`orgs/${org}/attendance/${employeeId}_${yesterday}`).set({ orgId: org, employeeId, branchId, date: yesterday, checkIn: Timestamp.fromMillis(atIST(yesterday, '22:00')), checkOut: null, status: 'PRESENT', source: 'KIOSK' });
+      db
+        .doc(`orgs/${org}/attendance/${employeeId}_${yesterday}`)
+        .set({ orgId: org, employeeId, branchId, date: yesterday, checkIn: Timestamp.fromMillis(atIST(yesterday, '22:00')), checkOut: null, status: 'PRESENT', source: 'KIOSK' });
     await openNight(workerId, central);
     await openNight(otherId, north);
     // Yesterday the North employee worked here: the field day of the day being closed lets them out at this kiosk.
-    await db.doc(`orgs/${org}/fieldDays/${otherId}_${yesterday}`).set({ orgId: org, employeeId: otherId, branchId: north, date: yesterday, kind: 'BRANCH', atBranchId: central, atBranchName: 'Central' });
+    await db
+      .doc(`orgs/${org}/fieldDays/${otherId}_${yesterday}`)
+      .set({ orgId: org, employeeId: otherId, branchId: north, date: yesterday, kind: 'BRANCH', atBranchId: central, atBranchName: 'Central' });
     const morning = atIST(today, '07:00');
     expect(await kiosk.kioskPunch(org, kioskId, { employeeId: otherId, pin: '2580' }, morning)).toMatchObject({ punch: 'OUT', date: yesterday });
-    expect((await db.doc(`orgs/${org}/attendance/${otherId}_${yesterday}`).get()).data()).toMatchObject({ outPlace: { how: 'KIOSK', branchId: central }, fieldDay: { kind: 'BRANCH', branchId: central } });
+    expect((await db.doc(`orgs/${org}/attendance/${otherId}_${yesterday}`).get()).data()).toMatchObject({
+      outPlace: { how: 'KIOSK', branchId: central },
+      fieldDay: { kind: 'BRANCH', branchId: central },
+    });
     // That evening they are back at North: no field day here today, so this kiosk doesn't know them.
     expect(await failure(kiosk.kioskPunch(org, kioskId, { employeeId: otherId, pin: '2580' }, atIST(today, '21:45')))).toBe('NOT_FOUND');
     // The Central employee forgot to check out this morning and comes for tonight's shift: a check-in for today.
@@ -387,7 +398,7 @@ describe('checking in and out at the kiosk', () => {
     expect(await api(key, 'GET', undefined, {}, '203.0.113.99')).toMatchObject({ status: 429 });
   });
 
-  it("counts everyone together within the organization: made-up keys from ever new addresses stop once its hour is used up; a made-up organization writes nothing", async () => {
+  it('counts everyone together within the organization: made-up keys from ever new addresses stop once its hour is used up; a made-up organization writes nothing', async () => {
     await awayFromTheHour();
     // A wrong key of a real organization counts against it (a visitor's address can be made up, the cap can't).
     expect(await api(`${org}.madeup.${secret()}`, 'GET', undefined, {}, '203.0.113.6')).toMatchObject({ status: 401, body: { reason: 'KIOSK_OFF' } });

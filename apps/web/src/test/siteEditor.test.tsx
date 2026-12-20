@@ -20,7 +20,13 @@ const requestReview = vi.fn();
 const deleteSite = vi.fn();
 vi.mock('../data/site', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/site')>()),
-  getSite, saveSite, publishSite, unpublishSite, discardSite, requestReview, deleteSite,
+  getSite,
+  saveSite,
+  publishSite,
+  unpublishSite,
+  discardSite,
+  requestReview,
+  deleteSite,
 }));
 
 const { PublishBar, useSiteItem } = await import('../admin/website/kit');
@@ -29,8 +35,22 @@ const { ApiError } = await import('../data/api');
 const { t } = await import('../strings');
 
 const view = (over: Partial<ItemView> = {}): ItemView => ({
-  id: 'p1', exists: true, status: 'CHANGED', isLive: true, changed: true, liveSlug: null, liveOn: null, previewToken: null, review: null,
-  updatedAt: '2026-11-12T10:00:00.000Z', updatedBy: 'Priya', publishedAt: null, publishedBy: null, canPublish: true, canDelete: true, ...over,
+  id: 'p1',
+  exists: true,
+  status: 'CHANGED',
+  isLive: true,
+  changed: true,
+  liveSlug: null,
+  liveOn: null,
+  previewToken: null,
+  review: null,
+  updatedAt: '2026-11-12T10:00:00.000Z',
+  updatedBy: 'Priya',
+  publishedAt: null,
+  publishedBy: null,
+  canPublish: true,
+  canDelete: true,
+  ...over,
 });
 const stored = (draft: Draft, over: Partial<ItemView> = {}): Item<Draft> => ({ ...view(over), kind: 'promotion', orgId: null, branchName: null, createdBy: 'Priya', draft });
 
@@ -51,7 +71,15 @@ function Editor() {
   if (item.error || !d) return <p role="alert">{item.error}</p>;
   return (
     <>
-      <PublishBar kind="promotion" message={item.e.message} state={item.state} onSave={item.save} onPublish={() => item.publish('Published.')} onUnpublish={item.saved ? item.unpublish : undefined} onDiscard={item.discard} />
+      <PublishBar
+        kind="promotion"
+        message={item.e.message}
+        state={item.state}
+        onSave={item.save}
+        onPublish={() => item.publish('Published.')}
+        onUnpublish={item.saved ? item.unpublish : undefined}
+        onDiscard={item.discard}
+      />
       <label>
         Title
         <input value={d.title} onChange={(ev) => item.e.update({ title: ev.target.value })} />

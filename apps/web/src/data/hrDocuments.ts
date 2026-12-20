@@ -64,13 +64,22 @@ export const DEFAULT_DOCUMENT_TYPES: DocumentType[] = [
   { id: 'appointment-letter', name: 'Appointment letter', category: 'CONTRACT', required: false, hasExpiry: false, reminderDays: 30, selfUpload: false, checklistKey: null, status: 'ACTIVE' },
   { id: 'offer-letter-issued', name: 'Offer letter', category: 'CONTRACT', required: false, hasExpiry: false, reminderDays: 30, selfUpload: false, checklistKey: null, status: 'ACTIVE' },
   { id: 'education', name: 'Education certificate', category: 'EDUCATION', required: false, hasExpiry: false, reminderDays: 30, selfUpload: true, checklistKey: null, status: 'ACTIVE' },
-  { id: 'previous-employment', name: 'Previous employment letter', category: 'EMPLOYMENT', required: false, hasExpiry: false, reminderDays: 30, selfUpload: true, checklistKey: null, status: 'ACTIVE' },
+  {
+    id: 'previous-employment',
+    name: 'Previous employment letter',
+    category: 'EMPLOYMENT',
+    required: false,
+    hasExpiry: false,
+    reminderDays: 30,
+    selfUpload: true,
+    checklistKey: null,
+    status: 'ACTIVE',
+  },
   { id: 'driving-licence', name: 'Driving licence', category: 'IDENTITY', required: false, hasExpiry: true, reminderDays: 30, selfUpload: true, checklistKey: null, status: 'ACTIVE' },
   { id: 'police-verification', name: 'Police verification', category: 'OTHER', required: false, hasExpiry: true, reminderDays: 45, selfUpload: false, checklistKey: null, status: 'ACTIVE' },
 ];
 
-const toDoc = (id: string, data: Record<string, unknown>) =>
-  ({ ...data, id, uploadedAt: toDate(data.uploadedAt) }) as EmployeeDocument;
+const toDoc = (id: string, data: Record<string, unknown>) => ({ ...data, id, uploadedAt: toDate(data.uploadedAt) }) as EmployeeDocument;
 
 /** The org's document types: defaults, overridden or extended by its own. */
 export async function listDocumentTypes(orgId: string): Promise<DocumentType[]> {
@@ -96,15 +105,8 @@ const inDays = (n: number) => addDays(todayIST(), n);
  * serve these shapes only (a count without its orderBy has no index).
  */
 const queueQuery = (orgId: string, scope: string[] | 'ALL', constraints: QueryConstraint[]) =>
-  query(
-    collectionGroup(db(), 'documents'),
-    where('orgId', '==', orgId),
-    ...scoped('branchId', scope),
-    ...constraints,
-    limit(200),
-  );
-const queueList = async (orgId: string, scope: string[] | 'ALL', constraints: QueryConstraint[]) =>
-  (await getDocs(queueQuery(orgId, scope, constraints))).docs.map((d) => toDoc(d.id, d.data()));
+  query(collectionGroup(db(), 'documents'), where('orgId', '==', orgId), ...scoped('branchId', scope), ...constraints, limit(200));
+const queueList = async (orgId: string, scope: string[] | 'ALL', constraints: QueryConstraint[]) => (await getDocs(queueQuery(orgId, scope, constraints))).docs.map((d) => toDoc(d.id, d.data()));
 const awaitingReview = () => [where('status', '==', 'PENDING'), orderBy('uploadedAt', 'asc')];
 const markedExpired = () => [where('status', '==', 'EXPIRED'), orderBy('expiresOn', 'desc')];
 
@@ -157,10 +159,7 @@ const decodedBytes = (base64: string) => Math.floor((base64.length * 3) / 4) - (
  * image, and a photo that would not get smaller or cannot be read by this browser go as they are. Refuses, in
  * plain words, what is still over the server's limit. `shrink` is replaceable for tests.
  */
-export async function prepareDocument(
-  file: File,
-  shrink: (file: File, maxSide: number) => Promise<string> = shrinkToJpeg,
-): Promise<{ fileName: string; content: string }> {
+export async function prepareDocument(file: File, shrink: (file: File, maxSide: number) => Promise<string> = shrinkToJpeg): Promise<{ fileName: string; content: string }> {
   if ((file.type === 'image/jpeg' || file.type === 'image/png') && file.size > SHRINK_ABOVE_BYTES) {
     // A very large photo can fail to decode on a phone: then the original goes, if it fits.
     const small = await shrink(file, DOCUMENT_MAX_SIDE).catch(() => '');

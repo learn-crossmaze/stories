@@ -29,7 +29,8 @@ export const cb = {
   purpose: { SUBSCRIPTION: 'Plan', DELIVERY_FEE: 'Delivery fee', REFUND: 'Refund', DEPOSIT_REFUND: 'Deposit refund' } as Record<string, string>,
 
   // ---- the page
-  intro: 'The cash at your branch: cash payments taken at the counter come in by themselves; enter any other cash in or out with a reason, keep the petty cash, hand cash over to the accountant and close the day with the count.',
+  intro:
+    'The cash at your branch: cash payments taken at the counter come in by themselves; enter any other cash in or out with a reason, keep the petty cash, hand cash over to the accountant and close the day with the count.',
   tabsLabel: 'Show',
   tabs: { day: 'Day', petty: 'Petty cash', handovers: 'Handovers', closes: 'Closes' },
   drawer: 'Cash in hand',
@@ -169,7 +170,8 @@ export const cb = {
   receiveBody: (amount: string, from: string, branch: string) => `${from} handed over ${amount} from ${branch}. Count it and type the amount you counted.`,
   counted: 'Amount counted (₹)',
   countedError: 'Type the amount you counted, ₹0 or more.',
-  differs: (diffMinor: number, money: (m: number) => string) => `That is ${money(Math.abs(diffMinor))} ${diffMinor < 0 ? 'short' : 'over'}. Say what you found below; both of you, and those who receive cash, are told.`,
+  differs: (diffMinor: number, money: (m: number) => string) =>
+    `That is ${money(Math.abs(diffMinor))} ${diffMinor < 0 ? 'short' : 'over'}. Say what you found below; both of you, and those who receive cash, are told.`,
   receiveNote: 'What you found',
   receiveNoteError: 'The count differs: say what you found.',
   receiveSave: 'Confirm the count',
@@ -186,7 +188,8 @@ export const cb = {
   // ---- closing the day
   closeDay: 'Close the day',
   closeTitle: (day: string) => `Close ${day}`,
-  closeBody: 'Count the cash in the drawer and type what you counted. A difference from the book is entered on this day with your note, and those who receive cash for the organization are told. Nothing more can be entered on this day afterwards: cash taken later counts towards the next day.',
+  closeBody:
+    'Count the cash in the drawer and type what you counted. A difference from the book is entered on this day with your note, and those who receive cash for the organization are told. Nothing more can be entered on this day afterwards: cash taken later counts towards the next day.',
   expected: (amount: string) => `The book says ${amount} should be in the drawer.`,
   byNotes: 'Count by notes and coins',
   byNotesHint: 'Optional: type how many of each, and the total is added up for you.',

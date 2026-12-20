@@ -4,8 +4,7 @@ import { ask, end, EVERYONE, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'training',
   title: 'The Training hub',
-  summary:
-    'A slide deck for every Help guide, with your progress kept as you go, and for managers, how far their staff have got.',
+  summary: 'A slide deck for every Help guide, with your progress kept as you go, and for managers, how far their staff have got.',
   where: 'Help and training → Training hub',
   roles: EVERYONE,
   routes: [paths.adminTraining],
@@ -21,7 +20,7 @@ export const guide: Guide = {
       ],
     },
     {
-      title: 'Follow your staff\'s training',
+      title: "Follow your staff's training",
       steps: [
         'Managers who can see staff (Branch Owners, Senior Librarians, HR) open the "Staff progress" tab.',
         'Choose the branch (with every branch, "Head office" lists those who work at every branch). Each person shows the decks for their roles they have finished, the slides seen, and when they last trained.',

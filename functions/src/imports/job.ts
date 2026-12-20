@@ -205,7 +205,8 @@ async function verifyPage(ctx: CheckContext, batch: DocumentSnapshot, cursor: nu
       // Refused: nothing is removed, and the report says which rows hold it back. An import a Super Admin stopped goes
       // back to stopped (some of its rows were never imported, or already rolled back), any other to imported.
       await settle(ctx.orgId, batch, batch.get('stopped') ? 'STOPPED' : 'DONE', {
-        phase: null, cursor: 0,
+        phase: null,
+        cursor: 0,
         rollbackRefused: { count: blocked, rows: sample.docs.map((d) => ({ n: d.get('n') as number, reason: d.get('blocker') as string })), at: FieldValue.serverTimestamp() },
         heartbeatAt: FieldValue.serverTimestamp(),
       });
@@ -277,7 +278,9 @@ async function settle(orgId: string, batch: DocumentSnapshot, to: ImportStatus, 
 async function finish(orgId: string, batch: DocumentSnapshot, to: ImportStatus) {
   const counts = await countRows(orgId, batch.id);
   await settle(orgId, batch, to, {
-    phase: null, cursor: 0, counts,
+    phase: null,
+    cursor: 0,
+    counts,
     [`${to === 'CHECKED' ? 'checked' : to === 'DONE' ? 'imported' : 'rolledBack'}At`]: FieldValue.serverTimestamp(),
     heartbeatAt: FieldValue.serverTimestamp(),
   });
@@ -293,7 +296,11 @@ export async function runImportTask(orgId: string, taskId: string): Promise<void
 
 /** Maintenance (every 15 minutes): a batch whose slices stopped is queued again. */
 export async function resumeStalledImports(): Promise<number> {
-  const stalled = await db.collection('importsWorking').where('heartbeatAt', '<', Timestamp.fromMillis(Date.now() - STALLED_MS)).limit(50).get();
+  const stalled = await db
+    .collection('importsWorking')
+    .where('heartbeatAt', '<', Timestamp.fromMillis(Date.now() - STALLED_MS))
+    .limit(50)
+    .get();
   for (const w of stalled.docs) {
     const orgId = w.get('orgId') as string;
     const batchId = w.get('batchId') as string;

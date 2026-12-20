@@ -33,6 +33,4 @@ if (process.argv.includes('--check')) {
   }
 } else writeFileSync(OUT, md);
 if (result.problems.length) process.exit(1);
-console.log(
-  `Modules: ${result.modules.length}; known loop edges: ${result.loopEdges.length}, known core imports: ${result.coreImports.length}; nothing new.`,
-);
+console.log(`Modules: ${result.modules.length}; known loop edges: ${result.loopEdges.length}, known core imports: ${result.coreImports.length}; nothing new.`);

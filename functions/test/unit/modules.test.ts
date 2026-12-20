@@ -55,9 +55,35 @@ describe('the module list', () => {
     // 2026-12-20: and the Incident register, the Password vault and the Print and brand kit (docs/DECISIONS.md D82-D84).
     // 2026-12-20: both lanes merged; the keys of each lane follow in the order of core/modules.ts.
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual([
-      'email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews', 'birthdays', 'missingDetails', 'kiosk', 'cashbook', 'expenses', 'purchasing', 'invoices', 'discounts', 'hiring',
-      'upkeep', 'checklists', 'circulars', 'assets',
-      'imports', 'deliveryMaps', 'partners', 'memberLetters', 'albums', 'stock', 'shop', 'incidents', 'vault', 'printkit',
+      'email',
+      'insights',
+      'dailySummary',
+      'enquiries',
+      'feedback',
+      'reviews',
+      'birthdays',
+      'missingDetails',
+      'kiosk',
+      'cashbook',
+      'expenses',
+      'purchasing',
+      'invoices',
+      'discounts',
+      'hiring',
+      'upkeep',
+      'checklists',
+      'circulars',
+      'assets',
+      'imports',
+      'deliveryMaps',
+      'partners',
+      'memberLetters',
+      'albums',
+      'stock',
+      'shop',
+      'incidents',
+      'vault',
+      'printkit',
     ]);
     expect(standardState('email', true)).toBe('OFF');
     expect(standardState('email', false)).toBe('ON');
@@ -138,7 +164,16 @@ describe('the module list', () => {
     // 2026-12-19: and Delivery maps (address search when booking) and member letters (downloading their documents).
     // 2026-12-19: and Event photo albums (the member's albums and their answer about photos) and the Members' shop.
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual([
-      'reservations', 'deliveries', 'onlinePayments', 'enquiries', 'feedback', 'invoices', 'deliveryMaps', 'memberLetters', 'albums', 'shop',
+      'reservations',
+      'deliveries',
+      'onlinePayments',
+      'enquiries',
+      'feedback',
+      'invoices',
+      'deliveryMaps',
+      'memberLetters',
+      'albums',
+      'shop',
     ]);
   });
 
@@ -226,7 +261,11 @@ describe('where a call is', () => {
 
 describe('which module each action belongs to', () => {
   it('every action is declared in a module or as core, where its domain lists it', () => {
-    expect(Object.entries(API_ROUTES).filter(([, fn]) => !moduleOfRoute(fn)).map(([action]) => action)).toEqual([]);
+    expect(
+      Object.entries(API_ROUTES)
+        .filter(([, fn]) => !moduleOfRoute(fn))
+        .map(([action]) => action),
+    ).toEqual([]);
   });
 
   it('the modules hold the actions their screens use (a change here is a decision someone reads)', () => {
@@ -235,7 +274,34 @@ describe('which module each action belongs to', () => {
     expect(Object.fromEntries(Object.entries(prefixes).map(([m, p]) => [m, [...p].sort()]))).toEqual({
       // records: filling in a branch's older records serves both Birthdays and Missing details (2026-12-18).
       // 2026-12-19: invitations by email (staff and franchise owners) are part of giving roles: the core.
-      core: ['authors', 'books', 'branches', 'categories', 'config', 'copies', 'departments', 'deposits', 'email', 'invites', 'locations', 'me', 'members', 'modules', 'notifications', 'orgs', 'payments', 'plans', 'platform', 'publishers', 'records', 'roles', 'signin', 'staff', 'subscriptions', 'users'],
+      core: [
+        'authors',
+        'books',
+        'branches',
+        'categories',
+        'config',
+        'copies',
+        'departments',
+        'deposits',
+        'email',
+        'invites',
+        'locations',
+        'me',
+        'members',
+        'modules',
+        'notifications',
+        'orgs',
+        'payments',
+        'plans',
+        'platform',
+        'publishers',
+        'records',
+        'roles',
+        'signin',
+        'staff',
+        'subscriptions',
+        'users',
+      ],
       desk: ['circulation'],
       reservations: ['me', 'reservations'],
       transfers: ['transfers'],

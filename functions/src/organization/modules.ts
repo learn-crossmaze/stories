@@ -9,18 +9,7 @@ import { recordAudit } from '../core/audit.js';
 import { command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import {
-  configOf,
-  forgetModules,
-  headOfficeSwitchesRef,
-  MODULE_KEYS,
-  MODULE_STATES,
-  moduleDef,
-  type ModuleKey,
-  type ModuleState,
-  type ModuleStates,
-  modulesRef,
-} from '../core/modules.js';
+import { configOf, forgetModules, headOfficeSwitchesRef, MODULE_KEYS, MODULE_STATES, moduleDef, type ModuleKey, type ModuleState, type ModuleStates, modulesRef } from '../core/modules.js';
 import { id } from '../core/schemas.js';
 
 const state = z.enum(MODULE_STATES);

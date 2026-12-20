@@ -14,7 +14,8 @@ export const uk = {
   views: { OPEN: 'Open', MINE: 'Reported by me or given to me', OVERDUE: 'Overdue', DONE: 'Waiting to be signed off', CLOSED: 'Closed', ALL: 'All' } satisfies Record<UpkeepView, string>,
 
   // ---- the list
-  intro: 'Problems at the branch: a leaking tap, a broken fan, a jammed shutter. Anyone at the branch reports one with a photo; a manager gives it to someone with a due date; it is marked done with a photo of the work and then signed off.',
+  intro:
+    'Problems at the branch: a leaking tap, a broken fan, a jammed shutter. Anyone at the branch reports one with a photo; a manager gives it to someone with a due date; it is marked done with a photo of the work and then signed off.',
   introStaff: 'Report a problem at your branch with a photo. You see the problems you reported and the ones given to you.',
   report: 'Report a problem',
   show: 'Show',

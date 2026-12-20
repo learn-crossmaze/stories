@@ -291,7 +291,10 @@ export async function handleWebhook(req: Request, res: { status: (n: number) => 
     event?: string;
     message_template_id?: number | string;
     message_template_name?: string;
-    reason?: string | null; statuses?: { id: string; status: string; errors?: { title?: string; message?: string }[] }[]; messages?: { from: string; text?: { body?: string } }[] };
+    reason?: string | null;
+    statuses?: { id: string; status: string; errors?: { title?: string; message?: string }[] }[];
+    messages?: { from: string; text?: { body?: string } }[];
+  };
   let body: { entry?: { changes?: { field?: string; value?: Value }[] }[] };
   try {
     body = JSON.parse(req.rawBody.toString('utf8'));

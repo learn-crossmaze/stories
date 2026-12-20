@@ -70,7 +70,12 @@ function TypeRow({ type, value, onChange }: { type: LeaveType; value: PolicyRule
         />
       </td>
       <td>
-        <select aria-label={`${lr.accrual}: ${type.name}`} disabled={!value} value={value?.accrual ?? ''} onChange={(e) => value && onChange({ ...value, accrual: (e.target.value || null) as Accrual | null })}>
+        <select
+          aria-label={`${lr.accrual}: ${type.name}`}
+          disabled={!value}
+          value={value?.accrual ?? ''}
+          onChange={(e) => value && onChange({ ...value, accrual: (e.target.value || null) as Accrual | null })}
+        >
           <option value="">{`${lr.typesOwn} (${lr.accruals[type.accrual]})`}</option>
           {ACCRUALS.map((a) => (
             <option key={a} value={a}>
@@ -92,7 +97,13 @@ function TypeRow({ type, value, onChange }: { type: LeaveType; value: PolicyRule
         />
       </td>
       <td>
-        <input type="checkbox" aria-label={`${lr.encashable}: ${type.name}`} disabled={!value} checked={!!value?.encashable} onChange={(e) => value && onChange({ ...value, encashable: e.target.checked })} />
+        <input
+          type="checkbox"
+          aria-label={`${lr.encashable}: ${type.name}`}
+          disabled={!value}
+          checked={!!value?.encashable}
+          onChange={(e) => value && onChange({ ...value, encashable: e.target.checked })}
+        />
       </td>
     </tr>
   );
@@ -164,7 +175,14 @@ function PolicyDialog({ orgId, policy, types, onClose, onDone }: { orgId: string
               {errors.types}
             </p>
           )}
-          <TextField name="rules.probationMonths" label={lr.probationMonths} type="number" value={String(r.probationMonths)} onChange={(v) => set({ probationMonths: Math.max(0, Math.round(Number(v) || 0)) })} hint={lr.probationHint} />
+          <TextField
+            name="rules.probationMonths"
+            label={lr.probationMonths}
+            type="number"
+            value={String(r.probationMonths)}
+            onChange={(v) => set({ probationMonths: Math.max(0, Math.round(Number(v) || 0)) })}
+            hint={lr.probationHint}
+          />
         </fieldset>
 
         <fieldset className="choices">
@@ -186,7 +204,12 @@ function PolicyDialog({ orgId, policy, types, onClose, onDone }: { orgId: string
             <div className="inline-list" role="group" aria-label={lr.saturdaysOff}>
               <span>{lr.saturdaysOff}:</span>
               {[1, 2, 3, 4, 5].map((n) => (
-                <Check key={n} label={lr.saturday(n)} checked={r.saturdaysOff.includes(n)} onChange={(on) => set({ saturdaysOff: on ? [...r.saturdaysOff, n].sort() : r.saturdaysOff.filter((x) => x !== n) })} />
+                <Check
+                  key={n}
+                  label={lr.saturday(n)}
+                  checked={r.saturdaysOff.includes(n)}
+                  onChange={(on) => set({ saturdaysOff: on ? [...r.saturdaysOff, n].sort() : r.saturdaysOff.filter((x) => x !== n) })}
+                />
               ))}
             </div>
           )}
@@ -199,8 +222,20 @@ function PolicyDialog({ orgId, policy, types, onClose, onDone }: { orgId: string
           {r.late && (
             <>
               <div className="form-grid">
-                <TextField name="rules.late.allowed" label={lr.lateAllowed} type="number" value={String(r.late.allowed)} onChange={(v) => set({ late: { ...r.late!, allowed: Math.max(0, Math.round(Number(v) || 0)) } })} />
-                <TextField name="rules.late.every" label={lr.lateEvery} type="number" value={String(r.late.every)} onChange={(v) => set({ late: { ...r.late!, every: Math.max(1, Math.round(Number(v) || 1)) } })} />
+                <TextField
+                  name="rules.late.allowed"
+                  label={lr.lateAllowed}
+                  type="number"
+                  value={String(r.late.allowed)}
+                  onChange={(v) => set({ late: { ...r.late!, allowed: Math.max(0, Math.round(Number(v) || 0)) } })}
+                />
+                <TextField
+                  name="rules.late.every"
+                  label={lr.lateEvery}
+                  type="number"
+                  value={String(r.late.every)}
+                  onChange={(v) => set({ late: { ...r.late!, every: Math.max(1, Math.round(Number(v) || 1)) } })}
+                />
               </div>
               <p className="field-hint">{lr.lateHint(r.late.allowed, r.late.every)}</p>
             </>
@@ -240,7 +275,14 @@ function PolicyDialog({ orgId, policy, types, onClose, onDone }: { orgId: string
           <legend>{lr.sectionCompOff}</legend>
           <Check label={lr.compOffOn} checked={!!r.compOffDays} onChange={(on) => set({ compOffDays: on ? 60 : null })} />
           {!!r.compOffDays && (
-            <TextField name="rules.compOffDays" label={lr.compOffDays} type="number" value={String(r.compOffDays)} onChange={(v) => set({ compOffDays: Math.max(1, Math.round(Number(v) || 1)) })} hint={lr.compOffHint} />
+            <TextField
+              name="rules.compOffDays"
+              label={lr.compOffDays}
+              type="number"
+              value={String(r.compOffDays)}
+              onChange={(v) => set({ compOffDays: Math.max(1, Math.round(Number(v) || 1)) })}
+              hint={lr.compOffHint}
+            />
           )}
         </fieldset>
 

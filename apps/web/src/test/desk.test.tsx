@@ -70,13 +70,23 @@ vi.mock('../admin/Workspace', () => ({
   useWorkspace: () => ({
     org: { id: 'o1', type: 'CORPORATE' },
     branch: { id: 'b1', name: 'Central' },
-    branches: [{ id: 'b1', name: 'Central' }, { id: 'b2', name: 'North' }],
+    branches: [
+      { id: 'b1', name: 'Central' },
+      { id: 'b2', name: 'North' },
+    ],
     branchesLoading: false,
     // 2026-12-19: the plan chooser asks whether Member discounts is on.
     moduleState: () => 'ON',
   }),
 }));
-vi.mock('../data/inventory', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/inventory')>()), findCopy: reads.findCopy, getCopy: reads.getCopy, listCopies: reads.listCopies, copyCount: reads.copyCount, locateCopy: reads.locateCopy }));
+vi.mock('../data/inventory', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../data/inventory')>()),
+  findCopy: reads.findCopy,
+  getCopy: reads.getCopy,
+  listCopies: reads.listCopies,
+  copyCount: reads.copyCount,
+  locateCopy: reads.locateCopy,
+}));
 vi.mock('../data/members', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/members')>()), searchMembers: reads.searchMembers, getMember: reads.getMember }));
 vi.mock('../data/circulation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/circulation')>()),
@@ -105,27 +115,87 @@ const { DeskPage } = await import('../admin/circulation/Desk');
 
 const days = (n: number) => Timestamp.fromMillis(Date.now() + n * 86_400_000);
 const member = (over: Partial<Member> = {}): Member => ({
-  id: 'm1', code: 'MEM-0001', fullName: 'Asha Rao', dob: '1990-05-01', audience: 'ADULTS', isMinor: false, phone: null, email: null, address: null,
-  homeBranchId: 'b1', status: 'ACTIVE', guardian: null, activeSubscriptionId: 's1', nextSubscriptionId: null, subscriptionEndsAt: null,
-  activeLoanCount: 0, allocatedCount: 0, waitingCount: 0, lifetimeLoans: 0, lifetimeExchanges: 0, ...over,
+  id: 'm1',
+  code: 'MEM-0001',
+  fullName: 'Asha Rao',
+  dob: '1990-05-01',
+  audience: 'ADULTS',
+  isMinor: false,
+  phone: null,
+  email: null,
+  address: null,
+  homeBranchId: 'b1',
+  status: 'ACTIVE',
+  guardian: null,
+  activeSubscriptionId: 's1',
+  nextSubscriptionId: null,
+  subscriptionEndsAt: null,
+  activeLoanCount: 0,
+  allocatedCount: 0,
+  waitingCount: 0,
+  lifetimeLoans: 0,
+  lifetimeExchanges: 0,
+  ...over,
 });
 const sub = (over: Partial<Subscription> = {}): Subscription => ({
-  id: 's1', memberId: 'm1', planId: 'p1', planVersion: 1,
+  id: 's1',
+  memberId: 'm1',
+  planId: 'p1',
+  planVersion: 1,
   planSnapshot: { name: 'Monthly Two', duration: 'MONTHLY', months: 1, priceMinor: 30000, depositMinor: 0, maxSimultaneousBooks: 2 },
-  kind: 'NEW', status: 'ACTIVE', amountDue: { subscriptionMinor: 30000, depositMinor: 0, totalMinor: 30000 },
-  startAt: days(-5), endAt: days(25), exchangesThisTerm: 0, ...over,
+  kind: 'NEW',
+  status: 'ACTIVE',
+  amountDue: { subscriptionMinor: 30000, depositMinor: 0, totalMinor: 30000 },
+  startAt: days(-5),
+  endAt: days(25),
+  exchangesThisTerm: 0,
+  ...over,
 });
 const plan: Plan = {
-  id: 'p1', name: 'Monthly Two', description: '', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 0, maxSimultaneousBooks: 2,
-  audiences: ['ADULTS'], deliveryEligible: false, renewalWindowDays: 7, status: 'ACTIVE', version: 1,
+  id: 'p1',
+  name: 'Monthly Two',
+  description: '',
+  options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+  depositMinor: 0,
+  maxSimultaneousBooks: 2,
+  audiences: ['ADULTS'],
+  deliveryEligible: false,
+  renewalWindowDays: 7,
+  status: 'ACTIVE',
+  version: 1,
 };
 const copy = (n: number, over: Partial<Copy> = {}): Copy => ({
-  id: `cp${n}`, code: `C-${n}`, barcode: `C-${n}`, bookId: `bk${n}`, bookCode: `BOOK-${n}`, bookTitle: `Book ${n}`, owningBranchId: 'b1', currentBranchId: 'b1',
-  locationId: null, status: 'AVAILABLE', condition: 'GOOD', acquisitionCostMinor: 0, activeLoanId: null, activeReservationId: null, lifetimeLoans: 0, ...over,
+  id: `cp${n}`,
+  code: `C-${n}`,
+  barcode: `C-${n}`,
+  bookId: `bk${n}`,
+  bookCode: `BOOK-${n}`,
+  bookTitle: `Book ${n}`,
+  owningBranchId: 'b1',
+  currentBranchId: 'b1',
+  locationId: null,
+  status: 'AVAILABLE',
+  condition: 'GOOD',
+  acquisitionCostMinor: 0,
+  activeLoanId: null,
+  activeReservationId: null,
+  lifetimeLoans: 0,
+  ...over,
 });
 const loan = (n: number): Loan => ({
-  id: `l${n}`, memberId: 'm1', memberName: 'Asha Rao', memberCode: 'MEM-0001', copyId: `cp${n}`, copyCode: `C-${n}`, bookId: `bk${n}`, bookTitle: `Book ${n}`,
-  branchId: 'b1', status: 'ACTIVE', issuedAt: days(-3), returnedAt: null, exchangeId: null,
+  id: `l${n}`,
+  memberId: 'm1',
+  memberName: 'Asha Rao',
+  memberCode: 'MEM-0001',
+  copyId: `cp${n}`,
+  copyCode: `C-${n}`,
+  bookId: `bk${n}`,
+  bookTitle: `Book ${n}`,
+  branchId: 'b1',
+  status: 'ACTIVE',
+  issuedAt: days(-3),
+  returnedAt: null,
+  exchangeId: null,
 });
 /** Puts copies where a scan finds them, by barcode. */
 const shelve = (...list: Copy[]) => Object.assign(world.copies, Object.fromEntries(list.map((c) => [c.barcode, c])));
@@ -152,8 +222,19 @@ function open(at: string = paths.adminDesk) {
   );
 }
 const held = (n: number, over: Partial<Reservation> = {}): Reservation => ({
-  id: `r${n}`, memberId: 'm1', memberName: 'Asha Rao', memberCode: 'MEM-0001', bookId: `bk${n}`, bookTitle: `Book ${n}`, branchId: 'b1', status: 'ALLOCATED',
-  allocatedCopyId: `cp${n}`, allocatedCopyCode: `C-${n}`, holdUntil: null, queuedAt: null, ...over,
+  id: `r${n}`,
+  memberId: 'm1',
+  memberName: 'Asha Rao',
+  memberCode: 'MEM-0001',
+  bookId: `bk${n}`,
+  bookTitle: `Book ${n}`,
+  branchId: 'b1',
+  status: 'ALLOCATED',
+  allocatedCopyId: `cp${n}`,
+  allocatedCopyCode: `C-${n}`,
+  holdUntil: null,
+  queuedAt: null,
+  ...over,
 });
 /** Opens the desk and the member, as scanning their card does. */
 async function openMember() {
@@ -247,7 +328,7 @@ describe('member desk', () => {
     expect(await screen.findByText(lt.deskReceipt('Asha Rao', 'MEM-0001', 2, 0), { exact: false })).toBeInTheDocument();
   });
 
-  it('a book scanned straight after the card waits for the member\'s books, and is ticked as a return', async () => {
+  it("a book scanned straight after the card waits for the member's books, and is ticked as a return", async () => {
     world.loans = [loan(1)];
     shelve(copy(1, { status: 'ISSUED' }));
     let release = () => {};
@@ -650,7 +731,10 @@ describe('inspection', () => {
     };
     await user.click(screen.getByRole('button', { name: lt.passN(2) }));
     expect(await screen.findByText(lt.inspectPassed(2))).toBeInTheDocument();
-    expect(calls.map((c) => c.copyIds)).toEqual([['cp1', 'cp2', 'cp3'], ['cp1', 'cp3']]);
+    expect(calls.map((c) => c.copyIds)).toEqual([
+      ['cp1', 'cp2', 'cp3'],
+      ['cp1', 'cp3'],
+    ]);
     expect(await screen.findByText(lt.noInspections)).toBeInTheDocument();
   });
 });
@@ -658,8 +742,28 @@ describe('inspection', () => {
 describe('quick return from another branch', () => {
   it('takes back a book issued at another branch, sent with the code scanned, and says where it was issued', async () => {
     const user = userEvent.setup();
-    world.elsewhere['N-1'] = { copyId: 'cpn1', code: 'N-1', bookId: 'bkn', bookTitle: 'Far book', status: 'ISSUED', currentBranchId: 'b2', currentBranchName: 'North', owningBranchName: 'North', canOpen: false };
-    world.elsewhere['N-2'] = { copyId: 'cpn2', code: 'N-2', bookId: 'bkn', bookTitle: 'Shelved far', status: 'AVAILABLE', currentBranchId: 'b2', currentBranchName: 'North', owningBranchName: 'North', canOpen: false };
+    world.elsewhere['N-1'] = {
+      copyId: 'cpn1',
+      code: 'N-1',
+      bookId: 'bkn',
+      bookTitle: 'Far book',
+      status: 'ISSUED',
+      currentBranchId: 'b2',
+      currentBranchName: 'North',
+      owningBranchName: 'North',
+      canOpen: false,
+    };
+    world.elsewhere['N-2'] = {
+      copyId: 'cpn2',
+      code: 'N-2',
+      bookId: 'bkn',
+      bookTitle: 'Shelved far',
+      status: 'AVAILABLE',
+      currentBranchId: 'b2',
+      currentBranchName: 'North',
+      owningBranchName: 'North',
+      canOpen: false,
+    };
     shelve(copy(1, { status: 'ISSUED' }));
     open();
     await user.click(await screen.findByRole('tab', { name: lt.deskModeReturn }));

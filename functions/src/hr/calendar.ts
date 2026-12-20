@@ -58,10 +58,9 @@ async function ensureNoLeave(tx: Transaction, orgId: string, branchId: string, d
     tx.get(shortLeavesCol(orgId).where('branchId', '==', branchId).where('date', '==', day)),
   ]);
   const open = (d: DocumentSnapshot) => ['PENDING', 'APPROVED'].includes(d.get('status') as string);
-  const names = [
-    ...leave.docs.filter((r) => open(r) && (r.get('from') as string) <= day && (r.get('to') as string) >= day),
-    ...short.docs.filter(open),
-  ].map((d) => (d.get('employeeName') as string | undefined) ?? '');
+  const names = [...leave.docs.filter((r) => open(r) && (r.get('from') as string) <= day && (r.get('to') as string) >= day), ...short.docs.filter(open)].map(
+    (d) => (d.get('employeeName') as string | undefined) ?? '',
+  );
   if (!names.length) return;
   const list = [...new Set(names)].sort();
   const shown = list.length > 5 ? `${list.slice(0, 5).join(', ')} and ${list.length - 5} more` : list.join(', ');
@@ -72,48 +71,48 @@ async function ensureNoLeave(tx: Transaction, orgId: string, branchId: string, d
 }
 
 /** A branch manager asks for a change to their branch's calendar on one date. */
-export const request = command(
-  'holidays-request',
-  z.strictObject({ orgId: id, branchId: id, date, kind: z.enum(CALENDAR_KINDS), reason }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('attendance.manage', input.orgId, input.branchId, tx);
-    const thisYear = Number(businessDate(Date.now()).slice(0, 4));
-    const y = Number(input.date.slice(0, 4));
-    if (y < thisYear - 1 || y > thisYear + 1) throw errors.invalid('Choose a date in this year or the next.', 'date');
-    const [branch, open] = await Promise.all([branchOf(tx, input.orgId, input.branchId), tx.get(openRef(input.orgId, input.branchId, input.date))]);
-    await ensureMonthOpen(tx, input.orgId, input.branchId, input.date);
-    if (open.exists)
-      throw errors.conflict('CALENDAR_EXISTS', `${input.date} already has ${KIND_WORDS[open.get('kind') as CalendarKind]} ${open.get('status') === 'PENDING' ? 'waiting for approval' : 'approved'} at this branch.`, 'date');
-    const ref = requestsCol(input.orgId).doc();
-    tx.create(open.ref, { orgId: input.orgId, branchId: input.branchId, date: input.date, changeId: ref.id, kind: input.kind, status: 'PENDING' });
-    const data = {
-      orgId: input.orgId,
-      branchId: input.branchId,
-      branchName: (branch.get('name') as string) ?? '',
-      date: input.date,
-      year: input.date.slice(0, 4),
-      month: monthOf(input.date),
-      kind: input.kind,
-      reason: input.reason,
-      status: calendarRequestMachine.start('PENDING'),
-      requestedBy: actor.uid,
-      requestedByEmail: actor.email,
-      requestedAt: FieldValue.serverTimestamp(),
-      decidedBy: null,
-      decisionNote: null,
-    };
-    tx.set(ref, data);
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: 'holiday.request',
-      entityType: 'calendarRequest',
-      entityId: ref.id,
-      branchId: input.branchId,
-      after: { date: input.date, kind: input.kind },
-      reason: input.reason,
-    });
-    return { changeId: ref.id };
-  },
-);
+export const request = command('holidays-request', z.strictObject({ orgId: id, branchId: id, date, kind: z.enum(CALENDAR_KINDS), reason }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('attendance.manage', input.orgId, input.branchId, tx);
+  const thisYear = Number(businessDate(Date.now()).slice(0, 4));
+  const y = Number(input.date.slice(0, 4));
+  if (y < thisYear - 1 || y > thisYear + 1) throw errors.invalid('Choose a date in this year or the next.', 'date');
+  const [branch, open] = await Promise.all([branchOf(tx, input.orgId, input.branchId), tx.get(openRef(input.orgId, input.branchId, input.date))]);
+  await ensureMonthOpen(tx, input.orgId, input.branchId, input.date);
+  if (open.exists)
+    throw errors.conflict(
+      'CALENDAR_EXISTS',
+      `${input.date} already has ${KIND_WORDS[open.get('kind') as CalendarKind]} ${open.get('status') === 'PENDING' ? 'waiting for approval' : 'approved'} at this branch.`,
+      'date',
+    );
+  const ref = requestsCol(input.orgId).doc();
+  tx.create(open.ref, { orgId: input.orgId, branchId: input.branchId, date: input.date, changeId: ref.id, kind: input.kind, status: 'PENDING' });
+  const data = {
+    orgId: input.orgId,
+    branchId: input.branchId,
+    branchName: (branch.get('name') as string) ?? '',
+    date: input.date,
+    year: input.date.slice(0, 4),
+    month: monthOf(input.date),
+    kind: input.kind,
+    reason: input.reason,
+    status: calendarRequestMachine.start('PENDING'),
+    requestedBy: actor.uid,
+    requestedByEmail: actor.email,
+    requestedAt: FieldValue.serverTimestamp(),
+    decidedBy: null,
+    decisionNote: null,
+  };
+  tx.set(ref, data);
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: 'holiday.request',
+    entityType: 'calendarRequest',
+    entityId: ref.id,
+    branchId: input.branchId,
+    after: { date: input.date, kind: input.kind },
+    reason: input.reason,
+  });
+  return { changeId: ref.id };
+});
 
 async function loadRequest(tx: Transaction, orgId: string, changeId: string) {
   const snap = await tx.get(requestsCol(orgId).doc(changeId));
@@ -196,42 +195,38 @@ export const decide = command(
  * Withdraws a request: the person who asked, while it waits; or HR, a waiting or approved one (with a reason): an
  * approved change leaves the branch's calendar, which is refused in a finalized month.
  */
-export const cancel = command(
-  'holidays-cancelRequest',
-  z.strictObject({ orgId: id, changeId: id, note: z.string().trim().max(500).default('') }),
-  async ({ actor, input, requestId }, tx) => {
-    const req = await loadRequest(tx, input.orgId, input.changeId);
-    const branchId = req.get('branchId') as string;
-    const status = req.get('status') as string;
-    const own = req.get('requestedBy') === actor.uid;
-    if (own) actor.recordDecision();
-    const hr = await actor.can('hr.config', input.orgId, branchId, tx);
-    if (!['PENDING', 'APPROVED'].includes(status)) throw errors.conflict('NOT_OPEN', 'This request is already closed.');
-    if (!hr && !(own && status === 'PENDING')) throw errors.forbidden(own ? 'This change is approved. Ask HR to undo it.' : undefined);
-    if (!own && input.note.length < 3) throw errors.invalid('Say why you are withdrawing this.', 'note');
-    const day = req.get('date') as string;
-    // A waiting request never changed the calendar, so it can be withdrawn even once its month is finalized.
-    if (status === 'APPROVED') await ensureMonthOpen(tx, input.orgId, branchId, day);
-    const [entry, open] = await Promise.all([status === 'APPROVED' ? tx.get(calendarRef(input.orgId, branchId, day)) : null, tx.get(openRef(input.orgId, branchId, day))]);
-    // Undoing a change made on a date with leave would change what that leave counts: the leave goes first.
-    if (status === 'APPROVED') await ensureNoLeave(tx, input.orgId, branchId, day);
-    if (entry?.exists && entry.get('changeId') === req.id) tx.delete(entry.ref);
-    if (open.exists && open.get('changeId') === req.id) tx.delete(open.ref);
-    tx.update(req.ref, {
-      status: calendarRequestMachine.assert(status, 'CANCELLED'),
-      cancelledBy: actor.uid,
-      cancelledAt: FieldValue.serverTimestamp(),
-      cancelNote: input.note || null,
-    });
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: 'holiday.cancelRequest',
-      entityType: 'calendarRequest',
-      entityId: req.id,
-      branchId,
-      before: { status },
-      after: { date: day, kind: req.get('kind'), status: 'CANCELLED' },
-      reason: input.note || null,
-    });
-    return { changeId: req.id };
-  },
-);
+export const cancel = command('holidays-cancelRequest', z.strictObject({ orgId: id, changeId: id, note: z.string().trim().max(500).default('') }), async ({ actor, input, requestId }, tx) => {
+  const req = await loadRequest(tx, input.orgId, input.changeId);
+  const branchId = req.get('branchId') as string;
+  const status = req.get('status') as string;
+  const own = req.get('requestedBy') === actor.uid;
+  if (own) actor.recordDecision();
+  const hr = await actor.can('hr.config', input.orgId, branchId, tx);
+  if (!['PENDING', 'APPROVED'].includes(status)) throw errors.conflict('NOT_OPEN', 'This request is already closed.');
+  if (!hr && !(own && status === 'PENDING')) throw errors.forbidden(own ? 'This change is approved. Ask HR to undo it.' : undefined);
+  if (!own && input.note.length < 3) throw errors.invalid('Say why you are withdrawing this.', 'note');
+  const day = req.get('date') as string;
+  // A waiting request never changed the calendar, so it can be withdrawn even once its month is finalized.
+  if (status === 'APPROVED') await ensureMonthOpen(tx, input.orgId, branchId, day);
+  const [entry, open] = await Promise.all([status === 'APPROVED' ? tx.get(calendarRef(input.orgId, branchId, day)) : null, tx.get(openRef(input.orgId, branchId, day))]);
+  // Undoing a change made on a date with leave would change what that leave counts: the leave goes first.
+  if (status === 'APPROVED') await ensureNoLeave(tx, input.orgId, branchId, day);
+  if (entry?.exists && entry.get('changeId') === req.id) tx.delete(entry.ref);
+  if (open.exists && open.get('changeId') === req.id) tx.delete(open.ref);
+  tx.update(req.ref, {
+    status: calendarRequestMachine.assert(status, 'CANCELLED'),
+    cancelledBy: actor.uid,
+    cancelledAt: FieldValue.serverTimestamp(),
+    cancelNote: input.note || null,
+  });
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: 'holiday.cancelRequest',
+    entityType: 'calendarRequest',
+    entityId: req.id,
+    branchId,
+    before: { status },
+    after: { date: day, kind: req.get('kind'), status: 'CANCELLED' },
+    reason: input.note || null,
+  });
+  return { changeId: req.id };
+});

@@ -70,14 +70,17 @@ const tulip = (x: number, y: number, s: number, c: string) =>
   `<path d="M${n(x - 34 * s)} ${n(y - 40 * s)} L${n(x - 17 * s)} ${n(y - 18 * s)} L${n(x)} ${n(y - 48 * s)} L${n(x + 17 * s)} ${n(y - 18 * s)} L${n(x + 34 * s)} ${n(y - 40 * s)} Q${n(x + 40 * s)} ${n(y + 24 * s)} ${n(x)} ${n(y + 32 * s)} Q${n(x - 40 * s)} ${n(y + 24 * s)} ${n(x - 34 * s)} ${n(y - 40 * s)} Z" fill="${c}" ${OUTLINE}/>
 <path d="M${n(x - 16 * s)} ${n(y - 8 * s)} Q${n(x - 18 * s)} ${n(y + 12 * s)} ${n(x - 4 * s)} ${n(y + 20 * s)}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/>`;
 
-
 /** One of four garden flower heads (petals, tulip, daisy, double bloom); (x, y) is its middle. */
 function bloom(kind: number, x: number, y: number, s: number, c: string, c2: string, rot: number) {
   switch (kind % 4) {
-    case 0: return flower(x, y, 6, 64 * s, 50 * s, [c, c2], '#ffc93c', rot, 20 * s);
-    case 1: return tulip(x, y, s * 1.1, c);
-    case 2: return flower(x, y, 12, 60 * s, 22 * s, [c], '#ffc93c', rot, 18 * s);
-    default: return flower(x, y, 8, 66 * s, 40 * s, [c], '#ffc93c', rot, 14 * s) + flower(x, y, 8, 38 * s, 26 * s, [c2], '#ffc93c', rot + Math.PI / 8, 13 * s);
+    case 0:
+      return flower(x, y, 6, 64 * s, 50 * s, [c, c2], '#ffc93c', rot, 20 * s);
+    case 1:
+      return tulip(x, y, s * 1.1, c);
+    case 2:
+      return flower(x, y, 12, 60 * s, 22 * s, [c], '#ffc93c', rot, 18 * s);
+    default:
+      return flower(x, y, 8, 66 * s, 40 * s, [c], '#ffc93c', rot, 14 * s) + flower(x, y, 8, 38 * s, 26 * s, [c2], '#ffc93c', rot + Math.PI / 8, 13 * s);
   }
 }
 
@@ -92,8 +95,7 @@ const drop = (x: number, y: number, s: number, fill = WATER) =>
 /** A few twinkles spread along the top of the area. */
 function twinkles(r: Rng, colours: string[], count: number, y0 = 40, y1 = 160, x0 = 70, x1 = 1010) {
   let s = '';
-  for (let i = 0; i < count; i++)
-    s += sparkle(x0 + ((x1 - x0) / Math.max(1, count - 1)) * i + between(r, -30, 30), between(r, y0, y1), between(r, 14, 24), pick(r, colours));
+  for (let i = 0; i < count; i++) s += sparkle(x0 + ((x1 - x0) / Math.max(1, count - 1)) * i + between(r, -30, 30), between(r, y0, y1), between(r, 14, 24), pick(r, colours));
   return s;
 }
 
@@ -101,8 +103,13 @@ function twinkles(r: Rng, colours: string[], count: number, y0 = 40, y1 = 160, x
 
 /** Women's Day A: a bouquet of mixed flowers in a paper wrap, with hearts and butterflies. */
 const bouquet: Design = (r, p) => {
-  const cx = 540 + between(r, -25, 25), base = 600, wrap = pick(r, p.acc);
-  const colours = shuffled(r, p.acc.filter((c) => c !== wrap));
+  const cx = 540 + between(r, -25, 25),
+    base = 600,
+    wrap = pick(r, p.acc);
+  const colours = shuffled(
+    r,
+    p.acc.filter((c) => c !== wrap),
+  );
   const heads: [number, number, number][] = [];
   const outer = whole(r, 4, 5);
   for (let i = 0; i < outer; i++) {
@@ -120,12 +127,16 @@ const bouquet: Design = (r, p) => {
     if (i < outer && i % 2 === 0) s += leaf(cx + (x - cx) * 0.55, 470 + (y - 470) * 0.3, 70, pick(r, GREENS), x < cx ? -150 : -30);
   });
   // The paper wrap, with a scalloped top, folds and a ribbon bow.
-  const top = 400, half = 205, foot = 48, bottom = 640;
+  const top = 400,
+    half = 205,
+    foot = 48,
+    bottom = 640;
   let edge = `M${n(cx - half)} ${top}`;
   for (let i = 0; i < 6; i++) edge += ` q${n(half / 6)} -34 ${n(half / 3)} 0`;
   s += `<path d="${edge} L${n(cx + foot)} ${bottom} L${n(cx - foot)} ${bottom} Z" fill="${wrap}" ${OUTLINE}/>
 <path d="M${n(cx - half * 0.45)} ${top + 6} L${n(cx - foot * 0.4)} ${bottom - 6} M${n(cx + half * 0.45)} ${top + 6} L${n(cx + foot * 0.4)} ${bottom - 6}" stroke="#fff" stroke-width="5" opacity=".5" stroke-linecap="round"/>`;
-  const by = 540, ribbon = '#fff4c2';
+  const by = 540,
+    ribbon = '#fff4c2';
   s += `<ellipse cx="${n(cx - 34)}" cy="${by}" rx="34" ry="20" fill="none" stroke="${ribbon}" stroke-width="12"/><ellipse cx="${n(cx + 34)}" cy="${by}" rx="34" ry="20" fill="none" stroke="${ribbon}" stroke-width="12"/>
 <path d="M${n(cx - 6)} ${by + 8} l-26 52 M${n(cx + 6)} ${by + 8} l26 52" stroke="${ribbon}" stroke-width="12" stroke-linecap="round"/><circle cx="${n(cx)}" cy="${by}" r="15" fill="${ribbon}"/>`;
   const kinds = shuffled(r, [0, 1, 2, 3]);
@@ -133,8 +144,11 @@ const bouquet: Design = (r, p) => {
   // A butterfly and a heart on each side, swapped by the year.
   const up = r() < 0.5 ? 1 : -1;
   for (const side of [-1, 1]) {
-    const x = cx + side * between(r, 360, 410), flyHigh = side === up;
-    const bx = x + side * 10, hy = flyHigh ? between(r, 430, 500) : between(r, 150, 210), fy = flyHigh ? between(r, 150, 200) : between(r, 420, 480);
+    const x = cx + side * between(r, 360, 410),
+      flyHigh = side === up;
+    const bx = x + side * 10,
+      hy = flyHigh ? between(r, 430, 500) : between(r, 150, 210),
+      fy = flyHigh ? between(r, 150, 200) : between(r, 420, 480);
     s += butterfly(bx, fy, 0.95, pick(r, p.acc), pick(r, p.acc), p.ink, side * between(r, 8, 20));
     s += heart(x - side * 10, hy, between(r, 30, 40), pick(r, p.acc));
   }
@@ -143,7 +157,9 @@ const bouquet: Design = (r, p) => {
 
 /** Women's Day B: a garden of tall flowers of every kind, with butterflies and a bee. */
 const garden: Design = (r, p) => {
-  const count = whole(r, 6, 7), start = whole(r, 0, 3), tallFirst = r() < 0.5;
+  const count = whole(r, 6, 7),
+    start = whole(r, 0, 3),
+    tallFirst = r() < 0.5;
   const colours = shuffled(r, p.acc);
   let s = '';
   const heads: [number, number][] = [];
@@ -154,7 +170,8 @@ const garden: Design = (r, p) => {
     heads.push([x, y]);
     const bend = between(r, -30, 30);
     s += stem(x + between(r, -8, 8), 645, x, y, bend);
-    const ly = between(r, 500, 570), side = i % 2 ? 1 : -1;
+    const ly = between(r, 500, 570),
+      side = i % 2 ? 1 : -1;
     s += leaf(x + bend * 0.3, ly, 66, pick(r, GREENS), side > 0 ? -30 : -150);
   }
   s += grass(r, GREENS[2]);
@@ -186,7 +203,11 @@ const broccoli = (x: number, y: number, s: number) =>
 
 /** Health A: a happy apple with a carrot, broccoli and a glass of water. */
 const apple: Design = (r, p) => {
-  const R = 165, cx = 540 + between(r, -30, 30), cy = 470, side = r() < 0.5 ? 1 : -1, tilt = between(r, -6, 6);
+  const R = 165,
+    cx = 540 + between(r, -30, 30),
+    cy = 470,
+    side = r() < 0.5 ? 1 : -1,
+    tilt = between(r, -6, 6);
   const red = pick(r, ['#e8473c', '#e53935', '#ef5350']);
   let s = twinkles(r, p.acc, 5, 40, 150);
   s += `<g transform="rotate(${n(tilt)} ${n(cx)} ${n(cy + R)})">
@@ -197,11 +218,13 @@ ${leaf(cx + R * 0.08, cy - R * 1.1, R * 0.55, GREENS[0], -25)}
 ${face(cx, cy + R * 0.05, R * 0.75)}</g>`;
   // Vegetables on one side, a glass of water on the other.
   const vx = cx - side * between(r, 300, 330);
-  s += side > 0
-    ? broccoli(vx - 40, 645, 1) + carrot(vx + 70, 470, 1, between(r, -40, -25))
-    : broccoli(vx + 40, 645, 1) + carrot(vx - 70, 470, 1, between(r, 25, 40));
-  const gx = cx + side * between(r, 290, 320), gt = 455, gb = 640, level = between(r, 0.3, 0.4);
-  const wy = gt + (gb - gt) * level, at = (y: number) => 66 - ((y - gt) / (gb - gt)) * 14;
+  s += side > 0 ? broccoli(vx - 40, 645, 1) + carrot(vx + 70, 470, 1, between(r, -40, -25)) : broccoli(vx + 40, 645, 1) + carrot(vx - 70, 470, 1, between(r, 25, 40));
+  const gx = cx + side * between(r, 290, 320),
+    gt = 455,
+    gb = 640,
+    level = between(r, 0.3, 0.4);
+  const wy = gt + (gb - gt) * level,
+    at = (y: number) => 66 - ((y - gt) / (gb - gt)) * 14;
   s += `<path d="M${n(gx - at(wy))} ${n(wy)} L${n(gx + at(wy))} ${n(wy)} L${n(gx + 52)} ${gb} L${n(gx - 52)} ${gb} Z" fill="${WATER}" opacity=".85"/>
 <path d="M${n(gx - 66)} ${gt} L${n(gx + 66)} ${gt} L${n(gx + 52)} ${gb} Q${n(gx)} ${gb + 6} ${n(gx - 52)} ${gb} Z" fill="#fff" fill-opacity=".35" ${soft(p.ink, 6)}/>
 <path d="M${n(gx - 42)} ${gt + 30} L${n(gx - 36)} ${gt + 120}" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".8"/>
@@ -211,13 +234,18 @@ ${drop(gx + side * 10, gt - 70, 1.6)}`;
 
 /** Health B: a smiling bar of soap with bubbles, and a toothbrush with sparkles. */
 const soap: Design = (r, p) => {
-  const side = r() < 0.5 ? 1 : -1, sx = 540 - side * between(r, 140, 170), w = 340, h = 175, top = 640 - h;
+  const side = r() < 0.5 ? 1 : -1,
+    sx = 540 - side * between(r, 140, 170),
+    w = 340,
+    h = 175,
+    top = 640 - h;
   const bar = pick(r, p.acc);
   let s = '';
   // Bubbles float up over the whole picture.
   const bubbles = whole(r, 8, 11);
   for (let i = 0; i < bubbles; i++) {
-    const x = 90 + (900 / (bubbles - 1)) * i + between(r, -30, 30), rad = between(r, 18, 46);
+    const x = 90 + (900 / (bubbles - 1)) * i + between(r, -30, 30),
+      rad = between(r, 18, 46);
     const y = Math.abs(x - sx) < 220 ? between(r, 80, 300) : between(r, 60, 220);
     s += `<circle cx="${n(x)}" cy="${n(y)}" r="${n(rad)}" fill="#fff" fill-opacity=".4" stroke="${pick(r, p.acc)}" stroke-width="5" stroke-opacity=".75"/>
 <path d="M${n(x - rad * 0.55)} ${n(y - rad * 0.2)} q${n(rad * 0.1)} ${n(-rad * 0.35)} ${n(rad * 0.45)} ${n(-rad * 0.42)}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`;
@@ -225,7 +253,8 @@ const soap: Design = (r, p) => {
   // Foam on top of the soap.
   let foam = '';
   for (let i = 0; i < 6; i++) {
-    const fx = sx - w * 0.38 + (w * 0.76 / 5) * i, fr = between(r, 26, 40);
+    const fx = sx - w * 0.38 + ((w * 0.76) / 5) * i,
+      fr = between(r, 26, 40);
     foam += `<circle cx="${n(fx)}" cy="${n(top - fr * 0.3 - (i % 2) * 14)}" r="${n(fr)}" fill="#fff" ${soft(p.ink)}/>`;
   }
   s += foam;
@@ -233,7 +262,13 @@ const soap: Design = (r, p) => {
 <rect x="${n(sx - w / 2 + 26)}" y="${top + 20}" width="${n(w * 0.42)}" height="18" rx="9" fill="#fff" opacity=".45"/>
 ${face(sx, top + h * 0.56, 112)}`;
   // The toothbrush, drawn level and then tilted, with a swirl of paste on its bristles.
-  const tx = 540 + side * between(r, 230, 260), ty = 410, a = side > 0 ? -58 : -122, hc = pick(r, p.acc.filter((c) => c !== bar));
+  const tx = 540 + side * between(r, 230, 260),
+    ty = 410,
+    a = side > 0 ? -58 : -122,
+    hc = pick(
+      r,
+      p.acc.filter((c) => c !== bar),
+    );
   const flip = side > 0 ? '' : ` scale(1 -1)`;
   let bristles = '';
   for (let i = 0; i < 6; i++) bristles += `<rect x="${n(100 + i * 18)}" y="-66" width="14" height="46" rx="6" fill="#fff" ${soft(p.ink, 4)}/>`;
@@ -243,8 +278,7 @@ ${face(sx, top + h * 0.56, 112)}`;
 <path d="M96 -70 q10 -34 36 -22 q14 -30 38 -12 q22 -20 40 4 q14 22 -8 30 h-100 q-14 0 -6 0 z" fill="#fff" ${soft(p.ink, 4)}/>
 <path d="M112 -82 q16 -14 32 -6 M152 -96 q16 -8 30 4" stroke="${pick(r, p.acc)}" stroke-width="8" stroke-linecap="round" fill="none"/>
 <circle cx="-170" cy="0" r="9" fill="#fff" opacity=".7"/></g>`;
-  for (let i = 0; i < 3; i++)
-    s += sparkle(tx + side * between(r, 120, 190) - side * i * 60, between(r, 470, 600) - i * 10, between(r, 18, 28), pick(r, ['#ffc93c', ...p.acc]));
+  for (let i = 0; i < 3; i++) s += sparkle(tx + side * between(r, 120, 190) - side * i * 60, between(r, 470, 600) - i * 10, between(r, 18, 28), pick(r, ['#ffc93c', ...p.acc]));
   return s;
 };
 
@@ -253,10 +287,15 @@ ${face(sx, top + h * 0.56, 112)}`;
 /** A smiling globe; land is blobs kept well inside the circle. */
 function globe(r: Rng, cx: number, cy: number, R: number, ink: string) {
   let s = `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(R)}" fill="${WATER}" ${OUTLINE}/>`;
-  const lands = whole(r, 3, 4), turn = r() * Math.PI * 2;
+  const lands = whole(r, 3, 4),
+    turn = r() * Math.PI * 2;
   for (let i = 0; i < lands; i++) {
-    const a = turn + (2 * Math.PI * i) / lands + between(r, -0.3, 0.3), d = between(r, 0.42, 0.55) * R;
-    const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.9, rx = between(r, 0.2, 0.3) * R, ry = between(r, 0.14, 0.22) * R;
+    const a = turn + (2 * Math.PI * i) / lands + between(r, -0.3, 0.3),
+      d = between(r, 0.42, 0.55) * R;
+    const x = cx + Math.cos(a) * d,
+      y = cy + Math.sin(a) * d * 0.9,
+      rx = between(r, 0.2, 0.3) * R,
+      ry = between(r, 0.14, 0.22) * R;
     const g = pick(r, GREENS);
     s += `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(rx)}" ry="${n(ry)}" transform="rotate(${n(between(r, -40, 40))} ${n(x)} ${n(y)})" fill="${g}"/>
 <circle cx="${n(x + Math.cos(a + 1.3) * rx * 0.6)}" cy="${n(y + Math.sin(a + 1.3) * ry * 0.6)}" r="${n(ry * 0.9)}" fill="${g}"/>`;
@@ -267,34 +306,49 @@ function globe(r: Rng, cx: number, cy: number, R: number, ink: string) {
 
 /** Earth Day A: a smiling globe hugged by two leafy branches, with hearts and clouds. */
 const hugGlobe: Design = (r, p) => {
-  const cx = 540, cy = 300, R = 185;
+  const cx = 540,
+    cy = 300,
+    R = 185;
   let s = cloud(between(r, 160, 220), between(r, 170, 220), 0.9) + cloud(between(r, 870, 930), between(r, 120, 170), 0.8);
   s += globe(r, cx, cy, R, p.ink);
   // Two branches curl up around the globe from a knot under it.
   const ky = 600;
   for (const side of [-1, 1]) {
-    const x0 = cx + side * 20, x1 = cx + side * R * 1.12, y1 = cy - R * between(r, 0.2, 0.4), qx = cx + side * R * 1.35, qy = cy + R * 1.05;
+    const x0 = cx + side * 20,
+      x1 = cx + side * R * 1.12,
+      y1 = cy - R * between(r, 0.2, 0.4),
+      qx = cx + side * R * 1.35,
+      qy = cy + R * 1.05;
     s += `<path d="M${n(x0)} ${ky} Q${n(qx)} ${n(qy)} ${n(x1)} ${n(y1)}" fill="none" stroke="${BROWN}" stroke-width="14" stroke-linecap="round"/>`;
     const leaves = whole(r, 5, 6);
     for (let i = 0; i < leaves; i++) {
       const t = 0.12 + (0.86 / (leaves - 1)) * i;
-      const x = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * qx + t * t * x1, y = (1 - t) ** 2 * ky + 2 * (1 - t) * t * qy + t * t * y1;
+      const x = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * qx + t * t * x1,
+        y = (1 - t) ** 2 * ky + 2 * (1 - t) * t * qy + t * t * y1;
       // Tangent direction, then the leaf points out from the branch on alternate sides.
-      const dx = 2 * (1 - t) * (qx - x0) + 2 * t * (x1 - qx), dy = 2 * (1 - t) * (qy - ky) + 2 * t * (y1 - qy);
+      const dx = 2 * (1 - t) * (qx - x0) + 2 * t * (x1 - qx),
+        dy = 2 * (1 - t) * (qy - ky) + 2 * t * (y1 - qy);
       const ang = (Math.atan2(dy, dx) * 180) / Math.PI + (i % 2 ? 40 : -40);
       s += leaf(x, y, between(r, 62, 76), GREENS[i % 3], ang);
     }
     s += leaf(x1, y1, 70, GREENS[0], side > 0 ? -80 : -100);
   }
   s += heart(cx, ky + 8, 26, pick(r, p.acc));
-  const hs = shuffled(r, [[150, 430], [930, 400], [880, 560], [200, 590]]).slice(0, 3);
+  const hs = shuffled(r, [
+    [150, 430],
+    [930, 400],
+    [880, 560],
+    [200, 590],
+  ]).slice(0, 3);
   for (const [x, y] of hs) s += heart(x + between(r, -20, 20), y + between(r, -20, 20), between(r, 24, 32), pick(r, p.acc));
   return s + twinkles(r, p.acc, 4, 40, 110, 320, 760);
 };
 
 /** A small watering can tilted to pour; (x, y) is the middle of its body. Returns the spout's tip too. */
 function wateringCan(x: number, y: number, c: string, tilt: number): [string, number, number] {
-  const a = (tilt * Math.PI) / 180, tipX = 178, tipY = -96;
+  const a = (tilt * Math.PI) / 180,
+    tipX = 178,
+    tipY = -96;
   const tip: [number, number] = [x + tipX * Math.cos(a) - tipY * Math.sin(a), y + tipX * Math.sin(a) + tipY * Math.cos(a)];
   const svg = `<g transform="rotate(${n(tilt)} ${n(x)} ${n(y)})">
 <path d="M${n(x - 58)} ${n(y - 62)} Q${n(x)} ${n(y - 150)} ${n(x + 58)} ${n(y - 62)}" fill="none" stroke="${c}" stroke-width="16" stroke-linecap="round"/>
@@ -308,13 +362,17 @@ function wateringCan(x: number, y: number, c: string, tilt: number): [string, nu
 
 /** Earth Day B: seedlings growing in a row of soil, watered from a can, under a smiling sun. */
 const seedlings: Design = (r, p) => {
-  const count = whole(r, 3, 4), x0 = 480, x1 = 940, grow = r() < 0.5;
+  const count = whole(r, 3, 4),
+    x0 = 480,
+    x1 = 940,
+    grow = r() < 0.5;
   let s = sun(between(r, 890, 940), between(r, 110, 140), 58, '#ffc93c');
   s += cloud(between(r, 600, 700), between(r, 150, 190), 0.8);
   const [can, tx, ty] = wateringCan(between(r, 200, 240), between(r, 210, 250), pick(r, p.acc), between(r, 38, 46));
   s += can;
   // Drops fall in an arc from the spout onto the first seedling.
-  const firstX = x0, landY = 520;
+  const firstX = x0,
+    landY = 520;
   for (let i = 0; i < 5; i++) {
     const t = (i + 0.6) / 5.6;
     s += drop(tx + (firstX - tx) * t + 20 * Math.sin(t * Math.PI), ty + (landY - ty) * t * t * 0.9 + (landY - ty) * t * 0.1, 0.85);
@@ -330,7 +388,9 @@ const seedlings: Design = (r, p) => {
   for (let i = 0; i < count; i++) {
     const x = x0 + ((x1 - x0) / (count - 1)) * i + between(r, -8, 8);
     const k = grow ? i / (count - 1) : 1 - i / (count - 1);
-    const h = 60 + k * 170 + between(r, -10, 10), top = 600 - h, bend = between(r, -18, 18);
+    const h = 60 + k * 170 + between(r, -10, 10),
+      top = 600 - h,
+      bend = between(r, -18, 18);
     plants += stem(x, 610, x + bend * 0.3, top, bend);
     plants += leaf(x + bend * 0.3, top + 6, 54 + k * 30, GREENS[0], -30) + leaf(x + bend * 0.3, top + 6, 54 + k * 30, GREENS[1], -150);
     if (k > 0.45) plants += leaf(x + bend * 0.2, top + h * 0.45, 48 + k * 18, GREENS[2], i % 2 ? -25 : -155);
@@ -349,7 +409,8 @@ const seedlings: Design = (r, p) => {
 /** A duck sitting on the water; (x, y) is the waterline under its middle, dir 1 faces right. */
 function duck(x: number, y: number, s: number, dir: number, body: string, stroke: string, ink: string, tuft: boolean) {
   const P = (dx: number, dy: number) => `${n(x + dir * dx * s)} ${n(y + dy * s)}`;
-  const X = (dx: number) => n(x + dir * dx * s), Y = (dy: number) => n(y + dy * s);
+  const X = (dx: number) => n(x + dir * dx * s),
+    Y = (dy: number) => n(y + dy * s);
   return `<path d="M${P(-100, -14)} Q${P(-138, -82)} ${P(-104, -98)} Q${P(-76, -62)} ${P(-24, -66)} Q${P(62, -78)} ${P(98, -42)} Q${P(114, -8)} ${P(86, 0)} L${P(-78, 0)} Q${P(-100, 0)} ${P(-100, -14)} Z" fill="${body}" ${stroke}/>
 <path d="M${P(-56, -48)} Q${P(-4, -74)} ${P(42, -44)} Q${P(-2, -18)} ${P(-56, -48)} Z" fill="${body}" ${stroke}/>
 <circle cx="${X(58)}" cy="${Y(-118)}" r="${n(44 * s)}" fill="${body}" ${stroke}/>
@@ -361,42 +422,55 @@ ${tuft ? `<path d="M${P(50, -160)} q${n(dir * 4 * s)} ${n(-22 * s)} ${n(dir * 18
 
 /** Mother's Day A: a mother duck and her ducklings on the pond, with hearts rising between them. */
 const ducks: Design = (r, p) => {
-  const flip = r() < 0.5 ? 1 : -1, X = (x: number) => (flip > 0 ? x : 1080 - x);
-  const cream = '#fffaf0', yellow = '#ffd23f';
+  const flip = r() < 0.5 ? 1 : -1,
+    X = (x: number) => (flip > 0 ? x : 1080 - x);
+  const cream = '#fffaf0',
+    yellow = '#ffd23f';
   let s = cloud(X(between(r, 180, 240)), between(r, 140, 180), 0.8) + cloud(X(between(r, 820, 900)), between(r, 110, 150), 0.7);
   // Ripples on the pond.
   for (let i = 0; i < 7; i++) {
-    const x = 90 + 150 * i + between(r, -20, 20), y = between(r, 600, 640);
+    const x = 90 + 150 * i + between(r, -20, 20),
+      y = between(r, 600, 640);
     s += `<path d="M${n(x - 50)} ${n(y)} q25 -12 50 0 t50 0" fill="none" stroke="${WATER}" stroke-width="7" stroke-linecap="round" opacity=".6"/>`;
   }
-  const ms = 1.6, mx = X(310), my = 585;
+  const ms = 1.6,
+    mx = X(310),
+    my = 585;
   s += duck(mx, my, ms, flip, cream, soft(p.ink, 6), p.ink, false);
   // A flower behind mother's head.
   s += flower(mx + flip * 40 * ms, my - 168 * ms, 6, 30, 22, [pick(r, p.acc)], '#ffc93c', r(), 9);
-  const bs = between(r, 0.68, 0.76), gap = between(r, 200, 215);
+  const bs = between(r, 0.68, 0.76),
+    gap = between(r, 200, 215);
   for (let i = 0; i < 2; i++) {
-    const bx = X(670 + gap * i), by = 595 + between(r, -8, 8);
+    const bx = X(670 + gap * i),
+      by = 595 + between(r, -8, 8);
     s += duck(bx, by, bs, -flip, yellow, OUTLINE, p.ink, true);
   }
   // Hearts drift up from between mother and little ones.
-  const hearts = whole(r, 3, 4), lean = between(r, 30, 60);
-  for (let i = 0; i < hearts; i++)
-    s += heart(X(600 + i * lean + (i % 2) * between(r, -20, 20)), 400 - i * 82 + between(r, -8, 8), 40 - i * 5, pick(r, p.acc));
+  const hearts = whole(r, 3, 4),
+    lean = between(r, 30, 60);
+  for (let i = 0; i < hearts; i++) s += heart(X(600 + i * lean + (i % 2) * between(r, -20, 20)), 400 - i * 82 + between(r, -8, 8), 40 - i * 5, pick(r, p.acc));
   return s;
 };
 
 /** Mother's Day B: a bunch of heart balloons tied with a bow. */
 const heartBalloons: Design = (r, p) => {
-  const tx = 540 + between(r, -20, 20), ty = 590, colours = shuffled(r, p.acc);
+  const tx = 540 + between(r, -20, 20),
+    ty = 590,
+    colours = shuffled(r, p.acc);
   const spots: [number, number][] = [];
   const topRow = whole(r, 3, 4);
   for (let i = 0; i < topRow; i++) spots.push([280 + (520 / (topRow - 1)) * i + between(r, -15, 15), between(r, 140, 175)]);
   const midRow = topRow - 1;
   for (let i = 0; i < midRow; i++) spots.push([280 + (520 / (topRow - 1)) * (i + 0.5) + between(r, -15, 15), between(r, 320, 345)]);
-  let strings = '', balloons = '';
+  let strings = '',
+    balloons = '';
   spots.forEach(([x, y], i) => {
-    const sz = between(r, 80, 90), t = between(r, -14, 14), a = (t * Math.PI) / 180;
-    const bx = x - Math.sin(a) * sz * 0.95, by = y + Math.cos(a) * sz * 0.95;
+    const sz = between(r, 80, 90),
+      t = between(r, -14, 14),
+      a = (t * Math.PI) / 180;
+    const bx = x - Math.sin(a) * sz * 0.95,
+      by = y + Math.cos(a) * sz * 0.95;
     strings += `<path d="M${n(bx)} ${n(by)} Q${n((bx + tx) / 2 + between(r, -30, 30))} ${n((by + ty) / 2)} ${n(tx)} ${n(ty)}" fill="none" stroke="${p.ink}" stroke-width="3" opacity=".45"/>`;
     const c = colours[i % colours.length];
     balloons += `<g transform="rotate(${n(t)} ${n(x)} ${n(y)})">${heart(x, y, sz, c)}
@@ -420,7 +494,8 @@ const heartBalloons: Design = (r, p) => {
 
 /** A small round bird; (x, y) is where it sits, dir 1 faces right. */
 function bird(x: number, y: number, s: number, dir: number, c: string, ink: string) {
-  const X = (dx: number) => n(x + dir * dx * s), Y = (dy: number) => n(y + dy * s);
+  const X = (dx: number) => n(x + dir * dx * s),
+    Y = (dy: number) => n(y + dy * s);
   return `<path d="M${X(-30)} ${Y(-30)} l${n(-dir * 30 * s)} ${n(-14 * s)} l${n(dir * 6 * s)} ${n(26 * s)} z" fill="${c}" ${OUTLINE}/>
 <ellipse cx="${X(0)}" cy="${Y(-34)}" rx="${n(38 * s)}" ry="${n(32 * s)}" fill="${c}" ${OUTLINE}/>
 <path d="M${X(-18)} ${Y(-38)} q${n(dir * 20 * s)} ${n(-4 * s)} ${n(dir * 30 * s)} ${n(12 * s)} q${n(-dir * 18 * s)} ${n(10 * s)} ${n(-dir * 30 * s)} ${n(-12 * s)} z" fill="#fff" opacity=".5"/>
@@ -431,31 +506,67 @@ function bird(x: number, y: number, s: number, dir: number, c: string, ink: stri
 
 /** Environment A: a big tree with birds and fruit, bees and butterflies, and the sun. */
 const bigTree: Design = (r, p) => {
-  const cx = 540 + between(r, -50, 50), cy = 290, sunSide = r() < 0.5 ? -1 : 1;
+  const cx = 540 + between(r, -50, 50),
+    cy = 290,
+    sunSide = r() < 0.5 ? -1 : 1;
   let s = sun(540 + sunSide * between(r, 400, 430), between(r, 105, 125), 52, '#ffc93c');
   s += grass(r, GREENS[2]);
   s += `<path d="M${n(cx - 46)} 648 Q${n(cx - 26)} 520 ${n(cx - 30)} 380 L${n(cx + 30)} 380 Q${n(cx + 26)} 520 ${n(cx + 46)} 648 Z" fill="${BROWN}" ${OUTLINE}/>
 <path d="M${n(cx - 20)} 470 Q${n(cx - 80)} 430 ${n(cx - 120)} 400 M${n(cx + 18)} 440 Q${n(cx + 80)} 410 ${n(cx + 110)} 380" fill="none" stroke="${BROWN}" stroke-width="22" stroke-linecap="round"/>`;
-  const blobs: [number, number, number][] = [[-175, 55, 92], [175, 55, 92], [-105, -45, 108], [105, -45, 108], [0, -110, 100], [0, 40, 118]];
+  const blobs: [number, number, number][] = [
+    [-175, 55, 92],
+    [175, 55, 92],
+    [-105, -45, 108],
+    [105, -45, 108],
+    [0, -110, 100],
+    [0, 40, 118],
+  ];
   blobs.forEach(([dx, dy, br], i) => {
     s += `<circle cx="${n(cx + dx + between(r, -8, 8))}" cy="${n(cy + dy + between(r, -8, 8))}" r="${n(br + between(r, -6, 6))}" fill="${GREENS[i < 2 ? 1 : i % 2 ? 0 : 2]}" ${OUTLINE}/>`;
   });
   // Fruit or blossoms dotted over the leaves.
-  const fruit = pick(r, p.acc.filter((c) => !greenish(c))), fruits = whole(r, 6, 8);
+  const fruit = pick(
+      r,
+      p.acc.filter((c) => !greenish(c)),
+    ),
+    fruits = whole(r, 6, 8);
   for (let i = 0; i < fruits; i++) {
-    const a = (2 * Math.PI * i) / fruits + between(r, -0.2, 0.2), d = between(r, 100, 190);
+    const a = (2 * Math.PI * i) / fruits + between(r, -0.2, 0.2),
+      d = between(r, 100, 190);
     s += `<circle cx="${n(cx + Math.cos(a) * d * 1.1)}" cy="${n(cy - 20 + Math.sin(a) * d * 0.62)}" r="15" fill="${fruit}" stroke="#fff" stroke-width="4"/>`;
   }
   // Birds sit on the top of the canopy.
-  const perches = shuffled(r, [[-105, -45 - 108], [105, -45 - 108], [0, -110 - 100], [-175, 55 - 92], [175, 55 - 92]]).slice(0, whole(r, 2, 3));
-  perches.forEach(([dx, dy]) => s += bird(cx + dx, cy + dy + 12, 0.9, dx < 0 ? -1 : 1, pick(r, p.acc.filter((c) => c !== fruit && !greenish(c))), p.ink));
+  const perches = shuffled(r, [
+    [-105, -45 - 108],
+    [105, -45 - 108],
+    [0, -110 - 100],
+    [-175, 55 - 92],
+    [175, 55 - 92],
+  ]).slice(0, whole(r, 2, 3));
+  perches.forEach(
+    ([dx, dy]) =>
+      (s += bird(
+        cx + dx,
+        cy + dy + 12,
+        0.9,
+        dx < 0 ? -1 : 1,
+        pick(
+          r,
+          p.acc.filter((c) => c !== fruit && !greenish(c)),
+        ),
+        p.ink,
+      )),
+  );
   // Bees and butterflies in the margins either side of the tree.
-  const lx = (cx - 265 + 30) / 2 + 15, rx = (cx + 265 + 1050) / 2 - 15, beeSide = r() < 0.5 ? -1 : 1;
+  const lx = (cx - 265 + 30) / 2 + 15,
+    rx = (cx + 265 + 1050) / 2 - 15,
+    beeSide = r() < 0.5 ? -1 : 1;
   for (const side of [-1, 1]) {
     const x = side < 0 ? lx : rx;
-    s += side === beeSide
-      ? bee(x, between(r, 380, 440), 1.05, p.ink, -side, r) + butterfly(x + side * 10, between(r, 540, 570), 0.65, pick(r, p.acc), pick(r, p.acc), p.ink, between(r, -15, 15))
-      : butterfly(x, between(r, 330, 400), 0.85, pick(r, p.acc), pick(r, p.acc), p.ink, side * between(r, 5, 15));
+    s +=
+      side === beeSide
+        ? bee(x, between(r, 380, 440), 1.05, p.ink, -side, r) + butterfly(x + side * 10, between(r, 540, 570), 0.65, pick(r, p.acc), pick(r, p.acc), p.ink, between(r, -15, 15))
+        : butterfly(x, between(r, 330, 400), 0.85, pick(r, p.acc), pick(r, p.acc), p.ink, side * between(r, 5, 15));
   }
   return s;
 };
@@ -474,8 +585,11 @@ const bins: Design = (r, p) => {
   s += littleTree(between(r, 110, 140), 645, between(r, 1, 1.15), GREENS[0]) + littleTree(between(r, 940, 970), 645, between(r, 0.85, 1), GREENS[1]);
   const mid = whole(r, 0, 2);
   colours.forEach((c, i) => {
-    const x = 330 + 210 * i + between(r, -8, 8), w = i === mid ? 170 : 150, h = i === mid ? between(r, 230, 250) : between(r, 190, 215);
-    const top = 645 - h, half = w / 2;
+    const x = 330 + 210 * i + between(r, -8, 8),
+      w = i === mid ? 170 : 150,
+      h = i === mid ? between(r, 230, 250) : between(r, 190, 215);
+    const top = 645 - h,
+      half = w / 2;
     s += `<path d="M${n(x - half)} ${n(top)} L${n(x + half)} ${n(top)} L${n(x + half - 14)} 645 L${n(x - half + 14)} 645 Z" fill="${c}" ${OUTLINE}/>
 <path d="M${n(x - half * 0.45)} ${n(top + 40)} V${n(top + h - 22)} M${n(x + half * 0.45)} ${n(top + 40)} V${n(top + h - 22)}" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".45"/>`;
     // Leaves peek out from under the lid, then the lid with its handle.
@@ -494,10 +608,11 @@ ${face(x, top + h * 0.42, 62, p.ink)}`;
 
 /** A sitting teddy-like bear; (x, y) is the floor under its middle. */
 function bear(x: number, y: number, s: number, fur: string, light: string, ink: string) {
-  const X = (dx: number) => n(x + dx * s), Y = (dy: number) => n(y + dy * s), S = (v: number) => n(v * s);
+  const X = (dx: number) => n(x + dx * s),
+    Y = (dy: number) => n(y + dy * s),
+    S = (v: number) => n(v * s);
   let out = '';
-  for (const side of [-1, 1])
-    out += `<ellipse cx="${X(side * 92)}" cy="${Y(-150)}" rx="${S(32)}" ry="${S(58)}" transform="rotate(${side * 22} ${X(side * 92)} ${Y(-150)})" fill="${fur}" ${OUTLINE}/>`;
+  for (const side of [-1, 1]) out += `<ellipse cx="${X(side * 92)}" cy="${Y(-150)}" rx="${S(32)}" ry="${S(58)}" transform="rotate(${side * 22} ${X(side * 92)} ${Y(-150)})" fill="${fur}" ${OUTLINE}/>`;
   out += `<ellipse cx="${X(0)}" cy="${Y(-112)}" rx="${S(106)}" ry="${S(112)}" fill="${fur}" ${OUTLINE}/>
 <ellipse cx="${X(0)}" cy="${Y(-100)}" rx="${S(62)}" ry="${S(70)}" fill="${light}"/>`;
   for (const side of [-1, 1])
@@ -514,11 +629,17 @@ function bear(x: number, y: number, s: number, fur: string, light: string, ink: 
 
 /** Father's Day A: a big bear and a little bear side by side, with hearts above. */
 const bears: Design = (r, p) => {
-  const flip = r() < 0.5 ? 1 : -1, X = (x: number) => (flip > 0 ? x : 1080 - x);
-  const [fur, light] = pick(r, [['#a9744f', '#e8c39e'], ['#8d5a3b', '#d9a77a'], ['#b5835a', '#f0d2b0']]);
+  const flip = r() < 0.5 ? 1 : -1,
+    X = (x: number) => (flip > 0 ? x : 1080 - x);
+  const [fur, light] = pick(r, [
+    ['#a9744f', '#e8c39e'],
+    ['#8d5a3b', '#d9a77a'],
+    ['#b5835a', '#f0d2b0'],
+  ]);
   let s = twinkles(r, p.acc, 5, 40, 140);
   s += grass(r, GREENS[2]);
-  const fx = X(390 + between(r, -15, 15)), bx = X(680 + between(r, -15, 15));
+  const fx = X(390 + between(r, -15, 15)),
+    bx = X(680 + between(r, -15, 15));
   // Daddy's arm reaches across behind the little one.
   s += bear(fx, 640, 1.22, fur, light, FACE);
   s += bear(bx, 640, 0.68, fur, light, FACE);
@@ -533,12 +654,15 @@ const bears: Design = (r, p) => {
 
 /** Father's Day B: a big kite and a little kite flying together over a green hill. */
 const kites: Design = (r, p) => {
-  const flip = r() < 0.5 ? 1 : -1, X = (x: number) => (flip > 0 ? x : 1080 - x);
+  const flip = r() < 0.5 ? 1 : -1,
+    X = (x: number) => (flip > 0 ? x : 1080 - x);
   const colours = shuffled(r, p.acc);
   let s = sun(X(between(r, 920, 960)), between(r, 95, 115), 46, '#ffc93c');
   s += cloud(X(between(r, 600, 660)), between(r, 110, 150), 0.85) + cloud(X(between(r, 140, 200)), between(r, 420, 470), 0.7) + cloud(X(between(r, 860, 920)), between(r, 400, 440), 0.6);
-  const big = [X(between(r, 320, 370)), between(r, 165, 185)], small = [X(between(r, 690, 740)), between(r, 240, 265)];
-  const hand = [X(500), 610], hand2 = [X(580), 616];
+  const big = [X(between(r, 320, 370)), between(r, 165, 185)],
+    small = [X(between(r, 690, 740)), between(r, 240, 265)];
+  const hand = [X(500), 610],
+    hand2 = [X(580), 616];
   s += `<path d="M${n(big[0])} ${n(big[1] + 10)} Q${n((big[0] + hand[0]) / 2 + flip * 60)} ${n((big[1] + hand[1]) / 2 + 60)} ${n(hand[0])} ${hand[1]}" fill="none" stroke="${p.ink}" stroke-width="3" opacity=".45"/>
 <path d="M${n(small[0])} ${n(small[1] + 10)} Q${n((small[0] + hand2[0]) / 2 - flip * 40)} ${n((small[1] + hand2[1]) / 2 + 50)} ${n(hand2[0])} ${hand2[1]}" fill="none" stroke="${p.ink}" stroke-width="3" opacity=".45"/>`;
   s += kite(big[0], big[1], 1.65, colours[0], colours[1], flip * between(r, -18, -8));

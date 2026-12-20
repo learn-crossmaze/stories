@@ -37,9 +37,7 @@ export const REQUIRED_HEADERS = [
   ['Permissions-Policy'],
 ];
 /** Headers checked against firebase.json on every page: the required ones and the other security headers, if declared. */
-const SECURITY_HEADERS = new Set(
-  [...REQUIRED_HEADERS.flat(), 'Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy', 'Cross-Origin-Resource-Policy'].map((h) => h.toLowerCase()),
-);
+const SECURITY_HEADERS = new Set([...REQUIRED_HEADERS.flat(), 'Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy', 'Cross-Origin-Resource-Policy'].map((h) => h.toLowerCase()));
 
 /** `npm run smoke -- --config firebase.alt.json [--no-build]`. config '' when --config has no file after it. */
 export function parseSmokeArgs(args) {

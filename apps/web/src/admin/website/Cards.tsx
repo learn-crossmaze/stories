@@ -32,12 +32,14 @@ function useMeasure() {
   const [m, setM] = useState<Measure>(() => canvasMeasure ?? estimate);
   useEffect(() => {
     if (canvasMeasure) return;
-    void Promise.all([document.fonts.load("700 40px 'Poppins'"), document.fonts.load("700 40px 'Nunito Variable'")]).catch(() => undefined).then(() => {
-      const ctx = document.createElement('canvas').getContext('2d');
-      if (!ctx) return;
-      canvasMeasure = (text, font) => ((ctx.font = font), ctx.measureText(text).width);
-      setM(() => canvasMeasure!);
-    });
+    void Promise.all([document.fonts.load("700 40px 'Poppins'"), document.fonts.load("700 40px 'Nunito Variable'")])
+      .catch(() => undefined)
+      .then(() => {
+        const ctx = document.createElement('canvas').getContext('2d');
+        if (!ctx) return;
+        canvasMeasure = (text, font) => ((ctx.font = font), ctx.measureText(text).width);
+        setM(() => canvasMeasure!);
+      });
   }, []);
   return m;
 }
@@ -46,7 +48,12 @@ function CardPreview({ o, year, pick, measure }: { o: Occasion; year: number; pi
   const svg = useMemo(
     () =>
       renderCard({
-        occasion: o, text: textFor(o.id, o.name), year, palette: paletteFor('candy', o.solemn), logo: '/logo.svg', measure,
+        occasion: o,
+        text: textFor(o.id, o.name),
+        year,
+        palette: paletteFor('candy', o.solemn),
+        logo: '/logo.svg',
+        measure,
         pick: { wish: pick.words || undefined, photo: pick.picture?.url, gen: pick.gen ?? undefined },
       }),
     [o, year, pick.words, pick.picture?.url, pick.gen, measure],
@@ -87,18 +94,16 @@ export function CardsPage() {
         <h1>{st.navCards}</h1>
         <p className="muted">{st.cardsIntro}</p>
       </header>
-      <PublishBar
-        kind="greetings"
-        message={e.message}
-        state={item.state}
-        onSave={item.save}
-        onPublish={() => item.publish(st.published)}
-        onDiscard={item.discard}
-      />
+      <PublishBar kind="greetings" message={e.message} state={item.state} onSave={item.save} onPublish={() => item.publish(st.published)} onDiscard={item.discard} />
       <div className="editor-grid">
         <div className="editor-main">
           <div className="toolbar">
-            <SelectField label={st.year} value={String(year)} options={[thisYear, thisYear + 1, thisYear + 2].map((y) => ({ value: String(y), label: String(y) }))} onChange={(v) => setYear(Number(v))} />
+            <SelectField
+              label={st.year}
+              value={String(year)}
+              options={[thisYear, thisYear + 1, thisYear + 2].map((y) => ({ value: String(y), label: String(y) }))}
+              onChange={(v) => setYear(Number(v))}
+            />
           </div>
           <ul className="card-days">
             {daysOf(year).map(({ o, date }) => {
@@ -110,7 +115,10 @@ export function CardsPage() {
                   <CardPreview o={o} year={year} pick={pick} measure={measure} />
                   <div className="day-text">
                     <strong>{o.name}</strong>
-                    <span className="muted small">{new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'long' })}{date === today ? ` · ${st.today}` : ''}</span>
+                    <span className="muted small">
+                      {new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'long' })}
+                      {date === today ? ` · ${st.today}` : ''}
+                    </span>
                     <label className="check">
                       <input type="checkbox" checked={!pick.hidden} onChange={(ev) => setPick(o.id, { hidden: !ev.target.checked })} /> {st.showOnWebsite}
                     </label>
@@ -135,7 +143,14 @@ export function CardsPage() {
                           )}
                         </div>
                       )}
-                      <BookPicker legend={st.cardBooks} hint={st.cardBooksHint} notes={false} max={4} value={pick.books.map((bookId) => ({ bookId, note: '' }))} onChange={(v) => setPick(o.id, { books: v.map((b) => b.bookId) })} />
+                      <BookPicker
+                        legend={st.cardBooks}
+                        hint={st.cardBooksHint}
+                        notes={false}
+                        max={4}
+                        value={pick.books.map((bookId) => ({ bookId, note: '' }))}
+                        onChange={(v) => setPick(o.id, { books: v.map((b) => b.bookId) })}
+                      />
                       <button type="button" className="btn btn-text align-start" onClick={() => setPick(o.id, emptyPick())}>
                         {st.backToAutomatic}
                       </button>
@@ -165,8 +180,17 @@ export function CardsPage() {
             {d.offer.on && (
               <>
                 <TextField label={st.cardOfferText} hint={st.cardOfferTextHint} value={d.offer.text} onChange={(text) => e.update({ offer: { ...d.offer, text } })} />
-                <TextField label={st.buttonLabel} value={d.offer.cta?.label ?? ''} onChange={(label) => e.update({ offer: { ...d.offer, cta: label || d.offer.cta?.url ? { label, url: d.offer.cta?.url ?? '/account/sign-in?create=1' } : null } })} />
-                <TextField label={st.buttonLink} hint={st.linkHint} value={d.offer.cta?.url ?? ''} onChange={(url) => e.update({ offer: { ...d.offer, cta: d.offer.cta || url ? { label: d.offer.cta?.label ?? '', url } : null } })} />
+                <TextField
+                  label={st.buttonLabel}
+                  value={d.offer.cta?.label ?? ''}
+                  onChange={(label) => e.update({ offer: { ...d.offer, cta: label || d.offer.cta?.url ? { label, url: d.offer.cta?.url ?? '/account/sign-in?create=1' } : null } })}
+                />
+                <TextField
+                  label={st.buttonLink}
+                  hint={st.linkHint}
+                  value={d.offer.cta?.url ?? ''}
+                  onChange={(url) => e.update({ offer: { ...d.offer, cta: d.offer.cta || url ? { label: d.offer.cta?.label ?? '', url } : null } })}
+                />
               </>
             )}
           </section>

@@ -258,13 +258,7 @@ function ImportView({ org, batchId, onBack }: { org: Org; batchId: string; onBac
           </p>
         )}
       </header>
-      {batch.loading && !b ? (
-        <SkeletonRows />
-      ) : batch.error && !b ? (
-        <ErrorState message={batch.error} onRetry={reload} />
-      ) : b ? (
-        <ImportState org={org} batch={b} onChanged={reload} />
-      ) : null}
+      {batch.loading && !b ? <SkeletonRows /> : batch.error && !b ? <ErrorState message={batch.error} onRetry={reload} /> : b ? <ImportState org={org} batch={b} onChanged={reload} /> : null}
     </>
   );
 }
@@ -411,8 +405,20 @@ function Counts({ batch: b }: { batch: ImportBatch }) {
   const c = b.counts;
   const shown =
     b.status === 'CHECKED'
-      ? ([['OK', 'good'], ['WARN', 'warn'], ['PROBLEM', 'bad'], ['SKIPPED', 'muted']] as const)
-      : ([['DONE', 'good'], ['SKIPPED', 'muted'], ['FAILED', 'bad'], ['PROBLEM', 'muted'], ['ROLLED_BACK', 'muted'], ['KEPT', 'warn']] as const);
+      ? ([
+          ['OK', 'good'],
+          ['WARN', 'warn'],
+          ['PROBLEM', 'bad'],
+          ['SKIPPED', 'muted'],
+        ] as const)
+      : ([
+          ['DONE', 'good'],
+          ['SKIPPED', 'muted'],
+          ['FAILED', 'bad'],
+          ['PROBLEM', 'muted'],
+          ['ROLLED_BACK', 'muted'],
+          ['KEPT', 'warn'],
+        ] as const);
   // A stopped import's rows it never reached: still ready, to bring in by importing the file again.
   const left = b.status === 'STOPPED' ? (c.OK ?? 0) + (c.WARN ?? 0) : 0;
   return (
@@ -497,9 +503,11 @@ function IssueTable({ title, rows }: { title: string; rows: ImportRow[] }) {
                 </td>
                 <td>
                   <ul className="plain-list">
-                    {r.issues.filter((i) => i.fix).map((i, k) => (
-                      <li key={k}>{i.fix}</li>
-                    ))}
+                    {r.issues
+                      .filter((i) => i.fix)
+                      .map((i, k) => (
+                        <li key={k}>{i.fix}</li>
+                      ))}
                     {r.error && <li>{im.fixFailed}</li>}
                   </ul>
                 </td>

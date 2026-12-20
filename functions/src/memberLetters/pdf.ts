@@ -33,8 +33,7 @@ export interface LetterContext {
 }
 
 /** The lines of a template body that are only a placeholder ("{{member_name}}"): set large on a certificate. */
-export const featuredLines = (body: string) =>
-  body.split('\n').flatMap((line, i) => (usedPlaceholders(line).length === 1 && line.replace(/\{\{\s*[a-z_]+\s*\}\}/, '').trim() === '' ? [i] : []));
+export const featuredLines = (body: string) => body.split('\n').flatMap((line, i) => (usedPlaceholders(line).length === 1 && line.replace(/\{\{\s*[a-z_]+\s*\}\}/, '').trim() === '' ? [i] : []));
 
 const wrap = (s: string, w: number, f: PDFFont, size: number) => {
   const lines: string[] = [];

@@ -111,7 +111,13 @@ function RegisterTable({ register }: { register: Register }) {
               <th scope="row" className="reg-name">
                 <Link to={paths.adminEmployee(p.employeeId)}>{p.name}</Link>
                 <div className="muted small">
-                  {[p.code, p.movedAway ? atx.movedAway : '', p.fieldDays ? atx.fieldDaysN(p.fieldDays) : '', p.exceptions ? atx.exceptionsN(p.exceptions) : '', p.summary ? atx.finalPayable(p.summary.payableDays, p.summary.stale) : '']
+                  {[
+                    p.code,
+                    p.movedAway ? atx.movedAway : '',
+                    p.fieldDays ? atx.fieldDaysN(p.fieldDays) : '',
+                    p.exceptions ? atx.exceptionsN(p.exceptions) : '',
+                    p.summary ? atx.finalPayable(p.summary.payableDays, p.summary.stale) : '',
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </div>
@@ -223,7 +229,10 @@ export function RegisterView({ orgId, scope }: { orgId: string; scope: string[] 
             <button type="button" className="btn btn-outlined" onClick={print}>
               <Icon name="print" /> {atx.print}
             </button>
-            <ExportMenu what={`${atx.tabRegister} · ${month} · ${whereLabel}`} build={() => ({ baseName: exportName('attendance-register', month, whereLabel), sheet: registerSheet(register, whereLabel) })} />
+            <ExportMenu
+              what={`${atx.tabRegister} · ${month} · ${whereLabel}`}
+              build={() => ({ baseName: exportName('attendance-register', month, whereLabel), sheet: registerSheet(register, whereLabel) })}
+            />
           </div>
         )}
       </div>

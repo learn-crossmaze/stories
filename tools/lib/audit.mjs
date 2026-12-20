@@ -20,8 +20,7 @@ const time = (iso) => Date.parse(`${iso}T00:00:00Z`);
 const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(time(s)) && new Date(time(s)).toISOString().startsWith(s);
 
 /** The entries that accept an advisory on `today`: well formed and not expired. */
-const inForce = (allow, today) =>
-  (Array.isArray(allow) ? allow : []).filter((a) => a && typeof a === 'object' && isDate(a.expires) && a.expires >= today);
+const inForce = (allow, today) => (Array.isArray(allow) ? allow : []).filter((a) => a && typeof a === 'object' && isDate(a.expires) && a.expires >= today);
 
 /** What is wrong with the allow-list itself on `today` (YYYY-MM-DD): a malformed entry, an expired one, one too far ahead. */
 export function allowlistProblems(allow, today) {

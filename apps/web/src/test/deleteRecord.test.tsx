@@ -104,7 +104,10 @@ describe('Delete a record added by mistake', () => {
   });
 
   it('says why a record is kept, and offers nothing to delete', async () => {
-    world.plan = { ...PLAN, blockers: [{ reason: 'MONEY_MOVED', key: 'payments', count: 1, message: 'Payments were received from this member, so the record is kept. Close the membership instead.' }] };
+    world.plan = {
+      ...PLAN,
+      blockers: [{ reason: 'MONEY_MOVED', key: 'payments', count: 1, message: 'Payments were received from this member, so the record is kept. Close the membership instead.' }],
+    };
     const { user } = open();
     await user.click(button());
     const dialog = await screen.findByRole('dialog');

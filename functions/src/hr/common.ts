@@ -10,7 +10,15 @@ export const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a date (YYY
 export const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'must be a month (YYYY-MM)');
 export const year = z.string().regex(/^\d{4}$/, 'must be a year');
 export const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'must be HH:MM');
-export const phone = z.union([z.literal(''), z.string().trim().regex(/^\+?[0-9 ]{8,16}$/, 'must be a valid phone number')]).default('');
+export const phone = z
+  .union([
+    z.literal(''),
+    z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9 ]{8,16}$/, 'must be a valid phone number'),
+  ])
+  .default('');
 export const optionalEmail = z.union([z.literal(''), z.email().transform((e) => e.toLowerCase())]).default('');
 
 /** Employee statuses in which someone works here: they punch, take leave and accrue it. */

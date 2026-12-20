@@ -50,25 +50,65 @@ const DAY = 86_400_000;
 const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * DAY).toISOString();
 
 const plan = {
-  id: 'p1', name: 'Reader', description: '', depositMinor: 100000, maxSimultaneousBooks: 2, deliveryEligible: true, renewalWindowDays: 15,
+  id: 'p1',
+  name: 'Reader',
+  description: '',
+  depositMinor: 100000,
+  maxSimultaneousBooks: 2,
+  deliveryEligible: true,
+  renewalWindowDays: 15,
   options: [{ duration: 'MONTHLY' as const, months: 1, priceMinor: 36000, listPriceMinor: 36000, discountMinor: 0, discountLabel: null }],
 };
 const activeTerm = {
-  id: 's1', kind: 'NEW' as const, status: 'ACTIVE' as const, startAt: iso(-10), endAt: iso(20), createdAt: iso(-10),
+  id: 's1',
+  kind: 'NEW' as const,
+  status: 'ACTIVE' as const,
+  startAt: iso(-10),
+  endAt: iso(20),
+  createdAt: iso(-10),
   planSnapshot: { name: 'Reader', duration: 'MONTHLY' as const, maxSimultaneousBooks: 2, priceMinor: 36000, depositMinor: 100000, deliveryEligible: true },
   amountDue: { subscriptionMinor: 0, depositMinor: 0, totalMinor: 0 },
 };
 
 function membership(over: Partial<Membership> = {}, member: Partial<Membership['member']> = {}): Membership {
   return {
-    orgId: 'o1', orgName: 'Stories for All', memberId: 'm1', self: true,
+    orgId: 'o1',
+    orgName: 'Stories for All',
+    memberId: 'm1',
+    self: true,
     member: {
-      code: 'MEM-0001', fullName: 'Asha Rao', dob: '1990-01-01', audience: 'ADULTS', isMinor: false, phone: '+919800000000', email: 'asha@example.com',
-      address: null, status: 'ACTIVE', guardian: null, activeSubscriptionId: null, nextSubscriptionId: null, subscriptionEndsAt: null, renewalDueAt: null,
-      planName: null, activeLoanCount: 0, allocatedCount: 0, waitingCount: 0, lifetimeLoans: 0, lifetimeExchanges: 0, ...member,
+      code: 'MEM-0001',
+      fullName: 'Asha Rao',
+      dob: '1990-01-01',
+      audience: 'ADULTS',
+      isMinor: false,
+      phone: '+919800000000',
+      email: 'asha@example.com',
+      address: null,
+      status: 'ACTIVE',
+      guardian: null,
+      activeSubscriptionId: null,
+      nextSubscriptionId: null,
+      subscriptionEndsAt: null,
+      renewalDueAt: null,
+      planName: null,
+      activeLoanCount: 0,
+      allocatedCount: 0,
+      waitingCount: 0,
+      lifetimeLoans: 0,
+      lifetimeExchanges: 0,
+      ...member,
     },
     branch: { id: 'b1', name: 'Indiranagar', phone: '', email: '', address: null, operatingHours: [], onlinePayments: true },
-    deliveries: [], subscriptions: [], payments: [], paymentRequests: [], loans: [], reservations: [], deposit: null, ledger: [], plans: [plan],
+    deliveries: [],
+    subscriptions: [],
+    payments: [],
+    paymentRequests: [],
+    loans: [],
+    reservations: [],
+    deposit: null,
+    ledger: [],
+    plans: [plan],
     ...over,
   };
 }
@@ -99,7 +139,11 @@ describe('joining, choosing a plan and paying online', () => {
           world.overview = overviewOf(membership());
           return { memberId: 'm1', code: 'MEM-0001' };
         case 'me-subscribe':
-          world.overview = overviewOf(membership({ subscriptions: [{ ...activeTerm, id: 's2', status: 'PENDING_PAYMENT', startAt: null, endAt: null, amountDue: { subscriptionMinor: 36000, depositMinor: 100000, totalMinor: 136000 } }] }));
+          world.overview = overviewOf(
+            membership({
+              subscriptions: [{ ...activeTerm, id: 's2', status: 'PENDING_PAYMENT', startAt: null, endAt: null, amountDue: { subscriptionMinor: 36000, depositMinor: 100000, totalMinor: 136000 } }],
+            }),
+          );
           return { subscriptionId: 's2' };
         case 'me-pay':
           world.overview = overviewOf({ ...(world.overview as Overview).memberships[0], paymentRequests: [{ id: 'r1', url: 'https://rzp.io/i/abc', amountMinor: 136000, expiresAt: iso(1) }] });
@@ -189,7 +233,11 @@ describe('home delivery', () => {
     await user.click(screen.getByRole('button', { name: dt.memberBook }));
     await waitFor(() => expect(sent('me-requestDelivery')).toHaveLength(1));
     expect(sent('me-requestDelivery')[0]).toMatchObject({
-      orgId: 'o1', branchId: 'b1', memberId: 'm1', kind: 'PICKUP', collectLoanIds: ['l1'],
+      orgId: 'o1',
+      branchId: 'b1',
+      memberId: 'm1',
+      kind: 'PICKUP',
+      collectLoanIds: ['l1'],
       address: expect.objectContaining({ line1: '12, 100 Feet Road', city: 'Bengaluru', postalCode: '560038' }),
     });
   });
@@ -197,9 +245,27 @@ describe('home delivery', () => {
   it('asks before cancelling a booked delivery', async () => {
     const user = userEvent.setup();
     const booked = {
-      id: 'd1', branchId: 'b1', memberId: 'm1', memberCode: 'MEM-0001', memberName: 'Asha Rao', phone: null, kind: 'DELIVER', status: 'REQUESTED',
-      address: { line1: '12', line2: '', landmark: '', city: 'Bengaluru', state: 'Karnataka', postalCode: '560038', geo: null }, date: iso(2).slice(0, 10), slot: null,
-      note: '', holdIds: [], collectLoanIds: [], sent: [], collected: [], fee: { amountMinor: 0, status: 'FREE' }, method: null, rider: null, courier: null, provider: null,
+      id: 'd1',
+      branchId: 'b1',
+      memberId: 'm1',
+      memberCode: 'MEM-0001',
+      memberName: 'Asha Rao',
+      phone: null,
+      kind: 'DELIVER',
+      status: 'REQUESTED',
+      address: { line1: '12', line2: '', landmark: '', city: 'Bengaluru', state: 'Karnataka', postalCode: '560038', geo: null },
+      date: iso(2).slice(0, 10),
+      slot: null,
+      note: '',
+      holdIds: [],
+      collectLoanIds: [],
+      sent: [],
+      collected: [],
+      fee: { amountMinor: 0, status: 'FREE' },
+      method: null,
+      rider: null,
+      courier: null,
+      provider: null,
     };
     world.overview = overviewOf(delivering({ deliveries: [booked as never] }));
     show(<MyBooksPage />, '/my-books');
@@ -236,8 +302,7 @@ describe('cancelling a reservation', () => {
   it('keeps the dialog open with the server’s reason when it refuses', async () => {
     const user = userEvent.setup();
     world.overview = overviewOf(membership({ subscriptions: [activeTerm], reservations: [waiting] }, { waitingCount: 1 }));
-    world.respond = ((d: Sent) =>
-      d.action === 'me-cancelReservation' ? new FirebaseError('functions/failed-precondition', 'This reservation was already collected.') : undefined) as never;
+    world.respond = ((d: Sent) => (d.action === 'me-cancelReservation' ? new FirebaseError('functions/failed-precondition', 'This reservation was already collected.') : undefined)) as never;
     show(<MyBooksPage />, '/my-books');
     await user.click(await screen.findByRole('button', { name: `${t.cancel}: Treasure Island` }));
     await user.click(screen.getByRole('button', { name: mt.cancelReservationYes }));
@@ -246,7 +311,12 @@ describe('cancelling a reservation', () => {
 });
 
 describe('reservation limit and the home branch', () => {
-  const availability = { branches: [{ branchId: 'b2', branchName: 'Koramangala', available: 2, total: 2 }, { branchId: 'b1', branchName: 'Indiranagar', available: 0, total: 1 }] };
+  const availability = {
+    branches: [
+      { branchId: 'b2', branchName: 'Koramangala', available: 2, total: 2 },
+      { branchId: 'b1', branchName: 'Indiranagar', available: 0, total: 1 },
+    ],
+  };
 
   it('shows how many reservations are open, and stops at the plan’s limit with the reason', async () => {
     const user = userEvent.setup();

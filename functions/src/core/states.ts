@@ -60,8 +60,20 @@ export function stateNamed(name: unknown): StateCode | null {
 // A member's address is typed freely, so its state may be written as a code ("KA"), with "&" for "and", without the
 // space ("Tamilnadu"), by an older name ("Orissa") or after a city ("Bengaluru, KA"). These spellings name a state too.
 const OTHER_SPELLINGS: Record<string, StateCode> = {
-  orissa: 'OD', or: 'OD', pondicherry: 'PY', uttaranchal: 'UK', ua: 'UK', ut: 'UK', ts: 'TG', ct: 'CG',
-  newdelhi: 'DL', nctofdelhi: 'DL', dadranagarhaveli: 'DH', damandiu: 'DH', dn: 'DH', dd: 'DH',
+  orissa: 'OD',
+  or: 'OD',
+  pondicherry: 'PY',
+  uttaranchal: 'UK',
+  ua: 'UK',
+  ut: 'UK',
+  ts: 'TG',
+  ct: 'CG',
+  newdelhi: 'DL',
+  nctofdelhi: 'DL',
+  dadranagarhaveli: 'DH',
+  damandiu: 'DH',
+  dn: 'DH',
+  dd: 'DH',
 };
 
 /** Text reduced to what names a state: letters and digits only, no "and", no numbers (a postal code), no spaces. */

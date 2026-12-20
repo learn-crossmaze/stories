@@ -4,8 +4,7 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'employees',
   title: 'Employees',
-  summary:
-    'Everyone who works for the organization, from the day they are added to the day they leave: their records, onboarding and exit checklists, and the access they have to Stories.',
+  summary: 'Everyone who works for the organization, from the day they are added to the day they leave: their records, onboarding and exit checklists, and the access they have to Stories.',
   where: 'Staff → Overview, Employees; Master control → Job titles & checklists',
   roles: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
   routes: [paths.adminPeople, paths.adminPeopleOverview, paths.adminHrSettings],
@@ -42,7 +41,7 @@ export const guide: Guide = {
       steps: [
         'Open the person\'s profile, tab "Access". "Give access" sets their roles and branches and links their Stories account in one step.',
         'Staff access (under Organization) reviews everyone who can sign in. "Manage" opens the person\'s Access tab; "Revoke" removes their access.',
-        'Roles of your organization\'s own are made in Master control → Roles.',
+        "Roles of your organization's own are made in Master control → Roles.",
       ],
     },
     {
@@ -64,7 +63,7 @@ export const guide: Guide = {
   ],
   flows: [
     flow(
-      'An employee\'s life in Stories',
+      "An employee's life in Stories",
       start('Add employee', WHO.hr),
       step('Start onboarding: the checklist opens', WHO.hr),
       step('Tick the items; the new person completes their profile', WHO.employee),

@@ -23,11 +23,11 @@ album (D77). Albums older than the organization's setting are **archived** each 
 The module is `albums` (Master control → Modules; Off on live until switched on, docs/MODULE_SWITCHES.md). Off at a
 branch, its pages and the member area's Event photos are hidden there and the server refuses its actions.
 
-| Permission | Who | What |
-| --- | --- | --- |
-| `albums.view` | Branch Owner, Senior Librarian, Librarian | See the branch's albums and photos |
-| `albums.manage` | Branch Owner, Senior Librarian, Librarian | Make albums, add, tag and remove photos, record a member's answer |
-| `albums.publish` | Branch Owner, Senior Librarian | Publish, take back and delete albums; at every branch, the archive setting |
+| Permission       | Who                                       | What                                                                       |
+| ---------------- | ----------------------------------------- | -------------------------------------------------------------------------- |
+| `albums.view`    | Branch Owner, Senior Librarian, Librarian | See the branch's albums and photos                                         |
+| `albums.manage`  | Branch Owner, Senior Librarian, Librarian | Make albums, add, tag and remove photos, record a member's answer          |
+| `albums.publish` | Branch Owner, Senior Librarian            | Publish, take back and delete albums; at every branch, the archive setting |
 
 ## 2. Albums and photos
 
@@ -81,13 +81,13 @@ clears passes that lapsed. Each organization and album runs on its own.
 
 ## 6. Data and actions
 
-| Collection | What |
-| --- | --- |
-| `orgs/{orgId}/albums/{albumId}` | branchId, title, eventDate, description, status, planIds, photoCount, cover, publishedAt, archivedAt |
-| `orgs/{orgId}/albumPhotos/{photoId}` | albumId, branchId, path (null once archived), thumbPath, width, height, caption, memberIds |
-| `orgs/{orgId}/albumPasses/{uid}_{albumId}` | uid, albumId, expiresAt (server only; read by `storage.rules`) |
-| `orgs/{orgId}/config/albums` | archiveAfterMonths |
-| `members/{id}.photosAllowed` | false: said no to photos |
+| Collection                                 | What                                                                                                 |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `orgs/{orgId}/albums/{albumId}`            | branchId, title, eventDate, description, status, planIds, photoCount, cover, publishedAt, archivedAt |
+| `orgs/{orgId}/albumPhotos/{photoId}`       | albumId, branchId, path (null once archived), thumbPath, width, height, caption, memberIds           |
+| `orgs/{orgId}/albumPasses/{uid}_{albumId}` | uid, albumId, expiresAt (server only; read by `storage.rules`)                                       |
+| `orgs/{orgId}/config/albums`               | archiveAfterMonths                                                                                   |
+| `members/{id}.photosAllowed`               | false: said no to photos                                                                             |
 
 Actions: `albums-list`, `albums-get`, `albums-save`, `albums-consent`, `albums-publish`, `albums-unpublish`,
 `albums-delete`, `albums-settings`, `albums-saveSettings`, `albums-addPhoto`, `albums-updatePhoto`,

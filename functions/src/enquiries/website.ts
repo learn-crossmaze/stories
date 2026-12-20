@@ -10,20 +10,7 @@ import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { moduleStateAt, requireModuleAt } from '../core/modules.js';
 import { id } from '../core/schemas.js';
-import {
-  announce,
-  type Doer,
-  type Interests,
-  noteAskedAgain,
-  openWithPhone,
-  type Owner,
-  phoneOrNull,
-  readOwner,
-  settingsAt,
-  settingsRef,
-  sourceRef,
-  writeNewEnquiry,
-} from './model.js';
+import { announce, type Doer, type Interests, noteAskedAgain, openWithPhone, type Owner, phoneOrNull, readOwner, settingsAt, settingsRef, sourceRef, writeNewEnquiry } from './model.js';
 
 const submissionRef = (submissionId: string) => db.doc(`siteSubmissions/${submissionId}`);
 

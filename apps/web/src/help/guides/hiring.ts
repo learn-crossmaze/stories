@@ -4,8 +4,7 @@ import { ask, end, EVERYONE, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'hiring',
   title: 'Hiring',
-  summary:
-    'Job openings at each branch, the candidates for each with their private CVs, interviews with each interviewer’s notes and rating, the offer letter and joining.',
+  summary: 'Job openings at each branch, the candidates for each with their private CVs, interviews with each interviewer’s notes and rating, the offer letter and joining.',
   where: 'Hiring → Job openings, Website applications; My employment → My interviews',
   // Everyone on staff: anyone may resign, and anyone may be chosen to interview.
   roles: EVERYONE,

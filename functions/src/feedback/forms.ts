@@ -221,19 +221,17 @@ export const results = query('feedback-results', z.strictObject({ orgId: id, for
   const branches = form.branchIds.filter(may).filter((b) => !input.branchId || b === input.branchId);
   const comments = (
     await Promise.all(
-      branches.map((b) =>
-        responsesCol(input.orgId)
-          .where('formId', '==', form.id)
-          .where('branchId', '==', b)
-          .where('hasText', '==', true)
-          .orderBy('createdAt', 'desc')
-          .limit(COMMENTS_MAX)
-          .get(),
-      ),
+      branches.map((b) => responsesCol(input.orgId).where('formId', '==', form.id).where('branchId', '==', b).where('hasText', '==', true).orderBy('createdAt', 'desc').limit(COMMENTS_MAX).get()),
     )
   )
     .flatMap((s) => s.docs)
-    .map((d) => ({ branchId: d.get('branchId') as string, source: d.get('source') as string, day: d.get('day') as string, at: millis(d.get('createdAt')) ?? 0, answers: (d.get('answers') ?? {}) as Record<string, number | string> }))
+    .map((d) => ({
+      branchId: d.get('branchId') as string,
+      source: d.get('source') as string,
+      day: d.get('day') as string,
+      at: millis(d.get('createdAt')) ?? 0,
+      answers: (d.get('answers') ?? {}) as Record<string, number | string>,
+    }))
     .sort((a, b) => b.at - a.at)
     .slice(0, COMMENTS_MAX)
     // Only the day goes out, never the time: the less an answer says about when it was given, the less it gives away to
@@ -268,24 +266,21 @@ export const results = query('feedback-results', z.strictObject({ orgId: id, for
 const PAGE = 500;
 
 /** One branch's answers to a form, newest first, a page at a time (for the export: exports.ts collects the pages). */
-export const responses = query(
-  'feedback-responses',
-  z.strictObject({ orgId: id, formId: id, branchId: id, cursor: id.nullable().default(null) }),
-  async ({ actor, input }) => {
-    const may = await managed(actor, input.orgId);
-    if (!may(input.branchId)) throw errors.forbidden();
-    const form = await formsCol(input.orgId).doc(input.formId).get();
-    if (!form.exists || !formOf(form).branchIds.includes(input.branchId)) throw errors.notFound('Feedback form');
-    let q = responsesCol(input.orgId).where('formId', '==', input.formId).where('branchId', '==', input.branchId).orderBy('createdAt', 'desc').limit(PAGE);
-    if (input.cursor) {
-      const after = await responsesCol(input.orgId).doc(input.cursor).get();
-      if (!after.exists || after.get('formId') !== input.formId || after.get('branchId') !== input.branchId) throw errors.invalid('This page of answers is no longer available. Start the export again.', 'cursor');
-      q = q.startAfter(after);
-    }
-    const snap = await q.get();
-    return {
-      rows: snap.docs.map((d) => ({ branchId: input.branchId, source: d.get('source') as string, day: d.get('day') as string, answers: (d.get('answers') ?? {}) as Record<string, number | string> })),
-      next: snap.size === PAGE ? snap.docs[snap.size - 1].id : null,
-    };
-  },
-);
+export const responses = query('feedback-responses', z.strictObject({ orgId: id, formId: id, branchId: id, cursor: id.nullable().default(null) }), async ({ actor, input }) => {
+  const may = await managed(actor, input.orgId);
+  if (!may(input.branchId)) throw errors.forbidden();
+  const form = await formsCol(input.orgId).doc(input.formId).get();
+  if (!form.exists || !formOf(form).branchIds.includes(input.branchId)) throw errors.notFound('Feedback form');
+  let q = responsesCol(input.orgId).where('formId', '==', input.formId).where('branchId', '==', input.branchId).orderBy('createdAt', 'desc').limit(PAGE);
+  if (input.cursor) {
+    const after = await responsesCol(input.orgId).doc(input.cursor).get();
+    if (!after.exists || after.get('formId') !== input.formId || after.get('branchId') !== input.branchId)
+      throw errors.invalid('This page of answers is no longer available. Start the export again.', 'cursor');
+    q = q.startAfter(after);
+  }
+  const snap = await q.get();
+  return {
+    rows: snap.docs.map((d) => ({ branchId: input.branchId, source: d.get('source') as string, day: d.get('day') as string, answers: (d.get('answers') ?? {}) as Record<string, number | string> })),
+    next: snap.size === PAGE ? snap.docs[snap.size - 1].id : null,
+  };
+});

@@ -72,21 +72,17 @@ export const saveSettings = command(
  * Tries the saved key (switched on or not) by finding the place typed, so a Super Admin learns at once whether the
  * key works and which of Google's APIs still has to be enabled. It reaches Google, so who may try it is settled first.
  */
-export const testMaps = query(
-  'platform-testMaps',
-  z.strictObject({ text: z.string().trim().min(3).max(200).default('MG Road, Bengaluru') }),
-  async ({ actor, input }) => {
-    actor.requireSuperAdmin();
-    actor.assertDecided();
-    const key = inspectSecret(await mapsSettingsRef().get(), 'apiKey').value;
-    if (!key) throw errors.conflict('MAPS_OFF', 'Save the API key first.');
-    const maps = new GoogleMaps(key);
-    try {
-      const found = await maps.geocode(input.text);
-      return { found: !!found, formatted: found?.formatted ?? null };
-    } catch (e) {
-      if (e instanceof MapsError) throw errors.conflict('MAPS_ERROR', `Google Maps: ${e.message}`);
-      throw e;
-    }
-  },
-);
+export const testMaps = query('platform-testMaps', z.strictObject({ text: z.string().trim().min(3).max(200).default('MG Road, Bengaluru') }), async ({ actor, input }) => {
+  actor.requireSuperAdmin();
+  actor.assertDecided();
+  const key = inspectSecret(await mapsSettingsRef().get(), 'apiKey').value;
+  if (!key) throw errors.conflict('MAPS_OFF', 'Save the API key first.');
+  const maps = new GoogleMaps(key);
+  try {
+    const found = await maps.geocode(input.text);
+    return { found: !!found, formatted: found?.formatted ?? null };
+  } catch (e) {
+    if (e instanceof MapsError) throw errors.conflict('MAPS_ERROR', `Google Maps: ${e.message}`);
+    throw e;
+  }
+});

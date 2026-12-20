@@ -40,10 +40,27 @@ export async function loadContext(orgId: string, batchId: string, kind: ImportKi
   ]);
   const byBranch = new Map<string, DocumentSnapshot>();
   for (const b of branches?.docs ?? []) {
-    byBranch.set(String(b.get('name') ?? '').trim().toUpperCase(), b);
-    byBranch.set(String(b.get('code') ?? '').trim().toUpperCase(), b);
+    byBranch.set(
+      String(b.get('name') ?? '')
+        .trim()
+        .toUpperCase(),
+      b,
+    );
+    byBranch.set(
+      String(b.get('code') ?? '')
+        .trim()
+        .toUpperCase(),
+      b,
+    );
   }
-  const byPlan = new Map<string, DocumentSnapshot>((plans?.docs ?? []).map((p) => [String(p.get('name') ?? '').trim().toUpperCase(), p]));
+  const byPlan = new Map<string, DocumentSnapshot>(
+    (plans?.docs ?? []).map((p) => [
+      String(p.get('name') ?? '')
+        .trim()
+        .toUpperCase(),
+      p,
+    ]),
+  );
   return { orgId, batchId, kind, keepNumbers, branches: byBranch, plans: byPlan, today: dateKeyIST(new Date()) };
 }
 
@@ -150,7 +167,13 @@ export async function readRow(ctx: CheckContext, r: Reader, n: number, c: Cells,
       const first = seen.get(u.key);
       const at = first?.get('n') as number | undefined;
       if (at !== undefined && at !== n) {
-        const what = u.key.startsWith('row_') ? 'This row is the same as' : u.key.startsWith('phone_') ? 'This mobile number is also in' : u.key.startsWith('copy_') ? 'This copy is also in' : 'This old member number is also in';
+        const what = u.key.startsWith('row_')
+          ? 'This row is the same as'
+          : u.key.startsWith('phone_')
+            ? 'This mobile number is also in'
+            : u.key.startsWith('copy_')
+              ? 'This copy is also in'
+              : 'This old member number is also in';
         problem(u.field, `${what} row ${at}.`, FIX.duplicate);
       }
     }
@@ -160,7 +183,12 @@ export async function readRow(ctx: CheckContext, r: Reader, n: number, c: Cells,
   const entry = c.oldNumber ? await r.get(importKeyRef(ctx.orgId, rowKey(ctx.kind, c))) : null;
   const imported = entry?.exists ? { batchId: entry.get('batchId') as string, row: entry.get('row') as number } : null;
   if (imported) {
-    return { issues: [{ field: null, level: 'WARNING', message: `Already imported (row ${imported.row} of an earlier import), so it is left out.`, fix: 'Nothing to do.' }], imported, plan: null, later: false };
+    return {
+      issues: [{ field: null, level: 'WARNING', message: `Already imported (row ${imported.row} of an earlier import), so it is left out.`, fix: 'Nothing to do.' }],
+      imported,
+      plan: null,
+      later: false,
+    };
   }
 
   const reading = await readByKind(ctx, r, n, c, problem, warn, seen);
@@ -251,7 +279,8 @@ async function readMember(ctx: CheckContext, r: Reader, c: Cells, problem: Note,
       const entry = await r.get(importKeyRef(ctx.orgId, memberImportKey(c.guardianOldNumber)));
       const g = entry.exists ? await r.get(db.doc(`orgs/${ctx.orgId}/members/${entry.get('memberId') as string}`)) : null;
       if (g?.exists) {
-        if (g.get('isMinor') || g.get('status') !== 'ACTIVE') problem('guardianOldNumber', 'The guardian must be an adult member whose membership is active.', 'Write the old number of a parent or guardian aged 18 or more.');
+        if (g.get('isMinor') || g.get('status') !== 'ACTIVE')
+          problem('guardianOldNumber', 'The guardian must be an adult member whose membership is active.', 'Write the old number of a parent or guardian aged 18 or more.');
         else guardian = { memberId: g.id, name: g.get('fullName') as string, relationship };
       } else if (seen) {
         const inFile = seen.get(seenKey('num', c.guardianOldNumber));
@@ -317,7 +346,12 @@ async function readSubscription(ctx: CheckContext, r: Reader, c: Cells, problem:
     problem('plan', 'This plan has no price set.', 'Set its price under Plans first.');
     return null;
   }
-  if (DURATIONS[option.duration] !== months) warn('endDate', `The dates don't span a billing period of this plan, so it is recorded as ${option.duration.toLowerCase().replace('_', '-')}; the end date is kept as it is.`, 'Nothing to do, or check the dates.');
+  if (DURATIONS[option.duration] !== months)
+    warn(
+      'endDate',
+      `The dates don't span a billing period of this plan, so it is recorded as ${option.duration.toLowerCase().replace('_', '-')}; the end date is kept as it is.`,
+      'Nothing to do, or check the dates.',
+    );
   return { kind: 'SUBSCRIPTIONS', found, plan, duration: option.duration, months: months ?? DURATIONS[option.duration], listPriceMinor: option.priceMinor, startDate, endDate, paidMinor };
 }
 
@@ -340,8 +374,8 @@ async function readLoan(ctx: CheckContext, r: Reader, c: Cells, problem: Note, w
   if (issuedOn && issuedOn > ctx.today) problem('issuedOn', 'This date is in the future.', FIX.date);
   const dueOn = readDate(c, 'dueOn', problem);
   const isbn = c.isbn ? isbnOf(c.isbn) : null;
-  if (!c.barcode && !c.isbn) problem('barcode', 'The copy is missing: give its barcode, or the book\'s ISBN.', 'Write the barcode on the copy (best), or the ISBN of the book.');
-  if (!c.barcode && c.isbn && !isbn) problem('isbn', `"${c.isbn}" is not an ISBN.`, 'Write the 10- or 13-digit ISBN from the back of the book, or the copy\'s barcode.');
+  if (!c.barcode && !c.isbn) problem('barcode', "The copy is missing: give its barcode, or the book's ISBN.", 'Write the barcode on the copy (best), or the ISBN of the book.');
+  if (!c.barcode && c.isbn && !isbn) problem('isbn', `"${c.isbn}" is not an ISBN.`, "Write the 10- or 13-digit ISBN from the back of the book, or the copy's barcode.");
 
   let subscription: DocumentSnapshot | null = null;
   if (found) {
@@ -368,7 +402,11 @@ async function readLoan(ctx: CheckContext, r: Reader, c: Cells, problem: Note, w
     const held = found.member.activeLoanCount ?? 0;
     const holding = held + (max && seen ? await rowsBefore(ctx, r, seen.get(seenKey('loans', c.oldNumber!)), n, max - held) : 0) + 1;
     if (max && holding > max) {
-      warn('oldNumber', `This is book ${holding} on loan to member ${found.member.code}, whose plan lends ${max} at a time.`, 'Check the file for books already returned; if the member has them all, nothing to do (they return the extra books before borrowing again).');
+      warn(
+        'oldNumber',
+        `This is book ${holding} on loan to member ${found.member.code}, whose plan lends ${max} at a time.`,
+        'Check the file for books already returned; if the member has them all, nothing to do (they return the extra books before borrowing again).',
+      );
     }
   }
   if (!found || !subscription || !copy || !issuedOn || issuedOn > ctx.today) return null;
@@ -404,7 +442,14 @@ async function findCopy(ctx: CheckContext, r: Reader, c: Cells, isbn: string | n
   } else if (isbn && found) {
     const book = await r.get(db.doc(`isbnIndex/${isbn}`));
     const copies = book.exists
-      ? await r.query(db.collection(`orgs/${ctx.orgId}/copies`).where('currentBranchId', '==', found.member.homeBranchId).where('bookId', '==', book.get('bookId') as string).orderBy('code').limit(50))
+      ? await r.query(
+          db
+            .collection(`orgs/${ctx.orgId}/copies`)
+            .where('currentBranchId', '==', found.member.homeBranchId)
+            .where('bookId', '==', book.get('bookId') as string)
+            .orderBy('code')
+            .limit(50),
+        )
       : null;
     copy = copies?.docs.find((d) => d.get('status') === 'AVAILABLE') ?? null;
     if (!copy) {
@@ -413,7 +458,11 @@ async function findCopy(ctx: CheckContext, r: Reader, c: Cells, isbn: string | n
     }
   } else return null;
   if (copy.get('status') !== 'AVAILABLE') {
-    problem('barcode', `Copy ${copy.get('code') as string} is not on the shelf in Stories (it is ${String(copy.get('status')).toLowerCase().replace('_', ' ')}).`, 'Check the barcode; a copy can be on one loan only.');
+    problem(
+      'barcode',
+      `Copy ${copy.get('code') as string} is not on the shelf in Stories (it is ${String(copy.get('status')).toLowerCase().replace('_', ' ')}).`,
+      'Check the barcode; a copy can be on one loan only.',
+    );
     return null;
   }
   if (found && copy.get('currentBranchId') !== found.member.homeBranchId) {
@@ -422,4 +471,3 @@ async function findCopy(ctx: CheckContext, r: Reader, c: Cells, isbn: string | n
   }
   return copy;
 }
-

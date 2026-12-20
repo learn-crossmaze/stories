@@ -18,7 +18,6 @@ import { type Handover, loadDelivery, MAX_TRIES, requireRiderOrManager } from '.
 // digest is what a try is checked against. After MAX_TRIES wrong tries the code is locked, and only someone who
 // manages deliveries at the branch can confirm the handover instead, with a reason.
 
-
 /** The code of a visit: 4 digits from the nonce and the sealing key (the same every time it is asked for). */
 export function handoverCode(deliveryId: string, nonce: string): string {
   const n = Number.parseInt(keyedDigest(`${deliveryId}:${nonce}`, 'handoverCode').slice(0, 12), 16) % 10_000;
@@ -46,7 +45,14 @@ const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(
  */
 export const checkCode = command(
   'deliveries-checkCode',
-  z.strictObject({ orgId: id, deliveryId: id, code: z.string().trim().regex(/^\d{4}$/, 'must be the 4 digits the member gives you') }),
+  z.strictObject({
+    orgId: id,
+    deliveryId: id,
+    code: z
+      .string()
+      .trim()
+      .regex(/^\d{4}$/, 'must be the 4 digits the member gives you'),
+  }),
   async ({ actor, input, requestId }, tx) => {
     const { ref, d } = await loadDelivery(tx, input.orgId, input.deliveryId);
     await requireRiderOrManager(actor, input.orgId, d, tx);
@@ -65,8 +71,13 @@ export const checkCode = command(
       updatedAt: FieldValue.serverTimestamp(),
     });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'delivery.handover', entityType: 'delivery', entityId: input.deliveryId, branchId: d.branchId, memberId: d.memberId,
-      before: { status: h.status, tries: h.tries }, after: { status, tries, codeRight: ok },
+      action: 'delivery.handover',
+      entityType: 'delivery',
+      entityId: input.deliveryId,
+      branchId: d.branchId,
+      memberId: d.memberId,
+      before: { status: h.status, tries: h.tries },
+      after: { status, tries, codeRight: ok },
     });
     return { ok, status, triesLeft: Math.max(0, MAX_TRIES - tries) };
   },
@@ -76,24 +87,26 @@ export const checkCode = command(
  * Someone who manages deliveries at the branch confirms the handover without the code: the code was locked by wrong
  * tries, or the member can't open the app. With a reason, audited.
  */
-export const confirmHandover = command(
-  'deliveries-confirmHandover',
-  z.strictObject({ orgId: id, deliveryId: id, reason }),
-  async ({ actor, input, requestId }, tx) => {
-    const { ref, d } = await loadDelivery(tx, input.orgId, input.deliveryId);
-    await actor.require('delivery.manage', input.orgId, d.branchId, tx);
-    if (d.status !== 'OUT') throw errors.conflict('NOT_OUT');
-    const h = d.handover;
-    if (!h) throw errors.conflict('NO_HANDOVER_CODE');
-    if (handedOver(h)) return { status: h.status };
-    tx.update(ref, { 'handover.status': 'CONFIRMED', 'handover.confirmedBy': { uid: actor.uid, reason: input.reason }, updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'delivery.handoverConfirmed', entityType: 'delivery', entityId: input.deliveryId, branchId: d.branchId, memberId: d.memberId,
-      before: { status: h.status, tries: h.tries }, after: { status: 'CONFIRMED' }, reason: input.reason,
-    });
-    return { status: 'CONFIRMED' as const };
-  },
-);
+export const confirmHandover = command('deliveries-confirmHandover', z.strictObject({ orgId: id, deliveryId: id, reason }), async ({ actor, input, requestId }, tx) => {
+  const { ref, d } = await loadDelivery(tx, input.orgId, input.deliveryId);
+  await actor.require('delivery.manage', input.orgId, d.branchId, tx);
+  if (d.status !== 'OUT') throw errors.conflict('NOT_OUT');
+  const h = d.handover;
+  if (!h) throw errors.conflict('NO_HANDOVER_CODE');
+  if (handedOver(h)) return { status: h.status };
+  tx.update(ref, { 'handover.status': 'CONFIRMED', 'handover.confirmedBy': { uid: actor.uid, reason: input.reason }, updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'delivery.handoverConfirmed',
+    entityType: 'delivery',
+    entityId: input.deliveryId,
+    branchId: d.branchId,
+    memberId: d.memberId,
+    before: { status: h.status, tries: h.tries },
+    after: { status: 'CONFIRMED' },
+    reason: input.reason,
+  });
+  return { status: 'CONFIRMED' as const };
+});
 
 /** The member's code for their visit on its way (for the member or their guardian); null once it is no longer asked for. */
 export const codeForMember = query(

@@ -141,12 +141,7 @@ export function SignInPage({ staff = true, websiteUrl }: { staff?: boolean; webs
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
         </Field>
         <Field label={t.passwordLabel} error={fieldErrors.password}>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete={creating ? 'new-password' : 'current-password'}
-          />
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={creating ? 'new-password' : 'current-password'} />
         </Field>
 
         {staff && (
@@ -182,12 +177,7 @@ export function SignInPage({ staff = true, websiteUrl }: { staff?: boolean; webs
           <span>{t.orDivider}</span>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-outlined"
-          disabled={submitting}
-          onClick={() => signIn((r) => r.signInWithGoogle())}
-        >
+        <button type="button" className="btn btn-outlined" disabled={submitting} onClick={() => signIn((r) => r.signInWithGoogle())}>
           {t.continueWithGoogle}
         </button>
         {staff && env.zohoSignIn && !creating && (

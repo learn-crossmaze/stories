@@ -19,9 +19,9 @@ New files are announced to the branches; every download and fill is counted (D84
 The module is `printkit` (Off on live until switched on), a **head office module** (`headOffice`): head office's
 switch decides it for every organization, as for the website (docs/MODULE_SWITCHES.md).
 
-| Permission | Who | What |
-| --- | --- | --- |
-| `printkit.use` | Branch Owner, Senior Librarian | Browse the kit, download items, fill items in for their branch |
+| Permission        | Who                                                                                        | What                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `printkit.use`    | Branch Owner, Senior Librarian                                                             | Browse the kit, download items, fill items in for their branch        |
 | `printkit.manage` | Branch Owner, Website Editor of head office, for all branches (`orgWide`, `corporateOnly`) | Keep the kit: items, versions, archiving, what each organization took |
 
 The kit is one platform collection (`printKitItems`), like the shared catalogue: only those who keep it change it
@@ -40,8 +40,8 @@ Each file added is a new **version** (`printKitItems/{id}/versions/{versionId}`;
 item's current one. A file is a PDF, PNG or JPEG of 7 MB at most, recognised by its first bytes; an item branches fill
 in takes only a PDF that opens. Files are kept privately in Storage (`printkit/{itemId}/{versionId}-{random}.{ext}`,
 file register `printKitFile`) and leave only through `printkit-download` and `printkit-fill`. After a version is
-added, everyone with `printkit.use` in every active organization is told (*New in the print kit*, `printkit_new`,
-in the app; keyed by the request, D24). An item is marked *New* for 30 days after a version is added.
+added, everyone with `printkit.use` in every active organization is told (_New in the print kit_, `printkit_new`,
+in the app; keyed by the request, D24). An item is marked _New_ for 30 days after a version is added.
 
 Branches download the current version; earlier versions only head office.
 

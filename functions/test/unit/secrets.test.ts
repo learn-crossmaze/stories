@@ -147,17 +147,26 @@ describe('keyed digests', () => {
 });
 
 describe('the deployed functions that need the key are bound to it', () => {
-  const bound = (fn: unknown) =>
-    ((fn as { __endpoint?: { secretEnvironmentVariables?: { key: string }[] } }).__endpoint?.secretEnvironmentVariables ?? []).some((s) => s.key === SEALING_KEY.name);
+  const bound = (fn: unknown) => ((fn as { __endpoint?: { secretEnvironmentVariables?: { key: string }[] } }).__endpoint?.secretEnvironmentVariables ?? []).some((s) => s.key === SEALING_KEY.name);
 
   it('every router, webhook, the kiosk, the WhatsApp and email senders and the maintenance job; not the public website', () => {
     const needs = {
-      api: deployed.api, admin: deployed.admin, catalogue: deployed.catalogue, inventory: deployed.inventory, members: deployed.members,
-      billing: deployed.billing, circulation: deployed.circulation, hr: deployed.hr,
-      razorpayWebhook: deployed.razorpayWebhook, whatsappWebhook: deployed.whatsappWebhook, deliveryWebhook: deployed.deliveryWebhook,
+      api: deployed.api,
+      admin: deployed.admin,
+      catalogue: deployed.catalogue,
+      inventory: deployed.inventory,
+      members: deployed.members,
+      billing: deployed.billing,
+      circulation: deployed.circulation,
+      hr: deployed.hr,
+      razorpayWebhook: deployed.razorpayWebhook,
+      whatsappWebhook: deployed.whatsappWebhook,
+      deliveryWebhook: deployed.deliveryWebhook,
       // 2026-12-19: the check-in kiosk's calls open its sealed key and digest PINs (hr/kioskPublic.ts).
       kiosk: deployed.kiosk,
-      'whatsapp.send': deployed.whatsapp.send, 'email.send': deployed.email.send, 'scheduled.maintenance': deployed.scheduled.maintenance,
+      'whatsapp.send': deployed.whatsapp.send,
+      'email.send': deployed.email.send,
+      'scheduled.maintenance': deployed.scheduled.maintenance,
     };
     for (const [name, fn] of Object.entries(needs)) expect(bound(fn), name).toBe(true);
     // Only where needed: these read no secret.

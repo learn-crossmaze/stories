@@ -152,17 +152,15 @@ export class GoogleMaps {
 
   /** Places Autocomplete (New), in India, sharing a session with the Place Details that follows (one billed session). */
   async suggest(input: string, sessionToken: string, near: LatLng | null): Promise<PlaceSuggestion[]> {
-    const body = await this.json<{ suggestions?: { placePrediction?: { placeId?: string; text?: { text?: string }; structuredFormat?: { mainText?: { text?: string }; secondaryText?: { text?: string } } } }[] }>(
-      'address search',
-      'https://places.googleapis.com/v1/places:autocomplete',
-      {
-        input,
-        sessionToken,
-        includedRegionCodes: ['in'],
-        languageCode: 'en',
-        ...(near ? { locationBias: { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: 30_000 } } } : {}),
-      },
-    );
+    const body = await this.json<{
+      suggestions?: { placePrediction?: { placeId?: string; text?: { text?: string }; structuredFormat?: { mainText?: { text?: string }; secondaryText?: { text?: string } } } }[];
+    }>('address search', 'https://places.googleapis.com/v1/places:autocomplete', {
+      input,
+      sessionToken,
+      includedRegionCodes: ['in'],
+      languageCode: 'en',
+      ...(near ? { locationBias: { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: 30_000 } } } : {}),
+    });
     return (body.suggestions ?? [])
       .map((s) => s.placePrediction)
       .filter((p): p is NonNullable<typeof p> & { placeId: string } => !!p?.placeId && PLACE_ID.test(p.placeId))
@@ -196,7 +194,13 @@ export class GoogleMaps {
     const url = `https://maps.googleapis.com/maps/api/geocode/json?region=in&components=country:IN&address=${encodeURIComponent(text)}&key=${encodeURIComponent(this.key)}`;
     const body = await ask<{
       status?: string;
-      results?: { place_id?: string; formatted_address?: string; address_components?: { long_name?: string; types?: string[] }[]; geometry?: { location?: { lat?: number; lng?: number }; location_type?: string }; partial_match?: boolean }[];
+      results?: {
+        place_id?: string;
+        formatted_address?: string;
+        address_components?: { long_name?: string; types?: string[] }[];
+        geometry?: { location?: { lat?: number; lng?: number }; location_type?: string };
+        partial_match?: boolean;
+      }[];
     }>('address check', url, { method: 'GET', headers: {} });
     if (body.status === 'ZERO_RESULTS') return null;
     if (body.status !== 'OK') throw new MapsError(`Google Maps could not check the address (${String(body.status ?? 'no answer').slice(0, 40)}).`);

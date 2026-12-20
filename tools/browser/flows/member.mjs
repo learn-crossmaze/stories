@@ -45,7 +45,11 @@ export const flows = [
       step('reserve it');
       await page.getByRole('button', { name: 'Reserve', exact: true }).first().click();
       const sure = page.getByRole('dialog').last();
-      if (await sure.isVisible().catch(() => false)) await sure.getByRole('button', { name: /^Reserve/ }).last().click();
+      if (await sure.isVisible().catch(() => false))
+        await sure
+          .getByRole('button', { name: /^Reserve/ })
+          .last()
+          .click();
       await until(async () => (await findDocs(s, CORP, 'reservations', { memberId: me.id, bookId: copy.bookId })).some((r) => ['WAITING', 'ALLOCATED'].includes(r.status)), 'the reservation kept');
       step('see it under My Books');
       const books = await open('member', '/account/my-books');
@@ -66,7 +70,10 @@ export const flows = [
       step('payments');
       const money = await open('member', '/account/membership');
       await money.getByRole('heading', { name: 'Payments' }).waitFor();
-      await money.getByRole('button', { name: /^Download receipt / }).first().waitFor();
+      await money
+        .getByRole('button', { name: /^Download receipt / })
+        .first()
+        .waitFor();
     },
   },
 ];

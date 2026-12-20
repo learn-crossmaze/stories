@@ -74,7 +74,13 @@ export function CallsPage() {
           type="button"
           className="btn btn-outlined"
           disabled={!rows.length}
-          onClick={() => downloadCsv(`stories-calls-${new Date().toISOString().slice(0, 10)}.csv`, ['When', 'Button', 'Branch', 'Number', 'Page', 'Where on the page', 'Came from', 'Device'], rows.map((c) => [c.createdAt, c.channel === 'whatsapp' ? 'WhatsApp' : 'Call', c.branch, pretty(c.number), c.page, c.place, c.source, c.device]))}
+          onClick={() =>
+            downloadCsv(
+              `stories-calls-${new Date().toISOString().slice(0, 10)}.csv`,
+              ['When', 'Button', 'Branch', 'Number', 'Page', 'Where on the page', 'Came from', 'Device'],
+              rows.map((c) => [c.createdAt, c.channel === 'whatsapp' ? 'WhatsApp' : 'Call', c.branch, pretty(c.number), c.page, c.place, c.source, c.device]),
+            )
+          }
         >
           {st.exportCsv}
         </button>
@@ -95,9 +101,18 @@ export function CallsPage() {
       ) : (
         <>
           <ul className="site-sections stat-row">
-            <li className="card stat"><strong>{rows.filter((r) => r.channel === 'phone').length}</strong><span>{st.callTaps}</span></li>
-            <li className="card stat"><strong>{rows.filter((r) => r.channel === 'whatsapp').length}</strong><span>{st.whatsappTaps}</span></li>
-            <li className="card stat"><strong>{new Set(rows.map((r) => r.visit || r.id)).size}</strong><span>{st.visitors}</span></li>
+            <li className="card stat">
+              <strong>{rows.filter((r) => r.channel === 'phone').length}</strong>
+              <span>{st.callTaps}</span>
+            </li>
+            <li className="card stat">
+              <strong>{rows.filter((r) => r.channel === 'whatsapp').length}</strong>
+              <span>{st.whatsappTaps}</span>
+            </li>
+            <li className="card stat">
+              <strong>{new Set(rows.map((r) => r.visit || r.id)).size}</strong>
+              <span>{st.visitors}</span>
+            </li>
           </ul>
           <div className="calls-grid">
             <Tally title={st.byBranch} rows={tally(rows, branchOf)} />

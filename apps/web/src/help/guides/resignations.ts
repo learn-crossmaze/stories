@@ -4,8 +4,7 @@ import { ask, end, EVERYONE, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'resignations',
   title: 'Reporting lines and resignations',
-  summary:
-    'Who reports to whom, shown as an org chart; requests that go to the person’s manager first; and resignations handed in from the person’s own login, agreed by HR, with the exit checklist.',
+  summary: 'Who reports to whom, shown as an org chart; requests that go to the person’s manager first; and resignations handed in from the person’s own login, agreed by HR, with the exit checklist.',
   where: 'Staff → Org chart, Resignations; Master control → Reporting lines and notice; My employment → Resignation',
   // Everyone on staff: anyone may resign, and anyone may be chosen to interview.
   roles: EVERYONE,

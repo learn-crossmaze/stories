@@ -33,7 +33,22 @@ vi.mock('../admin/Workspace', () => ({
 }));
 
 const person = (id: string, fullName: string, over: Partial<Employee> = {}) =>
-  ({ id, orgId: 'o1', code: id.toUpperCase(), uid: null, email: null, fullName, phone: '', branchId: 'b1', status: 'ACTIVE', employmentType: 'FULL_TIME', designationName: null, departmentName: null, joiningDate: null, ...over }) as Employee;
+  ({
+    id,
+    orgId: 'o1',
+    code: id.toUpperCase(),
+    uid: null,
+    email: null,
+    fullName,
+    phone: '',
+    branchId: 'b1',
+    status: 'ACTIVE',
+    employmentType: 'FULL_TIME',
+    designationName: null,
+    departmentName: null,
+    joiningDate: null,
+    ...over,
+  }) as Employee;
 
 let directory: Employee[] = [];
 const listEmployees = vi.fn(async () => directory);

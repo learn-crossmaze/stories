@@ -37,9 +37,12 @@ export async function writeSealingCheck(): Promise<void> {
     if (opensSealingCheck(await ref.get())) return;
   } catch (e) {
     if (!(e instanceof SealedValueError)) throw e;
-    logger.error(`sealing check: ${e.message} The functions' key (STORIES_SEALING_KEY) is not the one it was sealed with: was the key changed? Values sealed with the old key no longer open (docs/DEPLOYMENT.md §0).`, {
-      job: 'sealing-check',
-    });
+    logger.error(
+      `sealing check: ${e.message} The functions' key (STORIES_SEALING_KEY) is not the one it was sealed with: was the key changed? Values sealed with the old key no longer open (docs/DEPLOYMENT.md §0).`,
+      {
+        job: 'sealing-check',
+      },
+    );
   }
   await ref.set({ [FIELD]: sealSecret(TEXT, ref, FIELD), at: FieldValue.serverTimestamp() });
 }

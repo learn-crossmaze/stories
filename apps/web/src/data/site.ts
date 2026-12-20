@@ -79,7 +79,22 @@ export interface GreetingsDraft {
   picks: Record<string, CardPick>;
 }
 
-export const AMENITIES = ['WIFI', 'AC', 'KIDS_CORNER', 'READING_ROOM', 'STUDY_DESKS', 'PARKING', 'WHEELCHAIR', 'BOARD_GAMES', 'CAFE', 'POWER_BACKUP', 'NEWSPAPERS', 'PRINTING', 'EVENTS_SPACE', 'BABY_CARE'] as const;
+export const AMENITIES = [
+  'WIFI',
+  'AC',
+  'KIDS_CORNER',
+  'READING_ROOM',
+  'STUDY_DESKS',
+  'PARKING',
+  'WHEELCHAIR',
+  'BOARD_GAMES',
+  'CAFE',
+  'POWER_BACKUP',
+  'NEWSPAPERS',
+  'PRINTING',
+  'EVENTS_SPACE',
+  'BABY_CARE',
+] as const;
 export type Amenity = (typeof AMENITIES)[number];
 
 export interface Librarian {
@@ -281,8 +296,7 @@ export const unpublishSite = (kind: ListKind, id: string) => changing(command<It
 export const discardSite = (kind: Kind, id?: string) => changing(command('site-discard', { kind, ...(id ? { id } : {}) }));
 export const deleteSite = (kind: Exclude<ListKind, 'branch'>, id: string) => changing(command('site-delete', { kind, id }));
 export const requestReview = (id: string, note = '') => changing(command<ItemView>('site-requestReview', { id, note }));
-export const publishAll = () =>
-  changing(command<{ published: { kind: Kind; id: string; result: string }[]; blocked: { title: string; reason: string }[] }>('site-publishAll', {}));
+export const publishAll = () => changing(command<{ published: { kind: Kind; id: string; result: string }[]; blocked: { title: string; reason: string }[] }>('site-publishAll', {}));
 
 /** Longest side of a picture for the website: sharp on large screens, small enough for phones. */
 const MAX_SIDE = 1800;
@@ -351,8 +365,7 @@ export const listSubmissions = (open: boolean) => call<{ items: Submission[] }>(
 /** One enquiry (the page a notification opens). */
 export const getSubmission = (id: string) => call<Submission>('site-submission', { id });
 /** Marks an enquiry as followed up (or not). Without `note` its note stays as it is; with one (even empty) it is replaced. */
-export const markHandled = (id: string, handled: boolean, note?: string) =>
-  changing(command('site-markHandled', { id, handled, ...(note === undefined ? {} : { note }) }));
+export const markHandled = (id: string, handled: boolean, note?: string) => changing(command('site-markHandled', { id, handled, ...(note === undefined ? {} : { note }) }));
 export const deleteSubmission = (id: string) => changing(command('site-deleteSubmission', { id }));
 /** An applicant's CV, to show in the page or save (it is never public). */
 export async function fetchResume(id: string): Promise<FetchedFile> {

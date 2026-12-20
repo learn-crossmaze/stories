@@ -156,11 +156,7 @@ export function FileViewer({ items, start = 0, onClose }: { items: ViewItem[]; s
     e.preventDefault();
   };
 
-  const subtitle = [
-    many ? ft.position(index + 1, items.length) : '',
-    kind ? (kind === 'pdf' ? ft.kindPdf : kind === 'image' ? ft.kindImage : ft.kindOther) : '',
-    file ? ft.size(file.size) : '',
-  ]
+  const subtitle = [many ? ft.position(index + 1, items.length) : '', kind ? (kind === 'pdf' ? ft.kindPdf : kind === 'image' ? ft.kindImage : ft.kindOther) : '', file ? ft.size(file.size) : '']
     .filter(Boolean)
     .join(' · ');
 
@@ -188,7 +184,13 @@ export function FileViewer({ items, start = 0, onClose }: { items: ViewItem[]; s
               <button type="button" className="icon-button" aria-label={ft.zoomOut} title={ft.zoomOut} disabled={zoom <= ZOOMS[0]} onClick={() => zoomBy(-1)}>
                 <Icon name="zoomOut" />
               </button>
-              <button type="button" className="btn btn-text fv-zoom" title={ft.zoomFitHint} aria-label={zoom === 1 ? ft.zoomFitHint : `${ft.zoomFitHint} (${ft.zoomShown(Math.round(zoom * 100))})`} onClick={() => setZoom(1)}>
+              <button
+                type="button"
+                className="btn btn-text fv-zoom"
+                title={ft.zoomFitHint}
+                aria-label={zoom === 1 ? ft.zoomFitHint : `${ft.zoomFitHint} (${ft.zoomShown(Math.round(zoom * 100))})`}
+                onClick={() => setZoom(1)}
+              >
                 {zoom === 1 ? ft.zoomFit : ft.zoomShown(Math.round(zoom * 100))}
               </button>
               <button type="button" className="icon-button" aria-label={ft.zoomIn} title={ft.zoomIn} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => zoomBy(1)}>
@@ -285,7 +287,13 @@ function ImageView({ url, name, zoom, turn }: { url: string; name: string; zoom:
           src={url}
           alt={name}
           onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-          style={size ? { position: 'absolute', left: '50%', top: '50%', width: size.w, height: size.h, maxWidth: 'none', maxHeight: 'none', transform: `translate(-50%, -50%) rotate(${turn}deg)` } : turn ? { transform: `rotate(${turn}deg)` } : undefined}
+          style={
+            size
+              ? { position: 'absolute', left: '50%', top: '50%', width: size.w, height: size.h, maxWidth: 'none', maxHeight: 'none', transform: `translate(-50%, -50%) rotate(${turn}deg)` }
+              : turn
+                ? { transform: `rotate(${turn}deg)` }
+                : undefined
+          }
         />
       </div>
     </div>

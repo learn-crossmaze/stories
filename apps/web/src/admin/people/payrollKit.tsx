@@ -51,9 +51,22 @@ function LineRows({
       )}
       {rows.map((r, i) => (
         <div key={i} className={withCode ? 'line-row line-row-code' : 'line-row'}>
-          {withCode && <TextField label={ht.componentCode} value={r.code ?? ''} onChange={(v) => set(i, 'code', v.toUpperCase())} error={touched && !/^[A-Z][A-Z0-9_]{0,15}$/.test(r.code ?? '') ? 'Letters, e.g. HRA.' : undefined} />}
+          {withCode && (
+            <TextField
+              label={ht.componentCode}
+              value={r.code ?? ''}
+              onChange={(v) => set(i, 'code', v.toUpperCase())}
+              error={touched && !/^[A-Z][A-Z0-9_]{0,15}$/.test(r.code ?? '') ? 'Letters, e.g. HRA.' : undefined}
+            />
+          )}
           <TextField label={withCode ? ht.componentName : ht.lineName} value={r.name} onChange={(v) => set(i, 'name', v)} error={touched && r.name.trim().length < 2 ? t.required : undefined} />
-          <TextField label={withCode ? ht.componentAmount : ht.lineAmount} type="number" value={r.amount} onChange={(v) => set(i, 'amount', v)} error={touched && !whole(r.amount) ? 'Whole rupees.' : undefined} />
+          <TextField
+            label={withCode ? ht.componentAmount : ht.lineAmount}
+            type="number"
+            value={r.amount}
+            onChange={(v) => set(i, 'amount', v)}
+            error={touched && !whole(r.amount) ? 'Whole rupees.' : undefined}
+          />
           <button type="button" className="btn btn-text" onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label={`${ht.removeLine} ${r.name || i + 1}`}>
             {ht.removeLine}
           </button>
@@ -67,8 +80,7 @@ function LineRows({
 }
 
 const toRows = (xs: { code?: string; name: string; amount: number }[]): Row[] => xs.map((x) => ({ ...x, amount: String(x.amount) }));
-const rowsOk = (rows: Row[], withCode = false) =>
-  rows.every((r) => r.name.trim().length >= 2 && whole(r.amount) && (!withCode || /^[A-Z][A-Z0-9_]{0,15}$/.test(r.code ?? '')));
+const rowsOk = (rows: Row[], withCode = false) => rows.every((r) => r.name.trim().length >= 2 && whole(r.amount) && (!withCode || /^[A-Z][A-Z0-9_]{0,15}$/.test(r.code ?? '')));
 const fromRows = (rows: Row[]) => rows.map((r) => ({ ...r, name: r.name.trim(), amount: Number(r.amount) }));
 
 const STARTER: Component[] = [
@@ -78,7 +90,19 @@ const STARTER: Component[] = [
 ];
 
 /** A new salary version from a month (starts from the latest one). */
-export function SalaryDialog({ orgId, employee, latest, onClose, onDone }: { orgId: string; employee: { id: string; fullName: string }; latest: Salary | null; onClose: () => void; onDone: () => void }) {
+export function SalaryDialog({
+  orgId,
+  employee,
+  latest,
+  onClose,
+  onDone,
+}: {
+  orgId: string;
+  employee: { id: string; fullName: string };
+  latest: Salary | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const [from, setFrom] = useState(monthIST());
   const [rows, setRows] = useState(toRows(latest?.earnings ?? STARTER));
   const [flags, setFlags] = useState({ pf: latest?.pf ?? true, esi: latest?.esi ?? true, pt: latest?.pt ?? true });
@@ -87,7 +111,13 @@ export function SalaryDialog({ orgId, employee, latest, onClose, onDone }: { org
   const gross = rows.reduce((n, r) => n + (whole(r.amount) ? Number(r.amount) : 0), 0);
   const errors = {
     from: /^\d{4}-\d{2}$/.test(from) ? undefined : t.required,
-    rows: !rows.length ? 'Add at least one component.' : !rows.some((r) => r.code === 'BASIC') ? 'Include a BASIC component.' : new Set(rows.map((r) => r.code)).size !== rows.length ? 'Each code once.' : undefined,
+    rows: !rows.length
+      ? 'Add at least one component.'
+      : !rows.some((r) => r.code === 'BASIC')
+        ? 'Include a BASIC component.'
+        : new Set(rows.map((r) => r.code)).size !== rows.length
+          ? 'Each code once.'
+          : undefined,
     reason: reason.trim().length >= 3 ? undefined : t.required,
   };
   const { busy, error, submit } = useSubmit(async () => {
@@ -240,7 +270,12 @@ export function PayslipButton({ orgId, slip, slips }: { orgId: string; slip: Sli
         aria-label={ft.viewPayslipFor(...what)}
         onClick={() => {
           save.setError(null);
-          void view.run(() => viewFiles(payslipFiles(orgId, list), list.findIndex((s) => slipKey(s) === slipKey(slip))));
+          void view.run(() =>
+            viewFiles(
+              payslipFiles(orgId, list),
+              list.findIndex((s) => slipKey(s) === slipKey(slip)),
+            ),
+          );
         }}
       >
         {ft.viewPayslip}

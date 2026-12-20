@@ -40,14 +40,25 @@ export const importBatchMachine = new StateMachine<ImportStatus>({
     { from: 'STAGING', to: 'CANCELLED', note: 'Left without importing.', permission: 'records.import', action: 'import.cancel' },
     { from: 'CHECKED', to: 'CANCELLED', note: 'Left without importing.', permission: 'records.import', action: 'import.cancel' },
     {
-      from: 'IMPORTING', to: 'STOPPED', action: 'import.stop',
+      from: 'IMPORTING',
+      to: 'STOPPED',
+      action: 'import.stop',
       note: 'A Super Admin stops an import the job is stuck on, with a reason: the rows imported so far stay, the rest are left, and the job never takes it up again.',
     },
     {
-      from: 'ROLLING_BACK', to: 'STOPPED', by: ['system'], action: 'import.stop',
+      from: 'ROLLING_BACK',
+      to: 'STOPPED',
+      by: ['system'],
+      action: 'import.stop',
       note: 'A Super Admin stops a rollback the job is stuck on, with a reason (what was removed stays removed); or the rollback of a stopped import is refused, and it is stopped again.',
     },
-    { from: 'STOPPED', to: 'ROLLING_BACK', note: 'Rolling back what a stopped import brought in, as far as nothing has happened to it since, with a reason.', permission: 'records.import', action: 'import.rollback' },
+    {
+      from: 'STOPPED',
+      to: 'ROLLING_BACK',
+      note: 'Rolling back what a stopped import brought in, as far as nothing has happened to it since, with a reason.',
+      permission: 'records.import',
+      action: 'import.rollback',
+    },
   ],
 });
 
@@ -65,7 +76,18 @@ export const inviteMachine = new StateMachine<InviteStatus>({
   states: { PENDING: 'waiting to be accepted', ACCEPTED: 'accepted', CANCELLED: 'cancelled' },
   initial: ['PENDING'],
   transitions: [
-    { from: 'PENDING', to: 'ACCEPTED', note: 'The person it was sent to signs in with that email address and accepts it: their roles are given (or their organization made).', action: 'invite.accept' },
-    { from: 'PENDING', to: 'CANCELLED', note: 'Cancelled by someone who gives roles there (a Super Admin for a franchise owner): the link stops working.', permission: 'staff.manageRoles', action: 'invite.cancel' },
+    {
+      from: 'PENDING',
+      to: 'ACCEPTED',
+      note: 'The person it was sent to signs in with that email address and accepts it: their roles are given (or their organization made).',
+      action: 'invite.accept',
+    },
+    {
+      from: 'PENDING',
+      to: 'CANCELLED',
+      note: 'Cancelled by someone who gives roles there (a Super Admin for a franchise owner): the link stops working.',
+      permission: 'staff.manageRoles',
+      action: 'invite.cancel',
+    },
   ],
 });

@@ -4,8 +4,7 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'albums',
   title: 'Event photos',
-  summary:
-    'Share photos of the branch’s events with its members: make an album, add and tag the photos, check who said no to photos, then publish it to the branch or to chosen plans.',
+  summary: 'Share photos of the branch’s events with its members: make an album, add and tag the photos, check who said no to photos, then publish it to the branch or to chosen plans.',
   where: 'Members → Event photos; a member’s page',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'],
   routes: [paths.adminAlbums],

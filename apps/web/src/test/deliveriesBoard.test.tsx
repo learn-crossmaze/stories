@@ -39,21 +39,52 @@ const { deliveryCounts } = await import('../data/delivery');
 const home = { line1: '12 MG Road', line2: '', landmark: '', city: 'Bengaluru', state: 'Karnataka', postalCode: '560001', geo: null };
 const ravi = { uid: 'ravi', name: 'Ravi', phone: null };
 const visit = (id: string, memberName: string, extra: Partial<Delivery> = {}): Delivery => ({
-  id, branchId: 'b1', memberId: `m-${id}`, memberCode: `M-${id}`, memberName, phone: null, kind: 'DELIVER', status: 'REQUESTED', address: home,
-  date: '2026-11-13', slot: null, note: '', holdIds: [], holdTitles: [], collectLoanIds: [], collectTitles: [], sent: [], collected: [],
-  fee: { amountMinor: 0, status: 'FREE' }, method: null, rider: null, courier: null, provider: null, outcome: null, failReason: null,
-  requestedBy: 'STAFF', requestedAt: '2026-11-12T04:00:00.000Z', ...extra,
+  id,
+  branchId: 'b1',
+  memberId: `m-${id}`,
+  memberCode: `M-${id}`,
+  memberName,
+  phone: null,
+  kind: 'DELIVER',
+  status: 'REQUESTED',
+  address: home,
+  date: '2026-11-13',
+  slot: null,
+  note: '',
+  holdIds: [],
+  holdTitles: [],
+  collectLoanIds: [],
+  collectTitles: [],
+  sent: [],
+  collected: [],
+  fee: { amountMinor: 0, status: 'FREE' },
+  method: null,
+  rider: null,
+  courier: null,
+  provider: null,
+  outcome: null,
+  failReason: null,
+  requestedBy: 'STAFF',
+  requestedAt: '2026-11-12T04:00:00.000Z',
+  ...extra,
 });
 const bag = (id: string, memberName: string, rider = ravi, books = 1) =>
   visit(id, memberName, {
-    kind: 'PICKUP', status: 'RETURNING', method: 'OWN', rider, outcome: 'DELIVERED',
+    kind: 'PICKUP',
+    status: 'RETURNING',
+    method: 'OWN',
+    rider,
+    outcome: 'DELIVERED',
     collected: Array.from({ length: books }, (_, i) => ({ loanId: `ln-${id}-${i}`, copyId: `cp-${id}-${i}`, copyCode: `C-${id}-${i}`, bookTitle: `Book of ${memberName}` })),
   });
 const view = {
   // 2026-12-19: fee bands and the handover code are part of the settings the server sends.
   settings: { enabled: true, feeMinor: 0, feeBands: [], handoverCode: false, pincodes: ['560001'], slots: [], location: null, methods: { OWN: true, MANUAL: true }, couriers: {} },
   couriers: [],
-  riders: [{ uid: 'asha', name: 'Asha', delivery: true }, { uid: 'ravi', name: 'Ravi', delivery: true }],
+  riders: [
+    { uid: 'asha', name: 'Asha', delivery: true },
+    { uid: 'ravi', name: 'Ravi', delivery: true },
+  ],
   webhook: null,
   canConfigure: false,
 };
@@ -104,10 +135,7 @@ describe('opening the board', () => {
     const asha = await card('Asha Rao');
     expect(within(asha).getByRole('link', { name: t.phoneCall('98765 43210', 'Asha Rao') })).toHaveAttribute('href', 'tel:+919876543210');
     // The chat opens with a line about the delivery typed in, ready to send.
-    expect(within(asha).getByRole('link', { name: t.phoneWhatsApp('98765 43210', 'Asha Rao') })).toHaveAttribute(
-      'href',
-      `https://wa.me/919876543210?text=${encodeURIComponent(dt.waMember('Asha'))}`,
-    );
+    expect(within(asha).getByRole('link', { name: t.phoneWhatsApp('98765 43210', 'Asha Rao') })).toHaveAttribute('href', `https://wa.me/919876543210?text=${encodeURIComponent(dt.waMember('Asha'))}`);
   });
 
   it("shows the rider's mobile beside their name", async () => {
@@ -161,7 +189,13 @@ describe('opening the board', () => {
   });
 
   it('asks the courier for news once, and only when a courier order is out', async () => {
-    open = [visit('p', 'Asha Rao', { status: 'OUT', method: 'PORTER', provider: { key: 'PORTER', orderId: 'CRN1', status: 'BOOKED', raw: null, trackingUrl: null, fareMinor: null, partner: null, error: null } })];
+    open = [
+      visit('p', 'Asha Rao', {
+        status: 'OUT',
+        method: 'PORTER',
+        provider: { key: 'PORTER', orderId: 'CRN1', status: 'BOOKED', raw: null, trackingUrl: null, fareMinor: null, partner: null, error: null },
+      }),
+    ];
     serve((data) => (data.action === 'deliveries-sync' ? { updated: { p: 'ASSIGNED' }, failed: 0 } : {}));
     show('/ops/deliveries?tab=OUT');
     await card('Asha Rao');
@@ -231,7 +265,14 @@ describe('dispatching', () => {
     await user.click(await dialog().findByRole('button', { name: `${dt.remove} C-H1` }));
     expect(dialog().getByRole('button', { name: dt.dispatchBtn(1) })).toBeDisabled();
 
-    read.settle({ delivery: open[0], memberLoans: [], holds: [{ reservationId: 'h1', bookTitle: 'Angry River', copyCode: 'C-H1' }, { reservationId: 'h2', bookTitle: 'Cherry Tree', copyCode: 'C-H2' }] });
+    read.settle({
+      delivery: open[0],
+      memberLoans: [],
+      holds: [
+        { reservationId: 'h1', bookTitle: 'Angry River', copyCode: 'C-H1' },
+        { reservationId: 'h2', bookTitle: 'Cherry Tree', copyCode: 'C-H2' },
+      ],
+    });
     const go = await dialog().findByRole('button', { name: dt.dispatchBtn(2) });
     await waitFor(() => expect(go).toBeEnabled());
     expect(dialog().queryByText(dt.holdsLoading)).not.toBeInTheDocument();
@@ -273,7 +314,10 @@ describe('dispatching', () => {
     const live: Record<string, unknown[]> = {
       h: [{ reservationId: 'h1', bookTitle: 'Cherry Tree', copyCode: 'C-H1' }],
       // Another reserved book became ready since the visit was booked.
-      c: [{ reservationId: 'h2', bookTitle: 'Rusty Runs Away', copyCode: 'C-H2' }, { reservationId: 'h9', bookTitle: 'The Night Train', copyCode: 'C-H9' }],
+      c: [
+        { reservationId: 'h2', bookTitle: 'Rusty Runs Away', copyCode: 'C-H2' },
+        { reservationId: 'h9', bookTitle: 'The Night Train', copyCode: 'C-H9' },
+      ],
     };
     serve((data) => (data.action === 'deliveries-get' ? { delivery: null, memberLoans: [], holds: live[data.deliveryId as string] } : {}));
     show();
@@ -298,7 +342,11 @@ describe('dispatching', () => {
     expect(dispatched.find((c) => c.deliveryId === 'h')).toMatchObject({ barcodes: ['C-H1'], method: 'OWN', riderUid: 'ravi' });
     expect(new Set(dispatched.map((c) => c.requestId)).size).toBe(2);
     // The pickup reads nothing; the board is read again once, at the end.
-    expect(sent('deliveries-get').map((c) => c.deliveryId).sort()).toEqual(['c', 'h']);
+    expect(
+      sent('deliveries-get')
+        .map((c) => c.deliveryId)
+        .sort(),
+    ).toEqual(['c', 'h']);
     expect(sent('deliveries-list')).toHaveLength(2);
     expect(await screen.findByText(dt.runSome(2, 1))).toBeInTheDocument();
     expect(within(await card('Maya Iyer')).getByText(dt.runNeedsCheck)).toBeInTheDocument();
@@ -310,10 +358,7 @@ describe('dispatching', () => {
 describe('reporting from the board', () => {
   it('opens the report of a plain delivery with no read, and of a pickup at once while the member’s books arrive', async () => {
     const user = userEvent.setup();
-    open = [
-      visit('d', 'Dev Menon', { status: 'OUT', method: 'OWN', rider: ravi }),
-      visit('p', 'Asha Rao', { kind: 'PICKUP', status: 'OUT', method: 'OWN', rider: ravi, collectLoanIds: ['l1'] }),
-    ];
+    open = [visit('d', 'Dev Menon', { status: 'OUT', method: 'OWN', rider: ravi }), visit('p', 'Asha Rao', { kind: 'PICKUP', status: 'OUT', method: 'OWN', rider: ravi, collectLoanIds: ['l1'] })];
     const read = later<unknown>();
     serve((data) => (data.action === 'deliveries-get' ? read.promise : {}));
     show('/ops/deliveries?tab=OUT');
@@ -333,7 +378,14 @@ describe('reporting from the board', () => {
     await user.click(dialog().getByRole('radio', { name: dt.notDelivered }));
     expect(dialog().getByRole('button', { name: t.save })).toBeEnabled();
     await user.click(dialog().getByRole('radio', { name: dt.delivered }));
-    read.settle({ delivery: open[1], holds: [], memberLoans: [{ loanId: 'l1', copyCode: 'C-1', bookTitle: 'Angry River', deliveryId: null }, { loanId: 'l2', copyCode: 'C-2', bookTitle: 'Sent today', deliveryId: 'p' }] });
+    read.settle({
+      delivery: open[1],
+      holds: [],
+      memberLoans: [
+        { loanId: 'l1', copyCode: 'C-1', bookTitle: 'Angry River', deliveryId: null },
+        { loanId: 'l2', copyCode: 'C-2', bookTitle: 'Sent today', deliveryId: 'p' },
+      ],
+    });
     expect(await dialog().findByRole('checkbox', { name: /Angry River/ })).toBeChecked();
     // A book this very visit brought is not offered for collection.
     expect(dialog().queryByRole('checkbox', { name: /Sent today/ })).not.toBeInTheDocument();
@@ -392,7 +444,11 @@ describe('bags coming back', () => {
     answerC = () => refusal('NOT_RETURNING', 'There is nothing to receive for this delivery.');
     await user.click(dialog().getByRole('button', { name: dt.receiveBags(1) }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(sent('deliveries-receive').map((c) => c.deliveryId).sort()).toEqual(['a', 'c', 'c']);
+    expect(
+      sent('deliveries-receive')
+        .map((c) => c.deliveryId)
+        .sort(),
+    ).toEqual(['a', 'c', 'c']);
     expect(sent('deliveries-list')).toHaveLength(3);
     expect(screen.getByText(dt.receivedBags(2, 2))).toBeInTheDocument();
   });

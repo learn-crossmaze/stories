@@ -40,9 +40,25 @@ export const st = {
   settingsIntro: 'Contact details, the home page’s banner, the About page and the people behind Stories, and social links.',
 
   status: {
-    NONE: 'Not published yet', DRAFT: 'Draft', IN_REVIEW: 'Waiting for review', HIDDEN: 'Hidden', LIVE: 'On the website', CHANGED: 'Changes to publish', UPCOMING: 'Scheduled', ENDED: 'Ended',
+    NONE: 'Not published yet',
+    DRAFT: 'Draft',
+    IN_REVIEW: 'Waiting for review',
+    HIDDEN: 'Hidden',
+    LIVE: 'On the website',
+    CHANGED: 'Changes to publish',
+    UPCOMING: 'Scheduled',
+    ENDED: 'Ended',
   } satisfies Record<SiteStatus, string>,
-  kind: { settings: 'Site settings', sections: 'Page sections', greetings: 'Festival greetings', branch: 'Branch page', post: 'Blog post', promotion: 'Offer', job: 'Job', testimonial: 'Testimonial' } satisfies Record<Kind, string>,
+  kind: {
+    settings: 'Site settings',
+    sections: 'Page sections',
+    greetings: 'Festival greetings',
+    branch: 'Branch page',
+    post: 'Blog post',
+    promotion: 'Offer',
+    job: 'Job',
+    testimonial: 'Testimonial',
+  } satisfies Record<Kind, string>,
   action: { publish: 'Published', unpublish: 'Taken off', delete: 'Deleted' },
 
   waiting: 'Waiting to be published',
@@ -214,9 +230,20 @@ export const st = {
   highlightsHint: '“6,000+” books, “24” reading seats: shown at the top of the page.',
   amenities: 'At this library',
   amenity: {
-    WIFI: 'Free Wi-Fi', AC: 'Air-conditioned', KIDS_CORNER: 'Children’s corner', READING_ROOM: 'Reading room', STUDY_DESKS: 'Study desks', PARKING: 'Parking',
-    WHEELCHAIR: 'Wheelchair access', BOARD_GAMES: 'Board games', CAFE: 'Café', POWER_BACKUP: 'Power backup', NEWSPAPERS: 'Newspapers and magazines',
-    PRINTING: 'Printing', EVENTS_SPACE: 'Space for events', BABY_CARE: 'Baby care room',
+    WIFI: 'Free Wi-Fi',
+    AC: 'Air-conditioned',
+    KIDS_CORNER: 'Children’s corner',
+    READING_ROOM: 'Reading room',
+    STUDY_DESKS: 'Study desks',
+    PARKING: 'Parking',
+    WHEELCHAIR: 'Wheelchair access',
+    BOARD_GAMES: 'Board games',
+    CAFE: 'Café',
+    POWER_BACKUP: 'Power backup',
+    NEWSPAPERS: 'Newspapers and magazines',
+    PRINTING: 'Printing',
+    EVENTS_SPACE: 'Space for events',
+    BABY_CARE: 'Baby care room',
   } satisfies Record<Amenity, string>,
   activities: 'What’s on',
   activitiesHint: 'Regular activities: storytime, book club, reading hour, a quiz.',
@@ -336,7 +363,8 @@ export const st = {
   callsStat: 'taps on call and WhatsApp buttons this week',
   reviewsStat: 'posts waiting for your review',
   editWebsite: 'Edit the website',
-  howItWorks: 'How it works: what you save is kept safely but doesn’t appear on the website until it is published. Publish an item from its page, or everything at once with Publish all; it shows within 5 minutes.',
+  howItWorks:
+    'How it works: what you save is kept safely but doesn’t appear on the website until it is published. Publish an item from its page, or everything at once with Publish all; it shows within 5 minutes.',
 
   // Page sections
   homePage: 'Home page',
@@ -479,7 +507,8 @@ export const st = {
 
   // Admins
   adminsIntro: 'Everyone who can change the website, and what they may do.',
-  adminsNote: 'Access comes from people’s roles: Head Office Admins and Website Editors manage the whole website; Branch Managers and Franchise Owners their branches’ pages and enquiries; Librarians write blog posts for review.',
+  adminsNote:
+    'Access comes from people’s roles: Head Office Admins and Website Editors manage the whole website; Branch Managers and Franchise Owners their branches’ pages and enquiries; Librarians write blog posts for review.',
   giveAccess: 'Give someone access',
   canDo: 'Can',
   branches: 'Branches',

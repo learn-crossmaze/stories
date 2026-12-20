@@ -123,14 +123,7 @@ export function LeftoverFilesPage() {
         <EmptyState icon="folder" title={ct.leftoversNoneTitle} message={ct.leftoversNoneMessage} />
       ) : (
         <>
-          <p>
-            {ct.leftoversSummary(
-              files.length,
-              sizeOf(files.reduce((sum, f) => sum + f.size, 0)),
-              scan.inUse,
-              scan.tooNew,
-            )}
-          </p>
+          <p>{ct.leftoversSummary(files.length, sizeOf(files.reduce((sum, f) => sum + f.size, 0)), scan.inUse, scan.tooNew)}</p>
           {files.length > SHOWN && <p className="muted">{ct.leftoversShown(SHOWN, files.length)}</p>}
           <TableWrap label={ct.leftoversTitle}>
             <table className="table">

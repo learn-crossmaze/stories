@@ -15,8 +15,7 @@ import { storageFiles } from '../../src/platform/leftovers.js';
 const SRC = fileURLToPath(new URL('../../src/', import.meta.url));
 const RULES = fileURLToPath(new URL('../../../firebase/storage.rules', import.meta.url));
 
-const files = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []));
+const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []));
 
 /** A path pattern with its part names left out: `covers/{bookId}/{file}` and `covers/{id}/{name}` are the same place. */
 const shape = (pattern: string) => pattern.replace(/\{[^}]*\}/g, '{}');

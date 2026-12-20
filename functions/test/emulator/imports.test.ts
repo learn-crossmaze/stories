@@ -35,8 +35,7 @@ const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.s
 /** A new batch; rows are numbered from 1 here (`send`), so the last row number is the count unless `extra` says. */
 const make = (by: TestUser, kind: string, rowCount: number, extra: Record<string, unknown> = {}, requestId?: string) =>
   call<{ batchId: string }>(batches.create, by, { orgId: org, kind, fileName: `${kind.toLowerCase()}.xlsx`, rowCount, lastRow: rowCount, ...extra }, requestId).then((r) => r.batchId);
-const send = (by: TestUser, batchId: string, rows: Row[], from = 1) =>
-  call(batches.addRows, by, { orgId: org, batchId, rows: rows.map((cells, i) => ({ n: from + i, cells })) });
+const send = (by: TestUser, batchId: string, rows: Row[], from = 1) => call(batches.addRows, by, { orgId: org, batchId, rows: rows.map((cells, i) => ({ n: from + i, cells })) });
 const act = (fn: typeof batches.check, by: TestUser, batchId: string, extra: Record<string, unknown> = {}, requestId?: string) =>
   call<{ status: string }>(fn, by, { orgId: org, batchId, ...extra }, requestId);
 /** Runs the job's slices until the batch leaves its hands. */
@@ -45,7 +44,14 @@ async function drain(batchId: string) {
 }
 const batch = async (batchId: string) => (await db.doc(`orgs/${org}/imports/${batchId}`).get()).data()!;
 const rowsOf = async (batchId: string) =>
-  (await call<{ rows: { n: number; state: string; issues: { field: string | null; message: string; fix: string; level: string }[]; error: string | null }[] }>(batches.rows, owner, { orgId: org, batchId }, null)).rows;
+  (
+    await call<{ rows: { n: number; state: string; issues: { field: string | null; message: string; fix: string; level: string }[]; error: string | null }[] }>(
+      batches.rows,
+      owner,
+      { orgId: org, batchId },
+      null,
+    )
+  ).rows;
 /** A file brought in from start to finish; resolves to the batch. */
 async function importFile(kind: string, rows: Row[], extra: Record<string, unknown> = {}) {
   const id = await make(owner, kind, rows.length, extra);
@@ -79,14 +85,31 @@ beforeEach(async () => {
   await give(owner, ['BRANCH_OWNER'], ['*']);
   await give(branchOwner, ['BRANCH_OWNER'], [central]);
   await give(lib, ['LIBRARIAN'], [central]);
-  planId = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }, { duration: 'ANNUAL', priceMinor: 300000 }], depositMinor: 100000, maxSimultaneousBooks: 2,
-    audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
-  })).planId;
+  planId = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Monthly Two',
+      options: [
+        { duration: 'MONTHLY', priceMinor: 30000 },
+        { duration: 'ANNUAL', priceMinor: 300000 },
+      ],
+      depositMinor: 100000,
+      maxSimultaneousBooks: 2,
+      audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
+    })
+  ).planId;
   const authorId = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Robert Louis Stevenson' })).id;
-  bookId = (await call<{ bookId: string }>(catalog.create, sa, {
-    title: 'Treasure Island', isbn: '978-0-306-40615-7', authorIds: [authorId], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE',
-  })).bookId;
+  bookId = (
+    await call<{ bookId: string }>(catalog.create, sa, {
+      title: 'Treasure Island',
+      isbn: '978-0-306-40615-7',
+      authorIds: [authorId],
+      language: 'en',
+      genres: ['FICTION'],
+      ageGroup: 'ADULTS',
+      readingLevel: 'INTERMEDIATE',
+    })
+  ).bookId;
 });
 
 describe('who may import', () => {
@@ -139,11 +162,23 @@ describe('the check (a dry run)', () => {
     expect(b.status).toBe('CHECKED');
     expect(b.counts).toMatchObject({ OK: 3, PROBLEM: 7 });
     const got = await rowsOf(id);
-    const problems = (n: number) => got.find((r) => r.n === n)!.issues.filter((i) => i.level === 'PROBLEM').map((i) => [i.field, i.message]);
+    const problems = (n: number) =>
+      got
+        .find((r) => r.n === n)!
+        .issues.filter((i) => i.level === 'PROBLEM')
+        .map((i) => [i.field, i.message]);
     expect(got.slice(0, 3).map((r) => r.state)).toEqual(['OK', 'OK', 'OK']);
     expect(problems(4)).toEqual([['fullName', 'This column is empty.']]);
-    expect(problems(5)).toEqual([['phone', '"12345" is not a mobile number.'], ['email', '"not-an-email" is not an email address.']]);
-    expect(problems(6)).toEqual(expect.arrayContaining([['oldNumber', 'This old member number is also in row 1.'], ['phone', 'This mobile number is also in row 1.']]));
+    expect(problems(5)).toEqual([
+      ['phone', '"12345" is not a mobile number.'],
+      ['email', '"not-an-email" is not an email address.'],
+    ]);
+    expect(problems(6)).toEqual(
+      expect.arrayContaining([
+        ['oldNumber', 'This old member number is also in row 1.'],
+        ['phone', 'This mobile number is also in row 1.'],
+      ]),
+    );
     expect(problems(7)).toEqual([['phone', 'Another member already uses this mobile number.']]);
     expect(problems(8)).toEqual([['branch', 'No open branch has the code or name "XYZ".']]);
     expect(problems(9)).toEqual([['guardianOldNumber', 'Members under 18 need a guardian.']]);
@@ -159,11 +194,21 @@ describe('the check (a dry run)', () => {
   it('rows keep their line in the file, gaps and all; a row past the last is refused', async () => {
     // The heading is row 1, and an empty line (row 3) was left out by the browser: rows 2 and 4 of 2 rows.
     const id = await make(owner, 'MEMBERS', 2, { lastRow: 4 });
-    await call(batches.addRows, owner, { orgId: org, batchId: id, rows: [{ n: 2, cells: FAMILY[0] }, { n: 4, cells: FAMILY[2] }] });
+    await call(batches.addRows, owner, {
+      orgId: org,
+      batchId: id,
+      rows: [
+        { n: 2, cells: FAMILY[0] },
+        { n: 4, cells: FAMILY[2] },
+      ],
+    });
     await expect(call(batches.addRows, owner, { orgId: org, batchId: id, rows: [{ n: 5, cells: FAMILY[1] }] })).rejects.toThrow('Row 5 is past row 4, the last of the file this import was made for.');
     await act(batches.check, owner, id);
     await drain(id);
-    expect((await rowsOf(id)).map((r) => [r.n, r.state])).toEqual([[2, 'OK'], [4, 'OK']]);
+    expect((await rowsOf(id)).map((r) => [r.n, r.state])).toEqual([
+      [2, 'OK'],
+      [4, 'OK'],
+    ]);
     expect((await batch(id)).progress).toEqual({ done: 2, total: 2 });
     await act(batches.run, owner, id);
     await drain(id);
@@ -204,7 +249,15 @@ describe('the import', () => {
     const [asha] = await membersByLegacy('OLD-1');
     const [ravi] = await membersByLegacy('OLD-2');
     const [kept] = await membersByLegacy('CEN-M000500');
-    expect(asha.data()).toMatchObject({ fullName: 'Asha Rao', dob: '1985-05-12', phone: '+919876500011', homeBranchId: central, source: 'IMPORT', status: 'ACTIVE', imported: { batchId: id, row: 1 } });
+    expect(asha.data()).toMatchObject({
+      fullName: 'Asha Rao',
+      dob: '1985-05-12',
+      phone: '+919876500011',
+      homeBranchId: central,
+      source: 'IMPORT',
+      status: 'ACTIVE',
+      imported: { batchId: id, row: 1 },
+    });
     expect(ravi.data()).toMatchObject({ isMinor: true, guardian: { memberId: asha.id, name: 'Asha Rao', relationship: 'Mother' } });
     expect((await membersByLegacy('OLD-3'))[0].data()).toMatchObject({ homeBranchId: north, address: { line1: '4 Lake Road', postalCode: '560034' } });
     // The number fits the branch's series and is free: kept, and the series moves past it.
@@ -306,7 +359,10 @@ async function memberWithPlan(n: number) {
 describe('rows that need a second look', () => {
   it('more books on loan than the plan lends: a warning at the check, and the books still come in', async () => {
     const codes = await memberWithPlan(3);
-    const id = await importFile('LOANS', codes.map((code) => ({ oldNumber: 'OLD-1', barcode: code, issuedOn: daysFrom(-3) })));
+    const id = await importFile(
+      'LOANS',
+      codes.map((code) => ({ oldNumber: 'OLD-1', barcode: code, issuedOn: daysFrom(-3) })),
+    );
     const rows = await rowsOf(id);
     expect(rows.map((r) => r.state)).toEqual(['DONE', 'DONE', 'DONE']);
     const [asha] = await membersByLegacy('OLD-1');
@@ -317,12 +373,15 @@ describe('rows that need a second look', () => {
     expect((await asha.ref.get()).get('activeLoanCount')).toBe(3);
   });
 
-  it('a row that can\'t be written is tried again, then failed with a reason, and the rest of the file comes in', async () => {
+  it("a row that can't be written is tried again, then failed with a reason, and the rest of the file comes in", async () => {
     const codes = await memberWithPlan(2);
     // A copy whose record lacks its title: writing its loan is refused by Firestore on every try.
     const broken = (await db.collection(`orgs/${org}/copies`).where('code', '==', codes[0]).get()).docs[0];
     await broken.ref.update({ bookTitle: FieldValue.delete() });
-    const id = await importFile('LOANS', codes.map((code) => ({ oldNumber: 'OLD-1', barcode: code, issuedOn: daysFrom(-3) })));
+    const id = await importFile(
+      'LOANS',
+      codes.map((code) => ({ oldNumber: 'OLD-1', barcode: code, issuedOn: daysFrom(-3) })),
+    );
     const b = await batch(id);
     expect(b.status).toBe('DONE');
     expect(b.counts).toMatchObject({ DONE: 1, FAILED: 1 });
@@ -432,7 +491,12 @@ describe('a family is rolled back and retried together', () => {
     const by = { uid: owner.uid, email: owner.email };
     await applyRow(ctx, by, 2);
     expect((await rowsOf(id)).map((r) => r.state)).toEqual(['OK', 'OK']);
-    expect(await db.doc(`orgs/${org}/imports/${id}/importRows/000002`).get().then((r) => r.get('tries'))).toBeUndefined();
+    expect(
+      await db
+        .doc(`orgs/${org}/imports/${id}/importRows/000002`)
+        .get()
+        .then((r) => r.get('tries')),
+    ).toBeUndefined();
     // The next pass brings in the guardian, then the child, with them as guardian.
     await drain(id);
     expect((await rowsOf(id)).map((r) => r.state)).toEqual(['DONE', 'DONE']);
@@ -464,7 +528,11 @@ describe('the loan limit at a second check', () => {
     const [asha] = await membersByLegacy('OLD-1');
     // The whole file, checked again: its first row is in Stories already (one book held).
     const id = await make(owner, 'LOANS', 3);
-    await send(owner, id, codes.map((code) => ({ oldNumber: 'OLD-1', barcode: code, issuedOn: daysFrom(-3) })));
+    await send(
+      owner,
+      id,
+      codes.map((code) => ({ oldNumber: 'OLD-1', barcode: code, issuedOn: daysFrom(-3) })),
+    );
     await act(batches.check, owner, id);
     await drain(id);
     const rows = await rowsOf(id);

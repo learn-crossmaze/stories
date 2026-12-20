@@ -78,7 +78,10 @@ function webhook(id: string, branchId = central) {
   const link = links.get(id)!;
   const body = {
     event: 'payment_link.paid',
-    payload: { payment_link: { entity: { id, status: 'paid', notes: link.notes } }, payment: { entity: { id: link.payment!.payment_id, amount: link.payment!.amount, status: 'captured', method: 'upi' } } },
+    payload: {
+      payment_link: { entity: { id, status: 'paid', notes: link.notes } },
+      payment: { entity: { id: link.payment!.payment_id, amount: link.payment!.amount, status: 'captured', method: 'upi' } },
+    },
   };
   const raw = Buffer.from(JSON.stringify(body));
   const out = { status: 0, body: '' };
@@ -104,9 +107,19 @@ const place = (lines: { itemId: string; qty: number }[], by = ashaUser, memberId
 const pay = (shopOrderId: string, by = ashaUser, requestId?: string) => call<{ url: string; expiresAt: string }>(shop.pay, by, { orgId: org, shopOrderId }, requestId);
 const linkOf = async (shopOrderId: string) => ((await order(shopOrderId)).pay as { gatewayId: string }).gatewayId;
 const sell = (extra: Record<string, unknown> = {}, by = lib, requestId?: string) =>
-  call<{ shopOrderId: string; number: string; status: string; paymentId: string; receiptNumber: string }>(counter.sell, by, {
-    orgId: org, branchId: central, memberId: asha, lines: [{ itemId: bookmark, qty: 2 }], method: 'OFFLINE_CASH', ...extra,
-  }, requestId);
+  call<{ shopOrderId: string; number: string; status: string; paymentId: string; receiptNumber: string }>(
+    counter.sell,
+    by,
+    {
+      orgId: org,
+      branchId: central,
+      memberId: asha,
+      lines: [{ itemId: bookmark, qty: 2 }],
+      method: 'OFFLINE_CASH',
+      ...extra,
+    },
+    requestId,
+  );
 
 beforeEach(async () => {
   await resetEmulators();
@@ -128,9 +141,24 @@ beforeEach(async () => {
   bag = await item({ sku: 'BAG-01', name: 'Tote bag', priceMinor: 25000 });
   bookmark = await item({ sku: 'BM-01', name: 'Bookmark set', category: 'BOOKMARK', priceMinor: 5000, gstRateBps: 1200, hsn: '4911' });
   // One tote bag left at Central; plenty of bookmarks.
-  await call(moves.receive, lib, { orgId: org, branchId: central, lines: [{ itemId: bag, qty: 1 }, { itemId: bookmark, qty: 20 }] });
+  await call(moves.receive, lib, {
+    orgId: org,
+    branchId: central,
+    lines: [
+      { itemId: bag, qty: 1 },
+      { itemId: bookmark, qty: 20 },
+    ],
+  });
   const register = (fullName: string, email: string) =>
-    call<{ memberId: string }>(members.register, lib, { orgId: org, homeBranchId: central, fullName, dob: '1990-05-01', phone: `98${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`, email, address }).then((r) => r.memberId);
+    call<{ memberId: string }>(members.register, lib, {
+      orgId: org,
+      homeBranchId: central,
+      fullName,
+      dob: '1990-05-01',
+      phone: `98${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`,
+      email,
+      address,
+    }).then((r) => r.memberId);
   asha = await register('Asha Rao', ashaUser.email);
   ravi = await register('Ravi Kumar', raviUser.email);
   await call(me.overview, ashaUser, {}, null);
@@ -141,14 +169,37 @@ afterEach(() => vi.restoreAllMocks());
 describe('ordering and paying in the member area', () => {
   it('a member orders, pays online (which holds the items), and the webhook marks it paid with a receipt', async () => {
     const shelf = await call<{ items: { id: string; left: number; priceMinor: number }[] }>(shop.items, ashaUser, { orgId: org, memberId: asha }, null);
-    expect(shelf.items.map((i) => [i.id, i.left])).toEqual([[bookmark, 20], [bag, 1]]);
+    expect(shelf.items.map((i) => [i.id, i.left])).toEqual([
+      [bookmark, 20],
+      [bag, 1],
+    ]);
     // Someone else's membership can't be used.
     expect(await failure(place([{ itemId: bookmark, qty: 2 }], raviUser, asha))).toBe('FORBIDDEN');
     expect(await failure(place([{ itemId: bookmark, qty: 11 }]))).toBe('INVALID_INPUT');
 
     const requestId = randomUUID();
-    const placed = await place([{ itemId: bookmark, qty: 2 }, { itemId: bag, qty: 1 }], ashaUser, asha, {}, requestId);
-    expect(await place([{ itemId: bookmark, qty: 2 }, { itemId: bag, qty: 1 }], ashaUser, asha, {}, requestId)).toEqual(placed);
+    const placed = await place(
+      [
+        { itemId: bookmark, qty: 2 },
+        { itemId: bag, qty: 1 },
+      ],
+      ashaUser,
+      asha,
+      {},
+      requestId,
+    );
+    expect(
+      await place(
+        [
+          { itemId: bookmark, qty: 2 },
+          { itemId: bag, qty: 1 },
+        ],
+        ashaUser,
+        asha,
+        {},
+        requestId,
+      ),
+    ).toEqual(placed);
     expect(placed).toMatchObject({ number: expect.stringMatching(/^CEN-SO\d+-00001$/), totalMinor: 35000 });
     expect(await order(placed.shopOrderId)).toMatchObject({ status: 'PLACED', held: false, channel: 'ONLINE', memberName: 'Asha Rao' });
     // Placing holds nothing; paying does.
@@ -285,19 +336,47 @@ describe('at the counter', () => {
   it('staff sell to a member with its own payment, receipt, cash entry and GST invoice line per item', async () => {
     // Tax invoices on: each item is a line with its own HSN code and rate.
     const gstin = `29ABCDE1234F1Z${gstinCheck('29ABCDE1234F1Z')}`;
-    await call(fns.api, owner, {
-      action: 'invoices-saveSettings', orgId: org, requestId: randomUUID(),
-      registration: { legalName: 'Stories Library Private Limited', gstin, stateCode: 'KA', address: '12 MG Road, Bengaluru', invoiceSeries: 'INV/', creditNoteSeries: 'CN/' },
-      charges: { SUBSCRIPTION: { sac: '999293', ratePercent: 18 }, DELIVERY_FEE: { sac: '996812', ratePercent: 18 } }, pricesIncludeTax: true,
-    }, null);
+    await call(
+      fns.api,
+      owner,
+      {
+        action: 'invoices-saveSettings',
+        orgId: org,
+        requestId: randomUUID(),
+        registration: { legalName: 'Stories Library Private Limited', gstin, stateCode: 'KA', address: '12 MG Road, Bengaluru', invoiceSeries: 'INV/', creditNoteSeries: 'CN/' },
+        charges: { SUBSCRIPTION: { sac: '999293', ratePercent: 18 }, DELIVERY_FEE: { sac: '996812', ratePercent: 18 } },
+        pricesIncludeTax: true,
+      },
+      null,
+    );
 
     expect(await failure(sell({}, northLib))).toBe('FORBIDDEN');
     expect(await failure(sell({}, finance))).toBe('FORBIDDEN');
     expect(await refusal(sell({ method: 'OFFLINE_UPI' }))).toMatchObject({ reason: 'INVALID_INPUT', message: 'Enter the UPI, card or bank reference.' });
 
     const requestId = randomUUID();
-    const sold = await sell({ lines: [{ itemId: bookmark, qty: 2 }, { itemId: bag, qty: 1 }] }, lib, requestId);
-    expect(await sell({ lines: [{ itemId: bookmark, qty: 2 }, { itemId: bag, qty: 1 }] }, lib, requestId)).toEqual(sold);
+    const sold = await sell(
+      {
+        lines: [
+          { itemId: bookmark, qty: 2 },
+          { itemId: bag, qty: 1 },
+        ],
+      },
+      lib,
+      requestId,
+    );
+    expect(
+      await sell(
+        {
+          lines: [
+            { itemId: bookmark, qty: 2 },
+            { itemId: bag, qty: 1 },
+          ],
+        },
+        lib,
+        requestId,
+      ),
+    ).toEqual(sold);
     expect(sold).toMatchObject({ status: 'HANDED_OVER', receiptNumber: expect.any(String) });
     expect(await balance(bookmark)).toMatchObject({ onHand: 18, held: 0 });
     expect(await balance(bag)).toMatchObject({ onHand: 0, held: 0 });
@@ -305,7 +384,10 @@ describe('at the counter', () => {
     expect(payment).toMatchObject({ purpose: 'SHOP', method: 'OFFLINE_CASH', amountMinor: 35000, status: 'SUCCESS', memberId: asha });
     const invoiceId = (payment.invoice as { invoiceId: string }).invoiceId;
     const inv = await get(`invoices/${invoiceId}`);
-    expect(inv.lines.map((l: { kind: string; sac: string; rateBps: number }) => [l.kind, l.sac, l.rateBps])).toEqual([['GOODS', '4911', 1200], ['GOODS', '4202', 1800]]);
+    expect(inv.lines.map((l: { kind: string; sac: string; rateBps: number }) => [l.kind, l.sac, l.rateBps])).toEqual([
+      ['GOODS', '4911', 1200],
+      ['GOODS', '4202', 1800],
+    ]);
     const cash = await db.collection(`orgs/${org}/cashEntries`).where('payment.paymentId', '==', sold.paymentId).get();
     expect(cash.size).toBe(1);
     const sales = await call<{ moves: { kind: string; qty: number }[] }>(items.moves, lib, { orgId: org, branchId: central, kind: 'SOLD' }, null);
@@ -355,10 +437,7 @@ describe('at the counter', () => {
 
   it('two staff handing over the same order at once sell it once', async () => {
     const sold = await sell({ handOver: false });
-    const results = await Promise.allSettled([
-      call(counter.handOver, lib, { orgId: org, shopOrderId: sold.shopOrderId }),
-      call(counter.handOver, bm, { orgId: org, shopOrderId: sold.shopOrderId }),
-    ]);
+    const results = await Promise.allSettled([call(counter.handOver, lib, { orgId: org, shopOrderId: sold.shopOrderId }), call(counter.handOver, bm, { orgId: org, shopOrderId: sold.shopOrderId })]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(reasonOf(results.find((r) => r.status === 'rejected')!)).toBe('ORDER_STATE');
     expect(await balance(bookmark)).toMatchObject({ onHand: 18, held: 0 });
@@ -368,7 +447,9 @@ describe('at the counter', () => {
   const deliveryOn = () =>
     call(dsettings.saveSettings, bm, { orgId: org, branchId: central, enabled: true, feeMinor: 0, pincodes: [], slots: [], location: null, methods: { OWN: true, MANUAL: true }, couriers: {} });
   const bookVisit = () =>
-    call<{ deliveryId: string }>(dorders.create, lib, { orgId: org, branchId: central, memberId: asha, kind: 'DELIVER', date: istDate(1), address, note: 'Any two adventure books' }).then((r) => r.deliveryId);
+    call<{ deliveryId: string }>(dorders.create, lib, { orgId: org, branchId: central, memberId: asha, kind: 'DELIVER', date: istDate(1), address, note: 'Any two adventure books' }).then(
+      (r) => r.deliveryId,
+    );
   // Dispatch issues books, which this file has none of: the visit is sent out with another courier by hand.
   const sendOut = (deliveryId: string) =>
     db.doc(`orgs/${org}/deliveries/${deliveryId}`).update({ status: 'OUT', method: 'MANUAL', courier: { name: 'Quick Runners', reference: '', trackingUrl: null } });

@@ -45,7 +45,10 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
       ) as Record<Duration, Row>,
   );
   const [touched, setTouched] = useState(false);
-  const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+  const set =
+    <K extends keyof typeof f>(k: K) =>
+    (v: (typeof f)[K]) =>
+      setF((s) => ({ ...s, [k]: v }));
   const setRow = (k: Duration, r: Partial<Row>) => setRows((s) => ({ ...s, [k]: { ...s[k], ...r } }));
   const rupees = (v: string) => v.trim() !== '' && Number.isFinite(toMinor(v)) && toMinor(v) >= 0;
   const offered = ALL_DURATIONS.filter((k) => rows[k].on);
@@ -72,11 +75,23 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
     setTouched(true);
     if (Object.values(errors).some(Boolean)) return;
     const body = {
-      orgId, name: f.name.trim(), description: f.description.trim(),
+      orgId,
+      name: f.name.trim(),
+      description: f.description.trim(),
       options: offered.map((k) => ({ duration: k, priceMinor: toMinor(rows[k].price) })),
-      depositMinor: toMinor(f.deposit), maxSimultaneousBooks: Number(f.maxBooks), audiences: f.audiences, deliveryEligible: f.deliveryEligible,
+      depositMinor: toMinor(f.deposit),
+      maxSimultaneousBooks: Number(f.maxBooks),
+      audiences: f.audiences,
+      deliveryEligible: f.deliveryEligible,
       discount: discounted
-        ? { type: f.discountType, value: f.discountType === 'AMOUNT' ? toMinor(f.discountValue) : value, from: f.discountFrom, to: f.discountTo, durations: f.discountOn.filter((k) => rows[k].on), label: f.discountLabel.trim() }
+        ? {
+            type: f.discountType,
+            value: f.discountType === 'AMOUNT' ? toMinor(f.discountValue) : value,
+            from: f.discountFrom,
+            to: f.discountTo,
+            durations: f.discountOn.filter((k) => rows[k].on),
+            label: f.discountLabel.trim(),
+          }
         : null,
       renewalWindowDays: Number(f.renewalWindowDays) || 30,
     };
@@ -117,7 +132,14 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
         <TextField name="depositMinor" label={lt.depositAmount} value={f.deposit} onChange={set('deposit')} error={err('deposit')} />
         <TextField name="renewalWindowDays" label={lt.renewalWindow} type="number" value={f.renewalWindowDays} onChange={set('renewalWindowDays')} />
         <div className="span-2">
-          <MultiPick legend={lt.audiences} options={AGE_GROUPS.map((a) => ({ value: a, label: label(a) }))} value={f.audiences} onChange={(v) => set('audiences')(v as typeof f.audiences)} error={err('audiences')} name="audiences" />
+          <MultiPick
+            legend={lt.audiences}
+            options={AGE_GROUPS.map((a) => ({ value: a, label: label(a) }))}
+            value={f.audiences}
+            onChange={(v) => set('audiences')(v as typeof f.audiences)}
+            error={err('audiences')}
+            name="audiences"
+          />
           <label className="check">
             <input type="checkbox" checked={f.deliveryEligible} onChange={(e) => set('deliveryEligible')(e.target.checked)} />
             {lt.deliveryEligible}
@@ -149,7 +171,8 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
               <p className="small">{lt.discountAppliesTo}</p>
               {offered.map((k) => (
                 <label key={k} className="check">
-                  <input type="checkbox" checked={f.discountOn.includes(k)} onChange={(e) => set('discountOn')(e.target.checked ? [...f.discountOn, k] : f.discountOn.filter((x) => x !== k))} /> {DURATION_LABELS[k]}
+                  <input type="checkbox" checked={f.discountOn.includes(k)} onChange={(e) => set('discountOn')(e.target.checked ? [...f.discountOn, k] : f.discountOn.filter((x) => x !== k))} />{' '}
+                  {DURATION_LABELS[k]}
                 </label>
               ))}
               <p className="muted small">{lt.discountAllHint}</p>
@@ -220,12 +243,21 @@ export function PlansPage() {
               <PlanPrices plan={p} />
               {p.discount && (
                 <p className="small">
-                  {lt.discountSummary(p.discount.type === 'AMOUNT' ? money(p.discount.value) : `${p.discount.value}%`, p.discount.from, p.discount.to, p.discount.durations.map((k) => DURATION_LABELS[k]))}
+                  {lt.discountSummary(
+                    p.discount.type === 'AMOUNT' ? money(p.discount.value) : `${p.discount.value}%`,
+                    p.discount.from,
+                    p.discount.to,
+                    p.discount.durations.map((k) => DURATION_LABELS[k]),
+                  )}
                 </p>
               )}
               <ul className="plan-facts small">
-                <li>{p.maxSimultaneousBooks} {lt.maxBooks.toLowerCase()} · unlimited exchanges</li>
-                <li>{lt.depositAmount.replace(' (₹)', '')}: {money(p.depositMinor)}</li>
+                <li>
+                  {p.maxSimultaneousBooks} {lt.maxBooks.toLowerCase()} · unlimited exchanges
+                </li>
+                <li>
+                  {lt.depositAmount.replace(' (₹)', '')}: {money(p.depositMinor)}
+                </li>
                 <li>{p.audiences.map(label).join(', ')}</li>
                 {p.deliveryEligible && <li>{lt.deliveryEligible}</li>}
               </ul>
@@ -248,8 +280,17 @@ export function PlansPage() {
       )}
       {editing && <PlanDialog orgId={org.id} plan={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={plans.reload} />}
       {archiving && (
-        <ConfirmWithReason title={lt.archivePlan(archiving.name)} body={lt.archivePlanBody} confirmLabel={t.archive} onClose={() => setArchiving(null)}
-          onConfirm={async (reason) => { await command('plans-archive', { orgId: org.id, planId: archiving.id, reason }); plans.reload(); setArchiving(null); }} />
+        <ConfirmWithReason
+          title={lt.archivePlan(archiving.name)}
+          body={lt.archivePlanBody}
+          confirmLabel={t.archive}
+          onClose={() => setArchiving(null)}
+          onConfirm={async (reason) => {
+            await command('plans-archive', { orgId: org.id, planId: archiving.id, reason });
+            plans.reload();
+            setArchiving(null);
+          }}
+        />
       )}
     </>
   );

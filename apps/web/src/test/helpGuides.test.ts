@@ -33,12 +33,41 @@ describe('the guides', () => {
   });
 
   it('cover every area the console has', () => {
-    const want = ['desk', 'members', 'plans-payments', 'reservations', 'transfers', 'deliveries', 'catalogue', 'inventory', 'website', 'whatsapp', 'employees', 'attendance', 'leave', 'payroll', 'hr-documents', 'master-control', 'activity-log', 'exports-files', 'dashboard', 'reports', 'daily-summary', 'help', 'training'];
+    const want = [
+      'desk',
+      'members',
+      'plans-payments',
+      'reservations',
+      'transfers',
+      'deliveries',
+      'catalogue',
+      'inventory',
+      'website',
+      'whatsapp',
+      'employees',
+      'attendance',
+      'leave',
+      'payroll',
+      'hr-documents',
+      'master-control',
+      'activity-log',
+      'exports-files',
+      'dashboard',
+      'reports',
+      'daily-summary',
+      'help',
+      'training',
+    ];
     expect(GUIDES.map((g) => g.key)).toEqual(expect.arrayContaining(want));
   });
 
   it('are what the help index says (npm run gen:help writes it; CI checks it is written)', () => {
-    expect(helpEntries(GUIDES, HELP_INDEX.flatMap((e) => e.captured))).toEqual(HELP_INDEX);
+    expect(
+      helpEntries(
+        GUIDES,
+        HELP_INDEX.flatMap((e) => e.captured),
+      ),
+    ).toEqual(HELP_INDEX);
   });
 
   it('give every page of the menu a guide', () => {
@@ -67,7 +96,11 @@ describe('the guides', () => {
     for (const g of GUIDES) {
       const modules = g.routes.map((r) => navItemFor(r)?.module);
       // A module's guide covers its pages only (the daily summary has no page of its own, so it names none).
-      if (g.module) expect(modules.every((m) => m === g.module), g.key).toBe(true);
+      if (g.module)
+        expect(
+          modules.every((m) => m === g.module),
+          g.key,
+        ).toBe(true);
       // A guide shown whatever is switched off covers no page a switch can hide: that page needs a guide of its module.
       else expect(modules.filter(Boolean), g.key).toEqual([]);
     }

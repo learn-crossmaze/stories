@@ -160,7 +160,12 @@ export function porterStatus(raw: string): CourierStatus {
 async function porter<T>(conn: Connection, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   let reply: HttpReply;
   try {
-    reply = await transport(method, `${PORTER_HOSTS[conn.environment]}${path}`, { 'x-api-key': conn.apiKey, 'Content-Type': 'application/json', Accept: 'application/json' }, body ? JSON.stringify(body) : null);
+    reply = await transport(
+      method,
+      `${PORTER_HOSTS[conn.environment]}${path}`,
+      { 'x-api-key': conn.apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body ? JSON.stringify(body) : null,
+    );
   } catch {
     throw new CourierError('Porter', 0, "Porter didn't answer. Try again in a minute.");
   }

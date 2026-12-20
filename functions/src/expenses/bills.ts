@@ -27,7 +27,13 @@ export const due = query('expenses-due', z.strictObject({ orgId: id, branchId: i
   const [settings, snap] = await Promise.all([
     settingsRef(input.orgId).get(),
     // `> ''` leaves out expenses with no due date (stored as null), so they never crowd the bills out of the list.
-    expensesCol(input.orgId).where('branchId', '==', input.branchId).where('status', 'in', [...UNPAID]).where('dueOn', '>', '').orderBy('dueOn').limit(DUE_LIMIT).get(),
+    expensesCol(input.orgId)
+      .where('branchId', '==', input.branchId)
+      .where('status', 'in', [...UNPAID])
+      .where('dueOn', '>', '')
+      .orderBy('dueOn')
+      .limit(DUE_LIMIT)
+      .get(),
   ]);
   const today = todayIST();
   const dueSoonDays = settingsOf(settings).dueSoonDays;
@@ -75,7 +81,14 @@ export const report = query('expenses-report', z.strictObject({ orgId: id, month
   if (input.branchId && !coversBranch(branchIds, input.branchId)) throw errors.forbidden();
   const [branches, stats] = await Promise.all([
     db.collection(`orgs/${input.orgId}/branches`).select('name').get(),
-    input.branchId ? statsRef(input.orgId, input.branchId, input.month).get().then((s) => (s.exists ? [s] : [])) : statsCol(input.orgId).where('month', '==', input.month).get().then((q) => q.docs),
+    input.branchId
+      ? statsRef(input.orgId, input.branchId, input.month)
+          .get()
+          .then((s) => (s.exists ? [s] : []))
+      : statsCol(input.orgId)
+          .where('month', '==', input.month)
+          .get()
+          .then((q) => q.docs),
   ]);
   const names = new Map(branches.docs.map((b) => [b.id, (b.get('name') as string | undefined) ?? b.id]));
   const rows = stats
@@ -115,17 +128,28 @@ export async function remindBillsDue(orgId: string, gate: (orgId: string, branch
   let told = 0;
   for (const branch of branches.docs) {
     if (!(await gate(orgId, branch.id))) continue;
-    const snap = await expensesCol(orgId).where('branchId', '==', branch.id).where('status', 'in', [...UNPAID]).where('dueOn', '<=', until).orderBy('dueOn').limit(DUE_LIMIT).get();
+    const snap = await expensesCol(orgId)
+      .where('branchId', '==', branch.id)
+      .where('status', 'in', [...UNPAID])
+      .where('dueOn', '<=', until)
+      .orderBy('dueOn')
+      .limit(DUE_LIMIT)
+      .get();
     if (snap.empty) continue;
     const bills = snap.docs.map((d) => d.data() as Expense);
     const overdue = bills.filter((b) => b.dueOn! < today).length;
     const waiting = bills.filter((b) => b.status === 'SUBMITTED').length;
     const total = bills.reduce((n, b) => n + b.amountMinor, 0);
     const holders = await holdersAt(orgId, branch.id, 'expenses.pay');
-    const title = overdue ? `${bills.length} bill${bills.length === 1 ? '' : 's'} due (${overdue} overdue), ${rupees(total)}` : `${bills.length} bill${bills.length === 1 ? '' : 's'} due soon, ${rupees(total)}`;
+    const title = overdue
+      ? `${bills.length} bill${bills.length === 1 ? '' : 's'} due (${overdue} overdue), ${rupees(total)}`
+      : `${bills.length} bill${bills.length === 1 ? '' : 's'} due soon, ${rupees(total)}`;
     const body = waiting ? `${waiting} still waiting for approval.` : 'All approved and ready to pay.';
     const written = await notifyNew(
-      holders.map((uid) => ({ uid, notice: { orgId, kind: 'expense.billsDue' as const, title, body, link: `${LINKS.billsDue}?branch=${encodeURIComponent(branch.id)}`, key: `bills:${branch.id}:${today}`, branchId: branch.id } })),
+      holders.map((uid) => ({
+        uid,
+        notice: { orgId, kind: 'expense.billsDue' as const, title, body, link: `${LINKS.billsDue}?branch=${encodeURIComponent(branch.id)}`, key: `bills:${branch.id}:${today}`, branchId: branch.id },
+      })),
     );
     if (written) told += 1;
   }

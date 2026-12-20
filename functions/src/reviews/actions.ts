@@ -128,34 +128,28 @@ export const update = command(
 );
 
 /** Marks an action point done (in this week's review), or not done after all (it is carried over again). */
-export const setDone = command(
-  'reviews-setActionDone',
-  z.strictObject({ orgId: id, actionId: id, done: z.boolean() }),
-  async ({ actor, input, requestId }, tx) => {
-    const snap = await tx.get(actionsCol(input.orgId).doc(input.actionId));
-    if (!snap.exists) throw errors.notFound('Action point');
-    const a = snap.data() as ReviewAction;
-    await actor.require('reviews.manage', input.orgId, a.branchId, tx);
-    const status = input.done
-      ? reviewActionMachine.assert(a.status, 'DONE', { action: 'review.actionDone' })
-      : reviewActionMachine.assert(a.status, 'OPEN', { action: 'review.actionUndone' });
-    const doneWeek = input.done ? thisWeek() : null;
-    tx.update(snap.ref, {
-      status,
-      doneWeek,
-      doneAt: input.done ? FieldValue.serverTimestamp() : null,
-      doneBy: input.done ? actor.uid : null,
-      updatedAt: FieldValue.serverTimestamp(),
-      updatedBy: actor.uid,
-    });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: input.done ? 'review.actionDone' : 'review.actionUndone',
-      entityType: 'reviewAction',
-      entityId: input.actionId,
-      branchId: a.branchId,
-      before: { status: a.status },
-      after: { status },
-    });
-    return { action: actionView(input.actionId, { ...a, status, doneWeek }) };
-  },
-);
+export const setDone = command('reviews-setActionDone', z.strictObject({ orgId: id, actionId: id, done: z.boolean() }), async ({ actor, input, requestId }, tx) => {
+  const snap = await tx.get(actionsCol(input.orgId).doc(input.actionId));
+  if (!snap.exists) throw errors.notFound('Action point');
+  const a = snap.data() as ReviewAction;
+  await actor.require('reviews.manage', input.orgId, a.branchId, tx);
+  const status = input.done ? reviewActionMachine.assert(a.status, 'DONE', { action: 'review.actionDone' }) : reviewActionMachine.assert(a.status, 'OPEN', { action: 'review.actionUndone' });
+  const doneWeek = input.done ? thisWeek() : null;
+  tx.update(snap.ref, {
+    status,
+    doneWeek,
+    doneAt: input.done ? FieldValue.serverTimestamp() : null,
+    doneBy: input.done ? actor.uid : null,
+    updatedAt: FieldValue.serverTimestamp(),
+    updatedBy: actor.uid,
+  });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: input.done ? 'review.actionDone' : 'review.actionUndone',
+    entityType: 'reviewAction',
+    entityId: input.actionId,
+    branchId: a.branchId,
+    before: { status: a.status },
+    after: { status },
+  });
+  return { action: actionView(input.actionId, { ...a, status, doneWeek }) };
+});

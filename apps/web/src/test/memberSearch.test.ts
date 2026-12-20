@@ -27,7 +27,11 @@ const { memberQueryReadings, memberQueryWords, narrowMembers, searchMembers } = 
 function tokens(...fields: string[]) {
   const out = new Set<string>();
   for (const field of fields) {
-    for (const word of field.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ')) {
+    for (const word of field
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+      .split(' ')) {
       if (!word) continue;
       out.add(word);
       for (let n = 2; n < Math.min(word.length, 13); n++) out.add(word.slice(0, n));

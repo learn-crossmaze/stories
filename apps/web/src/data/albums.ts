@@ -61,7 +61,8 @@ export const MAX_PHOTOS = 300;
 
 export const listAlbums = (orgId: string, branchId: string) => call<{ albums: Album[] }>('albums-list', { orgId, branchId }).then((r) => r.albums);
 export const getAlbum = (orgId: string, albumId: string) => call<AlbumDetail>('albums-get', { orgId, albumId });
-export const saveAlbum = (orgId: string, a: { albumId?: string; branchId?: string; title: string; eventDate: string; description: string }) => command<{ albumId: string }>('albums-save', { orgId, ...a });
+export const saveAlbum = (orgId: string, a: { albumId?: string; branchId?: string; title: string; eventDate: string; description: string }) =>
+  command<{ albumId: string }>('albums-save', { orgId, ...a });
 export const consentCheck = (orgId: string, albumId: string) => call<ConsentCheck>('albums-consent', { orgId, albumId });
 export const publishAlbum = (orgId: string, albumId: string, planIds: string[], confirmNoConsent: boolean) => command('albums-publish', { orgId, albumId, planIds, confirmNoConsent });
 export const unpublishAlbum = (orgId: string, albumId: string, reason: string) => command('albums-unpublish', { orgId, albumId, reason });
@@ -113,6 +114,5 @@ export interface MyAlbumPhoto {
 }
 
 export const myAlbums = (orgId: string, memberId: string) => call<{ photosAllowed: boolean; albums: MyAlbum[] }>('me-albums', { orgId, memberId });
-export const myAlbum = (orgId: string, memberId: string, albumId: string) =>
-  call<{ album: MyAlbum; photos: MyAlbumPhoto[]; passExpiresAt: string }>('me-album', { orgId, memberId, albumId });
+export const myAlbum = (orgId: string, memberId: string, albumId: string) => call<{ album: MyAlbum; photos: MyAlbumPhoto[]; passExpiresAt: string }>('me-album', { orgId, memberId, albumId });
 export const setMyPhotoConsent = (orgId: string, memberId: string, allowed: boolean) => command<{ photosAllowed: boolean; changed: boolean }>('me-photoConsent', { orgId, memberId, allowed });

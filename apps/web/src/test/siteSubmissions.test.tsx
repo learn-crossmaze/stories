@@ -26,7 +26,10 @@ const deleteSubmission = vi.fn(async (id: string) => {
 });
 vi.mock('../data/site', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/site')>()),
-  listSubmissions, getSubmission, markHandled, deleteSubmission,
+  listSubmissions,
+  getSubmission,
+  markHandled,
+  deleteSubmission,
 }));
 // A Senior Librarian at Central (and, where `myBranches` says so, North). The Enquiries module's switch at Central is
 // `enquiriesState`, at North `northState` (2026-12-18: the submission's own branch decides, not the one at work).
@@ -50,8 +53,24 @@ const { SubmissionsPage, SubmissionPage } = await import('../admin/website/Submi
 const { AskHost } = await import('../shared/Ask');
 
 const enquiry = (id: string, name: string, over: Partial<Submission> = {}): Submission => ({
-  id, form: 'MEMBERSHIP', name, phone: '9876543210', email: '', message: '', city: '', readers: '', experience: '', branchId: 'b1', branchName: 'Central',
-  jobId: null, jobTitle: null, page: '/branches/central', resume: null, handled: false, createdAt: '2026-11-12T10:00:00.000Z', ...over,
+  id,
+  form: 'MEMBERSHIP',
+  name,
+  phone: '9876543210',
+  email: '',
+  message: '',
+  city: '',
+  readers: '',
+  experience: '',
+  branchId: 'b1',
+  branchName: 'Central',
+  jobId: null,
+  jobTitle: null,
+  page: '/branches/central',
+  resume: null,
+  handled: false,
+  createdAt: '2026-11-12T10:00:00.000Z',
+  ...over,
 });
 
 const open = (path: string = paths.adminWebsiteSubmissions) =>

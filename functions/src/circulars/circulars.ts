@@ -32,8 +32,7 @@ async function tellReaders(orgId: string, circularId: string, kind: 'circular.pu
   if (!c || c.status !== 'PUBLISHED') return;
   const [readers, acks] = await Promise.all([readersOf(orgId, c.audience), acksCol(orgId).where('circularId', '==', circularId).where('version', '==', c.version).get()]);
   const done = new Set(acks.docs.map((a) => a.get('uid') as string));
-  const title =
-    kind === 'circular.reminder' ? `Please acknowledge: ${c.title}` : c.version > 1 ? `Circular updated, please read it again: ${c.title}` : `New circular: ${c.title}`;
+  const title = kind === 'circular.reminder' ? `Please acknowledge: ${c.title}` : c.version > 1 ? `Circular updated, please read it again: ${c.title}` : `New circular: ${c.title}`;
   const body = c.ackBy ? `Acknowledge it by ${c.ackBy}.` : 'Read it and acknowledge it.';
   await notifyNew(
     readers.filter((r) => !done.has(r.uid)).map((r) => ({ uid: r.uid, notice: { orgId, kind, title, body, link: `${LINKS.myCirculars}?open=${circularId}`, key } })),

@@ -26,8 +26,7 @@ export interface Invite {
 export const listInvites = (orgId: string) => call<{ invites: Invite[] }>('invites-list', { orgId }).then((r) => r.invites);
 export const listOwnerInvites = () => call<{ invites: Invite[] }>('invites-owners', {}).then((r) => r.invites);
 
-export const inviteStaff = (input: { orgId: string; name: string; email: string; roles: Role[]; customRoles: string[]; branchIds: string[] }) =>
-  command<{ inviteId: string }>('invites-create', input);
+export const inviteStaff = (input: { orgId: string; name: string; email: string; roles: Role[]; customRoles: string[]; branchIds: string[] }) => command<{ inviteId: string }>('invites-create', input);
 export const inviteOwner = (input: { orgName: string; name: string; email: string }) => command<{ inviteId: string }>('invites-createOwner', input);
 export const resendInvite = (inviteId: string) => command('invites-resend', { inviteId });
 export const cancelInvite = (inviteId: string) => command('invites-cancel', { inviteId });

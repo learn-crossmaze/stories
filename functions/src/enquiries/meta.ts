@@ -206,7 +206,12 @@ export const check = query('enquiries-metaCheck', z.strictObject({ orgId: id }),
   if (!cfg.pageId || !keys.pageToken || !keys.appSecret) throw errors.conflict('META_NOT_CONFIGURED');
   try {
     const page = await graphGet<{ name?: string }>(`/${cfg.pageId}`, { fields: 'name' }, keys.pageToken, keys.appSecret);
-    const forms = await graphGet<{ data?: { id: string; name?: string; status?: string }[] }>(`/${cfg.pageId}/leadgen_forms`, { fields: 'id,name,status', limit: '100' }, keys.pageToken, keys.appSecret);
+    const forms = await graphGet<{ data?: { id: string; name?: string; status?: string }[] }>(
+      `/${cfg.pageId}/leadgen_forms`,
+      { fields: 'id,name,status', limit: '100' },
+      keys.pageToken,
+      keys.appSecret,
+    );
     return { pageName: page.name ?? '', forms: (forms.data ?? []).map((f) => ({ id: String(f.id), name: f.name ?? '', status: f.status ?? '' })) };
   } catch (e) {
     if (e instanceof GraphError) throw errors.conflict('META_ERROR', `Facebook: ${e.message}`);
@@ -287,7 +292,8 @@ export async function handleMetaLeadsWebhook(req: Request, res: Res) {
     if (await noteLead(orgId, cfg, String(v.leadgen_id), String(v.form_id ?? ''), String(v.ad_id ?? ''))) noted.push(String(v.leadgen_id));
   }
   // After each lead is noted (committed): its details from Facebook, and its enquiry.
-  for (const leadId of noted) await processLead(orgId, leadId).catch((e: unknown) => logger.warn('meta leads: lead not taken in yet', { orgId, leadId, error: e instanceof Error ? e.message : String(e) }));
+  for (const leadId of noted)
+    await processLead(orgId, leadId).catch((e: unknown) => logger.warn('meta leads: lead not taken in yet', { orgId, leadId, error: e instanceof Error ? e.message : String(e) }));
   return res.status(200).send('ok');
 }
 
@@ -339,7 +345,11 @@ export function personOf(lead: LeadData) {
   const name = (full || [first, last].filter(Boolean).join(' ') || 'Facebook lead').slice(0, 80);
   const phone = take('phone_number', 'phone', 'mobile_number');
   const email = take('email', 'work_email');
-  const notes = [...answers].filter(([, v]) => v).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`).join('\n').slice(0, 2000);
+  const notes = [...answers]
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`)
+    .join('\n')
+    .slice(0, 2000);
   const platform = lead.platform === 'ig' ? 'ig' : lead.platform === 'fb' ? 'fb' : null;
   return { name, phone, email: z.email().max(120).safeParse(email).success ? email : '', notes, platform } as const;
 }

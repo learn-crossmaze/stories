@@ -25,7 +25,8 @@ export function lying(x: number, y: number, w: number, h: number, fill: string) 
 
 /** An open book seen from the front, pages fanning up; (x, y) is the middle of its spine at the bottom. */
 export function openBook(x: number, y: number, s: number, cover: string, p: Palette) {
-  const w = 120 * s, h = 80 * s;
+  const w = 120 * s,
+    h = 80 * s;
   const leftPage = `M${n(x)} ${n(y)} C${n(x - w * 0.35)} ${n(y - 18 * s)} ${n(x - w * 0.7)} ${n(y - 12 * s)} ${n(x - w)} ${n(y)} L${n(x - w)} ${n(y - h)} C${n(x - w * 0.7)} ${n(y - h - 12 * s)} ${n(x - w * 0.35)} ${n(y - h - 18 * s)} ${n(x)} ${n(y - h)} Z`;
   const rightPage = `M${n(x)} ${n(y)} C${n(x + w * 0.35)} ${n(y - 18 * s)} ${n(x + w * 0.7)} ${n(y - 12 * s)} ${n(x + w)} ${n(y)} L${n(x + w)} ${n(y - h)} C${n(x + w * 0.7)} ${n(y - h - 12 * s)} ${n(x + w * 0.35)} ${n(y - h - 18 * s)} ${n(x)} ${n(y - h)} Z`;
   let lines = '';
@@ -93,7 +94,9 @@ export function shelfRow(r: Rng, x0: number, x1: number, y: number, colours: str
   let s = '';
   let x = x0 + 8;
   while (x < x1 - 30) {
-    const w = between(r, 30, 52), h = between(r, 110, 160), tilt = r() < 0.12 ? between(r, -10, -6) : 0;
+    const w = between(r, 30, 52),
+      h = between(r, 110, 160),
+      tilt = r() < 0.12 ? between(r, -10, -6) : 0;
     s += spine(x + w / 2, y, w, h, pick(r, colours), '#fff4c2', tilt);
     x += w + between(r, 3, 8);
   }

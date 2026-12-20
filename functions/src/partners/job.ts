@@ -36,8 +36,12 @@ export async function sweepPartners(orgId: string, gate: (orgId: string, branchI
         if (!f || f.status !== 'ACTIVE' || f.renewalDate >= today) return false;
         tx.update(doc.ref, { status: partnerMachine.assert(f.status, 'LAPSED', { action: 'partner.lapse' }), lapsedOn: today, updatedAt: FieldValue.serverTimestamp() });
         recordAudit(tx, { actorUid: 'system' }, orgId, {
-          action: 'partner.lapse', entityType: 'partner', entityId: doc.id, branchId: f.branchId,
-          before: { status: 'ACTIVE', renewalDate: f.renewalDate }, after: { status: 'LAPSED' },
+          action: 'partner.lapse',
+          entityType: 'partner',
+          entityId: doc.id,
+          branchId: f.branchId,
+          before: { status: 'ACTIVE', renewalDate: f.renewalDate },
+          after: { status: 'LAPSED' },
         });
         return true;
       });
@@ -48,9 +52,13 @@ export async function sweepPartners(orgId: string, gate: (orgId: string, branchI
         holders.map((uid) => ({
           uid,
           notice: {
-            orgId, kind: 'partner.lapsed' as const, title: `${p.name}: tie-up lapsed`,
+            orgId,
+            kind: 'partner.lapsed' as const,
+            title: `${p.name}: tie-up lapsed`,
             body: `It was due for renewal on ${p.renewalDate}. Its members pay normal prices from their next plan until it is renewed.`,
-            link, key: `partner:${doc.id}:lapsed:${p.renewalDate}`, branchId: p.branchId,
+            link,
+            key: `partner:${doc.id}:lapsed:${p.renewalDate}`,
+            branchId: p.branchId,
           },
         })),
       );
@@ -71,9 +79,13 @@ export async function sweepPartners(orgId: string, gate: (orgId: string, branchI
       holders.map((uid) => ({
         uid,
         notice: {
-          orgId, kind: 'partner.renewalDue' as const, title: `${p.name}: renewal due on ${p.renewalDate}`,
+          orgId,
+          kind: 'partner.renewalDue' as const,
+          title: `${p.name}: renewal due on ${p.renewalDate}`,
           body: `${p.memberCount ?? 0} member${p.memberCount === 1 ? '' : 's'} linked. Renew the tie-up before then, or it lapses and its members pay normal prices from their next plan.`,
-          link, key: `partner:${doc.id}:due:${p.renewalDate}`, branchId: p.branchId,
+          link,
+          key: `partner:${doc.id}:due:${p.renewalDate}`,
+          branchId: p.branchId,
         },
       })),
     );

@@ -101,7 +101,9 @@ describe('security headers', () => {
 
   it('a site without one is named, with the header', () => {
     const copy = structuredClone(firebase);
-    const all = sitesOf(copy).find((s) => s.target === 'site').headers.find((r) => r.source === '**');
+    const all = sitesOf(copy)
+      .find((s) => s.target === 'site')
+      .headers.find((r) => r.source === '**');
     all.headers = all.headers.filter((h) => h.key !== 'Strict-Transport-Security' && !h.key.startsWith('Content-Security-Policy'));
     const problems = declaredHeaderProblems(copy);
     assert.equal(problems.length, 2);
@@ -125,10 +127,7 @@ describe('security headers', () => {
       ['referrer-policy', 'strict-origin-when-cross-origin'],
     ]);
     assert.deepEqual(headerProblems(expected, headers({ 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin' })), []);
-    assert.deepEqual(headerProblems(expected, headers({ 'x-frame-options': 'SAMEORIGIN' })), [
-      'x-frame-options is "SAMEORIGIN", firebase.json says "DENY"',
-      'no referrer-policy header',
-    ]);
+    assert.deepEqual(headerProblems(expected, headers({ 'x-frame-options': 'SAMEORIGIN' })), ['x-frame-options is "SAMEORIGIN", firebase.json says "DENY"', 'no referrer-policy header']);
   });
 });
 
@@ -158,10 +157,7 @@ describe('rewrites to functions', () => {
     assert.match(rewriteProblem({ api: true, status: 404, body: '{"ok":false}', notFound }), /404/);
     assert.match(rewriteProblem({ api: false, status: 500, body: 'Error: boom\n  at x', notFound, ...page }), /500, a failure \(Error: boom\)/);
     assert.match(rewriteProblem({ api: true, status: 0, body: 'no answer: connect ECONNREFUSED', notFound }), /no answer: connect ECONNREFUSED/);
-    assert.match(
-      rewriteProblem({ api: false, status: 404, body: 'Function asia-south1-sitePages does not exist, valid functions are: api', notFound }),
-      /does not exist in the emulator/,
-    );
+    assert.match(rewriteProblem({ api: false, status: 404, body: 'Function asia-south1-sitePages does not exist, valid functions are: api', notFound }), /does not exist in the emulator/);
     assert.match(rewriteProblem({ api: false, status: 404, body: notFound, notFound }), /Hosting answered its own not-found page/);
     assert.equal(rewriteProblem({ api: false, status: 404, body: '<html>No such branch</html>', notFound, ...page }), null);
     assert.equal(rewriteProblem({ api: false, status: 404, body: '<html>No such page</html>', notFound: null, ...page }), null);

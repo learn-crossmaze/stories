@@ -250,8 +250,7 @@ function HolidayDialog({ orgId, onClose, onSaved }: { orgId: string; onClose: ()
             .filter((b) => b.status === 'ACTIVE')
             .map((b) => (
               <label key={b.id} className="check">
-                <input type="checkbox" checked={picked.includes(b.id)} onChange={() => setPicked(picked.includes(b.id) ? picked.filter((x) => x !== b.id) : [...picked, b.id])} />{' '}
-                {b.name}
+                <input type="checkbox" checked={picked.includes(b.id)} onChange={() => setPicked(picked.includes(b.id) ? picked.filter((x) => x !== b.id) : [...picked, b.id])} /> {b.name}
               </label>
             ))}
         </fieldset>

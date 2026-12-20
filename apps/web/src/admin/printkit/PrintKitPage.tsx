@@ -38,9 +38,14 @@ import { useWorkspace } from '../Workspace';
 const PRINT_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
 
 function ItemDialog({ item, onClose, onDone }: { item: PrintItem | null; onClose: () => void; onDone: () => void }) {
-  const [f, setF] = useState<ItemInput>(() => (item ? { title: item.title, category: item.category, size: item.size, description: item.description, fill: item.fill } : { title: '', category: 'POSTER', size: '', description: '', fill: null }));
+  const [f, setF] = useState<ItemInput>(() =>
+    item ? { title: item.title, category: item.category, size: item.size, description: item.description, fill: item.fill } : { title: '', category: 'POSTER', size: '', description: '', fill: null },
+  );
   const [touched, setTouched] = useState(false);
-  const set = <K extends keyof ItemInput>(k: K) => (v: ItemInput[K]) => setF((s) => ({ ...s, [k]: v }));
+  const set =
+    <K extends keyof ItemInput>(k: K) =>
+    (v: ItemInput[K]) =>
+      setF((s) => ({ ...s, [k]: v }));
   const setFill = (patch: Partial<Fill>) => setF((s) => ({ ...s, fill: s.fill ? { ...s.fill, ...patch } : null }));
   const problems = { title: f.title.trim().length >= 2 ? undefined : pk.titleError, size: f.size.trim().length >= 2 ? undefined : pk.sizeError };
   const { busy, error, issues, submit } = useSubmit(async () => {
@@ -54,7 +59,13 @@ function ItemDialog({ item, onClose, onDone }: { item: PrintItem | null; onClose
     <Dialog title={item ? pk.editTitle(item.title) : pk.addTitle} onClose={onClose} busy={busy}>
       <Form onSubmit={submit} issues={issues} className="form-grid">
         <TextField name="title" label={pk.title} value={f.title} onChange={set('title')} error={touched ? problems.title : undefined} />
-        <SelectField<PrintCategory> name="category" label={pk.categoryLabel} value={f.category} onChange={set('category')} options={PRINT_CATEGORIES.map((c) => ({ value: c, label: pk.category[c] }))} />
+        <SelectField<PrintCategory>
+          name="category"
+          label={pk.categoryLabel}
+          value={f.category}
+          onChange={set('category')}
+          options={PRINT_CATEGORIES.map((c) => ({ value: c, label: pk.category[c] }))}
+        />
         <TextField name="size" label={pk.sizeLabel} hint={pk.sizeHint} value={f.size} onChange={set('size')} error={touched ? problems.size : undefined} />
         <div className="span-2">
           <TextArea name="description" label={pk.description} value={f.description} onChange={set('description')} rows={2} />
@@ -64,7 +75,13 @@ function ItemDialog({ item, onClose, onDone }: { item: PrintItem | null; onClose
         </label>
         {f.fill && (
           <>
-            <SelectField<FillPlace> name="fill.place" label={pk.placeLabel} value={f.fill.place} onChange={(place) => setFill({ place })} options={FILL_PLACES.map((p) => ({ value: p, label: pk.place[p] }))} />
+            <SelectField<FillPlace>
+              name="fill.place"
+              label={pk.placeLabel}
+              value={f.fill.place}
+              onChange={(place) => setFill({ place })}
+              options={FILL_PLACES.map((p) => ({ value: p, label: pk.place[p] }))}
+            />
             <SelectField<QrTarget> name="fill.qr" label={pk.qrLabel} value={f.fill.qr} onChange={(qr) => setFill({ qr })} options={QR_TARGETS.map((q) => ({ value: q, label: pk.qr[q] }))} />
           </>
         )}
@@ -127,7 +144,13 @@ function VersionsDialog({ orgId, item, onClose }: { orgId: string; item: PrintIt
                   <tr key={v.versionId}>
                     <td>{v.number}</td>
                     <td>
-                      <button type="button" className="btn btn-text" disabled={act.busy} onClick={() => void act.run(() => downloadKitItem(orgId, item.id, v.versionId), v.versionId)} aria-label={pk.downloadVersion(v.number)}>
+                      <button
+                        type="button"
+                        className="btn btn-text"
+                        disabled={act.busy}
+                        onClick={() => void act.run(() => downloadKitItem(orgId, item.id, v.versionId), v.versionId)}
+                        aria-label={pk.downloadVersion(v.number)}
+                      >
                         {v.fileName}
                       </button>
                     </td>
@@ -210,7 +233,12 @@ function Kit({ orgId }: { orgId: string }) {
             {pk.add}
           </button>
         )}
-        <SelectField<PrintCategory | ''> label={pk.filterCategory} value={category} onChange={setCategory} options={[{ value: '', label: pk.allCategories }, ...PRINT_CATEGORIES.map((c) => ({ value: c, label: pk.category[c] }))]} />
+        <SelectField<PrintCategory | ''>
+          label={pk.filterCategory}
+          value={category}
+          onChange={setCategory}
+          options={[{ value: '', label: pk.allCategories }, ...PRINT_CATEGORIES.map((c) => ({ value: c, label: pk.category[c] }))]}
+        />
         {manage && (
           <label className="check">
             <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> {pk.showArchived}
@@ -237,12 +265,24 @@ function Kit({ orgId }: { orgId: string }) {
               {manage && <p className="muted small">{pk.counts(i.downloads, i.fills)}</p>}
               <div className="row">
                 {i.current && i.status === 'ACTIVE' && (
-                  <button type="button" className="btn btn-outlined" disabled={act.busy} onClick={() => void act.run(() => downloadKitItem(orgId, i.id), `d:${i.id}`)} aria-label={pk.downloadLabel(i.title)}>
+                  <button
+                    type="button"
+                    className="btn btn-outlined"
+                    disabled={act.busy}
+                    onClick={() => void act.run(() => downloadKitItem(orgId, i.id), `d:${i.id}`)}
+                    aria-label={pk.downloadLabel(i.title)}
+                  >
                     {pk.download}
                   </button>
                 )}
                 {i.current && i.fill && i.status === 'ACTIVE' && mayFill && branch && (
-                  <button type="button" className="btn btn-filled" disabled={act.busy} onClick={() => void act.run(() => fillKitItem(orgId, branch.id, i.id), `f:${i.id}`)} aria-label={pk.fillLabel(i.title)}>
+                  <button
+                    type="button"
+                    className="btn btn-filled"
+                    disabled={act.busy}
+                    onClick={() => void act.run(() => fillKitItem(orgId, branch.id, i.id), `f:${i.id}`)}
+                    aria-label={pk.fillLabel(i.title)}
+                  >
                     {pk.fill}
                   </button>
                 )}

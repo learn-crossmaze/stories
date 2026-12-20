@@ -17,8 +17,7 @@ export function localChanges(root) {
 }
 
 /** What to say about `changes` (from localChanges). */
-export const changesProblem = (changes) =>
-  `This copy has changes or new files that are not on GitHub:\n${changes}\n  Commit them through a pull request, or set them aside (git stash -u).`;
+export const changesProblem = (changes) => `This copy has changes or new files that are not on GitHub:\n${changes}\n  Commit them through a pull request, or set them aside (git stash -u).`;
 
 /**
  * Why this copy may not be deployed (empty: it may). Pure, so it is tested without git or GitHub

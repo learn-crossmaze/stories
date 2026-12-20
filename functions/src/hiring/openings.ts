@@ -69,7 +69,15 @@ export const saveOpening = command(
     if (before) {
       tx.update(ref, { ...fields, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
     } else {
-      tx.create(ref, { ...fields, status: jobOpeningMachine.start('OPEN'), filled: 0, applications: 0, createdAt: FieldValue.serverTimestamp(), createdBy: actor.uid, updatedAt: FieldValue.serverTimestamp() });
+      tx.create(ref, {
+        ...fields,
+        status: jobOpeningMachine.start('OPEN'),
+        filled: 0,
+        applications: 0,
+        createdAt: FieldValue.serverTimestamp(),
+        createdBy: actor.uid,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
     }
     recordAudit(tx, audit(actor, requestId), input.orgId, {
       action: before ? 'hiring.openingEdit' : 'hiring.openingAdd',

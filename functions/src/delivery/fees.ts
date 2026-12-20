@@ -58,14 +58,31 @@ export function collectFee(
     receipt: { items: [{ label: 'Home delivery fee', amountMinor: d.fee.amountMinor }], notes: [], depositHeldMinor: null },
     charges: [{ kind: 'DELIVERY_FEE', description: 'Home delivery fee', amountMinor: d.fee.amountMinor }],
     email: {
-      paid_for: 'a home delivery', plan_name: '', amount: rupeesText(d.fee.amountMinor), paid_on: dateIN(new Date()), valid_until: '',
-      payment_method: PAID_BY[method] ?? method, payment_id: reference || payRef.id,
+      paid_for: 'a home delivery',
+      plan_name: '',
+      amount: rupeesText(d.fee.amountMinor),
+      paid_on: dateIN(new Date()),
+      valid_until: '',
+      payment_method: PAID_BY[method] ?? method,
+      payment_id: reference || payRef.id,
     },
   });
   tx.create(payRef, {
-    memberId: d.memberId, memberCode, branchId: d.branchId, subscriptionId: null, deliveryId,
-    purpose: 'DELIVERY_FEE', direction: 'IN', lines: [{ type: 'DELIVERY_FEE', amountMinor: d.fee.amountMinor }], amountMinor: d.fee.amountMinor,
-    currency: 'INR', method, reference: reference || null, gateway: null, status: 'SUCCESS', recordedBy: actorUid,
+    memberId: d.memberId,
+    memberCode,
+    branchId: d.branchId,
+    subscriptionId: null,
+    deliveryId,
+    purpose: 'DELIVERY_FEE',
+    direction: 'IN',
+    lines: [{ type: 'DELIVERY_FEE', amountMinor: d.fee.amountMinor }],
+    amountMinor: d.fee.amountMinor,
+    currency: 'INR',
+    method,
+    reference: reference || null,
+    gateway: null,
+    status: 'SUCCESS',
+    recordedBy: actorUid,
     at: FieldValue.serverTimestamp(),
     ...paper,
   });
@@ -98,8 +115,13 @@ export const recordFee = command(
     }
     tx.update(ref, { fee, updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'delivery.fee', entityType: 'delivery', entityId: input.deliveryId, branchId: d.branchId, memberId: d.memberId,
-      before: { fee: d.fee.status, amount: rupeesText(d.fee.amountMinor) }, after: { fee: fee.status, method: input.method, paymentId: fee.paymentId ?? null },
+      action: 'delivery.fee',
+      entityType: 'delivery',
+      entityId: input.deliveryId,
+      branchId: d.branchId,
+      memberId: d.memberId,
+      before: { fee: d.fee.status, amount: rupeesText(d.fee.amountMinor) },
+      after: { fee: fee.status, method: input.method, paymentId: fee.paymentId ?? null },
     });
     return { fee: fee.status, paymentId: fee.paymentId ?? null };
   },

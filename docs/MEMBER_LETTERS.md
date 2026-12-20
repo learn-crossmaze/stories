@@ -10,28 +10,28 @@ theirs in the member app, and get them by email (with the PDF) and WhatsApp wher
   certificate layouts on the organization's letterhead, `core/letterhead.ts`), `verify.ts` (the website's check),
   `index.ts`.
 - Web: `apps/web/src/admin/members/MemberLetters.tsx` (the register, the issue dialog, the section on a member's page,
-  Letter templates), the *Letters and certificates* bulk action in `admin/members/Members.tsx`,
+  Letter templates), the _Letters and certificates_ bulk action in `admin/members/Members.tsx`,
   `apps/web/src/member/MyDocuments.tsx` (the member app), `apps/web/src/data/memberLetters.ts`, the words in
   `apps/web/src/strings/memberLetters.ts`.
 - Website: `apps/site/verify/index.html` and `apps/site/src/verify.ts`.
-- Help: the *Letters and certificates* guide (`apps/web/src/help/guides/member-letters.ts`).
+- Help: the _Letters and certificates_ guide (`apps/web/src/help/guides/member-letters.ts`).
 
 ## 1. The module and who uses it
 
-Everything here is the **`memberLetters` module** (*Member letters*, docs/MODULE_SWITCHES.md), **Off on the live
+Everything here is the **`memberLetters` module** (_Member letters_, docs/MODULE_SWITCHES.md), **Off on the live
 project until a Super Admin switches it on** (`isNew`, D37); On in the emulators. Where it is off at a branch, its
 actions are refused (`MODULE_OFF`) and the member app shows no documents. A call that names members rather than a
 branch (issuing, the preview, a member's documents, `me-letters`) is checked at each member's **home branch** by the
 action itself (`requireModuleAt`): issuing in bulk to members of a branch where it is off refuses the lot. The website's
 check keeps answering for documents already issued.
 
-| Permission | Who holds it | What it gives |
-|---|---|---|
-| `memberLetters.issue` | Branch Owner, Senior Librarian, Librarian | issuing to members of their branches (one, or in bulk), previewing, the register of the branch and of a member, a document's PDF |
-| `memberLetters.manage` (with every branch, ¹ in [RBAC_TABLE.md](RBAC_TABLE.md)) | Branch Owner, Senior Librarian | *Letter templates*, and withdrawing a document issued by mistake |
+| Permission                                                                      | Who holds it                              | What it gives                                                                                                                    |
+| ------------------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `memberLetters.issue`                                                           | Branch Owner, Senior Librarian, Librarian | issuing to members of their branches (one, or in bulk), previewing, the register of the branch and of a member, a document's PDF |
+| `memberLetters.manage` (with every branch, ¹ in [RBAC_TABLE.md](RBAC_TABLE.md)) | Branch Owner, Senior Librarian            | _Letter templates_, and withdrawing a document issued by mistake                                                                 |
 
 Templates belong to the whole organization, so changing them needs the permission at every branch (head office). The
-menu has **Letters and certificates** (`/ops/member-letters`) in the *Members* group and **Letter templates**
+menu has **Letters and certificates** (`/ops/member-letters`) in the _Members_ group and **Letter templates**
 (`/admin/settings/member-letters`) under Master control.
 
 ## 2. Templates
@@ -45,21 +45,21 @@ from them stay as they are.
 
 **Placeholders** (`{{name}}`; any other is refused when the template is saved):
 
-| Placeholder | Becomes |
-|---|---|
-| `{{member_name}}` | the member's full name |
-| `{{member_number}}` | the member's number |
+| Placeholder                      | Becomes                                                                                              |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `{{member_name}}`                | the member's full name                                                                               |
+| `{{member_number}}`              | the member's number                                                                                  |
 | `{{plan_name}}`, `{{plan_ends}}` | their current plan and when it ends (a member without one can't be issued a template that uses them) |
-| `{{member_since}}` | the day they joined |
-| `{{branch_name}}` | their home branch |
-| `{{books_read}}` | books they have borrowed in all |
-| `{{organization_name}}` | the library |
-| `{{issue_date}}` | the day the document is issued |
-| `{{challenge_name}}` | the reading challenge, typed when issuing (needed where the template uses it) |
+| `{{member_since}}`               | the day they joined                                                                                  |
+| `{{branch_name}}`                | their home branch                                                                                    |
+| `{{books_read}}`                 | books they have borrowed in all                                                                      |
+| `{{organization_name}}`          | the library                                                                                          |
+| `{{issue_date}}`                 | the day the document is issued                                                                       |
+| `{{challenge_name}}`             | the reading challenge, typed when issuing (needed where the template uses it)                        |
 
 ## 3. Issuing
 
-From a member's page (History tab, *Issue a letter or certificate*), from the register, or for up to **50** members at
+From a member's page (History tab, _Issue a letter or certificate_), from the register, or for up to **50** members at
 once from the member list's **Bulk actions → Letters and certificates**. Choose the template (and the challenge's name
 where it asks for one), preview it for the first member, and choose whether to send it. `memberLetters-issue`:
 

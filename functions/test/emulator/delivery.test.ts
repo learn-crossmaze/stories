@@ -41,9 +41,17 @@ async function grant(u: TestUser, roles: string[], branchIds: string[]) {
   await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
 }
 async function newBook(title: string) {
-  return (await call<{ bookId: string }>(catalog.create, sa, {
-    title, isbn: '', authorIds: [authorId], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE',
-  })).bookId;
+  return (
+    await call<{ bookId: string }>(catalog.create, sa, {
+      title,
+      isbn: '',
+      authorIds: [authorId],
+      language: 'en',
+      genres: ['FICTION'],
+      ageGroup: 'ADULTS',
+      readingLevel: 'INTERMEDIATE',
+    })
+  ).bookId;
 }
 async function stock(title: string, n = 1) {
   const bookId = await newBook(title);
@@ -61,11 +69,29 @@ async function subscribe(memberId: string, planId = deliveryPlan) {
 }
 const settings = (extra: Record<string, unknown> = {}, by = bm) =>
   call(dsettings.saveSettings, by, {
-    orgId: org, branchId: central, enabled: true, feeMinor: 5000, pincodes: ['560001'], slots: ['10:00–13:00', '15:00–19:00'],
-    location: BRANCH_AT, methods: { OWN: true, MANUAL: true }, couriers: {}, ...extra,
+    orgId: org,
+    branchId: central,
+    enabled: true,
+    feeMinor: 5000,
+    pincodes: ['560001'],
+    slots: ['10:00–13:00', '15:00–19:00'],
+    location: BRANCH_AT,
+    methods: { OWN: true, MANUAL: true },
+    couriers: {},
+    ...extra,
   });
 const request = (memberId: string, extra: Record<string, unknown> = {}, by = lib) =>
-  call<{ deliveryId: string }>(orders.create, by, { orgId: org, branchId: central, memberId, kind: 'DELIVER', date: istDate(1), slot: '10:00–13:00', address: home, note: 'Any two adventure books', ...extra });
+  call<{ deliveryId: string }>(orders.create, by, {
+    orgId: org,
+    branchId: central,
+    memberId,
+    kind: 'DELIVER',
+    date: istDate(1),
+    slot: '10:00–13:00',
+    address: home,
+    note: 'Any two adventure books',
+    ...extra,
+  });
 const delivery = (id: string) => get(`deliveries/${id}`);
 
 /** Fake courier API: records calls; `routes` answers by "METHOD path". */
@@ -98,8 +124,13 @@ beforeEach(async () => {
   authorId = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Ruskin Bond' })).id;
   const plan = (name: string, deliveryEligible: boolean) =>
     call<{ planId: string }>(plans.create, sa, {
-      orgId: org, name, options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 0, maxSimultaneousBooks: 2,
-      audiences: ['CHILDREN', 'TEENS', 'ADULTS'], deliveryEligible,
+      orgId: org,
+      name,
+      options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+      depositMinor: 0,
+      maxSimultaneousBooks: 2,
+      audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
+      deliveryEligible,
     });
   deliveryPlan = (await plan('Home Two', true)).planId;
   counterPlan = (await plan('Counter Two', false)).planId;
@@ -138,7 +169,17 @@ describe('requests', () => {
     const asha = await createUser('asha@stories.test');
     await call(me.overview, asha, {}, null);
     const ask = (extra: Record<string, unknown> = {}) =>
-      call<{ deliveryId: string }>(dmember.requestDelivery, asha, { orgId: org, branchId: central, memberId, kind: 'DELIVER', date: istDate(1), slot: '10:00–13:00', address: home, note: 'Two mystery books please', ...extra });
+      call<{ deliveryId: string }>(dmember.requestDelivery, asha, {
+        orgId: org,
+        branchId: central,
+        memberId,
+        kind: 'DELIVER',
+        date: istDate(1),
+        slot: '10:00–13:00',
+        address: home,
+        note: 'Two mystery books please',
+        ...extra,
+      });
 
     expect(await failure(ask())).toBe('NO_ACTIVE_SUBSCRIPTION');
     await subscribe(memberId, counterPlan);
@@ -149,12 +190,24 @@ describe('requests', () => {
     await call(me.overview, ravi, {}, null);
     await subscribe(m2);
     const askRavi = (extra: Record<string, unknown> = {}) =>
-      call<{ deliveryId: string }>(dmember.requestDelivery, ravi, { orgId: org, branchId: central, memberId: m2, kind: 'DELIVER', date: istDate(1), slot: '10:00–13:00', address: home, note: 'Any thrillers', ...extra });
+      call<{ deliveryId: string }>(dmember.requestDelivery, ravi, {
+        orgId: org,
+        branchId: central,
+        memberId: m2,
+        kind: 'DELIVER',
+        date: istDate(1),
+        slot: '10:00–13:00',
+        address: home,
+        note: 'Any thrillers',
+        ...extra,
+      });
     expect(await failure(askRavi({ address: { ...home, postalCode: '560099' } }))).toBe('NOT_SERVICEABLE');
     expect(await failure(askRavi({ slot: '20:00–22:00' }))).toBe('INVALID_INPUT');
     expect(await failure(askRavi({ date: istDate(30) }))).toBe('INVALID_INPUT');
     expect(await failure(askRavi({ note: '' }))).toBe('INVALID_INPUT');
-    expect(await failure(call(dmember.requestDelivery, asha, { orgId: org, branchId: central, memberId: m2, kind: 'DELIVER', date: istDate(1), slot: '10:00–13:00', address: home, note: 'x books' }))).toBe('FORBIDDEN');
+    expect(
+      await failure(call(dmember.requestDelivery, asha, { orgId: org, branchId: central, memberId: m2, kind: 'DELIVER', date: istDate(1), slot: '10:00–13:00', address: home, note: 'x books' })),
+    ).toBe('FORBIDDEN');
 
     const { deliveryId } = await askRavi();
     expect(await delivery(deliveryId)).toMatchObject({ status: 'REQUESTED', requestedBy: 'MEMBER', fee: { amountMinor: 5000, status: 'DUE' }, memberName: 'Ravi Kumar' });
@@ -174,7 +227,10 @@ describe('own rider', () => {
     await settings();
     const memberId = await register('Asha Rao');
     await subscribe(memberId);
-    const { bookId, codes: [held] } = await stock('Rusty Runs Away');
+    const {
+      bookId,
+      codes: [held],
+    } = await stock('Rusty Runs Away');
     const reservationId = (await call<{ reservationId: string }>(res.place, lib, { orgId: org, branchId: central, memberId, bookId })).reservationId;
     const [extra] = await acquire('The Blue Umbrella');
     const { deliveryId } = await request(memberId, { holdIds: [reservationId] });
@@ -283,7 +339,9 @@ describe('several things wrong at once', () => {
   const UNKNOWN = 'COPY-999999-01';
   const refusal = (p: Promise<unknown>) =>
     p.then(
-      () => { throw new Error('expected the call to fail'); },
+      () => {
+        throw new Error('expected the call to fail');
+      },
       (e: { details?: { reason?: string }; message: string }) => ({ reason: e.details?.reason, message: e.message }),
     );
   const loanOf = async (copyCode: string) => (await db.collection(`orgs/${org}/loans`).where('copyCode', '==', copyCode).where('status', '==', 'ACTIVE').get()).docs[0].id;
@@ -355,7 +413,9 @@ describe('several things wrong at once', () => {
     const memberId = await register('Asha Rao');
     await subscribe(memberId);
     const bookId = await newBook('Panther’s Moon');
-    const { codes: [labelled] } = await call<{ codes: string[] }>(copies.acquire, lib, { orgId: org, branchId: central, bookId, quantity: 1, acquisitionCostMinor: 30000, barcodes: ['LBL-5001'] });
+    const {
+      codes: [labelled],
+    } = await call<{ codes: string[] }>(copies.acquire, lib, { orgId: org, branchId: central, bookId, quantity: 1, acquisitionCostMinor: 30000, barcodes: ['LBL-5001'] });
     const [plain] = await acquire('The Night Train');
     await call(circ.issue, lib, { orgId: org, branchId: central, memberId, barcodes: ['LBL-5001', plain] });
     const [labelledLoan, plainLoan] = [await loanOf(labelled), await loanOf(plain)];
@@ -407,8 +467,17 @@ describe('courier apps (Porter)', () => {
     let status = 'open';
     const calls = fakeCourier({
       'GET /v1/get_quote': () => ({ json: { vehicles: [{ type: '2 Wheeler', fare: { currency: 'INR', minor_amount: 8556 }, eta: { value: 9, unit: 'min' } }] } }),
-      'POST /v1/orders/create': (b) => ({ json: { request_id: b.request_id, order_id: 'CRN123', estimated_fare_details: { currency: 'INR', minor_amount: 8556 }, tracking_url: 'https://porter.in/track/CRN123' } }),
-      'GET /v1/orders/CRN123': () => ({ json: { order_id: 'CRN123', status, partner_info: { name: 'Raju', mobile: { country_code: '+91', mobile_number: '9876500000' }, vehicle_number: 'KA01AB1234' }, fare_details: { actual_fare_details: status === 'ended' ? { minor_amount: 9000 } : null, estimated_fare_details: { minor_amount: 8556 } } } }),
+      'POST /v1/orders/create': (b) => ({
+        json: { request_id: b.request_id, order_id: 'CRN123', estimated_fare_details: { currency: 'INR', minor_amount: 8556 }, tracking_url: 'https://porter.in/track/CRN123' },
+      }),
+      'GET /v1/orders/CRN123': () => ({
+        json: {
+          order_id: 'CRN123',
+          status,
+          partner_info: { name: 'Raju', mobile: { country_code: '+91', mobile_number: '9876500000' }, vehicle_number: 'KA01AB1234' },
+          fare_details: { actual_fare_details: status === 'ended' ? { minor_amount: 9000 } : null, estimated_fare_details: { minor_amount: 8556 } },
+        },
+      }),
     });
     const memberId = await register('Asha Rao');
     await subscribe(memberId);
@@ -616,8 +685,10 @@ describe('a fee paid in cash and the branch’s cash book', () => {
   // The drawer of Central's cash book (docs/CASHBOOK.md): the plan payments made in `subscribe` are in it too.
   const drawer = async () => ((await db.doc(`orgs/${org}/cashBooks/${central}`).get()).get('drawerMinor') as number | undefined) ?? 0;
   const entry = async (paymentId: string) => (await db.doc(`orgs/${org}/cashEntries/p_${paymentId}`).get()).data();
-  const handIn = (by: TestUser, deliveryIds: string[], requestId: string = randomUUID(), branchId = central) => call<{ count: number; amountMinor: number }>(fees.handInFees, by, { orgId: org, branchId, deliveryIds }, requestId);
-  const withRiders = (by: TestUser) => call<{ fees: { deliveryId: string; amountMinor: number; with: { name: string } }[]; totalMinor: number }>(fees.withRiders, by, { orgId: org, branchId: central }, null);
+  const handIn = (by: TestUser, deliveryIds: string[], requestId: string = randomUUID(), branchId = central) =>
+    call<{ count: number; amountMinor: number }>(fees.handInFees, by, { orgId: org, branchId, deliveryIds }, requestId);
+  const withRiders = (by: TestUser) =>
+    call<{ fees: { deliveryId: string; amountMinor: number; with: { name: string } }[]; totalMinor: number }>(fees.withRiders, by, { orgId: org, branchId: central }, null);
   async function delivered(memberId: string, code: string, fee: Record<string, unknown> | null = { method: 'OFFLINE_CASH' }) {
     const { deliveryId } = await request(memberId);
     await call(orders.dispatch, lib, { orgId: org, deliveryId, method: 'OWN', riderUid: rider.uid, barcodes: [code] });
@@ -655,13 +726,21 @@ describe('a fee paid in cash and the branch’s cash book', () => {
     expect(await handIn(lib, [first], requestId)).toEqual(r);
     expect(await drawer()).toBe(before + 5000);
     expect(await entry(d.fee.paymentId)).toMatchObject({
-      branchId: central, book: 'DRAWER', kind: 'PAYMENT', direction: 'IN', amountMinor: 5000, payment: { paymentId: d.fee.paymentId, memberId, purpose: 'DELIVERY_FEE' },
+      branchId: central,
+      book: 'DRAWER',
+      kind: 'PAYMENT',
+      direction: 'IN',
+      amountMinor: 5000,
+      payment: { paymentId: d.fee.paymentId, memberId, purpose: 'DELIVERY_FEE' },
     });
     expect((await delivery(first)).feeCash).toMatchObject({ status: 'HANDED_IN', entryId: `p_${d.fee.paymentId}`, receivedBy: { uid: lib.uid } });
     expect((await withRiders(lib)).fees).toEqual([]);
     // Handed in already: refused in plain words.
     const again = await handIn(bm, [first]).catch((e: { details?: { reason?: string }; message: string }) => e);
-    expect(again).toMatchObject({ details: { reason: 'NOT_WITH_RIDER' }, message: "No cash from this delivery is with the rider: it was handed in at the counter already, or the fee wasn't paid in cash at the door." });
+    expect(again).toMatchObject({
+      details: { reason: 'NOT_WITH_RIDER' },
+      message: "No cash from this delivery is with the rider: it was handed in at the counter already, or the fee wasn't paid in cash at the door.",
+    });
     const [audit] = await expectDetailsApart(org, 'cash.deliveryFees', 'cash.view');
     expect(audit).toMatchObject({ branchId: central, entityId: central, after: { amountMinor: 5000, deliveries: [first], from: [d.feeCash.with.name] } });
 

@@ -27,7 +27,9 @@ export async function tellLow(orgId: string, on = jobGate('stock')): Promise<num
         holders.map((uid) => ({
           uid,
           notice: {
-            orgId, kind: 'stock.low' as const, branchId,
+            orgId,
+            kind: 'stock.low' as const,
+            branchId,
             title: `${b.name} is running low`,
             body: `${available(b)} left to use or sell (${b.sku}). Order or send more before it runs out.`,
             link: `${LINKS.stock}?branch=${encodeURIComponent(branchId)}`,

@@ -3,8 +3,7 @@
 import { command } from './api';
 
 /** The short name ('' for none) and brand colour ('#rrggbb', or null for Stories' own). */
-export const setBranding = (orgId: string, input: { shortName: string; color: string | null }) =>
-  command<{ shortName: string | null; color: string | null }>('orgs-setBranding', { orgId, ...input });
+export const setBranding = (orgId: string, input: { shortName: string; color: string | null }) => command<{ shortName: string | null; color: string | null }>('orgs-setBranding', { orgId, ...input });
 
 /** Sets the logo (base64 PNG or JPEG, already shrunk: shared/image.ts `logoForUpload`) or removes it (null). */
 export const setLogo = (orgId: string, image: string | null) => command<{ logoUrl: string | null }>('orgs-setLogo', { orgId, image });

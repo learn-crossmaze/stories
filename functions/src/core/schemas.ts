@@ -10,11 +10,17 @@ export const address = z.strictObject({
   line2: z.string().trim().max(120).default(''),
   city: z.string().trim().min(2).max(60),
   state: z.string().trim().min(2).max(60),
-  postalCode: z.string().trim().regex(/^\d{6}$/, 'must be a 6-digit PIN code'),
+  postalCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'must be a 6-digit PIN code'),
 });
 
 export const contact = z.strictObject({
-  phone: z.string().trim().regex(/^\+?[0-9 ]{8,16}$/, 'must be a valid phone number'),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9 ]{8,16}$/, 'must be a valid phone number'),
   email: z.email().or(z.literal('')).default(''),
 });
 

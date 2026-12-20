@@ -19,10 +19,10 @@ goods lines (D80).
 The module is `shop` (Off on live until switched on), with `stock`. Online payment also needs the branch's online
 payments; delivery needs its home deliveries.
 
-| Permission | Who | What |
-| --- | --- | --- |
-| `shop.sell` | Branch Owner, Senior Librarian, Librarian | See orders, sell at the counter, get ready, add to a delivery, hand over, cancel unpaid orders |
-| `shop.cancel` | Branch Owner, Senior Librarian, Finance Admin | See orders, cancel paid ones, mark them refunded |
+| Permission    | Who                                           | What                                                                                           |
+| ------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `shop.sell`   | Branch Owner, Senior Librarian, Librarian     | See orders, sell at the counter, get ready, add to a delivery, hand over, cancel unpaid orders |
+| `shop.cancel` | Branch Owner, Senior Librarian, Finance Admin | See orders, cancel paid ones, mark them refunded                                               |
 
 Members act on their own membership (or a child's they hold), with hourly limits (docs/API.md).
 
@@ -72,8 +72,8 @@ them over or cancel them.
 
 ## 6. Data and actions
 
-| Collection | What |
-| --- | --- |
+| Collection                     | What                                                                                                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `orgs/{orgId}/shopOrders/{id}` | number, branchId, memberId, channel, fulfilment, lines, totalMinor, status, held, holdUntil, pay, paymentId, deliveryId, refund, timestamps |
 
 Actions: `shop-orders`, `shop-order`, `shop-sell`, `shop-ready`, `shop-addToDelivery`, `shop-handOver`, `shop-cancel`,

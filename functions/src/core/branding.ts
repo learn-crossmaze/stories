@@ -24,7 +24,11 @@ export type PublicBranding = Pick<Branding, 'shortName' | 'color' | 'logoUrl'>;
 
 export const NO_BRANDING: Branding = { shortName: null, color: null, logoUrl: null, logoPath: null };
 
-export const brandColor = z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, 'must be a colour like #1f6f8b');
+export const brandColor = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^#[0-9a-f]{6}$/, 'must be a colour like #1f6f8b');
 export const brandShortName = z.string().trim().max(24, 'is too long (24 characters at most)');
 
 /** Logos are PNG or JPEG: the PDF letterhead (pdf-lib) can draw only those. */

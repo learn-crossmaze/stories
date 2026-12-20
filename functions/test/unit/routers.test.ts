@@ -77,10 +77,21 @@ describe('routers', () => {
   });
 
   it('only the actions meant for anyone signed in are open, and each says why (test/emulator/routesClosed.test.ts)', () => {
-    const open = Object.entries(API_ROUTES).filter(([, fn]) => actionInfo(fn)?.open).map(([action]) => action);
+    const open = Object.entries(API_ROUTES)
+      .filter(([, fn]) => actionInfo(fn)?.open)
+      .map(([action]) => action);
     expect(open.sort()).toEqual([
-      'copies-availability', 'copies-availabilityMany', 'me-join', 'me-joinOptions', 'me-overview', 'platform-bootstrapSuperAdmin',
-      'signin-sendCode', 'signin-skip', 'signin-status', 'signin-verifyCode', 'users-ensureProfile',
+      'copies-availability',
+      'copies-availabilityMany',
+      'me-join',
+      'me-joinOptions',
+      'me-overview',
+      'platform-bootstrapSuperAdmin',
+      'signin-sendCode',
+      'signin-skip',
+      'signin-status',
+      'signin-verifyCode',
+      'users-ensureProfile',
     ]);
   });
 
@@ -92,7 +103,11 @@ describe('routers', () => {
   });
 
   it('every member self-service action, and the second sign-in step’s, has an hourly limit per caller, as docs/API.md lists them', () => {
-    const limits = Object.fromEntries(Object.entries(API_ROUTES).filter(([, fn]) => actionInfo(fn)?.limit).map(([action, fn]) => [action, actionInfo(fn)!.limit]));
+    const limits = Object.fromEntries(
+      Object.entries(API_ROUTES)
+        .filter(([, fn]) => actionInfo(fn)?.limit)
+        .map(([action, fn]) => [action, actionInfo(fn)!.limit]),
+    );
     expect(limits).toEqual({
       'me-overview': { perUser: 240 },
       'me-joinOptions': { perUser: 60 },
@@ -161,16 +176,22 @@ describe('routers', () => {
       'vault-show': { perUser: 30 },
     });
     const selfService = Object.keys(API_ROUTES).filter((action) => action.startsWith('me-'));
-    expect(Object.keys(limits).sort()).toEqual([
-      ...selfService, 'kiosk-setPin', 'signin-sendCode', 'signin-skip', 'signin-verifyCode',
-      ...['create', 'addRows', 'check', 'run', 'rollback', 'cancel', 'stop'].map((a) => `imports-${a}`),
-      ...['create', 'createOwner', 'resend', 'accept'].map((a) => `invites-${a}`),
-      ...['searchAddress', 'placeAddress', 'planRun'].map((a) => `deliveries-${a}`),
-      'vault-show',
-    ].sort());
+    expect(Object.keys(limits).sort()).toEqual(
+      [
+        ...selfService,
+        'kiosk-setPin',
+        'signin-sendCode',
+        'signin-skip',
+        'signin-verifyCode',
+        ...['create', 'addRows', 'check', 'run', 'rollback', 'cancel', 'stop'].map((a) => `imports-${a}`),
+        ...['create', 'createOwner', 'resend', 'accept'].map((a) => `invites-${a}`),
+        ...['searchAddress', 'placeAddress', 'planRun'].map((a) => `deliveries-${a}`),
+        'vault-show',
+      ].sort(),
+    );
   });
 
-  it('`ping` is the router\'s own and no action of that name exists', () => {
+  it("`ping` is the router's own and no action of that name exists", () => {
     for (const routes of [API_ROUTES, ...Object.values(ROUTES)]) expect(Object.hasOwn(routes, 'ping')).toBe(false);
   });
 
@@ -204,7 +225,10 @@ describe('loading each domain on first use', () => {
       expect(tables.length, prefix).toBeGreaterThan(0);
       for (const t of tables) {
         reached.add(t);
-        expect(Object.keys(await loadTable(t)).some((a) => a.split('-')[0] === prefix), `${prefix} -> ${t}`).toBe(true);
+        expect(
+          Object.keys(await loadTable(t)).some((a) => a.split('-')[0] === prefix),
+          `${prefix} -> ${t}`,
+        ).toBe(true);
       }
     }
     expect([...reached].sort()).toEqual([...TABLE_NAMES].sort());

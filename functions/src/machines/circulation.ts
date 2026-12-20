@@ -53,7 +53,7 @@ export const reservationMachine = new StateMachine<ReservationStatus>({
       from: 'WAITING',
       to: 'ALLOCATED',
       note:
-        "A copy was set aside for it: on the shelf when it was placed, or the next copy to come back or be added at the branch (oldest reservation first). " +
+        'A copy was set aside for it: on the shelf when it was placed, or the next copy to come back or be added at the branch (oldest reservation first). ' +
         "The member is told; the hold lasts the organization's hold hours (D3).",
     },
     { from: 'WAITING', to: 'CANCELLED', note: 'Cancelled by staff or by the member.', permission: 'reservations.manage', by: ['member'], action: 'reservation.cancel' },

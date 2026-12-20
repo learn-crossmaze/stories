@@ -45,8 +45,24 @@ function SenderForm({ s, onSaved }: { s: EmailSettings; onSaved: () => void }) {
         {et.enabledHint}
       </p>
       <TextField label={et.fromName} name="fromName" value={f.fromName} onChange={(fromName) => setF({ ...f, fromName })} hint={et.fromNameHint} error={shown('fromName')} autoComplete="off" />
-      <TextField label={et.fromAddress} name="fromAddress" type="email" value={f.fromAddress} onChange={(fromAddress) => setF({ ...f, fromAddress })} hint={et.fromAddressHint} error={shown('fromAddress')} autoComplete="off" />
-      <SelectField<EmailHost> label={et.host} name="host" value={f.host} onChange={(host) => setF({ ...f, host })} hint={et.hostHint} options={EMAIL_HOSTS.map((h) => ({ value: h, label: et.hosts[h] }))} />
+      <TextField
+        label={et.fromAddress}
+        name="fromAddress"
+        type="email"
+        value={f.fromAddress}
+        onChange={(fromAddress) => setF({ ...f, fromAddress })}
+        hint={et.fromAddressHint}
+        error={shown('fromAddress')}
+        autoComplete="off"
+      />
+      <SelectField<EmailHost>
+        label={et.host}
+        name="host"
+        value={f.host}
+        onChange={(host) => setF({ ...f, host })}
+        hint={et.hostHint}
+        options={EMAIL_HOSTS.map((h) => ({ value: h, label: et.hosts[h] }))}
+      />
       <TextField
         label={et.apiKey}
         name="apiKey"

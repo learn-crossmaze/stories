@@ -38,9 +38,17 @@ async function grant(u: TestUser, roles: string[], branchIds: string[]) {
   await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
 }
 async function newBook(title: string, isbn = '') {
-  return (await call<{ bookId: string }>(catalog.create, sa, {
-    title, isbn, authorIds: [authorId], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE',
-  })).bookId;
+  return (
+    await call<{ bookId: string }>(catalog.create, sa, {
+      title,
+      isbn,
+      authorIds: [authorId],
+      language: 'en',
+      genres: ['FICTION'],
+      ageGroup: 'ADULTS',
+      readingLevel: 'INTERMEDIATE',
+    })
+  ).bookId;
 }
 async function acquire(book: string, quantity: number, branchId = central) {
   return (await call<{ codes: string[] }>(copies.acquire, lib, { orgId: org, branchId, bookId: book, quantity, acquisitionCostMinor: 39900 })).codes;
@@ -71,9 +79,16 @@ beforeEach(async () => {
   await grant(fin2, ['FINANCE_ADMIN'], ['*']);
   authorId = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Robert Louis Stevenson' })).id;
   bookId = await newBook('Treasure Island', '978-0-306-40615-7');
-  planId = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 2, audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
-  })).planId;
+  planId = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Monthly Two',
+      options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+      depositMinor: 100000,
+      maxSimultaneousBooks: 2,
+      audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
+    })
+  ).planId;
 });
 
 describe('M1.1 catalogue', () => {
@@ -99,7 +114,11 @@ describe('M1.1 catalogue', () => {
   it('catalogue editors (a role of the organization’s own) edit, restore and delete archived titles; titles with history stay', async () => {
     const cm = await createUser('cm@stories.test');
     const { roleId } = await call<{ roleId: string }>(roles.save, sa, {
-      orgId: org, name: 'Catalogue Editor', permissions: ['books.view', 'books.create', 'books.edit', 'books.delete'], branchIds: ['*'], wholeOrg: true,
+      orgId: org,
+      name: 'Catalogue Editor',
+      permissions: ['books.view', 'books.create', 'books.edit', 'books.delete'],
+      branchIds: ['*'],
+      wholeOrg: true,
     });
     await call(staff.setRoles, sa, { orgId: org, email: cm.email, roles: [], customRoles: [roleId], branchIds: ['*'] });
     const spare = await newBook('Kidnapped', '9780141441900');
@@ -107,7 +126,14 @@ describe('M1.1 catalogue', () => {
 
     // Archived titles can still be corrected, then restored or deleted.
     await call(catalog.update, cm, {
-      bookId: spare, title: 'Kidnapped (1886)', isbn: '9780141441900', authorIds: [authorId], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE',
+      bookId: spare,
+      title: 'Kidnapped (1886)',
+      isbn: '9780141441900',
+      authorIds: [authorId],
+      language: 'en',
+      genres: ['FICTION'],
+      ageGroup: 'ADULTS',
+      readingLevel: 'INTERMEDIATE',
     });
     expect((await db.doc(`books/${spare}`).get()).get('title')).toBe('Kidnapped (1886)');
     expect(await failure(call(catalog.remove, lib, { bookId: spare, reason: 'Not needed' }))).toBe('FORBIDDEN');
@@ -129,7 +155,7 @@ describe('M1.1 catalogue', () => {
     await call(copies.retire, bm, { orgId: org, copyId, reason: 'Worn out' });
     const usage = await call<{ summary: string | null; copies: { total: number } }>(catalog.usage, cm, { bookId }, null);
     expect(usage.summary).toBe('1 copy (1 retired)');
-    expect((await call<{ summary: string | null }>(catalog.usage, cm, { bookId: (await newBook('Unused')) }, null)).summary).toBeNull();
+    expect((await call<{ summary: string | null }>(catalog.usage, cm, { bookId: await newBook('Unused') }, null)).summary).toBeNull();
     expect(await failure(call(catalog.usage, lib, { bookId }, null))).toBe('FORBIDDEN');
 
     // Senior librarians may add titles but not delete them; the role belongs to its organization.
@@ -151,8 +177,17 @@ describe('M1.1 catalogue', () => {
       const batch = db.batch();
       for (let i = start; i < Math.min(total, start + 450); i++) {
         batch.set(db.collection('books').doc(), {
-          title: `Volume ${i}`, subtitle: '', keywords: [], code: `BOOK-9${String(i).padStart(5, '0')}`, isbn: null, status: 'ACTIVE',
-          authorIds: [authorId], authorNames: ['Robert Louis Stevenson'], publisherId: null, categoryIds: [], categoryNames: [],
+          title: `Volume ${i}`,
+          subtitle: '',
+          keywords: [],
+          code: `BOOK-9${String(i).padStart(5, '0')}`,
+          isbn: null,
+          status: 'ACTIVE',
+          authorIds: [authorId],
+          authorNames: ['Robert Louis Stevenson'],
+          publisherId: null,
+          categoryIds: [],
+          categoryNames: [],
         });
       }
       await batch.commit();
@@ -170,7 +205,12 @@ describe('M1.1 catalogue', () => {
 describe('book covers', () => {
   // 1×1 PNG
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-  const exists = (path: string) => covers.bucket().file(path).exists().then(([e]) => e);
+  const exists = (path: string) =>
+    covers
+      .bucket()
+      .file(path)
+      .exists()
+      .then(([e]) => e);
 
   it('stores the image, replaces the old file and can remove the cover', async () => {
     const first = await call<{ coverUrl: string }>(covers.setCover, sa, { bookId, image: png });
@@ -224,7 +264,12 @@ describe('branch managers add titles', () => {
   it('may add books, authors and a missing cover, but not edit the catalogue', async () => {
     const { id: author } = await call<{ id: string }>(catalog.authors.create, bm, { name: 'Ruskin Bond' });
     const { bookId: added } = await call<{ bookId: string }>(catalog.create, bm, {
-      title: 'The Blue Umbrella', authorIds: [author], language: 'en', genres: ['FICTION'], ageGroup: 'CHILDREN', readingLevel: 'BEGINNER',
+      title: 'The Blue Umbrella',
+      authorIds: [author],
+      language: 'en',
+      genres: ['FICTION'],
+      ageGroup: 'CHILDREN',
+      readingLevel: 'BEGINNER',
     });
     expect((await db.doc(`books/${added}`).get()).get('title')).toBe('The Blue Umbrella');
     await call(covers.setCover, bm, { bookId: added, image: png });
@@ -233,7 +278,9 @@ describe('branch managers add titles', () => {
     // Changing or removing a cover, editing a title and renaming authors stay with head office.
     expect(await failure(call(covers.setCover, bm, { bookId: added, image: png }))).toBe('FORBIDDEN');
     expect(await failure(call(covers.setCover, bm, { bookId: added, image: null }))).toBe('FORBIDDEN');
-    expect(await failure(call(catalog.update, bm, { bookId: added, title: 'Changed', authorIds: [author], language: 'en', genres: ['FICTION'], ageGroup: 'CHILDREN', readingLevel: 'BEGINNER' }))).toBe('FORBIDDEN');
+    expect(await failure(call(catalog.update, bm, { bookId: added, title: 'Changed', authorIds: [author], language: 'en', genres: ['FICTION'], ageGroup: 'CHILDREN', readingLevel: 'BEGINNER' }))).toBe(
+      'FORBIDDEN',
+    );
     expect(await failure(call(catalog.authors.rename, bm, { id: author, name: 'R. Bond' }))).toBe('FORBIDDEN');
     // Librarians still can't add titles.
     expect(await failure(call(catalog.authors.create, fin, { name: 'Someone Else' }))).toBe('FORBIDDEN');
@@ -265,7 +312,10 @@ describe('book details lookup', () => {
       openLibrary: { docs: [{ title: 'Kidnapped', author_name: ['Robert Louis Stevenson'], first_publish_year: 1886, cover_i: 1 }] },
     });
     const res = await call<{ candidates: { title: string; existingBookId: string | null }[] }>(bookLookup.lookup, sa, { q: 'stevenson' }, null);
-    expect(res.candidates.map((c) => [c.title, c.existingBookId])).toEqual([['Treasure Island', bookId], ['Kidnapped', null]]);
+    expect(res.candidates.map((c) => [c.title, c.existingBookId])).toEqual([
+      ['Treasure Island', bookId],
+      ['Kidnapped', null],
+    ]);
     expect(seen.some((u) => u.includes('q=stevenson'))).toBe(true);
 
     const byIsbn = fakeInternet();
@@ -305,7 +355,10 @@ describe('M1.2 inventory', () => {
     const [northCode] = await acquire(bookId, 1, north);
     await acquire(other, 1, north);
     const many = await call<{ books: Record<string, { branchName: string; available: number; total: number }[]> }>(copies.availabilityMany, lib2, { orgId: org, bookIds: [bookId, other] }, null);
-    expect(many.books[bookId].map((a) => [a.branchName, a.available, a.total])).toEqual([['Central', 2, 2], ['North', 1, 1]]);
+    expect(many.books[bookId].map((a) => [a.branchName, a.available, a.total])).toEqual([
+      ['Central', 2, 2],
+      ['North', 1, 1],
+    ]);
     expect(many.books[other].map((a) => a.branchName)).toEqual(['North']);
 
     // lib2 works at Central only: they can't open North's copy, but can find out where it is.
@@ -378,7 +431,15 @@ describe('M1.4 subscriptions, payments, deposits', () => {
   it('plan edits never change terms already sold', async () => {
     const m = await register('Asha');
     const sub = await subscribe(m);
-    await call(plans.update, sa, { orgId: org, planId, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 45000 }], depositMinor: 150000, maxSimultaneousBooks: 1, audiences: ['ADULTS'] });
+    await call(plans.update, sa, {
+      orgId: org,
+      planId,
+      name: 'Monthly Two',
+      options: [{ duration: 'MONTHLY', priceMinor: 45000 }],
+      depositMinor: 150000,
+      maxSimultaneousBooks: 1,
+      audiences: ['ADULTS'],
+    });
     const s = await get(`subscriptions/${sub}`);
     expect(s.planSnapshot).toMatchObject({ priceMinor: 30000, maxSimultaneousBooks: 2 });
     expect(s.planVersion).toBe(1);
@@ -406,7 +467,15 @@ describe('M1.4 subscriptions, payments, deposits', () => {
     expect(await failure(call(subs.create, lib, { orgId: org, memberId: m, planId: learner }))).toBe('INVALID_INPUT'); // which option?
     const yearly = await call<{ subscriptionId: string; amountDue: { subscriptionMinor: number } }>(subs.create, lib, { orgId: org, memberId: m, planId: learner, duration: 'ANNUAL' });
     expect(yearly.amountDue.subscriptionMinor).toBe(431900); // 4,799 less 10% (480) = 4,319
-    expect((await get(`subscriptions/${yearly.subscriptionId}`)).planSnapshot).toMatchObject({ duration: 'ANNUAL', months: 12, listPriceMinor: 479900, discountMinor: 48000, priceMinor: 431900, discountLabel: '10% off', maxSimultaneousBooks: 4 });
+    expect((await get(`subscriptions/${yearly.subscriptionId}`)).planSnapshot).toMatchObject({
+      duration: 'ANNUAL',
+      months: 12,
+      listPriceMinor: 479900,
+      discountMinor: 48000,
+      priceMinor: 431900,
+      discountLabel: '10% off',
+      maxSimultaneousBooks: 4,
+    });
     await call(subs.cancelPending, lib, { orgId: org, subscriptionId: yearly.subscriptionId, reason: 'Changed mind' });
     const quarterly = await call<{ amountDue: { subscriptionMinor: number } }>(subs.create, lib, { orgId: org, memberId: m, planId: learner, duration: 'QUARTERLY' });
     expect(quarterly.amountDue.subscriptionMinor).toBe(139900); // the discount is for the yearly option only
@@ -495,10 +564,26 @@ describe('upgrading mid-term (pro-rated)', () => {
   beforeEach(async () => {
     const mk = async (name: string, options: { duration: string; priceMinor: number }[], depositMinor: number, max: number) =>
       (await call<{ planId: string }>(plans.create, sa, { orgId: org, name, options, depositMinor, maxSimultaneousBooks: max, audiences: ['CHILDREN', 'TEENS', 'ADULTS'] })).planId;
-    bigger = await mk('Reader Four', [{ duration: 'MONTHLY', priceMinor: 50000 }, { duration: 'ANNUAL', priceMinor: 500000 }], 150000, 4);
+    bigger = await mk(
+      'Reader Four',
+      [
+        { duration: 'MONTHLY', priceMinor: 50000 },
+        { duration: 'ANNUAL', priceMinor: 500000 },
+      ],
+      150000,
+      4,
+    );
     smaller = await mk('Single', [{ duration: 'MONTHLY', priceMinor: 20000 }], 50000, 1);
     // Same two books: only the longer period counts as an upgrade.
-    sameBooks = await mk('Two Plus', [{ duration: 'MONTHLY', priceMinor: 35000 }, { duration: 'QUARTERLY', priceMinor: 90000 }], 100000, 2);
+    sameBooks = await mk(
+      'Two Plus',
+      [
+        { duration: 'MONTHLY', priceMinor: 35000 },
+        { duration: 'QUARTERLY', priceMinor: 90000 },
+      ],
+      100000,
+      2,
+    );
   });
 
   it('works out the credit from whole days left, rounded down to rupees', () => {
@@ -517,13 +602,19 @@ describe('upgrading mid-term (pro-rated)', () => {
     expect(q.blocked).toBeNull();
     expect(q.current).toMatchObject({ subscriptionId: s, termDays: 30, unusedDays: 20, creditMinor: 20000 });
     // Fewer books (Single), the same plan and period, and as many books for the same period are not upgrades.
-    expect(q.options.map((o) => [o.planId, o.duration])).toEqual([[sameBooks, 'QUARTERLY'], [bigger, 'MONTHLY'], [bigger, 'ANNUAL']]);
+    expect(q.options.map((o) => [o.planId, o.duration])).toEqual([
+      [sameBooks, 'QUARTERLY'],
+      [bigger, 'MONTHLY'],
+      [bigger, 'ANNUAL'],
+    ]);
     expect(q.options[1]).toMatchObject({ priceMinor: 50000, creditMinor: 20000, subscriptionMinor: 30000, depositMinor: 50000, totalMinor: 80000 });
 
     const up = await upgrade(m, bigger, 'MONTHLY');
     expect(up.amountDue).toEqual({ subscriptionMinor: 30000, depositMinor: 50000, totalMinor: 80000 });
     expect(await get(`subscriptions/${up.subscriptionId}`)).toMatchObject({
-      kind: 'UPGRADE', status: 'PENDING_PAYMENT', previousSubscriptionId: s,
+      kind: 'UPGRADE',
+      status: 'PENDING_PAYMENT',
+      previousSubscriptionId: s,
       upgrade: { fromSubscriptionId: s, fromPlanName: 'Monthly Two', termDays: 30, unusedDays: 20, creditMinor: 20000, newPriceMinor: 50000 },
     });
     // Until it is paid, the current plan stays in force.
@@ -591,9 +682,19 @@ describe('upgrading mid-term (pro-rated)', () => {
 });
 
 describe('member self-service', () => {
-  type Overview = { linked: number; memberships: { memberId: string; self: boolean; member: { fullName: string }; plans: { id: string }[]; subscriptions: { id: string; status: string }[]; reservations: { id: string; status: string }[] }[] };
+  type Overview = {
+    linked: number;
+    memberships: {
+      memberId: string;
+      self: boolean;
+      member: { fullName: string };
+      plans: { id: string }[];
+      subscriptions: { id: string; status: string }[];
+      reservations: { id: string; status: string }[];
+    }[];
+  };
 
-  it('links by verified email, shows own and wards\' records only, and lets members subscribe and reserve', async () => {
+  it("links by verified email, shows own and wards' records only, and lets members subscribe and reserve", async () => {
     const parent = await register('Meera Rao', { email: 'Meera@Stories.test' });
     const kid = await register('Kiran Rao', { dob: '2016-01-01', phone: '', guardianMemberId: parent, guardianRelationship: 'Mother' });
     await register('Someone Else', { email: 'other@stories.test' });
@@ -605,7 +706,10 @@ describe('member self-service', () => {
     const meera = { ...unverified, verified: true };
     const o = await call<Overview>(me.overview, meera, {}, null);
     expect(o.linked).toBe(1);
-    expect(o.memberships.map((m) => [m.member.fullName, m.self])).toEqual([['Meera Rao', true], ['Kiran Rao', false]]);
+    expect(o.memberships.map((m) => [m.member.fullName, m.self])).toEqual([
+      ['Meera Rao', true],
+      ['Kiran Rao', false],
+    ]);
     expect((await get(`members/${parent}`)).accountHolderUid).toBe(meera.uid);
 
     // Buy a plan: an unpaid subscription, which the member can also drop.
@@ -717,7 +821,9 @@ describe('M1.5 circulation', () => {
   // The desk reads the member and all the books together: what it reports must not depend on which read lands first.
   const refusal = (p: Promise<unknown>) =>
     p.then(
-      () => { throw new Error('expected the call to fail'); },
+      () => {
+        throw new Error('expected the call to fail');
+      },
       (e: { details?: { reason?: string }; message: string }) => ({ reason: e.details?.reason, message: e.message }),
     );
   const UNKNOWN = 'COPY-999999-01';
@@ -728,8 +834,7 @@ describe('M1.5 circulation', () => {
     await subscribe(other);
     const [a, b, c] = await acquire(bookId, 3);
     await issue(other, [b]);
-    const swap = (returnBarcodes: string[], issueBarcodes: string[], memberId = m) =>
-      call(circ.exchange, lib, { orgId: org, branchId: central, memberId, returnBarcodes, issueBarcodes });
+    const swap = (returnBarcodes: string[], issueBarcodes: string[], memberId = m) => call(circ.exchange, lib, { orgId: org, branchId: central, memberId, returnBarcodes, issueBarcodes });
 
     // Issue: the second barcode is unknown and the third copy is out.
     expect(await refusal(issue(m, [a, UNKNOWN, b]))).toMatchObject({ reason: 'UNKNOWN_BARCODE', message: expect.stringContaining(UNKNOWN) });
@@ -755,9 +860,9 @@ describe('M1.5 circulation', () => {
     expect(await get(`members/${m}`)).toMatchObject({ activeLoanCount: 1, lifetimeExchanges: 0 });
 
     // Several books at once keep the order scanned: loan i is barcode i.
-    const { loanIds } = await swap([a], [c]) as { loanIds: string[] };
+    const { loanIds } = (await swap([a], [c])) as { loanIds: string[] };
     expect((await get(`loans/${loanIds[0]}`)).copyCode).toBe(c);
-    const back = await giveBack([b, c]) as { loanIds: string[] };
+    const back = (await giveBack([b, c])) as { loanIds: string[] };
     expect(await Promise.all(back.loanIds.map(async (l) => (await get(`loans/${l}`)).copyCode))).toEqual([b, c]);
   });
 
@@ -778,7 +883,9 @@ describe('M1.5 circulation', () => {
   it('a copy scanned twice (by its own barcode and by its copy code) is refused, not issued or returned twice', async () => {
     const m = await register('Asha');
     await subscribe(m);
-    const { codes: [code] } = await call<{ codes: string[] }>(copies.acquire, lib, { orgId: org, branchId: central, bookId, quantity: 1, acquisitionCostMinor: 0, barcodes: ['LBL-7001'] });
+    const {
+      codes: [code],
+    } = await call<{ codes: string[] }>(copies.acquire, lib, { orgId: org, branchId: central, bookId, quantity: 1, acquisitionCostMinor: 0, barcodes: ['LBL-7001'] });
     expect(await failure(issue(m, ['LBL-7001', code]))).toBe('INVALID_INPUT');
     expect((await db.collection(`orgs/${org}/loans`).get()).size).toBe(0);
     await issue(m, ['LBL-7001']);
@@ -814,7 +921,7 @@ describe('M1.5 circulation', () => {
     const m = await register('Asha');
     await subscribe(m);
     const [code] = await acquire(bookId, 1);
-    const { loanIds } = await issue(m, [code]) as { loanIds: string[] };
+    const { loanIds } = (await issue(m, [code])) as { loanIds: string[] };
     const r = await call<{ adjustmentId: string; proposedMinor: number }>(circ.declareLost, bm, { orgId: org, loanId: loanIds[0], reason: 'Member reported it lost' });
     expect(r.proposedMinor).toBe(39900);
     expect((await get(`members/${m}`)).activeLoanCount).toBe(0);
@@ -847,7 +954,7 @@ describe('M1.6 reservations and transfers', () => {
     expect(await failure(issue(b, [code]))).toBe('RESERVED_FOR_OTHER');
     expect(await res.expireHolds(new Date(Date.now() + 49 * 3_600_000))).toBe(1);
     expect((await get(`members/${a}`)).allocatedCount).toBe(0);
-    expect((await get(`members/${b}`))).toMatchObject({ allocatedCount: 1, waitingCount: 0 });
+    expect(await get(`members/${b}`)).toMatchObject({ allocatedCount: 1, waitingCount: 0 });
     await issue(b, [code]);
     const resB = await db.collection(`orgs/${org}/reservations`).where('memberId', '==', b).get();
     expect(resB.docs[0].get('status')).toBe('FULFILLED');
@@ -909,7 +1016,14 @@ describe('M1.6 reservations and transfers', () => {
     const { transferId } = await call<{ transferId: string }>(xfer.create, lib, { orgId: org, fromBranchId: central, toBranchId: north, copyIds: [id1, id2] });
     await call(xfer.dispatch, lib, { orgId: org, transferId });
     expect(await failure(call(xfer.receive, lib, { orgId: org, transferId, items: [{ barcode: other, condition: 'GOOD' }] }))).toBe('NOT_IN_TRANSFER');
-    await call(xfer.receive, lib, { orgId: org, transferId, items: [{ barcode: c1, condition: 'GOOD' }, { barcode: c2, condition: 'FAIR', damaged: true }] });
+    await call(xfer.receive, lib, {
+      orgId: org,
+      transferId,
+      items: [
+        { barcode: c1, condition: 'GOOD' },
+        { barcode: c2, condition: 'FAIR', damaged: true },
+      ],
+    });
     expect(await get(`copies/${id1}`)).toMatchObject({ status: 'AVAILABLE', currentBranchId: north, owningBranchId: central });
     expect(await get(`copies/${id2}`)).toMatchObject({ status: 'DAMAGED', currentBranchId: north, owningBranchId: central });
     expect((await get(`transfers/${transferId}`)).status).toBe('RECEIVED');
@@ -917,7 +1031,7 @@ describe('M1.6 reservations and transfers', () => {
 });
 
 describe('member audit trail', () => {
-  it("tags every change to a member with the member, one return entry per member", async () => {
+  it('tags every change to a member with the member, one return entry per member', async () => {
     const a = await register('Asha');
     const r = await register('Ravi');
     await subscribe(a);
@@ -927,8 +1041,7 @@ describe('member audit trail', () => {
     await issue(r, [c2]);
     await giveBack([c1, c2]);
     // Read as the member's trail is read (newest first, the index firebase/firestore.indexes.json has), oldest first here.
-    const trail = async (m: string) =>
-      (await db.collection(`orgs/${org}/auditLogs`).where('memberId', '==', m).orderBy('at', 'desc').get()).docs.map((d) => d.get('action')).reverse();
+    const trail = async (m: string) => (await db.collection(`orgs/${org}/auditLogs`).where('memberId', '==', m).orderBy('at', 'desc').get()).docs.map((d) => d.get('action')).reverse();
     expect(await trail(a)).toEqual(['member.register', 'subscription.create', 'payment.recordOffline', 'circulation.issue', 'circulation.return']);
     expect(await trail(r)).toEqual(['member.register', 'subscription.create', 'payment.recordOffline', 'circulation.issue', 'circulation.return']);
     const ret = await withDetails(org, (await db.collection(`orgs/${org}/auditLogs`).where('memberId', '==', a).where('action', '==', 'circulation.return').get()).docs);
@@ -979,8 +1092,7 @@ describe('Aadhaar numbers', () => {
 
 describe('shelving in bulk', () => {
   const idOf = async (code: string) => (await db.collection(`orgs/${org}/copies`).where('code', '==', code).get()).docs[0].id;
-  const newShelf = async (branchId = central) =>
-    (await call<{ locationId: string }>(locations.create, lib, { orgId: org, branchId, code: '', label: 'New arrivals', kind: 'SHELF' })).locationId;
+  const newShelf = async (branchId = central) => (await call<{ locationId: string }>(locations.create, lib, { orgId: org, branchId, code: '', label: 'New arrivals', kind: 'SHELF' })).locationId;
   const shelve = (locationId: string, copyIds: string[], by = lib, branchId = central) =>
     call<{ shelved: number; unchanged: number }>(shelving.shelve, by, { orgId: org, branchId, locationId, copyIds });
 
@@ -1019,8 +1131,7 @@ describe('numbering settings', () => {
   const setNumbering = (branchId: string, patterns: Record<string, string>, by = sa) =>
     call(numbering.setBranchNumbering, by, { orgId: org, branchId, copy: '', member: '', location: '', employee: '', ...patterns });
   const membership = async (u: TestUser) => (await db.doc(`users/${u.uid}/memberships/${org}`).get()).data()!;
-  const shelf = async (branchId: string, code = '') =>
-    (await call<{ code: string }>(locations.create, lib, { orgId: org, branchId, code, label: 'Fiction', kind: 'SHELF' })).code;
+  const shelf = async (branchId: string, code = '') => (await call<{ code: string }>(locations.create, lib, { orgId: org, branchId, code, label: 'Fiction', kind: 'SHELF' })).code;
 
   it("numbers copies and members with the branch's own patterns; other branches keep the defaults", async () => {
     await setNumbering(north, { copy: '{BRANCH}-{BOOK}-{SEQ:3}', member: '{BRANCH}{YY}-{SEQ:4}' });
@@ -1097,7 +1208,12 @@ describe('member self sign-up', () => {
   it('a signed-in adult joins a branch, adds a child and buys plans for both', async () => {
     const tara = await createUser('tara@example.com');
     const options = await call<{ organizations: { orgId: string; branches: { id: string; name: string }[] }[] }>(me.joinOptions, tara, {}, null);
-    expect(options.organizations.find((o) => o.orgId === org)?.branches.map((b) => b.name).sort()).toEqual(['Central', 'North']);
+    expect(
+      options.organizations
+        .find((o) => o.orgId === org)
+        ?.branches.map((b) => b.name)
+        .sort(),
+    ).toEqual(['Central', 'North']);
 
     const unverified = await createUser('late@example.com', { verified: false });
     expect(await failure(call(me.join, unverified, { orgId: org, branchId: north, fullName: 'Late Reader', dob: '1990-01-01', phone: '9811100001' }))).toBe('EMAIL_NOT_VERIFIED');

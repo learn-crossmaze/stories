@@ -54,14 +54,33 @@ const { documentsSheet } = await import('../admin/invoices/InvoicesPage');
 
 const payment = (over: Partial<Payment> = {}) =>
   ({
-    id: 'pay1', memberId: 'm1', branchId: 'b1', direction: 'IN', status: 'SUCCESS', amountMinor: 130000, method: 'OFFLINE_CASH', lines: [],
-    receipt: { number: 'CEN-R2627-00001' }, invoice: null, creditNote: null, ...over,
+    id: 'pay1',
+    memberId: 'm1',
+    branchId: 'b1',
+    direction: 'IN',
+    status: 'SUCCESS',
+    amountMinor: 130000,
+    method: 'OFFLINE_CASH',
+    lines: [],
+    receipt: { number: 'CEN-R2627-00001' },
+    invoice: null,
+    creditNote: null,
+    ...over,
   }) as unknown as Payment;
 const waiting = (n: number, over: Partial<WaitingDiscount> = {}): WaitingDiscount => ({
-  subscriptionId: `s${n}`, branchId: 'b1', memberId: `m${n}`, memberCode: `CEN-M00000${n}`, memberName: `Member ${n}`, planName: 'Reader', duration: 'MONTHLY',
-  listPriceMinor: 30000, amountDue: { totalMinor: 115000 },
+  subscriptionId: `s${n}`,
+  branchId: 'b1',
+  memberId: `m${n}`,
+  memberCode: `CEN-M00000${n}`,
+  memberName: `Member ${n}`,
+  planName: 'Reader',
+  duration: 'MONTHLY',
+  listPriceMinor: 30000,
+  amountDue: { totalMinor: 115000 },
   discount: { discountId: 'd1', name: 'Half price', kind: 'PERCENT', percent: 50, amountMinor: null, offMinor: 15000, givenBy: { uid: 'u2', name: 'Ravi' } },
-  createdAt: null, givenByMe: false, ...over,
+  createdAt: null,
+  givenByMe: false,
+  ...over,
 });
 const refused = (reason: string, message: string) => Object.assign(new FirebaseError('functions/failed-precondition', message), { details: { reason } });
 
@@ -106,10 +125,23 @@ describe("a payment's papers", () => {
 describe('the month’s documents as a sheet', () => {
   it('says where each place of supply came from', () => {
     const doc = (placeFrom: TaxDocument['placeFrom']): TaxDocument => ({
-      id: 'inv_p1', type: 'INVOICE', number: 'INV/2627/00001', issuedOn: '2026-12-19', branchId: 'b1', gstin: '29ABCDE1234F1ZW', memberId: 'm1', memberCode: 'CEN-M0001',
-      memberName: 'Asha Rao', place: 'KA', placeFrom, interState: false,
+      id: 'inv_p1',
+      type: 'INVOICE',
+      number: 'INV/2627/00001',
+      issuedOn: '2026-12-19',
+      branchId: 'b1',
+      gstin: '29ABCDE1234F1ZW',
+      memberId: 'm1',
+      memberCode: 'CEN-M0001',
+      memberName: 'Asha Rao',
+      place: 'KA',
+      placeFrom,
+      interState: false,
       totals: { taxableMinor: 25424, cgstMinor: 2288, sgstMinor: 2288, igstMinor: 0, taxMinor: 4576, totalMinor: 30000 },
-      paymentId: 'p1', receiptNo: 'CEN-R2627-00001', of: null, refundId: null,
+      paymentId: 'p1',
+      receiptNo: 'CEN-R2627-00001',
+      of: null,
+      refundId: null,
     });
     const sheet = documentsSheet([doc('member'), doc('branch'), doc(null)], () => 'Central');
     const column = sheet.rows[0].indexOf(iv.colPlaceFrom);
@@ -228,7 +260,9 @@ describe('Master control → GST invoices', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.find((c) => c.action === 'invoices-saveBranch')).toMatchObject({
-      orgId: 'o1', branchId: 'b2', registration: { legalName: 'Stories North LLP', gstin: '33ABCDE1234F1Z5', stateCode: 'TN' },
+      orgId: 'o1',
+      branchId: 'b2',
+      registration: { legalName: 'Stories North LLP', gstin: '33ABCDE1234F1Z5', stateCode: 'TN' },
     });
   });
 });

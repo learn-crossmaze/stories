@@ -47,8 +47,15 @@ function DiscountDialog({ orgId, discount, onClose, onSaved }: { orgId: string; 
     setTouched(true);
     if (Object.values(errors).some(Boolean)) return;
     const input: DiscountInput = {
-      discountId: discount?.id ?? null, name: name.trim(), kind, percent: kind === 'PERCENT' ? pct : null, amountMinor: kind === 'AMOUNT' ? amountMinor : null,
-      planIds, validFrom: validFrom || null, validTo: validTo || null, note: note.trim(),
+      discountId: discount?.id ?? null,
+      name: name.trim(),
+      kind,
+      percent: kind === 'PERCENT' ? pct : null,
+      amountMinor: kind === 'AMOUNT' ? amountMinor : null,
+      planIds,
+      validFrom: validFrom || null,
+      validTo: validTo || null,
+      note: note.trim(),
     };
     await saveDiscount(orgId, input);
     onSaved();

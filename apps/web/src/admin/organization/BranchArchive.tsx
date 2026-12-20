@@ -12,18 +12,7 @@ import { Notice } from '../components/kit';
 
 /** What branches-openWork counts, in the order the server lists it. */
 export type OpenWorkKey =
-  | 'subscriptions'
-  | 'loans'
-  | 'deposits'
-  | 'copies'
-  | 'deliveries'
-  | 'transfersOut'
-  | 'transfersIn'
-  | 'staff'
-  | 'paymentLinks'
-  | 'cancelledLinks'
-  | 'refundRequests'
-  | 'refunds';
+  'subscriptions' | 'loans' | 'deposits' | 'copies' | 'deliveries' | 'transfersOut' | 'transfersIn' | 'staff' | 'paymentLinks' | 'cancelledLinks' | 'refundRequests' | 'refunds';
 
 /** Where each kind of open work is finished or moved. */
 const WHERE: Record<OpenWorkKey, string> = {

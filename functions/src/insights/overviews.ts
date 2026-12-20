@@ -7,19 +7,7 @@ import { db } from '../core/firebase.js';
 import { cachedModules, stateAt } from '../core/modules.js';
 import { id } from '../core/schemas.js';
 import { dateKeyIST } from '../core/time.js';
-import {
-  copiesAdded,
-  copiesByStatus,
-  count,
-  joined,
-  lending,
-  membership,
-  monthsUpTo,
-  onLoan,
-  reservations,
-  soFar,
-  titlesAdded,
-} from './figures.js';
+import { copiesAdded, copiesByStatus, count, joined, lending, membership, monthsUpTo, onLoan, reservations, soFar, titlesAdded } from './figures.js';
 
 /** Months an overview's charts go back, this one included. */
 export const MONTHS = 12;
@@ -41,10 +29,7 @@ export const members = query('insights-members', branchInput, async ({ actor, in
   await actor.require('members.view', input.orgId, input.branchId);
   const now = new Date();
   const months = chartMonths(now);
-  const [stages, perMonth] = await Promise.all([
-    membership(input.orgId, input.branchId, now),
-    Promise.all(months.map((m) => joined(input.orgId, input.branchId, soFar(m, now)))),
-  ]);
+  const [stages, perMonth] = await Promise.all([membership(input.orgId, input.branchId, now), Promise.all(months.map((m) => joined(input.orgId, input.branchId, soFar(m, now))))]);
   return { stages, months: months.map((month, i) => ({ month, joined: perMonth[i] })) };
 });
 
@@ -68,13 +53,7 @@ export const lendingOverview = query('insights-lending', branchInput, async ({ a
     when(reserving, () => reservations(input.orgId, input.branchId)),
     when(desk, () => Promise.all(months.map((m) => lending(input.orgId, input.branchId, soFar(m, now))))),
     when(desk, () =>
-      db
-        .collection(`orgs/${input.orgId}/copies`)
-        .where('owningBranchId', '==', input.branchId)
-        .orderBy('lifetimeLoans', 'desc')
-        .limit(TOP_COPIES)
-        .select('bookId', 'bookTitle', 'lifetimeLoans')
-        .get(),
+      db.collection(`orgs/${input.orgId}/copies`).where('owningBranchId', '==', input.branchId).orderBy('lifetimeLoans', 'desc').limit(TOP_COPIES).select('bookId', 'bookTitle', 'lifetimeLoans').get(),
     ),
     db.doc('public/showcase').get(),
   ]);

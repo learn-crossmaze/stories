@@ -103,7 +103,14 @@ function ConnectionCard({ orgId, branchId, data, onSaved }: { orgId: string; bra
       <div className="span-2">
         <TextField label={wt.token} type="password" value={f.accessToken} onChange={(accessToken) => setF({ ...f, accessToken })} hint={s ? wt.tokenSaved : wt.tokenHint} autoComplete="new-password" />
       </div>
-      <TextField label={wt.appSecret} type="password" value={f.appSecret} onChange={(appSecret) => setF({ ...f, appSecret })} hint={s?.hasAppSecret ? wt.tokenSaved : wt.appSecretHint} autoComplete="new-password" />
+      <TextField
+        label={wt.appSecret}
+        type="password"
+        value={f.appSecret}
+        onChange={(appSecret) => setF({ ...f, appSecret })}
+        hint={s?.hasAppSecret ? wt.tokenSaved : wt.appSecretHint}
+        autoComplete="new-password"
+      />
       <SelectField label={wt.language} value={f.language} onChange={(language) => setF({ ...f, language })} options={LANGUAGES.map(([value, label]) => ({ value, label: `${label} (${value})` }))} />
       <div className="span-2">
         <FormError error={save.error} />
@@ -161,7 +168,21 @@ function ConnectionCard({ orgId, branchId, data, onSaved }: { orgId: string; bra
  * One notification in full: wording with value chips, template name,
  * language, live preview, and (once added) Meta review, test send and remove.
  */
-function TemplateDialog({ orgId, branchId, event, connected, onClose, onSaved }: { orgId: string; branchId: string; event: MessageEvent; connected: boolean; onClose: () => void; onSaved: () => void }) {
+function TemplateDialog({
+  orgId,
+  branchId,
+  event,
+  connected,
+  onClose,
+  onSaved,
+}: {
+  orgId: string;
+  branchId: string;
+  event: MessageEvent;
+  connected: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const tpl = event.template;
   const initial = { enabled: tpl.enabled, name: tpl.name, language: tpl.language, body: tpl.body };
   const [f, setF] = useState(initial);
@@ -273,7 +294,12 @@ function TemplateDialog({ orgId, branchId, event, connected, onClose, onSaved }:
         </div>
         <div className="form-grid">
           <TextField label={wt.templateName} value={f.name} onChange={(name) => setF({ ...f, name })} hint={wt.templateNameHint} autoComplete="off" />
-          <SelectField label={wt.language} value={f.language} onChange={(language) => setF({ ...f, language })} options={LANGUAGES.map(([value, label]) => ({ value, label: `${label} (${value})` }))} />
+          <SelectField
+            label={wt.language}
+            value={f.language}
+            onChange={(language) => setF({ ...f, language })}
+            options={LANGUAGES.map(([value, label]) => ({ value, label: `${label} (${value})` }))}
+          />
         </div>
         <p className="muted small">{wt.changedNote}</p>
         {savedOnly && <Notice tone="warn">{wt.savedNotSubmitted}</Notice>}
@@ -366,7 +392,11 @@ function AddDialog({
   const busy = action.pending;
   const addMany = (key: string, list: MessageEvent[]) =>
     action.run(async () => {
-      const { added } = await addTemplates(orgId, branchId, list.map((e) => e.key));
+      const { added } = await addTemplates(
+        orgId,
+        branchId,
+        list.map((e) => e.key),
+      );
       onAdded(added.length);
       onClose();
     }, key);
@@ -396,7 +426,12 @@ function AddDialog({
                   className="btn btn-text"
                   disabled={busy !== null}
                   aria-label={`${wt.addThese}: ${wt.groups[g]}`}
-                  onClick={() => void addMany(g, left.filter((e) => e.group === g))}
+                  onClick={() =>
+                    void addMany(
+                      g,
+                      left.filter((e) => e.group === g),
+                    )
+                  }
                 >
                   {busy === g ? t.saving : wt.addThese}
                 </button>
@@ -504,7 +539,12 @@ function TemplatesCard({ orgId, branchId, data, onChanged }: { orgId: string; br
               onClick={() =>
                 void run('switchOn', async () => {
                   setFailed([]);
-                  const r = await switchTemplates(orgId, branchId, toSwitchOn.map((e) => e.key), true);
+                  const r = await switchTemplates(
+                    orgId,
+                    branchId,
+                    toSwitchOn.map((e) => e.key),
+                    true,
+                  );
                   return wt.switchedOn(r.switched.length);
                 })
               }

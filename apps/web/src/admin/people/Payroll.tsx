@@ -54,7 +54,26 @@ export function salaryRegister(month: string, where: string, slips: Payslip[]): 
   const lines = slips.map((s) => ({ s, money: amounts(s) }));
   const totals = lines.reduce<number[]>((t, l) => l.money.map((v, i) => (t[i] ?? 0) + v), []);
   const rows: Cell[][] = [
-    [ft.employeeCode, ft.name, ft.branch, ft.month, ft.payableDays, ft.daysInMonth, ...heads, ft.otherEarnings, ft.gross, ft.pfEmployee, ft.esiEmployee, ft.pt, ft.tds, ft.otherDeductions, ft.deductions, ft.net, ft.employerCost, ft.note],
+    [
+      ft.employeeCode,
+      ft.name,
+      ft.branch,
+      ft.month,
+      ft.payableDays,
+      ft.daysInMonth,
+      ...heads,
+      ft.otherEarnings,
+      ft.gross,
+      ft.pfEmployee,
+      ft.esiEmployee,
+      ft.pt,
+      ft.tds,
+      ft.otherDeductions,
+      ft.deductions,
+      ft.net,
+      ft.employerCost,
+      ft.note,
+    ],
     ...lines.map(({ s, money }) => [s.employeeCode, s.employeeName, where, month, s.days.payable, s.days.inMonth, ...money, s.missingSalary ? ft.noSalary : s.problems.join('; ')]),
     ['', ft.total, where, month, '', '', ...totals, ''],
   ];
@@ -204,8 +223,10 @@ export function PayrollPage() {
                   </div>
                 </dl>
                 <p className="muted small">
-                  {[ht.runPreparedBy(run.preparedByEmail), run.submittedByEmail && ht.runSubmittedBy(run.submittedByEmail), run.approvedByEmail && ht.runApprovedBy(run.approvedByEmail)].filter(Boolean).join(', ')} ·{' '}
-                  {ht.settingsInForce(run.settingsFrom)}
+                  {[ht.runPreparedBy(run.preparedByEmail), run.submittedByEmail && ht.runSubmittedBy(run.submittedByEmail), run.approvedByEmail && ht.runApprovedBy(run.approvedByEmail)]
+                    .filter(Boolean)
+                    .join(', ')}{' '}
+                  · {ht.settingsInForce(run.settingsFrom)}
                 </p>
                 {stale && editable && <Notice tone="warn">{ht.runStale}</Notice>}
                 {run.rejectNote && status === 'DRAFT' && <Notice tone="warn">{ht.runRejected(run.rejectNote)}</Notice>}
@@ -357,7 +378,23 @@ export function PayrollPage() {
   );
 }
 
-function ApproveDialog({ orgId, month, branchId, employees, net, onClose, onDone }: { orgId: string; month: string; branchId: string | null; employees: number; net: number; onClose: () => void; onDone: () => void }) {
+function ApproveDialog({
+  orgId,
+  month,
+  branchId,
+  employees,
+  net,
+  onClose,
+  onDone,
+}: {
+  orgId: string;
+  month: string;
+  branchId: string | null;
+  employees: number;
+  net: number;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const { busy, error, submit } = useSubmit(async () => {
     await command('payroll-decide', { orgId, month, branchId, decision: 'APPROVE' });
     onDone();

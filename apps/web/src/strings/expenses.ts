@@ -18,7 +18,8 @@ export const ex = {
   method: { PETTY_CASH: 'Petty cash', BANK: 'Bank' } satisfies Record<PayMethod, string>,
 
   // ---- the list
-  intro: 'Expenses and vendor bills at your branch, each with its bill. Up to the branch’s limit the branch approves them; above it, someone who approves for all branches does. Nobody approves their own.',
+  intro:
+    'Expenses and vendor bills at your branch, each with its bill. Up to the branch’s limit the branch approves them; above it, someone who approves for all branches does. Nobody approves their own.',
   show: 'Show',
   views: { ALL: 'All', MINE: 'Raised by me', DRAFT: 'Being written', SUBMITTED: 'Waiting for approval', APPROVED: 'Approved, to pay', REJECTED: 'Sent back', PAID: 'Paid' } as Record<string, string>,
   newExpense: 'New expense or bill',
@@ -90,7 +91,8 @@ export const ex = {
   decidedBy: (who: string, when: string) => `${who}, ${when}`,
   decisionNote: 'Note',
   approvalBy: 'Who decides',
-  approvalText: (level: Level, limit: string) => (level === 'BRANCH' ? `The branch (its limit was ${limit} when it was sent)` : `Someone who approves for all branches (above the branch’s limit of ${limit})`),
+  approvalText: (level: Level, limit: string) =>
+    level === 'BRANCH' ? `The branch (its limit was ${limit} when it was sent)` : `Someone who approves for all branches (above the branch’s limit of ${limit})`,
   noBill: (why: string) => `No bill: ${why}`,
   openBill: 'Open the bill',
   paidHow: 'Paid',

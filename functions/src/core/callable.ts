@@ -219,13 +219,7 @@ async function loadActor(req: CallableRequest, orgId?: string, access: Access = 
   const profile = snap.exists ? (snap.data() as UserProfile & { claimsStale?: boolean }) : null;
   if (profile && profile.status !== 'ACTIVE') throw errors.inactiveUser();
   if (!access.beforeSecondStep) await requireSecondStep(req.auth.uid, profile, req.auth.token);
-  const actor = new Actor(
-    req.auth.uid,
-    (req.auth.token.email as string | undefined) ?? null,
-    req.auth.token.email_verified === true,
-    profile,
-    authTimeOf(req.auth.token),
-  );
+  const actor = new Actor(req.auth.uid, (req.auth.token.email as string | undefined) ?? null, req.auth.token.email_verified === true, profile, authTimeOf(req.auth.token));
   if (orgId && membership) actor.seed(orgId, membership);
   return actor;
 }
@@ -267,7 +261,11 @@ type After<S extends z.ZodObject, R> = (result: R, ctx: AfterContext<z.infer<S>>
 function stableJson(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
   if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
-    return `{${Object.keys(v).sort().filter((k) => (v as Record<string, unknown>)[k] !== undefined).map((k) => `${JSON.stringify(k)}:${stableJson((v as Record<string, unknown>)[k])}`).join(',')}}`;
+    return `{${Object.keys(v)
+      .sort()
+      .filter((k) => (v as Record<string, unknown>)[k] !== undefined)
+      .map((k) => `${JSON.stringify(k)}:${stableJson((v as Record<string, unknown>)[k])}`)
+      .join(',')}}`;
   }
   return JSON.stringify(v) ?? 'null';
 }
@@ -325,12 +323,7 @@ function fail(e: unknown, log: LogContext): never {
  * comes after the handler, so it undoes nothing: a query that writes or changes
  * something elsewhere calls `actor.assertDecided()` before the first such step.
  */
-export function query<S extends z.ZodType, R>(
-  name: string,
-  schema: S,
-  handler: (ctx: CallContext<z.infer<S>>) => Promise<R>,
-  access: Access = {},
-) {
+export function query<S extends z.ZodType, R>(name: string, schema: S, handler: (ctx: CallContext<z.infer<S>>) => Promise<R>, access: Access = {}) {
   const fn = onCall({ region: REGION, enforceAppCheck: ENFORCE_APP_CHECK }, async (req) => {
     const log: LogContext = { fn: name, uid: req.auth?.uid, orgId: orgOf(req.data) };
     try {

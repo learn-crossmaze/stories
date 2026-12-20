@@ -43,8 +43,13 @@ export function visitorKey(req: Pick<Request, 'headers' | 'ip'>, scope: string) 
   // Behind Hosting the left-most X-Forwarded-For entry is the visitor; which later hop is trustworthy isn't
   // documented, and guessing wrong would put every visitor under one limit. A caller who forges this entry to
   // dodge the limit is stopped by the endpoint's cap on everyone together instead (each endpoint has one).
-  const ip = String(req.headers['x-forwarded-for'] ?? req.ip ?? 'unknown').split(',')[0].trim();
-  return createHash('sha256').update(`${scope}|${ip}|${new Date().toISOString().slice(0, 10)}`).digest('hex').slice(0, 40);
+  const ip = String(req.headers['x-forwarded-for'] ?? req.ip ?? 'unknown')
+    .split(',')[0]
+    .trim();
+  return createHash('sha256')
+    .update(`${scope}|${ip}|${new Date().toISOString().slice(0, 10)}`)
+    .digest('hex')
+    .slice(0, 40);
 }
 
 /** The counter of `key` for the clock hour holding `at`. */

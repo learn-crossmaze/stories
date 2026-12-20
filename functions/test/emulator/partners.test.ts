@@ -32,8 +32,16 @@ async function grant(u: TestUser, roles: string[], branchIds: string[]) {
   await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
 }
 const fields = (extra: Record<string, unknown> = {}) => ({
-  orgId: org, name: 'Greenwood High School', kind: 'SCHOOL', code: 'GREENWOOD', contact: { name: 'Mrs Lata Menon', phone: '+91 98450 12345', email: 'office@greenwood.test' },
-  branchId: central, terms: { discountBps: 1000 }, startDate: day(-30), renewalDate: day(335), ...extra,
+  orgId: org,
+  name: 'Greenwood High School',
+  kind: 'SCHOOL',
+  code: 'GREENWOOD',
+  contact: { name: 'Mrs Lata Menon', phone: '+91 98450 12345', email: 'office@greenwood.test' },
+  branchId: central,
+  terms: { discountBps: 1000 },
+  startDate: day(-30),
+  renewalDate: day(335),
+  ...extra,
 });
 const save = (extra: Record<string, unknown> = {}, by = bm, requestId?: string) => call<{ partnerId: string }>(partners.save, by, fields(extra), requestId);
 const phone = () => `98${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
@@ -52,10 +60,17 @@ beforeEach(async () => {
   await grant(bm, ['SENIOR_LIBRARIAN'], [central]);
   await grant(northBm, ['SENIOR_LIBRARIAN'], [north]);
   await grant(lib, ['LIBRARIAN'], [central]);
-  plan = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Reader Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 0, maxSimultaneousBooks: 2,
-    audiences: ['CHILDREN', 'TEENS', 'ADULTS'], deliveryEligible: false,
-  })).planId;
+  plan = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Reader Two',
+      options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+      depositMinor: 0,
+      maxSimultaneousBooks: 2,
+      audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
+      deliveryEligible: false,
+    })
+  ).planId;
 });
 
 describe('adding partners', () => {
@@ -113,7 +128,14 @@ describe('members', () => {
 
     // A member signing up in the app types the code.
     const ravi = await createUser('ravi@stories.test');
-    const { memberId: raviId } = await call<{ memberId: string }>(me.join, ravi, { orgId: org, branchId: central, fullName: 'Ravi Kumar', dob: '1990-01-01', phone: phone(), partnerCode: 'GREENWOOD' });
+    const { memberId: raviId } = await call<{ memberId: string }>(me.join, ravi, {
+      orgId: org,
+      branchId: central,
+      fullName: 'Ravi Kumar',
+      dob: '1990-01-01',
+      phone: phone(),
+      partnerCode: 'GREENWOOD',
+    });
     expect((await get(`members/${raviId}`)).partner).toMatchObject({ partnerId, via: 'CODE' });
     const options = await call<{ organizations: { orgId: string; branches: { id: string; partners: boolean }[] }[] }>(me.joinOptions, ravi, {}, null);
     expect(options.organizations.find((o) => o.orgId === org)!.branches.every((b) => b.partners)).toBe(true);
@@ -162,7 +184,8 @@ describe('prices and renewals', () => {
     const { memberId } = await register('Asha Rao', { partnerCode: 'GREENWOOD', ...(email ? { email } : {}) });
     return { partnerId, memberId };
   }
-  const quote = (memberId: string) => call<{ partner: { name: string; offMinor: number; billTo: string } | null; subscriptionMinor: number }>(subs.saleQuote, lib, { orgId: org, memberId, planId: plan }, null);
+  const quote = (memberId: string) =>
+    call<{ partner: { name: string; offMinor: number; billTo: string } | null; subscriptionMinor: number }>(subs.saleQuote, lib, { orgId: org, memberId, planId: plan }, null);
 
   it("the partner's terms come off a plan sold while the tie-up is active, and stay with it after a lapse", async () => {
     const { partnerId, memberId } = await linked();
@@ -209,17 +232,23 @@ describe('prices and renewals', () => {
   describe('an upgrade mid-term is a sale too', () => {
     type Option = { planId: string; priceMinor: number; partnerMinor: number; partner: { name: string; billTo: string } | null; creditMinor: number; subscriptionMinor: number };
     async function onPlan(terms: Record<string, unknown>, email?: string) {
-      const bigger = (await call<{ planId: string }>(plans.create, sa, {
-        orgId: org, name: 'Reader Four', options: [{ duration: 'MONTHLY', priceMinor: 50000 }], depositMinor: 0, maxSimultaneousBooks: 4,
-        audiences: ['CHILDREN', 'TEENS', 'ADULTS'], deliveryEligible: false,
-      })).planId;
+      const bigger = (
+        await call<{ planId: string }>(plans.create, sa, {
+          orgId: org,
+          name: 'Reader Four',
+          options: [{ duration: 'MONTHLY', priceMinor: 50000 }],
+          depositMinor: 0,
+          maxSimultaneousBooks: 4,
+          audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
+          deliveryEligible: false,
+        })
+      ).planId;
       const linkedTo = await linked(terms, email);
       const { subscriptionId, amountDue } = await call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, lib, { orgId: org, memberId: linkedTo.memberId, planId: plan });
       await call(subs.recordOfflinePayment, lib, { orgId: org, subscriptionId, method: 'OFFLINE_CASH', amountMinor: amountDue.totalMinor });
       return { ...linkedTo, bigger };
     }
-    const upgradeQuote = async (memberId: string) =>
-      call<{ blocked: string | null; options: Option[] }>(subs.upgradeQuoteForStaff, lib, { orgId: org, memberId }, null);
+    const upgradeQuote = async (memberId: string) => call<{ blocked: string | null; options: Option[] }>(subs.upgradeQuoteForStaff, lib, { orgId: org, memberId }, null);
 
     it("the partner's terms come off the new plan, which keeps the partner; after a lapse, normal prices", async () => {
       const { partnerId, memberId, bigger } = await onPlan({ discountBps: 1000 });
@@ -234,7 +263,10 @@ describe('prices and renewals', () => {
       expect(await call(subs.upgrade, lib, { orgId: org, memberId, planId: bigger, duration: 'MONTHLY' }, requestId)).toEqual(up);
       expect(up.amountDue.subscriptionMinor).toBe(o.subscriptionMinor);
       expect(await get(`subscriptions/${up.subscriptionId}`)).toMatchObject({
-        kind: 'UPGRADE', partner: { partnerId, offMinor: 5000, billTo: 'MEMBER' }, planSnapshot: { priceMinor: 45000, partnerMinor: 5000 }, upgrade: { newPriceMinor: 50000, partnerMinor: 5000 },
+        kind: 'UPGRADE',
+        partner: { partnerId, offMinor: 5000, billTo: 'MEMBER' },
+        planSnapshot: { priceMinor: 45000, partnerMinor: 5000 },
+        upgrade: { newPriceMinor: 50000, partnerMinor: 5000 },
       });
       const [entry] = (await expectDetailsApart(org, 'subscription.upgrade', 'members.view')) as { after: Record<string, unknown> }[];
       expect(entry.after).toMatchObject({ partner: { partnerId, offMinor: 5000, billTo: 'MEMBER' } });

@@ -16,8 +16,8 @@ secret back to a browser (D82, the stated exception to D23).
 The module is `vault` (Off on live until switched on). **While it is off, nobody can have a password shown**: every
 `vault-*` call is refused (`MODULE_OFF`).
 
-| Permission | Who | What |
-| --- | --- | --- |
+| Permission     | Who          | What                                                                                                                                                    |
+| -------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `vault.manage` | Branch Owner | Keep the branch's vault: add, change, archive and bring back entries, choose who may see each, see the report; have any of the branch's passwords shown |
 
 Everyone else at the branch sees only the entries shared with them — with one of their roles (a ready-made role or

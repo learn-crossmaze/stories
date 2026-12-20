@@ -32,7 +32,10 @@ export function buildClaims(version: number, profile: ClaimsProfile | null, memb
   if (active) {
     for (const m of memberships) {
       if (m.status !== 'ACTIVE' || (m.roles.length === 0 && !m.customRoles?.length)) continue;
-      const p = [...permissionsOf(m)].map((x) => PERMISSION_CODES[x]).sort().join('');
+      const p = [...permissionsOf(m)]
+        .map((x) => PERMISSION_CODES[x])
+        .sort()
+        .join('');
       o[m.orgId] = { r: m.roles.filter((r) => ROLES[r]).map((r) => ROLES[r].code), b: [...m.branchIds], p };
     }
   }
@@ -140,8 +143,13 @@ export async function syncClaims(uid: string): Promise<StoriesClaims> {
 
 /** Finishes role changes whose token update failed or was interrupted (run by the maintenance job). */
 export function syncStaleClaims() {
-  return sweep('syncStaleClaims', db.collection('users').where('claimsStale', '==', true), async (doc) => {
-    await syncClaims(doc.id);
-    logger.info(`claims re-synced for ${doc.id}`);
-  }, { concurrency: 4, budgetMs: 120_000 });
+  return sweep(
+    'syncStaleClaims',
+    db.collection('users').where('claimsStale', '==', true),
+    async (doc) => {
+      await syncClaims(doc.id);
+      logger.info(`claims re-synced for ${doc.id}`);
+    },
+    { concurrency: 4, budgetMs: 120_000 },
+  );
 }

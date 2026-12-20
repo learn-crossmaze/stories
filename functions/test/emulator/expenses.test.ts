@@ -66,7 +66,19 @@ const raise = (by: TestUser, over: Record<string, unknown> = {}, requestId?: str
 const expense = async (id: string) => (await db.doc(`orgs/${org}/expenses/${id}`).get()).data()!;
 const notices = async (u: TestUser, kind: string) => (await db.collection(`users/${u.uid}/notifications`).where('kind', '==', kind).get()).docs.map((d) => d.data());
 const settings = (over: Record<string, unknown> = {}, by: TestUser = owner) =>
-  api('expenses-saveSettings', { categories: [{ id: 'stationery', name: 'Stationery and printing', active: true }, { id: 'rent', name: 'Rent', active: true }], limitMinor: 100000, dueSoonDays: 3, ...over }, by);
+  api(
+    'expenses-saveSettings',
+    {
+      categories: [
+        { id: 'stationery', name: 'Stationery and printing', active: true },
+        { id: 'rent', name: 'Rent', active: true },
+      ],
+      limitMinor: 100000,
+      dueSoonDays: 3,
+      ...over,
+    },
+    by,
+  );
 
 beforeEach(async () => {
   await resetEmulators();
@@ -102,7 +114,12 @@ describe('raising an expense', () => {
     expect(await raise(librarian, { expenseId: draft.expenseId }, requestId)).toEqual(sent);
     expect(sent).toMatchObject({ expenseId: draft.expenseId, number: 'EX-CEN-00001', status: 'SUBMITTED' });
     const e = await expense(draft.expenseId);
-    expect(e).toMatchObject({ status: 'SUBMITTED', approval: { level: 'BRANCH', limitMinor: 500000 }, category: { id: 'stationery', name: 'Stationery and printing' }, createdBy: { uid: librarian.uid } });
+    expect(e).toMatchObject({
+      status: 'SUBMITTED',
+      approval: { level: 'BRANCH', limitMinor: 500000 },
+      category: { id: 'stationery', name: 'Stationery and printing' },
+      createdBy: { uid: librarian.uid },
+    });
     expect(e.attachment.path).toMatch(new RegExp(`^expenses/${org}/${draft.expenseId}/bill-[0-9a-f-]+\\.pdf$`));
     expect((await bucket().file(e.attachment.path).exists())[0]).toBe(true);
     expect(await ask('expenses-file', { expenseId: draft.expenseId }, seniorC)).toEqual({ fileName: 'bill.pdf', contentType: 'application/pdf', content: PDF });
@@ -161,10 +178,29 @@ describe('waiting for a decision', () => {
     const batch = db.batch();
     for (let i = 0; i < 301; i++) {
       batch.set(db.collection(`orgs/${org}/expenses`).doc(), {
-        branchId: nth, number: `EX-NTH-${i}`, kind: 'EXPENSE', category: { id: 'stationery', name: 'Stationery' }, vendor: 'Vendor', description: 'Old',
-        billNumber: '', billDate: TODAY, month: TODAY.slice(0, 7), amountMinor: 100, gstMinor: 0, dueOn: null, attachment: null, noBillReason: 'None',
-        status: 'SUBMITTED', approval: { level: i % 2 ? 'ORG' : 'BRANCH', limitMinor: 50 }, createdBy: { uid: seniorN.uid, name: 'North' },
-        createdAt: new Date(Date.now() - 86_400_000), submittedAt: new Date(Date.now() - 86_400_000 + i), decidedBy: null, decidedAt: null, decisionNote: '', paid: null,
+        branchId: nth,
+        number: `EX-NTH-${i}`,
+        kind: 'EXPENSE',
+        category: { id: 'stationery', name: 'Stationery' },
+        vendor: 'Vendor',
+        description: 'Old',
+        billNumber: '',
+        billDate: TODAY,
+        month: TODAY.slice(0, 7),
+        amountMinor: 100,
+        gstMinor: 0,
+        dueOn: null,
+        attachment: null,
+        noBillReason: 'None',
+        status: 'SUBMITTED',
+        approval: { level: i % 2 ? 'ORG' : 'BRANCH', limitMinor: 50 },
+        createdBy: { uid: seniorN.uid, name: 'North' },
+        createdAt: new Date(Date.now() - 86_400_000),
+        submittedAt: new Date(Date.now() - 86_400_000 + i),
+        decidedBy: null,
+        decidedAt: null,
+        decisionNote: '',
+        paid: null,
       });
     }
     await batch.commit();
@@ -217,7 +253,10 @@ describe('approval by amount', () => {
 
     // Nobody decides their own, whatever they may approve.
     const own = await raise(owner, { amountMinor: 50000 });
-    expect(await refusal(api('expenses-approve', { expenseId: own.expenseId }, owner))).toEqual({ reason: 'OWN_EXPENSE', message: "You can't approve or reject an expense you raised yourself. Someone else decides it." });
+    expect(await refusal(api('expenses-approve', { expenseId: own.expenseId }, owner))).toEqual({
+      reason: 'OWN_EXPENSE',
+      message: "You can't approve or reject an expense you raised yourself. Someone else decides it.",
+    });
     expect((await refusal(api('expenses-reject', { expenseId: own.expenseId, reason: 'Not needed' }, owner))).reason).toBe('OWN_EXPENSE');
 
     // The level is kept from when it was sent: a later change of limit leaves it alone.
@@ -280,7 +319,15 @@ describe('paying', () => {
     const paid = await expense(e.expenseId);
     expect(paid).toMatchObject({ status: 'PAID', paid: { method: 'PETTY_CASH', paidOn: TODAY, by: { uid: seniorC.uid } } });
     const entry = (await db.doc(`orgs/${org}/cashEntries/${paid.paid.entryId}`).get()).data()!;
-    expect(entry).toMatchObject({ branchId: cen, book: 'PETTY', kind: 'EXPENSE', direction: 'OUT', amountMinor: 4000, paidTo: 'Corner stationers', expense: { expenseId: e.expenseId, number: e.number } });
+    expect(entry).toMatchObject({
+      branchId: cen,
+      book: 'PETTY',
+      kind: 'EXPENSE',
+      direction: 'OUT',
+      amountMinor: 4000,
+      paidTo: 'Corner stationers',
+      expense: { expenseId: e.expenseId, number: e.number },
+    });
     expect((await db.doc(`orgs/${org}/cashBooks/${cen}`).get()).get('pettyMinor')).toBe(6000);
     expect(await notices(librarian, 'expense.paid')).toHaveLength(1);
     expect(await failure(api('expenses-pay', { expenseId: e.expenseId, method: 'BANK', paidOn: TODAY, reference: 'UTR0001' }, finance))).toBe('ALREADY_DECIDED');
@@ -299,11 +346,10 @@ describe('paying', () => {
     expect(audited.map((a) => a.after.method).sort()).toEqual(['BANK', 'PETTY_CASH']);
 
     // The month's figures by category and branch.
-    const report = await ask<{ branches: { branchId: string; approvedMinor: number; paidMinor: number; pettyCashMinor: number; bankMinor: number }[]; categories: { categoryId: string; amountMinor: number }[] }>(
-      'expenses-report',
-      { month: TODAY.slice(0, 7) },
-      finance,
-    );
+    const report = await ask<{
+      branches: { branchId: string; approvedMinor: number; paidMinor: number; pettyCashMinor: number; bankMinor: number }[];
+      categories: { categoryId: string; amountMinor: number }[];
+    }>('expenses-report', { month: TODAY.slice(0, 7) }, finance);
     expect(report.branches).toEqual([expect.objectContaining({ branchId: cen, approvedMinor: 84000, paidMinor: 84000, pettyCashMinor: 4000, bankMinor: 80000 })]);
     expect(report.categories).toEqual([expect.objectContaining({ categoryId: 'stationery', amountMinor: 84000 })]);
     expect(await failure(ask('expenses-report', { month: TODAY.slice(0, 7) }, librarian))).toBe('FORBIDDEN');
@@ -332,8 +378,17 @@ describe('paying', () => {
     // A role of the organization's own that pays expenses but keeps no cash book (2026-12-19 review).
     const payer = await createUser('payer@stories.test');
     await db.doc(`users/${payer.uid}/memberships/${org}`).set({
-      orgId: org, orgName: 'Stories Corporate', orgType: 'CORPORATE', uid: payer.uid, email: payer.email, displayName: 'Bills Clerk',
-      roles: [], customRoles: ['role_bills'], customPerms: ['expenses.pay'], branchIds: [cen], status: 'ACTIVE',
+      orgId: org,
+      orgName: 'Stories Corporate',
+      orgType: 'CORPORATE',
+      uid: payer.uid,
+      email: payer.email,
+      displayName: 'Bills Clerk',
+      roles: [],
+      customRoles: ['role_bills'],
+      customPerms: ['expenses.pay'],
+      branchIds: [cen],
+      status: 'ACTIVE',
     });
     const e = await approved(2000);
     await api('cash-topUpPetty', { branchId: cen, amountMinor: 10000, from: 'OFFICE' }, librarian);
@@ -387,14 +442,35 @@ describe('bills due', () => {
 describe('the settings', () => {
   it('are kept by those who run Master control; a category taken out of use stays on the expenses that have it', async () => {
     expect(await failure(settings({}, seniorC))).toBe('FORBIDDEN');
-    expect((await refusal(settings({ categories: [{ id: null, name: 'Rent', active: true }, { id: null, name: 'rent', active: true }] }))).reason).toBe('INVALID_INPUT');
+    expect(
+      (
+        await refusal(
+          settings({
+            categories: [
+              { id: null, name: 'Rent', active: true },
+              { id: null, name: 'rent', active: true },
+            ],
+          }),
+        )
+      ).reason,
+    ).toBe('INVALID_INPUT');
     expect((await refusal(settings({ categories: [{ id: 'made-up', name: 'Made up', active: true }] }))).reason).toBe('INVALID_INPUT');
-    await settings({ categories: [{ id: 'stationery', name: 'Stationery and printing', active: true }, { id: null, name: 'Library events', active: true }] });
+    await settings({
+      categories: [
+        { id: 'stationery', name: 'Stationery and printing', active: true },
+        { id: null, name: 'Library events', active: true },
+      ],
+    });
     const stored = await ask<{ settings: { categories: { id: string; name: string; active: boolean }[] } }>('expenses-settings', {}, owner);
     const events = stored.settings.categories.find((c) => c.name === 'Library events')!;
     expect(events.id).toMatch(/^[0-9a-f-]{36}$/);
     const e = await raise(librarian, { categoryId: events.id });
-    await settings({ categories: [{ id: 'stationery', name: 'Stationery and printing', active: true }, { id: events.id, name: 'Library events', active: false }] });
+    await settings({
+      categories: [
+        { id: 'stationery', name: 'Stationery and printing', active: true },
+        { id: events.id, name: 'Library events', active: false },
+      ],
+    });
     expect((await expense(e.expenseId)).category).toEqual({ id: events.id, name: 'Library events' });
     expect((await ask<{ categories: { id: string }[] }>('expenses-form', { branchId: cen }, librarian)).categories.map((c) => c.id)).toEqual(['stationery']);
     expect((await refusal(raise(librarian, { categoryId: events.id }))).reason).toBe('INVALID_INPUT');

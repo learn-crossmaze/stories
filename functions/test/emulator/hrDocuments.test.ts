@@ -187,7 +187,15 @@ describe('employee documents', () => {
     expect(await docs.expireDocuments(new Date(Date.now() + 7 * 86_400_000))).toBe(0);
 
     expect(await failure(call(docs.saveType, bm, { orgId: org, name: 'Medical certificate', category: 'OTHER', required: false, hasExpiry: true, selfUpload: true }))).toBe('FORBIDDEN');
-    const { typeId } = await call<{ typeId: string }>(docs.saveType, hr, { orgId: org, name: 'Medical certificate', category: 'OTHER', required: false, hasExpiry: true, reminderDays: 20, selfUpload: true });
+    const { typeId } = await call<{ typeId: string }>(docs.saveType, hr, {
+      orgId: org,
+      name: 'Medical certificate',
+      category: 'OTHER',
+      required: false,
+      hasExpiry: true,
+      reminderDays: 20,
+      selfUpload: true,
+    });
     expect((await upload(worker, typeId, { expiresOn: inDays(100) })).status).toBe('PENDING');
     // Overriding a default type under its id; archiving stops new uploads.
     await call(docs.saveType, hr, { orgId: org, typeId: 'photo', name: 'Passport photo', category: 'IDENTITY', required: true, hasExpiry: false, selfUpload: true, checklistKey: 'photo' });

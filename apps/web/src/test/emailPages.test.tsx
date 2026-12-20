@@ -66,7 +66,14 @@ const receipt = {
   who: 'The member',
   planned: false,
   channels: { email: { standard: false, required: false } },
-  email: { subject: 'Receipt for {{amount}}', body: 'Hello {{member_name}},\n\nThank you.', reworded: false, standardSubject: 'Receipt for {{amount}}', standardBody: 'Hello {{member_name}},\n\nThank you.', variables },
+  email: {
+    subject: 'Receipt for {{amount}}',
+    body: 'Hello {{member_name}},\n\nThank you.',
+    reworded: false,
+    standardSubject: 'Receipt for {{amount}}',
+    standardBody: 'Hello {{member_name}},\n\nThank you.',
+    variables,
+  },
   org: {},
 };
 const leave = {
@@ -98,7 +105,16 @@ beforeEach(() => {
   cleanup();
   calls.length = 0;
   world.fail = null;
-  world.email = { enabled: false, fromName: 'Stories', fromAddress: 'notifications@stories.test', host: 'api.zeptomail.in', hasApiKey: true, keyUnreadable: false, provider: 'log', updatedAt: '2026-12-18T10:00:00.000Z' };
+  world.email = {
+    enabled: false,
+    fromName: 'Stories',
+    fromAddress: 'notifications@stories.test',
+    host: 'api.zeptomail.in',
+    hasApiKey: true,
+    keyUnreadable: false,
+    provider: 'log',
+    updatedAt: '2026-12-18T10:00:00.000Z',
+  };
   world.overview = { events: [receipt, leave, failing], branches: { b2: { leave_decided: { inApp: false } } }, email: { ready: true, module: 'ON' } };
   world.log = { emails: [] };
 });
@@ -229,7 +245,10 @@ describe('Master control → Notifications', () => {
     expect(within(dialog).getByText('Paid ₹500 to Stories for All')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(sent('notifications-set')).toHaveLength(1));
-    expect(sent('notifications-set')[0]).toMatchObject({ branchId: null, events: { payment_receipt: { subject: 'Paid {{amount}} to {{organization_name}}', body: 'Hello {{member_name}},\n\nThank you.' } } });
+    expect(sent('notifications-set')[0]).toMatchObject({
+      branchId: null,
+      events: { payment_receipt: { subject: 'Paid {{amount}} to {{organization_name}}', body: 'Hello {{member_name}},\n\nThank you.' } },
+    });
     expect(await screen.findByText(et.wordingSaved)).toBeInTheDocument();
   });
 
@@ -248,7 +267,18 @@ describe('Master control → Notifications', () => {
     world.overview = { ...(world.overview as object), email: { ready: false, module: 'OFF' } };
     world.log = {
       emails: [
-        { id: 'e1', event: 'payment_receipt', branchId: 'b1', to: 'a***@example.com', recipient: 'Asha', subject: 'Receipt', status: 'FAILED', attempts: 5, error: 'Gave up after 5 tries.', at: '2026-12-18T10:00:00.000Z' },
+        {
+          id: 'e1',
+          event: 'payment_receipt',
+          branchId: 'b1',
+          to: 'a***@example.com',
+          recipient: 'Asha',
+          subject: 'Receipt',
+          status: 'FAILED',
+          attempts: 5,
+          error: 'Gave up after 5 tries.',
+          at: '2026-12-18T10:00:00.000Z',
+        },
       ],
     };
     render(<NotificationsPage />);
@@ -261,7 +291,10 @@ describe('Master control → Notifications', () => {
   });
 
   it('shows the server’s refusal in plain words', async () => {
-    world.fail = { action: 'notifications-set', error: Object.assign(new FirebaseError('functions/invalid-argument', '“Payment receipt” isn’t sent in the app.'), { details: { reason: 'INVALID_INPUT' } }) };
+    world.fail = {
+      action: 'notifications-set',
+      error: Object.assign(new FirebaseError('functions/invalid-argument', '“Payment receipt” isn’t sent in the app.'), { details: { reason: 'INVALID_INPUT' } }),
+    };
     const user = userEvent.setup();
     render(<NotificationsPage />);
     await user.click(await screen.findByRole('checkbox', { name: et.channelFor(et.channels.email, 'Payment receipt') }));

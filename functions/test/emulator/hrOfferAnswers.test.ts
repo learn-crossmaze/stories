@@ -27,12 +27,21 @@ let org: string, central: string, north: string;
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000 + 330 * 60_000).toISOString().slice(0, 10);
 const recordOf = async (u: TestUser) => (await db.collection(`orgs/${org}/employees`).where('uid', '==', u.uid).get()).docs[0].id;
 const terms = (employeeId: string, extra: Record<string, unknown> = {}) => ({
-  orgId: org, employeeId, designation: 'Library Assistant', department: 'Operations', employmentType: 'FULL_TIME',
-  joiningDate: inDays(20), annualCtc: 264000, acceptBy: inDays(7), reportingTo: 'Priya Shah', ...extra,
+  orgId: org,
+  employeeId,
+  designation: 'Library Assistant',
+  department: 'Operations',
+  employmentType: 'FULL_TIME',
+  joiningDate: inDays(20),
+  annualCtc: 264000,
+  acceptBy: inDays(7),
+  reportingTo: 'Priya Shah',
+  ...extra,
 });
 const release = async (by: TestUser, employeeId: string) => (await call<{ offerId: string }>(offers.release, by, terms(employeeId))).offerId;
 const letter = async (offerId: string) => (await db.doc(`orgs/${org}/offerLetters/${offerId}`).get()).data()!;
-const kinds = async (u: TestUser) => (await db.collection(`users/${u.uid}/notifications`).get()).docs.map((d) => d.get('kind') as string).filter((k) => k.startsWith('offer.a') || k.startsWith('offer.d'));
+const kinds = async (u: TestUser) =>
+  (await db.collection(`users/${u.uid}/notifications`).get()).docs.map((d) => d.get('kind') as string).filter((k) => k.startsWith('offer.a') || k.startsWith('offer.d'));
 
 /** Calls offers-respond as the browser would, with an address and a browser name. */
 function respond(user: TestUser, data: Record<string, unknown>, requestId = randomUUID()) {
@@ -49,14 +58,35 @@ function respond(user: TestUser, data: Record<string, unknown>, requestId = rand
 async function site(method: 'GET' | 'POST', params: Record<string, unknown>, ip = '198.51.100.9') {
   const out: { status: number; body: unknown; headers: Record<string, string> } = { status: 0, body: null, headers: {} };
   const res = {
-    status(n: number) { out.status = n; return res; },
-    set(k: string, v: string) { out.headers[k] = v; return res; },
-    json(b: unknown) { out.body = b; },
-    send(b?: unknown) { out.body = b; },
+    status(n: number) {
+      out.status = n;
+      return res;
+    },
+    set(k: string, v: string) {
+      out.headers[k] = v;
+      return res;
+    },
+    json(b: unknown) {
+      out.body = b;
+    },
+    send(b?: unknown) {
+      out.body = b;
+    },
   };
-  const req = { method, path: '/api/offer', query: method === 'GET' ? params : {}, body: method === 'POST' ? params : undefined, headers: { 'x-forwarded-for': ip, 'user-agent': 'Candidate browser' }, ip };
+  const req = {
+    method,
+    path: '/api/offer',
+    query: method === 'GET' ? params : {},
+    body: method === 'POST' ? params : undefined,
+    headers: { 'x-forwarded-for': ip, 'user-agent': 'Candidate browser' },
+    ip,
+  };
   await handleOfferPublic(req as never, res);
-  return out as { status: number; body: { ok: boolean; error?: string; acceptance?: string; canAnswer?: boolean; why?: string | null; offer?: { employeeName: string; acceptance: string } } & Buffer; headers: Record<string, string> };
+  return out as {
+    status: number;
+    body: { ok: boolean; error?: string; acceptance?: string; canAnswer?: boolean; why?: string | null; offer?: { employeeName: string; acceptance: string } } & Buffer;
+    headers: Record<string, string>;
+  };
 }
 const makeLink = (by: TestUser, offerId: string) => call<{ code: string; offerId: string }>(answers.joiningLink, by, { orgId: org, offerId }, null);
 
@@ -92,7 +122,14 @@ describe('answering an offer signed in', () => {
     expect(await respond(worker, { offerId, decision: 'ACCEPT' }, requestId)).toMatchObject({ acceptance: 'ACCEPTED' });
     // The whole forwarded-for chain is kept with the answer: its right-hand entries are added by Google's servers.
     expect((await letter(offerId)).acceptance).toMatchObject({
-      status: 'ACCEPTED', by: 'EMPLOYEE', uid: worker.uid, ip: '203.0.113.7', forwardedFor: '203.0.113.7, 10.0.0.1', userAgent: 'Mozilla/5.0 (Test)', reason: null, at: expect.anything(),
+      status: 'ACCEPTED',
+      by: 'EMPLOYEE',
+      uid: worker.uid,
+      ip: '203.0.113.7',
+      forwardedFor: '203.0.113.7, 10.0.0.1',
+      userAgent: 'Mozilla/5.0 (Test)',
+      reason: null,
+      at: expect.anything(),
     });
     expect(await kinds(bm)).toEqual(['offer.accepted']);
     expect(await kinds(hr)).toEqual(['offer.accepted']);
@@ -117,7 +154,7 @@ describe('answering an offer signed in', () => {
     expect(await kinds(bm)).toEqual([]);
   });
 
-  it('a letter released before the account was linked becomes the person\'s to read and answer once it is', async () => {
+  it("a letter released before the account was linked becomes the person's to read and answer once it is", async () => {
     const nita = await createUser('nita@stories.test');
     const nitaId = (await call<{ employeeId: string }>(emp.create, hr, { orgId: org, fullName: 'Nita Rao', branchId: central })).employeeId;
     await call(emp.transition, hr, { orgId: org, employeeId: nitaId, transition: 'START_ONBOARDING' });
@@ -216,7 +253,10 @@ describe('the joining link', () => {
     const { code } = await makeLink(hr, offerId);
     await db.doc(`orgs/${org}/offerLetters/${offerId}`).update({ acceptBy: inDays(-1) });
     const shown = await site('GET', { o: org, l: offerId, c: code });
-    expect(shown).toMatchObject({ status: 200, body: { ok: true, canAnswer: false, offer: null, acceptance: 'WAITING', why: 'The date to accept this offer has passed. Ask HR for a new offer letter.' } });
+    expect(shown).toMatchObject({
+      status: 200,
+      body: { ok: true, canAnswer: false, offer: null, acceptance: 'WAITING', why: 'The date to accept this offer has passed. Ask HR for a new offer letter.' },
+    });
     expect((await site('GET', { o: org, l: offerId, c: code, file: '1' })).status).toBe(404);
     expect((await site('POST', { o: org, l: offerId, c: code, decision: 'ACCEPT' })).status).toBe(409);
   });

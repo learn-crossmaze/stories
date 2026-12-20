@@ -108,14 +108,7 @@ const membershipOf = (snap: DocumentSnapshot) => (snap.exists ? (snap.data() as 
  * or without `perm` where the request is decided: the person's branch, or `decideBranch` when given, null meaning
  * every branch). Then the request is open to everyone who may decide it, as before.
  */
-export async function startLine(
-  tx: Transaction,
-  orgId: string,
-  employee: DocumentSnapshot,
-  perm: Permission,
-  nowMs = Date.now(),
-  decideBranch?: string | null,
-): Promise<StoredLine | null> {
+export async function startLine(tx: Transaction, orgId: string, employee: DocumentSnapshot, perm: Permission, nowMs = Date.now(), decideBranch?: string | null): Promise<StoredLine | null> {
   const managerId = (employee.get('managerId') as string | null | undefined) ?? null;
   if (!managerId || managerId === employee.id) return null;
   const [config, manager] = await Promise.all([tx.get(hrConfigRef(orgId)), tx.get(employeeRef(orgId, managerId))]);

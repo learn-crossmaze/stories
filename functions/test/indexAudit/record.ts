@@ -63,7 +63,11 @@ export function recordQueries(): void {
   aggregate.toProto = function (this: unknown, ...a: unknown[]) {
     const r = aggregateToProto.apply(this, a) as Proto;
     const s = r.structuredAggregationQuery;
-    if (s) record(s.structuredQuery, s.aggregations.map((g) => g.sum?.field.fieldPath ?? g.avg?.field.fieldPath).filter((f): f is string => !!f));
+    if (s)
+      record(
+        s.structuredQuery,
+        s.aggregations.map((g) => g.sum?.field.fieldPath ?? g.avg?.field.fieldPath).filter((f): f is string => !!f),
+      );
     return r;
   };
 }

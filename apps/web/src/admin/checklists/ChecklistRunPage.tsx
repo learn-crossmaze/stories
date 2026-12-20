@@ -107,7 +107,15 @@ function ItemRow({
           {editable && (
             <label className="btn btn-outlined">
               {upload.busy ? t.saving : photoId ? ck.retakePhoto : ck.takePhoto}
-              <input type="file" accept={PHOTO_ACCEPT} capture="environment" className="sr-only" aria-label={ck.photoChoose(item.label)} disabled={upload.busy} onChange={(e) => choose(e.target.files?.[0] ?? null)} />
+              <input
+                type="file"
+                accept={PHOTO_ACCEPT}
+                capture="environment"
+                className="sr-only"
+                aria-label={ck.photoChoose(item.label)}
+                disabled={upload.busy}
+                onChange={(e) => choose(e.target.files?.[0] ?? null)}
+              />
             </label>
           )}
         </div>
@@ -138,11 +146,7 @@ export function ChecklistRunPage() {
     setTried(true);
     if (missing) return;
     void action.run(async () => {
-      const r = await submitRun(
-        org.id,
-        run.runId,
-        Object.fromEntries(run.items.map((i) => [i.key, { done: answers[i.key].done === true, note: answers[i.key].note.trim() }])),
-      );
+      const r = await submitRun(org.id, run.runId, Object.fromEntries(run.items.map((i) => [i.key, { done: answers[i.key].done === true, note: answers[i.key].note.trim() }])));
       setDone(r.late ? ck.submittedLate : ck.submitted);
       one.reload();
     });

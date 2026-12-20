@@ -38,7 +38,8 @@ const send = async (body: unknown, opts?: { ip?: string; method?: string }) => {
 const report = (over: Record<string, unknown> = {}) => ({
   app: 'staff',
   message: 'TypeError: Cannot read properties of undefined (reading \u2018fullName\u2019) for asha@example.com',
-  stack: 'TypeError: Cannot read properties of undefined\n    at MemberCard (https://app.stories.test/assets/Members-Bx7kQ2aZ.js?v=2:1:5321)\n    at render (https://app.stories.test/assets/react-Cq1.js:1:99)',
+  stack:
+    'TypeError: Cannot read properties of undefined\n    at MemberCard (https://app.stories.test/assets/Members-Bx7kQ2aZ.js?v=2:1:5321)\n    at render (https://app.stories.test/assets/react-Cq1.js:1:99)',
   route: '/members/:memberId',
   build: '0123456789ab',
   where: 'boundary',

@@ -112,7 +112,7 @@ export function AwayWarningSection({ orgId }: { orgId: string }) {
         <ShareDialog
           orgId={orgId}
           branch={editing === 'org' ? null : editing}
-          own={editing === 'org' ? shares.data?.org ?? null : shares.data?.branches[editing.id] ?? null}
+          own={editing === 'org' ? (shares.data?.org ?? null) : (shares.data?.branches[editing.id] ?? null)}
           orgValue={orgValue}
           onClose={() => setEditing(null)}
           onSaved={() => {

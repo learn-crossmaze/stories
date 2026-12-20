@@ -13,10 +13,7 @@ import { id } from '../core/schemas.js';
 import { closeView } from './entries.js';
 import { closeRef, closesCol, day, type Denomination, DENOMINATIONS, doerOf, type NewEntry, openBook, paiseOfDenomination, readActiveBranch, rupees } from './model.js';
 
-const denominations = z
-  .partialRecord(z.enum(DENOMINATIONS), z.number().int().min(0).max(100_000))
-  .nullable()
-  .default(null);
+const denominations = z.partialRecord(z.enum(DENOMINATIONS), z.number().int().min(0).max(100_000)).nullable().default(null);
 
 /** The paise a count of notes and coins adds up to. */
 export const countOf = (d: Partial<Record<Denomination, number>>) => DENOMINATIONS.reduce((sum, value) => sum + paiseOfDenomination(value) * (d[value] ?? 0), 0);

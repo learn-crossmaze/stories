@@ -59,7 +59,11 @@ vi.mock('../data/members', async (importOriginal) => {
     ...real,
     listMembers: async (_o: string, _b: string, filters: MemberFilters, after?: Cursor, size = 50) => {
       world.memberReads.push({ filters, size, after: after?.at ?? 0 });
-      return paged((world.members as Member[]).filter((m) => !filters.status || m.status === filters.status), after, size);
+      return paged(
+        (world.members as Member[]).filter((m) => !filters.status || m.status === filters.status),
+        after,
+        size,
+      );
     },
     memberCounts: async () => ({ ALL: world.members.length, ACTIVE: 0, DUE: 0, EXPIRED: 0, NONE: world.members.length }),
     searchMembers: async (_o: string, _b: string, q: string) => {
@@ -80,13 +84,29 @@ vi.mock('../data/billing', async (importOriginal) => ({
 }));
 vi.mock('../data/catalogue', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/catalogue')>()),
-  getBook: async () => ({ id: 'bk1', code: 'BOOK-000001', title: 'The Gruffalo', subtitle: '', authorNames: ['Julia Donaldson'], genres: [], categoryNames: [], language: 'en', ageGroup: 'CHILDREN', readingLevel: 'EARLY', status: 'ACTIVE' }),
+  getBook: async () => ({
+    id: 'bk1',
+    code: 'BOOK-000001',
+    title: 'The Gruffalo',
+    subtitle: '',
+    authorNames: ['Julia Donaldson'],
+    genres: [],
+    categoryNames: [],
+    language: 'en',
+    ageGroup: 'CHILDREN',
+    readingLevel: 'EARLY',
+    status: 'ACTIVE',
+  }),
 }));
 vi.mock('../data/inventory', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/inventory')>()),
   listCopies: async (_o: string, _b: string, status: string, after?: Cursor, size = 50) => {
     world.copyReads.push({ status, size });
-    return paged((world.copies as Copy[]).filter((c) => !status || c.status === status), after, size);
+    return paged(
+      (world.copies as Copy[]).filter((c) => !status || c.status === status),
+      after,
+      size,
+    );
   },
   listLocations: async () => world.locations,
   copiesOfBook: async () => world.titleCopies,
@@ -98,20 +118,63 @@ const { PaymentsPage } = await import('../admin/members/Payments');
 const { InventoryPage } = await import('../admin/inventory/Inventory');
 const { BookDetailPage } = await import('../admin/catalogue/BookDetail');
 
-const words = (...fields: string[]) => fields.flatMap((f) => f.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)).flatMap((w) => Array.from({ length: w.length - 1 }, (_, n) => w.slice(0, n + 2)));
+const words = (...fields: string[]) =>
+  fields
+    .flatMap((f) =>
+      f
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter(Boolean),
+    )
+    .flatMap((w) => Array.from({ length: w.length - 1 }, (_, n) => w.slice(0, n + 2)));
 const member = (n: number, over: Partial<Member> = {}): Member => {
   const code = `KOR-M${String(n).padStart(5, '0')}`;
   const fullName = `Reader ${n}`;
   return {
-    id: `m${n}`, code, fullName, dob: '1990-05-01', audience: 'ADULTS', isMinor: false, phone: '+919876500000', email: 'reader@example.test', address: null, homeBranchId: 'b1',
-    status: 'ACTIVE', guardian: null, activeSubscriptionId: null, nextSubscriptionId: null, subscriptionEndsAt: null, activeLoanCount: 2, allocatedCount: 0, waitingCount: 0,
-    lifetimeLoans: 0, lifetimeExchanges: 0, planName: 'Gold', renewalDueAt: null, searchTokens: words(fullName, code), ...over,
+    id: `m${n}`,
+    code,
+    fullName,
+    dob: '1990-05-01',
+    audience: 'ADULTS',
+    isMinor: false,
+    phone: '+919876500000',
+    email: 'reader@example.test',
+    address: null,
+    homeBranchId: 'b1',
+    status: 'ACTIVE',
+    guardian: null,
+    activeSubscriptionId: null,
+    nextSubscriptionId: null,
+    subscriptionEndsAt: null,
+    activeLoanCount: 2,
+    allocatedCount: 0,
+    waitingCount: 0,
+    lifetimeLoans: 0,
+    lifetimeExchanges: 0,
+    planName: 'Gold',
+    renewalDueAt: null,
+    searchTokens: words(fullName, code),
+    ...over,
   };
 };
 
 const copy = (n: number, over: Partial<Copy> = {}): Copy => ({
-  id: `c${n}`, code: `KOR-C${String(n).padStart(4, '0')}`, barcode: `STR${n}`, bookId: 'bk1', bookCode: 'B1', bookTitle: 'The Gruffalo', owningBranchId: 'b1', currentBranchId: 'b1',
-  locationId: 'l1', status: 'AVAILABLE', condition: 'GOOD', acquisitionCostMinor: 30000, activeLoanId: null, activeReservationId: null, lifetimeLoans: n, ...over,
+  id: `c${n}`,
+  code: `KOR-C${String(n).padStart(4, '0')}`,
+  barcode: `STR${n}`,
+  bookId: 'bk1',
+  bookCode: 'B1',
+  bookTitle: 'The Gruffalo',
+  owningBranchId: 'b1',
+  currentBranchId: 'b1',
+  locationId: 'l1',
+  status: 'AVAILABLE',
+  condition: 'GOOD',
+  acquisitionCostMinor: 30000,
+  activeLoanId: null,
+  activeReservationId: null,
+  lifetimeLoans: n,
+  ...over,
 });
 
 /** What the page saved: the file's name and its contents. */
@@ -134,8 +197,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const page = (el: React.ReactElement) =>
-  render(<MemoryRouter>{el}</MemoryRouter>);
+const page = (el: React.ReactElement) => render(<MemoryRouter>{el}</MemoryRouter>);
 const exportAs = async (user: ReturnType<typeof userEvent.setup>, what: string, format: string) => {
   await user.click(await screen.findByRole('button', { name: ft.exportMenu(what) }));
   await user.click(screen.getByRole('button', { name: format }));
@@ -216,9 +278,25 @@ describe('Members → Export', () => {
 
 describe('Payments → Export', () => {
   const payment = (over: Partial<Payment> = {}): Payment => ({
-    id: 'p1', memberId: 'm1', memberCode: 'KOR-M00001', memberName: 'Asha Rao', branchId: 'b1', subscriptionId: 's1', purpose: 'SUBSCRIPTION', direction: 'IN',
-    lines: [{ type: 'SUBSCRIPTION', amountMinor: 50000 }, { type: 'DEPOSIT', amountMinor: 100000 }], amountMinor: 150000, method: 'OFFLINE_UPI', reference: 'UPI-123',
-    status: 'SUCCESS', refundedMinor: 20050, at: new Date('2026-12-01T04:30:00Z'), ...over,
+    id: 'p1',
+    memberId: 'm1',
+    memberCode: 'KOR-M00001',
+    memberName: 'Asha Rao',
+    branchId: 'b1',
+    subscriptionId: 's1',
+    purpose: 'SUBSCRIPTION',
+    direction: 'IN',
+    lines: [
+      { type: 'SUBSCRIPTION', amountMinor: 50000 },
+      { type: 'DEPOSIT', amountMinor: 100000 },
+    ],
+    amountMinor: 150000,
+    method: 'OFFLINE_UPI',
+    reference: 'UPI-123',
+    status: 'SUCCESS',
+    refundedMinor: 20050,
+    at: new Date('2026-12-01T04:30:00Z'),
+    ...over,
   });
 
   it('saves the tab on screen: received payments with what was refunded, then the refunds', async () => {
@@ -226,7 +304,20 @@ describe('Payments → Export', () => {
     world.payments = {
       RECEIVED: [payment()],
       ATTENTION: [],
-      REFUNDS: [payment({ id: 'r1', purpose: 'REFUND', direction: 'OUT', amountMinor: 20050, depositMinor: 10000, method: 'RAZORPAY', reference: null, status: 'PROCESSING', reason: 'Moved away', recordedByEmail: 'desk@example.test' })],
+      REFUNDS: [
+        payment({
+          id: 'r1',
+          purpose: 'REFUND',
+          direction: 'OUT',
+          amountMinor: 20050,
+          depositMinor: 10000,
+          method: 'RAZORPAY',
+          reference: null,
+          status: 'PROCESSING',
+          reason: 'Moved away',
+          recordedByEmail: 'desk@example.test',
+        }),
+      ],
     };
     world.paymentsStored = { RECEIVED: [...world.payments.REFUNDS, ...world.payments.RECEIVED], ATTENTION: [], REFUNDS: world.payments.REFUNDS };
     page(<PaymentsPage />);

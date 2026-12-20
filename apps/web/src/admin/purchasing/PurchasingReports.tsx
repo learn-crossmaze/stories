@@ -31,7 +31,17 @@ function sheets(r: Report, scope: string, from: string, to: string, branchOf: (i
         name: pu.sheetOpen,
         rows: [
           [pu.colNumber, pu.colBranch, pu.colVendor, pu.colDate, pu.colWanted, pu.colStatus, pu.colTotal, pu.colToCome, pu.colBilledAmount],
-          ...r.openOrders.map((o) => [o.number, branchOf(o.branchId), o.vendor, o.orderDate, o.expectedOn ?? '', pu.status[o.status], inRupees(o.totalMinor), inRupees(o.toComeMinor), inRupees(o.billedMinor)]),
+          ...r.openOrders.map((o) => [
+            o.number,
+            branchOf(o.branchId),
+            o.vendor,
+            o.orderDate,
+            o.expectedOn ?? '',
+            pu.status[o.status],
+            inRupees(o.totalMinor),
+            inRupees(o.toComeMinor),
+            inRupees(o.billedMinor),
+          ]),
         ],
       },
     },

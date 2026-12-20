@@ -27,8 +27,7 @@ const nextMonth = (() => {
 const [d1, d2, d3, d4, d5] = datesOfMonth(nextMonth).filter((d) => weekdayOf(d) !== 'SUN');
 
 const employeeOf = async (u: TestUser) => (await db.collection(`orgs/${org}/employees`).where('uid', '==', u.uid).get()).docs[0];
-const applyFor = async (u: TestUser, from: string, to: string) =>
-  (await call<{ leaveId: string }>(leave.apply, u, { orgId: org, typeId: 'lop', from, to, reason: 'Family wedding' })).leaveId;
+const applyFor = async (u: TestUser, from: string, to: string) => (await call<{ leaveId: string }>(leave.apply, u, { orgId: org, typeId: 'lop', from, to, reason: 'Family wedding' })).leaveId;
 const alsoAway = (by: TestUser, leaveId: string) => call<unknown>(leave.alsoAway, by, { orgId: org, leaveId }, null);
 const setWarning = (by: TestUser, branchId: string | null, percent: number | null, requestId?: string) => call(leave.setAwayWarning, by, { orgId: org, branchId, percent }, requestId);
 

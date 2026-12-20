@@ -170,7 +170,10 @@ describe('the code screen', () => {
     renderGate(ownerClaims([SIGNED_IN]));
     expect(await screen.findByRole('heading', { level: 1, name: 'The console' })).toBeInTheDocument();
     expect(calls).toHaveLength(0);
-    world.refuse = { action: 'staff-list', error: Object.assign(new FirebaseError('functions/permission-denied', 'Enter the code we emailed you to finish signing in.'), { details: { reason: 'SECOND_STEP_REQUIRED' } }) };
+    world.refuse = {
+      action: 'staff-list',
+      error: Object.assign(new FirebaseError('functions/permission-denied', 'Enter the code we emailed you to finish signing in.'), { details: { reason: 'SECOND_STEP_REQUIRED' } }),
+    };
     await expect(callAction({} as never, 'staff-list', {})).rejects.toBeInstanceOf(FirebaseError);
     expect(await screen.findByRole('heading', { level: 1, name: vt.title })).toBeInTheDocument();
   });

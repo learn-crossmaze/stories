@@ -88,9 +88,16 @@ beforeEach(async () => {
   await give(seniorN, ['SENIOR_LIBRARIAN'], [nth]);
   await give(librarian, ['LIBRARIAN'], [cen]);
   await give(finance, ['FINANCE_ADMIN'], ['*']);
-  planId = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 2, audiences: ['ADULTS'],
-  })).planId;
+  planId = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Monthly Two',
+      options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+      depositMinor: 100000,
+      maxSimultaneousBooks: 2,
+      audiences: ['ADULTS'],
+    })
+  ).planId;
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -98,8 +105,15 @@ describe('an enquiry', () => {
   it('is added by those who follow up the branch’s enquiries; others, and another branch, are refused', async () => {
     const { enquiryId } = await add(librarian, { ownerUid: seniorC.uid, interests: { children: true, adult: false, planId }, followUpOn: TODAY, followUpNote: 'Call back' });
     expect(await enquiry(enquiryId)).toMatchObject({
-      branchId: cen, source: 'WALK_IN', name: 'Meera Pillai', phone: '+919876511111', status: 'NEW', owner: { uid: seniorC.uid },
-      interests: { children: true, adult: false, planId, planName: 'Monthly Two' }, nextFollowUp: { dueOn: TODAY }, version: 1,
+      branchId: cen,
+      source: 'WALK_IN',
+      name: 'Meera Pillai',
+      phone: '+919876511111',
+      status: 'NEW',
+      owner: { uid: seniorC.uid },
+      interests: { children: true, adult: false, planId, planName: 'Monthly Two' },
+      nextFollowUp: { dueOn: TODAY },
+      version: 1,
     });
     expect((await followUps(enquiryId)).map((f) => f.get('status'))).toEqual(['OPEN']);
     // The owner is told (someone else gave it to them).
@@ -113,7 +127,10 @@ describe('an enquiry', () => {
     expect(await failure(ask('enquiries-list', { branchId: cen }, seniorN))).toBe('FORBIDDEN');
     expect((await ask<{ items: { id: string }[] }>('enquiries-list', { branchId: cen }, librarian)).items.map((i) => i.id)).toEqual([enquiryId]);
     // An owner who doesn't follow up enquiries there can't be given one.
-    expect(await refusal(add(librarian, { phone: '98765 33333', ownerUid: seniorN.uid }))).toMatchObject({ reason: 'INVALID_INPUT', message: expect.stringContaining('Choose someone who follows up enquiries at this branch.') });
+    expect(await refusal(add(librarian, { phone: '98765 33333', ownerUid: seniorN.uid }))).toMatchObject({
+      reason: 'INVALID_INPUT',
+      message: expect.stringContaining('Choose someone who follows up enquiries at this branch.'),
+    });
   });
 
   it('refuses a second open enquiry with the same mobile number in plain words, unless added anyway', async () => {
@@ -131,7 +148,7 @@ describe('an enquiry', () => {
     expect(await failure(add(librarian, { phone: '12' }))).toBe('INVALID_INPUT');
   });
 
-  it("names the person on another enquiry, or the member with the number, only to someone who may see them there", async () => {
+  it('names the person on another enquiry, or the member with the number, only to someone who may see them there', async () => {
     await add(seniorN, { branchId: nth, name: 'Kiran Shah', phone: '98765 70000' });
     // Central's librarian may not see North's enquiries: refused all the same, without the name.
     expect(await refusal(add(librarian, { phone: '98765 70000' }))).toEqual({
@@ -219,7 +236,10 @@ describe('follow-ups', () => {
     expect(await remindFollowUps(org, jobGate('enquiries'))).toBe(0);
     expect(await notices(librarian)).toBe(2);
     // Off at the branch: nobody is reminded.
-    await db.collection(`orgs/${org}/enquiryFollowUps`).get().then((s) => Promise.all(s.docs.map((d) => d.ref.update({ remindedOn: null, remindOn: TODAY }))));
+    await db
+      .collection(`orgs/${org}/enquiryFollowUps`)
+      .get()
+      .then((s) => Promise.all(s.docs.map((d) => d.ref.update({ remindedOn: null, remindOn: TODAY }))));
     await call(modules.set, sa, { orgId: org, branchId: cen, states: { enquiries: 'OFF' } });
     expect(await remindFollowUps(org, jobGate('enquiries'))).toBe(0);
     expect(await failure(ask('enquiries-due', { branchId: cen }, librarian))).toBe('MODULE_OFF');
@@ -235,8 +255,20 @@ describe('a long backlog of follow-ups', () => {
       for (let k = i; k < Math.min(n, i + 400); k++) {
         const dueOn = new Date(first + k * 86_400_000).toISOString().slice(0, 10);
         batch.set(db.collection(`orgs/${org}/enquiryFollowUps`).doc(), {
-          enquiryId: `old_${k}`, branchId, name: `Old ${k}`, phone: null, owner: { uid: ownerUid, name: 'Staff' }, dueOn, note: '', status: 'OPEN',
-          outcome: '', remindOn: dueOn, remindedOn: null, createdBy: ownerUid, doneAt: null, doneBy: null,
+          enquiryId: `old_${k}`,
+          branchId,
+          name: `Old ${k}`,
+          phone: null,
+          owner: { uid: ownerUid, name: 'Staff' },
+          dueOn,
+          note: '',
+          status: 'OPEN',
+          outcome: '',
+          remindOn: dueOn,
+          remindedOn: null,
+          createdBy: ownerUid,
+          doneAt: null,
+          doneBy: null,
         });
       }
       await batch.commit();
@@ -305,9 +337,7 @@ describe('making an enquiry a member', () => {
 
   it('two people converting it at once make one member', async () => {
     const { enquiryId } = await add(librarian);
-    const both = await Promise.allSettled(
-      [librarian, seniorC].map((by) => api('enquiries-convert', { orgId: org, enquiryId, homeBranchId: cen, ...person }, by)),
-    );
+    const both = await Promise.allSettled([librarian, seniorC].map((by) => api('enquiries-convert', { orgId: org, enquiryId, homeBranchId: cen, ...person }, by)));
     expect(both.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
     expect((await db.collection(`orgs/${org}/members`).get()).size).toBe(1);
   });
@@ -316,7 +346,8 @@ describe('making an enquiry a member', () => {
     const { enquiryId } = await add(librarian);
     const link = (memberId: string, by: TestUser, requestId?: string) => api<{ enquiryId: string; memberId: string }>('enquiries-linkMember', { orgId: org, enquiryId, memberId }, by, requestId);
     const central = (await call<{ memberId: string }>(members.register, librarian, { orgId: org, homeBranchId: cen, ...person })).memberId;
-    const north = (await call<{ memberId: string }>(members.register, seniorN, { orgId: org, homeBranchId: nth, ...person, fullName: 'Nitin Bose', phone: '98765 60000', email: 'nitin@example.test' })).memberId;
+    const north = (await call<{ memberId: string }>(members.register, seniorN, { orgId: org, homeBranchId: nth, ...person, fullName: 'Nitin Bose', phone: '98765 60000', email: 'nitin@example.test' }))
+      .memberId;
     // Another branch's enquiry; a member whose home branch the caller may not manage.
     expect(await failure(link(central, seniorN))).toBe('FORBIDDEN');
     expect(await failure(link(north, librarian))).toBe('FORBIDDEN');
@@ -361,15 +392,16 @@ describe('making an enquiry a member', () => {
     await api('enquiries-setStatus', { orgId: org, enquiryId: c.enquiryId, status: 'LOST', lostReason: 'DISTANCE' }, seniorC);
     // Given to someone else later: the figures follow the owner.
     await api('enquiries-update', { orgId: org, enquiryId: c.enquiryId, version: 2, source: 'CALL', name: 'Zoya Khan', phone: '98765 33333', ownerUid: seniorC.uid }, seniorC);
-    type Overview = { total: { created: number; joined: number; lost: number; open: number }; bySource: { source: string; created: number; joined: number; lost: number; rate: number | null }[]; byOwner: { uid: string; assigned: number; joined: number; lost: number }[] };
+    type Overview = {
+      total: { created: number; joined: number; lost: number; open: number };
+      bySource: { source: string; created: number; joined: number; lost: number; rate: number | null }[];
+      byOwner: { uid: string; assigned: number; joined: number; lost: number }[];
+    };
     const o = await ask<Overview>('enquiries-overview', { branchId: cen, months: 1 }, seniorC);
     expect(o.total).toEqual({ created: 3, joined: 1, lost: 1, open: 1, rate: 33.3 });
     expect(o.bySource.find((s) => s.source === 'WALK_IN')).toMatchObject({ created: 2, joined: 1, lost: 0, rate: 50 });
     expect(o.bySource.find((s) => s.source === 'CALL')).toMatchObject({ created: 1, joined: 0, lost: 1 });
-    expect(o.byOwner).toEqual([
-      expect.objectContaining({ uid: librarian.uid, assigned: 2, joined: 1, lost: 0 }),
-      expect.objectContaining({ uid: seniorC.uid, assigned: 1, joined: 0, lost: 1 }),
-    ]);
+    expect(o.byOwner).toEqual([expect.objectContaining({ uid: librarian.uid, assigned: 2, joined: 1, lost: 0 }), expect.objectContaining({ uid: seniorC.uid, assigned: 1, joined: 0, lost: 1 })]);
     // Every branch (no branch named) needs access to all of them.
     expect(await failure(ask('enquiries-overview', {}, seniorC))).toBe('FORBIDDEN');
     expect((await ask<Overview>('enquiries-overview', {}, owner)).total.created).toBe(3);
@@ -391,8 +423,18 @@ describe('making an enquiry a member', () => {
 describe("the website's membership enquiries", () => {
   const submission = (id: string, over: Record<string, unknown> = {}) =>
     db.doc(`siteSubmissions/${id}`).set({
-      form: 'MEMBERSHIP', name: 'Kavya Menon', phone: '98765 55555', email: 'kavya@example.test', message: 'For my two children', readers: 'Family',
-      branchId: cen, branchName: 'Central', orgId: org, handled: false, createdAt: Timestamp.now(), ...over,
+      form: 'MEMBERSHIP',
+      name: 'Kavya Menon',
+      phone: '98765 55555',
+      email: 'kavya@example.test',
+      message: 'For my two children',
+      readers: 'Family',
+      branchId: cen,
+      branchName: 'Central',
+      orgId: org,
+      handled: false,
+      createdAt: Timestamp.now(),
+      ...over,
     });
 
   it('become enquiries from Submissions, once each; someone asking again gets a note on their open enquiry', async () => {
@@ -400,7 +442,12 @@ describe("the website's membership enquiries", () => {
     expect(await failure(api('enquiries-fromWebsite', { orgId: org, submissionId: 'web_1' }, seniorN))).toBe('FORBIDDEN');
     const made = await api<{ enquiryId: string; merged: boolean; already: boolean }>('enquiries-fromWebsite', { orgId: org, submissionId: 'web_1' }, librarian);
     expect(made).toMatchObject({ merged: false, already: false });
-    expect(await enquiry(made.enquiryId)).toMatchObject({ source: 'WEBSITE', interests: { children: true, adult: true }, origin: { kind: 'WEBSITE', submissionId: 'web_1' }, notes: 'For my two children' });
+    expect(await enquiry(made.enquiryId)).toMatchObject({
+      source: 'WEBSITE',
+      interests: { children: true, adult: true },
+      origin: { kind: 'WEBSITE', submissionId: 'web_1' },
+      notes: 'For my two children',
+    });
     expect((await db.doc('siteSubmissions/web_1').get()).data()).toMatchObject({ handled: true, enquiryId: made.enquiryId });
     expect(await api('enquiries-fromWebsite', { orgId: org, submissionId: 'web_1' }, seniorC)).toEqual({ enquiryId: made.enquiryId, branchId: cen, merged: false, already: true, tell: null });
     await submission('web_2', { message: 'Any weekend hours?' });
@@ -433,7 +480,10 @@ describe("the website's membership enquiries", () => {
   it("are made only where the module is On at the submission's own branch", async () => {
     await call(modules.set, sa, { orgId: org, branchId: cen, states: { enquiries: 'OFF' } });
     await submission('web_1');
-    expect(await refusal(api('enquiries-fromWebsite', { orgId: org, submissionId: 'web_1' }, owner))).toMatchObject({ reason: 'MODULE_OFF', message: expect.stringContaining('switched off at this branch') });
+    expect(await refusal(api('enquiries-fromWebsite', { orgId: org, submissionId: 'web_1' }, owner))).toMatchObject({
+      reason: 'MODULE_OFF',
+      message: expect.stringContaining('switched off at this branch'),
+    });
     expect((await db.collection(`orgs/${org}/enquiries`).get()).size).toBe(0);
     expect((await db.doc('siteSubmissions/web_1').get()).get('handled')).toBe(false);
     // North's still can.
@@ -464,13 +514,18 @@ describe('refer a friend', () => {
   const IP = '198.51.100.7';
   const refer = async (method: 'GET' | 'POST', data: Record<string, unknown>, ip = IP) => {
     const { r, res } = reply();
-    await handleReferPublic({ method, path: '/api/refer', url: '/api/refer', query: method === 'GET' ? data : {}, body: method === 'POST' ? data : undefined, headers: { 'x-forwarded-for': ip }, ip } as never, res as never);
+    await handleReferPublic(
+      { method, path: '/api/refer', url: '/api/refer', query: method === 'GET' ? data : {}, body: method === 'POST' ? data : undefined, headers: { 'x-forwarded-for': ip }, ip } as never,
+      res as never,
+    );
     return r;
   };
 
   beforeEach(async () => {
     await awayFromTheHour();
-    referrerId = (await call<{ memberId: string }>(members.register, librarian, { orgId: org, homeBranchId: cen, fullName: 'Asha Rao', dob: '1990-05-01', phone: '98765 00001', email: 'asha@example.test' })).memberId;
+    referrerId = (
+      await call<{ memberId: string }>(members.register, librarian, { orgId: org, homeBranchId: cen, fullName: 'Asha Rao', dob: '1990-05-01', phone: '98765 00001', email: 'asha@example.test' })
+    ).memberId;
     await db.doc(`orgs/${org}/members/${referrerId}`).update({ accountHolderUid: reader.uid });
   });
 
@@ -496,7 +551,13 @@ describe('refer a friend', () => {
     expect(sent).toMatchObject({ code: 200, body: { ok: true } });
     const all = await db.collection(`orgs/${org}/enquiries`).get();
     expect(all.docs.map((d) => d.data())).toEqual([
-      expect.objectContaining({ source: 'REFERRAL', branchId: nth, name: 'Rohan Das', referrer: { memberId: referrerId, name: 'Asha Rao', code: expect.any(String), branchId: cen }, origin: { kind: 'REFERRAL_LINK', code: first.code } }),
+      expect.objectContaining({
+        source: 'REFERRAL',
+        branchId: nth,
+        name: 'Rohan Das',
+        referrer: { memberId: referrerId, name: 'Asha Rao', code: expect.any(String), branchId: cen },
+        origin: { kind: 'REFERRAL_LINK', code: first.code },
+      }),
     ]);
     expect((await db.collection(`users/${seniorN.uid}/notifications`).where('kind', '==', 'enquiry.new').get()).size).toBe(1);
     expect((await mine()).friends).toBe(1);
@@ -522,7 +583,11 @@ describe('refer a friend', () => {
     await refer('POST', { c: code, name: 'Rohan Das', phone: '98765 12345', branchId: cen });
     const enquiryId = (await db.collection(`orgs/${org}/enquiries`).get()).docs[0].id;
     const friend = await api<{ memberId: string }>('enquiries-convert', { orgId: org, enquiryId, homeBranchId: cen, fullName: 'Rohan Das', dob: '1992-02-02', phone: '98765 12345' }, librarian);
-    expect((await db.doc(`orgs/${org}/members/${friend.memberId}`).get()).get('referral')).toMatchObject({ referrerMemberId: referrerId, reward: { kind: 'DISCOUNT', amountMinor: 5000 }, grantedAt: null });
+    expect((await db.doc(`orgs/${org}/members/${friend.memberId}`).get()).get('referral')).toMatchObject({
+      referrerMemberId: referrerId,
+      reward: { kind: 'DISCOUNT', amountMinor: 5000 },
+      grantedAt: null,
+    });
 
     // A term ending soon, so the next plan may be bought now (renewals open near the end).
     const endingSoon = async (memberId: string) => {
@@ -536,7 +601,9 @@ describe('refer a friend', () => {
     };
     await pay(friend.memberId);
     const rewards = () => db.collection(`orgs/${org}/referralRewards`).get();
-    expect((await rewards()).docs.map((d) => d.data())).toEqual([expect.objectContaining({ referrerMemberId: referrerId, friendMemberId: friend.memberId, status: 'AVAILABLE', terms: { kind: 'DISCOUNT', amountMinor: 5000 } })]);
+    expect((await rewards()).docs.map((d) => d.data())).toEqual([
+      expect.objectContaining({ referrerMemberId: referrerId, friendMemberId: friend.memberId, status: 'AVAILABLE', terms: { kind: 'DISCOUNT', amountMinor: 5000 } }),
+    ]);
     // A second payment gives nothing more.
     await endingSoon(friend.memberId);
     await pay(friend.memberId);
@@ -556,8 +623,18 @@ describe('refer a friend', () => {
   /** A reward waiting for the referrer, as billing makes it at a friend's first payment. */
   const seedReward = (friendId: string, terms: Record<string, unknown>) =>
     db.doc(`orgs/${org}/referralRewards/${friendId}`).set({
-      referrerMemberId: referrerId, branchId: cen, friendMemberId: friendId, friendName: 'Rohan Das', friendCode: 'MEM-9', enquiryId: 'enq_x',
-      terms, status: 'AVAILABLE', paymentId: 'pay_x', subscriptionId: null, grantedAt: Timestamp.now(), usedAt: null,
+      referrerMemberId: referrerId,
+      branchId: cen,
+      friendMemberId: friendId,
+      friendName: 'Rohan Das',
+      friendCode: 'MEM-9',
+      enquiryId: 'enq_x',
+      terms,
+      status: 'AVAILABLE',
+      paymentId: 'pay_x',
+      subscriptionId: null,
+      grantedAt: Timestamp.now(),
+      usedAt: null,
     });
 
   it('a plan sold and paid at the counter takes the reward off: the sale dialog is told how much, and only that total is taken', async () => {
@@ -576,7 +653,11 @@ describe('refer a friend', () => {
     expect((await db.collection(`orgs/${org}/subscriptions`).get()).size).toBe(0);
     const paid = await sale(25000 + 100000);
     const sub = (await db.doc(`orgs/${org}/subscriptions/${paid.subscriptionId}`).get()).data()!;
-    expect(sub).toMatchObject({ status: 'ACTIVE', amountDue: { subscriptionMinor: 25000, depositMinor: 100000, totalMinor: 125000 }, planSnapshot: { priceMinor: 25000, referralDiscountMinor: 5000 } });
+    expect(sub).toMatchObject({
+      status: 'ACTIVE',
+      amountDue: { subscriptionMinor: 25000, depositMinor: 100000, totalMinor: 125000 },
+      planSnapshot: { priceMinor: 25000, referralDiscountMinor: 5000 },
+    });
     // A month, and the ten extra days.
     expect(Date.parse(paid.endAt)).toBe(addMonths(new Date(paid.startAt), 1).getTime() + 10 * 86_400_000);
     const used = await db.collection(`orgs/${org}/referralRewards`).get();
@@ -595,7 +676,12 @@ describe('refer a friend', () => {
     const friend = await api<{ memberId: string }>('enquiries-convert', { orgId: org, enquiryId, homeBranchId: cen, fullName: 'Rohan Das', dob: '1992-02-02', phone: '98765 12345' }, librarian);
     const pay = async (memberId: string) => {
       const s = await call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, librarian, { orgId: org, memberId, planId });
-      return call<{ startAt: string; endAt: string }>(subs.recordOfflinePayment, librarian, { orgId: org, subscriptionId: s.subscriptionId, method: 'OFFLINE_CASH', amountMinor: s.amountDue.totalMinor });
+      return call<{ startAt: string; endAt: string }>(subs.recordOfflinePayment, librarian, {
+        orgId: org,
+        subscriptionId: s.subscriptionId,
+        method: 'OFFLINE_CASH',
+        amountMinor: s.amountDue.totalMinor,
+      });
     };
     // Before the friend pays, a mistaken link can still be undone (and linked again).
     await api('enquiries-unlinkMember', { orgId: org, enquiryId }, librarian);
@@ -637,14 +723,20 @@ describe('refer a friend', () => {
     // Already a member: the page makes nothing, so staff add the enquiry and link them.
     await refer('POST', { c: code, name: 'Rohan Das', phone: '98765 12345', branchId: cen });
     expect((await db.collection(`orgs/${org}/enquiries`).get()).size).toBe(0);
-    const { enquiryId } = await add(librarian, { source: 'REFERRAL', name: 'Rohan Das', phone: '98765 12345', referrerCode: (await db.doc(`orgs/${org}/members/${referrerId}`).get()).get('code'), allowDuplicate: true });
+    const { enquiryId } = await add(librarian, {
+      source: 'REFERRAL',
+      name: 'Rohan Das',
+      phone: '98765 12345',
+      referrerCode: (await db.doc(`orgs/${org}/members/${referrerId}`).get()).get('code'),
+      allowDuplicate: true,
+    });
     await api('enquiries-linkMember', { orgId: org, enquiryId, memberId: earlier }, librarian);
     expect((await db.doc(`orgs/${org}/members/${earlier}`).get()).get('referral')).toMatchObject({ referrerMemberId: referrerId, enquiryId, reward: null });
     const [entry] = (await auditEntries(org, 'enquiry.linkMember')) as { after?: Record<string, unknown> }[];
     expect(entry.after).toMatchObject({ referrer: referrerId, reward: null });
   });
 
-  it("joins a friend to their open enquiry at another branch, and tells that branch", async () => {
+  it('joins a friend to their open enquiry at another branch, and tells that branch', async () => {
     const north = await add(seniorN, { branchId: nth, name: 'Rohan Das', phone: '98765 12345' });
     const { code } = await ask<{ code: string }>('me-referral', { branchId: cen, memberId: referrerId }, reader);
     expect((await refer('POST', { c: code, name: 'Rohan D.', phone: '98765 12345', branchId: cen })).code).toBe(200);
@@ -672,7 +764,22 @@ describe('Facebook and Instagram lead ads', () => {
   let graphCalls: string[];
 
   const connect = (by: TestUser, over: Record<string, unknown> = {}) =>
-    api('enquiries-metaSave', { orgId: org, enabled: true, pageId: PAGE, pageName: 'Stories', defaultBranchId: cen, forms: [{ formId: FORM, branchId: nth, name: 'North form' }], pageToken: TOKEN, appSecret: SECRET, verifyToken: 'verify-me', ...over }, by);
+    api(
+      'enquiries-metaSave',
+      {
+        orgId: org,
+        enabled: true,
+        pageId: PAGE,
+        pageName: 'Stories',
+        defaultBranchId: cen,
+        forms: [{ formId: FORM, branchId: nth, name: 'North form' }],
+        pageToken: TOKEN,
+        appSecret: SECRET,
+        verifyToken: 'verify-me',
+        ...over,
+      },
+      by,
+    );
   const hook = async (method: 'GET' | 'POST', body: string, query: Record<string, string> = {}, secret = SECRET) => {
     const { r, res } = reply();
     const raw = Buffer.from(body);
@@ -681,7 +788,8 @@ describe('Facebook and Instagram lead ads', () => {
     return r;
   };
   // Meta sends the ids as numbers, longer than JavaScript keeps exactly.
-  const leadBody = (lead = LEAD, form = FORM) => `{"object":"page","entry":[{"id":"${PAGE}","changes":[{"field":"leadgen","value":{"leadgen_id":${lead},"page_id":${PAGE},"form_id":${form},"created_time":1700000000}}]}]}`;
+  const leadBody = (lead = LEAD, form = FORM) =>
+    `{"object":"page","entry":[{"id":"${PAGE}","changes":[{"field":"leadgen","value":{"leadgen_id":${lead},"page_id":${PAGE},"form_id":${form},"created_time":1700000000}}]}]}`;
   const answers = (platform = 'ig') => ({
     created_time: '2026-12-18T10:00:00+0000',
     platform,
@@ -745,7 +853,14 @@ describe('Facebook and Instagram lead ads', () => {
     const lead = await db.doc(`orgs/${org}/metaLeads/${LEAD}`).get();
     expect(lead.data()).toMatchObject({ status: 'DONE', formId: FORM, branchId: nth });
     const e = await enquiry(lead.get('enquiryId') as string);
-    expect(e).toMatchObject({ source: 'INSTAGRAM', branchId: nth, name: 'Nisha Verma', phone: '+919876588888', email: 'nisha@example.test', origin: { kind: 'META', leadId: LEAD, formId: FORM, platform: 'ig' } });
+    expect(e).toMatchObject({
+      source: 'INSTAGRAM',
+      branchId: nth,
+      name: 'Nisha Verma',
+      phone: '+919876588888',
+      email: 'nisha@example.test',
+      origin: { kind: 'META', leadId: LEAD, formId: FORM, platform: 'ig' },
+    });
     expect(e.notes).toContain('which age group: 6-9 years');
     expect((await db.collection(`users/${seniorN.uid}/notifications`).where('kind', '==', 'enquiry.new').get()).size).toBe(1);
 

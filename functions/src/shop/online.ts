@@ -82,18 +82,34 @@ export async function applyShopPayment(orgId: string, orderId: string, gatewayId
     if (!seen.empty) return { applied: false, reason: 'ALREADY_PAID' };
     const member = await tx.get(db.doc(`orgs/${orgId}/members/${order.memberId}`));
     const problem =
-      order.status !== 'PLACED' ? `The order was ${order.status === 'CANCELLED' ? 'cancelled' : 'paid'} before this payment came.` : paid.amountMinor !== order.totalMinor ? 'The amount paid differs from the order.' : null;
+      order.status !== 'PLACED'
+        ? `The order was ${order.status === 'CANCELLED' ? 'cancelled' : 'paid'} before this payment came.`
+        : paid.amountMinor !== order.totalMinor
+          ? 'The amount paid differs from the order.'
+          : null;
     const stock = problem || order.held ? null : await orderStock(tx, orgId, order);
     const payments = await readShopPayment(tx, orgId, order.branchId, null);
     const system = `razorpay:${source}`;
     const { paymentId, receiptNumber } = payments.write({
-      orderId, orderNumber: order.number, branchId: order.branchId, member, lines: order.lines, amountMinor: paid.amountMinor,
-      method: 'ONLINE_LINK', reference: paid.paymentId, gateway: { provider: 'razorpay', requestId: gatewayId, paymentId: paid.paymentId, channel: 'LINK' },
-      recordedBy: system, problem,
+      orderId,
+      orderNumber: order.number,
+      branchId: order.branchId,
+      member,
+      lines: order.lines,
+      amountMinor: paid.amountMinor,
+      method: 'ONLINE_LINK',
+      reference: paid.paymentId,
+      gateway: { provider: 'razorpay', requestId: gatewayId, paymentId: paid.paymentId, channel: 'LINK' },
+      recordedBy: system,
+      problem,
     });
     if (problem) {
       recordAudit(tx, { actorUid: system }, orgId, {
-        action: 'shop.paymentUnapplied', entityType: 'shopOrder', entityId: orderId, branchId: order.branchId, memberId: order.memberId,
+        action: 'shop.paymentUnapplied',
+        entityType: 'shopOrder',
+        entityId: orderId,
+        branchId: order.branchId,
+        memberId: order.memberId,
         after: { gatewayPaymentId: paid.paymentId, amountMinor: paid.amountMinor, problem, receiptNumber },
       });
       return { applied: false, reason: 'NEEDS_ATTENTION', paymentId };
@@ -105,12 +121,21 @@ export async function applyShopPayment(orgId: string, orderId: string, gatewayId
       held = true;
     }
     tx.update(ref, {
-      status: shopOrderMachine.assert(order.status, 'PAID', { action: 'shop.paid' }), paymentId, held, holdUntil: null,
-      paidAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+      status: shopOrderMachine.assert(order.status, 'PAID', { action: 'shop.paid' }),
+      paymentId,
+      held,
+      holdUntil: null,
+      paidAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
     });
     recordAudit(tx, { actorUid: system }, orgId, {
-      action: 'shop.paid', entityType: 'shopOrder', entityId: orderId, branchId: order.branchId, memberId: order.memberId,
-      before: { status: 'PLACED' }, after: { status: 'PAID', amountMinor: paid.amountMinor, receiptNumber, held },
+      action: 'shop.paid',
+      entityType: 'shopOrder',
+      entityId: orderId,
+      branchId: order.branchId,
+      memberId: order.memberId,
+      before: { status: 'PLACED' },
+      after: { status: 'PAID', amountMinor: paid.amountMinor, receiptNumber, held },
     });
     return { applied: true, paymentId };
   });

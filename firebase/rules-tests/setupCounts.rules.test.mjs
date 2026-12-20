@@ -11,8 +11,14 @@ const FRAN = 'org-fran';
 const RBAC = JSON.parse(readFileSync('firebase/rules-src/permissions.json', 'utf8'));
 const CODES = JSON.parse(readFileSync('firebase/rules-src/permission-codes.json', 'utf8'));
 const permsFor = ({ r = [], b = [], x = [] }) => {
-  const held = Object.entries(RBAC.permissions).filter(([, roles]) => roles.some((c) => r.includes(c))).map(([p]) => p);
-  return [...new Set([...held, ...x])].filter((p) => b.includes('*') || !RBAC.orgWide.list.includes(p)).map((p) => CODES[p]).sort().join('');
+  const held = Object.entries(RBAC.permissions)
+    .filter(([, roles]) => roles.some((c) => r.includes(c)))
+    .map(([p]) => p);
+  return [...new Set([...held, ...x])]
+    .filter((p) => b.includes('*') || !RBAC.orgWide.list.includes(p))
+    .map((p) => CODES[p])
+    .sort()
+    .join('');
 };
 const claims = (o = {}, sa = false) => ({
   v: 1,

@@ -82,8 +82,7 @@ export function permissionsOf(m: Pick<Membership, 'roles' | 'customPerms' | 'bra
 /** Whether a membership allows `perm` (anywhere in its branch scope). */
 export const holds = (m: Membership, perm: Permission) => permissionsOf(m).has(perm);
 
-export const coversBranch = (scope: BranchScope, branchId: string) =>
-  scope.includes(ALL_BRANCHES) || scope.includes(branchId);
+export const coversBranch = (scope: BranchScope, branchId: string) => scope.includes(ALL_BRANCHES) || scope.includes(branchId);
 
 /**
  * The calling user, resolved from the *authoritative* Firestore documents

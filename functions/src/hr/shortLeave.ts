@@ -38,7 +38,9 @@ async function markDay(tx: Transaction, orgId: string, employee: DocumentSnapsho
       if (current.exists) tx.delete(current.ref);
       return;
     }
-    tx.set(current.ref, recordFor(orgId, employee, day, ctx, checkIn, ms(current.get('checkOut')), (current.get('source') as string | undefined) ?? 'LEAVE', leaveOf(current), false, short), { merge: true });
+    tx.set(current.ref, recordFor(orgId, employee, day, ctx, checkIn, ms(current.get('checkOut')), (current.get('source') as string | undefined) ?? 'LEAVE', leaveOf(current), false, short), {
+      merge: true,
+    });
   };
 }
 
@@ -66,7 +68,8 @@ export const apply = command(
     ]);
     const open = month.docs.filter((d) => ['PENDING', 'APPROVED'].includes(d.get('status') as string));
     if (open.some((d) => d.get('date') === input.date)) throw errors.conflict('OVERLAPS', 'Short leave on this day is already asked for.', 'date');
-    if (open.length >= rule.perMonth) throw errors.conflict('SHORT_LEAVE_LIMIT', `Short leave is allowed ${rule.perMonth} time${rule.perMonth === 1 ? '' : 's'} a month, and ${m} has that many already.`);
+    if (open.length >= rule.perMonth)
+      throw errors.conflict('SHORT_LEAVE_LIMIT', `Short leave is allowed ${rule.perMonth} time${rule.perMonth === 1 ? '' : 's'} a month, and ${m} has that many already.`);
     const leave = leaveOf(day);
     if (leave && !leave.half) throw errors.conflict('OVERLAPS', 'This day is already a day of leave.', 'date');
     // Refused in a finalized month, as leave is.
@@ -100,7 +103,15 @@ export const apply = command(
       notify(
         tx,
         employee.get('uid'),
-        { orgId: input.orgId, kind: 'leave.recorded', title: `Short leave recorded for you: ${input.date}, ${hours(input.minutes)}`, body: 'It is waiting for approval.', link: LINKS.myLeave, key: requestId, branchId },
+        {
+          orgId: input.orgId,
+          kind: 'leave.recorded',
+          title: `Short leave recorded for you: ${input.date}, ${hours(input.minutes)}`,
+          body: 'It is waiting for approval.',
+          link: LINKS.myLeave,
+          key: requestId,
+          branchId,
+        },
         actor.uid,
       );
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
@@ -122,46 +133,50 @@ async function loadShort(tx: Transaction, orgId: string, shortLeaveId: string) {
 }
 
 /** A leave approver at the person's branch approves (marked on the day) or rejects; never their own. */
-export const decide = command(
-  'leave-shortDecide',
-  z.strictObject({ orgId: id, shortLeaveId: id, decision: z.enum(['APPROVE', 'REJECT']), note }),
-  async ({ actor, input, requestId }, tx) => {
-    const req = await loadShort(tx, input.orgId, input.shortLeaveId);
-    const employee = await loadEmployee(tx, input.orgId, req.get('employeeId'));
-    if (!(await canFor(actor, 'leave.approve', input.orgId, employee.get('branchId') ?? null, tx))) throw errors.forbidden();
-    if (req.get('status') !== 'PENDING') throw errors.conflict('NOT_PENDING', 'This short leave has already been decided.');
-    if (req.get('employeeUid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't approve your own short leave.");
-    await requireTurn(tx, actor, input.orgId, req, 'leave.approve', (employee.get('branchId') as string | null) ?? null);
-    if (input.decision === 'REJECT' && input.note.length < 3) throw errors.invalid('Say why the short leave is rejected.', 'note');
-    const approve = input.decision === 'APPROVE';
-    const day = req.get('date') as string;
-    const write = approve ? await markDay(tx, input.orgId, employee, day, { minutes: req.get('minutes') as number, from: req.get('from') as string }) : null;
-    write?.();
-    tx.update(req.ref, {
-      status: shortLeaveMachine.assert(req.get('status'), approve ? 'APPROVED' : 'REJECTED'),
-      decidedBy: actor.uid,
-      decidedByEmail: actor.email,
-      decidedAt: FieldValue.serverTimestamp(),
-      decisionNote: input.note || null,
-    });
-    const branchId = (employee.get('branchId') as string | null) ?? null;
-    notify(
-      tx,
-      req.get('employeeUid'),
-      { orgId: input.orgId, kind: approve ? 'leave.approved' : 'leave.rejected', title: `Short leave on ${day} ${approve ? 'approved' : 'not approved'}`, body: input.note || undefined, link: LINKS.myLeave, key: requestId, branchId },
-      actor.uid,
-    );
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: approve ? 'leave.shortApprove' : 'leave.shortReject',
-      entityType: 'employee',
-      entityId: employee.id,
+export const decide = command('leave-shortDecide', z.strictObject({ orgId: id, shortLeaveId: id, decision: z.enum(['APPROVE', 'REJECT']), note }), async ({ actor, input, requestId }, tx) => {
+  const req = await loadShort(tx, input.orgId, input.shortLeaveId);
+  const employee = await loadEmployee(tx, input.orgId, req.get('employeeId'));
+  if (!(await canFor(actor, 'leave.approve', input.orgId, employee.get('branchId') ?? null, tx))) throw errors.forbidden();
+  if (req.get('status') !== 'PENDING') throw errors.conflict('NOT_PENDING', 'This short leave has already been decided.');
+  if (req.get('employeeUid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't approve your own short leave.");
+  await requireTurn(tx, actor, input.orgId, req, 'leave.approve', (employee.get('branchId') as string | null) ?? null);
+  if (input.decision === 'REJECT' && input.note.length < 3) throw errors.invalid('Say why the short leave is rejected.', 'note');
+  const approve = input.decision === 'APPROVE';
+  const day = req.get('date') as string;
+  const write = approve ? await markDay(tx, input.orgId, employee, day, { minutes: req.get('minutes') as number, from: req.get('from') as string }) : null;
+  write?.();
+  tx.update(req.ref, {
+    status: shortLeaveMachine.assert(req.get('status'), approve ? 'APPROVED' : 'REJECTED'),
+    decidedBy: actor.uid,
+    decidedByEmail: actor.email,
+    decidedAt: FieldValue.serverTimestamp(),
+    decisionNote: input.note || null,
+  });
+  const branchId = (employee.get('branchId') as string | null) ?? null;
+  notify(
+    tx,
+    req.get('employeeUid'),
+    {
+      orgId: input.orgId,
+      kind: approve ? 'leave.approved' : 'leave.rejected',
+      title: `Short leave on ${day} ${approve ? 'approved' : 'not approved'}`,
+      body: input.note || undefined,
+      link: LINKS.myLeave,
+      key: requestId,
       branchId,
-      after: { shortLeaveId: req.id, date: day, minutes: req.get('minutes') },
-      reason: input.note || null,
-    });
-    return { shortLeaveId: req.id, status: approve ? 'APPROVED' : 'REJECTED' };
-  },
-);
+    },
+    actor.uid,
+  );
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: approve ? 'leave.shortApprove' : 'leave.shortReject',
+    entityType: 'employee',
+    entityId: employee.id,
+    branchId,
+    after: { shortLeaveId: req.id, date: day, minutes: req.get('minutes') },
+    reason: input.note || null,
+  });
+  return { shortLeaveId: req.id, status: approve ? 'APPROVED' : 'REJECTED' };
+});
 
 /**
  * Cancels short leave: the person's own while it waits, or approved before its day; HR (leave.adjust) anyone else's,

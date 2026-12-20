@@ -22,10 +22,23 @@ const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 const NONE = '';
 
 /** When its warranty and AMC end, in words. */
-export const coverText = (a: Pick<Asset, 'warrantyUntil' | 'amcUntil'>) => [a.warrantyUntil && `${ar.endingWhat.WARRANTY} ${dayWords(a.warrantyUntil)}`, a.amcUntil && `${ar.endingWhat.AMC} ${dayWords(a.amcUntil)}`].filter(Boolean).join(' · ') || '—';
+export const coverText = (a: Pick<Asset, 'warrantyUntil' | 'amcUntil'>) =>
+  [a.warrantyUntil && `${ar.endingWhat.WARRANTY} ${dayWords(a.warrantyUntil)}`, a.amcUntil && `${ar.endingWhat.AMC} ${dayWords(a.amcUntil)}`].filter(Boolean).join(' · ') || '—';
 
 /** A new asset at a branch, or changes to one's details (its branch changes by a move). */
-export function AssetDialog({ orgId, branchId, existing, onClose, onSaved }: { orgId: string; branchId: string; existing?: Asset; onClose: () => void; onSaved: (r: { assetId: string; tag: string }) => void }) {
+export function AssetDialog({
+  orgId,
+  branchId,
+  existing,
+  onClose,
+  onSaved,
+}: {
+  orgId: string;
+  branchId: string;
+  existing?: Asset;
+  onClose: () => void;
+  onSaved: (r: { assetId: string; tag: string }) => void;
+}) {
   const vendors = useAsync(() => assetVendors(orgId, branchId).catch(() => []), [orgId, branchId]);
   const [name, setName] = useState(existing?.name ?? '');
   const [category, setCategory] = useState<Category>(existing?.category ?? 'SCANNER');
@@ -177,7 +190,11 @@ function BranchAssets({ orgId, branchId }: { orgId: string; branchId: string }) 
       ) : list.error && !list.data ? (
         <ErrorState message={list.error} onRetry={list.reload} />
       ) : !rows.length ? (
-        filter === 'LIVE' || filter === 'ALL' ? <EmptyState icon="laptop" title={ar.empty} message={ar.emptyHint} /> : <p className="muted">{ar.emptyView}</p>
+        filter === 'LIVE' || filter === 'ALL' ? (
+          <EmptyState icon="laptop" title={ar.empty} message={ar.emptyHint} />
+        ) : (
+          <p className="muted">{ar.emptyView}</p>
+        )
       ) : (
         <AssetTable list={rows} />
       )}

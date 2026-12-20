@@ -77,14 +77,54 @@ const { MyLeavePage } = await import('../admin/people/MyLeave');
 const { policyOf, standardRules, typesAt } = await import('../data/leave');
 
 const short = (n: number, name: string, over: Partial<ShortLeave> = {}): ShortLeave => ({
-  id: `s${n}`, employeeId: `e${n}`, employeeName: name, employeeUid: `u${n}`, branchId: 'b1', date: '2026-12-21', month: '2026-12', from: '16:00', minutes: 90, reason: 'Bank work', status: 'PENDING', decisionNote: null, ...over,
+  id: `s${n}`,
+  employeeId: `e${n}`,
+  employeeName: name,
+  employeeUid: `u${n}`,
+  branchId: 'b1',
+  date: '2026-12-21',
+  month: '2026-12',
+  from: '16:00',
+  minutes: 90,
+  reason: 'Bank work',
+  status: 'PENDING',
+  decisionNote: null,
+  ...over,
 });
 const compOff = (n: number, name: string, over: Partial<CompOff> = {}): CompOff => ({
-  id: `e${n}_2026-12-13`, employeeId: `e${n}`, employeeName: name, employeeUid: `u${n}`, branchId: 'b1', date: '2026-12-13', dayOff: 'WEEKLY_OFF', workedMinutes: 480, days: 1, expiresOn: '2026-12-31', reason: 'Book fair', status: 'PENDING', decisionNote: null, lapsedDays: null, ...over,
+  id: `e${n}_2026-12-13`,
+  employeeId: `e${n}`,
+  employeeName: name,
+  employeeUid: `u${n}`,
+  branchId: 'b1',
+  date: '2026-12-13',
+  dayOff: 'WEEKLY_OFF',
+  workedMinutes: 480,
+  days: 1,
+  expiresOn: '2026-12-31',
+  reason: 'Book fair',
+  status: 'PENDING',
+  decisionNote: null,
+  lapsedDays: null,
+  ...over,
 });
 const year = String(new Date().getFullYear());
 const calendarRequest = (over: Partial<CalendarRequest> = {}) =>
-  ({ id: 'c1', branchId: 'b1', branchName: 'Central', date: `${year}-11-10`, year, kind: 'HALF_DAY', reason: 'Stock count', status: 'PENDING', requestedBy: 'u5', requestedByEmail: 'bm@example.com', decisionNote: null, cancelNote: null, ...over }) as CalendarRequest;
+  ({
+    id: 'c1',
+    branchId: 'b1',
+    branchName: 'Central',
+    date: `${year}-11-10`,
+    year,
+    kind: 'HALF_DAY',
+    reason: 'Stock count',
+    status: 'PENDING',
+    requestedBy: 'u5',
+    requestedByEmail: 'bm@example.com',
+    decisionNote: null,
+    cancelNote: null,
+    ...over,
+  }) as CalendarRequest;
 
 beforeEach(() => {
   calls.length = 0;
@@ -94,7 +134,13 @@ beforeEach(() => {
   world.given = [compOff(3, 'Bela Shah', { id: 'e3_2026-12-06', date: '2026-12-06', status: 'APPROVED', expiresOn: '2026-12-26' })];
   world.requests = [calendarRequest()];
   world.types = [];
-  world.policies = { policies: [{ id: 'standard', name: 'Standard', status: 'ACTIVE', versions: [{ from: null, rules: standardRules() }] }], defaultPolicyId: null, jobTitles: {}, before: [], setUp: false } satisfies LeavePolicies;
+  world.policies = {
+    policies: [{ id: 'standard', name: 'Standard', status: 'ACTIVE', versions: [{ from: null, rules: standardRules() }] }],
+    defaultPolicyId: null,
+    jobTitles: {},
+    before: [],
+    setUp: false,
+  } satisfies LeavePolicies;
 });
 
 async function openLeave(tab: string) {
@@ -203,10 +249,32 @@ describe('leave policies', () => {
 
 describe('my leave under a policy', () => {
   it('offers only the policy\u2019s leave types, short leave where it allows it, and cancels short leave before the day', async () => {
-    const leaveType = (id: string, name: string) => ({ id, name, code: id.toUpperCase(), paid: true, annualQuota: 12, accrual: 'MONTHLY', carryForwardMax: 0, allowHalfDay: true, unlimited: false, status: 'ACTIVE' });
+    const leaveType = (id: string, name: string) => ({
+      id,
+      name,
+      code: id.toUpperCase(),
+      paid: true,
+      annualQuota: 12,
+      accrual: 'MONTHLY',
+      carryForwardMax: 0,
+      allowHalfDay: true,
+      unlimited: false,
+      status: 'ACTIVE',
+    });
     world.types = [leaveType('casual', 'Casual leave'), leaveType('sick', 'Sick leave')];
-    const rules = { ...standardRules(), types: { casual: { annualQuota: 6, accrual: 'MONTHLY', carryForwardMax: 0, encashable: false } }, otherTypes: false, shortLeave: { maxMinutes: 120, perMonth: 2 } };
-    world.policies = { policies: [{ id: 'part', name: 'Part time', status: 'ACTIVE', versions: [{ from: null, rules }] }], defaultPolicyId: 'part', jobTitles: {}, before: [], setUp: true } as LeavePolicies;
+    const rules = {
+      ...standardRules(),
+      types: { casual: { annualQuota: 6, accrual: 'MONTHLY', carryForwardMax: 0, encashable: false } },
+      otherTypes: false,
+      shortLeave: { maxMinutes: 120, perMonth: 2 },
+    };
+    world.policies = {
+      policies: [{ id: 'part', name: 'Part time', status: 'ACTIVE', versions: [{ from: null, rules }] }],
+      defaultPolicyId: 'part',
+      jobTitles: {},
+      before: [],
+      setUp: true,
+    } as LeavePolicies;
     render(
       <MemoryRouter>
         <MyLeavePage />
@@ -284,7 +352,18 @@ describe('who follows which policy, on screen', () => {
   });
 
   it('never limits comp-off by a branch\u2019s list of leave types', () => {
-    const type = (id: string) => ({ id, name: id, code: id.slice(0, 2).toUpperCase(), paid: true, annualQuota: 0, accrual: 'MANUAL' as const, carryForwardMax: 0, allowHalfDay: true, unlimited: false, status: 'ACTIVE' as const });
+    const type = (id: string) => ({
+      id,
+      name: id,
+      code: id.slice(0, 2).toUpperCase(),
+      paid: true,
+      annualQuota: 0,
+      accrual: 'MANUAL' as const,
+      carryForwardMax: 0,
+      allowHalfDay: true,
+      unlimited: false,
+      status: 'ACTIVE' as const,
+    });
     expect(typesAt([type('casual'), type('sick'), type('compoff')], { b1: ['casual'] }, 'b1').map((x) => x.id)).toEqual(['casual', 'compoff']);
   });
 });

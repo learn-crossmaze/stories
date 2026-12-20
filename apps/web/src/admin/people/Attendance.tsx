@@ -5,7 +5,25 @@ import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command, errorText } from '../../data/api';
-import { type AttendanceRecord, type Correction, dayRecords, openExceptions, finalizeMonth, type Holiday, hours, listHolidays, listShifts, monthLock, type MonthSummary, monthSummaries, pendingCorrections, previousMonth, punch, timeOf, timingsAt } from '../../data/attendance';
+import {
+  type AttendanceRecord,
+  type Correction,
+  dayRecords,
+  openExceptions,
+  finalizeMonth,
+  type Holiday,
+  hours,
+  listHolidays,
+  listShifts,
+  monthLock,
+  type MonthSummary,
+  monthSummaries,
+  pendingCorrections,
+  previousMonth,
+  punch,
+  timeOf,
+  timingsAt,
+} from '../../data/attendance';
 import { monthIST, todayIST } from '../../shared/dates';
 import { type Employee, listEmployees } from '../../data/hr';
 import { pendingLeave } from '../../data/leave';
@@ -190,7 +208,9 @@ function DayBoard({ orgId, scope }: { orgId: string; scope: string[] | 'ALL' }) 
                   <tr key={e.id}>
                     {eligible.length > 0 && (
                       <td className="check-col">
-                        {eligible.includes(e) && <input type="checkbox" aria-label={ht.selectForAdjust(e.fullName)} checked={ticks.has(e.id)} onChange={(ev) => ticks.toggle(e.id, ev.target.checked)} />}
+                        {eligible.includes(e) && (
+                          <input type="checkbox" aria-label={ht.selectForAdjust(e.fullName)} checked={ticks.has(e.id)} onChange={(ev) => ticks.toggle(e.id, ev.target.checked)} />
+                        )}
                       </td>
                     )}
                     <td>
@@ -269,7 +289,25 @@ export function attendanceSheet(month: string, where: string, rows: MonthSummary
   return {
     name: `${ht.navAttendance} ${month}`,
     rows: [
-      [ft.employeeCode, ft.name, ft.branch, ft.month, c.present, c.halfDays, c.absent, c.weeklyOffs, c.holidays, c.leaveDays, ft.paidLeave, c.lateDays, ft.missedCheckouts, ft.hoursWorked, c.payableDays, ft.daysInMonth, ft.outOfDate],
+      [
+        ft.employeeCode,
+        ft.name,
+        ft.branch,
+        ft.month,
+        c.present,
+        c.halfDays,
+        c.absent,
+        c.weeklyOffs,
+        c.holidays,
+        c.leaveDays,
+        ft.paidLeave,
+        c.lateDays,
+        ft.missedCheckouts,
+        ft.hoursWorked,
+        c.payableDays,
+        ft.daysInMonth,
+        ft.outOfDate,
+      ],
       ...rows.map((s) => [
         s.employeeCode,
         s.employeeName,
@@ -298,7 +336,19 @@ export function attendanceSheet(month: string, where: string, rows: MonthSummary
  * when it could not be read): what waits for this month and branch is said before Finalize is pressed. It is a
  * hint only (the lists can be out of date or cut short); the server decides.
  */
-function MonthView({ orgId, scope, corrections, onLook, goToCorrections }: { orgId: string; scope: string[] | 'ALL'; corrections: Correction[] | undefined; onLook: () => void; goToCorrections: () => void }) {
+function MonthView({
+  orgId,
+  scope,
+  corrections,
+  onLook,
+  goToCorrections,
+}: {
+  orgId: string;
+  scope: string[] | 'ALL';
+  corrections: Correction[] | undefined;
+  onLook: () => void;
+  goToCorrections: () => void;
+}) {
   const { claims } = useAuth();
   const { myBranches, branch } = useWorkspace();
   const [month, setMonth] = useState(previousMonth(monthIST()));
@@ -468,12 +518,26 @@ function MonthView({ orgId, scope, corrections, onLook, goToCorrections }: { org
 const asked = (c: Correction) => [c.requestedAt?.getTime() ?? '', c.checkIn ?? '', c.checkOut ?? '', c.reason].join('|');
 
 /** Corrections waiting for a decision. The page owns the list (it also counts it for the tab) and the decisions. */
-function CorrectionsView({ orgId, scope, list, rows, decision }: { orgId: string; scope: string[] | 'ALL'; list: AsyncState<Correction[]>; rows: Correction[]; decision: ReturnType<typeof useCorrectionDecision> }) {
+function CorrectionsView({
+  orgId,
+  scope,
+  list,
+  rows,
+  decision,
+}: {
+  orgId: string;
+  scope: string[] | 'ALL';
+  list: AsyncState<Correction[]>;
+  rows: Correction[];
+  decision: ReturnType<typeof useCorrectionDecision>;
+}) {
   const { claims, user } = useAuth();
   const { branchName } = useWorkspace();
   // A convenience only: the server decides who may approve what (never your own correction).
   const mayDecide = (c: Correction) =>
-    c.employeeUid !== user?.uid && (c.branchId ? can(claims, 'corrections.approve', orgId, c.branchId) : can(claims, 'corrections.approve', orgId) && scope === 'ALL') && myTurn(c.line, user?.uid, claims.sa);
+    c.employeeUid !== user?.uid &&
+    (c.branchId ? can(claims, 'corrections.approve', orgId, c.branchId) : can(claims, 'corrections.approve', orgId) && scope === 'ALL') &&
+    myTurn(c.line, user?.uid, claims.sa);
   const ticks = useTicks(rows.filter(mayDecide), asked);
   if (list.loading) return <SkeletonRows />;
   if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;
@@ -519,7 +583,13 @@ function CorrectionsView({ orgId, scope, list, rows, decision }: { orgId: string
                       {selectable && (
                         <td className="check-col">
                           {mayDecide(c) && (
-                            <input type="checkbox" aria-label={ht.selectCorrection(c.employeeName, c.date)} disabled={busy} checked={ticks.has(c.id)} onChange={(e) => ticks.toggle(c.id, e.target.checked)} />
+                            <input
+                              type="checkbox"
+                              aria-label={ht.selectCorrection(c.employeeName, c.date)}
+                              disabled={busy}
+                              checked={ticks.has(c.id)}
+                              onChange={(e) => ticks.toggle(c.id, e.target.checked)}
+                            />
                           )}
                         </td>
                       )}

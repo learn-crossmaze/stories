@@ -32,18 +32,15 @@ export const guide: Guide = {
     {
       title: 'Read the results',
       steps: [
-        'Press Results on the list (or the form\'s title).',
+        "Press Results on the list (or the form's title).",
         'Each rating shows its average out of 5 and how many gave each; each choice how many picked each option; and the latest written answers below.',
         'Choose a branch under "Show answers from" to see one branch only.',
-        'Export saves every answer as a spreadsheet. Answers never carry anyone\'s name, and nothing shows who answered or at what time: each answer shows only its day.',
+        "Export saves every answer as a spreadsheet. Answers never carry anyone's name, and nothing shows who answered or at what time: each answer shows only its day.",
       ],
     },
     {
       title: 'Share a form with a link or QR code',
-      steps: [
-        'A published form open to everyone has, on its results page, a link and a QR code for each of its branches.',
-        'Copy the link to send it, or press "Make a QR poster" to print one.',
-      ],
+      steps: ['A published form open to everyone has, on its results page, a link and a QR code for each of its branches.', 'Copy the link to send it, or press "Make a QR poster" to print one.'],
     },
     {
       title: 'Print a QR poster or flyer',

@@ -23,7 +23,6 @@ export interface RenderedLetter {
   signatoryTitle: string;
 }
 
-
 /** "29 September 2026". */
 export const longDate = (d: string) => {
   const [y, m, day] = d.split('-').map(Number);
@@ -36,10 +35,7 @@ export const longDate = (d: string) => {
  * signature block and (optionally) an acceptance block. A preview carries a
  * PREVIEW mark on every page.
  */
-export async function letterPdf(
-  letter: RenderedLetter,
-  context: { orgName: string; branchLines: string[]; preview: boolean; brand?: LetterheadBrand },
-): Promise<Uint8Array> {
+export async function letterPdf(letter: RenderedLetter, context: { orgName: string; branchLines: string[]; preview: boolean; brand?: LetterheadBrand }): Promise<Uint8Array> {
   const o = Object.fromEntries(Object.entries(letter).map(([k, v]) => [k, typeof v === 'string' ? pdfText(v) : v])) as unknown as RenderedLetter;
   const ctx = { ...context, orgName: pdfText(context.orgName) || 'Stories', branchLines: context.branchLines.map(pdfText) };
   const pdf = await PDFDocument.create();

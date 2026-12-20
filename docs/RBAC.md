@@ -18,18 +18,18 @@ Authentication ≠ authorization. App Check ≠ authorization. The Flutter UI hi
 Ready-made roles (`firebase/rules-src/permissions.json`). The main ladder is Super Admin → Branch Owner → Senior
 Librarian → Librarian; the helper roles cover jobs a library also has.
 
-| Role | Scope | Summary |
-|---|---|---|
-| SUPER_ADMIN (SA) | platform | Everything in every organization: organizations, the shared catalogue, Master control; makes roles for every organization. Asked for the second sign-in step (§4.2). |
-| BRANCH_OWNER (OWN) | chosen branches, or all | Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings (delivery, WhatsApp, branch pages), and roles of their own. With **all branches** also the organization-wide settings, HR, payroll, plans and Library rules (a franchise's owner is a Branch Owner with all branches; in the corporate organization also the website and the shared catalogue). Asked for the second sign-in step (§4.2). |
-| SENIOR_LIBRARIAN (SLIB) | chosen branches | A Librarian who also approves: leave and attendance corrections, task skips, write-offs, deposit adjustments; gives Librarian, Delivery Person and Employee; branch delivery, WhatsApp and website pages; the branch's check-in kiosks; branch reports and audit. |
-| LIBRARIAN (LIB) | chosen branches | Circulation, reservations, members and payments at the counter, shelving and transfers, blog posts. |
-| DELIVERY_PERSON (DEL) | chosen branches | Their assigned deliveries only. |
-| WEBSITE_EDITOR (WEB) | corporate organization | The website (docs/WEBSITE_ADMIN.md): blog, branch pages, offers, festive cards, settings; publish. |
-| HR_ADMIN (HR) | organization | Employees, documents, attendance and leave, HR settings, preparing payroll. |
-| FINANCE_ADMIN (FIN) | organization | Payments, refunds, deposit approvals, payroll approval, bank details. |
-| EMPLOYEE (EMP) | chosen branches | Self-service only: profile, attendance, leave, payslips, tasks. |
-| MEMBER | self + guarded children | Own member profiles, subscriptions, loans, orders, deposits (not a staff role). |
+| Role                    | Scope                   | Summary                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| SUPER_ADMIN (SA)        | platform                | Everything in every organization: organizations, the shared catalogue, Master control; makes roles for every organization. Asked for the second sign-in step (§4.2).                                                                                                                                                                                                                                                                             |
+| BRANCH_OWNER (OWN)      | chosen branches, or all | Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings (delivery, WhatsApp, branch pages), and roles of their own. With **all branches** also the organization-wide settings, HR, payroll, plans and Library rules (a franchise's owner is a Branch Owner with all branches; in the corporate organization also the website and the shared catalogue). Asked for the second sign-in step (§4.2). |
+| SENIOR_LIBRARIAN (SLIB) | chosen branches         | A Librarian who also approves: leave and attendance corrections, task skips, write-offs, deposit adjustments; gives Librarian, Delivery Person and Employee; branch delivery, WhatsApp and website pages; the branch's check-in kiosks; branch reports and audit.                                                                                                                                                                                |
+| LIBRARIAN (LIB)         | chosen branches         | Circulation, reservations, members and payments at the counter, shelving and transfers, blog posts.                                                                                                                                                                                                                                                                                                                                              |
+| DELIVERY_PERSON (DEL)   | chosen branches         | Their assigned deliveries only.                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| WEBSITE_EDITOR (WEB)    | corporate organization  | The website (docs/WEBSITE_ADMIN.md): blog, branch pages, offers, festive cards, settings; publish.                                                                                                                                                                                                                                                                                                                                               |
+| HR_ADMIN (HR)           | organization            | Employees, documents, attendance and leave, HR settings, preparing payroll.                                                                                                                                                                                                                                                                                                                                                                      |
+| FINANCE_ADMIN (FIN)     | organization            | Payments, refunds, deposit approvals, payroll approval, bank details.                                                                                                                                                                                                                                                                                                                                                                            |
+| EMPLOYEE (EMP)          | chosen branches         | Self-service only: profile, attendance, leave, payslips, tasks.                                                                                                                                                                                                                                                                                                                                                                                  |
+| MEMBER                  | self + guarded children | Own member profiles, subscriptions, loans, orders, deposits (not a staff role).                                                                                                                                                                                                                                                                                                                                                                  |
 
 A staff person can hold several roles in an organization (one branch scope for all of them). A person can be both
 staff and a member.
@@ -71,7 +71,7 @@ Two rules apply whatever role gives a permission:
 - **Head office permissions** (`corporateOnly`: books.edit, books.delete, website.manage) count only in the corporate
   organization: the shared catalogue and the website belong to it.
 
-Maker-checker: `deposits.adjust` creates a *pending* adjustment; `deposits.approve` must be held by a **different**
+Maker-checker: `deposits.adjust` creates a _pending_ adjustment; `deposits.approve` must be held by a **different**
 user above a configurable threshold (Master control → Library rules; a branch may keep its own, docs/DECISIONS.md
 D31). Refunds follow the same pattern (D40): above the refund limit (Library rules → Refunds that need a second person; a branch may keep its
 own), `payments.refund` only asks for the refund, and someone else holding `payments.approveRefund` at the payment's
@@ -136,38 +136,38 @@ to everyone, Super Admins included, until it is switched on again; someone outsi
   role-changing callables call right after their transaction commits:
 
 ```json
-{ "v": 7, "sa": false,
-  "o": { "<orgId>": { "r": ["SLIB","EMP"], "b": ["<branchId>"], "p": "0a0b0c…" } } }
+{ "v": 7, "sa": false, "o": { "<orgId>": { "r": ["SLIB", "EMP"], "b": ["<branchId>"], "p": "0a0b0c…" } } }
 ```
 
-  `p` is every permission the person holds there — from ready-made roles and roles of their own, after the two rules
-  in §3 — as 2-character codes run together (`firebase/rules-src/permission-codes.json`, append-only so a token issued
-  before a deploy keeps its meaning). Rules check `p` (`holds()` in the rules); `r` is kept for display.
+`p` is every permission the person holds there — from ready-made roles and roles of their own, after the two rules
+in §3 — as 2-character codes run together (`firebase/rules-src/permission-codes.json`, append-only so a token issued
+before a deploy keeps its meaning). Rules check `p` (`holds()` in the rules); `r` is kept for display.
 
-  Short role codes keep claims under the 1000-byte limit. `v` is a claims version; on change the sync also writes
-  `users/{uid}.claimsVersion`, which the app watches to force an ID-token refresh (so revocation applies within
-  seconds, and Functions double-check the authoritative doc for sensitive operations like payroll/refunds).
+Short role codes keep claims under the 1000-byte limit. `v` is a claims version; on change the sync also writes
+`users/{uid}.claimsVersion`, which the app watches to force an ID-token refresh (so revocation applies within
+seconds, and Functions double-check the authoritative doc for sensitive operations like payroll/refunds).
 
-  **When access shrinks** (staff revoked or offboarded, a role, permission or branch taken away, a role of the
-  organization's own narrowed, Super Admin removed), `syncClaims` also revokes the person's refresh tokens
-  (`lostAccess` in `core/claims.ts`), before it writes the new claims: they are signed out everywhere and cannot mint
-  another token. **Residual window:** Firestore Security Rules do not check revocation, so an ID token already issued
-  keeps its old claims until it expires, **at most 1 hour**, for a client that ignores `claimsVersion` (the app
-  refreshes at once). Callables are not affected: they check the membership documents, never the token's claims.
-  Closing the window entirely would need rules that compare `request.auth.token.auth_time` with a revocation time
-  stored per user; not done in the MVP.
+**When access shrinks** (staff revoked or offboarded, a role, permission or branch taken away, a role of the
+organization's own narrowed, Super Admin removed), `syncClaims` also revokes the person's refresh tokens
+(`lostAccess` in `core/claims.ts`), before it writes the new claims: they are signed out everywhere and cannot mint
+another token. **Residual window:** Firestore Security Rules do not check revocation, so an ID token already issued
+keeps its old claims until it expires, **at most 1 hour**, for a client that ignores `claimsVersion` (the app
+refreshes at once). Callables are not affected: they check the membership documents, never the token's claims.
+Closing the window entirely would need rules that compare `request.auth.token.auth_time` with a revocation time
+stored per user; not done in the MVP.
+
 - **Members need no claims.** Member access is ownership-based: `members/{id}.accountHolderUid == auth.uid`, or an
   active guardianship for a child member.
 
 ### 4.1 Who may give which roles (`grantable` in permissions.json)
 
-| Giver | May give | Branch limit |
-|---|---|---|
-| Super Admin | every role (respecting org type), and any role of one's own where it may be given | none |
-| Branch Owner | Senior Librarian, Librarian, Delivery Person, Employee; HR Admin, Finance Admin, Website Editor (organization-wide: only a Branch Owner with all branches) | own branches only |
-| Senior Librarian | Librarian, Delivery Person, Employee | own branches only |
-| HR Admin | Employee | org-wide |
-| Anyone with staff.manageRoles | roles of the organization's own that give nothing they can't do themselves | own branches, and where the role may be given |
+| Giver                         | May give                                                                                                                                                   | Branch limit                                  |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Super Admin                   | every role (respecting org type), and any role of one's own where it may be given                                                                          | none                                          |
+| Branch Owner                  | Senior Librarian, Librarian, Delivery Person, Employee; HR Admin, Finance Admin, Website Editor (organization-wide: only a Branch Owner with all branches) | own branches only                             |
+| Senior Librarian              | Librarian, Delivery Person, Employee                                                                                                                       | own branches only                             |
+| HR Admin                      | Employee                                                                                                                                                   | org-wide                                      |
+| Anyone with staff.manageRoles | roles of the organization's own that give nothing they can't do themselves                                                                                 | own branches, and where the role may be given |
 
 Also enforced: nobody but a Super Admin edits their own roles; a giver cannot edit or remove someone holding a role
 they cannot give (ready-made or their own); organization-wide roles (HR/FIN/WEB, whole-organization roles of one's
@@ -289,8 +289,8 @@ resource ownership          → member/employee self-access  (privacy)
 ```
 
 - **Franchise isolation:** a franchise owner's claims contain only their own `orgId`; every tenant path is
-  `orgs/{orgId}/…`, so no rule grants access to another franchise's path. Test: *Franchise A requesting
-  Franchise B employee records → denied* (rules test + callable test).
+  `orgs/{orgId}/…`, so no rule grants access to another franchise's path. Test: _Franchise A requesting
+  Franchise B employee records → denied_ (rules test + callable test).
 - **Head-office consolidated view:** `hq: true` users may read franchise orgs' **summary** documents
   (`dailyStats`, org summaries, settlements) and operational collections listed in an allow-list; never
   `employees/*/private`, documents, or payroll entries of franchise orgs unless the franchise agreement grants it
@@ -313,46 +313,46 @@ the same transaction as the change (`functions/src/core/audit.ts`):
 `need` is decided from the action (`AUDIT_DETAIL_NEEDS`; the longest matching key wins), as the permission that
 opens that kind of record in the rules:
 
-| Actions | `need` |
-|---|---|
-| `salary.*`, `payroll.*` (salary changes, monthly inputs such as TDS, runs and their net pay) | `salary.view` |
-| `payslip.*` | `payslips.viewAll` |
-| `employee.setBank`, `employee.revealBank` | `employees.bank` |
-| `employee.setPrivate`, `employee.revealAadhaar` | `employees.privateData` |
-| `employee.document.*` | `documents.verify` |
-| `employee.offer.*`, `employee.letter.*` | `offers.release`, `letters.issue` |
-| every other `employee.*` (the record, contact details, lifecycle, checklist, shift) | `employees.view` |
-| `resignation.*` (handed in, accepted with the agreed day, withdrawn, the exit checklist with the settlement note; docs/HRMS.md §16) | `employees.view` |
-| `staff.*` (roles given and taken) | `staff.view` |
-| `attendance.*`, `leave.*`, `kiosk.*` (kiosks set up, changed, switched off; PINs set, never the PIN; card codes) | `attendance.view` |
-| `member.*`, `subscription.*`, `circulation.*`, `loan.*`, `reservation.*` (details, reading history) | `members.view` |
-| `delivery.*` | `delivery.manage` |
-| `payment.*` (payments, online requests, refunds), `delivery.fee` | `payments.view` |
-| `deposit.*` | `deposits.view` |
-| `copies.*`, `copy.*`, `location.*`, `transfer.*` | `books.view` |
-| `feedback.*` (forms; answers are not audited, docs/FEEDBACK.md §3) | `feedback.manage` |
-| `review.*` (weekly reviews and their action points) | `reviews.manage` |
-| `enquiry.*` (a person's name, number and notes; the member they joined as; docs/ENQUIRIES.md) | `enquiries.view` |
-| `hiring.*` (openings, candidates' names and contact details, stages and reasons, interviews and their ratings; docs/HIRING.md) | `hiring.view` |
-| `upkeep.*` (tasks, who was given them, a handyman's phone, the cost; docs/BRANCH_OPS.md §1) | `upkeep.manage` |
-| `checklist.*` (checklists, schedules, what was ticked and by whom; docs/BRANCH_OPS.md §2) | `checklists.manage` |
-| `circular.*` (circulars, their audience, each acknowledgement; docs/BRANCH_OPS.md §3) | `circulars.publish` |
-| `asset.*` (assets, prices, who holds what, repairs and disposals; docs/BRANCH_OPS.md §4) | `assets.view` |
-| `cash.*` (cash book entries, petty cash, handovers, closes; docs/CASHBOOK.md) | `cash.view` |
-| `expense.*` (amounts, vendors, how they were paid; docs/EXPENSES.md) | `expenses.approve` |
-| `vendor.*`, `purchase.*` (vendors with their account's last digits only, purchase orders, deliveries, vendor bills; docs/PURCHASING.md) | `purchasing.view` |
-| `partner.*` (partner tie-ups, their contact and terms, members linked and unlinked; docs/PARTNERS.md) | `partners.view` |
-| `memberLetter.*` (letters and certificates issued, sent and withdrawn; docs/MEMBER_LETTERS.md) | `memberLetters.issue` |
-| `memberLetterTemplate.*` (member letter templates) | none: `audit.view` alone |
-| `album.*` (albums, photos added and removed, members tagged, publishing; docs/ALBUMS.md) | `albums.view` |
-| `stock.*` (moves, transfers, counts, low-stock levels; docs/STOCK.md) | `stock.view` |
-| `shop.*` (shop orders: who bought what, paid, handed over, cancelled; docs/SHOP.md) | `shop.sell` |
-| `incident.*` (incidents: number, kind, severity, day and status, never the account or names; each opening; docs/INCIDENTS.md) | `incidents.view` |
-| `incident.restricted.*` (the same for restricted incidents, and marking one restricted or lifting it) | `incidents.restricted` |
-| `vault.*` (vault entries: name, kind, who may see them, whether the password changed, never the password; each showing has no details; docs/VAULT.md) | `vault.manage` |
-| `album.settings`, `stock.item*` (when old albums are archived; the list of items and their prices) | none: `audit.view` alone |
-| `discount.*`, `config.discounts`, `config.invoices*` (the discount list and the GST registration, printed on every invoice anyway; docs/INVOICES.md) | none: `audit.view` alone |
-| settings: `branch.*` (incl. gateway, delivery, WhatsApp, numbering), `whatsapp.*`, `plan.*`, `department.*`, `designation.*`, `documentType.*`, `leaveType.*`, `letterTemplate.*`, `shift.*`, `holiday.*`, `hr.*`, `payroll.settings`, `config.*`, `org.*`, `roles.*`, `site.*` | none: `audit.view` alone |
+| Actions                                                                                                                                                                                                                                                                         | `need`                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `salary.*`, `payroll.*` (salary changes, monthly inputs such as TDS, runs and their net pay)                                                                                                                                                                                    | `salary.view`                     |
+| `payslip.*`                                                                                                                                                                                                                                                                     | `payslips.viewAll`                |
+| `employee.setBank`, `employee.revealBank`                                                                                                                                                                                                                                       | `employees.bank`                  |
+| `employee.setPrivate`, `employee.revealAadhaar`                                                                                                                                                                                                                                 | `employees.privateData`           |
+| `employee.document.*`                                                                                                                                                                                                                                                           | `documents.verify`                |
+| `employee.offer.*`, `employee.letter.*`                                                                                                                                                                                                                                         | `offers.release`, `letters.issue` |
+| every other `employee.*` (the record, contact details, lifecycle, checklist, shift)                                                                                                                                                                                             | `employees.view`                  |
+| `resignation.*` (handed in, accepted with the agreed day, withdrawn, the exit checklist with the settlement note; docs/HRMS.md §16)                                                                                                                                             | `employees.view`                  |
+| `staff.*` (roles given and taken)                                                                                                                                                                                                                                               | `staff.view`                      |
+| `attendance.*`, `leave.*`, `kiosk.*` (kiosks set up, changed, switched off; PINs set, never the PIN; card codes)                                                                                                                                                                | `attendance.view`                 |
+| `member.*`, `subscription.*`, `circulation.*`, `loan.*`, `reservation.*` (details, reading history)                                                                                                                                                                             | `members.view`                    |
+| `delivery.*`                                                                                                                                                                                                                                                                    | `delivery.manage`                 |
+| `payment.*` (payments, online requests, refunds), `delivery.fee`                                                                                                                                                                                                                | `payments.view`                   |
+| `deposit.*`                                                                                                                                                                                                                                                                     | `deposits.view`                   |
+| `copies.*`, `copy.*`, `location.*`, `transfer.*`                                                                                                                                                                                                                                | `books.view`                      |
+| `feedback.*` (forms; answers are not audited, docs/FEEDBACK.md §3)                                                                                                                                                                                                              | `feedback.manage`                 |
+| `review.*` (weekly reviews and their action points)                                                                                                                                                                                                                             | `reviews.manage`                  |
+| `enquiry.*` (a person's name, number and notes; the member they joined as; docs/ENQUIRIES.md)                                                                                                                                                                                   | `enquiries.view`                  |
+| `hiring.*` (openings, candidates' names and contact details, stages and reasons, interviews and their ratings; docs/HIRING.md)                                                                                                                                                  | `hiring.view`                     |
+| `upkeep.*` (tasks, who was given them, a handyman's phone, the cost; docs/BRANCH_OPS.md §1)                                                                                                                                                                                     | `upkeep.manage`                   |
+| `checklist.*` (checklists, schedules, what was ticked and by whom; docs/BRANCH_OPS.md §2)                                                                                                                                                                                       | `checklists.manage`               |
+| `circular.*` (circulars, their audience, each acknowledgement; docs/BRANCH_OPS.md §3)                                                                                                                                                                                           | `circulars.publish`               |
+| `asset.*` (assets, prices, who holds what, repairs and disposals; docs/BRANCH_OPS.md §4)                                                                                                                                                                                        | `assets.view`                     |
+| `cash.*` (cash book entries, petty cash, handovers, closes; docs/CASHBOOK.md)                                                                                                                                                                                                   | `cash.view`                       |
+| `expense.*` (amounts, vendors, how they were paid; docs/EXPENSES.md)                                                                                                                                                                                                            | `expenses.approve`                |
+| `vendor.*`, `purchase.*` (vendors with their account's last digits only, purchase orders, deliveries, vendor bills; docs/PURCHASING.md)                                                                                                                                         | `purchasing.view`                 |
+| `partner.*` (partner tie-ups, their contact and terms, members linked and unlinked; docs/PARTNERS.md)                                                                                                                                                                           | `partners.view`                   |
+| `memberLetter.*` (letters and certificates issued, sent and withdrawn; docs/MEMBER_LETTERS.md)                                                                                                                                                                                  | `memberLetters.issue`             |
+| `memberLetterTemplate.*` (member letter templates)                                                                                                                                                                                                                              | none: `audit.view` alone          |
+| `album.*` (albums, photos added and removed, members tagged, publishing; docs/ALBUMS.md)                                                                                                                                                                                        | `albums.view`                     |
+| `stock.*` (moves, transfers, counts, low-stock levels; docs/STOCK.md)                                                                                                                                                                                                           | `stock.view`                      |
+| `shop.*` (shop orders: who bought what, paid, handed over, cancelled; docs/SHOP.md)                                                                                                                                                                                             | `shop.sell`                       |
+| `incident.*` (incidents: number, kind, severity, day and status, never the account or names; each opening; docs/INCIDENTS.md)                                                                                                                                                   | `incidents.view`                  |
+| `incident.restricted.*` (the same for restricted incidents, and marking one restricted or lifting it)                                                                                                                                                                           | `incidents.restricted`            |
+| `vault.*` (vault entries: name, kind, who may see them, whether the password changed, never the password; each showing has no details; docs/VAULT.md)                                                                                                                           | `vault.manage`                    |
+| `album.settings`, `stock.item*` (when old albums are archived; the list of items and their prices)                                                                                                                                                                              | none: `audit.view` alone          |
+| `discount.*`, `config.discounts`, `config.invoices*` (the discount list and the GST registration, printed on every invoice anyway; docs/INVOICES.md)                                                                                                                            | none: `audit.view` alone          |
+| settings: `branch.*` (incl. gateway, delivery, WhatsApp, numbering), `whatsapp.*`, `plan.*`, `department.*`, `designation.*`, `documentType.*`, `leaveType.*`, `letterTemplate.*`, `shift.*`, `holiday.*`, `hr.*`, `payroll.settings`, `config.*`, `org.*`, `roles.*`, `site.*` | none: `audit.view` alone          |
 
 An action that matches no key keeps its details for Super Admins (`org.manage`, which no role holds); a unit test
 (`functions/test/unit/audit.test.ts`) finds every action the code records and fails on one that isn't listed, so a new

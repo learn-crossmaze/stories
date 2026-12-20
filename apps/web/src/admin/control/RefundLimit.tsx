@@ -19,7 +19,21 @@ const inRange = (minor: number) => Number.isFinite(minor) && minor >= 100 && min
 const shown = (minor: number | null) => (minor === null ? lt.refundLimitNone : money(minor));
 
 /** The organization's limit (branch null: empty means no limit) or one branch's own. */
-function LimitDialog({ orgId, branch, own, orgValue, onClose, onSaved }: { orgId: string; branch: Branch | null; own: number | null; orgValue: number | null; onClose: () => void; onSaved: () => void }) {
+function LimitDialog({
+  orgId,
+  branch,
+  own,
+  orgValue,
+  onClose,
+  onSaved,
+}: {
+  orgId: string;
+  branch: Branch | null;
+  own: number | null;
+  orgValue: number | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [mine, setMine] = useState(own !== null);
   const start = own ?? orgValue;
   const [value, setValue] = useState(start === null ? '' : String(start / 100));
@@ -34,13 +48,7 @@ function LimitDialog({ orgId, branch, own, orgValue, onClose, onSaved }: { orgId
     onClose();
   });
   const field = (
-    <TextField
-      label={lt.refundLimitLabel}
-      value={value}
-      onChange={setValue}
-      type="number"
-      error={touched && bad ? (branch ? lt.refundLimitBranchInvalid : lt.refundLimitInvalid) : undefined}
-    />
+    <TextField label={lt.refundLimitLabel} value={value} onChange={setValue} type="number" error={touched && bad ? (branch ? lt.refundLimitBranchInvalid : lt.refundLimitInvalid) : undefined} />
   );
   return (
     <Dialog title={branch ? lt.refundLimitAt(branch.name) : lt.refundLimitOrg} onClose={onClose} narrow busy={busy}>
@@ -122,7 +130,7 @@ export function RefundLimitSection({ orgId, branches }: { orgId: string; branche
         <LimitDialog
           orgId={orgId}
           branch={editing === 'org' ? null : editing}
-          own={editing === 'org' ? orgValue : limits.data?.branches[editing.id] ?? null}
+          own={editing === 'org' ? orgValue : (limits.data?.branches[editing.id] ?? null)}
           orgValue={orgValue}
           onClose={() => setEditing(null)}
           onSaved={() => {

@@ -135,9 +135,7 @@ describe('the incident register', () => {
     await userEvent.type(within(dialog).getByRole('textbox', { name: inc.description }), 'The glass door cracked when it was shut hard.');
     await userEvent.click(within(dialog).getByRole('checkbox', { name: inc.markRestricted }));
     await userEvent.click(within(dialog).getByRole('button', { name: inc.record }));
-    expect(sent('incidents-record')).toEqual([
-      expect.objectContaining({ orgId: 'corp', branchId: 'cen', place: 'Entrance', kind: 'DAMAGE', restricted: true, people: [] }),
-    ]);
+    expect(sent('incidents-record')).toEqual([expect.objectContaining({ orgId: 'corp', branchId: 'cen', place: 'Entrance', kind: 'DAMAGE', restricted: true, people: [] })]);
     expect(await screen.findByText('incident page')).toBeTruthy();
   });
 

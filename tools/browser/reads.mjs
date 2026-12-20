@@ -97,7 +97,13 @@ async function browserReads(w) {
   });
   const pending = [];
   w.page.on('response', (r) => {
-    if (r.request().method() === 'POST' && r.url().includes(':runAggregationQuery')) pending.push(r.text().then((t) => (counts += aggregationReads(t)), () => (counts += 1)));
+    if (r.request().method() === 'POST' && r.url().includes(':runAggregationQuery'))
+      pending.push(
+        r.text().then(
+          (t) => (counts += aggregationReads(t)),
+          () => (counts += 1),
+        ),
+      );
   });
   return async () => {
     await Promise.all(pending);

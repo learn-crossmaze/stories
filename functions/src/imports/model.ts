@@ -142,7 +142,10 @@ export const istMidnight = (date: string) => Timestamp.fromMillis(Date.parse(`${
  * fraction is ever rounded (core/money.ts). Null: not an amount, or more than two places after the point.
  */
 export function parseRupees(raw: string | undefined): number | null {
-  const s = (raw ?? '').trim().replace(/^(₹|rs\.?|inr)\s*/i, '').replace(/,/g, '');
+  const s = (raw ?? '')
+    .trim()
+    .replace(/^(₹|rs\.?|inr)\s*/i, '')
+    .replace(/,/g, '');
   const [rupees, paise = '', ...more] = s.split('.');
   if (more.length || !/^\d{1,9}$/.test(rupees) || !/^\d{0,2}$/.test(paise) || (s.includes('.') && !paise)) return null;
   return Number(rupees) * 100 + Number(paise.padEnd(2, '0'));
@@ -175,12 +178,19 @@ export function fingerprint(data: DocumentData | undefined, skip: readonly strin
     if (v instanceof Timestamp) return { t: v.toMillis() };
     if (Array.isArray(v)) return v.map(stable);
     if (v && typeof v === 'object') {
-      return Object.fromEntries(Object.keys(v).sort().filter((k) => (v as Record<string, unknown>)[k] !== undefined).map((k) => [k, stable((v as Record<string, unknown>)[k])]));
+      return Object.fromEntries(
+        Object.keys(v)
+          .sort()
+          .filter((k) => (v as Record<string, unknown>)[k] !== undefined)
+          .map((k) => [k, stable((v as Record<string, unknown>)[k])]),
+      );
     }
     return v;
   };
   const kept = Object.fromEntries(Object.entries(data ?? {}).filter(([k]) => !skip.includes(k)));
-  return createHash('sha256').update(JSON.stringify(stable(kept))).digest('hex');
+  return createHash('sha256')
+    .update(JSON.stringify(stable(kept)))
+    .digest('hex');
 }
 
 /** The times written as the server's clock, left out of a fingerprint. */

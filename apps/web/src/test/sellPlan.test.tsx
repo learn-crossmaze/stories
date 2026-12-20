@@ -85,19 +85,55 @@ const { SubscriptionCard } = await import('../admin/members/memberCards');
 
 const days = (n: number) => Timestamp.fromMillis(Date.now() + n * 86_400_000);
 const plan = (id: string, name: string, over: Partial<Plan> = {}): Plan => ({
-  id, name, description: '', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 2,
-  audiences: ['ADULTS'], deliveryEligible: false, renewalWindowDays: 30, status: 'ACTIVE', version: 1, ...over,
+  id,
+  name,
+  description: '',
+  options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+  depositMinor: 100000,
+  maxSimultaneousBooks: 2,
+  audiences: ['ADULTS'],
+  deliveryEligible: false,
+  renewalWindowDays: 30,
+  status: 'ACTIVE',
+  version: 1,
+  ...over,
 });
 const member = (over: Partial<Member> = {}): Member => ({
-  id: 'm1', code: 'MEM-0001', fullName: 'Asha Rao', dob: '1990-05-01', audience: 'ADULTS', isMinor: false, phone: null, email: null, address: null,
-  homeBranchId: 'b1', status: 'ACTIVE', guardian: null, activeSubscriptionId: null, nextSubscriptionId: null, subscriptionEndsAt: null,
-  activeLoanCount: 0, allocatedCount: 0, waitingCount: 0, lifetimeLoans: 0, lifetimeExchanges: 0, ...over,
+  id: 'm1',
+  code: 'MEM-0001',
+  fullName: 'Asha Rao',
+  dob: '1990-05-01',
+  audience: 'ADULTS',
+  isMinor: false,
+  phone: null,
+  email: null,
+  address: null,
+  homeBranchId: 'b1',
+  status: 'ACTIVE',
+  guardian: null,
+  activeSubscriptionId: null,
+  nextSubscriptionId: null,
+  subscriptionEndsAt: null,
+  activeLoanCount: 0,
+  allocatedCount: 0,
+  waitingCount: 0,
+  lifetimeLoans: 0,
+  lifetimeExchanges: 0,
+  ...over,
 });
 const sub = (over: Partial<Subscription> = {}): Subscription => ({
-  id: 's1', memberId: 'm1', planId: 'p2', planVersion: 1,
+  id: 's1',
+  memberId: 'm1',
+  planId: 'p2',
+  planVersion: 1,
   planSnapshot: { name: 'Reader', duration: 'QUARTERLY', months: 3, priceMinor: 80000, depositMinor: 100000, maxSimultaneousBooks: 4 },
-  kind: 'NEW', status: 'ACTIVE', amountDue: { subscriptionMinor: 80000, depositMinor: 0, totalMinor: 80000 },
-  startAt: days(-85), endAt: days(5), exchangesThisTerm: 0, ...over,
+  kind: 'NEW',
+  status: 'ACTIVE',
+  amountDue: { subscriptionMinor: 80000, depositMinor: 0, totalMinor: 80000 },
+  startAt: days(-85),
+  endAt: days(5),
+  exchangesThisTerm: 0,
+  ...over,
 });
 const ALL: Permission[] = ['subscriptions.manage', 'payments.recordOffline', 'deposits.view'];
 const changed = vi.fn();
@@ -174,7 +210,11 @@ describe('selling a plan and taking the payment in one step', () => {
 
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toMatchObject({
-      action: 'subscriptions-create', orgId: 'o1', memberId: 'm1', planId: 'p1', duration: 'MONTHLY',
+      action: 'subscriptions-create',
+      orgId: 'o1',
+      memberId: 'm1',
+      planId: 'p1',
+      duration: 'MONTHLY',
       payment: { method: 'OFFLINE_UPI', amountMinor: 130000, reference: 'UPI123456' },
     });
     expect(await screen.findByText(lt.paymentRecorded)).toBeInTheDocument();
@@ -204,7 +244,12 @@ describe('selling a plan and taking the payment in one step', () => {
 
   it('starts a renewal on the plan and option the member has, when they are still on offer', async () => {
     const user = userEvent.setup();
-    const reader = plan('p2', 'Reader', { options: [{ duration: 'MONTHLY', priceMinor: 30000 }, { duration: 'QUARTERLY', priceMinor: 80000 }] });
+    const reader = plan('p2', 'Reader', {
+      options: [
+        { duration: 'MONTHLY', priceMinor: 30000 },
+        { duration: 'QUARTERLY', priceMinor: 80000 },
+      ],
+    });
     world.plans = [plan('p1', 'Monthly Two'), reader];
     world.deposit = { balanceMinor: 100000, status: 'OPEN' };
     const { unmount } = render(<Card m={member({ activeSubscriptionId: 's1' })} subs={[sub()]} />);
@@ -239,7 +284,10 @@ describe('selling a plan and taking the payment in one step', () => {
 
   it('people who may not take payments or see deposits keep the two steps, and the deposit is not read', async () => {
     const user = userEvent.setup();
-    for (const perms of [['subscriptions.manage', 'deposits.view'], ['subscriptions.manage', 'payments.recordOffline']] as Permission[][]) {
+    for (const perms of [
+      ['subscriptions.manage', 'deposits.view'],
+      ['subscriptions.manage', 'payments.recordOffline'],
+    ] as Permission[][]) {
       calls.length = 0;
       const { unmount } = render(<Card perms={perms} />);
       const dialog = await openDialog(user);
@@ -393,11 +441,35 @@ describe('selling a plan and taking the payment in one step', () => {
 
 // 2026-12-19: member discounts and GST added on top (docs/INVOICES.md §4, §6).
 const discount = (id: string, name: string, over: Record<string, unknown> = {}) => ({
-  id, name, kind: 'PERCENT', percent: 10, amountMinor: null, planIds: [], validFrom: null, validTo: null, status: 'ACTIVE', note: '', ...over,
+  id,
+  name,
+  kind: 'PERCENT',
+  percent: 10,
+  amountMinor: null,
+  planIds: [],
+  validFrom: null,
+  validTo: null,
+  status: 'ACTIVE',
+  note: '',
+  ...over,
 });
 const quoteFor = (over: Record<string, unknown> = {}) => ({
-  duration: 'MONTHLY', months: 1, listPriceMinor: 30000, promoMinor: 0, promoLabel: null, memberDiscountMinor: 0, referralMinor: 0, priceMinor: 30000,
-  taxMinor: 0, taxRateBps: null, subscriptionMinor: 30000, depositMinor: 100000, totalMinor: 130000, bonusDays: 0, discount: null, ...over,
+  duration: 'MONTHLY',
+  months: 1,
+  listPriceMinor: 30000,
+  promoMinor: 0,
+  promoLabel: null,
+  memberDiscountMinor: 0,
+  referralMinor: 0,
+  priceMinor: 30000,
+  taxMinor: 0,
+  taxRateBps: null,
+  subscriptionMinor: 30000,
+  depositMinor: 100000,
+  totalMinor: 130000,
+  bonusDays: 0,
+  discount: null,
+  ...over,
 });
 
 describe('member discounts and GST at the counter', () => {
@@ -406,7 +478,15 @@ describe('member discounts and GST at the counter', () => {
     world.discounts = [discount('d1', 'Staff family'), discount('d2', 'Old offer', { validTo: '2026-01-31' }), discount('d3', 'Other plan', { planIds: ['p9'] })];
     world.quote = (_plan, _duration, discountId) =>
       discountId
-        ? quoteFor({ memberDiscountMinor: 3000, priceMinor: 27000, taxMinor: 4860, taxRateBps: 1800, subscriptionMinor: 31860, totalMinor: 131860, discount: { discountId: 'd1', name: 'Staff family', offMinor: 3000, needsApproval: false } })
+        ? quoteFor({
+            memberDiscountMinor: 3000,
+            priceMinor: 27000,
+            taxMinor: 4860,
+            taxRateBps: 1800,
+            subscriptionMinor: 31860,
+            totalMinor: 131860,
+            discount: { discountId: 'd1', name: 'Staff family', offMinor: 3000, needsApproval: false },
+          })
         : quoteFor({ taxMinor: 5400, taxRateBps: 1800, subscriptionMinor: 35400, totalMinor: 135400 });
     render(<Card />);
     const dialog = await openDialog(user);
@@ -414,7 +494,11 @@ describe('member discounts and GST at the counter', () => {
     expect(await within(dialog).findByRole('button', { name: pay(135400) })).toBeEnabled();
     expect(fact(dialog, iv.gstOnTop('18%'))).toHaveTextContent(money(5400));
     const choice = within(dialog).getByLabelText(iv.saleDiscount);
-    expect(within(choice).getAllByRole('option').map((o) => o.textContent)).toEqual([iv.noDiscount, `Staff family · ${iv.offText(discount('d1', 'x') as never, money)}`]);
+    expect(
+      within(choice)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([iv.noDiscount, `Staff family · ${iv.offText(discount('d1', 'x') as never, money)}`]);
 
     await user.selectOptions(choice, 'd1');
     expect(await within(dialog).findByRole('button', { name: pay(131860) })).toBeEnabled();
@@ -430,7 +514,11 @@ describe('member discounts and GST at the counter', () => {
     const user = userEvent.setup();
     world.discounts = [discount('d1', 'Half price', { percent: 50 })];
     world.quote = (_plan, _duration, discountId) =>
-      quoteFor(discountId ? { memberDiscountMinor: 15000, priceMinor: 15000, subscriptionMinor: 15000, totalMinor: 115000, discount: { discountId: 'd1', name: 'Half price', offMinor: 15000, needsApproval: true } } : {});
+      quoteFor(
+        discountId
+          ? { memberDiscountMinor: 15000, priceMinor: 15000, subscriptionMinor: 15000, totalMinor: 115000, discount: { discountId: 'd1', name: 'Half price', offMinor: 15000, needsApproval: true } }
+          : {},
+      );
     render(<Card />);
     const dialog = await openDialog(user);
     await user.selectOptions(await within(dialog).findByLabelText(iv.saleDiscount), 'd1');

@@ -120,10 +120,30 @@ export class OrgDay {
   queues() {
     const o = (name: string) => db.collection(`orgs/${this.orgId}/${name}`);
     return {
-      deposits: () => this.queue('deposits', () => o('depositAdjustments').where('status', '==', 'PENDING').limit(QUEUE_LIMIT).get(), (d) => [d.get('proposedBy')]),
-      leave: () => this.queue('leave', () => o('leaveRequests').where('status', '==', 'PENDING').limit(QUEUE_LIMIT).get(), (d) => [d.get('employeeUid')]),
-      corrections: () => this.queue('corrections', () => o('attendanceCorrections').where('status', '==', 'PENDING').limit(QUEUE_LIMIT).get(), (d) => [d.get('employeeUid')]),
-      payroll: () => this.queue('payroll', () => o('payrollRuns').where('status', '==', 'SUBMITTED').limit(QUEUE_LIMIT).get(), (d) => [d.get('preparedBy'), d.get('submittedBy')]),
+      deposits: () =>
+        this.queue(
+          'deposits',
+          () => o('depositAdjustments').where('status', '==', 'PENDING').limit(QUEUE_LIMIT).get(),
+          (d) => [d.get('proposedBy')],
+        ),
+      leave: () =>
+        this.queue(
+          'leave',
+          () => o('leaveRequests').where('status', '==', 'PENDING').limit(QUEUE_LIMIT).get(),
+          (d) => [d.get('employeeUid')],
+        ),
+      corrections: () =>
+        this.queue(
+          'corrections',
+          () => o('attendanceCorrections').where('status', '==', 'PENDING').limit(QUEUE_LIMIT).get(),
+          (d) => [d.get('employeeUid')],
+        ),
+      payroll: () =>
+        this.queue(
+          'payroll',
+          () => o('payrollRuns').where('status', '==', 'SUBMITTED').limit(QUEUE_LIMIT).get(),
+          (d) => [d.get('preparedBy'), d.get('submittedBy')],
+        ),
       documents: () =>
         this.queue(
           'documents',

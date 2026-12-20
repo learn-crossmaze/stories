@@ -44,8 +44,16 @@ const { ApiError } = await import('../data/api');
 const { AUTO_CHECK, CollectOnlineDialog } = await import('../admin/members/OnlinePayments');
 
 const request = (over: Record<string, unknown> = {}) => ({
-  requestId: 'qr_1', channel: 'QR', url: null, qrImageUrl: 'https://rzp.io/qr/1.png', amountMinor: 130000, status: 'OPEN', sentTo: { sms: null, email: null },
-  expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(), mode: 'test', ...over,
+  requestId: 'qr_1',
+  channel: 'QR',
+  url: null,
+  qrImageUrl: 'https://rzp.io/qr/1.png',
+  amountMinor: 130000,
+  status: 'OPEN',
+  sentTo: { sms: null, email: null },
+  expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+  mode: 'test',
+  ...over,
 });
 const checks = () => world.asked.filter((a) => a.action === 'payments-checkRequest');
 const snapshot = (fields: Record<string, unknown>): Snapshot => ({ exists: () => true, get: (field) => fields[field] });

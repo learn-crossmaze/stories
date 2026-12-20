@@ -274,13 +274,7 @@ function Standing({ orgId, data, onChanged }: { orgId: string; data: EnquiryDeta
       {dialog === 'visit' && <VisitDialog orgId={orgId} e={e} onClose={() => setDialog(null)} onDone={onChanged} />}
       {dialog === 'lost' && <LostDialog orgId={orgId} e={e} onClose={() => setDialog(null)} onDone={onChanged} />}
       {dialog === 'member' && (
-        <MemberDialog
-          orgId={orgId}
-          branchId={e.branchId}
-          enquiry={{ id: e.id, name: e.name, phone: e.phone, email: e.email }}
-          onClose={() => setDialog(null)}
-          onSaved={() => onChanged()}
-        />
+        <MemberDialog orgId={orgId} branchId={e.branchId} enquiry={{ id: e.id, name: e.name, phone: e.phone, email: e.email }} onClose={() => setDialog(null)} onSaved={() => onChanged()} />
       )}
     </section>
   );
@@ -366,7 +360,8 @@ export function EnquiryPage() {
               <ul className="plain-list">
                 {data.samePhone.map((s) => (
                   <li key={s.id}>
-                    <Link to={paths.adminEnquiry(s.id)}>{s.name}</Link> <EnquiryStatusBadge status={s.status} /> <span className="muted small">{`${branchName(s.branchId)} · ${shown(s.createdAt)}`}</span>
+                    <Link to={paths.adminEnquiry(s.id)}>{s.name}</Link> <EnquiryStatusBadge status={s.status} />{' '}
+                    <span className="muted small">{`${branchName(s.branchId)} · ${shown(s.createdAt)}`}</span>
                   </li>
                 ))}
               </ul>

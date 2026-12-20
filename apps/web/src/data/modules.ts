@@ -40,8 +40,7 @@ export function configOf(data: Record<string, unknown> | undefined): ModuleConfi
  * A module's state while nothing is stored for it: On, but for a module added after the switches (`isNew`), which
  * stays Off on the live project until a Super Admin switches it on (the emulators show it, to try it out).
  */
-export const standardState = (key: ModuleKey, production = !env.useEmulators): ModuleState =>
-  (MODULES[key] as ModuleDef).isNew && production ? 'OFF' : 'ON';
+export const standardState = (key: ModuleKey, production = !env.useEmulators): ModuleState => ((MODULES[key] as ModuleDef).isNew && production ? 'OFF' : 'ON');
 
 /** One switch for the whole organization, no branch of its own (the server's `orgWide`, e.g. policy circulars). */
 export const orgWideOnly = (key: ModuleKey) => !!(MODULES[key] as ModuleDef).orgWide;

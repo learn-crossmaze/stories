@@ -7,19 +7,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
 import { ApiError } from '../../data/api';
-import {
-  createEnquiry,
-  dueFollowUps,
-  type Enquiry,
-  enquiryForm,
-  type EnquiryInput,
-  type EnquiryStatus,
-  listEnquiries,
-  type ListView,
-  SOURCES,
-  STATUSES,
-  updateEnquiry,
-} from '../../data/enquiries';
+import { createEnquiry, dueFollowUps, type Enquiry, enquiryForm, type EnquiryInput, type EnquiryStatus, listEnquiries, type ListView, SOURCES, STATUSES, updateEnquiry } from '../../data/enquiries';
 import { paths } from '../../paths';
 import { todayIST } from '../../shared/dates';
 import { day } from '../../shared/format';
@@ -40,7 +28,19 @@ export const shown = (v: string | number | null) => (v === null ? '—' : day(ty
 const blank = (): EnquiryInput => ({ source: 'WALK_IN', name: '', phone: '', email: '', interests: { children: false, adult: false, planId: null }, notes: '', ownerUid: null });
 
 /** The form to add an enquiry at a branch, or to change one (`existing`). */
-export function EnquiryDialog({ orgId, branchId, existing, onClose, onSaved }: { orgId: string; branchId: string; existing?: Enquiry; onClose: () => void; onSaved: (enquiryId: string, name: string) => void }) {
+export function EnquiryDialog({
+  orgId,
+  branchId,
+  existing,
+  onClose,
+  onSaved,
+}: {
+  orgId: string;
+  branchId: string;
+  existing?: Enquiry;
+  onClose: () => void;
+  onSaved: (enquiryId: string, name: string) => void;
+}) {
   const options = useAsync(() => enquiryForm(orgId, branchId), [orgId, branchId]);
   const [f, setF] = useState<EnquiryInput>(() =>
     existing
@@ -61,7 +61,10 @@ export function EnquiryDialog({ orgId, branchId, existing, onClose, onSaved }: {
   const [touched, setTouched] = useState(false);
   /** The server found someone with this number: what it said, and the save waits for "anyway". */
   const [duplicate, setDuplicate] = useState<string | null>(null);
-  const set = <K extends keyof EnquiryInput>(k: K) => (v: EnquiryInput[K]) => setF((s) => ({ ...s, [k]: v }));
+  const set =
+    <K extends keyof EnquiryInput>(k: K) =>
+    (v: EnquiryInput[K]) =>
+      setF((s) => ({ ...s, [k]: v }));
   const errors = {
     name: f.name.trim().length >= 2 ? undefined : t.required,
     phone: !f.phone.trim() && !f.email.trim() ? eq.phoneHint : undefined,
@@ -74,7 +77,12 @@ export function EnquiryDialog({ orgId, branchId, existing, onClose, onSaved }: {
     try {
       const r = existing
         ? await updateEnquiry(orgId, existing.id, existing.version, input, anyway)
-        : await createEnquiry(orgId, branchId, input, { referrerCode: f.source === 'REFERRAL' ? referrerCode.trim() : '', followUpOn: followUpOn || null, followUpNote: followUpNote.trim(), allowDuplicate: anyway });
+        : await createEnquiry(orgId, branchId, input, {
+            referrerCode: f.source === 'REFERRAL' ? referrerCode.trim() : '',
+            followUpOn: followUpOn || null,
+            followUpNote: followUpNote.trim(),
+            allowDuplicate: anyway,
+          });
       onSaved(r.enquiryId, input.name);
       onClose();
     } catch (e) {
@@ -96,10 +104,19 @@ export function EnquiryDialog({ orgId, branchId, existing, onClose, onSaved }: {
         <div className="span-2">
           <TextField name="name" label={eq.name} value={f.name} onChange={set('name')} error={err('name')} autoComplete="off" />
         </div>
-        <TextField name="phone" label={eq.phone} type="tel" value={f.phone} onChange={(v) => {
+        <TextField
+          name="phone"
+          label={eq.phone}
+          type="tel"
+          value={f.phone}
+          onChange={(v) => {
             setDuplicate(null);
             set('phone')(v);
-          }} error={err('phone')} hint={eq.phoneHint} autoComplete="off" />
+          }}
+          error={err('phone')}
+          hint={eq.phoneHint}
+          autoComplete="off"
+        />
         <TextField name="email" label={eq.email} type="email" value={f.email} onChange={set('email')} autoComplete="off" />
         <SelectField name="source" label={eq.heardFrom} value={f.source} onChange={set('source')} options={SOURCES.map((s) => ({ value: s, label: eq.source[s] }))} />
         <SelectField
@@ -190,7 +207,12 @@ function EnquiryList({ orgId, branchId, view, status }: { orgId: string; branchI
               <td className="nowrap">{shown(e.createdAt)}</td>
               <td>
                 <Link to={paths.adminEnquiry(e.id)}>{e.name}</Link>
-                {e.referrer && <span className="muted small"> · {eq.referredBy} {e.referrer.name}</span>}
+                {e.referrer && (
+                  <span className="muted small">
+                    {' '}
+                    · {eq.referredBy} {e.referrer.name}
+                  </span>
+                )}
               </td>
               <td className="nowrap">{e.phone ? <PhoneLink number={e.phone} name={e.name} /> : e.email}</td>
               <td>{eq.source[e.source]}</td>

@@ -166,8 +166,19 @@ export const iso = (t: unknown) => (t instanceof Timestamp ? t.toDate().toISOStr
 export function incidentRow(d: DocumentSnapshot) {
   const i = d.data() as Incident & { createdAt?: unknown };
   return {
-    id: d.id, number: i.number, branchId: i.branchId, occurredOn: i.occurredOn, occurredAt: i.occurredAt, kind: i.kind, severity: i.severity,
-    place: i.place, status: i.status, restricted: i.restricted, handler: i.handler, reportedBy: i.reportedBy,
-    openActions: i.actions.filter((a) => !a.done).length, createdAt: iso(i.createdAt),
+    id: d.id,
+    number: i.number,
+    branchId: i.branchId,
+    occurredOn: i.occurredOn,
+    occurredAt: i.occurredAt,
+    kind: i.kind,
+    severity: i.severity,
+    place: i.place,
+    status: i.status,
+    restricted: i.restricted,
+    handler: i.handler,
+    reportedBy: i.reportedBy,
+    openActions: i.actions.filter((a) => !a.done).length,
+    createdAt: iso(i.createdAt),
   };
 }

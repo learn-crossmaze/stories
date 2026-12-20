@@ -22,7 +22,11 @@ export function sampleInputs(schema: z.ZodType, ids: Record<string, string>, ext
   if (def.type !== 'object') return [base];
   const variants = Object.entries(def.shape as Record<string, z.ZodType>).flatMap(([key, field]) => {
     const f = defOf(field);
-    return f.type === 'enum' ? Object.values(f.entries as Record<string, unknown>).slice(1).map((v) => ({ ...base, [key]: v })) : [];
+    return f.type === 'enum'
+      ? Object.values(f.entries as Record<string, unknown>)
+          .slice(1)
+          .map((v) => ({ ...base, [key]: v }))
+      : [];
   });
   return [base, ...variants.filter((v) => accepts(schema, v))];
 }
@@ -88,9 +92,7 @@ function sample(schema: z.ZodType, key: string, ids: Record<string, string>, ind
       return out;
     }
     case 'array': {
-      const min = ((def.checks as { _zod: { def: { check: string; minimum?: number } } }[] | undefined) ?? [])
-        .map((c) => c._zod.def)
-        .find((c) => c.check === 'min_length')?.minimum ?? 0;
+      const min = ((def.checks as { _zod: { def: { check: string; minimum?: number } } }[] | undefined) ?? []).map((c) => c._zod.def).find((c) => c.check === 'min_length')?.minimum ?? 0;
       return Array.from({ length: min }, (_, i) => sample(inner('element'), key, ids, i));
     }
     case 'tuple':

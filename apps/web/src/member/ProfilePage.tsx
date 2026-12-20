@@ -108,11 +108,7 @@ export function ProfilePage() {
                   <PhoneLink number={current.branch.phone} name={current.branch.name} />
                 </div>
               )}
-              {current.branch.address && (
-                <div className="muted small">
-                  {[current.branch.address.line1, current.branch.address.city, current.branch.address.postalCode].filter(Boolean).join(', ')}
-                </div>
-              )}
+              {current.branch.address && <div className="muted small">{[current.branch.address.line1, current.branch.address.city, current.branch.address.postalCode].filter(Boolean).join(', ')}</div>}
             </dd>
             <dt>{t.meBorrowedSoFar}</dt>
             <dd>{t.meLifetime(current.member.lifetimeLoans, current.member.lifetimeExchanges)}</dd>

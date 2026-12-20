@@ -28,8 +28,7 @@ export const reviewActionMachine = new StateMachine<ReviewActionStatus>({
   title: 'action point',
   collection: 'orgs/{orgId}/reviewActions',
   summary:
-    "Something to do raised in a branch's weekly review, with an owner and a due date. It comes back on every later week's review " +
-    'until it is marked done (overdue once its date has passed).',
+    "Something to do raised in a branch's weekly review, with an owner and a due date. It comes back on every later week's review " + 'until it is marked done (overdue once its date has passed).',
   states: { OPEN: 'to do', DONE: 'done' },
   initial: ['OPEN'],
   transitions: [

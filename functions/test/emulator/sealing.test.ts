@@ -35,14 +35,20 @@ const AADHAAR = '234123412346';
 
 const privateDoc = (branchId: string, name: 'razorpay' | 'whatsapp' | 'delivery') => db.doc(`orgs/${org}/branches/${branchId}/private/${name}`);
 const index = (key: string) => db.doc(`orgs/${org}/aadhaarIndex/${key}`);
-const gateway = (extra: Record<string, unknown> = {}, branchId = central) =>
-  call(online.setGateway, sa, { orgId: org, branchId, enabled: true, ...RZP, notifySms: true, notifyEmail: true, ...extra });
-const connect = (extra: Record<string, unknown> = {}) =>
-  call(wsettings.saveConnection, bm, { orgId: org, branchId: central, enabled: true, language: 'en', ...WA, ...extra });
+const gateway = (extra: Record<string, unknown> = {}, branchId = central) => call(online.setGateway, sa, { orgId: org, branchId, enabled: true, ...RZP, notifySms: true, notifyEmail: true, ...extra });
+const connect = (extra: Record<string, unknown> = {}) => call(wsettings.saveConnection, bm, { orgId: org, branchId: central, enabled: true, language: 'en', ...WA, ...extra });
 const delivery = (extra: Record<string, unknown> = {}) =>
   call(dsettings.saveSettings, bm, {
-    orgId: org, branchId: central, enabled: true, feeMinor: 0, pincodes: [], slots: [], location: { lat: 12.97, lng: 77.59 },
-    methods: { OWN: true, MANUAL: true }, couriers: { PORTER: { enabled: true, environment: 'TEST', apiKey: PORTER_KEY } }, ...extra,
+    orgId: org,
+    branchId: central,
+    enabled: true,
+    feeMinor: 0,
+    pincodes: [],
+    slots: [],
+    location: { lat: 12.97, lng: 77.59 },
+    methods: { OWN: true, MANUAL: true },
+    couriers: { PORTER: { enabled: true, environment: 'TEST', apiKey: PORTER_KEY } },
+    ...extra,
   });
 async function register(fullName: string, aadhaar = '') {
   const phone = `98${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
@@ -202,9 +208,7 @@ describe('saved secrets that no longer open (another key, or copied from elsewhe
     await expect(connect({ appSecret: '' })).rejects.toThrow(/^The saved app secret can't be read any more\. Paste/);
     await expect(gateway({ keySecret: '', webhookSecret: '' })).rejects.toThrow(/^The saved key secret and webhook secret can't be read any more\. Enter them again\.$/);
     await expect(gateway({ webhookSecret: '' })).rejects.toThrow(/^The saved webhook secret can't be read any more\. Enter it again\.$/);
-    await expect(delivery({ couriers: { PORTER: { enabled: true, environment: 'TEST', apiKey: '' } } })).rejects.toThrow(
-      /^The saved Porter API key can't be read any more\. Paste the Porter API key/,
-    );
+    await expect(delivery({ couriers: { PORTER: { enabled: true, environment: 'TEST', apiKey: '' } } })).rejects.toThrow(/^The saved Porter API key can't be read any more\. Paste the Porter API key/);
     expect(await Promise.all((['razorpay', 'whatsapp', 'delivery'] as const).map(async (n) => (await privateDoc(central, n).get()).data()))).toEqual(before);
 
     // Entered again: saved under the functions' key. The verify token and the delivery webhook token, which no one
@@ -276,16 +280,32 @@ describe('the one-off migration (tools/sealing.ts)', () => {
     await index(aadhaarKey(org, AADHAAR)).delete();
     await index(legacyAadhaarKey(org, AADHAAR)).set({ memberId: asha });
     await index('0'.repeat(64)).set({ memberId: 'gone' });
-    const snapshot = async () => JSON.stringify(await Promise.all([
-      ...(['razorpay', 'whatsapp', 'delivery'] as const).map(async (n) => (await privateDoc(central, n).get()).data()),
-      db.collection(`orgs/${org}/aadhaarIndex`).get().then((s) => s.docs.map((d) => [d.id, d.data()])),
-    ]));
+    const snapshot = async () =>
+      JSON.stringify(
+        await Promise.all([
+          ...(['razorpay', 'whatsapp', 'delivery'] as const).map(async (n) => (await privateDoc(central, n).get()).data()),
+          db
+            .collection(`orgs/${org}/aadhaarIndex`)
+            .get()
+            .then((s) => s.docs.map((d) => [d.id, d.data()])),
+        ]),
+      );
     const before = await snapshot();
 
     const dry = await sealStoredSecrets({ apply: false });
     expect(dry).toMatchObject({
-      orgs: 1, branches: 2, keyChecked: 2, sealed: 7, alreadySealed: 2, unknownFields: [`orgs/${org}/branches/${central}/private/razorpay note`],
-      members: 2, rekeyed: 1, legacyRemoved: 1, indexDone: 1, conflicts: [], strays: 1,
+      orgs: 1,
+      branches: 2,
+      keyChecked: 2,
+      sealed: 7,
+      alreadySealed: 2,
+      unknownFields: [`orgs/${org}/branches/${central}/private/razorpay note`],
+      members: 2,
+      rekeyed: 1,
+      legacyRemoved: 1,
+      indexDone: 1,
+      conflicts: [],
+      strays: 1,
     });
     expect(await snapshot()).toBe(before);
 

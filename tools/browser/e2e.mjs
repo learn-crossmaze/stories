@@ -56,7 +56,9 @@ export async function run(s, { chosen }) {
     }
     for (const w of windows) await w.context.close();
     results.push({ name: flow.name, ok, error, problems, seconds: Math.round((Date.now() - started) / 100) / 10 });
-    console.log(`${ok ? 'PASS' : 'FAIL'}  ${flow.name} (${results.at(-1).seconds} s)${error ? `\n      ${error}` : ''}${problems.length ? `\n      page or server errors: ${problems.join('; ')}` : ''}`);
+    console.log(
+      `${ok ? 'PASS' : 'FAIL'}  ${flow.name} (${results.at(-1).seconds} s)${error ? `\n      ${error}` : ''}${problems.length ? `\n      page or server errors: ${problems.join('; ')}` : ''}`,
+    );
   }
   await browser.close();
   writeFileSync(join(OUT, 'e2e.json'), `${JSON.stringify(results, null, 1)}\n`);

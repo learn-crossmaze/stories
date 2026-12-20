@@ -70,10 +70,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   }, [reload]);
   // While another organization's answer is on its way, the previous one is not shown as this one's.
   const { data, error, loading, refreshing } = state;
-  const value = useMemo<Shared>(
-    () => ({ data: loading ? undefined : data, error, loading, refreshing, cached: false, reload }),
-    [data, error, loading, refreshing, reload],
-  );
+  const value = useMemo<Shared>(() => ({ data: loading ? undefined : data, error, loading, refreshing, cached: false, reload }), [data, error, loading, refreshing, reload]);
   return <OnboardingContext.Provider value={value}>{children}</OnboardingContext.Provider>;
 }
 

@@ -10,8 +10,7 @@ export type DatesTable = Record<string, string[]>;
 /** Picks each occasion's dates out of Google's calendar (dates.json `events`, keyed by Google's names). */
 export function datesTable(events: Record<string, string[]>, list: Schedule[]): DatesTable {
   const table: DatesTable = {};
-  for (const o of list)
-    if ('calendar' in o.when) table[o.id] = [...new Set(o.when.calendar.flatMap((name) => events[name] ?? []))].sort();
+  for (const o of list) if ('calendar' in o.when) table[o.id] = [...new Set(o.when.calendar.flatMap((name) => events[name] ?? []))].sort();
   return table;
 }
 

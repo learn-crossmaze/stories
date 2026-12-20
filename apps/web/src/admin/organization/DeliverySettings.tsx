@@ -43,8 +43,14 @@ function Form({ orgId, branchId, view, onSaved }: { orgId: string; branchId: str
     await saveDeliverySettings(orgId, branchId, {
       enabled,
       feeMinor: toMinor(fee || '0'),
-      pincodes: pincodes.split(/[\s,]+/).map((p) => p.trim()).filter(Boolean),
-      slots: slots.split('\n').map((x) => x.trim()).filter(Boolean),
+      pincodes: pincodes
+        .split(/[\s,]+/)
+        .map((p) => p.trim())
+        .filter(Boolean),
+      slots: slots
+        .split('\n')
+        .map((x) => x.trim())
+        .filter(Boolean),
       location,
       methods,
       feeBands: bands.filter((b) => b.upToKm.trim()).map((b) => ({ upToKm: Number(b.upToKm), feeMinor: toMinor(b.fee || '0') })),

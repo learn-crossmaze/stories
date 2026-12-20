@@ -70,13 +70,10 @@ export async function branchTargets(orgId: string): Promise<Record<string, Targe
   const snap = await getDoc(doc(db(), `orgs/${orgId}/config/targets`));
   const all = snap.get('branches') as Record<string, Record<string, unknown>> | undefined;
   if (!all || typeof all !== 'object') return {};
-  return Object.fromEntries(
-    Object.entries(all).map(([b, v]) => [b, { newMembers: whole(v?.newMembers), renewalRate: whole(v?.renewalRate), issues: whole(v?.issues) }]),
-  );
+  return Object.fromEntries(Object.entries(all).map(([b, v]) => [b, { newMembers: whole(v?.newMembers), renewalRate: whole(v?.renewalRate), issues: whole(v?.issues) }]));
 }
 
-export const setTargets = (orgId: string, branchId: string, targets: Targets) =>
-  command<{ branchId: string; targets: Targets }>('insights-setTargets', { orgId, branchId, ...targets });
+export const setTargets = (orgId: string, branchId: string, targets: Targets) => command<{ branchId: string; targets: Targets }>('insights-setTargets', { orgId, branchId, ...targets });
 
 export interface MembersOverview {
   stages: { all: number; active: number; endingSoon: number; endingWeek: number; lapsed: number; none: number };
@@ -117,16 +114,7 @@ export interface MonthFigures {
   attendance: { finalized: boolean; people: number | null; presentDays: number; lateDays: number; leaveDays: number; absentDays: number } | null;
 }
 
-export type AttentionKey =
-  | 'lapsed'
-  | 'renewalRate'
-  | 'newMembersBelowTarget'
-  | 'issuesBelowTarget'
-  | 'issuesDown'
-  | 'joinedDown'
-  | 'paymentsDown'
-  | 'lateUp'
-  | 'attendanceNotFinalized';
+export type AttentionKey = 'lapsed' | 'renewalRate' | 'newMembersBelowTarget' | 'issuesBelowTarget' | 'issuesDown' | 'joinedDown' | 'paymentsDown' | 'lateUp' | 'attendanceNotFinalized';
 
 export interface Attention {
   key: AttentionKey;

@@ -18,7 +18,12 @@ const root = import.meta.dirname;
 /** This build's id: a hash of the built file names (each carries a hash of its content), so it changes whenever the app does. */
 const idOf = (fileNames: string[]) =>
   createHash('sha256')
-    .update(fileNames.filter((name) => !name.endsWith('.html')).sort().join('\n'))
+    .update(
+      fileNames
+        .filter((name) => !name.endsWith('.html'))
+        .sort()
+        .join('\n'),
+    )
     .digest('hex')
     .slice(0, 12);
 

@@ -137,10 +137,7 @@ export async function joined(orgId: string, branchId: string, span: Span): Promi
  */
 export async function renewals(orgId: string, branchId: string, span: Span) {
   const subs = col(orgId, 'subscriptions').where('branchId', '==', branchId);
-  const [due, renewed] = await Promise.all([
-    count(within(subs.where('status', 'in', ['ACTIVE', 'EXPIRED']), 'endAt', span)),
-    count(within(subs.where('kind', '==', 'RENEWAL'), 'startAt', span)),
-  ]);
+  const [due, renewed] = await Promise.all([count(within(subs.where('status', 'in', ['ACTIVE', 'EXPIRED']), 'endAt', span)), count(within(subs.where('kind', '==', 'RENEWAL'), 'startAt', span))]);
   return { due, renewed };
 }
 
@@ -167,7 +164,12 @@ export async function received(orgId: string, branchId: string, span: Span) {
 // ---------------------------------------------------------------- deliveries (delivery.manage)
 
 /** Home deliveries open at the branch now: waiting to go out, out, or on their way back. */
-export const openDeliveries = (orgId: string, branchId: string) => count(deliveriesCol(orgId).where('branchId', '==', branchId).where('status', 'in', [...OPEN_STATUSES]));
+export const openDeliveries = (orgId: string, branchId: string) =>
+  count(
+    deliveriesCol(orgId)
+      .where('branchId', '==', branchId)
+      .where('status', 'in', [...OPEN_STATUSES]),
+  );
 
 /** Deliveries waiting to be dispatched, and bags waiting to be received back (the menu's counts). */
 export async function deliveryQueue(orgId: string, branchId: string) {

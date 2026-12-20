@@ -13,7 +13,16 @@ import { birthdaysOn } from '../../src/records/birthdays.js';
 // (D46), and the files of payslips downloaded together (D49).
 
 describe('member facts', () => {
-  const adult = { status: 'ACTIVE', dob: '1990-05-01', phone: '+919876543210', email: 'a@example.test', address: { line1: '1 MG Road', city: 'Pune' }, isMinor: false, guardian: null, aadhaarLast4: '1234' };
+  const adult = {
+    status: 'ACTIVE',
+    dob: '1990-05-01',
+    phone: '+919876543210',
+    email: 'a@example.test',
+    address: { line1: '1 MG Road', city: 'Pune' },
+    isMinor: false,
+    guardian: null,
+    aadhaarLast4: '1234',
+  };
 
   it('keeps the day and month of birth, and nothing missing for a full record', () => {
     expect(memberFacts(adult)).toEqual({ birthMD: '05-01', missingDetails: [] });
@@ -22,8 +31,11 @@ describe('member facts', () => {
     expect(monthDay(null)).toBeNull();
   });
 
-  it("lists what an adult lacks, a blank counting as missing", () => {
-    expect(memberFacts({ ...adult, phone: null, email: '  ', address: null, dob: null, aadhaarLast4: undefined })).toEqual({ birthMD: null, missingDetails: ['phone', 'email', 'dob', 'address', 'aadhaar'] });
+  it('lists what an adult lacks, a blank counting as missing', () => {
+    expect(memberFacts({ ...adult, phone: null, email: '  ', address: null, dob: null, aadhaarLast4: undefined })).toEqual({
+      birthMD: null,
+      missingDetails: ['phone', 'email', 'dob', 'address', 'aadhaar'],
+    });
   });
 
   it("asks a child only for a guardian, a date of birth and Aadhaar: the rest are the guardian's", () => {
@@ -119,7 +131,10 @@ describe('a zip of payslip files', () => {
 
 describe('payslips in one PDF', () => {
   it('puts each payslip on a page of its own, in one file', async () => {
-    const slip = (name: string, code: string) => ({ slip: { employeeCode: code, month: '2026-11', employeeName: name, earnings: [{ code: 'BASIC', name: 'Basic', amount: 30000 }], deductions: [], gross: 30000, net: 30000 }, ctx: { orgName: 'Stories', branchName: 'Central', draft: false } });
+    const slip = (name: string, code: string) => ({
+      slip: { employeeCode: code, month: '2026-11', employeeName: name, earnings: [{ code: 'BASIC', name: 'Basic', amount: 30000 }], deductions: [], gross: 30000, net: 30000 },
+      ctx: { orgName: 'Stories', branchName: 'Central', draft: false },
+    });
     const pdf = await payslipsPdf('Payslips 2026-11', [slip('Asha Rao', 'CEN-E0001'), slip('Ravi Menon', 'CEN-E0002'), slip('Zoya Khan', 'CEN-E0003')]);
     const doc = await PDFDocument.load(pdf);
     expect(doc.getPageCount()).toBe(3);

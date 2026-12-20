@@ -32,8 +32,7 @@ let sa: TestUser, owner: TestUser, lib: TestUser, northLib: TestUser, hr: TestUs
 let org: string, central: string, north: string;
 
 const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
-const register = (fields: Record<string, unknown>, homeBranchId = central) =>
-  call<{ memberId: string }>(members.register, owner, { orgId: org, homeBranchId, ...fields }).then((r) => r.memberId);
+const register = (fields: Record<string, unknown>, homeBranchId = central) => call<{ memberId: string }>(members.register, owner, { orgId: org, homeBranchId, ...fields }).then((r) => r.memberId);
 const member = async (memberId: string) => (await db.doc(`orgs/${org}/members/${memberId}`).get()).data()!;
 const employee = async (employeeId: string) => (await db.doc(`orgs/${org}/employees/${employeeId}`).get()).data()!;
 const employeeOf = async (u: TestUser) => (await db.collection(`orgs/${org}/employees`).where('uid', '==', u.uid).get()).docs[0].id;
@@ -174,7 +173,13 @@ describe('filling in older records (records-index)', () => {
   it('an employee once paid a salary needs bank details on file', async () => {
     const workerId = await employeeOf(worker);
     await call(payroll.saveSalary, hr, {
-      orgId: org, employeeId: workerId, effectiveFrom: '2025-04', pf: true, esi: true, pt: true, reason: 'Offer letter',
+      orgId: org,
+      employeeId: workerId,
+      effectiveFrom: '2025-04',
+      pf: true,
+      esi: true,
+      pt: true,
+      reason: 'Offer letter',
       earnings: [{ code: 'BASIC', name: 'Basic', amount: 20000 }],
     });
     await db.doc(`orgs/${org}/employees/${workerId}`).update({ onPayroll: FieldValue.delete(), birthMD: FieldValue.delete(), missingDetails: FieldValue.delete() });
@@ -201,13 +206,25 @@ describe('the facts follow every change to a record', () => {
     expect((await employee(workerId)).missingDetails).toEqual(['phone', 'dob', 'address', 'photo', 'aadhaar', 'pan', 'emergency']);
 
     await call(priv.setPrivate, hr, {
-      orgId: org, employeeId: workerId, dob: '1992-12-18', personalPhone: '9876500099', currentAddress: '12 MG Road, Bengaluru',
-      pan: 'ABCDE1234F', emergencyName: 'Ravi Kumar', emergencyPhone: '9876500098',
+      orgId: org,
+      employeeId: workerId,
+      dob: '1992-12-18',
+      personalPhone: '9876500099',
+      currentAddress: '12 MG Road, Bengaluru',
+      pan: 'ABCDE1234F',
+      emergencyName: 'Ravi Kumar',
+      emergencyPhone: '9876500098',
     });
     expect(await employee(workerId)).toMatchObject({ birthMD: '12-18', missingDetails: ['photo', 'aadhaar'] });
 
     await call(payroll.saveSalary, hr, {
-      orgId: org, employeeId: workerId, effectiveFrom: '2025-04', pf: true, esi: true, pt: true, reason: 'Offer letter',
+      orgId: org,
+      employeeId: workerId,
+      effectiveFrom: '2025-04',
+      pf: true,
+      esi: true,
+      pt: true,
+      reason: 'Offer letter',
       earnings: [{ code: 'BASIC', name: 'Basic', amount: 20000 }],
     });
     expect(await employee(workerId)).toMatchObject({ onPayroll: true, missingDetails: ['photo', 'aadhaar', 'bank'] });

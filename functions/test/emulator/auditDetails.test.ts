@@ -34,7 +34,10 @@ describe('writing an audit entry', () => {
     expect(byAction['salary.save'].data()).toMatchObject({ actorEmail: 'hr@stories.test', entityId: 'e1', branchId: 'cen', reason: 'Increment', hasDetails: true });
     expect(JSON.stringify(byAction['salary.save'].data())).not.toContain('34000');
     expect(await data(details('o1', byAction['salary.save'].id))).toEqual({
-      branchId: 'cen', need: 'salary.view', before: null, after: { effectiveFrom: '2026-10', monthlyGross: 34000 },
+      branchId: 'cen',
+      need: 'salary.view',
+      before: null,
+      after: { effectiveFrom: '2026-10', monthlyGross: 34000 },
     });
     expect(byAction['member.revealAadhaar'].get('hasDetails')).toBe(false);
     expect((await details('o1', byAction['member.revealAadhaar'].id).get()).exists).toBe(false);
@@ -50,8 +53,18 @@ describe('writing an audit entry', () => {
 describe('moving the details off old audit entries (one-off)', () => {
   // A line as the code wrote it before the details moved: everything on one document.
   const old = (action: string, branchId: string | null, before: unknown, after: unknown) => ({
-    actorUid: 'u-lib', actorEmail: 'lib@stories.test', requestId: null, action, entityType: 'x', entityId: 'e1', branchId, memberId: null,
-    before, after, reason: null, at: FieldValue.serverTimestamp(),
+    actorUid: 'u-lib',
+    actorEmail: 'lib@stories.test',
+    requestId: null,
+    action,
+    entityType: 'x',
+    entityId: 'e1',
+    branchId,
+    memberId: null,
+    before,
+    after,
+    reason: null,
+    at: FieldValue.serverTimestamp(),
   });
 
   beforeEach(async () => {
@@ -66,11 +79,18 @@ describe('moving the details off old audit entries (one-off)', () => {
     await db.runTransaction(async (tx) => recordAudit(tx, ctx, 'o1', { action: 'salary.save', entityType: 'employee', entityId: 'e2', branchId: 'cen', after: { monthlyGross: 50000 } }));
     // An organization whose own document is gone still has its log moved.
     await line('o2', 'c-1').set(old('payment.recordOffline', 'fr1', { status: 'PENDING_PAYMENT' }, { amountMinor: 130000, reference: 'UPI123' }));
-    await db.collection('platformAuditLogs').doc('p-1').set(old('book.update', null, { title: 'A' }, { title: 'B' }));
+    await db
+      .collection('platformAuditLogs')
+      .doc('p-1')
+      .set(old('book.update', null, { title: 'A' }, { title: 'B' }));
   });
 
   const counts = {
-    orgs: 2, entries: 14, moved: 12, cleared: 1, done: 1,
+    orgs: 2,
+    entries: 14,
+    moved: 12,
+    cleared: 1,
+    done: 1,
     byNeed: { 'salary.view': 1, 'members.view': 8, 'audit.view alone': 1, 'org.manage': 1, 'payments.view': 1 },
     unlisted: { 'book.lend': 1 },
   };

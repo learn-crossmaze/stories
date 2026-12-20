@@ -83,10 +83,7 @@ async function readReferrer(tx: Transaction, orgId: string, code: string): Promi
  */
 async function refuseDuplicate(tx: Transaction, actor: Actor, orgId: string, phone: string | null, selfId: string | null) {
   if (!phone) return;
-  const [same, member] = await Promise.all([
-    tx.get(enquiriesCol(orgId).where('phone', '==', phone).limit(20)),
-    tx.get(db.doc(`orgs/${orgId}/phoneIndex/${phone}`)),
-  ]);
+  const [same, member] = await Promise.all([tx.get(enquiriesCol(orgId).where('phone', '==', phone).limit(20)), tx.get(db.doc(`orgs/${orgId}/phoneIndex/${phone}`))]);
   const open = same.docs.filter((d) => d.id !== selfId && isOpenStatus(d.get('status') as string));
   for (const d of open) {
     if (await actor.can('enquiries.view', orgId, d.get('branchId') as string, tx)) {
@@ -208,7 +205,11 @@ export const due = query('enquiries-due', z.strictObject({ orgId: id, branchId: 
   if (input.mine) open = open.where('owner.uid', '==', actor.uid);
   const [todays, overdue] = await Promise.all([
     open.where('dueOn', '==', on).limit(DUE_TODAY_MAX).get(),
-    open.where('dueOn', '<', on).orderBy('dueOn', 'desc').limit(DUE_OVERDUE_MAX + 1).get(),
+    open
+      .where('dueOn', '<', on)
+      .orderBy('dueOn', 'desc')
+      .limit(DUE_OVERDUE_MAX + 1)
+      .get(),
   ]);
   const late = overdue.docs.slice(0, DUE_OVERDUE_MAX).reverse();
   const items = [...late, ...todays.docs].map((f) => ({
@@ -409,10 +410,20 @@ export const setStatus = command(
     const closing = status === 'LOST' ? open.docs : [];
     const visit = status === 'VISIT_BOOKED' && input.visitOn ? followUpsCol(input.orgId).doc() : null;
     if (visit) {
-      writeFollowUp(tx, input.orgId, visit.id, { enquiryId: snap.id, branchId: e.branchId, name: e.name, phone: e.phone, owner: e.owner, dueOn: input.visitOn!, note: input.note || 'Visit booked' }, actor.uid);
+      writeFollowUp(
+        tx,
+        input.orgId,
+        visit.id,
+        { enquiryId: snap.id, branchId: e.branchId, name: e.name, phone: e.phone, owner: e.owner, dueOn: input.visitOn!, note: input.note || 'Visit booked' },
+        actor.uid,
+      );
     }
     cancelFollowUps(tx, closing, 'enquiry.status', actor.uid);
-    const next = nextOf(open.docs, closing.map((d) => d.id), visit ? [{ id: visit.id, dueOn: input.visitOn! }] : []);
+    const next = nextOf(
+      open.docs,
+      closing.map((d) => d.id),
+      visit ? [{ id: visit.id, dueOn: input.visitOn! }] : [],
+    );
     const after = {
       status,
       lostReason: status === 'LOST' ? input.lostReason : null,
@@ -468,7 +479,10 @@ export const doneFollowUp = command(
     orgId: id,
     followUpId: id,
     outcome: z.string().trim().min(2, 'Say what came of it.').max(500),
-    next: z.strictObject({ dueOn: dueOnField, note: z.string().trim().max(300).default('') }).nullable().default(null),
+    next: z
+      .strictObject({ dueOn: dueOnField, note: z.string().trim().max(300).default('') })
+      .nullable()
+      .default(null),
   }),
   async ({ actor, input, requestId }, tx) => {
     const fSnap = await tx.get(followUpsCol(input.orgId).doc(input.followUpId));

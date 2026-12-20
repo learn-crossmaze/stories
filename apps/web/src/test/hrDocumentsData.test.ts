@@ -80,9 +80,7 @@ describe('pendingDocuments', () => {
   it('reads the waiting documents only, in the order of the queue', async () => {
     const docs = await pendingDocuments('o1', 'ALL');
     expect(docs.map((d) => d.id)).toEqual(['d1']);
-    expect(world.asked.map((a) => [a.how, shape(a.parts)])).toEqual([
-      ['list', ['group documents', 'orgId == "o1"', 'status == "PENDING"', 'orderBy uploadedAt asc', 'limit 200']],
-    ]);
+    expect(world.asked.map((a) => [a.how, shape(a.parts)])).toEqual([['list', ['group documents', 'orgId == "o1"', 'status == "PENDING"', 'orderBy uploadedAt asc', 'limit 200']]]);
   });
 });
 

@@ -14,7 +14,11 @@ import { id, reason } from '../core/schemas.js';
 import { type Copy, copyRef, loadCopy, requireStatus, transition } from './copyOps.js';
 import { CONDITIONS, IN_STOCK } from './copyState.js';
 
-const barcode = z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{4,32}$/, 'must be 4–32 letters, digits or dashes');
+const barcode = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9-]{4,32}$/, 'must be 4–32 letters, digits or dashes');
 const note = z.string().trim().max(300).default('');
 
 export async function activeBranch(tx: FirebaseFirestore.Transaction, orgId: string, branchId: string) {
@@ -62,49 +66,66 @@ export const acquire = command(
       locationId: input.locationId,
       condition: input.condition,
       actorUid: actor.uid,
-      lines: [{ bookId: input.bookId, bookCode, bookNumber: bookNumber(book), title: book.get('title') as string, quantity: input.quantity, acquisitionCostMinor: input.acquisitionCostMinor, barcodes: input.barcodes }],
+      lines: [
+        {
+          bookId: input.bookId,
+          bookCode,
+          bookNumber: bookNumber(book),
+          title: book.get('title') as string,
+          quantity: input.quantity,
+          acquisitionCostMinor: input.acquisitionCostMinor,
+          barcodes: input.barcodes,
+        },
+      ],
     });
     plan.write();
     const { codes, copyIds } = plan.results[0];
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'copies.acquire', entityType: 'book', entityId: input.bookId, branchId: input.branchId,
+      action: 'copies.acquire',
+      entityType: 'book',
+      entityId: input.bookId,
+      branchId: input.branchId,
       after: { quantity: input.quantity, codes, acquisitionCostMinor: input.acquisitionCostMinor },
     });
     return { copyIds, codes };
   },
 );
 
-export const relocate = command(
-  'copies-relocate',
-  z.strictObject({ orgId: id, copyId: id, locationId: id.nullable() }),
-  async ({ actor, input }, tx) => {
-    const { snap, copy } = await loadCopy(tx, input.orgId, input.copyId);
-    await actor.require('copies.manage', input.orgId, copy.currentBranchId, tx);
-    await activeLocation(tx, input.orgId, copy.currentBranchId, input.locationId);
-    tx.update(snap.ref, { locationId: input.locationId, updatedAt: FieldValue.serverTimestamp() });
-    tx.create(db.collection(`${snap.ref.path}/events`).doc(), {
-      type: 'RELOCATED', actorUid: actor.uid, fromStatus: copy.status, toStatus: copy.status, condition: copy.condition,
-      note: null, ref: { from: copy.locationId, to: input.locationId }, at: FieldValue.serverTimestamp(),
-    });
-    return { copyId: input.copyId };
-  },
-);
+export const relocate = command('copies-relocate', z.strictObject({ orgId: id, copyId: id, locationId: id.nullable() }), async ({ actor, input }, tx) => {
+  const { snap, copy } = await loadCopy(tx, input.orgId, input.copyId);
+  await actor.require('copies.manage', input.orgId, copy.currentBranchId, tx);
+  await activeLocation(tx, input.orgId, copy.currentBranchId, input.locationId);
+  tx.update(snap.ref, { locationId: input.locationId, updatedAt: FieldValue.serverTimestamp() });
+  tx.create(db.collection(`${snap.ref.path}/events`).doc(), {
+    type: 'RELOCATED',
+    actorUid: actor.uid,
+    fromStatus: copy.status,
+    toStatus: copy.status,
+    condition: copy.condition,
+    note: null,
+    ref: { from: copy.locationId, to: input.locationId },
+    at: FieldValue.serverTimestamp(),
+  });
+  return { copyId: input.copyId };
+});
 
-export const recordCondition = command(
-  'copies-recordCondition',
-  z.strictObject({ orgId: id, copyId: id, condition: z.enum(CONDITIONS), note }),
-  async ({ actor, input }, tx) => {
-    const { snap, copy } = await loadCopy(tx, input.orgId, input.copyId);
-    await actor.require('copies.manage', input.orgId, copy.currentBranchId, tx);
-    requireStatus(copy, 'AVAILABLE', 'RESERVED', 'UNDER_INSPECTION', 'DAMAGED');
-    tx.update(snap.ref, { condition: input.condition, updatedAt: FieldValue.serverTimestamp() });
-    tx.create(db.collection(`${snap.ref.path}/events`).doc(), {
-      type: 'CONDITION_RECORDED', actorUid: actor.uid, fromStatus: copy.status, toStatus: copy.status,
-      condition: input.condition, note: input.note || null, ref: { previous: copy.condition }, at: FieldValue.serverTimestamp(),
-    });
-    return { copyId: input.copyId };
-  },
-);
+export const recordCondition = command('copies-recordCondition', z.strictObject({ orgId: id, copyId: id, condition: z.enum(CONDITIONS), note }), async ({ actor, input }, tx) => {
+  const { snap, copy } = await loadCopy(tx, input.orgId, input.copyId);
+  await actor.require('copies.manage', input.orgId, copy.currentBranchId, tx);
+  requireStatus(copy, 'AVAILABLE', 'RESERVED', 'UNDER_INSPECTION', 'DAMAGED');
+  tx.update(snap.ref, { condition: input.condition, updatedAt: FieldValue.serverTimestamp() });
+  tx.create(db.collection(`${snap.ref.path}/events`).doc(), {
+    type: 'CONDITION_RECORDED',
+    actorUid: actor.uid,
+    fromStatus: copy.status,
+    toStatus: copy.status,
+    condition: input.condition,
+    note: input.note || null,
+    ref: { previous: copy.condition },
+    at: FieldValue.serverTimestamp(),
+  });
+  return { copyId: input.copyId };
+});
 
 /**
  * Finishes the inspection of a returned or found copy: PASS puts it back on
@@ -121,14 +142,22 @@ export const inspect = command(
     if (input.outcome === 'DAMAGED') {
       transition(tx, snap, 'DAMAGED', { condition: input.condition }, event);
       recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-        action: 'copy.damaged', entityType: 'copy', entityId: input.copyId, branchId: copy.currentBranchId, reason: input.note || null,
+        action: 'copy.damaged',
+        entityType: 'copy',
+        entityId: input.copyId,
+        branchId: copy.currentBranchId,
+        reason: input.note || null,
       });
     } else {
       const [waiting] = await nextWaiting(tx, input.orgId, copy.currentBranchId, copy.bookId);
       const { holdHours } = await readCirculationConfig(tx, input.orgId, copy.currentBranchId);
       makeAvailable(tx, input.orgId, snap, { condition: input.condition }, event, waiting, holdHours);
       recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-        action: 'copy.inspected', entityType: 'copy', entityId: input.copyId, branchId: copy.currentBranchId, reason: input.note || null,
+        action: 'copy.inspected',
+        entityType: 'copy',
+        entityId: input.copyId,
+        branchId: copy.currentBranchId,
+        reason: input.note || null,
         before: { status: copy.status, condition: copy.condition },
         after: { status: waiting ? 'RESERVED' : 'AVAILABLE', condition: input.condition, reservationId: waiting?.id ?? null },
       });
@@ -171,9 +200,7 @@ export const inspectMany = command(
     // Copies of one title go to different members: the queue is read once per title, as deep as the copies of it here.
     const perBook = new Map<string, number>();
     for (const s of due) perBook.set(s.get('bookId') as string, (perBook.get(s.get('bookId') as string) ?? 0) + 1);
-    const waitingByBook = new Map(
-      await Promise.all([...perBook].map(async ([bookId, n]) => [bookId, await nextWaiting(tx, input.orgId, input.branchId, bookId, n)] as const)),
-    );
+    const waitingByBook = new Map(await Promise.all([...perBook].map(async ([bookId, n]) => [bookId, await nextWaiting(tx, input.orgId, input.branchId, bookId, n)] as const)));
     const { holdHours } = [...waitingByBook.values()].some((w) => w.length) ? await readCirculationConfig(tx, input.orgId, input.branchId) : { holdHours: 0 };
 
     for (const s of due) {
@@ -181,7 +208,11 @@ export const inspectMany = command(
       const waiting = waitingByBook.get(copy.bookId)!.shift();
       makeAvailable(tx, input.orgId, s, {}, { type: 'INSPECTED', actorUid: actor.uid, note: null }, waiting, holdHours);
       recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-        action: 'copy.inspected', entityType: 'copy', entityId: s.id, branchId: input.branchId, reason: null,
+        action: 'copy.inspected',
+        entityType: 'copy',
+        entityId: s.id,
+        branchId: input.branchId,
+        reason: null,
         before: { status: copy.status, condition: copy.condition },
         after: { status: waiting ? 'RESERVED' : 'AVAILABLE', condition: copy.condition, reservationId: waiting?.id ?? null },
       });
@@ -191,74 +222,75 @@ export const inspectMany = command(
 );
 
 /** A damaged copy was repaired and can circulate again. */
-export const repair = command(
-  'copies-repair',
-  z.strictObject({ orgId: id, copyId: id, condition: z.enum(CONDITIONS), note }),
-  async ({ actor, input, requestId }, tx) => {
-    const { snap, copy } = await loadCopy(tx, input.orgId, input.copyId);
-    await actor.require('copies.manage', input.orgId, copy.currentBranchId, tx);
-    requireStatus(copy, 'DAMAGED');
-    const [waiting] = await nextWaiting(tx, input.orgId, copy.currentBranchId, copy.bookId);
-    const { holdHours } = await readCirculationConfig(tx, input.orgId, copy.currentBranchId);
-    makeAvailable(tx, input.orgId, snap, { condition: input.condition }, { type: 'REPAIRED', actorUid: actor.uid, note: input.note || null }, waiting, holdHours);
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'copy.repair', entityType: 'copy', entityId: input.copyId, branchId: copy.currentBranchId, reason: input.note || null,
-      before: { status: 'DAMAGED', condition: copy.condition },
-      after: { status: waiting ? 'RESERVED' : 'AVAILABLE', condition: input.condition, reservationId: waiting?.id ?? null },
-    });
-    return { copyId: input.copyId };
-  },
-);
+export const repair = command('copies-repair', z.strictObject({ orgId: id, copyId: id, condition: z.enum(CONDITIONS), note }), async ({ actor, input, requestId }, tx) => {
+  const { snap, copy } = await loadCopy(tx, input.orgId, input.copyId);
+  await actor.require('copies.manage', input.orgId, copy.currentBranchId, tx);
+  requireStatus(copy, 'DAMAGED');
+  const [waiting] = await nextWaiting(tx, input.orgId, copy.currentBranchId, copy.bookId);
+  const { holdHours } = await readCirculationConfig(tx, input.orgId, copy.currentBranchId);
+  makeAvailable(tx, input.orgId, snap, { condition: input.condition }, { type: 'REPAIRED', actorUid: actor.uid, note: input.note || null }, waiting, holdHours);
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'copy.repair',
+    entityType: 'copy',
+    entityId: input.copyId,
+    branchId: copy.currentBranchId,
+    reason: input.note || null,
+    before: { status: 'DAMAGED', condition: copy.condition },
+    after: { status: waiting ? 'RESERVED' : 'AVAILABLE', condition: input.condition, reservationId: waiting?.id ?? null },
+  });
+  return { copyId: input.copyId };
+});
 
 /** A copy on the shelf (not on loan) can't be found. Loans use circulation-declareLost. */
-export const markLost = command(
-  'copies-markLost',
-  z.strictObject({ orgId: id, copyId: id, reason }),
-  async ({ actor, input, requestId }, tx) => {
-    const { snap, copy } = await loadCopy(tx, input.orgId, input.copyId);
-    await actor.require('copies.writeOff', input.orgId, copy.currentBranchId, tx);
-    requireStatus(copy, 'AVAILABLE', 'DAMAGED');
-    transition(tx, snap, 'LOST', {}, { type: 'MARKED_LOST', actorUid: actor.uid, note: input.reason });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'copy.markLost', entityType: 'copy', entityId: input.copyId, branchId: copy.currentBranchId,
-      before: { status: copy.status }, after: { status: 'LOST' }, reason: input.reason,
-    });
-    return { copyId: input.copyId };
-  },
-);
+export const markLost = command('copies-markLost', z.strictObject({ orgId: id, copyId: id, reason }), async ({ actor, input, requestId }, tx) => {
+  const { snap, copy } = await loadCopy(tx, input.orgId, input.copyId);
+  await actor.require('copies.writeOff', input.orgId, copy.currentBranchId, tx);
+  requireStatus(copy, 'AVAILABLE', 'DAMAGED');
+  transition(tx, snap, 'LOST', {}, { type: 'MARKED_LOST', actorUid: actor.uid, note: input.reason });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'copy.markLost',
+    entityType: 'copy',
+    entityId: input.copyId,
+    branchId: copy.currentBranchId,
+    before: { status: copy.status },
+    after: { status: 'LOST' },
+    reason: input.reason,
+  });
+  return { copyId: input.copyId };
+});
 
 /** A lost copy turned up: it is inspected before circulating again. */
-export const found = command(
-  'copies-found',
-  z.strictObject({ orgId: id, copyId: id, note }),
-  async ({ actor, input, requestId }, tx) => {
-    const { snap, copy } = await loadCopy(tx, input.orgId, input.copyId);
-    await actor.require('copies.manage', input.orgId, copy.currentBranchId, tx);
-    requireStatus(copy, 'LOST');
-    transition(tx, snap, 'UNDER_INSPECTION', {}, { type: 'FOUND', actorUid: actor.uid, note: input.note || null });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'copy.found', entityType: 'copy', entityId: input.copyId, branchId: copy.currentBranchId,
-    });
-    return { copyId: input.copyId };
-  },
-);
+export const found = command('copies-found', z.strictObject({ orgId: id, copyId: id, note }), async ({ actor, input, requestId }, tx) => {
+  const { snap, copy } = await loadCopy(tx, input.orgId, input.copyId);
+  await actor.require('copies.manage', input.orgId, copy.currentBranchId, tx);
+  requireStatus(copy, 'LOST');
+  transition(tx, snap, 'UNDER_INSPECTION', {}, { type: 'FOUND', actorUid: actor.uid, note: input.note || null });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'copy.found',
+    entityType: 'copy',
+    entityId: input.copyId,
+    branchId: copy.currentBranchId,
+  });
+  return { copyId: input.copyId };
+});
 
 /** Permanently withdraws a copy. The record and its history are kept forever. */
-export const retire = command(
-  'copies-retire',
-  z.strictObject({ orgId: id, copyId: id, reason }),
-  async ({ actor, input, requestId }, tx) => {
-    const { snap, copy } = await loadCopy(tx, input.orgId, input.copyId);
-    await actor.require('copies.writeOff', input.orgId, copy.currentBranchId, tx);
-    requireStatus(copy, 'AVAILABLE', 'DAMAGED', 'LOST');
-    transition(tx, snap, 'RETIRED', { locationId: null }, { type: 'RETIRED', actorUid: actor.uid, note: input.reason });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'copy.retire', entityType: 'copy', entityId: input.copyId, branchId: copy.currentBranchId,
-      before: { status: copy.status }, after: { status: 'RETIRED' }, reason: input.reason,
-    });
-    return { copyId: input.copyId };
-  },
-);
+export const retire = command('copies-retire', z.strictObject({ orgId: id, copyId: id, reason }), async ({ actor, input, requestId }, tx) => {
+  const { snap, copy } = await loadCopy(tx, input.orgId, input.copyId);
+  await actor.require('copies.writeOff', input.orgId, copy.currentBranchId, tx);
+  requireStatus(copy, 'AVAILABLE', 'DAMAGED', 'LOST');
+  transition(tx, snap, 'RETIRED', { locationId: null }, { type: 'RETIRED', actorUid: actor.uid, note: input.reason });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'copy.retire',
+    entityType: 'copy',
+    entityId: input.copyId,
+    branchId: copy.currentBranchId,
+    before: { status: copy.status },
+    after: { status: 'RETIRED' },
+    reason: input.reason,
+  });
+  return { copyId: input.copyId };
+});
 
 /**
  * Availability of a title per branch of an organization, counted live from
@@ -276,7 +308,10 @@ export const availability = query(
         const here = copies.where('currentBranchId', '==', b.id);
         const [available, total] = await Promise.all([
           here.where('status', '==', 'AVAILABLE').count().get(),
-          here.where('status', 'in', [...IN_STOCK]).count().get(),
+          here
+            .where('status', 'in', [...IN_STOCK])
+            .count()
+            .get(),
         ]);
         return { branchId: b.id, branchName: b.get('name') as string, available: available.data().count, total: total.data().count };
       }),
@@ -301,9 +336,7 @@ export const availabilityMany = query(
     const inStock = new Set<string>(IN_STOCK);
     const tally = new Map<string, Map<string, { available: number; total: number }>>(bookIds.map((b) => [b, new Map()]));
     const chunks = Array.from({ length: Math.ceil(bookIds.length / 30) }, (_, i) => bookIds.slice(i * 30, i * 30 + 30));
-    const snaps = await Promise.all(
-      chunks.map((ids) => db.collection(`orgs/${input.orgId}/copies`).where('bookId', 'in', ids).select('bookId', 'currentBranchId', 'status').get()),
-    );
+    const snaps = await Promise.all(chunks.map((ids) => db.collection(`orgs/${input.orgId}/copies`).where('bookId', 'in', ids).select('bookId', 'currentBranchId', 'status').get()));
     for (const d of snaps.flatMap((s) => s.docs)) {
       const branchId = d.get('currentBranchId') as string;
       const status = d.get('status') as string;
@@ -330,43 +363,39 @@ export const availabilityMany = query(
  * can only open copies at their own branches: says which title it is, its
  * status and which branch holds it, without exposing the rest of the record.
  */
-export const locate = query(
-  'copies-locate',
-  z.strictObject({ orgId: id, code: z.string().trim().toUpperCase().min(1).max(40) }),
-  async ({ actor, input }) => {
-    await actor.require('books.view', input.orgId);
-    const copies = db.collection(`orgs/${input.orgId}/copies`);
-    let snap: FirebaseFirestore.DocumentSnapshot | null = null;
-    // Barcodes are letters, digits and dashes (see `barcode` above); anything else can't be in the index.
-    if (/^[A-Z0-9-]+$/.test(input.code)) {
-      const indexed = await db.doc(`orgs/${input.orgId}/barcodes/${input.code}`).get();
-      if (indexed.exists) snap = await copies.doc(indexed.get('copyId') as string).get();
-    }
-    if (!snap?.exists) {
-      const byCode = await copies.where('code', '==', input.code).limit(1).get();
-      snap = byCode.docs[0] ?? null;
-    }
-    if (!snap?.exists) throw errors.notFound('Copy');
-    const c = snap.data()!;
-    // Names shown at the desk, on every scan: a copy from the last few seconds will do (core/readCache.ts).
-    const branchName = async (branchId: string) => ((await cachedDoc(db.doc(`orgs/${input.orgId}/branches/${branchId}`))).get('name') as string | undefined) ?? branchId;
-    const [currentBranchName, owningBranchName, canOpen] = await Promise.all([
-      branchName(c.currentBranchId),
-      branchName(c.owningBranchId),
-      actor.can('books.view', input.orgId, c.currentBranchId).then(async (here) => here || actor.can('books.view', input.orgId, c.owningBranchId)),
-    ]);
-    return {
-      copyId: snap.id,
-      code: c.code as string,
-      bookId: c.bookId as string,
-      bookTitle: c.bookTitle as string,
-      status: c.status as string,
-      currentBranchId: c.currentBranchId as string,
-      currentBranchName,
-      owningBranchName,
-      canOpen,
-    };
-  },
-);
+export const locate = query('copies-locate', z.strictObject({ orgId: id, code: z.string().trim().toUpperCase().min(1).max(40) }), async ({ actor, input }) => {
+  await actor.require('books.view', input.orgId);
+  const copies = db.collection(`orgs/${input.orgId}/copies`);
+  let snap: FirebaseFirestore.DocumentSnapshot | null = null;
+  // Barcodes are letters, digits and dashes (see `barcode` above); anything else can't be in the index.
+  if (/^[A-Z0-9-]+$/.test(input.code)) {
+    const indexed = await db.doc(`orgs/${input.orgId}/barcodes/${input.code}`).get();
+    if (indexed.exists) snap = await copies.doc(indexed.get('copyId') as string).get();
+  }
+  if (!snap?.exists) {
+    const byCode = await copies.where('code', '==', input.code).limit(1).get();
+    snap = byCode.docs[0] ?? null;
+  }
+  if (!snap?.exists) throw errors.notFound('Copy');
+  const c = snap.data()!;
+  // Names shown at the desk, on every scan: a copy from the last few seconds will do (core/readCache.ts).
+  const branchName = async (branchId: string) => ((await cachedDoc(db.doc(`orgs/${input.orgId}/branches/${branchId}`))).get('name') as string | undefined) ?? branchId;
+  const [currentBranchName, owningBranchName, canOpen] = await Promise.all([
+    branchName(c.currentBranchId),
+    branchName(c.owningBranchId),
+    actor.can('books.view', input.orgId, c.currentBranchId).then(async (here) => here || actor.can('books.view', input.orgId, c.owningBranchId)),
+  ]);
+  return {
+    copyId: snap.id,
+    code: c.code as string,
+    bookId: c.bookId as string,
+    bookTitle: c.bookTitle as string,
+    status: c.status as string,
+    currentBranchId: c.currentBranchId as string,
+    currentBranchName,
+    owningBranchName,
+    canOpen,
+  };
+});
 
 export { copyRef };

@@ -14,9 +14,7 @@ const tools = fileURLToPath(new URL('..', import.meta.url));
 
 // The guard steps aside inside GitHub Actions and gives way to STORIES_DEPLOY_FORCE; git variables set by a hook
 // would point git at another repository, and GH_REPO the GitHub CLI at a real one.
-const env = Object.fromEntries(
-  Object.entries(process.env).filter(([k]) => !['GITHUB_ACTIONS', 'STORIES_DEPLOY_FORCE', 'GCLOUD_PROJECT', 'GH_REPO'].includes(k) && !k.startsWith('GIT_')),
-);
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['GITHUB_ACTIONS', 'STORIES_DEPLOY_FORCE', 'GCLOUD_PROJECT', 'GH_REPO'].includes(k) && !k.startsWith('GIT_')));
 
 describe('the deploy guard, started through a symlinked path', () => {
   let dir;

@@ -312,7 +312,15 @@ describe('find box: where an answer leads', () => {
 
 describe('find box: a copy that is not at this branch', () => {
   const elsewhere = (canOpen: boolean): CopyWhereabouts => ({
-    copyId: 'c9', code: 'KOR-000009', bookId: 'k1', bookTitle: 'Secret Seven', status: 'AVAILABLE', currentBranchId: 'b2', currentBranchName: 'North', owningBranchName: 'North', canOpen,
+    copyId: 'c9',
+    code: 'KOR-000009',
+    bookId: 'k1',
+    bookTitle: 'Secret Seven',
+    status: 'AVAILABLE',
+    currentBranchId: 'b2',
+    currentBranchName: 'North',
+    owningBranchName: 'North',
+    canOpen,
   });
 
   it('asks the server only after nothing was found here, and opens the copy when the person may', async () => {

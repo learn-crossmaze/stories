@@ -32,8 +32,7 @@ import { Page, WithMembership, PlanBadge } from './common';
 // Plan, renewal, online payment and payment history.
 
 /** The newest payment page still open for this membership (to go back to it after leaving it). */
-const openPaymentUrl = (m: Membership) =>
-  [...m.paymentRequests].filter((r) => r.url && Date.parse(r.expiresAt) > Date.now()).sort((a, b) => b.expiresAt.localeCompare(a.expiresAt))[0]?.url ?? null;
+const openPaymentUrl = (m: Membership) => [...m.paymentRequests].filter((r) => r.url && Date.parse(r.expiresAt) > Date.now()).sort((a, b) => b.expiresAt.localeCompare(a.expiresAt))[0]?.url ?? null;
 
 /**
  * A payment's receipt (money received; money that couldn't be applied has one when it was numbered), its tax invoice
@@ -48,7 +47,13 @@ function Papers({ m, p }: { m: Membership; p: MyPayment }) {
   return (
     <span className="paper-links">
       {receipt && (
-        <button type="button" className="btn btn-text" disabled={action.busy} aria-label={p.receipt ? t.meReceiptOf(p.receipt.number) : undefined} onClick={() => void action.run(() => downloadMyReceipt(m, p.id))}>
+        <button
+          type="button"
+          className="btn btn-text"
+          disabled={action.busy}
+          aria-label={p.receipt ? t.meReceiptOf(p.receipt.number) : undefined}
+          onClick={() => void action.run(() => downloadMyReceipt(m, p.id))}
+        >
           {t.meReceipt}
         </button>
       )}
@@ -58,7 +63,13 @@ function Papers({ m, p }: { m: Membership; p: MyPayment }) {
         </button>
       )}
       {credit && (
-        <button type="button" className="btn btn-text" disabled={action.busy} aria-label={t.meCreditNoteOf(credit.number)} onClick={() => void action.run(() => downloadMyInvoice(m, credit.invoiceId))}>
+        <button
+          type="button"
+          className="btn btn-text"
+          disabled={action.busy}
+          aria-label={t.meCreditNoteOf(credit.number)}
+          onClick={() => void action.run(() => downloadMyInvoice(m, credit.invoiceId))}
+        >
           {t.meCreditNote}
         </button>
       )}
@@ -183,13 +194,7 @@ function MembershipBody({ m }: { m: Membership }) {
         <div className="member-card-head">
           <div>
             <h2>{term ? planWithOption(term.planSnapshot) : t.meNoPlan}</h2>
-            <p className="muted">
-              {term
-                ? t.meTerm(day(term.startAt), day(term.endAt))
-                : m.member.renewalDueAt
-                  ? t.meEndedOn + ' ' + day(m.member.renewalDueAt)
-                  : t.meNeverSubscribed}
-            </p>
+            <p className="muted">{term ? t.meTerm(day(term.startAt), day(term.endAt)) : m.member.renewalDueAt ? t.meEndedOn + ' ' + day(m.member.renewalDueAt) : t.meNeverSubscribed}</p>
           </div>
           <PlanBadge m={m} />
         </div>
@@ -246,9 +251,7 @@ function MembershipBody({ m }: { m: Membership }) {
         </section>
       )}
 
-      {!pending && term && m.member.status === 'ACTIVE' && (
-        <UpgradeSection m={m} busy={busy === 'upgrade'} onUpgrade={(o) => void act('upgrade', () => upgradeMyPlan(m, o), t.upCreated)} />
-      )}
+      {!pending && term && m.member.status === 'ACTIVE' && <UpgradeSection m={m} busy={busy === 'upgrade'} onUpgrade={(o) => void act('upgrade', () => upgradeMyPlan(m, o), t.upCreated)} />}
 
       {!pending && (
         <section className="section">
@@ -376,9 +379,7 @@ function PlanCard({
   disabled: boolean;
   onChoose: (duration: Duration) => void;
 }) {
-  const [pick, setPick] = useState<Duration>(
-    plan.options.some((o) => o.duration === initialDuration) ? initialDuration! : (plan.options[0]?.duration ?? 'MONTHLY'),
-  );
+  const [pick, setPick] = useState<Duration>(plan.options.some((o) => o.duration === initialDuration) ? initialDuration! : (plan.options[0]?.duration ?? 'MONTHLY'));
   const chosen = plan.options.find((o) => o.duration === pick) ?? plan.options[0];
   const ref = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -387,11 +388,7 @@ function PlanCard({
     ref.current?.scrollIntoView?.({ block: 'center' });
   }, [picked, revealed]);
   return (
-    <li
-      ref={ref}
-      className={picked ? 'plan-card is-picked' : 'plan-card'}
-      aria-label={picked ? `${plan.name}, ${t.mePickedOnWebsite}` : undefined}
-    >
+    <li ref={ref} className={picked ? 'plan-card is-picked' : 'plan-card'} aria-label={picked ? `${plan.name}, ${t.mePickedOnWebsite}` : undefined}>
       {picked && <span className="picked-note small">{t.mePickedOnWebsite}</span>}
       <strong>{plan.name}</strong>
       {plan.options.length > 1 ? (

@@ -58,7 +58,14 @@ vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: true, o: {} }, user: { uid: 'me' } }) }));
 // 2026-12-19: moduleState, as the plan chooser asks whether Member discounts is on.
 vi.mock('../admin/Workspace', () => ({
-  useWorkspace: () => ({ org: { id: 'o1', name: 'Stories' }, branch: world.branch, branches: [{ id: 'b1', name: 'Central', contact: { phone: '' } }], branchesLoading: false, branchName: () => 'Central', moduleState: (k: string) => (world.off.includes(k) ? 'OFF' : 'ON') }),
+  useWorkspace: () => ({
+    org: { id: 'o1', name: 'Stories' },
+    branch: world.branch,
+    branches: [{ id: 'b1', name: 'Central', contact: { phone: '' } }],
+    branchesLoading: false,
+    branchName: () => 'Central',
+    moduleState: (k: string) => (world.off.includes(k) ? 'OFF' : 'ON'),
+  }),
 }));
 vi.mock('../data/members', async (importOriginal) => {
   const real = await importOriginal<typeof import('../data/members')>();
@@ -101,11 +108,37 @@ vi.mock('../shared/cardSheet', async (importOriginal) => ({
 const { MembersPage } = await import('../admin/members/Members');
 const { MemberDetailPage } = await import('../admin/members/MemberDetail');
 
-const words = (...fields: string[]) => fields.flatMap((f) => f.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)).flatMap((w) => Array.from({ length: w.length - 1 }, (_, n) => w.slice(0, n + 2)));
+const words = (...fields: string[]) =>
+  fields
+    .flatMap((f) =>
+      f
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter(Boolean),
+    )
+    .flatMap((w) => Array.from({ length: w.length - 1 }, (_, n) => w.slice(0, n + 2)));
 const member = (id: string, fullName: string, code: string): Member => ({
-  id, code, fullName, dob: '1990-05-01', audience: 'ADULTS', isMinor: false, phone: null, email: null, address: null, homeBranchId: 'b1', status: 'ACTIVE',
-  guardian: null, activeSubscriptionId: null, nextSubscriptionId: null, subscriptionEndsAt: null, activeLoanCount: 0, allocatedCount: 0, waitingCount: 0,
-  lifetimeLoans: 0, lifetimeExchanges: 0, searchTokens: words(fullName, code),
+  id,
+  code,
+  fullName,
+  dob: '1990-05-01',
+  audience: 'ADULTS',
+  isMinor: false,
+  phone: null,
+  email: null,
+  address: null,
+  homeBranchId: 'b1',
+  status: 'ACTIVE',
+  guardian: null,
+  activeSubscriptionId: null,
+  nextSubscriptionId: null,
+  subscriptionEndsAt: null,
+  activeLoanCount: 0,
+  allocatedCount: 0,
+  waitingCount: 0,
+  lifetimeLoans: 0,
+  lifetimeExchanges: 0,
+  searchTokens: words(fullName, code),
 });
 
 function Opened() {
@@ -252,17 +285,14 @@ describe('mobile numbers', () => {
     expect(within(other).getAllByRole('cell')[3]).toHaveTextContent('—');
   });
 
-  it("calls or WhatsApps a member from their page, the chat opened with a greeting", async () => {
+  it('calls or WhatsApps a member from their page, the chat opened with a greeting', async () => {
     (world.members as Member[])[0].phone = '+919876543210';
     const router = open(<MemberDetailPage />);
     await screen.findByRole('link', { name: 'Priya Sharma' });
     await router.navigate(paths.adminMember('m1'));
     await screen.findByRole('button', { name: lt.subscribe });
     expect(screen.getByRole('link', { name: t.phoneCall('98765 43210', 'Priya Sharma') })).toHaveAttribute('href', 'tel:+919876543210');
-    expect(screen.getByRole('link', { name: t.phoneWhatsApp('98765 43210', 'Priya Sharma') })).toHaveAttribute(
-      'href',
-      `https://wa.me/919876543210?text=${encodeURIComponent(t.waHello('Priya'))}`,
-    );
+    expect(screen.getByRole('link', { name: t.phoneWhatsApp('98765 43210', 'Priya Sharma') })).toHaveAttribute('href', `https://wa.me/919876543210?text=${encodeURIComponent(t.waHello('Priya'))}`);
   });
 });
 

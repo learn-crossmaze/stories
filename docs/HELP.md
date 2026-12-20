@@ -18,17 +18,17 @@ progress through the decks for their roles and, for managers, their branch's pro
 A guide is **typed data**, not prose in a component, so the Help page, Help for this page and the Training hub all
 show the same words. Each `help/guides/<key>.ts` exports `guide: Guide` (`help/kit.ts`):
 
-| Field | What it holds |
-|---|---|
-| `key` | The file's name: the guide's address (`/admin/help?guide=<key>`), its deck's key and the key of everyone's progress through it. Never renamed lightly: progress is kept under it. |
-| `title`, `summary`, `where` | What the area is, one or two sentences on what it is for, and where it is in the menu in the menu's own words ("Circulation → Circulation desk"). |
-| `roles` | The ready-made roles it is written for (kit.ts has `COUNTER` and `EVERYONE` for the usual sets). |
-| `routes` | The console pages it covers (paths from `paths.ts`); Help for this page opens it there and on the pages under them. |
-| `module` | Its module switch (docs/MODULE_SWITCHES.md), if any: where that is not On, the guide and its deck are hidden. A guide covers the pages of one module, or of none: a part of a page that has its own switch gets its own guide (the Dashboard's guide is core; the overviews and reports, and the daily summary, which has no page of its own and so no `routes`, are guides of their modules). |
-| `tasks` | Each job done on the page, as short numbered steps in the screen's own words. |
-| `flows` | Flow charts: `flow(title, start(…), step(…, who), ask(question, { text, to? }), …, end(…))`. |
-| `tips` | Good to know: rules, shortcuts and what happens by itself, one line each. |
-| `shots` | Optional screenshot slots: a file name, a caption and the page to capture. |
+| Field                       | What it holds                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`                       | The file's name: the guide's address (`/admin/help?guide=<key>`), its deck's key and the key of everyone's progress through it. Never renamed lightly: progress is kept under it.                                                                                                                                                                                                              |
+| `title`, `summary`, `where` | What the area is, one or two sentences on what it is for, and where it is in the menu in the menu's own words ("Circulation → Circulation desk").                                                                                                                                                                                                                                              |
+| `roles`                     | The ready-made roles it is written for (kit.ts has `COUNTER` and `EVERYONE` for the usual sets).                                                                                                                                                                                                                                                                                               |
+| `routes`                    | The console pages it covers (paths from `paths.ts`); Help for this page opens it there and on the pages under them.                                                                                                                                                                                                                                                                            |
+| `module`                    | Its module switch (docs/MODULE_SWITCHES.md), if any: where that is not On, the guide and its deck are hidden. A guide covers the pages of one module, or of none: a part of a page that has its own switch gets its own guide (the Dashboard's guide is core; the overviews and reports, and the daily summary, which has no page of its own and so no `routes`, are guides of their modules). |
+| `tasks`                     | Each job done on the page, as short numbered steps in the screen's own words.                                                                                                                                                                                                                                                                                                                  |
+| `flows`                     | Flow charts: `flow(title, start(…), step(…, who), ask(question, { text, to? }), …, end(…))`.                                                                                                                                                                                                                                                                                                   |
+| `tips`                      | Good to know: rules, shortcuts and what happens by itself, one line each.                                                                                                                                                                                                                                                                                                                      |
+| `shots`                     | Optional screenshot slots: a file name, a caption and the page to capture.                                                                                                                                                                                                                                                                                                                     |
 
 **Writing a guide:** plain words a counter uses, as in the rest of the console (docs/UI.md "Words"); every button,
 tab and field named exactly as the screen names it; one action per step; what Stories does by itself said as such
@@ -106,11 +106,11 @@ that didn't change stay seen; a new slide is simply not seen. A deck is finished
 
 ## 5. On the server
 
-| Action | Kind | Who | What |
-|---|---|---|---|
-| `training-mine` | query | a member of the organization's staff (`requireMember`) | `{ orgId }` → the person's own marks `{ decks: { <deck>: { <slideId>: <hash> } }, updatedAt }` |
-| `training-seen` | command | the same, for themselves only | `{ orgId, requestId, deck, slides: [{ id, hash }] }` (1–100 slides) → the deck's marks; nothing is written when nothing changed |
-| `training-team` | query | `staff.view` at the branch (`branchId: null`: at every branch) | `{ orgId, branchId }` → `{ branchId, people: [{ uid, name, roles, perms, allBranches, decks, updatedAt }] }`, the caller left out |
+| Action          | Kind    | Who                                                            | What                                                                                                                              |
+| --------------- | ------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `training-mine` | query   | a member of the organization's staff (`requireMember`)         | `{ orgId }` → the person's own marks `{ decks: { <deck>: { <slideId>: <hash> } }, updatedAt }`                                    |
+| `training-seen` | command | the same, for themselves only                                  | `{ orgId, requestId, deck, slides: [{ id, hash }] }` (1–100 slides) → the deck's marks; nothing is written when nothing changed   |
+| `training-team` | query   | `staff.view` at the branch (`branchId: null`: at every branch) | `{ orgId, branchId }` → `{ branchId, people: [{ uid, name, roles, perms, allBranches, decks, updatedAt }] }`, the caller left out |
 
 - Stored in **`orgs/{orgId}/trainingProgress/{uid}`**: `uid`, `orgId`, `decks` (deck → slide id → hash),
   `updatedAt`, `createdAt` (the first mark's time, carried over each time the document is written again). Written

@@ -48,8 +48,7 @@ const lookups: { scanned: string; answer: (copy: Copy | null | Error) => void }[
 let locations: { id: string; code: string; label: string; kind: string; status: string }[] = [];
 let incoming: Transfer[] = [];
 vi.mock('../data/inventory', () => ({
-  findCopy: (_org: string, _branch: string, scanned: string) =>
-    new Promise<Copy | null>((resolve, reject) => lookups.push({ scanned, answer: (c) => (c instanceof Error ? reject(c) : resolve(c)) })),
+  findCopy: (_org: string, _branch: string, scanned: string) => new Promise<Copy | null>((resolve, reject) => lookups.push({ scanned, answer: (c) => (c instanceof Error ? reject(c) : resolve(c)) })),
   listLocations: async () => locations,
 }));
 vi.mock('../data/circulation', async (importOriginal) => ({
@@ -70,8 +69,7 @@ async function answerDiscard(user: ReturnType<typeof userEvent.setup>, yes: bool
   await waitFor(() => expect(discardQuestion()).toBeNull());
 }
 
-const copy = (n: number, extra: Partial<Copy> = {}) =>
-  ({ id: `cp${n}`, code: `COPY-${n}`, barcode: `COPY-${n}`, bookTitle: `Book ${n}`, status: 'AVAILABLE', condition: 'NEW', ...extra }) as Copy;
+const copy = (n: number, extra: Partial<Copy> = {}) => ({ id: `cp${n}`, code: `COPY-${n}`, barcode: `COPY-${n}`, bookTitle: `Book ${n}`, status: 'AVAILABLE', condition: 'NEW', ...extra }) as Copy;
 /** Answers the lookup for a scanned value (by default with the copy of that number). */
 async function found(scanned: string, result?: Copy | null | Error) {
   const at = lookups.findIndex((l) => l.scanned === scanned);
@@ -463,7 +461,11 @@ describe('Receive a transfer', () => {
     await user.selectOptions(screen.getByLabelText(lt.arrivalConditionOf('COPY-2')), 'FAIR');
     await user.click(screen.getByRole('checkbox', { name: lt.arrivalDamagedRow('COPY-3') }));
     const shelf = await screen.findByLabelText(lt.shelveShelf);
-    expect(within(shelf).getAllByRole('option').map((o) => o.textContent)).toEqual([lt.noLocation, 'A-1 · Fiction']);
+    expect(
+      within(shelf)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([lt.noLocation, 'A-1 · Fiction']);
     expect(shelf).toHaveValue('');
     await user.selectOptions(shelf, 's1');
     await user.click(screen.getByRole('button', { name: lt.arrivalSubmit(3) }));
@@ -572,7 +574,9 @@ describe('Receive a transfer', () => {
     const user = userEvent.setup();
     incoming = [transfer()];
     respond = () => ({
-      transferId: 't1', complete: false, shelved: 0,
+      transferId: 't1',
+      complete: false,
+      shelved: 0,
       allocated: [
         { code: 'COPY-1', bookTitle: 'Book 1', memberName: 'Ava Rao', memberCode: 'M-0001' },
         { code: 'COPY-2', bookTitle: 'Book 2', memberName: null, memberCode: null },
@@ -591,7 +595,11 @@ describe('Receive a transfer', () => {
     const note = screen.getByText(new RegExp(lt.arrivalDone(2, 0).replace('.', '\\.'))).closest('.notice') as HTMLElement;
     expect(note).toHaveTextContent(lt.arrivalSetAside);
     // The member is named to staff who may see members; otherwise the book is only marked as held.
-    expect(within(note).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Book 1 COPY-1 · Ava Rao (M-0001)', `Book 2 COPY-2 · ${lt.arrivalReserved}`]);
+    expect(
+      within(note)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Book 1 COPY-1 · Ava Rao (M-0001)', `Book 2 COPY-2 · ${lt.arrivalReserved}`]);
     // It stays while the list behind reloads, and goes when closed.
     expect(await screen.findByRole('button', { name: lt.receive })).toBeInTheDocument();
     expect(note).toBeInTheDocument();

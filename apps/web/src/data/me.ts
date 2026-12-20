@@ -130,7 +130,17 @@ export interface Membership {
      * The member features On at this branch (Master control → Modules). A feature that is off is hidden: the server
      * refuses it anyway. Missing (a server from before the switches): all on.
      */
-    modules?: { reservations: boolean; deliveries: boolean; onlinePayments: boolean; feedback?: boolean; enquiries?: boolean; addressSearch?: boolean; memberLetters?: boolean; albums?: boolean; shop?: boolean };
+    modules?: {
+      reservations: boolean;
+      deliveries: boolean;
+      onlinePayments: boolean;
+      feedback?: boolean;
+      enquiries?: boolean;
+      addressSearch?: boolean;
+      memberLetters?: boolean;
+      albums?: boolean;
+      shop?: boolean;
+    };
   };
   /** Latest home deliveries, newest first. */
   deliveries?: Delivery[];
@@ -153,8 +163,7 @@ export interface Overview {
 
 export const loadOverview = () => call<Overview>('me-overview', {});
 
-export const subscribeToPlan = (m: Membership, planId: string, duration: Duration) =>
-  command<{ subscriptionId: string }>('me-subscribe', { orgId: m.orgId, memberId: m.memberId, planId, duration });
+export const subscribeToPlan = (m: Membership, planId: string, duration: Duration) => command<{ subscriptionId: string }>('me-subscribe', { orgId: m.orgId, memberId: m.memberId, planId, duration });
 
 /** What upgrading now would cost (the days left on the current plan are credited). */
 export const myUpgradeQuote = (m: Membership) => call<UpgradeQuote>('me-upgradeQuote', { orgId: m.orgId, memberId: m.memberId });
@@ -168,14 +177,11 @@ export const downloadMyInvoice = (m: Membership, invoiceId: string) => downloadF
 export const cancelUnpaid = (m: Membership, subscriptionId: string) => command('me-cancelPending', { orgId: m.orgId, subscriptionId });
 
 /** Opens (or reuses) a Razorpay payment page for an unpaid subscription. */
-export const startOnlinePayment = (m: Membership, subscriptionId: string) =>
-  call<{ url: string | null }>('me-pay', { orgId: m.orgId, subscriptionId, requestId: crypto.randomUUID() });
+export const startOnlinePayment = (m: Membership, subscriptionId: string) => call<{ url: string | null }>('me-pay', { orgId: m.orgId, subscriptionId, requestId: crypto.randomUUID() });
 
-export const checkOnlinePayment = (m: Membership, subscriptionId: string) =>
-  call<{ paid: boolean }>('me-checkPayment', { orgId: m.orgId, subscriptionId });
+export const checkOnlinePayment = (m: Membership, subscriptionId: string) => call<{ paid: boolean }>('me-checkPayment', { orgId: m.orgId, subscriptionId });
 
-export const reserveBook = (m: Membership, bookId: string, branchId: string) =>
-  command<{ status: 'ALLOCATED' | 'WAITING' }>('me-reserve', { orgId: m.orgId, memberId: m.memberId, bookId, branchId });
+export const reserveBook = (m: Membership, bookId: string, branchId: string) => command<{ status: 'ALLOCATED' | 'WAITING' }>('me-reserve', { orgId: m.orgId, memberId: m.memberId, bookId, branchId });
 
 export const cancelMyReservation = (m: Membership, reservationId: string) => command('me-cancelReservation', { orgId: m.orgId, reservationId });
 

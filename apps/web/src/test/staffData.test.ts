@@ -129,7 +129,7 @@ describe('lookups at the counter while offline', () => {
 describe('getCopies', () => {
   it('reads many copies thirty to a query, at the branch, and leaves out what it cannot see', async () => {
     const ids = Array.from({ length: 65 }, (_, i) => `c${i + 1}`);
-    world.answer = (q) => ((filterOn(q, '__name__')!.value as string[]).filter((id) => id !== 'c7').map((id) => ({ id, code: id.toUpperCase() })));
+    world.answer = (q) => (filterOn(q, '__name__')!.value as string[]).filter((id) => id !== 'c7').map((id) => ({ id, code: id.toUpperCase() }));
     const found = await getCopies('o1', [...ids, 'c1'], 'b1');
     expect(world.asked.map((q) => (filterOn(q, '__name__')!.value as string[]).length)).toEqual([30, 30, 5]);
     for (const q of world.asked) expect(filterOn(q, 'currentBranchId')).toEqual({ field: 'currentBranchId', op: '==', value: 'b1' });

@@ -65,10 +65,20 @@ export function PublishButton() {
   if (!data.data) return null;
   return (
     <div className="publish-top">
-      <button type="button" className={`btn ${waiting ? 'btn-filled' : 'btn-outlined'}`} disabled={busy || !waiting} title={waiting ? st.waitingTitle(waiting) : st.nothingWaiting} onClick={() => void run()}>
+      <button
+        type="button"
+        className={`btn ${waiting ? 'btn-filled' : 'btn-outlined'}`}
+        disabled={busy || !waiting}
+        title={waiting ? st.waitingTitle(waiting) : st.nothingWaiting}
+        onClick={() => void run()}
+      >
         {busy ? st.publishingNow : waiting ? st.publishAll(waiting) : st.allPublished}
       </button>
-      {message && <span className={`publish-top-message ${message.tone}`} role="status">{message.text}</span>}
+      {message && (
+        <span className={`publish-top-message ${message.tone}`} role="status">
+          {message.text}
+        </span>
+      )}
     </div>
   );
 }
@@ -149,7 +159,11 @@ export function WebsiteOverviewPage() {
               </li>
             )}
           </ul>
-          {publish.message && <p className={`notice notice-${publish.message.tone === 'ok' ? 'ok' : 'error'}`} role="status">{publish.message.text}</p>}
+          {publish.message && (
+            <p className={`notice notice-${publish.message.tone === 'ok' ? 'ok' : 'error'}`} role="status">
+              {publish.message.text}
+            </p>
+          )}
 
           <h2>{st.editWebsite}</h2>
           <ul className="site-sections">

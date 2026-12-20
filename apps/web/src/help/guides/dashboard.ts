@@ -4,8 +4,7 @@ import { ask, end, EVERYONE, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'dashboard',
   title: 'The Dashboard',
-  summary:
-    'Where the console opens: what is waiting for you, buttons for the pages you use most, and today\'s figures for your branch. It shows only what your roles let you do.',
+  summary: "Where the console opens: what is waiting for you, buttons for the pages you use most, and today's figures for your branch. It shows only what your roles let you do.",
   where: 'Dashboard',
   roles: EVERYONE,
   routes: [paths.admin],

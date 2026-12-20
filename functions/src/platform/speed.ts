@@ -10,11 +10,7 @@ import { speedReport } from '../core/perf.js';
 /** The days a report may cover: today, the last week, the last month. */
 const DAYS = [1, 7, 30] as const;
 
-export const report = query(
-  'platform-speed',
-  z.strictObject({ days: z.union(DAYS.map((d) => z.literal(d))).default(7) }),
-  async ({ actor, input }) => {
-    actor.requireSuperAdmin();
-    return speedReport(input.days);
-  },
-);
+export const report = query('platform-speed', z.strictObject({ days: z.union(DAYS.map((d) => z.literal(d))).default(7) }), async ({ actor, input }) => {
+  actor.requireSuperAdmin();
+  return speedReport(input.days);
+});

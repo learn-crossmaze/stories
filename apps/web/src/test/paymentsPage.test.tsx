@@ -50,8 +50,20 @@ vi.mock('../data/billing', async (importOriginal) => ({
 const { PaymentsPage } = await import('../admin/members/Payments');
 
 const payment = (over: Partial<Payment> = {}): Payment => ({
-  id: 'p1', memberId: 'm1', memberCode: 'M-0001', memberName: 'Asha Rao', branchId: 'b1', subscriptionId: 's1', purpose: 'SUBSCRIPTION', direction: 'IN',
-  lines: [{ type: 'SUBSCRIPTION', amountMinor: 50000 }], amountMinor: 50000, method: 'OFFLINE_CASH', reference: null, status: 'SUCCESS', at: new Date('2026-12-01T10:00:00'),
+  id: 'p1',
+  memberId: 'm1',
+  memberCode: 'M-0001',
+  memberName: 'Asha Rao',
+  branchId: 'b1',
+  subscriptionId: 's1',
+  purpose: 'SUBSCRIPTION',
+  direction: 'IN',
+  lines: [{ type: 'SUBSCRIPTION', amountMinor: 50000 }],
+  amountMinor: 50000,
+  method: 'OFFLINE_CASH',
+  reference: null,
+  status: 'SUCCESS',
+  at: new Date('2026-12-01T10:00:00'),
   ...over,
 });
 
@@ -74,9 +86,23 @@ beforeEach(() => {
 });
 
 const waitingOne = (over: Partial<RefundRequest> = {}): RefundRequest => ({
-  id: 'rr1', paymentId: 'p1', branchId: 'b1', memberId: 'm1', memberCode: 'M-0001', memberName: 'Asha Rao', amountMinor: 40000, depositMinor: 0,
-  method: 'OFFLINE_CASH', reference: '', reason: 'Moved away', paymentAmountMinor: 50000, limitMinor: 30000, status: 'REQUESTED',
-  requestedBy: 'someone', requestedByEmail: 'lib@stories.test', requestedAt: new Date('2026-12-17T10:00:00'),
+  id: 'rr1',
+  paymentId: 'p1',
+  branchId: 'b1',
+  memberId: 'm1',
+  memberCode: 'M-0001',
+  memberName: 'Asha Rao',
+  amountMinor: 40000,
+  depositMinor: 0,
+  method: 'OFFLINE_CASH',
+  reference: '',
+  reason: 'Moved away',
+  paymentAmountMinor: 50000,
+  limitMinor: 30000,
+  status: 'REQUESTED',
+  requestedBy: 'someone',
+  requestedByEmail: 'lib@stories.test',
+  requestedAt: new Date('2026-12-17T10:00:00'),
   ...over,
 });
 
@@ -139,7 +165,16 @@ describe('Payments page', () => {
   it('shows refunds and checks a Razorpay refund that is still on its way', async () => {
     const user = userEvent.setup();
     world.payments.REFUNDS = [
-      payment({ id: 'r1', purpose: 'REFUND', direction: 'OUT', method: 'RAZORPAY', status: 'PROCESSING', amountMinor: 20000, reason: 'Moved away', gateway: { provider: 'razorpay', paymentId: 'pay_1', refundId: 'rfnd_1' } }),
+      payment({
+        id: 'r1',
+        purpose: 'REFUND',
+        direction: 'OUT',
+        method: 'RAZORPAY',
+        status: 'PROCESSING',
+        amountMinor: 20000,
+        reason: 'Moved away',
+        gateway: { provider: 'razorpay', paymentId: 'pay_1', refundId: 'rfnd_1' },
+      }),
     ];
     world.respond = (d: Sent) => (d.action === 'payments-checkRefund' ? { refundId: 'r1', status: 'SUCCESS', amountMinor: 20000, method: 'RAZORPAY', gatewayRefundId: 'rfnd_1' } : {});
     open();

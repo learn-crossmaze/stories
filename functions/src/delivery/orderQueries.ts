@@ -19,7 +19,12 @@ export const list = query('deliveries-list', z.strictObject({ orgId: id, branchI
   await actor.require('delivery.manage', input.orgId, input.branchId);
   const since = Timestamp.fromMillis(Date.now() - 14 * 86_400_000);
   const [open, closed] = await Promise.all([
-    deliveriesCol(input.orgId).where('branchId', '==', input.branchId).where('status', 'in', [...OPEN_STATUSES]).orderBy('requestedAt', 'asc').limit(200).get(),
+    deliveriesCol(input.orgId)
+      .where('branchId', '==', input.branchId)
+      .where('status', 'in', [...OPEN_STATUSES])
+      .orderBy('requestedAt', 'asc')
+      .limit(200)
+      .get(),
     input.closed ? deliveriesCol(input.orgId).where('branchId', '==', input.branchId).where('closedAt', '>=', since).orderBy('closedAt', 'desc').limit(60).get() : null,
   ]);
   return { open: open.docs.map(row), closed: closed?.docs.map(row) ?? [] };
@@ -47,11 +52,7 @@ export const mine = query('deliveries-mine', z.strictObject({ orgId: id }), asyn
   const rows = docs.map(row);
   // Books the member has out, so the rider can tick what they collect.
   const loans = await Promise.all(
-    docs.map((d) =>
-      collects(d.get('kind'))
-        ? db.collection(`orgs/${input.orgId}/loans`).where('memberId', '==', d.get('memberId')).where('status', '==', 'ACTIVE').limit(20).get()
-        : null,
-    ),
+    docs.map((d) => (collects(d.get('kind')) ? db.collection(`orgs/${input.orgId}/loans`).where('memberId', '==', d.get('memberId')).where('status', '==', 'ACTIVE').limit(20).get() : null)),
   );
   return {
     deliveries: rows.map((r, i) => ({

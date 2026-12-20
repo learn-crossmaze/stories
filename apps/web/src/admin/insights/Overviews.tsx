@@ -48,7 +48,19 @@ function OverviewPage<T>({
   );
 }
 
-function Figures<T>({ orgId, branchId, load, cache, render }: { orgId: string; branchId: string; load: (orgId: string, branchId: string) => Promise<T>; cache: string; render: (data: T) => ReactNode }) {
+function Figures<T>({
+  orgId,
+  branchId,
+  load,
+  cache,
+  render,
+}: {
+  orgId: string;
+  branchId: string;
+  load: (orgId: string, branchId: string) => Promise<T>;
+  cache: string;
+  render: (data: T) => ReactNode;
+}) {
   const data = useAsync(() => load(orgId, branchId), [orgId, branchId], { cache: `${cache}.${orgId}.${branchId}` });
   if (data.loading && !data.data) return <SkeletonRows rows={6} />;
   if (data.error || !data.data) return <ErrorState message={data.error ?? t.errorGeneric} onRetry={data.reload} />;
@@ -180,11 +192,7 @@ export function CatalogueOverviewPage() {
             </section>
             <section className="card" aria-labelledby="ov-status">
               <h2 id="ov-status">{rt.byStatusTitle}</h2>
-              {d.copies ? (
-                <Bars label={rt.byStatusTitle} rows={COPY_STATUSES.map((s) => ({ name: rt.copyStatus[s], value: d.byStatus[s] ?? 0 }))} />
-              ) : (
-                <p className="muted">{rt.noCopies}</p>
-              )}
+              {d.copies ? <Bars label={rt.byStatusTitle} rows={COPY_STATUSES.map((s) => ({ name: rt.copyStatus[s], value: d.byStatus[s] ?? 0 }))} /> : <p className="muted">{rt.noCopies}</p>}
             </section>
           </div>
         </>

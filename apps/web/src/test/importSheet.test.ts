@@ -10,7 +10,10 @@ describe('import files', () => {
     for (const kind of IMPORT_KINDS) {
       const sheet = templateSheet(kind);
       expect(sheet.rows[0]).toEqual(IMPORT_FIELDS[kind].map((f) => im.field[f]));
-      const read = readImportFile(kind, sheet.rows.map((r) => r.map((c) => String(c ?? ''))));
+      const read = readImportFile(
+        kind,
+        sheet.rows.map((r) => r.map((c) => String(c ?? ''))),
+      );
       expect(read.problem).toBeNull();
       expect(read.ignored).toEqual([]);
       expect(read.rows.length).toBe(sheet.rows.length - 1);
@@ -33,7 +36,12 @@ describe('import files', () => {
   });
 
   it('says in plain words what stops a file', () => {
-    expect(readImportFile('MEMBERS', [['Colour', 'Size'], ['red', 'L']]).problem).toBe(im.fileNoColumns);
+    expect(
+      readImportFile('MEMBERS', [
+        ['Colour', 'Size'],
+        ['red', 'L'],
+      ]).problem,
+    ).toBe(im.fileNoColumns);
     expect(readImportFile('DEPOSITS', [['Old member number'], ['OLD-1']]).problem).toBe(im.fileMissing([im.field.amount]));
     expect(readImportFile('DEPOSITS', [['Old member number', 'Deposit held']]).problem).toBe(im.fileEmpty);
     // A row past the last line the server takes, after many empty lines.
@@ -43,7 +51,15 @@ describe('import files', () => {
 
   it('the report has a line per problem and warning, with its row, column and fix', () => {
     const sheet = reportSheet([
-      { n: 3, cells: {}, state: 'PROBLEM', issues: [{ field: 'phone', level: 'PROBLEM', message: '"123" is not a mobile number.', fix: 'Write the 10-digit mobile number.' }], error: null, blocker: null, memberId: null },
+      {
+        n: 3,
+        cells: {},
+        state: 'PROBLEM',
+        issues: [{ field: 'phone', level: 'PROBLEM', message: '"123" is not a mobile number.', fix: 'Write the 10-digit mobile number.' }],
+        error: null,
+        blocker: null,
+        memberId: null,
+      },
       { n: 5, cells: {}, state: 'WARN', issues: [{ field: null, level: 'WARNING', message: 'A warning.', fix: '' }], error: null, blocker: null, memberId: null },
     ]);
     expect(sheet.rows).toEqual([

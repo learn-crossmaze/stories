@@ -104,9 +104,7 @@ export function EmployeeDialog({
     joiningDate: !joiningDate || isDate(joiningDate) ? undefined : 'Enter a date.',
   };
   const branchChoices = branches.filter((b) => b.status === 'ACTIVE' && (scope === 'ALL' || scope.includes(b.id)));
-  const departments = (lists.data?.departments ?? []).filter(
-    (d) => (d.status === 'ACTIVE' || d.id === departmentId) && (!d.branchId || d.branchId === branchId),
-  );
+  const departments = (lists.data?.departments ?? []).filter((d) => (d.status === 'ACTIVE' || d.id === departmentId) && (!d.branchId || d.branchId === branchId));
   const designations = (lists.data?.designations ?? []).filter((d) => d.status === 'ACTIVE' || d.id === designationId);
   // People added in this sitting are offered too: the next hire may report to one of them.
   const directory = [...(people ?? lists.data?.people ?? []), ...added];
@@ -182,20 +180,10 @@ export function EmployeeDialog({
               error={touched ? errors.email : undefined}
             />
           ) : (
-            <TextField
-              name="email"
-              label={ht.workEmail}
-              type="email"
-              value={email}
-              onChange={setEmail}
-              hint={ht.workEmailHint}
-              error={touched ? errors.email : undefined}
-            />
+            <TextField name="email" label={ht.workEmail} type="email" value={email} onChange={setEmail} hint={ht.workEmailHint} error={touched ? errors.email : undefined} />
           )}
           <TextField name="phone" label={ht.phone} type="tel" value={phone} onChange={setPhone} error={touched ? errors.phone : undefined} />
-          {!employee && (
-            <TextField name="employeeId" label={lt.employeeId} value={code} onChange={setCode} hint={ht.employeeIdHint} error={touched ? errors.code : undefined} />
-          )}
+          {!employee && <TextField name="employeeId" label={lt.employeeId} value={code} onChange={setCode} hint={ht.employeeIdHint} error={touched ? errors.code : undefined} />}
           <SelectField
             name="branchId"
             label={ht.branch}
@@ -228,7 +216,12 @@ export function EmployeeDialog({
             value={managerId}
             onChange={setManagerId}
             disabled={!hasDirectory && lists.loading}
-            options={withCurrent([{ value: '', label: ht.none }, ...managers.map((p) => ({ value: p.id, label: `${p.fullName} (${p.code})` }))], managersMissing, employee?.managerId, employee?.managerName)}
+            options={withCurrent(
+              [{ value: '', label: ht.none }, ...managers.map((p) => ({ value: p.id, label: `${p.fullName} (${p.code})` }))],
+              managersMissing,
+              employee?.managerId,
+              employee?.managerName,
+            )}
           />
           <SelectField
             name="employmentType"
@@ -398,14 +391,7 @@ export function PeoplePage() {
         ))}
       </div>
       <div className="toolbar">
-        <input
-          className="search"
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={ht.searchEmployees}
-          aria-label={ht.searchEmployees}
-        />
+        <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={ht.searchEmployees} aria-label={ht.searchEmployees} />
         {branchOptions.length > 1 || scope === 'ALL' ? (
           <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} aria-label={ht.branch}>
             <option value="">{ht.allBranchesFilter}</option>
@@ -460,7 +446,9 @@ export function PeoplePage() {
                       <EmployeeAvatar employee={p} />
                       <span>
                         <Link to={paths.adminEmployee(p.id)}>{p.fullName}</Link>
-                        <span className="muted small" style={{ display: 'block' }}>{p.email ?? ''}</span>
+                        <span className="muted small" style={{ display: 'block' }}>
+                          {p.email ?? ''}
+                        </span>
                       </span>
                     </span>
                   </td>

@@ -129,8 +129,13 @@ export function MemberDialog({
     setTouched(true);
     if (Object.values(errors).some(Boolean)) return;
     const body = {
-      orgId, fullName: f.fullName.trim(), dob: f.dob, phone: f.phone.trim(), email: f.email.trim(),
-      guardianMemberId: minor ? guardian!.id : null, guardianRelationship: minor ? f.relationship.trim() : '',
+      orgId,
+      fullName: f.fullName.trim(),
+      dob: f.dob,
+      phone: f.phone.trim(),
+      email: f.email.trim(),
+      guardianMemberId: minor ? guardian!.id : null,
+      guardianRelationship: minor ? f.relationship.trim() : '',
       // Keep what is on file: the address (entered at sign-up) and, when left empty, the Aadhaar number.
       address: member?.address ?? null,
       aadhaar: cleanAadhaar(f.aadhaar),
@@ -166,7 +171,15 @@ export function MemberDialog({
               <input type="checkbox" checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} /> {lt.whatsappUpdates}
             </label>
           )}
-          <TextField name="aadhaar" label={lt.aadhaar} value={f.aadhaar} onChange={set('aadhaar')} autoComplete="off" hint={aadhaarHint(member?.aadhaarLast4)} error={f.aadhaar ? errors.aadhaar : err('aadhaar')} />
+          <TextField
+            name="aadhaar"
+            label={lt.aadhaar}
+            value={f.aadhaar}
+            onChange={set('aadhaar')}
+            autoComplete="off"
+            hint={aadhaarHint(member?.aadhaarLast4)}
+            error={f.aadhaar ? errors.aadhaar : err('aadhaar')}
+          />
         </div>
         {askCode && (
           <div className="span-2">
@@ -281,7 +294,10 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
   const [attempt, setAttempt] = useState(0);
   const manage = can(claims, 'members.manage', orgId, branchId);
   const searching = debounced.trim().length >= 2;
-  const set = <K extends keyof MemberFilters>(k: K) => (v: MemberFilters[K]) => setParam(k, v);
+  const set =
+    <K extends keyof MemberFilters>(k: K) =>
+    (v: MemberFilters[K]) =>
+      setParam(k, v);
 
   // Members registered before the list kept the plan and renewal date on the member are missing from the
   // subscription chips until both are filled in: once per branch, behind the list, which shows at once and is
@@ -315,10 +331,7 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
         (!filters.audience || m.audience === filters.audience) &&
         (!filters.renewal || renewalState(m) === filters.renewal || (filters.renewal === 'ACTIVE' && renewalState(m) === 'DUE')),
     );
-  const list = usePagedQuery<Member>(
-    async (after) => (searching ? { items: await searchMatches() } : listMembers(orgId, branchId, filters, after)),
-    [orgId, branchId, debounced, filters, attempt],
-  );
+  const list = usePagedQuery<Member>(async (after) => (searching ? { items: await searchMatches() } : listMembers(orgId, branchId, filters, after)), [orgId, branchId, debounced, filters, attempt]);
   const rows = list.items;
   // Every member the search and filters match, not only the pages loaded so far (up to `cap`).
   const allMatches = async (cap?: number) =>
@@ -547,7 +560,11 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
               </tbody>
             </table>
           </TableWrap>
-          {list.error && <p className="form-error" role="alert">{list.error}</p>}
+          {list.error && (
+            <p className="form-error" role="alert">
+              {list.error}
+            </p>
+          )}
           {list.hasMore && (
             <button type="button" className="btn btn-outlined load-more" disabled={list.loading} onClick={list.loadMore}>
               {list.loading ? t.loading : t.loadMore}

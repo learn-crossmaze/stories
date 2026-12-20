@@ -199,7 +199,6 @@ export const paths = {
   adminWebsiteAdmins: '/website/admins',
 } as const;
 
-
 /**
  * Pure redirect rule, kept separate so it can be unit tested. `staffHome` is
  * where a staff member lands after signing in (null for members).

@@ -44,7 +44,15 @@ export function BranchPagesPage() {
                   <td>
                     <SiteStatusBadge status={b.status} />
                   </td>
-                  <td>{b.liveSlug ? <a href={liveUrl('branch', b.liveSlug)!} target="_blank" rel="noopener">/branches/{b.liveSlug}</a> : <span className="muted">{st.noPageYet}</span>}</td>
+                  <td>
+                    {b.liveSlug ? (
+                      <a href={liveUrl('branch', b.liveSlug)!} target="_blank" rel="noopener">
+                        /branches/{b.liveSlug}
+                      </a>
+                    ) : (
+                      <span className="muted">{st.noPageYet}</span>
+                    )}
+                  </td>
                   <td className="muted small">{savedLine(b.updatedBy, b.updatedAt)}</td>
                 </tr>
               ))}
@@ -91,7 +99,9 @@ export function BranchPageEditorPage() {
       <div className="editor-grid">
         <div className="editor-main">
           <section className="card" aria-labelledby="h-page">
-            <h2 id="h-page" className="h3">{st.thePage}</h2>
+            <h2 id="h-page" className="h3">
+              {st.thePage}
+            </h2>
             <TextField label={st.address} hint={st.addressHint(`/branches/${d.slug || '…'}`)} value={d.slug} onChange={(slug) => e.update({ slug: slug.toLowerCase().replace(/[^a-z0-9-]/g, '-') })} />
             <TextField label={st.tagline} hint={st.taglineHint} value={d.tagline} onChange={(tagline) => e.update({ tagline })} />
             <RichField label={st.introLabel} rows={3} value={d.intro} onChange={(intro) => e.update({ intro })} hint={st.branchIntroHint} />
@@ -100,7 +110,9 @@ export function BranchPageEditorPage() {
           </section>
 
           <section className="card" aria-labelledby="h-info">
-            <h2 id="h-info" className="h3">{st.importantInfo}</h2>
+            <h2 id="h-info" className="h3">
+              {st.importantInfo}
+            </h2>
             <ListEditor
               legend={st.notices}
               hint={st.noticesHint}
@@ -127,7 +139,15 @@ export function BranchPageEditorPage() {
             <ListEditor legend={st.goodToKnow} hint={st.goodToKnowHint} items={d.goodToKnow} onChange={(goodToKnow) => e.update({ goodToKnow })} make={() => ''} max={10} addLabel={st.addPoint}>
               {(g, set, i) => <TextField label={`${st.point} ${i + 1}`} value={g} onChange={set} />}
             </ListEditor>
-            <ListEditor legend={st.highlights} hint={st.highlightsHint} items={d.highlights} onChange={(highlights) => e.update({ highlights })} make={() => ({ value: '', label: '' })} max={6} addLabel={st.addHighlight}>
+            <ListEditor
+              legend={st.highlights}
+              hint={st.highlightsHint}
+              items={d.highlights}
+              onChange={(highlights) => e.update({ highlights })}
+              make={() => ({ value: '', label: '' })}
+              max={6}
+              addLabel={st.addHighlight}
+            >
               {(h, set) => (
                 <div className="form-grid">
                   <TextField label={st.figure} value={h.value} onChange={(value) => set({ ...h, value })} />
@@ -149,7 +169,9 @@ export function BranchPageEditorPage() {
           </section>
 
           <section className="card" aria-labelledby="h-activities">
-            <h2 id="h-activities" className="h3">{st.activities}</h2>
+            <h2 id="h-activities" className="h3">
+              {st.activities}
+            </h2>
             <ListEditor
               legend={st.activities}
               hint={st.activitiesHint}
@@ -173,7 +195,9 @@ export function BranchPageEditorPage() {
           </section>
 
           <section className="card" aria-labelledby="h-librarian">
-            <h2 id="h-librarian" className="h3">{st.librarian}</h2>
+            <h2 id="h-librarian" className="h3">
+              {st.librarian}
+            </h2>
             <p className="muted small">{st.librarianHint}</p>
             {!lib ? (
               <button type="button" className="btn btn-outlined" onClick={() => e.update({ librarian: blankLibrarian() })}>

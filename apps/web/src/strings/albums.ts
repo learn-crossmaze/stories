@@ -6,7 +6,8 @@ const n = (count: number, one: string, many: string) => `${count} ${count === 1 
 
 export const al = {
   nav: 'Event photos',
-  intro: 'Photo albums of the branch’s events. Add the photos, tag the members in them, then publish the album: members of the branch see it in their account. Nobody sees the photos without signing in.',
+  intro:
+    'Photo albums of the branch’s events. Add the photos, tag the members in them, then publish the album: members of the branch see it in their account. Nobody sees the photos without signing in.',
   status: { DRAFT: 'Not published', PUBLISHED: 'Published', ARCHIVED: 'Archived' } satisfies Record<AlbumStatus, string>,
   listLabel: 'Albums',
   empty: 'No albums yet',

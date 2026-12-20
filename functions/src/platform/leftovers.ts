@@ -151,10 +151,7 @@ export async function judge(reader: OwnerReader, files: readonly StoredFile[], n
   }
   const docPaths = [...new Set(placed.flatMap((p) => (p.owner && 'doc' in p.owner ? [p.owner.doc] : [])))];
   const needSite = placed.some((p) => p.owner && 'shownOn' in p.owner);
-  const [docs, site] = await Promise.all([
-    reader.docs(docPaths),
-    needSite ? Promise.all(SITE_COLLECTIONS.map((c) => reader.collection(c))) : Promise.resolve([]),
-  ]);
+  const [docs, site] = await Promise.all([reader.docs(docPaths), needSite ? Promise.all(SITE_COLLECTIONS.map((c) => reader.collection(c))) : Promise.resolve([])]);
   const byPath = new Map(docs.map((d) => [d.ref.path, d]));
   const siteText = site.flat().map((d) => JSON.stringify(d.data() ?? {}));
   for (const { file, area, owner } of placed) {

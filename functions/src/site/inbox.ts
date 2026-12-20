@@ -30,7 +30,10 @@ const line = (max: number) => z.string().trim().max(max).default('');
 export const submission = z.strictObject({
   form: z.enum(FORMS),
   name: z.string().trim().min(2, 'Please tell us your name.').max(80),
-  phone: z.string().trim().regex(/^\+?[0-9 ()-]{10,18}$/, 'Please give a phone number we can call.'),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9 ()-]{10,18}$/, 'Please give a phone number we can call.'),
   email: z.union([z.literal(''), z.email('Please check the email address.').max(120)]).default(''),
   message: line(2000),
   /** Membership: which branch; Job: the job. */
@@ -41,11 +44,19 @@ export const submission = z.strictObject({
   readers: line(40),
   /** Job applications: years of experience. */
   experience: line(60),
-  page: z.string().max(200).regex(/^\/\S*$/).or(z.literal('')).default(''),
+  page: z
+    .string()
+    .max(200)
+    .regex(/^\/\S*$/)
+    .or(z.literal(''))
+    .default(''),
   /** A field people can't see: robots fill it in. */
   website: z.string().max(200).default(''),
   /** Job applications: a CV (PDF or Word), base64. */
-  resume: z.strictObject({ name: z.string().trim().max(120), data: z.string().max(Math.ceil((2_000_000 * 4) / 3) + 4) }).nullable().default(null),
+  resume: z
+    .strictObject({ name: z.string().trim().max(120), data: z.string().max(Math.ceil((2_000_000 * 4) / 3) + 4) })
+    .nullable()
+    .default(null),
 });
 
 const RESUME_TYPES = [
@@ -99,10 +110,7 @@ export async function handleSubmit(req: Request, res: Res) {
     await saveFile(path, bytes, { contentType: kind.type });
     resume = { path, name: body.resume.name || `resume.${kind.ext}`, type: kind.type };
   }
-  const [branch, job] = await Promise.all([
-    body.branchId ? findBranch(body.branchId) : Promise.resolve(null),
-    body.jobId ? db.doc(`siteJobs/${body.jobId}`).get() : Promise.resolve(null),
-  ]);
+  const [branch, job] = await Promise.all([body.branchId ? findBranch(body.branchId) : Promise.resolve(null), body.jobId ? db.doc(`siteJobs/${body.jobId}`).get() : Promise.resolve(null)]);
   const record = {
     form: body.form,
     name: body.name,
@@ -165,7 +173,15 @@ async function alert(submissionId: string, s: { form: Form; name: string; branch
   await notifyNew(
     [...recipients].map(([uid, orgId]) => ({
       uid,
-      notice: { orgId, kind: 'site.submission', title: `${what} from ${s.name}`, body: s.branchName ? `For ${s.branchName}` : 'From the website', link: `/website/submissions/${submissionId}`, key: submissionId, branchId: s.branchId },
+      notice: {
+        orgId,
+        kind: 'site.submission',
+        title: `${what} from ${s.name}`,
+        body: s.branchName ? `For ${s.branchName}` : 'From the website',
+        link: `/website/submissions/${submissionId}`,
+        key: submissionId,
+        branchId: s.branchId,
+      },
     })),
   );
 }
@@ -174,12 +190,24 @@ async function alert(submissionId: string, s: { form: Form; name: string; branch
 
 const tap = z.object({
   channel: z.enum(['phone', 'whatsapp']),
-  number: z.string().transform((v) => v.replace(/\D/g, '')).pipe(z.string().min(6).max(15)),
+  number: z
+    .string()
+    .transform((v) => v.replace(/\D/g, ''))
+    .pipe(z.string().min(6).max(15)),
   branch: z.string().max(80).default(''),
-  page: z.string().max(200).regex(/^\/\S*$/).or(z.literal('')).default(''),
+  page: z
+    .string()
+    .max(200)
+    .regex(/^\/\S*$/)
+    .or(z.literal(''))
+    .default(''),
   place: z.string().max(120).default(''),
   source: z.string().max(120).default(''),
-  visit: z.string().regex(/^[a-z0-9]{6,32}$/i).or(z.literal('')).default(''),
+  visit: z
+    .string()
+    .regex(/^[a-z0-9]{6,32}$/i)
+    .or(z.literal(''))
+    .default(''),
   device: z.enum(['Phone', 'Tablet', 'Computer', '']).default(''),
 });
 
@@ -270,23 +298,38 @@ export const markHandled = command('site-markHandled', z.strictObject({ id, hand
   if (!snap.exists) throw errors.notFound('Submission');
   const s = snap.data() as { orgId?: string; branchId?: string };
   if (!isManager(r) && !(s.orgId && s.branchId && canEditBranch(r, s.orgId, s.branchId))) throw errors.forbidden();
-  tx.update(ref, { handled: input.handled, handledBy: input.handled ? { uid: actor.uid, name: actor.profile?.displayName || actor.email || 'Staff' } : null, handledAt: input.handled ? FieldValue.serverTimestamp() : null, ...(input.note === undefined ? {} : { note: input.note }) });
-  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, s.orgId ?? r.manager?.orgId ?? null, { action: `site.submission.${input.handled ? 'handled' : 'reopened'}`, entityType: 'siteSubmission', entityId: input.id, branchId: s.branchId ?? null });
+  tx.update(ref, {
+    handled: input.handled,
+    handledBy: input.handled ? { uid: actor.uid, name: actor.profile?.displayName || actor.email || 'Staff' } : null,
+    handledAt: input.handled ? FieldValue.serverTimestamp() : null,
+    ...(input.note === undefined ? {} : { note: input.note }),
+  });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, s.orgId ?? r.manager?.orgId ?? null, {
+    action: `site.submission.${input.handled ? 'handled' : 'reopened'}`,
+    entityType: 'siteSubmission',
+    entityId: input.id,
+    branchId: s.branchId ?? null,
+  });
   return { id: input.id };
 });
 
 /** Deletes an enquiry and its CV (website managers): for spam, or when someone asks to be forgotten. */
-export const deleteSubmission = command('site-deleteSubmission', z.strictObject({ id }), async ({ actor, input, requestId }, tx) => {
-  const manager = requireManager(await rightsOf(actor, tx));
-  const ref = db.doc(`siteSubmissions/${input.id}`);
-  const snap = await tx.get(ref);
-  if (!snap.exists) return { id: input.id };
-  tx.delete(ref);
-  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, manager.orgId, { action: 'site.submission.delete', entityType: 'siteSubmission', entityId: input.id });
-  return { id: input.id, resumePath: (snap.get('resume.path') as string | undefined) ?? null };
-}, async (result) => {
-  if (result.resumePath) await bucket().file(result.resumePath).delete({ ignoreNotFound: true });
-});
+export const deleteSubmission = command(
+  'site-deleteSubmission',
+  z.strictObject({ id }),
+  async ({ actor, input, requestId }, tx) => {
+    const manager = requireManager(await rightsOf(actor, tx));
+    const ref = db.doc(`siteSubmissions/${input.id}`);
+    const snap = await tx.get(ref);
+    if (!snap.exists) return { id: input.id };
+    tx.delete(ref);
+    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, manager.orgId, { action: 'site.submission.delete', entityType: 'siteSubmission', entityId: input.id });
+    return { id: input.id, resumePath: (snap.get('resume.path') as string | undefined) ?? null };
+  },
+  async (result) => {
+    if (result.resumePath) await bucket().file(result.resumePath).delete({ ignoreNotFound: true });
+  },
+);
 
 /** An applicant's CV, for those who may see the application (sent as data; CVs are never public). */
 export const resumeFile = query('site-resume', z.strictObject({ id }), async ({ actor, input }) => {
@@ -316,7 +359,11 @@ export const connections = query('site-connections', z.strictObject({}), async (
   requireManager(await rightsOf(actor));
   const [conn, branches] = await Promise.all([
     db.doc('siteContent/connections').get(),
-    db.collection('orgs').where('status', '==', 'ACTIVE').get().then((orgs) => Promise.all(orgs.docs.map((o) => db.collection(`orgs/${o.id}/branches`).where('status', '==', 'ACTIVE').get()))),
+    db
+      .collection('orgs')
+      .where('status', '==', 'ACTIVE')
+      .get()
+      .then((orgs) => Promise.all(orgs.docs.map((o) => db.collection(`orgs/${o.id}/branches`).where('status', '==', 'ACTIVE').get()))),
   ]);
   const all = branches.flatMap((s) => s.docs);
   // WhatsApp and online payments are set per branch (Admin → Settings → WhatsApp; Admin → Branches).
@@ -336,8 +383,17 @@ export const saveConnections = command(
     const manager = requireManager(await rightsOf(actor, tx));
     const people = prepared as { email: string; uid: string }[];
     const orgId = manager.orgId ?? (await tx.get(db.collection('orgs').where('type', '==', 'CORPORATE').limit(1))).docs[0]?.id ?? null;
-    tx.set(db.doc('siteContent/connections'), { kind: 'connections', alerts: people.map((p) => ({ ...p, orgId })), alertBranchManagers: input.alertBranchManagers, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, { action: 'site.connections.save', entityType: 'site', entityId: 'connections', after: { alerts: input.alerts } });
+    tx.set(
+      db.doc('siteContent/connections'),
+      { kind: 'connections', alerts: people.map((p) => ({ ...p, orgId })), alertBranchManagers: input.alertBranchManagers, updatedAt: FieldValue.serverTimestamp() },
+      { merge: true },
+    );
+    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
+      action: 'site.connections.save',
+      entityType: 'site',
+      entityId: 'connections',
+      after: { alerts: input.alerts },
+    });
     return { alerts: input.alerts };
   },
   null,
@@ -389,7 +445,15 @@ export const admins = query('site-admins', z.strictObject({}), async ({ actor })
     });
   return {
     people: [
-      ...supers.docs.map((u) => ({ uid: u.id, name: String(u.get('displayName') ?? u.get('email') ?? ''), email: String(u.get('email') ?? ''), org: 'Platform', roles: ['Super Admin'], level: 'MANAGER', branches: [] })),
+      ...supers.docs.map((u) => ({
+        uid: u.id,
+        name: String(u.get('displayName') ?? u.get('email') ?? ''),
+        email: String(u.get('email') ?? ''),
+        org: 'Platform',
+        roles: ['Super Admin'],
+        level: 'MANAGER',
+        branches: [],
+      })),
       ...people,
     ].sort((a, b) => ['MANAGER', 'BRANCH', 'WRITER'].indexOf(a.level) - ['MANAGER', 'BRANCH', 'WRITER'].indexOf(b.level) || a.name.localeCompare(b.name)),
   };
@@ -413,7 +477,11 @@ export async function inboxCounts(r: Awaited<ReturnType<typeof rightsOf>>) {
   }
   const [subs, taps, jobs, conn] = await Promise.all([
     db.collection('siteSubmissions').where('handled', '==', false).count().get(),
-    db.collection('siteCalls').where('createdAt', '>=', Timestamp.fromMillis(Date.now() - 7 * 86_400_000)).count().get(),
+    db
+      .collection('siteCalls')
+      .where('createdAt', '>=', Timestamp.fromMillis(Date.now() - 7 * 86_400_000))
+      .count()
+      .get(),
     db.collection('siteJobs').where('isLive', '==', true).count().get(),
     db.doc('siteContent/connections').get(),
   ]);

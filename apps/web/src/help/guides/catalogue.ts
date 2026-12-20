@@ -4,8 +4,7 @@ import { ask, COUNTER, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'catalogue',
   title: 'Catalogue and receiving books',
-  summary:
-    'The catalogue is one shared list of titles for every branch. Add new titles from their ISBN, and receive a delivery of books in one pass: scan, check, receive, print labels.',
+  summary: 'The catalogue is one shared list of titles for every branch. Add new titles from their ISBN, and receive a delivery of books in one pass: scan, check, receive, print labels.',
   where: 'Collection → Catalogue, Receive books',
   roles: [...COUNTER, 'SUPER_ADMIN'],
   routes: [paths.adminBooks, paths.adminBooksBulk],
@@ -54,7 +53,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
-    'Branch managers and librarians add titles; head office edits and archives them. Franchises can\'t change the catalogue.',
+    "Branch managers and librarians add titles; head office edits and archives them. Franchises can't change the catalogue.",
     'An archived title keeps its history and copies; it is only deleted if no library ever stocked or reserved it.',
     'Members already waiting for a title get the new copies first and are told the book is ready.',
     'Labels print as QR codes, on A4 sticker sheets or a 4-inch thermal label printer.',

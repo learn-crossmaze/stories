@@ -5,30 +5,30 @@ for the codes it creates (Branches → **Numbering**). Book codes are one patter
 organization shares it (Catalogue → **Book numbering**). Changing a pattern affects **new records only**: existing codes,
 printed labels and member cards never change.
 
-| Code | Where it's set | Who can change it | Default | Example |
-|---|---|---|---|---|
-| Book (catalogue title) | Catalogue → Book numbering | Super Admin, head office (`books.edit`) | `BOOK-{SEQ:6}` | BOOK-000123 |
-| Book copy (also the default barcode) | Branch → Numbering | `branches.manage` (head office, franchise owner) | `BK{BOOK}-CP{SEQ:2}` | BK000123-CP04 |
-| Member | Branch (home branch) → Numbering | same | `{BRANCH}-M{SEQ:6}` | CEN-M000045 |
-| Shelf / location (when no code is typed) | Branch → Numbering | same | `{BRANCH}-{KIND}-{SEQ:3}` | CEN-SH-007 |
-| Employee ID | Branch (the person's first branch) → Numbering | same | `{BRANCH}-E{SEQ:4}` | CEN-E0012 (head office: HO-E0012) |
-| Payment receipt (docs/INVOICES.md §2) | fixed, per branch | nobody | `{BRANCH}-R{FY}-{SEQ:5}` | CEN-R2627-00012 (FY 2026–27; starts again at 00001 each April) |
-| GST invoice and credit note (docs/INVOICES.md §4–§5) | Master control → GST invoices (the series) | `invoices.configure` with all branches | `INV/` and `CN/` then `{FY}/{SEQ:5}` | INV/2627/00012 (per GSTIN, series and financial year, without gaps) |
-| Member letter or certificate (docs/MEMBER_LETTERS.md §3) | fixed, for the whole organization | nobody | `DOC-{YYYY}-{SEQ:5}` | DOC-2026-00012 (starts again at 00001 each year) |
-| Shop order (docs/SHOP.md §2; 2026-12-19) | fixed, per branch | nobody | `{BRANCH}-SO{FY}-{SEQ:5}` | CEN-SO2627-00012 (starts again at 00001 each April) |
-| Purchase order (docs/PURCHASING.md §3) | fixed, for the whole organization | nobody | `PO-{YYYY}-{SEQ:5}` | PO-2026-00012 (starts again at 00001 each year) |
-| Asset tag (docs/BRANCH_OPS.md §4) | fixed, for the whole organization | nobody | `AST-{SEQ:5}` | AST-00012 (kept when the asset moves to another branch) |
-| Upkeep task (docs/BRANCH_OPS.md §1) | fixed, per branch (`core/counters.ts`) | nobody | `UP-{BRANCH}-{SEQ:5}` | UP-CEN-00012 |
+| Code                                                     | Where it's set                                 | Who can change it                                | Default                              | Example                                                             |
+| -------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------- |
+| Book (catalogue title)                                   | Catalogue → Book numbering                     | Super Admin, head office (`books.edit`)          | `BOOK-{SEQ:6}`                       | BOOK-000123                                                         |
+| Book copy (also the default barcode)                     | Branch → Numbering                             | `branches.manage` (head office, franchise owner) | `BK{BOOK}-CP{SEQ:2}`                 | BK000123-CP04                                                       |
+| Member                                                   | Branch (home branch) → Numbering               | same                                             | `{BRANCH}-M{SEQ:6}`                  | CEN-M000045                                                         |
+| Shelf / location (when no code is typed)                 | Branch → Numbering                             | same                                             | `{BRANCH}-{KIND}-{SEQ:3}`            | CEN-SH-007                                                          |
+| Employee ID                                              | Branch (the person's first branch) → Numbering | same                                             | `{BRANCH}-E{SEQ:4}`                  | CEN-E0012 (head office: HO-E0012)                                   |
+| Payment receipt (docs/INVOICES.md §2)                    | fixed, per branch                              | nobody                                           | `{BRANCH}-R{FY}-{SEQ:5}`             | CEN-R2627-00012 (FY 2026–27; starts again at 00001 each April)      |
+| GST invoice and credit note (docs/INVOICES.md §4–§5)     | Master control → GST invoices (the series)     | `invoices.configure` with all branches           | `INV/` and `CN/` then `{FY}/{SEQ:5}` | INV/2627/00012 (per GSTIN, series and financial year, without gaps) |
+| Member letter or certificate (docs/MEMBER_LETTERS.md §3) | fixed, for the whole organization              | nobody                                           | `DOC-{YYYY}-{SEQ:5}`                 | DOC-2026-00012 (starts again at 00001 each year)                    |
+| Shop order (docs/SHOP.md §2; 2026-12-19)                 | fixed, per branch                              | nobody                                           | `{BRANCH}-SO{FY}-{SEQ:5}`            | CEN-SO2627-00012 (starts again at 00001 each April)                 |
+| Purchase order (docs/PURCHASING.md §3)                   | fixed, for the whole organization              | nobody                                           | `PO-{YYYY}-{SEQ:5}`                  | PO-2026-00012 (starts again at 00001 each year)                     |
+| Asset tag (docs/BRANCH_OPS.md §4)                        | fixed, for the whole organization              | nobody                                           | `AST-{SEQ:5}`                        | AST-00012 (kept when the asset moves to another branch)             |
+| Upkeep task (docs/BRANCH_OPS.md §1)                      | fixed, per branch (`core/counters.ts`)         | nobody                                           | `UP-{BRANCH}-{SEQ:5}`                | UP-CEN-00012                                                        |
 
 ## Pattern tokens
 
-| Token | Meaning | Allowed in |
-|---|---|---|
-| `{SEQ}`, `{SEQ:n}` | running number, zero-padded to *n* digits; **required, exactly once** | all |
-| `{BRANCH}` | branch code (e.g. CEN) | copy, member, shelf, employee |
-| `{BOOK}` | the title's catalogue number, 6 digits | copy |
-| `{KIND}` | shelf type: SH shelf, DS display, DK desk, BR back room | shelf |
-| `{YYYY}`, `{YY}`, `{MM}` | year / short year / month, India time | book, copy, member, employee |
+| Token                    | Meaning                                                               | Allowed in                    |
+| ------------------------ | --------------------------------------------------------------------- | ----------------------------- |
+| `{SEQ}`, `{SEQ:n}`       | running number, zero-padded to _n_ digits; **required, exactly once** | all                           |
+| `{BRANCH}`               | branch code (e.g. CEN)                                                | copy, member, shelf, employee |
+| `{BOOK}`                 | the title's catalogue number, 6 digits                                | copy                          |
+| `{KIND}`                 | shelf type: SH shelf, DS display, DK desk, BR back room               | shelf                         |
+| `{YYYY}`, `{YY}`, `{MM}` | year / short year / month, India time                                 | book, copy, member, employee  |
 
 Everything else in a pattern is literal: capital letters, digits and dashes. Maximum lengths: copies 32 (they are
 also barcodes), shelves 16, others 24.

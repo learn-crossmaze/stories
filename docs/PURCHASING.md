@@ -17,21 +17,21 @@ against what came, and the **reports** list the open orders, the deliveries stil
   `bills.tsx`, `VendorsPage.tsx`, `VendorBillsPage.tsx`, `PurchasingReports.tsx`, `PurchasingSettings.tsx`;
   Receive books' order picker in `apps/web/src/admin/catalogue/BulkAddBooks.tsx`; `apps/web/src/data/purchasing.ts`;
   the words in `apps/web/src/strings/purchasing.ts`.
-- Help: the *Purchasing* guide (`apps/web/src/help/guides/purchasing.ts`).
+- Help: the _Purchasing_ guide (`apps/web/src/help/guides/purchasing.ts`).
 
 ## 1. The module and who uses it
 
-Everything here is the **`purchasing` module** (*Purchasing*, [MODULE_SWITCHES.md](MODULE_SWITCHES.md)). It came after
+Everything here is the **`purchasing` module** (_Purchasing_, [MODULE_SWITCHES.md](MODULE_SWITCHES.md)). It came after
 the switches, so it is **Off on the live project until a Super Admin switches it on** (`isNew`), for the organization
 or for one branch to try first; it is On in the emulators. Where it is off at a branch its actions are refused there
 (`MODULE_OFF`), and Receive books offers no order (a delivery naming one is refused with `MODULE_OFF`).
 
-| Permission | Who holds it | What it gives |
-|---|---|---|
-| `purchasing.view` | Branch Owner, Senior Librarian, Librarian, Finance Admin (and every Super Admin) | the vendors to pick from (name, status and terms; **with all branches**, their contact, GSTIN, address and bank account by its last 4 digits), the branch's orders, deliveries and bills, the PDF, the reports; receiving books against an order (with `copies.manage`) |
-| `purchasing.manage` | Branch Owner, Senior Librarian, Finance Admin | raising, sending, cancelling and closing the branch's orders, recording other items received, recording, paying and cancelling bills; **with all branches**, adding and changing vendors |
-| `purchasing.approve` | Branch Owner, Finance Admin | approving or sending back the branch's orders **up to its limit**; **with all branches**, any amount |
-| `config.manage` (with all branches) | | *Purchasing settings*: the approval amounts, the tolerance on bills, the GSTIN and terms printed on orders |
+| Permission                          | Who holds it                                                                     | What it gives                                                                                                                                                                                                                                                           |
+| ----------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `purchasing.view`                   | Branch Owner, Senior Librarian, Librarian, Finance Admin (and every Super Admin) | the vendors to pick from (name, status and terms; **with all branches**, their contact, GSTIN, address and bank account by its last 4 digits), the branch's orders, deliveries and bills, the PDF, the reports; receiving books against an order (with `copies.manage`) |
+| `purchasing.manage`                 | Branch Owner, Senior Librarian, Finance Admin                                    | raising, sending, cancelling and closing the branch's orders, recording other items received, recording, paying and cancelling bills; **with all branches**, adding and changing vendors                                                                                |
+| `purchasing.approve`                | Branch Owner, Finance Admin                                                      | approving or sending back the branch's orders **up to its limit**; **with all branches**, any amount                                                                                                                                                                    |
+| `config.manage` (with all branches) |                                                                                  | _Purchasing settings_: the approval amounts, the tolerance on bills, the GSTIN and terms printed on orders                                                                                                                                                              |
 
 Each is checked at the order's own branch; a vendor belongs to no branch, so changing one needs `purchasing.manage`
 for all branches. The menu has a **Purchasing** group: **Purchase orders** (`/ops/purchase-orders`, one order at
@@ -40,7 +40,7 @@ reports** (`/ops/purchasing-reports`); **Purchasing settings** (`/admin/settings
 
 ## 2. Vendors
 
-*New vendor* (`vendors-save`) takes the name, a contact person, the **phone** (with its area code), the email orders go
+_New vendor_ (`vendors-save`) takes the name, a contact person, the **phone** (with its area code), the email orders go
 to, the **GSTIN** (15 characters; its check character is verified, so a typo is caught), the address, the **payment
 terms** (days from the bill's date to pay it, 0 to 180; 0 is on delivery), the bank details and notes.
 
@@ -50,8 +50,8 @@ terms** (days from the bill's date to pay it, 0 to 180; 0 is on delivery), the b
   080 2345 6789 as +918023456789).
 - **The bank account number is sealed** (`core/secrets.ts`, D23) into `bank.account`; every screen and the audit log
   see only its **last 4 digits** (`HDFC0001234 ••••5678`). Left empty on a change, the one saved stays.
-- *No longer used* (`vendors-setStatus`, `vendorMachine`) makes a vendor inactive: new orders can't name it
-  (`VENDOR_INACTIVE`), and the orders and bills it has keep it. *Use again* brings it back.
+- _No longer used_ (`vendors-setStatus`, `vendorMachine`) makes a vendor inactive: new orders can't name it
+  (`VENDOR_INACTIVE`), and the orders and bills it has keep it. _Use again_ brings it back.
 - **Who reads what** (D52). A vendor belongs to no branch, so its contact, address, GSTIN and bank details are read
   (`vendors-list`, `vendors-get`, `details: true`) only by those who see purchasing for all branches or keep the list.
   Everyone else who sees purchasing gets what picking a vendor on an order needs: its name, status and payment terms
@@ -60,7 +60,7 @@ terms** (days from the bill's date to pay it, 0 to 180; 0 is on delivery), the b
 
 ## 3. Raising a purchase order
 
-*New purchase order* (`purchasing-save`) at the branch the console has open takes the **vendor**, the order's date
+_New purchase order_ (`purchasing-save`) at the branch the console has open takes the **vendor**, the order's date
 (not later than today), the date it is **wanted by** (optional), notes for the vendor, and up to 100 **lines**:
 
 - a **book**: a title found in the catalogue (its own title, author and ISBN are kept, whatever the form sent), or an
@@ -76,9 +76,9 @@ Each line's figures are worked out on the server (`model.ts figuresFor`): the pr
 on what is left, each rounded once half away from zero (`core/money.ts percentOf`); the order's totals add them up. The
 console shows the same figures as they are typed.
 
-*Keep as a draft* keeps it **being written**; *Send for approval* sends it (§4). An order is **numbered for the
+_Keep as a draft_ keeps it **being written**; _Send for approval_ sends it (§4). An order is **numbered for the
 organization** when first saved, `PO-{YYYY}-00001` (`core/numbering.ts`, kind `purchaseOrder`: one running number per
-organization and year). Only the person who raised a draft changes it; *Take back* (`purchasing-withdraw`) makes one
+organization and year). Only the person who raised a draft changes it; _Take back_ (`purchasing-withdraw`) makes one
 waiting for approval a draft again. An order stays at the branch it was raised for, and keeps its vendor's details as
 they were when it was raised.
 
@@ -87,18 +87,18 @@ they were when it was raised.
 When an order is sent, its **approval level** is fixed by its total against the organization's settings, and kept on
 the order (a later change of the settings leaves it alone):
 
-| Total (with GST) | Level | Who decides |
-|---|---|---|
-| up to the **self-approval amount** (standard ₹5,000) | *Approved as it is sent* | nobody else: it is approved at once, by the person sending it |
-| up to the **branch's limit** (standard ₹50,000) | *The branch approves* | someone with `purchasing.approve` at the branch (or for all branches) |
-| above it | *Approved for all branches* | someone with `purchasing.approve` **for all branches** |
+| Total (with GST)                                     | Level                       | Who decides                                                           |
+| ---------------------------------------------------- | --------------------------- | --------------------------------------------------------------------- |
+| up to the **self-approval amount** (standard ₹5,000) | _Approved as it is sent_    | nobody else: it is approved at once, by the person sending it         |
+| up to the **branch's limit** (standard ₹50,000)      | _The branch approves_       | someone with `purchasing.approve` at the branch (or for all branches) |
+| above it                                             | _Approved for all branches_ | someone with `purchasing.approve` **for all branches**                |
 
 **Nobody approves an order they raised** above the self-approval amount, Super Admins included (`OWN_ORDER`). A branch
 approver opening one above the limit is told so (`ABOVE_LIMIT`). **Approve** (`purchasing-approve`) takes an optional
 note; **Send back** (`purchasing-sendBack`) needs a reason and makes it a draft again. Once decided, a second decision is
 refused (`ALREADY_DECIDED`): **two approvers at once**, one stands.
 
-*Waiting for your decision* (`purchasing-toApprove`) lists the orders waiting at every branch the reader approves at (for
+_Waiting for your decision_ (`purchasing-toApprove`) lists the orders waiting at every branch the reader approves at (for
 someone at some branches only, those within the branch's limit), never their own, the oldest first (at most 300).
 
 **Who is told** (`purchase_order_to_approve`): within the branch's limit the branch's own approvers; those for all
@@ -122,7 +122,7 @@ the copies as it always has (codes, labels, members waiting served first):
    come: `purchasing-receivable`, for those with `copies.manage` and `purchasing.view` at the branch; an order whose
    books are all in, its other items still to come, isn't offered). A link from an
    order's page opens Receive books with it picked (`?order=`).
-2. *Fill in what is still to come* fills the rows with each book line's ISBN, the quantity still to come (at most 50 a
+2. _Fill in what is still to come_ fills the rows with each book line's ISBN, the quantity still to come (at most 50 a
    row) and its price after the discount. Staff change the quantities to what came and scan anything else.
 3. Each row whose title is on a line of the order (or, for a title new to the catalogue, its ISBN) is sent with that
    line (`poLineId`), the order with the delivery (`purchaseOrderId`); a title whose ISBN was corrected in the catalogue
@@ -141,12 +141,12 @@ nothing is received when it is refused. The delivery is counted on the lines, ke
 run again on the order as it is now, so together they never take in more than was ordered without a reason (the second
 is refused with how many are still to come, and makes no copies).
 
-**Other items** are recorded on the order's page (*Record other items received*, `purchasing-receiveItems`,
+**Other items** are recorded on the order's page (_Record other items received_, `purchasing-receiveItems`,
 `purchasing.manage`): how many of each came, with the same rule for more than ordered.
 
 **Short and excess.** Each line shows what is still to come and what came beyond the order; the order's page lists
-them once it is partly received, received or closed. *Close the order* (`purchasing-close`) says nothing more will come:
-with something still to come it needs a reason, and the audit entry lists what was short. *Cancel the order*
+them once it is partly received, received or closed. _Close the order_ (`purchasing-close`) says nothing more will come:
+with something still to come it needs a reason, and the audit entry lists what was short. _Cancel the order_
 (`purchasing-cancel`, with a reason) is for an order nothing came or was billed against (`ORDER_HAS_DELIVERIES`
 otherwise: close it instead). **An order billed in advance** (a vendor paid before it delivers, §7) whose delivery never
 comes is closed from approved or sent, with the reason; one nothing came or was billed against is cancelled, not
@@ -166,7 +166,7 @@ raised and approved it. A draft, or one waiting for approval, says so in red.
 **Send to the vendor** (`purchasing-send`, `purchasing.manage`, for an approved order still waiting for its delivery):
 
 - **By email**, where email is on: a Super Admin has set email up (docs/EMAIL.md §1), the Email module is On at the
-  branch, and the organization (or branch) has switched on the email *Purchase order to the vendor*
+  branch, and the organization (or branch) has switched on the email _Purchase order to the vendor_
   (`purchase_order_vendor`, Master control → Notifications; off as standard). Otherwise it is refused in plain words
   (`EMAIL_OFF`); a vendor without an email and none typed: `NO_VENDOR_EMAIL`. It goes to the **vendor's address as it
   is now** under Vendors (one added or corrected after the order was raised counts; the dialog fills it in from
@@ -181,7 +181,7 @@ Either way an approved order becomes **sent**, with how, to whom and the day kep
 
 ## 7. Vendor bills
 
-*Record a bill* (`purchasing-saveBill`, `purchasing.manage`, against an order approved and not cancelled) takes the
+_Record a bill_ (`purchasing-saveBill`, `purchasing.manage`, against an order approved and not cancelled) takes the
 vendor's **bill number**, its **date** (not later than today), the
 **due date** (empty: the bill's date plus the vendor's payment terms), how many of each line it bills (the console fills
 in what came and isn't billed yet), the **amount with GST** and the GST in it.
@@ -199,7 +199,7 @@ is free again on its order): two desks recording the same number at once can't b
 amount are counted on the order. A bill may come before the delivery (paid in advance): it is flagged, with its
 reason, and once billed the order is closed rather than cancelled if nothing comes (§5).
 
-A bill is **to pay** until *Mark as paid* (`purchasing-payBill`) with the day and the bank's reference (UTR or cheque
+A bill is **to pay** until _Mark as paid_ (`purchasing-payBill`) with the day and the bank's reference (UTR or cheque
 number, at least 4 characters); paid once (two payers at once: `ALREADY_DECIDED` for the second). One recorded by
 mistake is **cancelled** with a reason (`purchasing-cancelBill`, not once paid): its quantities and amount come off the
 order and the month's spend. `vendorBillMachine`: to pay → paid, to pay → cancelled.
@@ -225,31 +225,31 @@ report reads a few documents whatever the number of bills.
 
 ## 9. Bills and expenses
 
-Purchasing's vendor bills are kept apart from *Bills and expenses* (docs/EXPENSES.md) for now: a purchase order's bill
+Purchasing's vendor bills are kept apart from _Bills and expenses_ (docs/EXPENSES.md) for now: a purchase order's bill
 is checked against the order and paid from here, and is not raised again as an expense. Joining the two (a vendor bill
 paid from the branch's petty cash through the cash book, or listed among the branch's bills due) is a later change;
 until then a bill paid from petty cash is entered in the cash book by hand.
 
 ## 10. Actions, data, audit and tests
 
-| Action | Kind | Permission | Input |
-|---|---|---|---|
-| `vendors-list` / `vendors-get` | query | `purchasing.view` (any branch; the details with all branches, §2) | `orgId, all` / `orgId, vendorId` |
-| `vendors-save` | command, audited `vendor.create` / `vendor.update` | `purchasing.manage` for all branches | `orgId, vendorId?, name, contactName, phone, email, gstin, address, paymentTermsDays, bank {accountName, bankName, ifsc, accountNumber}, notes` |
-| `vendors-setStatus` | command, audited `vendor.deactivate` / `vendor.activate` | `purchasing.manage` for all branches | `orgId, vendorId, status` |
-| `purchasing-list` / `-toApprove` / `-get` / `-receivable` | query | `purchasing.view` at the branch (`-toApprove`: `purchasing.approve`; `-receivable`: also `copies.manage`) | `orgId, branchId, view` / `orgId` / `orgId, orderId` / `orgId, branchId` |
-| `purchasing-save` | command, audited `purchase.create` / `.update` / `.submit` | `purchasing.manage` at the branch | `orgId, branchId, orderId?, vendorId, orderDate, expectedOn, notes, lines[{kind, bookId, isbn, title, author, quantity, unitPriceMinor, discountBp, gstBp}], submit` |
-| `purchasing-withdraw` | command, audited `purchase.withdraw` | the person who raised it | `orgId, orderId` |
-| `purchasing-approve` / `-sendBack` | command, audited `purchase.approve` / `.sendBack` | `purchasing.approve` at the branch (above its limit: for all branches); never one's own | `orgId, orderId, note` / `orgId, orderId, reason` |
-| `purchasing-cancel` / `-close` | command, audited `purchase.cancel` / `.close` | `purchasing.manage` at the branch | `orgId, orderId, reason` |
-| `purchasing-pdf` | query | `purchasing.view` at the branch | `orgId, orderId` → the PDF (base64) |
-| `purchasing-send` | command, audited `purchase.send` | `purchasing.manage` at the branch | `orgId, orderId, method (EMAIL, MANUAL), email` |
-| `purchasing-receiveItems` | command, audited `purchase.receive` | `purchasing.manage` at the branch | `orgId, orderId, lines[{lineId, quantity}], excessReason, note` |
-| `copies-receive` (core) | command, audited `copies.receive` and `purchase.receive` | `copies.manage` at the branch; with an order also `purchasing.view` there | `…, purchaseOrderId, excessReason, items[…, poLineId]` |
-| `purchasing-bills` | query | `purchasing.view` at the branch | `orgId, branchId, view` |
-| `purchasing-saveBill` / `-payBill` / `-cancelBill` | command, audited `purchase.bill` / `.billPaid` / `.billCancel` | `purchasing.manage` at the branch | see §7 |
-| `purchasing-report` | query | `purchasing.view` (the branches they cover) | `orgId, branchId?, from, to` |
-| `purchasing-settings` / `-saveSettings` | query / command, audited `config.purchasing` | `purchasing.view` or `config.manage` / `config.manage` for all branches | `orgId, selfApproveMinor, branchLimitMinor, billToleranceMinor, gstin, terms` |
+| Action                                                    | Kind                                                           | Permission                                                                                                | Input                                                                                                                                                                |
+| --------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vendors-list` / `vendors-get`                            | query                                                          | `purchasing.view` (any branch; the details with all branches, §2)                                         | `orgId, all` / `orgId, vendorId`                                                                                                                                     |
+| `vendors-save`                                            | command, audited `vendor.create` / `vendor.update`             | `purchasing.manage` for all branches                                                                      | `orgId, vendorId?, name, contactName, phone, email, gstin, address, paymentTermsDays, bank {accountName, bankName, ifsc, accountNumber}, notes`                      |
+| `vendors-setStatus`                                       | command, audited `vendor.deactivate` / `vendor.activate`       | `purchasing.manage` for all branches                                                                      | `orgId, vendorId, status`                                                                                                                                            |
+| `purchasing-list` / `-toApprove` / `-get` / `-receivable` | query                                                          | `purchasing.view` at the branch (`-toApprove`: `purchasing.approve`; `-receivable`: also `copies.manage`) | `orgId, branchId, view` / `orgId` / `orgId, orderId` / `orgId, branchId`                                                                                             |
+| `purchasing-save`                                         | command, audited `purchase.create` / `.update` / `.submit`     | `purchasing.manage` at the branch                                                                         | `orgId, branchId, orderId?, vendorId, orderDate, expectedOn, notes, lines[{kind, bookId, isbn, title, author, quantity, unitPriceMinor, discountBp, gstBp}], submit` |
+| `purchasing-withdraw`                                     | command, audited `purchase.withdraw`                           | the person who raised it                                                                                  | `orgId, orderId`                                                                                                                                                     |
+| `purchasing-approve` / `-sendBack`                        | command, audited `purchase.approve` / `.sendBack`              | `purchasing.approve` at the branch (above its limit: for all branches); never one's own                   | `orgId, orderId, note` / `orgId, orderId, reason`                                                                                                                    |
+| `purchasing-cancel` / `-close`                            | command, audited `purchase.cancel` / `.close`                  | `purchasing.manage` at the branch                                                                         | `orgId, orderId, reason`                                                                                                                                             |
+| `purchasing-pdf`                                          | query                                                          | `purchasing.view` at the branch                                                                           | `orgId, orderId` → the PDF (base64)                                                                                                                                  |
+| `purchasing-send`                                         | command, audited `purchase.send`                               | `purchasing.manage` at the branch                                                                         | `orgId, orderId, method (EMAIL, MANUAL), email`                                                                                                                      |
+| `purchasing-receiveItems`                                 | command, audited `purchase.receive`                            | `purchasing.manage` at the branch                                                                         | `orgId, orderId, lines[{lineId, quantity}], excessReason, note`                                                                                                      |
+| `copies-receive` (core)                                   | command, audited `copies.receive` and `purchase.receive`       | `copies.manage` at the branch; with an order also `purchasing.view` there                                 | `…, purchaseOrderId, excessReason, items[…, poLineId]`                                                                                                               |
+| `purchasing-bills`                                        | query                                                          | `purchasing.view` at the branch                                                                           | `orgId, branchId, view`                                                                                                                                              |
+| `purchasing-saveBill` / `-payBill` / `-cancelBill`        | command, audited `purchase.bill` / `.billPaid` / `.billCancel` | `purchasing.manage` at the branch                                                                         | see §7                                                                                                                                                               |
+| `purchasing-report`                                       | query                                                          | `purchasing.view` (the branches they cover)                                                               | `orgId, branchId?, from, to`                                                                                                                                         |
+| `purchasing-settings` / `-saveSettings`                   | query / command, audited `config.purchasing`                   | `purchasing.view` or `config.manage` / `config.manage` for all branches                                   | `orgId, selfApproveMinor, branchLimitMinor, billToleranceMinor, gstin, terms`                                                                                        |
 
 Every `vendors-*` and `purchasing-*` action is in the `purchasing` module and every command takes a `requestId`
 (replayed, never repeated). Refusals in plain words: `DUPLICATE_VENDOR`, `VENDOR_INACTIVE`, `NOT_DRAFT`, `OWN_ORDER`,
@@ -257,19 +257,19 @@ Every `vendors-*` and `purchasing-*` action is in the `purchasing` module and ev
 `ORDER_HAS_DELIVERIES`, `NOTHING_TO_CLOSE`, `NOT_OPEN`, `BILL_DIFFERENCE`, `NO_VENDOR_EMAIL`, `EMAIL_OFF`, `DUPLICATE`,
 `BRANCH_ARCHIVED`.
 
-| Where | Holds |
-|---|---|
-| `orgs/{o}/vendors/{id}` | name, nameLower, contactName, phone, email, gstin, address, paymentTermsDays, bank {accountName, bankName, ifsc, last4, account (sealed)}, notes, status, createdBy, created/updated at |
-| `orgs/{o}/vendorKeys/{gstin:…, phone:…}` | vendorId, name: the duplicate index |
-| `orgs/{o}/purchaseOrders/{id}` | number, branchId, vendor {id, name, gstin, phone, email, address, paymentTermsDays}, orderDate, expectedOn, notes, lines[{lineId, kind, bookId, isbn, title, author, quantity, unitPriceMinor, discountBp, gstBp, grossMinor, discountMinor, taxableMinor, gstMinor, totalMinor, receivedQty, billedQty}], totals, status, approval {level, selfApproveMinor, branchLimitMinor}, createdBy, submittedAt, decidedBy, decidedAt, decisionNote, sent {method, to, by, on}, pdf {path, bucket}, billedMinor, closeReason, cancelReason |
-| `orgs/{o}/purchaseOrders/{id}/receipts/{id}` | source (COPIES, ITEMS), lines[{lineId, title, quantity, excess}], excessReason, note, by, requestId, at, copies |
-| `orgs/{o}/vendorBills/{id}` | orderId, orderNumber, branchId, vendor {id, name}, billNumber, billDate, month, dueOn, lines[{lineId, title, quantity, expectedMinor}], amountMinor, gstMinor, expectedMinor, differenceMinor, flags (MORE_THAN_RECEIVED, AMOUNT_DIFFERS, SAME_NUMBER), differenceNote, status, createdBy, paid {paidOn, reference, by}, cancelReason |
-| `orgs/{o}/vendorBillKeys/{vendorId}_{number}` | vendorId, billNumber (in capitals, without spaces), bills.{billId} {orderId, orderNumber}: the vendor's bills with that number not cancelled |
-| `orgs/{o}/purchaseStats/{branchId}_{month}` | billedMinor, gstMinor, count, paidMinor, vendors.{vendorId} {name, billedMinor, gstMinor, count, paidMinor} |
-| `orgs/{o}/config/purchasing` | selfApproveMinor, branchLimitMinor, billToleranceMinor, gstin, terms |
-| `orgs/{o}/counters/purchaseOrder:PO-{YYYY}-#` | the running number |
-| Storage `purchasing/{orgId}/{orderId}/{number}.pdf` | the PDF last emailed to the vendor (private) |
-| `orgs/{o}/copies/{id}.purchaseOrder` | the order a copy was received against |
+| Where                                               | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `orgs/{o}/vendors/{id}`                             | name, nameLower, contactName, phone, email, gstin, address, paymentTermsDays, bank {accountName, bankName, ifsc, last4, account (sealed)}, notes, status, createdBy, created/updated at                                                                                                                                                                                                                                                                                                                                            |
+| `orgs/{o}/vendorKeys/{gstin:…, phone:…}`            | vendorId, name: the duplicate index                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `orgs/{o}/purchaseOrders/{id}`                      | number, branchId, vendor {id, name, gstin, phone, email, address, paymentTermsDays}, orderDate, expectedOn, notes, lines[{lineId, kind, bookId, isbn, title, author, quantity, unitPriceMinor, discountBp, gstBp, grossMinor, discountMinor, taxableMinor, gstMinor, totalMinor, receivedQty, billedQty}], totals, status, approval {level, selfApproveMinor, branchLimitMinor}, createdBy, submittedAt, decidedBy, decidedAt, decisionNote, sent {method, to, by, on}, pdf {path, bucket}, billedMinor, closeReason, cancelReason |
+| `orgs/{o}/purchaseOrders/{id}/receipts/{id}`        | source (COPIES, ITEMS), lines[{lineId, title, quantity, excess}], excessReason, note, by, requestId, at, copies                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `orgs/{o}/vendorBills/{id}`                         | orderId, orderNumber, branchId, vendor {id, name}, billNumber, billDate, month, dueOn, lines[{lineId, title, quantity, expectedMinor}], amountMinor, gstMinor, expectedMinor, differenceMinor, flags (MORE_THAN_RECEIVED, AMOUNT_DIFFERS, SAME_NUMBER), differenceNote, status, createdBy, paid {paidOn, reference, by}, cancelReason                                                                                                                                                                                              |
+| `orgs/{o}/vendorBillKeys/{vendorId}_{number}`       | vendorId, billNumber (in capitals, without spaces), bills.{billId} {orderId, orderNumber}: the vendor's bills with that number not cancelled                                                                                                                                                                                                                                                                                                                                                                                       |
+| `orgs/{o}/purchaseStats/{branchId}_{month}`         | billedMinor, gstMinor, count, paidMinor, vendors.{vendorId} {name, billedMinor, gstMinor, count, paidMinor}                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `orgs/{o}/config/purchasing`                        | selfApproveMinor, branchLimitMinor, billToleranceMinor, gstin, terms                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `orgs/{o}/counters/purchaseOrder:PO-{YYYY}-#`       | the running number                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Storage `purchasing/{orgId}/{orderId}/{number}.pdf` | the PDF last emailed to the vendor (private)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `orgs/{o}/copies/{id}.purchaseOrder`                | the order a copy was received against                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 All are read and written only by the functions (the rules deny clients; `config/purchasing` is readable in the
 organization, as every config document; a rules test checks the rest). Composite indexes: `vendors` (`status`,

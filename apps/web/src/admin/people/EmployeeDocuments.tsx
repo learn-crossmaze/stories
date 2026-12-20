@@ -5,16 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import type { Employee } from '../../data/hr';
 import { daysUntil } from '../../shared/dates';
-import {
-  DOCUMENT_ACCEPT,
-  type DocumentType,
-  type EmployeeDocument,
-  employeeDocuments,
-  fetchDocument,
-  listDocumentTypes,
-  MAX_DOCUMENT_BYTES,
-  uploadDocument,
-} from '../../data/hrDocuments';
+import { DOCUMENT_ACCEPT, type DocumentType, type EmployeeDocument, employeeDocuments, fetchDocument, listDocumentTypes, MAX_DOCUMENT_BYTES, uploadDocument } from '../../data/hrDocuments';
 import { ApiError, command, errorText } from '../../data/api';
 import type { FetchedFile } from '../../data/files';
 import { type ViewItem, viewFiles } from '../../shared/fileView';
@@ -28,10 +19,7 @@ import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextF
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 
-export const DocumentBadge = makeStatusBadge<string>(
-  { VERIFIED: 'ok', PENDING: 'info', REJECTED: 'danger', EXPIRED: 'danger', SUPERSEDED: 'muted', REMOVED: 'muted', MISSING: 'warn' },
-  ht.docStatus,
-);
+export const DocumentBadge = makeStatusBadge<string>({ VERIFIED: 'ok', PENDING: 'info', REJECTED: 'danger', EXPIRED: 'danger', SUPERSEDED: 'muted', REMOVED: 'muted', MISSING: 'warn' }, ht.docStatus);
 
 /** Expiry line, highlighted once inside the reminder window. */
 export function ExpiryNote({ doc, reminderDays = 30 }: { doc: Pick<EmployeeDocument, 'expiresOn' | 'status'>; reminderDays?: number }) {
@@ -70,13 +58,7 @@ function UploadDialog({
   const type = types.find((x) => x.id === typeId);
   const errors = {
     // A photo is made smaller on the way out (uploadDocument), and refused there if it is still too large.
-    file: !file
-      ? ht.chooseFile
-      : !DOCUMENT_ACCEPT.split(',').includes(file.type)
-        ? ht.fileWrongType
-        : file.type === 'application/pdf' && file.size > MAX_DOCUMENT_BYTES
-          ? ht.fileTooLarge
-          : undefined,
+    file: !file ? ht.chooseFile : !DOCUMENT_ACCEPT.split(',').includes(file.type) ? ht.fileWrongType : file.type === 'application/pdf' && file.size > MAX_DOCUMENT_BYTES ? ht.fileTooLarge : undefined,
     expiresOn: type?.hasExpiry && !expiresOn ? t.required : undefined,
   };
   const { busy, error, submit } = useSubmit(async () => {
@@ -353,12 +335,7 @@ export function DocumentReviewDialog({
                   </>
                 )}
                 <dt>{ht.reviewUploaded}</dt>
-                <dd>
-                  {ht.reviewUploadedBy(
-                    current.selfUploaded ? current.employeeName : (current.uploadedByEmail ?? '—'),
-                    current.uploadedAt ? day(current.uploadedAt) : '',
-                  )}
-                </dd>
+                <dd>{ht.reviewUploadedBy(current.selfUploaded ? current.employeeName : (current.uploadedByEmail ?? '—'), current.uploadedAt ? day(current.uploadedAt) : '')}</dd>
               </dl>
               {/* The same file already in memory: opening it this way is not a second opening on the record. */}
               {file && (
@@ -427,23 +404,11 @@ export function DocumentReviewDialog({
 }
 
 /** `onChanged` refreshes the employee record (verifying a document can tick an onboarding item). */
-export function EmployeeDocumentsPanel({
-  orgId,
-  employee,
-  canManage,
-  canVerify,
-  onChanged,
-}: {
-  orgId: string;
-  employee: Employee;
-  canManage: boolean;
-  canVerify: boolean;
-  onChanged: () => void;
-}) {
+export function EmployeeDocumentsPanel({ orgId, employee, canManage, canVerify, onChanged }: { orgId: string; employee: Employee; canManage: boolean; canVerify: boolean; onChanged: () => void }) {
   const { user } = useAuth();
   const self = !!employee.uid && employee.uid === user?.uid;
   const data = useAsync(async () => {
-    const [types, docs] = await Promise.all([listDocumentTypes(orgId), employeeDocuments(orgId, employee.id, canManage ? undefined : employee.uid ?? undefined)]);
+    const [types, docs] = await Promise.all([listDocumentTypes(orgId), employeeDocuments(orgId, employee.id, canManage ? undefined : (employee.uid ?? undefined))]);
     return { types, docs };
   }, [orgId, employee.id]);
   const [uploading, setUploading] = useState<string | 'any' | null>(null);

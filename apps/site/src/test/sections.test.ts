@@ -7,7 +7,11 @@ describe('page sections from the console', () => {
   it('replaces a built-in list, keeping each item’s look', () => {
     const ul = document.createElement('ul');
     ul.innerHTML = '<li class="a"><strong>No due dates</strong> Keep it.</li><li class="b"><strong>No fines</strong> Never.</li>';
-    fillList(ul, [{ title: 'One', text: 'First' }, { title: 'Two', text: 'Second' }, { title: 'Three', text: '' }]);
+    fillList(ul, [
+      { title: 'One', text: 'First' },
+      { title: 'Two', text: 'Second' },
+      { title: 'Three', text: '' },
+    ]);
     expect(ul.innerHTML).toBe('<li class="a"><strong>One</strong> First</li><li class="b"><strong>Two</strong> Second</li><li class="a"><strong>Three</strong></li>');
     const ol = document.createElement('ol');
     ol.innerHTML = '<li><span class="icon">*</span><h2>1. Join</h2><p>Sign up.</p><p>More.</p></li>';
@@ -18,7 +22,7 @@ describe('page sections from the console', () => {
   });
 
   it('shows readers’ words and head office’s contact details', () => {
-    const s = (site: Record<string, unknown>) => ({ site } as never);
+    const s = (site: Record<string, unknown>) => ({ site }) as never;
     expect(testimonialsHtml(s({ testimonials: [] }))).toBe('');
     expect(testimonialsHtml(s({ testimonials: [{ quote: 'Love it <3', name: 'Meera', detail: 'Member' }] }))).toContain('Love it &lt;3');
     expect(contactLine(s({ contact: { phone: '7259921508', whatsapp: '', email: 'hello@storiesforall.in' } }))).toBe(

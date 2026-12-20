@@ -1,17 +1,4 @@
-import {
-  collection,
-  collectionGroup,
-  doc,
-  type DocumentSnapshot,
-  getDoc,
-  getDocs,
-  limit,
-  orderBy,
-  query,
-  type QueryConstraint,
-  startAfter,
-  where,
-} from 'firebase/firestore';
+import { collection, collectionGroup, doc, type DocumentSnapshot, getDoc, getDocs, limit, orderBy, query, type QueryConstraint, startAfter, where } from 'firebase/firestore';
 
 import type { Permission, Role } from '../generated/rbac';
 import { scoped, toDate } from './common';
@@ -196,12 +183,7 @@ export const AUDIT_PAGE_SIZE = 25;
  * read without that filter); to show one branch, pass a scope of that branch alone. `entityId` keeps only the
  * entries saved against one record. No other filter has an index.
  */
-export async function listAudit(
-  orgId: string,
-  scope: string[] | 'ALL',
-  after?: DocumentSnapshot,
-  only: { entityId?: string } = {},
-): Promise<{ entries: AuditEntry[]; cursor?: DocumentSnapshot }> {
+export async function listAudit(orgId: string, scope: string[] | 'ALL', after?: DocumentSnapshot, only: { entityId?: string } = {}): Promise<{ entries: AuditEntry[]; cursor?: DocumentSnapshot }> {
   const filters: QueryConstraint[] = [];
   if (only.entityId) filters.push(where('entityId', '==', only.entityId));
   filters.push(...scoped('branchId', scope));
@@ -222,9 +204,7 @@ export async function listAudit(
 export async function memberAudit(orgId: string, memberId: string, scope: string[] | 'ALL'): Promise<AuditEntry[]> {
   const col = collection(services().db, `orgs/${orgId}/auditLogs`);
   const branch = scoped('branchId', scope);
-  const [tagged, direct] = await Promise.all(
-    (['memberId', 'entityId'] as const).map((field) => getDocs(query(col, where(field, '==', memberId), ...branch, orderBy('at', 'desc'), limit(100)))),
-  );
+  const [tagged, direct] = await Promise.all((['memberId', 'entityId'] as const).map((field) => getDocs(query(col, where(field, '==', memberId), ...branch, orderBy('at', 'desc'), limit(100)))));
   const byId = new Map<string, AuditEntry>();
   for (const d of [...tagged.docs, ...direct.docs]) {
     const data = d.data();

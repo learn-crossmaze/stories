@@ -122,7 +122,10 @@ async function accountOf(email: string) {
   }
 }
 
-const emailInput = z.email().max(200).transform((e) => e.toLowerCase());
+const emailInput = z
+  .email()
+  .max(200)
+  .transform((e) => e.toLowerCase());
 
 interface StaffInvite {
   orgId: string;
@@ -156,9 +159,19 @@ async function planStaffInvite(tx: Transaction, actor: Actor, input: StaffInvite
 
   const ref = invitesCol().doc();
   const invite: Invite = {
-    kind: 'STAFF', orgId: input.orgId, orgName: org.get('name') as string, email: input.email, name: input.name,
-    roles: input.roles, customRoles: input.customRoles, branchIds: input.branchIds,
-    status: inviteMachine.start('PENDING'), tokenHash: tokenHash(tokenFor(ref.id, 1)), linkNo: 1, expiresAt: Timestamp.fromMillis(Date.now() + INVITE_MS), invitedBy: actor.uid,
+    kind: 'STAFF',
+    orgId: input.orgId,
+    orgName: org.get('name') as string,
+    email: input.email,
+    name: input.name,
+    roles: input.roles,
+    customRoles: input.customRoles,
+    branchIds: input.branchIds,
+    status: inviteMachine.start('PENDING'),
+    tokenHash: tokenHash(tokenFor(ref.id, 1)),
+    linkNo: 1,
+    expiresAt: Timestamp.fromMillis(Date.now() + INVITE_MS),
+    invitedBy: actor.uid,
   };
   return {
     inviteId: ref.id,
@@ -168,7 +181,9 @@ async function planStaffInvite(tx: Transaction, actor: Actor, input: StaffInvite
       tx.create(ref, { ...invite, ...extra, invitedByEmail: actor.email, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
       tx.create(pending.ref, { inviteId: ref.id });
       recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-        action: 'invite.create', entityType: 'invite', entityId: ref.id,
+        action: 'invite.create',
+        entityType: 'invite',
+        entityId: ref.id,
         branchId: input.branchIds.length === 1 && input.branchIds[0] !== ALL_BRANCHES ? input.branchIds[0] : null,
         after: { email: input.email, name: input.name, roles: input.roles, customRoles: input.customRoles, branchIds: input.branchIds, ...extra },
       });
@@ -224,13 +239,27 @@ export const createOwner = command(
     await assertEmailOn(tx, null, [ALL_BRANCHES]);
     const ref = invitesCol().doc();
     const invite: Invite = {
-      kind: 'OWNER', orgId: null, orgName: input.orgName, email: input.email, name: input.name, roles: ['BRANCH_OWNER'], customRoles: [], branchIds: [ALL_BRANCHES],
-      status: inviteMachine.start('PENDING'), tokenHash: tokenHash(tokenFor(ref.id, 1)), linkNo: 1, expiresAt: Timestamp.fromMillis(Date.now() + INVITE_MS), invitedBy: actor.uid,
+      kind: 'OWNER',
+      orgId: null,
+      orgName: input.orgName,
+      email: input.email,
+      name: input.name,
+      roles: ['BRANCH_OWNER'],
+      customRoles: [],
+      branchIds: [ALL_BRANCHES],
+      status: inviteMachine.start('PENDING'),
+      tokenHash: tokenHash(tokenFor(ref.id, 1)),
+      linkNo: 1,
+      expiresAt: Timestamp.fromMillis(Date.now() + INVITE_MS),
+      invitedBy: actor.uid,
     };
     tx.create(ref, { ...invite, invitedByEmail: actor.email, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     tx.create(pending.ref, { inviteId: ref.id });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, null, {
-      action: 'invite.createOwner', entityType: 'invite', entityId: ref.id, after: { email: input.email, name: input.name, orgName: input.orgName },
+      action: 'invite.createOwner',
+      entityType: 'invite',
+      entityId: ref.id,
+      after: { email: input.email, name: input.name, orgName: input.orgName },
     });
     return { inviteId: ref.id, linkNo: 1 };
   },
@@ -266,10 +295,18 @@ export const resend = command(
     await assertEmailOn(tx, invite.kind === 'STAFF' ? invite.orgId : null, invite.branchIds);
     const linkNo = invite.linkNo + 1;
     tx.update(snap.ref, {
-      linkNo, tokenHash: tokenHash(tokenFor(snap.id, linkNo)), expiresAt: Timestamp.fromMillis(Date.now() + INVITE_MS), sendError: null, updatedAt: FieldValue.serverTimestamp(),
+      linkNo,
+      tokenHash: tokenHash(tokenFor(snap.id, linkNo)),
+      expiresAt: Timestamp.fromMillis(Date.now() + INVITE_MS),
+      sendError: null,
+      updatedAt: FieldValue.serverTimestamp(),
     });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, invite.kind === 'STAFF' ? invite.orgId : null, {
-      action: 'invite.resend', entityType: 'invite', entityId: snap.id, before: { linkNo: invite.linkNo }, after: { linkNo, email: invite.email },
+      action: 'invite.resend',
+      entityType: 'invite',
+      entityId: snap.id,
+      before: { linkNo: invite.linkNo },
+      after: { linkNo, email: invite.email },
     });
     return { inviteId: snap.id, linkNo };
   },
@@ -278,19 +315,19 @@ export const resend = command(
 );
 
 /** Cancels an invitation: its link stops working. */
-export const cancel = command(
-  'invites-cancel',
-  z.strictObject({ inviteId: id }),
-  async ({ actor, input, requestId }, tx) => {
-    const { snap, invite } = await loadForManaging(tx, actor, input.inviteId);
-    tx.update(snap.ref, { status: inviteMachine.assert(invite.status, 'CANCELLED'), cancelledBy: actor.uid, cancelledAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-    tx.delete(pendingRef(invite.kind === 'STAFF' ? invite.orgId! : OWNERS, invite.email));
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, invite.kind === 'STAFF' ? invite.orgId : null, {
-      action: 'invite.cancel', entityType: 'invite', entityId: snap.id, before: { status: invite.status }, after: { status: 'CANCELLED', email: invite.email },
-    });
-    return { inviteId: snap.id };
-  },
-);
+export const cancel = command('invites-cancel', z.strictObject({ inviteId: id }), async ({ actor, input, requestId }, tx) => {
+  const { snap, invite } = await loadForManaging(tx, actor, input.inviteId);
+  tx.update(snap.ref, { status: inviteMachine.assert(invite.status, 'CANCELLED'), cancelledBy: actor.uid, cancelledAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  tx.delete(pendingRef(invite.kind === 'STAFF' ? invite.orgId! : OWNERS, invite.email));
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, invite.kind === 'STAFF' ? invite.orgId : null, {
+    action: 'invite.cancel',
+    entityType: 'invite',
+    entityId: snap.id,
+    before: { status: invite.status },
+    after: { status: 'CANCELLED', email: invite.email },
+  });
+  return { inviteId: snap.id };
+});
 
 /**
  * After the commit: the email with the link (worked out again from the stored result). Only while the invitation is
@@ -362,9 +399,14 @@ export const accept = command(
     const status = inviteMachine.assert(invite.status, 'ACCEPTED');
     let orgId = invite.orgId;
     if (invite.kind === 'STAFF') {
-      const grant = await planGrant(tx, { orgId: invite.orgId!, email: invite.email, roles: invite.roles, customRoles: invite.customRoles, branchIds: invite.branchIds, employeeId: '' }, target, async (existing) => {
-        if (existing?.status === 'ACTIVE') throw errors.conflict('ALREADY_STAFF', 'You already have roles here. Sign in to Stories to use them.');
-      });
+      const grant = await planGrant(
+        tx,
+        { orgId: invite.orgId!, email: invite.email, roles: invite.roles, customRoles: invite.customRoles, branchIds: invite.branchIds, employeeId: '' },
+        target,
+        async (existing) => {
+          if (existing?.status === 'ACTIVE') throw errors.conflict('ALREADY_STAFF', 'You already have roles here. Sign in to Stories to use them.');
+        },
+      );
       grant.commit({ uid: actor.uid, email: actor.email, requestId }, invite.invitedBy, 'invite.accept', { inviteId: snap.id });
     } else {
       orgId = await makeOwnerOrg(tx, actor, invite, target, snap.id, requestId);
@@ -389,8 +431,15 @@ async function makeOwnerOrg(tx: Transaction, actor: Actor, invite: Invite, targe
   if (!profile.exists) throw errors.conflict('NO_PROFILE', 'Sign in to Stories once, then open the link again.');
   const ref = db.collection('orgs').doc();
   const membership: Membership = {
-    orgId: ref.id, orgName: invite.orgName, orgType: 'FRANCHISE', uid: target.uid, email: target.email, displayName: target.displayName,
-    roles: ['BRANCH_OWNER'], branchIds: [ALL_BRANCHES], status: 'ACTIVE',
+    orgId: ref.id,
+    orgName: invite.orgName,
+    orgType: 'FRANCHISE',
+    uid: target.uid,
+    email: target.email,
+    displayName: target.displayName,
+    roles: ['BRANCH_OWNER'],
+    branchIds: [ALL_BRANCHES],
+    status: 'ACTIVE',
   };
   await assertClaimsFit(tx, target.uid, profile.data() as UserProfile, membership);
   const employeeDoc = employeesCol(ref.id).doc();
@@ -410,7 +459,9 @@ async function makeOwnerOrg(tx: Transaction, actor: Actor, invite: Invite, targe
   const ctx = { actorUid: actor.uid, actorEmail: actor.email, requestId };
   recordAudit(tx, ctx, ref.id, { action: 'org.create', entityType: 'org', entityId: ref.id, after: { ...org, inviteId } });
   recordAudit(tx, ctx, ref.id, {
-    action: 'invite.accept', entityType: 'membership', entityId: target.uid,
+    action: 'invite.accept',
+    entityType: 'membership',
+    entityId: target.uid,
     after: { roles: membership.roles, branchIds: membership.branchIds, status: 'ACTIVE', inviteId, employeeId: staffId.employeeId, employeeDocId: employeeDoc.id },
   });
   return ref.id;
@@ -419,9 +470,22 @@ async function makeOwnerOrg(tx: Transaction, actor: Actor, invite: Invite, targe
 const shown = (d: FirebaseFirestore.QueryDocumentSnapshot) => {
   const v = d.data() as Invite & { sendError?: string | null; sentAt?: Timestamp; createdAt?: Timestamp; invitedByEmail?: string | null };
   return {
-    inviteId: d.id, kind: v.kind, orgId: v.orgId, orgName: v.orgName, email: v.email, name: v.name, roles: v.roles, customRoles: v.customRoles, branchIds: v.branchIds,
-    status: v.status, expired: v.status === 'PENDING' && v.expiresAt.toMillis() <= Date.now(), expiresAt: v.expiresAt.toMillis(),
-    sentAt: v.sentAt?.toMillis() ?? null, sendError: v.sendError ?? null, invitedByEmail: v.invitedByEmail ?? null, createdAt: v.createdAt?.toMillis() ?? null,
+    inviteId: d.id,
+    kind: v.kind,
+    orgId: v.orgId,
+    orgName: v.orgName,
+    email: v.email,
+    name: v.name,
+    roles: v.roles,
+    customRoles: v.customRoles,
+    branchIds: v.branchIds,
+    status: v.status,
+    expired: v.status === 'PENDING' && v.expiresAt.toMillis() <= Date.now(),
+    expiresAt: v.expiresAt.toMillis(),
+    sentAt: v.sentAt?.toMillis() ?? null,
+    sendError: v.sendError ?? null,
+    invitedByEmail: v.invitedByEmail ?? null,
+    createdAt: v.createdAt?.toMillis() ?? null,
   };
 };
 
@@ -434,7 +498,12 @@ export const list = query('invites-list', z.strictObject({ orgId: id }), async (
   const { perms, branchIds } = await actor.permissions(input.orgId);
   if (!perms.has('staff.manageRoles')) throw errors.forbidden();
   const all = branchIds.includes(ALL_BRANCHES);
-  const snap = await invitesCol().where('orgId', '==', input.orgId).where('kind', '==', 'STAFF').orderBy('createdAt', 'desc').limit(all ? 100 : 300).get();
+  const snap = await invitesCol()
+    .where('orgId', '==', input.orgId)
+    .where('kind', '==', 'STAFF')
+    .orderBy('createdAt', 'desc')
+    .limit(all ? 100 : 300)
+    .get();
   const mine = all ? snap.docs : snap.docs.filter((d) => within(d.get('branchIds') as BranchScope, branchIds));
   return { invites: mine.slice(0, 100).map(shown) };
 });

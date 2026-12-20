@@ -103,42 +103,40 @@ const oneLine = (a: Record<string, unknown> | undefined) =>
   a ? [a.line1, a.line2, a.city, a.state, a.postalCode].filter((p): p is string => typeof p === 'string' && p.trim() !== '').join(', ') : '';
 
 /** A file name made of the item's title and the branch's code. */
-const fileNameOf = (title: string, code: string) => `${`${title}-${code}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'print-kit'}.pdf`;
+const fileNameOf = (title: string, code: string) =>
+  `${
+    `${title}-${code}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'print-kit'
+  }.pdf`;
 
 /**
  * An item filled in with a branch's details, for someone who may take the kit's items at that branch (`printkit.use`
  * there); counted. Only for an item that takes the details, whose current file is a PDF.
  */
-export const fillItem = query(
-  'printkit-fill',
-  z.strictObject({ orgId: id, branchId: id, printItemId: id }),
-  async ({ actor, input }) => {
-    await actor.require('printkit.use', input.orgId, input.branchId);
-    const [{ item }, branch, org] = await Promise.all([
-      loadItem(null, input.printItemId),
-      db.doc(`orgs/${input.orgId}/branches/${input.branchId}`).get(),
-      db.doc(`orgs/${input.orgId}`).get(),
-    ]);
-    if (item.status !== 'ACTIVE') throw errors.notFound('Item');
-    if (!branch.exists) throw errors.notFound('Branch');
-    if (!item.fill || !item.current || item.current.contentType !== 'application/pdf') throw errors.conflict('PRINT_ITEM_NOT_FILLABLE');
-    actor.assertDecided();
-    const stored = await readStored(item.current);
-    const details: BranchDetails = {
-      name: (branch.get('name') as string | undefined) ?? '',
-      address: oneLine(branch.get('address') as Record<string, unknown> | undefined),
-      phone: (branch.get('contact.phone') as string | undefined) ?? '',
-    };
-    const qrText = item.fill.qr === 'JOIN' ? joinUrl(input.orgId, input.branchId) : item.fill.qr === 'WEBSITE' ? siteUrl() : null;
-    const brand = await letterheadBrand(brandingOf(org));
-    let out: Uint8Array;
-    try {
-      out = await fillPdf(Buffer.from(stored.content, 'base64'), item.fill, details, qrText, brand);
-    } catch {
-      // Checked when the version was added; a file changed since, or one pdf-lib can't redraw, is refused plainly.
-      throw errors.conflict('PRINT_ITEM_NOT_FILLABLE', 'This item’s file can’t be filled in. Ask head office to add it again.');
-    }
-    await countUse(await countsFor(actor, input.orgId), input.printItemId, 'fills');
-    return { fileName: fileNameOf(item.title, (branch.get('code') as string | undefined) ?? input.branchId), contentType: 'application/pdf', content: Buffer.from(out).toString('base64') };
-  },
-);
+export const fillItem = query('printkit-fill', z.strictObject({ orgId: id, branchId: id, printItemId: id }), async ({ actor, input }) => {
+  await actor.require('printkit.use', input.orgId, input.branchId);
+  const [{ item }, branch, org] = await Promise.all([loadItem(null, input.printItemId), db.doc(`orgs/${input.orgId}/branches/${input.branchId}`).get(), db.doc(`orgs/${input.orgId}`).get()]);
+  if (item.status !== 'ACTIVE') throw errors.notFound('Item');
+  if (!branch.exists) throw errors.notFound('Branch');
+  if (!item.fill || !item.current || item.current.contentType !== 'application/pdf') throw errors.conflict('PRINT_ITEM_NOT_FILLABLE');
+  actor.assertDecided();
+  const stored = await readStored(item.current);
+  const details: BranchDetails = {
+    name: (branch.get('name') as string | undefined) ?? '',
+    address: oneLine(branch.get('address') as Record<string, unknown> | undefined),
+    phone: (branch.get('contact.phone') as string | undefined) ?? '',
+  };
+  const qrText = item.fill.qr === 'JOIN' ? joinUrl(input.orgId, input.branchId) : item.fill.qr === 'WEBSITE' ? siteUrl() : null;
+  const brand = await letterheadBrand(brandingOf(org));
+  let out: Uint8Array;
+  try {
+    out = await fillPdf(Buffer.from(stored.content, 'base64'), item.fill, details, qrText, brand);
+  } catch {
+    // Checked when the version was added; a file changed since, or one pdf-lib can't redraw, is refused plainly.
+    throw errors.conflict('PRINT_ITEM_NOT_FILLABLE', 'This item’s file can’t be filled in. Ask head office to add it again.');
+  }
+  await countUse(await countsFor(actor, input.orgId), input.printItemId, 'fills');
+  return { fileName: fileNameOf(item.title, (branch.get('code') as string | undefined) ?? input.branchId), contentType: 'application/pdf', content: Buffer.from(out).toString('base64') };
+});

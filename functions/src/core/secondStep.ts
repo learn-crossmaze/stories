@@ -48,8 +48,7 @@ export function authTimeOf(token: { auth_time?: unknown } | undefined): number |
 }
 
 /** Whether the sign-in made at `authTime` has passed the step, as the profile says. */
-export const stepDone = (profile: Pick<UserProfile, 'secondStep'> | null, authTime: number | null) =>
-  authTime !== null && (profile?.secondStep?.done ?? []).includes(authTime);
+export const stepDone = (profile: Pick<UserProfile, 'secondStep'> | null, authTime: number | null) => authTime !== null && (profile?.secondStep?.done ?? []).includes(authTime);
 
 /** The profile's own answer, when it was worked out for today's list of roles. */
 const keptAnswer = (profile: Pick<UserProfile, 'secondStep'>) => {
@@ -91,8 +90,7 @@ function claimsAskForStep(token: Record<string, unknown>): boolean {
  */
 export async function requireSecondStep(uid: string, profile: (UserProfile & { claimsStale?: boolean }) | null, token: Record<string, unknown>): Promise<void> {
   if (!profile || stepDone(profile, authTimeOf(token))) return;
-  const needed =
-    stepNeeded(profile, []) || (keptAnswer(profile) ?? (profile.claimsStale ? await stepNeededFor(uid, profile) : claimsAskForStep(token)));
+  const needed = stepNeeded(profile, []) || (keptAnswer(profile) ?? (profile.claimsStale ? await stepNeededFor(uid, profile) : claimsAskForStep(token)));
   if (needed) throw errors.secondStepRequired();
 }
 

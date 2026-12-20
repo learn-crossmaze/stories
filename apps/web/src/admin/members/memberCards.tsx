@@ -113,11 +113,12 @@ export function SubscriptionCard({
           <p>
             <strong>{lt.pendingPayment}:</strong> {planWithOption(pending.planSnapshot)} · {money(pending.amountDue.totalMinor)}
           </p>
-          {pending.kind === 'UPGRADE' && pending.upgrade && <PendingUpgrade upgrade={pending.upgrade} planName={planWithOption(pending.planSnapshot)} amountDue={pending.amountDue} partnerName={pending.partner?.name} />}
+          {pending.kind === 'UPGRADE' && pending.upgrade && (
+            <PendingUpgrade upgrade={pending.upgrade} planName={planWithOption(pending.planSnapshot)} amountDue={pending.amountDue} partnerName={pending.partner?.name} />
+          )}
           {awaiting && (
             <p className="muted small">
-              {iv.waitingApproval(awaiting.name, money(awaiting.offMinor))}{' '}
-              {perm('discounts.approve') && <Link to={paths.adminDiscountApprovals}>{iv.navApprovals}</Link>}
+              {iv.waitingApproval(awaiting.name, money(awaiting.offMinor))} {perm('discounts.approve') && <Link to={paths.adminDiscountApprovals}>{iv.navApprovals}</Link>}
             </p>
           )}
           <div className="row">

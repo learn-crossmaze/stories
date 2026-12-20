@@ -271,7 +271,10 @@ function ActionDialog({ orgId, data, editing, onClose, onSaved }: { orgId: strin
     dueOn: a?.dueOn ?? addDays(data.week, 7),
     note: a?.note ?? '',
   });
-  const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+  const set =
+    <K extends keyof typeof f>(k: K) =>
+    (v: (typeof f)[K]) =>
+      setF((s) => ({ ...s, [k]: v }));
   const [touched, setTouched] = useState(false);
   const errors = {
     text: f.text.trim().length >= 3 ? undefined : t.required,
@@ -294,7 +297,13 @@ function ActionDialog({ orgId, data, editing, onClose, onSaved }: { orgId: strin
         <div className="span-2">
           <TextField name="text" label={rv.actionText} value={f.text} onChange={set('text')} error={err('text')} />
         </div>
-        <SelectField name="ownerUid" label={rv.owner} value={f.owner} onChange={set('owner')} options={[...data.people.map((p) => ({ value: p.uid, label: p.name })), { value: '', label: rv.ownerOther }]} />
+        <SelectField
+          name="ownerUid"
+          label={rv.owner}
+          value={f.owner}
+          onChange={set('owner')}
+          options={[...data.people.map((p) => ({ value: p.uid, label: p.name })), { value: '', label: rv.ownerOther }]}
+        />
         {!f.owner && <TextField name="ownerName" label={rv.ownerName} value={f.ownerName} onChange={set('ownerName')} error={err('ownerName')} />}
         <TextField name="dueOn" label={rv.dueOn} type="date" value={f.dueOn} onChange={set('dueOn')} error={err('dueOn')} />
         {a && (

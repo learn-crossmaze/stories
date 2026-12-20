@@ -31,7 +31,10 @@ type Kind = 'members' | 'employees';
 function NeedsDialog({ orgId, needs, onClose, onSaved }: { orgId: string; needs: MemberDetail[]; onClose: () => void; onSaved: () => void }) {
   const [chosen, setChosen] = useState<Set<MemberDetail>>(() => new Set(needs));
   const { busy, error, submit } = useSubmit(async () => {
-    await saveMemberNeeds(orgId, MEMBER_DETAILS.filter((d) => chosen.has(d)));
+    await saveMemberNeeds(
+      orgId,
+      MEMBER_DETAILS.filter((d) => chosen.has(d)),
+    );
     onSaved();
     onClose();
   });

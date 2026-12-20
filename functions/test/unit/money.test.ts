@@ -47,7 +47,11 @@ describe('money helpers', () => {
     expect(allocate(0, [0, 0])).toEqual([0, 0]);
     expect(allocate(10, [0, 5, 0])).toEqual([0, 10, 0]);
     expect(allocate(-100, [1, 1, 1])).toEqual([-34, -33, -33]);
-    for (const [total, weights] of [[99999, [3, 7, 11, 13]], [1, [1, 1, 1]], [12345, [9000, 3600, 2400, 1]]] as const) {
+    for (const [total, weights] of [
+      [99999, [3, 7, 11, 13]],
+      [1, [1, 1, 1]],
+      [12345, [9000, 3600, 2400, 1]],
+    ] as const) {
       const parts = allocate(total, weights);
       expect(parts.reduce((a, b) => a + b, 0)).toBe(total);
     }

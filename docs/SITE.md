@@ -4,11 +4,11 @@ The public website is a small, fast static site for everyone, including search e
 prices, branches and hours, how it works, franchising and contact, plus a **Books** page of what's popular and new. The app (members and staff) lives separately at
 `app.storiesforall.in`.
 
-| Address | What | Code | Hosting target |
-|---|---|---|---|
-| `storiesforall.in`, `www.storiesforall.in` | Public website | `apps/site` | `site` (Hosting site `storiesforall-website`) |
-| `storiesforall.in/account` | **Member area**: everything a member does | `apps/web` member pages (`member.html`, `src/memberMain.tsx`, `src/memberRoutes.tsx`) | `site` (built into `apps/site/dist/account`) |
-| `app.storiesforall.in` | Staff app (console only) | `apps/web` | `app` (Hosting site `stories-by-crossmaze`) |
+| Address                                    | What                                      | Code                                                                                  | Hosting target                                |
+| ------------------------------------------ | ----------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `storiesforall.in`, `www.storiesforall.in` | Public website                            | `apps/site`                                                                           | `site` (Hosting site `storiesforall-website`) |
+| `storiesforall.in/account`                 | **Member area**: everything a member does | `apps/web` member pages (`member.html`, `src/memberMain.tsx`, `src/memberRoutes.tsx`) | `site` (built into `apps/site/dist/account`)  |
+| `app.storiesforall.in`                     | Staff app (console only)                  | `apps/web`                                                                            | `app` (Hosting site `stories-by-crossmaze`)   |
 
 ## How it's built
 
@@ -23,7 +23,7 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
     teal-to-indigo headings, library artwork (a bookcase hero with a ladder, plant and owl; bookmark and book doodles;
     a row of book spines along section edges; a navy footer topped with books) and light-oak shelves.
   - **Choosing:** the default is `VITE_SITE_THEME` in `apps/site/.env` (and in `apps/web/.env.production` for the
-    member area). Visitors can switch in the footer (*Look: Candy · Reading room*); the choice is saved in the browser
+    member area). Visitors can switch in the footer (_Look: Candy · Reading room_); the choice is saved in the browser
     for the website and the member area. Preview either with `?theme=candy` or `?theme=library`.
   - Text meets WCAG AA in both, light and dark; animation stops for people who prefer reduced motion.
   - The member area uses the same two looks (`apps/web/src/member/memberTheme.css`). Logo: `public/logo.svg`.
@@ -35,32 +35,32 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   script's own request (`loadSnapshot` in `src/data.ts`) must stay a plain GET with no headers, or the browser would
   fetch the data twice. Rendering is in
   `apps/site/src/render.ts` (every value escaped) and tested in `apps/site/src/test`.
-- **Book shelves** (Books page, and two on the home page): *Trending this month* (most loans in 30 days), *New to
-  the library* (newest titles), *All-time favourites* (sum of every copy's loans), *Most wanted* (members waiting
-  in reservation queues), *Top picks for every age* (most loans in 90 days per age group, as tabs) and *Explore by
-  genre* (titles per genre). They're built from counts only, never member details, by `functions/src/site/showcase.ts`
+- **Book shelves** (Books page, and two on the home page): _Trending this month_ (most loans in 30 days), _New to
+  the library_ (newest titles), _All-time favourites_ (sum of every copy's loans), _Most wanted_ (members waiting
+  in reservation queues), _Top picks for every age_ (most loans in 90 days per age group, as tabs) and _Explore by
+  genre_ (titles per genre). They're built from counts only, never member details, by `functions/src/site/showcase.ts`
   into `public/showcase` (rules deny clients), rebuilt by the maintenance job every 6 hours, and shown as
   sideways-scrolling candy shelves with the cover (or a drawn pastel cover), a ribbon (#1, New, 5 waiting)
-  and why the book is there. An empty shelf hides its section (and its *jump to* chip), so a new library never
+  and why the book is there. An empty shelf hides its section (and its _jump to_ chip), so a new library never
   shows blank shelves. Arrow buttons scroll a shelf with a mouse; touch screens swipe. A book opens a quick view
-  (cover, author, age group, genres, why it's popular) with *Reserve it* (`/account/explore?q=<title>`) and
-  *Become a member*.
-- **Plans** show one price per card with a *Monthly / 3 months / 6 months / Yearly* switcher, the monthly cost and
-  saving of longer periods, the offer badge and the refundable deposit. *Choose* goes to
+  (cover, author, age group, genres, why it's popular) with _Reserve it_ (`/account/explore?q=<title>`) and
+  _Become a member_.
+- **Plans** show one price per card with a _Monthly / 3 months / 6 months / Yearly_ switcher, the monthly cost and
+  saving of longer periods, the offer badge and the refundable deposit. _Choose_ goes to
   `/account/membership?plan=<id>&d=<period>`: after sign-in (or sign-up and joining a branch) the member area
   highlights that plan with that period picked. On phones the cards are a swipeable row.
-- **Branches** show the phone as read aloud (+91 72599 21508), *Call*, *WhatsApp* (Indian mobile numbers),
-  *Directions* and email. A single branch sits beside a Google map (no key needed). Contact lists the same for
+- **Branches** show the phone as read aloud (+91 72599 21508), _Call_, _WhatsApp_ (Indian mobile numbers),
+  _Directions_ and email. A single branch sits beside a Google map (no key needed). Contact lists the same for
   every branch.
-- **Forms and taps:** enquiry forms post to `/api/submit` and taps on *Call* / *WhatsApp* buttons to `/api/tap`, both
+- **Forms and taps:** enquiry forms post to `/api/submit` and taps on _Call_ / _WhatsApp_ buttons to `/api/tap`, both
   served by `sitePublic` (`functions/src/site/inbox.ts`; what the console does with them: WEBSITE_ADMIN.md). Each
   has hourly limits (`SITE_LIMITS`, on the shared counters of `functions/src/core/limits.ts`), per visitor and for
   the whole website:
 
-  | | Per visitor per hour | Whole website per hour | Over the limit |
-  |---|---|---|---|
-  | `/api/submit` | 8 | 60 | `429` with a plain message asking them to call instead; nothing is kept |
-  | `/api/tap` | 60 | 1,500 | still `204` (the page doesn't wait for it); the tap is not kept |
+  |               | Per visitor per hour | Whole website per hour | Over the limit                                                          |
+  | ------------- | -------------------- | ---------------------- | ----------------------------------------------------------------------- |
+  | `/api/submit` | 8                    | 60                     | `429` with a plain message asking them to call instead; nothing is kept |
+  | `/api/tap`    | 60                   | 1,500                  | still `204` (the page doesn't wait for it); the tap is not kept         |
 
   The feedback page (`/feedback?o=…&b=…`, not in the menu or the sitemap: a branch's link or QR code opens it) posts
   answers to `/api/feedback`, served by `sitePublic` too, with the same kind of hidden field for robots and limits of
@@ -92,6 +92,7 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   traffic. A tap is counted and saved in one transaction, so it is kept exactly when it was counted; a tap that can't
   be saved (many at once) is dropped with a warning, never answered with an error. A log line
   (`hourly limit reached: site-tap:all`, warning) marks the moment a cap fills.
+
 - **Browser error reports:** the staff console and the member area (`/account`) post the failures people meet to
   `/api/client-error`, a rewrite to `sitePublic` on both Hosting sites (so it is same-origin, inside each CSP's
   `connect-src 'self'`; `functions/src/site/clientErrors.ts`). The browser sends faults only, at most 5 per page
@@ -109,7 +110,7 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   everyone together (`CLIENT_ERROR_LIMITS`); over them the report is dropped. The answer is always `204` (`405` for
   anything but POST), and nothing is stored but the limit counters.
 - **Menu (phones):** a solid panel over a dimmed page; Escape, a tap outside or choosing a page closes it.
-- **Settings** (`apps/site/.env`): `VITE_APP_URL` (where *Become a member* and *Sign in* go) and
+- **Settings** (`apps/site/.env`): `VITE_APP_URL` (where _Become a member_ and _Sign in_ go) and
   `VITE_CONTACT_EMAIL` (shown on Contact and Franchise; empty hides it and points people to the branches).
 - **SEO:** a title, description, canonical URL and Open Graph tags per page, `robots.txt`, `sitemap.xml`, and an
   Organization description on the home page.
@@ -134,25 +135,25 @@ Profile (library ID card, details, appearance). It is the member pages of `apps/
 footer (`src/member/MemberShell.tsx`, `src/member/memberTheme.css`). Sign-in is on `/account/sign-in` (email and
 password or Google; Zoho sign-in is for staff only). The backend is unchanged: the same `me-*` actions.
 
-- The website's *Sign in* goes to `/account/sign-in` and *Become a member* to `/account/sign-in?create=1` (the
+- The website's _Sign in_ goes to `/account/sign-in` and _Become a member_ to `/account/sign-in?create=1` (the
   create-account form) (`VITE_APP_URL` in `apps/site/.env`). A signed-out visitor sent to a member page signs in and
   comes back to it (`/account/sign-in?next=/membership…`; only paths on the site are followed).
 - The staff app sends anyone who isn't staff to the member area, and old member addresses (`/membership`,
-  `/my-books`…) to the same page there (`VITE_MEMBER_URL` in `apps/web/.env.production`). Staff see a *Staff
-  console* link in the member area (`VITE_STAFF_URL`) and *Member view* in the console.
+  `/my-books`…) to the same page there (`VITE_MEMBER_URL` in `apps/web/.env.production`). Staff see a _Staff
+  console_ link in the member area (`VITE_STAFF_URL`) and _Member view_ in the console.
 - Hosting serves `/account` and its pages from `account/member.html` (`firebase.json`, target `site`).
 - **Installable, and the ID card works offline:** `/account/member.webmanifest` (scope `/account/`) and a small
   service worker (`src/member/sw.js`, production builds only: app shell network-first, hashed files cache-first,
   never Firebase or `/api`). Profile shows the last ID card saved on the device when the account can't load
   (`src/member/offlineCard.ts`: card fields only, cleared on sign-out). On phones the account tabs are a bottom bar.
-  The header has *Install app* where the browser offers it (on an iPhone, Safari's steps: Share → Add to Home
+  The header has _Install app_ where the browser offers it (on an iPhone, Safari's steps: Share → Add to Home
   Screen; `src/shared/InstallApp.tsx`).
 - **Reservations** are placed at the member's home branch only (business rule D11); Explore shows other branches'
-  shelves for information and *Reservations: n of max* (waiting + held, against the plan's books at a time).
-- **Event photos and the shop** (2026-12-19, where the *Event photo albums* and *Members' shop* modules are on):
-  *Photos* (`/account/photos`) lists the albums published to the member, opens one (the photos are read from
+  shelves for information and _Reservations: n of max_ (waiting + held, against the plan's books at a time).
+- **Event photos and the shop** (2026-12-19, where the _Event photo albums_ and _Members' shop_ modules are on):
+  _Photos_ (`/account/photos`) lists the albums published to the member, opens one (the photos are read from
   Storage with the member's sign-in and a pass the server gives for a few hours, never by a public address,
-  docs/ALBUMS.md §4) and takes the member's (or parent's) answer about photos; *Shop* (`/account/shop`) shows what
+  docs/ALBUMS.md §4) and takes the member's (or parent's) answer about photos; _Shop_ (`/account/shop`) shows what
   the home branch sells, takes an order (collect at the branch or with the next home delivery) and its online
   payment, and lists the member's orders (docs/SHOP.md). Both are linked from the account's home page.
 - **Sign-in needs the website's address authorized:** Firebase → Authentication → Settings → Authorized domains →
@@ -171,7 +172,7 @@ Tests and build: `npm run test:site`, `npm run build:site` (CI runs both).
 
 ## Going live (once)
 
-1. **Create the Hosting site:** Firebase console → Hosting → *Add another site* → site ID `storiesforall-website`. Site IDs
+1. **Create the Hosting site:** Firebase console → Hosting → _Add another site_ → site ID `storiesforall-website`. Site IDs
    are unique across all of Firebase; if it's taken, pick another (e.g. `storiesforall-in`) and change `"site"` in
    `.firebaserc` → `targets` to that ID.
 2. **Deploy the backend** (adds the `sitePublic` function): `npm run publish:all` (docs/DEPLOYMENT.md §2).
@@ -180,8 +181,8 @@ Tests and build: `npm run test:site`, `npm run build:site` (CI runs both).
    your site ID). Check the pages and that plans and branches load.
 4. **Automatic deploys:** GitHub → Settings → Secrets and variables → Actions → **Variables** → `DEPLOY_SITE` =
    `true`. From then on every merge to `main` deploys the site after the tests (and the backend, when automatic).
-5. **Domains** (docs/ENVIRONMENTS.md §7): in Hosting, open the **storiesforall-website** site → *Add custom domain* →
-   `storiesforall.in`, then `www.storiesforall.in` redirecting to it. Open the **stories-by-crossmaze** site → *Add
-   custom domain* → `app.storiesforall.in`. Add each record Hosting shows at your registrar.
-6. **Update the addresses** once the domains say *Connected*: in `apps/web/.env.production`, set
+5. **Domains** (docs/ENVIRONMENTS.md §7): in Hosting, open the **storiesforall-website** site → _Add custom domain_ →
+   `storiesforall.in`, then `www.storiesforall.in` redirecting to it. Open the **stories-by-crossmaze** site → _Add
+   custom domain_ → `app.storiesforall.in`. Add each record Hosting shows at your registrar.
+6. **Update the addresses** once the domains say _Connected_: in `apps/web/.env.production`, set
    `VITE_MEMBER_URL=https://storiesforall.in/account` and `VITE_STAFF_URL=https://app.storiesforall.in`, and merge.

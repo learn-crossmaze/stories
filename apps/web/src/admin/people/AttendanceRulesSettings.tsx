@@ -63,8 +63,28 @@ function RulesDialog({ orgId, branch, rules, onClose, onSaved }: { orgId: string
       ]}
     />
   );
-  const perMonthField = <TextField label={atx.perMonthLabel} name="correctionsPerMonth" type="number" value={perMonth} onChange={setPerMonth} hint={branch ? undefined : atx.limitHint} error={touched ? errors.perMonth : undefined} />;
-  const daysBackField = <TextField label={atx.daysBackLabel} name="correctionDaysBack" type="number" value={daysBack} onChange={setDaysBack} hint={branch ? undefined : atx.limitHint} error={touched ? errors.daysBack : undefined} />;
+  const perMonthField = (
+    <TextField
+      label={atx.perMonthLabel}
+      name="correctionsPerMonth"
+      type="number"
+      value={perMonth}
+      onChange={setPerMonth}
+      hint={branch ? undefined : atx.limitHint}
+      error={touched ? errors.perMonth : undefined}
+    />
+  );
+  const daysBackField = (
+    <TextField
+      label={atx.daysBackLabel}
+      name="correctionDaysBack"
+      type="number"
+      value={daysBack}
+      onChange={setDaysBack}
+      hint={branch ? undefined : atx.limitHint}
+      error={touched ? errors.daysBack : undefined}
+    />
+  );
   return (
     <Dialog title={branch ? atx.rulesTitleAt(branch.name) : atx.rulesTitleOrg} onClose={onClose} narrow busy={busy}>
       <Form onSubmit={submit} issues={issues}>

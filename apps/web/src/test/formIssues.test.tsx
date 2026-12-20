@@ -68,7 +68,16 @@ function Person({ answer }: { answer: () => Promise<void> }) {
     <Form onSubmit={submit} issues={issues}>
       <TextField name="fullName" label="Full name" value={name} onChange={setName} />
       <TextField name="address.postalCode" label="PIN code" value={phone} onChange={setPhone} hint="Six digits." />
-      <SelectField name="kind" label="Kind" value={kind} onChange={setKind} options={[{ value: 'A', label: 'A' }, { value: 'B', label: 'B' }]} />
+      <SelectField
+        name="kind"
+        label="Kind"
+        value={kind}
+        onChange={setKind}
+        options={[
+          { value: 'A', label: 'A' },
+          { value: 'B', label: 'B' },
+        ]}
+      />
       <MultiPick legend="Tags" name="tags" options={[{ value: 'x', label: 'Ex' }]} value={tags} onChange={setTags} />
       <IssueAt name="guardianMemberId" />
       <FormError error={error} />
@@ -113,7 +122,9 @@ describe('a form showing the server’s problems', () => {
 
   it('says what no field on the screen shows, with the server’s name for it', async () => {
     const user = userEvent.setup();
-    render(<Person answer={() => refusal([issue('fullName', 'Name', 'Required.'), issue('homeBranchId', 'Home branch', 'Choose one of the options.'), issue('', '', 'Not expected here: colour.')])} />);
+    render(
+      <Person answer={() => refusal([issue('fullName', 'Name', 'Required.'), issue('homeBranchId', 'Home branch', 'Choose one of the options.'), issue('', '', 'Not expected here: colour.')])} />,
+    );
     await user.click(screen.getByRole('button', { name: 'Save' }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(`${t.fixFieldsAndThese} Home branch: Choose one of the options. Not expected here: colour.`);
@@ -196,8 +207,7 @@ describe('problems with controls that are not fields', () => {
 
   it('lets a list’s problem go once one of its rows changes, and every row’s once a row is added', async () => {
     const user = userEvent.setup();
-    const answer = () =>
-      refusal([issue('slabs', 'Slab', 'Has two slabs starting at the same amount.'), issue('slabs.0.from', 'Slab 1 from', 'Enter a whole number.')]);
+    const answer = () => refusal([issue('slabs', 'Slab', 'Has two slabs starting at the same amount.'), issue('slabs.0.from', 'Slab 1 from', 'Enter a whole number.')]);
     render(<Slabs answer={answer} />);
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Has two slabs starting at the same amount.')).toBeTruthy();

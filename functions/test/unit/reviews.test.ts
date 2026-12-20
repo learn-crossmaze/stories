@@ -14,7 +14,13 @@ const WEEK: WeekFigures = {
   deliveries: { requested: 5, completed: 3 },
   attendance: { presentDays: 20, lateDays: 4, leaveDays: 1, absentDays: 0 },
 };
-const BEFORE: WeekFigures = { ...WEEK, members: { joined: 8, renewalsDue: 5, renewed: 5 }, lending: { issued: 50, returned: 40, exchanges: 6 }, payments: { payments: 12, amountMinor: 900_000 }, attendance: { presentDays: 20, lateDays: 1, leaveDays: 0, absentDays: 0 } };
+const BEFORE: WeekFigures = {
+  ...WEEK,
+  members: { joined: 8, renewalsDue: 5, renewed: 5 },
+  lending: { issued: 50, returned: 40, exchanges: 6 },
+  payments: { payments: 12, amountMinor: 900_000 },
+  attendance: { presentDays: 20, lateDays: 1, leaveDays: 0, absentDays: 0 },
+};
 const ALL: Sees = Object.fromEntries(PARTS.map((p) => [p, true])) as Sees;
 
 describe('a week', () => {
@@ -56,7 +62,15 @@ describe("the week's agenda", () => {
   });
 
   it('says nothing of a quiet week', () => {
-    const quiet: WeekFigures = { members: { joined: 1, renewalsDue: 1, renewed: 1 }, endingNextWeek: 0, lending: { issued: 2, returned: 2, exchanges: 0 }, reservations: { waiting: 0, holds: 0 }, payments: null, deliveries: null, attendance: null };
+    const quiet: WeekFigures = {
+      members: { joined: 1, renewalsDue: 1, renewed: 1 },
+      endingNextWeek: 0,
+      lending: { issued: 2, returned: 2, exchanges: 0 },
+      reservations: { waiting: 0, holds: 0 },
+      payments: null,
+      deliveries: null,
+      attendance: null,
+    };
     expect(suggestions(quiet, { ...quiet, lending: { issued: 4, returned: 4, exchanges: 0 } }, true)).toEqual([]);
   });
 

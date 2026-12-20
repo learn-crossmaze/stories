@@ -43,7 +43,8 @@ export function ExceptionsView({ orgId, scope, list }: { orgId: string; scope: s
   const [reviewing, setReviewing] = useState<AttendanceException | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // A convenience only: the server decides (those who finalize the branch's months; never one's own change).
-  const mayReview = (x: AttendanceException) => x.by !== user?.uid && (x.branchId ? can(claims, 'attendance.finalize', orgId, x.branchId) : can(claims, 'attendance.finalize', orgId) && scope === 'ALL');
+  const mayReview = (x: AttendanceException) =>
+    x.by !== user?.uid && (x.branchId ? can(claims, 'attendance.finalize', orgId, x.branchId) : can(claims, 'attendance.finalize', orgId) && scope === 'ALL');
   if (list.loading && !list.data) return <SkeletonRows />;
   if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;
   const rows = list.data ?? [];

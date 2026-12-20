@@ -52,7 +52,10 @@ export async function launch() {
     return await chromium.launch();
   } catch (e) {
     const fallback = process.env.PLAYWRIGHT_CHROMIUM ?? '/opt/pw-browsers/chromium';
-    if (!existsSync(fallback)) throw new Error(`Chromium is not installed for Playwright: run \`npx playwright-core install chromium\` once, or set PLAYWRIGHT_CHROMIUM to a Chromium of your own. (${e instanceof Error ? e.message.split('\n')[0] : e})`);
+    if (!existsSync(fallback))
+      throw new Error(
+        `Chromium is not installed for Playwright: run \`npx playwright-core install chromium\` once, or set PLAYWRIGHT_CHROMIUM to a Chromium of your own. (${e instanceof Error ? e.message.split('\n')[0] : e})`,
+      );
     return chromium.launch({ executablePath: fallback });
   }
 }
@@ -156,9 +159,7 @@ export async function settle(page, quietMs = 600) {
   const started = Date.now();
   let calm = 0;
   while (Date.now() - started < 20_000) {
-    const busy =
-      open.size > 0 ||
-      (await page.evaluate(() => !!document.querySelector('.loading, [aria-busy="true"], .skeleton')).catch(() => false));
+    const busy = open.size > 0 || (await page.evaluate(() => !!document.querySelector('.loading, [aria-busy="true"], .skeleton')).catch(() => false));
     calm = busy ? 0 : calm + 100;
     if (calm >= quietMs) return;
     await page.waitForTimeout(100);
@@ -179,7 +180,11 @@ export function watch(page) {
 }
 
 /** A file name from a check's name. */
-export const fileName = (name) => name.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '').slice(0, 80);
+export const fileName = (name) =>
+  name
+    .replace(/[^a-z0-9]+/gi, '_')
+    .replace(/^_|_$/g, '')
+    .slice(0, 80);
 
 // ---------------------------------------------------------------- the demo data, read as the emulator's owner
 
@@ -219,9 +224,7 @@ export async function findDocs(s, parent, collection, where = {}, limit = 50) {
     body: JSON.stringify({ structuredQuery }),
   });
   if (!res.ok) throw new Error(`Reading ${collection} from the emulator answered ${res.status}`);
-  return (await res.json())
-    .filter((r) => r.document)
-    .map((r) => ({ id: r.document.name.split('/').pop(), ...plain({ mapValue: { fields: r.document.fields } }) }));
+  return (await res.json()).filter((r) => r.document).map((r) => ({ id: r.document.name.split('/').pop(), ...plain({ mapValue: { fields: r.document.fields } }) }));
 }
 
 /** Waits until `check` (an async function) answers true, trying every 300 ms for up to `ms`; else fails with `what`. */

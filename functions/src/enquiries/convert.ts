@@ -62,38 +62,38 @@ function markJoined(tx: Transaction, orgId: string, read: Awaited<ReturnType<typ
  * make it) and the enquiry joined. Needs both rights: following up the enquiry's branch's enquiries, and registering
  * members at the new member's home branch.
  */
-export const convert = command(
-  'enquiries-convert',
-  z.strictObject({ orgId: id, enquiryId: id, homeBranchId: id, ...profile }),
-  async ({ actor, input, requestId }, tx) => {
-    const read = await readForJoining(tx, input.orgId, input.enquiryId);
-    const { e, snap } = read;
-    await actor.require('enquiries.manage', input.orgId, e.branchId, tx);
-    await actor.require('members.manage', input.orgId, input.homeBranchId, tx);
-    if (e.member) throw errors.conflict('MEMBER_LINKED');
-    if (!enquiryMachine.canMove(e.status, 'JOINED')) throw errors.conflict('ENQUIRY_CLOSED');
-    const { orgId, enquiryId, homeBranchId, ...person } = input;
-    const made = await createMember(tx, { ...person, orgId, homeBranchId }, {
+export const convert = command('enquiries-convert', z.strictObject({ orgId: id, enquiryId: id, homeBranchId: id, ...profile }), async ({ actor, input, requestId }, tx) => {
+  const read = await readForJoining(tx, input.orgId, input.enquiryId);
+  const { e, snap } = read;
+  await actor.require('enquiries.manage', input.orgId, e.branchId, tx);
+  await actor.require('members.manage', input.orgId, input.homeBranchId, tx);
+  if (e.member) throw errors.conflict('MEMBER_LINKED');
+  if (!enquiryMachine.canMove(e.status, 'JOINED')) throw errors.conflict('ENQUIRY_CLOSED');
+  const { orgId, enquiryId, homeBranchId, ...person } = input;
+  const made = await createMember(
+    tx,
+    { ...person, orgId, homeBranchId },
+    {
       actorUid: actor.uid,
       actorEmail: actor.email,
       requestId,
       accountHolderUid: null,
       source: 'STAFF',
       extra: { enquiryId, referral: referralOf(e, enquiryId, read.settings, false) },
-    });
-    markJoined(tx, orgId, read, { id: made.memberId, code: made.code, name: input.fullName }, 'enquiry.convert', actor.uid);
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
-      action: 'enquiry.convert',
-      entityType: 'enquiry',
-      entityId: snap.id,
-      branchId: e.branchId,
-      memberId: made.memberId,
-      before: { status: e.status },
-      after: { status: 'JOINED', memberId: made.memberId, code: made.code, referrer: e.referrer?.memberId ?? null },
-    });
-    return { enquiryId: snap.id, memberId: made.memberId, code: made.code };
-  },
-);
+    },
+  );
+  markJoined(tx, orgId, read, { id: made.memberId, code: made.code, name: input.fullName }, 'enquiry.convert', actor.uid);
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
+    action: 'enquiry.convert',
+    entityType: 'enquiry',
+    entityId: snap.id,
+    branchId: e.branchId,
+    memberId: made.memberId,
+    before: { status: e.status },
+    after: { status: 'JOINED', memberId: made.memberId, code: made.code, referrer: e.referrer?.memberId ?? null },
+  });
+  return { enquiryId: snap.id, memberId: made.memberId, code: made.code };
+});
 
 /** Links a member who joined another way (at the desk, in the member app) to their enquiry, which is then joined. */
 export const linkMember = command('enquiries-linkMember', z.strictObject({ orgId: id, enquiryId: id, memberId: id }), async ({ actor, input, requestId }, tx) => {

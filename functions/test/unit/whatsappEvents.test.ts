@@ -8,7 +8,10 @@ describe('default WhatsApp wordings', () => {
   it('each passes the rules a saved wording has to pass', () => {
     for (const e of EVENTS) {
       const known = e.variables.map((v) => v.key);
-      expect(placeholders(e.body).filter((k) => !known.includes(k)), e.key).toEqual([]);
+      expect(
+        placeholders(e.body).filter((k) => !known.includes(k)),
+        e.key,
+      ).toEqual([]);
       expect(/^\s*\{\{|\}\}\s*$/.test(e.body), e.key).toBe(false);
       expect(tooFewWords(e.body), e.key).toBeNull();
       expect(e.body.length, e.key).toBeGreaterThanOrEqual(10);

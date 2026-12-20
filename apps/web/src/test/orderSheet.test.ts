@@ -46,7 +46,7 @@ function zip(files: Record<string, string>): Uint8Array {
   const all = [...locals, ...centrals, end];
   const out = new Uint8Array(all.reduce((n, a) => n + a.length, 0));
   let at = 0;
-  for (const a of all) out.set(a, at), (at += a.length);
+  for (const a of all) (out.set(a, at), (at += a.length));
   return out;
 }
 

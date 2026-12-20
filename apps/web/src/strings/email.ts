@@ -43,8 +43,7 @@ export const et = {
 
   // Master control → Notifications.
   notifyTitle: 'Notifications',
-  notifyIntro:
-    'Every notification Stories sends, and how each goes out: in the app, on WhatsApp, by email. Choose for the whole organization; where a branch should differ, choose for that branch.',
+  notifyIntro: 'Every notification Stories sends, and how each goes out: in the app, on WhatsApp, by email. Choose for the whole organization; where a branch should differ, choose for that branch.',
   notifyWhere: 'Settings for',
   notifyWholeOrg: 'The whole organization',
   notifyBranchHint: 'A branch follows the organization unless you choose otherwise for it here.',

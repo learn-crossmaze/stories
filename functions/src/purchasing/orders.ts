@@ -132,7 +132,8 @@ async function checkedLines(tx: Transaction, lines: z.infer<typeof lineSchema>[]
       const b = books.get(l.bookId);
       if (!b?.exists || b.get('status') !== 'ACTIVE') throw errors.invalid('This title isn’t in the catalogue any more. Pick it again.', `lines.${i}.bookId`);
       const isbn = (b.get('isbn') as string | undefined) || null;
-      if (!isbn) throw errors.invalid(`${b.get('title') as string} has no ISBN in the catalogue, so its copies can’t be received against an order. Add its ISBN to the title first.`, `lines.${i}.bookId`);
+      if (!isbn)
+        throw errors.invalid(`${b.get('title') as string} has no ISBN in the catalogue, so its copies can’t be received against an order. Add its ISBN to the title first.`, `lines.${i}.bookId`);
       const authors = (b.get('authorNames') as string[] | undefined) ?? [];
       out = { ...l, isbn, title: b.get('title') as string, author: authors.join(', ') };
     } else out = { ...l, bookId: null };
@@ -276,7 +277,8 @@ const mayDecide = (actor: Actor, orgId: string, o: Pick<PurchaseOrder, 'branchId
 /** Refuses whoever may not decide this order now, in plain words: above the branch's limit, decided, their own. */
 async function requireDecider(actor: Actor, orgId: string, o: PurchaseOrder, tx: Transaction) {
   if (!(await mayDecide(actor, orgId, o, tx))) {
-    if (o.approval?.level === 'ORG' && (await actor.can('purchasing.approve', orgId, o.branchId, tx))) throw errors.conflict('ABOVE_LIMIT', "This order's total is above the branch's approval limit, so someone who approves for all branches decides it.");
+    if (o.approval?.level === 'ORG' && (await actor.can('purchasing.approve', orgId, o.branchId, tx)))
+      throw errors.conflict('ABOVE_LIMIT', "This order's total is above the branch's approval limit, so someone who approves for all branches decides it.");
     throw errors.forbidden();
   }
   if (o.status !== 'PENDING') throw errors.conflict('ALREADY_DECIDED', 'This order was already decided, or was taken back.');
@@ -301,7 +303,13 @@ export const approve = command(
       before: { status: o.status },
       after: { status, totalMinor: o.totals.totalMinor, level: o.approval?.level ?? null, note: input.note || null },
     });
-    return { orderId: snap.id, number: o.number, branchId: o.branchId, totalMinor: o.totals.totalMinor, tell: { kind: 'purchase.approved', uid: o.createdBy.uid, note: input.note || `${o.vendor.name}: ready to send to the vendor.` } };
+    return {
+      orderId: snap.id,
+      number: o.number,
+      branchId: o.branchId,
+      totalMinor: o.totals.totalMinor,
+      tell: { kind: 'purchase.approved', uid: o.createdBy.uid, note: input.note || `${o.vendor.name}: ready to send to the vendor.` },
+    };
   },
   afterChange,
 );
@@ -314,7 +322,15 @@ export const sendBack = command(
     const { snap, o } = await readOrder(tx, input.orgId, input.orderId);
     await requireDecider(actor, input.orgId, o, tx);
     const status = purchaseOrderMachine.assert(o.status, 'DRAFT', { action: 'purchase.sendBack' });
-    tx.update(snap.ref, { status, approval: null, submittedAt: null, decidedBy: personOf(actor), decidedAt: FieldValue.serverTimestamp(), decisionNote: input.reason, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(snap.ref, {
+      status,
+      approval: null,
+      submittedAt: null,
+      decidedBy: personOf(actor),
+      decidedAt: FieldValue.serverTimestamp(),
+      decisionNote: input.reason,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'purchase.sendBack',
       entityType: 'purchaseOrder',
@@ -359,30 +375,26 @@ export const cancel = command('purchasing-cancel', z.strictObject({ orgId: id, o
  * listed on it (and in the audit entry). An order billed in advance whose delivery won't come is closed from approved or
  * sent; one nothing came or was billed against is cancelled instead (`NOTHING_TO_CLOSE`).
  */
-export const close = command(
-  'purchasing-close',
-  z.strictObject({ orgId: id, orderId: id, reason: z.string().trim().max(500).default('') }),
-  async ({ actor, input, requestId }, tx) => {
-    const { snap, o } = await readOrder(tx, input.orgId, input.orderId);
-    await actor.require('purchasing.manage', input.orgId, o.branchId, tx);
-    if (o.status === 'CLOSED') throw errors.conflict('NOT_OPEN', 'This order is already closed.');
-    if ((o.status === 'APPROVED' || o.status === 'SENT') && !touched(o)) throw errors.conflict('NOTHING_TO_CLOSE');
-    const short = o.lines.filter((l) => stillToCome(l) > 0);
-    if (short.length && input.reason.length < 3) throw errors.invalid('Say why the rest won’t come.', 'reason');
-    const status = purchaseOrderMachine.assert(o.status, 'CLOSED');
-    tx.update(snap.ref, { status, closeReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'purchase.close',
-      entityType: 'purchaseOrder',
-      entityId: snap.id,
-      branchId: o.branchId,
-      reason: input.reason || undefined,
-      before: { status: o.status },
-      after: { status, short: short.map((l) => `${l.lineId} ${l.title}: ${stillToCome(l)} not received`) },
-    });
-    return { orderId: snap.id, status };
-  },
-);
+export const close = command('purchasing-close', z.strictObject({ orgId: id, orderId: id, reason: z.string().trim().max(500).default('') }), async ({ actor, input, requestId }, tx) => {
+  const { snap, o } = await readOrder(tx, input.orgId, input.orderId);
+  await actor.require('purchasing.manage', input.orgId, o.branchId, tx);
+  if (o.status === 'CLOSED') throw errors.conflict('NOT_OPEN', 'This order is already closed.');
+  if ((o.status === 'APPROVED' || o.status === 'SENT') && !touched(o)) throw errors.conflict('NOTHING_TO_CLOSE');
+  const short = o.lines.filter((l) => stillToCome(l) > 0);
+  if (short.length && input.reason.length < 3) throw errors.invalid('Say why the rest won’t come.', 'reason');
+  const status = purchaseOrderMachine.assert(o.status, 'CLOSED');
+  tx.update(snap.ref, { status, closeReason: input.reason, updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'purchase.close',
+    entityType: 'purchaseOrder',
+    entityId: snap.id,
+    branchId: o.branchId,
+    reason: input.reason || undefined,
+    before: { status: o.status },
+    after: { status, short: short.map((l) => `${l.lineId} ${l.title}: ${stillToCome(l)} not received`) },
+  });
+  return { orderId: snap.id, status };
+});
 
 // ------------------------------------------------------------------ reading
 
@@ -448,7 +460,15 @@ export const get = query('purchasing-get', z.strictObject({ orgId: id, orderId: 
     order: orderView(snap),
     receipts: receipts.docs.map((r) => {
       const d = r.data();
-      return { receiptId: r.id, source: d.source as string, lines: d.lines as unknown[], excessReason: (d.excessReason as string) ?? '', note: (d.note as string) ?? '', by: (d.by as { name: string }).name, at: (d.at as FirebaseFirestore.Timestamp | null)?.toDate().toISOString() ?? null };
+      return {
+        receiptId: r.id,
+        source: d.source as string,
+        lines: d.lines as unknown[],
+        excessReason: (d.excessReason as string) ?? '',
+        note: (d.note as string) ?? '',
+        by: (d.by as { name: string }).name,
+        at: (d.at as FirebaseFirestore.Timestamp | null)?.toDate().toISOString() ?? null,
+      };
     }),
     bills: bills.docs.map((b) => billView(b)).sort((a, b) => (a.billDate < b.billDate ? 1 : -1)),
     // Where the order goes by email: the vendor's address as it is now (purchasing-send uses the same), for those who send it.
@@ -484,7 +504,18 @@ export const receivable = query('purchasing-receivable', z.strictObject({ orgId:
           orderDate: o.orderDate,
           expectedOn: o.expectedOn,
           status: o.status,
-          lines: books.map((l) => ({ lineId: l.lineId, bookId: l.bookId, isbn: l.isbn, title: l.title, author: l.author, quantity: l.quantity, receivedQty: l.receivedQty, toCome: stillToCome(l), unitPriceMinor: l.unitPriceMinor, discountBp: l.discountBp })),
+          lines: books.map((l) => ({
+            lineId: l.lineId,
+            bookId: l.bookId,
+            isbn: l.isbn,
+            title: l.title,
+            author: l.author,
+            quantity: l.quantity,
+            receivedQty: l.receivedQty,
+            toCome: stillToCome(l),
+            unitPriceMinor: l.unitPriceMinor,
+            discountBp: l.discountBp,
+          })),
         };
       })
       // Only orders with books still to come: one whose books are all in (other items still to come) isn't offered.

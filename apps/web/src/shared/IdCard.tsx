@@ -178,7 +178,11 @@ export async function drawIdCard(info: IdCardInfo): Promise<HTMLCanvasElement> {
   // The logo comes from Storage: drawn only if it loads and the browser lets the canvas be saved with it (the bucket
   // must allow this site, docs/DEPLOYMENT.md); otherwise the card is saved with the name alone.
   let nameX = 48;
-  if (brand.logoUrl && !images.has(brand.logoUrl)) images.set(brand.logoUrl, loadImage(brand.logoUrl, true).catch(() => null));
+  if (brand.logoUrl && !images.has(brand.logoUrl))
+    images.set(
+      brand.logoUrl,
+      loadImage(brand.logoUrl, true).catch(() => null),
+    );
   const logo = brand.logoUrl ? await images.get(brand.logoUrl)! : null;
   if (logo && logo.naturalWidth && logo.naturalHeight && canExport(logo)) {
     const scale = Math.min(84 / logo.naturalHeight, 220 / logo.naturalWidth);

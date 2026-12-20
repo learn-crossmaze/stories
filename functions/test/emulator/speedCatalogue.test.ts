@@ -51,7 +51,13 @@ describe('books-create with authors and publisher by name', () => {
 
     const saved = await book(bookId);
     expect(saved).toMatchObject({
-      title: 'The Blue Umbrella', isbn: ISBN, authorIds: [author.id], authorNames: ['Ruskin Bond'], publisherId: publisher.id, publisherName: 'Rupa', status: 'ACTIVE',
+      title: 'The Blue Umbrella',
+      isbn: ISBN,
+      authorIds: [author.id],
+      authorNames: ['Ruskin Bond'],
+      publisherId: publisher.id,
+      publisherName: 'Rupa',
+      status: 'ACTIVE',
     });
     expect(saved.searchTokens).toContain('bond');
     // The names were instructions, not fields of the book.
@@ -69,7 +75,10 @@ describe('books-create with authors and publisher by name', () => {
     const penguin = (await call<{ id: string }>(catalog.publishers.create, sa, { name: 'Penguin' })).id;
     const { bookId } = await add(bm, { title: 'Chronicle', newAuthors: ['gabriel  GARCIA marquez', 'robert louis stevenson'], newPublisher: 'PENGUIN' });
     expect(await book(bookId)).toMatchObject({
-      authorIds: [garcia, stevenson], authorNames: ['Gabriel García Márquez', 'Robert Louis Stevenson'], publisherId: penguin, publisherName: 'Penguin',
+      authorIds: [garcia, stevenson],
+      authorNames: ['Gabriel García Márquez', 'Robert Louis Stevenson'],
+      publisherId: penguin,
+      publisherName: 'Penguin',
     });
     expect(await names('authors')).toEqual(['Gabriel García Márquez', 'Robert Louis Stevenson']);
     expect(await names('publishers')).toEqual(['Penguin']);
@@ -78,7 +87,9 @@ describe('books-create with authors and publisher by name', () => {
 
   it('takes ids and names together: ids first, each author once', async () => {
     const { bookId } = await add(bm, {
-      title: 'Together', authorIds: [stevenson, stevenson], newAuthors: ['Robert Louis STEVENSON', 'Lloyd Osbourne', 'lloyd osbourne', '???'],
+      title: 'Together',
+      authorIds: [stevenson, stevenson],
+      newAuthors: ['Robert Louis STEVENSON', 'Lloyd Osbourne', 'lloyd osbourne', '???'],
     });
     const saved = await book(bookId);
     const lloyd = (await db.collection('authors').where('nameNormalized', '==', 'lloyd osbourne').get()).docs;
@@ -160,8 +171,13 @@ describe('books-create with authors and publisher by name', () => {
 });
 
 describe('books-lookup for one exact ISBN', () => {
-  const volume = (title: string, isbn: string, categories: string[] = []) => ({ volumeInfo: { title, authors: ['Robert Louis Stevenson'], categories, industryIdentifiers: [{ type: 'ISBN_13', identifier: isbn }] } });
-  type Lookup = { candidates: { source: string; title: string; isbn: string | null; ageGroup: string | null; existingBookId: string | null }[]; sources: { source: string; ok: boolean | null; skipped?: boolean }[] };
+  const volume = (title: string, isbn: string, categories: string[] = []) => ({
+    volumeInfo: { title, authors: ['Robert Louis Stevenson'], categories, industryIdentifiers: [{ type: 'ISBN_13', identifier: isbn }] },
+  });
+  type Lookup = {
+    candidates: { source: string; title: string; isbn: string | null; ageGroup: string | null; existingBookId: string | null }[];
+    sources: { source: string; ok: boolean | null; skipped?: boolean }[];
+  };
 
   /**
    * Fakes the two public catalogues. `openLibrary: 'hangs'` never answers: it only ends when the caller gives up on
@@ -205,9 +221,15 @@ describe('books-lookup for one exact ISBN', () => {
     const res = await call<Lookup>(bookLookup.lookup, bm, { q: '0-306-40615-2', exact: true }, null);
     expect(Date.now() - started).toBeLessThan(3000); // not the 6 s a hanging source takes to time out
     // Everything Google returned, in its order: what the merge would have put first anyway.
-    expect(res.candidates.map((c) => [c.source, c.title, c.existingBookId])).toEqual([['Google Books', 'Treasure Island', bookId], ['Google Books', 'Kidnapped', null]]);
+    expect(res.candidates.map((c) => [c.source, c.title, c.existingBookId])).toEqual([
+      ['Google Books', 'Treasure Island', bookId],
+      ['Google Books', 'Kidnapped', null],
+    ]);
     expect(res.candidates.map((c) => c.ageGroup)).toEqual(['CHILDREN', null]);
-    expect(res.sources).toEqual([{ source: 'Google Books', ok: true }, { source: 'Open Library', ok: null, skipped: true }]);
+    expect(res.sources).toEqual([
+      { source: 'Google Books', ok: true },
+      { source: 'Open Library', ok: null, skipped: true },
+    ]);
     // Both were asked at once; Open Library's request was cancelled, not left running.
     expect(net.seen.sort()).toEqual(['openlibrary.org', 'www.googleapis.com']);
     await vi.waitFor(() => expect(net.openLibraryGivenUp).toBe(true));
@@ -217,21 +239,33 @@ describe('books-lookup for one exact ISBN', () => {
     const openLibrary = { docs: [{ title: 'Treasure Island', author_name: ['Robert Louis Stevenson'], isbn: [ISBN], subject: ['Young adult fiction'] }] };
     fakeInternet({ google: { items: [volume('Another edition', '9780141441900')] }, openLibrary });
     const other = await call<Lookup>(bookLookup.lookup, bm, { q: ISBN, exact: true }, null);
-    expect(other.candidates.map((c) => [c.source, c.isbn, c.ageGroup])).toEqual([['Google Books', '9780141441900', null], ['Open Library', ISBN, 'TEENS']]);
-    expect(other.sources).toEqual([{ source: 'Google Books', ok: true }, { source: 'Open Library', ok: true }]);
+    expect(other.candidates.map((c) => [c.source, c.isbn, c.ageGroup])).toEqual([
+      ['Google Books', '9780141441900', null],
+      ['Open Library', ISBN, 'TEENS'],
+    ]);
+    expect(other.sources).toEqual([
+      { source: 'Google Books', ok: true },
+      { source: 'Open Library', ok: true },
+    ]);
     vi.restoreAllMocks();
 
     fakeInternet({ googleDown: true, openLibrary });
     const down = await call<Lookup>(bookLookup.lookup, bm, { q: ISBN, exact: true }, null);
     expect(down.candidates.map((c) => c.source)).toEqual(['Open Library']);
-    expect(down.sources).toEqual([{ source: 'Google Books', ok: false }, { source: 'Open Library', ok: true }]);
+    expect(down.sources).toEqual([
+      { source: 'Google Books', ok: false },
+      { source: 'Open Library', ok: true },
+    ]);
   });
 
   it('waits for both when exact is not asked for, and for a title search even when it is', async () => {
     const net = fakeInternet({ google: { items: [volume('Treasure Island', ISBN)] }, openLibrary: 'slow' });
     const plain = await call<Lookup>(bookLookup.lookup, bm, { q: ISBN }, null);
     expect(plain.candidates.map((c) => c.title)).toEqual(['Treasure Island', 'Kidnapped']);
-    expect(plain.sources).toEqual([{ source: 'Google Books', ok: true }, { source: 'Open Library', ok: true }]);
+    expect(plain.sources).toEqual([
+      { source: 'Google Books', ok: true },
+      { source: 'Open Library', ok: true },
+    ]);
     const byTitle = await call<Lookup>(bookLookup.lookup, bm, { q: 'treasure island', exact: true }, null);
     expect(byTitle.candidates.map((c) => c.title)).toEqual(['Treasure Island', 'Kidnapped']);
     expect(net.openLibraryGivenUp).toBe(false);

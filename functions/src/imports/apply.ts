@@ -81,7 +81,16 @@ export async function applyRow(ctx: CheckContext, by: RunBy, n: number): Promise
   try {
     await writeRow(ctx, by, n, rowDoc);
   } catch (e) {
-    await rowThrew(ctx.orgId, ctx.batchId, rowDoc, e, ['OK', 'WARN'], (why) => ({ state: 'FAILED', error: why }), COULD_NOT_IMPORT, (b) => b.get('status') === 'IMPORTING');
+    await rowThrew(
+      ctx.orgId,
+      ctx.batchId,
+      rowDoc,
+      e,
+      ['OK', 'WARN'],
+      (why) => ({ state: 'FAILED', error: why }),
+      COULD_NOT_IMPORT,
+      (b) => b.get('status') === 'IMPORTING',
+    );
   }
 }
 
@@ -192,7 +201,11 @@ async function planMember(tx: Transaction, ctx: CheckContext, p: MemberPlan, cel
     if (p.phone) tx.create(db.doc(`orgs/${ctx.orgId}/phoneIndex/${p.phone}`), { memberId: ref.id });
     tx.create(ref, { ...member, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: by.uid, actorEmail: by.email }, ctx.orgId, {
-      action: 'member.import', entityType: 'member', entityId: ref.id, branchId, memberId: ref.id,
+      action: 'member.import',
+      entityType: 'member',
+      entityId: ref.id,
+      branchId,
+      memberId: ref.id,
       after: { code, legacyNumber: oldNumber, batchId: ctx.batchId, row: n, guardian: p.guardian?.memberId ?? null, numberKept: !!kept?.kept },
     });
     return { memberId: ref.id, code, fp: fingerprint(member) };
@@ -249,10 +262,19 @@ function planSubscription(tx: Transaction, ctx: CheckContext, p: SubscriptionPla
     const before = Object.fromEntries(MEMBER_PLAN_FIELDS.map((f) => [f, (m as unknown as Record<string, unknown>)[f] ?? null]));
     tx.create(ref, { ...sub, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(), activatedAt: FieldValue.serverTimestamp() });
     tx.update(p.found.snap.ref, {
-      activeSubscriptionId: ref.id, nextSubscriptionId: null, subscriptionEndsAt: endAt, planName: plan.name, renewalDueAt: endAt, updatedAt: FieldValue.serverTimestamp(),
+      activeSubscriptionId: ref.id,
+      nextSubscriptionId: null,
+      subscriptionEndsAt: endAt,
+      planName: plan.name,
+      renewalDueAt: endAt,
+      updatedAt: FieldValue.serverTimestamp(),
     });
     recordAudit(tx, { actorUid: by.uid, actorEmail: by.email }, ctx.orgId, {
-      action: 'subscription.import', entityType: 'subscription', entityId: ref.id, branchId: m.homeBranchId, memberId: p.found.snap.id,
+      action: 'subscription.import',
+      entityType: 'subscription',
+      entityId: ref.id,
+      branchId: m.homeBranchId,
+      memberId: p.found.snap.id,
       after: { planId: p.plan.id, duration: p.duration, startDate: p.startDate, endDate: p.endDate, paidElsewhereMinor: p.paidMinor, batchId: ctx.batchId, row: n },
     });
     return { memberId: p.found.snap.id, subscriptionId: ref.id, fp: fingerprint(sub), before };
@@ -265,11 +287,20 @@ function planDeposit(tx: Transaction, ctx: CheckContext, p: DepositPlan): Writer
     const branchId = p.found.member.homeBranchId;
     // Held since the old system: entered in the ledger as collected, with the batch and row it came from.
     postLedger(tx, ctx.orgId, p.account, {
-      memberId, branchId, type: 'DEPOSIT_COLLECTED', deltaMinor: p.amountMinor, reason: 'Deposit held in the old system (imported)',
-      reference: { importBatchId: ctx.batchId, row: String(n), oldNumber, paidOn: p.paidOn }, actorUid: by.uid,
+      memberId,
+      branchId,
+      type: 'DEPOSIT_COLLECTED',
+      deltaMinor: p.amountMinor,
+      reason: 'Deposit held in the old system (imported)',
+      reference: { importBatchId: ctx.batchId, row: String(n), oldNumber, paidOn: p.paidOn },
+      actorUid: by.uid,
     });
     recordAudit(tx, { actorUid: by.uid, actorEmail: by.email }, ctx.orgId, {
-      action: 'deposit.import', entityType: 'depositAccount', entityId: memberId, branchId, memberId,
+      action: 'deposit.import',
+      entityType: 'depositAccount',
+      entityId: memberId,
+      branchId,
+      memberId,
       after: { amountMinor: p.amountMinor, paidOn: p.paidOn, batchId: ctx.batchId, row: n },
     });
     return { memberId };
@@ -283,26 +314,52 @@ function planLoan(tx: Transaction, ctx: CheckContext, p: LoanPlan): Writer {
   return (by, n, oldNumber) => {
     const memberId = p.found.snap.id;
     const loan: DocumentData = {
-      memberId, memberCode: m.code, memberName: m.fullName, subscriptionId: p.subscription.id,
-      copyId: copy.id, copyCode: copy.get('code'), bookId: copy.get('bookId'), bookTitle: copy.get('bookTitle'), branchId: m.homeBranchId,
-      status: loanMachine.start('ACTIVE'), channel: 'COUNTER',
+      memberId,
+      memberCode: m.code,
+      memberName: m.fullName,
+      subscriptionId: p.subscription.id,
+      copyId: copy.id,
+      copyCode: copy.get('code'),
+      bookId: copy.get('bookId'),
+      bookTitle: copy.get('bookTitle'),
+      branchId: m.homeBranchId,
+      status: loanMachine.start('ACTIVE'),
+      channel: 'COUNTER',
       // Lent in the old system on that day (noon in India, so the date reads the same everywhere).
-      issuedAt: Timestamp.fromMillis(istMidnight(p.issuedOn).toMillis() + 12 * 3_600_000), issuedBy: by.uid,
-      returnedAt: null, returnedBy: null, returnBranchId: null, returnCondition: null, exchangeId: null, reservationId: null,
+      issuedAt: Timestamp.fromMillis(istMidnight(p.issuedOn).toMillis() + 12 * 3_600_000),
+      issuedBy: by.uid,
+      returnedAt: null,
+      returnedBy: null,
+      returnBranchId: null,
+      returnCondition: null,
+      exchangeId: null,
+      reservationId: null,
       // Stories has no due dates (docs/BUSINESS_RULES.md): the old system's is kept for reference only.
       imported: { ...noted(ctx, n, oldNumber), dueOn: p.dueOn },
     };
     tx.create(ref, loan);
-    transition(tx, copy, 'ISSUED', {
-      activeLoanId: ref.id, activeReservationId: null, locationId: null, lifetimeLoans: FieldValue.increment(1),
-      ...(copy.get('locationId') ? { lastLocationId: copy.get('locationId') as string } : {}),
-    }, { type: 'ISSUED', actorUid: by.uid, note: 'On loan in the old system (imported).', ref: { loanId: ref.id, memberId, importBatchId: ctx.batchId } });
+    transition(
+      tx,
+      copy,
+      'ISSUED',
+      {
+        activeLoanId: ref.id,
+        activeReservationId: null,
+        locationId: null,
+        lifetimeLoans: FieldValue.increment(1),
+        ...(copy.get('locationId') ? { lastLocationId: copy.get('locationId') as string } : {}),
+      },
+      { type: 'ISSUED', actorUid: by.uid, note: 'On loan in the old system (imported).', ref: { loanId: ref.id, memberId, importBatchId: ctx.batchId } },
+    );
     tx.update(p.found.snap.ref, { activeLoanCount: FieldValue.increment(1), lifetimeLoans: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, { actorUid: by.uid, actorEmail: by.email }, ctx.orgId, {
-      action: 'loan.import', entityType: 'loan', entityId: ref.id, branchId: m.homeBranchId, memberId,
+      action: 'loan.import',
+      entityType: 'loan',
+      entityId: ref.id,
+      branchId: m.homeBranchId,
+      memberId,
       after: { copyId: copy.id, copyCode: copy.get('code') as string, issuedOn: p.issuedOn, dueOn: p.dueOn, batchId: ctx.batchId, row: n },
     });
     return { memberId, loanId: ref.id, copyId: copy.id, fp: fingerprint(loan) };
   };
 }
-

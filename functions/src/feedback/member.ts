@@ -54,11 +54,7 @@ export const answer = command(
   'me-feedbackAnswer',
   z.strictObject({ orgId: id, branchId: id, memberId: id, formId: id, answers: answersInput }),
   async ({ actor, input }, tx) => {
-    const [memberSnap, formSnap, answered] = await tx.getAll(
-      memberRef(input.orgId, input.memberId),
-      formsCol(input.orgId).doc(input.formId),
-      answeredRef(input.orgId, input.formId, input.memberId),
-    );
+    const [memberSnap, formSnap, answered] = await tx.getAll(memberRef(input.orgId, input.memberId), formsCol(input.orgId).doc(input.formId), answeredRef(input.orgId, input.formId, input.memberId));
     if (!memberSnap.exists) throw errors.notFound('Member');
     const member = memberSnap.data() as Member;
     await requireOwner(actor, member, input.orgId, tx);

@@ -37,7 +37,12 @@ export class DeliveryProblem extends Error {
  * was beyond the order, and the order's status after it. More than still to come needs a reason (`excessReason`).
  * The same line may be named more than once (a title scanned in two cartons): its quantities add up.
  */
-export function applyDelivery(lines: OrderLine[], delivered: Delivered[], excessReason: string, kind: OrderLine['kind'] | null = null): { lines: OrderLine[]; received: ReceiptLine[]; status: PurchaseOrderStatus } {
+export function applyDelivery(
+  lines: OrderLine[],
+  delivered: Delivered[],
+  excessReason: string,
+  kind: OrderLine['kind'] | null = null,
+): { lines: OrderLine[]; received: ReceiptLine[]; status: PurchaseOrderStatus } {
   const next = lines.map((l) => ({ ...l }));
   const byLine = new Map<string, number>();
   delivered.forEach((d, i) => {
@@ -53,7 +58,9 @@ export function applyDelivery(lines: OrderLine[], delivered: Delivered[], excess
     if (excess && excessReason.trim().length < 3) {
       throw new DeliveryProblem(
         'MORE_THAN_ORDERED',
-        toCome ? `${line.title}: ${quantity} came, but only ${toCome} ${toCome === 1 ? 'is' : 'are'} still to come on the order. Say why more came, or receive ${toCome}.` : `${line.title}: everything ordered has already come. Say why more came, or leave it out.`,
+        toCome
+          ? `${line.title}: ${quantity} came, but only ${toCome} ${toCome === 1 ? 'is' : 'are'} still to come on the order. Say why more came, or receive ${toCome}.`
+          : `${line.title}: everything ordered has already come. Say why more came, or leave it out.`,
         'excessReason',
       );
     }
@@ -149,7 +156,8 @@ export async function planOrderReceipt(tx: Transaction, opts: { actor: Actor; or
     number: order.o.number,
     received: applied.received,
     status: applied.status,
-    write: (requestId: string, copies: number) => writeDelivery(tx, opts.actor, requestId, opts.orgId, order, applied, { source: 'COPIES', excessReason: opts.excessReason, note: '', extra: { copies } }),
+    write: (requestId: string, copies: number) =>
+      writeDelivery(tx, opts.actor, requestId, opts.orgId, order, applied, { source: 'COPIES', excessReason: opts.excessReason, note: '', extra: { copies } }),
   };
 }
 

@@ -85,8 +85,7 @@ export interface UserProfile {
   interviewsIn?: string[];
 }
 
-const toAppUser = (u: User | null): AppUser | null =>
-  u && { uid: u.uid, email: u.email, displayName: u.displayName, emailVerified: u.emailVerified };
+const toAppUser = (u: User | null): AppUser | null => u && { uid: u.uid, email: u.email, displayName: u.displayName, emailVerified: u.emailVerified };
 
 async function guard(action: () => Promise<unknown>): Promise<void> {
   try {
@@ -186,8 +185,7 @@ export function firebaseAuthRepository(auth: Auth, db: Firestore, fns: Functions
       return Number.isNaN(at) ? null : at;
     },
     signOut: () => signOut(auth),
-    getClaims: async (forceRefresh = false) =>
-      auth.currentUser ? parseClaims((await auth.currentUser.getIdTokenResult(forceRefresh)).claims) : NO_CLAIMS,
+    getClaims: async (forceRefresh = false) => (auth.currentUser ? parseClaims((await auth.currentUser.getIdTokenResult(forceRefresh)).claims) : NO_CLAIMS),
     watchProfile: (uid, cb) =>
       onSnapshot(
         doc(db, `users/${uid}`),

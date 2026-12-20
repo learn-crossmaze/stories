@@ -60,9 +60,26 @@ const duplicate = () =>
   });
 
 const enquiry = (over: Partial<Enquiry> = {}): Enquiry => ({
-  id: 'e1', branchId: 'cen', source: 'WALK_IN', name: 'Asha Rao', phone: '+919876543210', email: '',
-  interests: { children: true, adult: false, planId: null, planName: null }, notes: '', owner: null, status: 'NEW', lostReason: null, lostNote: '',
-  member: null, referrer: null, origin: null, nextFollowUp: null, version: 1, createdAt: Date.parse('2026-12-10T05:00:00Z'), updatedAt: null, ...over,
+  id: 'e1',
+  branchId: 'cen',
+  source: 'WALK_IN',
+  name: 'Asha Rao',
+  phone: '+919876543210',
+  email: '',
+  interests: { children: true, adult: false, planId: null, planName: null },
+  notes: '',
+  owner: null,
+  status: 'NEW',
+  lostReason: null,
+  lostNote: '',
+  member: null,
+  referrer: null,
+  origin: null,
+  nextFollowUp: null,
+  version: 1,
+  createdAt: Date.parse('2026-12-10T05:00:00Z'),
+  updatedAt: null,
+  ...over,
 });
 const detail = (over: Partial<Enquiry> = {}): EnquiryDetail => ({ enquiry: enquiry(over), followUps: [], samePhone: [], memberWithPhone: null });
 
@@ -137,8 +154,7 @@ describe('due today', () => {
 
   it("lists today's follow-ups and says when older overdue ones were left off", async () => {
     let more = true;
-    world.respond = ((d: Sent) =>
-      d.action === 'enquiries-due' ? { today: '2026-12-18', items: [item('1', '2026-12-10', true), item('2', '2026-12-18', false)], moreOverdue: more } : {}) as never;
+    world.respond = ((d: Sent) => (d.action === 'enquiries-due' ? { today: '2026-12-18', items: [item('1', '2026-12-10', true), item('2', '2026-12-18', false)], moreOverdue: more } : {})) as never;
     const first = route(`${paths.adminEnquiries}?view=DUE`);
     expect(await screen.findByText(new RegExp(eq.dueMore))).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Person 2' })).toHaveAttribute('href', paths.adminEnquiry('e2'));
@@ -239,8 +255,13 @@ describe('the referral reward', () => {
 describe('inviting a friend (member area)', () => {
   const m = (over: { status?: 'ACTIVE' | 'SUSPENDED'; enquiries?: boolean } = {}) =>
     ({
-      orgId: 'corp', orgName: 'Stories', memberId: 'm1', self: true, branding: { shortName: 'Stories', color: null, logoUrl: null },
-      member: { status: over.status ?? 'ACTIVE' }, branch: { id: 'cen', name: 'Central', modules: { enquiries: over.enquiries ?? true } },
+      orgId: 'corp',
+      orgName: 'Stories',
+      memberId: 'm1',
+      self: true,
+      branding: { shortName: 'Stories', color: null, logoUrl: null },
+      member: { status: over.status ?? 'ACTIVE' },
+      branch: { id: 'cen', name: 'Central', modules: { enquiries: over.enquiries ?? true } },
     }) as unknown as Membership;
   const answer = (r: MyReferral) => {
     world.respond = ((d: Sent) => (d.action === 'me-referral' ? r : {})) as never;

@@ -74,7 +74,8 @@ export const branchLimitOf = (doc: DocumentSnapshot | undefined, branchId: strin
 };
 
 /** The approval limit in effect at a branch, and where it comes from. */
-export const limitAt = (doc: DocumentSnapshot | undefined, branchId: string) => inEffect(branchLimitOf(doc, branchId), doc?.exists ? (doc.get('limitMinor') as number | undefined) : undefined, DEFAULT_SETTINGS.limitMinor);
+export const limitAt = (doc: DocumentSnapshot | undefined, branchId: string) =>
+  inEffect(branchLimitOf(doc, branchId), doc?.exists ? (doc.get('limitMinor') as number | undefined) : undefined, DEFAULT_SETTINGS.limitMinor);
 
 /** Who decides an expense: the branch's approvers up to its limit, those for all branches above it. */
 export type ApprovalLevel = 'BRANCH' | 'ORG';

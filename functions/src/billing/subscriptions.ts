@@ -87,144 +87,180 @@ export async function startSubscription(
   discountId?: string,
   by: 'STAFF' | 'MEMBER' = 'STAFF',
 ) {
-    const { snap: memberSnap, member } = await loadMember(tx, input.orgId, input.memberId);
-    await authorize(member);
-    if (member.status !== 'ACTIVE') throw errors.conflict('MEMBER_INACTIVE', 'Reactivate the membership first.');
-    // Read together; the checks below keep the order they had when these were read one by one.
-    const [planSnap, pending, term, deposit, rewardSnaps, terms] = await inOrder([
-      tx.get(db.doc(`orgs/${input.orgId}/plans/${input.planId}`)),
-      tx.get(db.collection(`orgs/${input.orgId}/subscriptions`).where('memberId', '==', input.memberId).where('status', '==', 'PENDING_PAYMENT').limit(1)),
-      currentTerm(tx, input.orgId, member),
-      tx.get(depositRef(input.orgId, input.memberId)),
-      availableRewards(tx, input.orgId, input.memberId),
-      // GST added on top where the organization's prices leave it out (invoices/model.ts; null: no invoices, or included).
-      readTaxTerms(tx, input.orgId, member.homeBranchId),
-    ]);
-    if (!planSnap.exists || planSnap.get('status') !== 'ACTIVE') throw errors.notFound('Active plan');
-    const plan = planSnap.data() as Plan;
-    if (!plan.audiences.includes(member.audience)) {
-      throw errors.conflict('PLAN_NOT_ELIGIBLE', `${plan.name} isn't available for ${member.audience.toLowerCase()} members.`);
+  const { snap: memberSnap, member } = await loadMember(tx, input.orgId, input.memberId);
+  await authorize(member);
+  if (member.status !== 'ACTIVE') throw errors.conflict('MEMBER_INACTIVE', 'Reactivate the membership first.');
+  // Read together; the checks below keep the order they had when these were read one by one.
+  const [planSnap, pending, term, deposit, rewardSnaps, terms] = await inOrder([
+    tx.get(db.doc(`orgs/${input.orgId}/plans/${input.planId}`)),
+    tx.get(db.collection(`orgs/${input.orgId}/subscriptions`).where('memberId', '==', input.memberId).where('status', '==', 'PENDING_PAYMENT').limit(1)),
+    currentTerm(tx, input.orgId, member),
+    tx.get(depositRef(input.orgId, input.memberId)),
+    availableRewards(tx, input.orgId, input.memberId),
+    // GST added on top where the organization's prices leave it out (invoices/model.ts; null: no invoices, or included).
+    readTaxTerms(tx, input.orgId, member.homeBranchId),
+  ]);
+  if (!planSnap.exists || planSnap.get('status') !== 'ACTIVE') throw errors.notFound('Active plan');
+  const plan = planSnap.data() as Plan;
+  if (!plan.audiences.includes(member.audience)) {
+    throw errors.conflict('PLAN_NOT_ELIGIBLE', `${plan.name} isn't available for ${member.audience.toLowerCase()} members.`);
+  }
+  if (!pending.empty) throw errors.conflict('PENDING_EXISTS', 'This member already has a subscription waiting for payment. Record or cancel it first.');
+  if (member.nextSubscriptionId && term?.rollover === null) {
+    throw errors.conflict('RENEWAL_EXISTS', 'This member has already renewed for the next term.');
+  }
+  let kind: 'NEW' | 'RENEWAL' = 'NEW';
+  if (term) {
+    const daysLeft = (term.snap.get('endAt').toMillis() - Date.now()) / 86_400_000;
+    if (daysLeft > plan.renewalWindowDays) {
+      throw errors.conflict('TOO_EARLY', `Renewal opens ${plan.renewalWindowDays} days before the current term ends.`);
     }
-    if (!pending.empty) throw errors.conflict('PENDING_EXISTS', 'This member already has a subscription waiting for payment. Record or cancel it first.');
-    if (member.nextSubscriptionId && term?.rollover === null) {
-      throw errors.conflict('RENEWAL_EXISTS', 'This member has already renewed for the next term.');
-    }
-    let kind: 'NEW' | 'RENEWAL' = 'NEW';
-    if (term) {
-      const daysLeft = (term.snap.get('endAt').toMillis() - Date.now()) / 86_400_000;
-      if (daysLeft > plan.renewalWindowDays) {
-        throw errors.conflict('TOO_EARLY', `Renewal opens ${plan.renewalWindowDays} days before the current term ends.`);
-      }
-      kind = 'RENEWAL';
-    }
-    // A CLOSED account (settled and refunded earlier) opens again when this subscription is paid.
-    if (deposit.exists && deposit.get('status') === 'SETTLING') {
-      throw errors.conflict('DEPOSIT_SETTLING', 'The deposit is being settled; finish the settlement before subscribing again.');
-    }
+    kind = 'RENEWAL';
+  }
+  // A CLOSED account (settled and refunded earlier) opens again when this subscription is paid.
+  if (deposit.exists && deposit.get('status') === 'SETTLING') {
+    throw errors.conflict('DEPOSIT_SETTLING', 'The deposit is being settled; finish the settlement before subscribing again.');
+  }
 
-    const options = planOptions(plan);
-    const duration = input.duration ?? (options.length === 1 ? options[0].duration : undefined);
-    if (!duration) throw errors.invalid('Choose how often to pay: this plan has several billing options.');
-    const quote = priceFor(plan, duration);
-    // The member's partner's terms (core/partners.ts), while the tie-up is active: taken first. A plan the partner pays
-    // for is sold at the counter, never by the member online.
-    const partner = await partnerRate(tx, input.orgId, member, input.planId, duration, quote.priceMinor);
-    if (partner?.billTo === 'PARTNER' && by === 'MEMBER') throw errors.conflict('PARTNER_PAYS');
-    const afterPartner = quote.priceMinor - (partner?.offMinor ?? 0);
-    // A member discount staff chose from the list (billing/discounts.ts), off the price today; above the organization's
-    // limit it waits for a second person, so it can't be paid for in the same step.
-    const discount = discountId ? await readSaleDiscount(tx, input.orgId, member.homeBranchId, discountId, input.planId, afterPartner, actor) : null;
-    if (payment && discountHold(discount)) throw errors.conflict('DISCOUNT_NEEDS_APPROVAL', undefined, 'discountId');
-    // Refer-a-friend rewards waiting for this member's next plan (billing/referrals.ts): an amount off, extra days.
-    const rewards = rewardsFor(afterPartner - (discount?.offMinor ?? 0), rewardSnaps.docs.map((d) => ({ id: d.id, terms: d.get('terms') as ReferralTerms })));
-    const depositDue = Math.max(0, plan.depositMinor - balanceOf(deposit));
-    const f = saleFigures({ price: quote, partner, discount, rewards, rateOnTop: rateOnTop(terms, 'SUBSCRIPTION'), depositDueMinor: depositDue });
-    const price = f.priceMinor;
-    if (payment && payment.amountMinor !== f.totalMinor) throw exactly(f.totalMinor);
-    // Cash at the counter is entered in the branch's cash book, and the receipt (and tax invoice) numbered: read now,
-    // before anything is written.
-    const cash = payment?.method === 'OFFLINE_CASH' ? await cashCapture(tx, input.orgId, member.homeBranchId, actor) : null;
-    const papers = payment ? await readPaymentPapers(tx, input.orgId, member.homeBranchId) : null;
-    const ref = db.collection(`orgs/${input.orgId}/subscriptions`).doc();
-    const sub = {
+  const options = planOptions(plan);
+  const duration = input.duration ?? (options.length === 1 ? options[0].duration : undefined);
+  if (!duration) throw errors.invalid('Choose how often to pay: this plan has several billing options.');
+  const quote = priceFor(plan, duration);
+  // The member's partner's terms (core/partners.ts), while the tie-up is active: taken first. A plan the partner pays
+  // for is sold at the counter, never by the member online.
+  const partner = await partnerRate(tx, input.orgId, member, input.planId, duration, quote.priceMinor);
+  if (partner?.billTo === 'PARTNER' && by === 'MEMBER') throw errors.conflict('PARTNER_PAYS');
+  const afterPartner = quote.priceMinor - (partner?.offMinor ?? 0);
+  // A member discount staff chose from the list (billing/discounts.ts), off the price today; above the organization's
+  // limit it waits for a second person, so it can't be paid for in the same step.
+  const discount = discountId ? await readSaleDiscount(tx, input.orgId, member.homeBranchId, discountId, input.planId, afterPartner, actor) : null;
+  if (payment && discountHold(discount)) throw errors.conflict('DISCOUNT_NEEDS_APPROVAL', undefined, 'discountId');
+  // Refer-a-friend rewards waiting for this member's next plan (billing/referrals.ts): an amount off, extra days.
+  const rewards = rewardsFor(
+    afterPartner - (discount?.offMinor ?? 0),
+    rewardSnaps.docs.map((d) => ({ id: d.id, terms: d.get('terms') as ReferralTerms })),
+  );
+  const depositDue = Math.max(0, plan.depositMinor - balanceOf(deposit));
+  const f = saleFigures({ price: quote, partner, discount, rewards, rateOnTop: rateOnTop(terms, 'SUBSCRIPTION'), depositDueMinor: depositDue });
+  const price = f.priceMinor;
+  if (payment && payment.amountMinor !== f.totalMinor) throw exactly(f.totalMinor);
+  // Cash at the counter is entered in the branch's cash book, and the receipt (and tax invoice) numbered: read now,
+  // before anything is written.
+  const cash = payment?.method === 'OFFLINE_CASH' ? await cashCapture(tx, input.orgId, member.homeBranchId, actor) : null;
+  const papers = payment ? await readPaymentPapers(tx, input.orgId, member.homeBranchId) : null;
+  const ref = db.collection(`orgs/${input.orgId}/subscriptions`).doc();
+  const sub = {
+    memberId: input.memberId,
+    memberCode: member.code,
+    memberName: member.fullName,
+    branchId: member.homeBranchId,
+    planId: input.planId,
+    planVersion: plan.version,
+    planSnapshot: {
+      name: plan.name,
+      duration,
+      months: quote.months,
+      priceMinor: price,
+      listPriceMinor: quote.listPriceMinor,
+      discountMinor: quote.discountMinor,
+      discountLabel: quote.discountLabel,
+      // What referral rewards took off (priceMinor is what is paid, so an upgrade credits only that).
+      referralDiscountMinor: rewards?.discountMinor ?? 0,
+      // What a member discount from the list took off (memberDiscount says which).
+      memberDiscountMinor: discount?.offMinor ?? 0,
+      // What the partner's terms took off (partner says which partner, and who pays).
+      partnerMinor: partner?.offMinor ?? 0,
+      depositMinor: plan.depositMinor,
+      maxSimultaneousBooks: plan.maxSimultaneousBooks,
+      deliveryEligible: plan.deliveryEligible,
+    },
+    kind,
+    previousSubscriptionId: term ? term.snap.id : null,
+    status: subscriptionMachine.start('PENDING_PAYMENT'),
+    // GST fields only where tax is charged on top, so an organization without GST keeps the plain shape.
+    amountDue: {
+      subscriptionMinor: f.subscriptionMinor,
+      depositMinor: depositDue,
+      totalMinor: f.totalMinor,
+      ...(f.taxRateBps === null ? {} : { taxMinor: f.taxMinor, taxRateBps: f.taxRateBps }),
+    } satisfies AmountDue,
+    startAt: null,
+    endAt: null,
+    paymentId: null,
+    exchangesThisTerm: 0,
+    referral: rewards,
+    memberDiscount: discount,
+    // The partner whose terms this plan was sold on (docs/PARTNERS.md): kept for the plan's whole term, whatever
+    // becomes of the tie-up; its page lists the plans sold to its members.
+    ...(partner ? { partner } : {}),
+  };
+  const created = { ...sub, createdBy: actor.uid, createdAt: FieldValue.serverTimestamp() };
+  if (!payment) {
+    tx.create(ref, { ...created, updatedAt: FieldValue.serverTimestamp() });
+    if (term?.rollover) tx.update(memberSnap.ref, term.rollover);
+  }
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'subscription.create',
+    entityType: 'subscription',
+    entityId: ref.id,
+    branchId: member.homeBranchId,
+    memberId: input.memberId,
+    after: {
       memberId: input.memberId,
-      memberCode: member.code,
-      memberName: member.fullName,
-      branchId: member.homeBranchId,
       planId: input.planId,
       planVersion: plan.version,
-      planSnapshot: {
-        name: plan.name,
-        duration,
-        months: quote.months,
-        priceMinor: price,
-        listPriceMinor: quote.listPriceMinor,
-        discountMinor: quote.discountMinor,
-        discountLabel: quote.discountLabel,
-        // What referral rewards took off (priceMinor is what is paid, so an upgrade credits only that).
-        referralDiscountMinor: rewards?.discountMinor ?? 0,
-        // What a member discount from the list took off (memberDiscount says which).
-        memberDiscountMinor: discount?.offMinor ?? 0,
-        // What the partner's terms took off (partner says which partner, and who pays).
-        partnerMinor: partner?.offMinor ?? 0,
-        depositMinor: plan.depositMinor,
-        maxSimultaneousBooks: plan.maxSimultaneousBooks,
-        deliveryEligible: plan.deliveryEligible,
-      },
+      duration,
       kind,
-      previousSubscriptionId: term ? term.snap.id : null,
-      status: subscriptionMachine.start('PENDING_PAYMENT'),
-      // GST fields only where tax is charged on top, so an organization without GST keeps the plain shape.
-      amountDue: {
-        subscriptionMinor: f.subscriptionMinor, depositMinor: depositDue, totalMinor: f.totalMinor,
-        ...(f.taxRateBps === null ? {} : { taxMinor: f.taxMinor, taxRateBps: f.taxRateBps }),
-      } satisfies AmountDue,
-      startAt: null,
-      endAt: null,
-      paymentId: null,
-      exchangesThisTerm: 0,
-      referral: rewards,
-      memberDiscount: discount,
-      // The partner whose terms this plan was sold on (docs/PARTNERS.md): kept for the plan's whole term, whatever
-      // becomes of the tie-up; its page lists the plans sold to its members.
-      ...(partner ? { partner } : {}),
-    };
-    const created = { ...sub, createdBy: actor.uid, createdAt: FieldValue.serverTimestamp() };
-    if (!payment) {
-      tx.create(ref, { ...created, updatedAt: FieldValue.serverTimestamp() });
-      if (term?.rollover) tx.update(memberSnap.ref, term.rollover);
-    }
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'subscription.create', entityType: 'subscription', entityId: ref.id, branchId: member.homeBranchId, memberId: input.memberId,
-      after: {
-        memberId: input.memberId, planId: input.planId, planVersion: plan.version, duration, kind, discountMinor: quote.discountMinor, amountDue: sub.amountDue,
-        ...(rewards ? { referralRewards: rewards } : {}),
-        ...(partner ? { partner: { partnerId: partner.partnerId, offMinor: partner.offMinor, billTo: partner.billTo } } : {}),
-        ...(discount ? { discount: { discountId: discount.discountId, name: discount.name, offMinor: discount.offMinor, status: discount.status } } : {}),
-      },
-    });
-    const asked = discount?.status === 'AWAITING_APPROVAL' ? { memberName: member.fullName, branchId: member.homeBranchId, discount } : null;
-    if (!payment) return { subscriptionId: ref.id, amountDue: sub.amountDue, discountToApprove: asked };
+      discountMinor: quote.discountMinor,
+      amountDue: sub.amountDue,
+      ...(rewards ? { referralRewards: rewards } : {}),
+      ...(partner ? { partner: { partnerId: partner.partnerId, offMinor: partner.offMinor, billTo: partner.billTo } } : {}),
+      ...(discount ? { discount: { discountId: discount.discountId, name: discount.name, offMinor: discount.offMinor, status: discount.status } } : {}),
+    },
+  });
+  const asked = discount?.status === 'AWAITING_APPROVAL' ? { memberName: member.fullName, branchId: member.homeBranchId, discount } : null;
+  if (!payment) return { subscriptionId: ref.id, amountDue: sub.amountDue, discountToApprove: asked };
 
-    // Paid at the counter: one write per document (the subscription is created active; the settlement's
-    // member update carries the rollover), with the same payment, ledger, message and audit entry as a later payment.
-    const paid = writeSettlement(
-      tx,
-      {
-        orgId: input.orgId, subscriptionId: ref.id, subRef: ref, status: null, branchId: member.homeBranchId, due: sub.amountDue,
-        kind, months: quote.months, planName: plan.name, upgrade: null, rewards,
-        memberId: input.memberId, memberSnap, member, deposit, term,
-        planSnapshot: sub.planSnapshot, memberDiscount: discount, papers: papers!,
-      },
-      { method: payment.method, reference: payment.reference || null, cash },
-      { uid: actor.uid, email: actor.email },
-      requestId,
-      created,
-    );
-    return {
-      subscriptionId: ref.id, amountDue: sub.amountDue, paymentId: paid.paymentId, receiptNumber: paid.receiptNumber, invoiceNumber: paid.invoiceNumber,
-      startAt: paid.start.toISOString(), endAt: paid.end.toISOString(), discountToApprove: null,
-    };
+  // Paid at the counter: one write per document (the subscription is created active; the settlement's
+  // member update carries the rollover), with the same payment, ledger, message and audit entry as a later payment.
+  const paid = writeSettlement(
+    tx,
+    {
+      orgId: input.orgId,
+      subscriptionId: ref.id,
+      subRef: ref,
+      status: null,
+      branchId: member.homeBranchId,
+      due: sub.amountDue,
+      kind,
+      months: quote.months,
+      planName: plan.name,
+      upgrade: null,
+      rewards,
+      memberId: input.memberId,
+      memberSnap,
+      member,
+      deposit,
+      term,
+      planSnapshot: sub.planSnapshot,
+      memberDiscount: discount,
+      papers: papers!,
+    },
+    { method: payment.method, reference: payment.reference || null, cash },
+    { uid: actor.uid, email: actor.email },
+    requestId,
+    created,
+  );
+  return {
+    subscriptionId: ref.id,
+    amountDue: sub.amountDue,
+    paymentId: paid.paymentId,
+    receiptNumber: paid.receiptNumber,
+    invoiceNumber: paid.invoiceNumber,
+    startAt: paid.start.toISOString(),
+    endAt: paid.end.toISOString(),
+    discountToApprove: null,
+  };
 }
 
 /**
@@ -247,17 +283,20 @@ export async function afterSale(
  * Staff start a subscription for a member. With `payment` they also take the
  * counter payment in the same step (and must be allowed to record payments).
  */
-export const create = command('subscriptions-create', staffCreateSchema, ({ input: { payment, discountId, ...input }, ...ctx }, tx) =>
-  startSubscription(
-    { ...ctx, input },
-    tx,
-    async (member) => {
-      await ctx.actor.require('subscriptions.manage', input.orgId, member.homeBranchId, tx);
-      if (payment) await ctx.actor.require('payments.recordOffline', input.orgId, member.homeBranchId, tx);
-    },
-    payment,
-    discountId,
-  ),
+export const create = command(
+  'subscriptions-create',
+  staffCreateSchema,
+  ({ input: { payment, discountId, ...input }, ...ctx }, tx) =>
+    startSubscription(
+      { ...ctx, input },
+      tx,
+      async (member) => {
+        await ctx.actor.require('subscriptions.manage', input.orgId, member.homeBranchId, tx);
+        if (payment) await ctx.actor.require('payments.recordOffline', input.orgId, member.homeBranchId, tx);
+      },
+      payment,
+      discountId,
+    ),
   afterSale,
   // The sale dialog keeps one requestId while it is open, so a lost answer is not taken twice even after the
   // method or reference (or the amount, re-read) was corrected: only another plan or member is another sale.
@@ -286,38 +325,37 @@ const direct = { get: ((ref: FirebaseFirestore.DocumentReference | FirebaseFires
  * discount chosen from the list and whether it needs a second person, the refer-a-friend rewards, GST added on top where
  * prices leave it out, and the deposit top-up: exactly what `subscriptions-create` would charge.
  */
-export const saleQuote = query(
-  'subscriptions-quote',
-  createSchema.extend({ discountId: id.optional() }),
-  async ({ actor, input }) => {
-    const { member } = await loadMember(direct, input.orgId, input.memberId);
-    await actor.require('subscriptions.manage', input.orgId, member.homeBranchId);
-    const [planSnap, deposit, rewardSnaps, terms] = await Promise.all([
-      db.doc(`orgs/${input.orgId}/plans/${input.planId}`).get(),
-      depositRef(input.orgId, input.memberId).get(),
-      availableRewardsQuery(input.orgId, input.memberId).get(),
-      readTaxTerms(direct, input.orgId, member.homeBranchId),
-    ]);
-    if (!planSnap.exists || planSnap.get('status') !== 'ACTIVE') throw errors.notFound('Active plan');
-    const plan = planSnap.data() as Plan;
-    const options = planOptions(plan);
-    const duration = input.duration ?? (options.length === 1 ? options[0].duration : undefined);
-    if (!duration) throw errors.invalid('Choose how often to pay: this plan has several billing options.');
-    const price = priceFor(plan, duration);
-    const partner = await partnerRate(direct, input.orgId, member, input.planId, duration, price.priceMinor);
-    const afterPartner = price.priceMinor - (partner?.offMinor ?? 0);
-    const discount = input.discountId ? await readSaleDiscount(direct, input.orgId, member.homeBranchId, input.discountId, input.planId, afterPartner, actor) : null;
-    const rewards = rewardsFor(afterPartner - (discount?.offMinor ?? 0), rewardSnaps.docs.map((d) => ({ id: d.id, terms: d.get('terms') as ReferralTerms })));
-    const depositDueMinor = Math.max(0, plan.depositMinor - balanceOf(deposit));
-    const figures = saleFigures({ price, partner, discount, rewards, rateOnTop: rateOnTop(terms, 'SUBSCRIPTION'), depositDueMinor });
-    return {
-      ...figures,
-      partner: partner ? { name: partner.name, offMinor: partner.offMinor, billTo: partner.billTo } : null,
-      bonusDays: rewards?.bonusDays ?? 0,
-      discount: discount ? { discountId: discount.discountId, name: discount.name, offMinor: discount.offMinor, needsApproval: discount.needsApproval } : null,
-    };
-  },
-);
+export const saleQuote = query('subscriptions-quote', createSchema.extend({ discountId: id.optional() }), async ({ actor, input }) => {
+  const { member } = await loadMember(direct, input.orgId, input.memberId);
+  await actor.require('subscriptions.manage', input.orgId, member.homeBranchId);
+  const [planSnap, deposit, rewardSnaps, terms] = await Promise.all([
+    db.doc(`orgs/${input.orgId}/plans/${input.planId}`).get(),
+    depositRef(input.orgId, input.memberId).get(),
+    availableRewardsQuery(input.orgId, input.memberId).get(),
+    readTaxTerms(direct, input.orgId, member.homeBranchId),
+  ]);
+  if (!planSnap.exists || planSnap.get('status') !== 'ACTIVE') throw errors.notFound('Active plan');
+  const plan = planSnap.data() as Plan;
+  const options = planOptions(plan);
+  const duration = input.duration ?? (options.length === 1 ? options[0].duration : undefined);
+  if (!duration) throw errors.invalid('Choose how often to pay: this plan has several billing options.');
+  const price = priceFor(plan, duration);
+  const partner = await partnerRate(direct, input.orgId, member, input.planId, duration, price.priceMinor);
+  const afterPartner = price.priceMinor - (partner?.offMinor ?? 0);
+  const discount = input.discountId ? await readSaleDiscount(direct, input.orgId, member.homeBranchId, input.discountId, input.planId, afterPartner, actor) : null;
+  const rewards = rewardsFor(
+    afterPartner - (discount?.offMinor ?? 0),
+    rewardSnaps.docs.map((d) => ({ id: d.id, terms: d.get('terms') as ReferralTerms })),
+  );
+  const depositDueMinor = Math.max(0, plan.depositMinor - balanceOf(deposit));
+  const figures = saleFigures({ price, partner, discount, rewards, rateOnTop: rateOnTop(terms, 'SUBSCRIPTION'), depositDueMinor });
+  return {
+    ...figures,
+    partner: partner ? { name: partner.name, offMinor: partner.offMinor, billTo: partner.billTo } : null,
+    bonusDays: rewards?.bonusDays ?? 0,
+    discount: discount ? { discountId: discount.discountId, name: discount.name, offMinor: discount.offMinor, needsApproval: discount.needsApproval } : null,
+  };
+});
 
 /** What upgrading the member's current plan would cost today, for every eligible plan (D7). */
 export const upgradeQuoteForStaff = query('subscriptions-upgradeQuote', quoteSchema, (ctx) =>
@@ -342,19 +380,25 @@ export async function cancelPendingSubscription(
   tx: Transaction,
   authorize: (subscription: FirebaseFirestore.DocumentSnapshot) => Promise<void>,
 ) {
-    const ref = db.doc(`orgs/${input.orgId}/subscriptions/${input.subscriptionId}`);
-    const snap = await tx.get(ref);
-    if (!snap.exists) throw errors.notFound('Subscription');
-    await authorize(snap);
-    if (snap.get('status') !== 'PENDING_PAYMENT') throw errors.conflict('NOT_PENDING', 'Only unpaid subscriptions can be cancelled here.');
-    const open = await readOpenRequests(tx, input.orgId, [input.subscriptionId]);
-    tx.update(ref, { status: subscriptionMachine.assert(snap.get('status'), 'CANCELLED'), updatedAt: FieldValue.serverTimestamp() });
-    markRequestsCancelled(tx, open, actor.uid, 'Subscription cancelled');
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'subscription.cancel', entityType: 'subscription', entityId: input.subscriptionId, branchId: snap.get('branchId'), memberId: snap.get('memberId'),
-      before: { status: 'PENDING_PAYMENT' }, after: { status: 'CANCELLED', paymentRequestsCancelled: open.map((r) => r.id) }, reason: input.reason,
-    });
-    return { subscriptionId: input.subscriptionId, cancelledRequestIds: open.map((r) => r.id) };
+  const ref = db.doc(`orgs/${input.orgId}/subscriptions/${input.subscriptionId}`);
+  const snap = await tx.get(ref);
+  if (!snap.exists) throw errors.notFound('Subscription');
+  await authorize(snap);
+  if (snap.get('status') !== 'PENDING_PAYMENT') throw errors.conflict('NOT_PENDING', 'Only unpaid subscriptions can be cancelled here.');
+  const open = await readOpenRequests(tx, input.orgId, [input.subscriptionId]);
+  tx.update(ref, { status: subscriptionMachine.assert(snap.get('status'), 'CANCELLED'), updatedAt: FieldValue.serverTimestamp() });
+  markRequestsCancelled(tx, open, actor.uid, 'Subscription cancelled');
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'subscription.cancel',
+    entityType: 'subscription',
+    entityId: input.subscriptionId,
+    branchId: snap.get('branchId'),
+    memberId: snap.get('memberId'),
+    before: { status: 'PENDING_PAYMENT' },
+    after: { status: 'CANCELLED', paymentRequestsCancelled: open.map((r) => r.id) },
+    reason: input.reason,
+  });
+  return { subscriptionId: input.subscriptionId, cancelledRequestIds: open.map((r) => r.id) };
 }
 
 export const cancelPending = command(
@@ -403,7 +447,11 @@ export const recordOfflinePayment = command(
     const r = writeSettlement(tx, s, { method: input.method, reference: input.reference || null, cash }, { uid: actor.uid, email: actor.email }, requestId);
     markRequestsCancelled(tx, open, actor.uid, 'Paid at the counter');
     return {
-      paymentId: r.paymentId, receiptNumber: r.receiptNumber, invoiceNumber: r.invoiceNumber, startAt: r.start.toISOString(), endAt: r.end.toISOString(),
+      paymentId: r.paymentId,
+      receiptNumber: r.receiptNumber,
+      invoiceNumber: r.invoiceNumber,
+      startAt: r.start.toISOString(),
+      endAt: r.end.toISOString(),
       cancelledRequestIds: open.map((d) => d.id),
     };
   },
@@ -480,10 +528,15 @@ function settlementPapers(s: Pick<Settlement, 'due' | 'planName' | 'planSnapshot
   if (s.rewards?.discountMinor) off.push({ label: 'Refer-a-friend reward', amountMinor: s.rewards.discountMinor, kind: 'DISCOUNT' });
   if (s.upgrade?.creditMinor) off.push({ label: `Credit for the ${s.upgrade.unusedDays} days left on the plan upgraded`, amountMinor: s.upgrade.creditMinor, kind: 'CREDIT' });
   const notes: ReceiptItem[] = off.map(({ label, amountMinor }) => ({ label, amountMinor }));
-  const charges = [{
-    kind: 'SUBSCRIPTION' as const, description: planLine, amountMinor: s.due.subscriptionMinor,
-    taxOnTop: tax > 0 ? { rateBps: s.due.taxRateBps ?? 0, taxMinor: tax } : null, deductions: off,
-  }];
+  const charges = [
+    {
+      kind: 'SUBSCRIPTION' as const,
+      description: planLine,
+      amountMinor: s.due.subscriptionMinor,
+      taxOnTop: tax > 0 ? { rateBps: s.due.taxRateBps ?? 0, taxMinor: tax } : null,
+      deductions: off,
+    },
+  ];
   const depositHeldMinor = s.due.depositMinor > 0 || s.deposit.exists ? balanceOf(s.deposit) + s.due.depositMinor : null;
   return { receipt: { items, notes, depositHeldMinor }, charges, planLine };
 }
@@ -507,9 +560,7 @@ export function settlementProblem(s: Settlement): string | null {
  * refused, a payment link isn't made, and money that arrives online anyway is held for finance (NEEDS_ATTENTION).
  */
 export function taxProblem(s: Pick<Settlement, 'due' | 'papers'>): string | null {
-  return (s.due.taxMinor ?? 0) > 0 && !s.papers.invoice
-    ? 'GST was added to the plan’s price when it was sold, but the branch doesn’t issue tax invoices now.'
-    : null;
+  return (s.due.taxMinor ?? 0) > 0 && !s.papers.invoice ? 'GST was added to the plan’s price when it was sold, but the branch doesn’t issue tax invoices now.' : null;
 }
 
 export interface SettlementPayment {
@@ -559,8 +610,13 @@ export function writeSettlement(
     receipt: paper.receipt,
     charges: paper.charges,
     email: {
-      paid_for: `the ${paper.planLine}, valid until ${dateIN(end)}`, plan_name: planName, amount: rupeesText(due.totalMinor), paid_on: dateIN(now), valid_until: dateIN(end),
-      payment_method: PAID_BY[payment.method] ?? payment.method, payment_id: payment.gateway?.paymentId ?? (payment.reference || payRef.id),
+      paid_for: `the ${paper.planLine}, valid until ${dateIN(end)}`,
+      plan_name: planName,
+      amount: rupeesText(due.totalMinor),
+      paid_on: dateIN(now),
+      valid_until: dateIN(end),
+      payment_method: PAID_BY[payment.method] ?? payment.method,
+      payment_id: payment.gateway?.paymentId ?? (payment.reference || payRef.id),
     },
   });
   tx.create(payRef, {
@@ -571,10 +627,7 @@ export function writeSettlement(
     purpose: 'SUBSCRIPTION',
     direction: 'IN',
     ...(upgrading ? { upgrade: { fromSubscriptionId: term!.snap.id, creditMinor: upgrade.creditMinor, unusedDays: upgrade.unusedDays } } : {}),
-    lines: [
-      { type: 'SUBSCRIPTION', amountMinor: due.subscriptionMinor },
-      ...(due.depositMinor > 0 ? [{ type: 'DEPOSIT', amountMinor: due.depositMinor }] : []),
-    ],
+    lines: [{ type: 'SUBSCRIPTION', amountMinor: due.subscriptionMinor }, ...(due.depositMinor > 0 ? [{ type: 'DEPOSIT', amountMinor: due.depositMinor }] : [])],
     amountMinor: due.totalMinor,
     currency: 'INR',
     method: payment.method,
@@ -601,7 +654,10 @@ export function writeSettlement(
   if (upgrading) {
     // The replaced term ends now; its unused days were credited in this payment.
     tx.update(term!.snap.ref, {
-      status: subscriptionMachine.assert(term!.snap.get('status'), 'UPGRADED'), endedAt: Timestamp.fromDate(now), upgradedToSubscriptionId: subscriptionId, updatedAt: FieldValue.serverTimestamp(),
+      status: subscriptionMachine.assert(term!.snap.get('status'), 'UPGRADED'),
+      endedAt: Timestamp.fromDate(now),
+      upgradedToSubscriptionId: subscriptionId,
+      updatedAt: FieldValue.serverTimestamp(),
     });
   }
   const memberChanges: Record<string, unknown> = term?.rollover ? { ...term.rollover } : {};
@@ -615,15 +671,23 @@ export function writeSettlement(
   tx.update(memberSnap.ref, { ...memberChanges, updatedAt: FieldValue.serverTimestamp() });
   if (due.depositMinor > 0) {
     postLedger(tx, orgId, deposit, {
-      memberId, branchId, type: 'DEPOSIT_COLLECTED', deltaMinor: due.depositMinor, reason: 'Security deposit collected with subscription',
-      reference: { paymentId: payRef.id, subscriptionId }, actorUid: actor.uid,
+      memberId,
+      branchId,
+      type: 'DEPOSIT_COLLECTED',
+      deltaMinor: due.depositMinor,
+      reason: 'Security deposit collected with subscription',
+      reference: { paymentId: payRef.id, subscriptionId },
+      actorUid: actor.uid,
     });
   }
   // A member coming back after their deposit was settled: the account opens again.
   const reopened = deposit.exists && deposit.get('status') === 'CLOSED';
   if (reopened) tx.update(deposit.ref, { status: depositAccountMachine.assert(deposit.get('status'), 'OPEN'), reopenedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   queueWhatsApp(tx, {
-    orgId, branchId, event: upgrading ? 'plan_upgraded' : 'subscription_active', memberId,
+    orgId,
+    branchId,
+    event: upgrading ? 'plan_upgraded' : 'subscription_active',
+    memberId,
     vars: { plan_name: planName, amount: rupeesText(due.totalMinor), valid_until: dateIN(end) },
     ref: { subscriptionId, paymentId: payRef.id },
   });
@@ -631,20 +695,34 @@ export function writeSettlement(
   // renewal. (The receipt's email goes after the commit, with its PDF: billing/receipts.ts.)
   if (kind === 'RENEWAL') {
     queueEvent(tx, {
-      orgId, branchId, event: 'plan_renewed', memberId,
+      orgId,
+      branchId,
+      event: 'plan_renewed',
+      memberId,
       vars: { plan_name: planName, valid_from: dateIN(start), valid_until: dateIN(end) },
       ref: { subscriptionId, paymentId: payRef.id },
     });
   }
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
-    action: payment.gateway ? 'payment.online' : 'payment.recordOffline', entityType: 'subscription', entityId: subscriptionId, branchId, memberId,
+    action: payment.gateway ? 'payment.online' : 'payment.recordOffline',
+    entityType: 'subscription',
+    entityId: subscriptionId,
+    branchId,
+    memberId,
     // (sold and paid in one step: it never waited for payment)
     before: newSubscription ? null : { status: 'PENDING_PAYMENT' },
     after: {
-      status: 'ACTIVE', paymentId: payRef.id, amountMinor: due.totalMinor, method: payment.method, reference: payment.reference,
-      startAt: start.toISOString(), endAt: end.toISOString(), ...(upgrading ? { upgradedFrom: term!.snap.id } : {}),
+      status: 'ACTIVE',
+      paymentId: payRef.id,
+      amountMinor: due.totalMinor,
+      method: payment.method,
+      reference: payment.reference,
+      startAt: start.toISOString(),
+      endAt: end.toISOString(),
+      ...(upgrading ? { upgradedFrom: term!.snap.id } : {}),
       ...(reopened ? { depositReopened: true } : {}),
-      receiptNumber: papers.receipt.number, ...(papers.invoice ? { invoiceNumber: papers.invoice.number } : {}),
+      receiptNumber: papers.receipt.number,
+      ...(papers.invoice ? { invoiceNumber: papers.invoice.number } : {}),
     },
   });
   return { paymentId: payRef.id, start, end, receiptNumber: papers.receipt.number, invoiceNumber: papers.invoice?.number ?? null };

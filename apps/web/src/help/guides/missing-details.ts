@@ -25,7 +25,7 @@ export const guide: Guide = {
       steps: [
         'Press "Choose what members need" (for those who manage the organization\'s settings).',
         'Tick the details every member should have: mobile number, email, date of birth, address, guardian, Aadhaar number. Then Save.',
-        'A child\'s phone, email and address are their guardian\'s, so for children only the guardian, date of birth and Aadhaar number count.',
+        "A child's phone, email and address are their guardian's, so for children only the guardian, date of birth and Aadhaar number count.",
       ],
     },
   ],
@@ -41,6 +41,6 @@ export const guide: Guide = {
   tips: [
     'Employees need a phone and an email, a salary bank account once they are paid a salary, and the details HR asks everyone for in Master control → Job titles & checklists.',
     'Closed memberships and people who have left are not listed.',
-    'Stories gets a branch\'s older records ready once: early each morning where this is switched on, or the first time the list or the Dashboard opens, whichever comes first.',
+    "Stories gets a branch's older records ready once: early each morning where this is switched on, or the first time the list or the Dashboard opens, whichever comes first.",
   ],
 };

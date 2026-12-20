@@ -19,21 +19,7 @@ import { requireOwner, requireOwnerOf } from '../members/me.js';
 import type { Member } from '../members/model.js';
 import { BranchStock } from '../stock/ledger.js';
 import { available, balancesCol, itemsCol, loadItems, type StockItem } from '../stock/model.js';
-import {
-  canHold,
-  FULFILMENTS,
-  holdItems,
-  loadOrder,
-  MAX_MEMBER_QTY,
-  MAX_OPEN_ORDERS,
-  orderLines,
-  orderStock,
-  ordersCol,
-  orderView,
-  priceLines,
-  releaseItems,
-  type ShopOrder,
-} from './model.js';
+import { canHold, FULFILMENTS, holdItems, loadOrder, MAX_MEMBER_QTY, MAX_OPEN_ORDERS, orderLines, orderStock, ordersCol, orderView, priceLines, releaseItems, type ShopOrder } from './model.js';
 import { applyShopPayment, closeLink, type MadeLink, makeLink, paidOnLink, stamp } from './online.js';
 
 const doer = (actor: Actor, requestId: string) => ({ actorUid: actor.uid, actorEmail: actor.email, requestId });
@@ -98,22 +84,50 @@ export const place = command(
     if (input.fulfilment === 'DELIVERY') await requireModuleAt(input.orgId, 'deliveries', member.homeBranchId);
     const open = await tx.get(ordersCol(input.orgId).where('memberId', '==', input.memberId).where('status', '==', 'PLACED').limit(MAX_OPEN_ORDERS));
     if (open.size >= MAX_OPEN_ORDERS) throw errors.conflict('TOO_MANY_OPEN_ORDERS');
-    const items = await loadItems(tx, input.orgId, input.lines.map((l) => l.itemId));
+    const items = await loadItems(
+      tx,
+      input.orgId,
+      input.lines.map((l) => l.itemId),
+    );
     const { lines, totalMinor } = priceLines(input.lines, items);
     const stock = await BranchStock.read(tx, input.orgId, member.homeBranchId, items);
     if (!canHold(stock, { lines })) throw errors.conflict('SOLD_OUT');
     const branch = await tx.get(db.doc(`orgs/${input.orgId}/branches/${member.homeBranchId}`));
-    const code = await reserveCodes(tx, { kind: 'shopOrder', pattern: DEFAULT_PATTERNS.shopOrder, values: { BRANCH: (branch.get('code') as string | undefined) || 'HO' }, base: `orgs/${input.orgId}/counters` });
+    const code = await reserveCodes(tx, {
+      kind: 'shopOrder',
+      pattern: DEFAULT_PATTERNS.shopOrder,
+      values: { BRANCH: (branch.get('code') as string | undefined) || 'HO' },
+      base: `orgs/${input.orgId}/counters`,
+    });
     code.commit();
     const ref = ordersCol(input.orgId).doc();
     const order: ShopOrder = {
-      number: code.codes[0], branchId: member.homeBranchId, memberId: input.memberId, memberCode: member.code, memberName: member.fullName, channel: 'ONLINE',
-      fulfilment: input.fulfilment, lines, totalMinor, status: shopOrderMachine.start('PLACED'), held: false, holdUntil: null, pay: null, paymentId: null,
-      deliveryId: null, refund: null, cancelReason: null, placedBy: actor.uid,
+      number: code.codes[0],
+      branchId: member.homeBranchId,
+      memberId: input.memberId,
+      memberCode: member.code,
+      memberName: member.fullName,
+      channel: 'ONLINE',
+      fulfilment: input.fulfilment,
+      lines,
+      totalMinor,
+      status: shopOrderMachine.start('PLACED'),
+      held: false,
+      holdUntil: null,
+      pay: null,
+      paymentId: null,
+      deliveryId: null,
+      refund: null,
+      cancelReason: null,
+      placedBy: actor.uid,
     };
     tx.create(ref, { ...order, placedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'shop.place', entityType: 'shopOrder', entityId: ref.id, branchId: member.homeBranchId, memberId: snap.id,
+      action: 'shop.place',
+      entityType: 'shopOrder',
+      entityId: ref.id,
+      branchId: member.homeBranchId,
+      memberId: snap.id,
       after: { number: order.number, totalMinor, lines: lines.map((l) => ({ sku: l.sku, qty: l.qty })), fulfilment: input.fulfilment },
     });
     return { shopOrderId: ref.id, number: order.number, totalMinor };
@@ -148,10 +162,17 @@ export const pay = command<z.ZodObject<{ orgId: typeof id; shopOrderId: typeof i
       stock.write(tx);
     }
     tx.update(ref, {
-      held: true, holdUntil: stamp(link.expiresAt), pay: { gatewayId: link.gatewayId, url: link.url, expiresAt: stamp(link.expiresAt) }, updatedAt: FieldValue.serverTimestamp(),
+      held: true,
+      holdUntil: stamp(link.expiresAt),
+      pay: { gatewayId: link.gatewayId, url: link.url, expiresAt: stamp(link.expiresAt) },
+      updatedAt: FieldValue.serverTimestamp(),
     });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'shop.pay', entityType: 'shopOrder', entityId: ref.id, branchId: order.branchId, memberId: order.memberId,
+      action: 'shop.pay',
+      entityType: 'shopOrder',
+      entityId: ref.id,
+      branchId: order.branchId,
+      memberId: order.memberId,
       after: { gatewayId: link.gatewayId, amountMinor: order.totalMinor, holdUntil: new Date(link.expiresAt).toISOString() },
     });
     return { shopOrderId: ref.id, url: link.url, expiresAt: new Date(link.expiresAt).toISOString(), replaced: order.pay?.gatewayId ?? null, branchId: order.branchId };
@@ -219,11 +240,21 @@ export const cancel = command(
       stock.write(tx);
     }
     tx.update(ref, {
-      status: shopOrderMachine.assert(order.status, 'CANCELLED', { action: 'shop.cancel' }), held: false, holdUntil: null, cancelReason: 'Cancelled by the member',
-      cancelledAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+      status: shopOrderMachine.assert(order.status, 'CANCELLED', { action: 'shop.cancel' }),
+      held: false,
+      holdUntil: null,
+      cancelReason: 'Cancelled by the member',
+      cancelledAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
     });
     recordAudit(tx, doer(actor, requestId), input.orgId, {
-      action: 'shop.cancel', entityType: 'shopOrder', entityId: ref.id, branchId: order.branchId, memberId: order.memberId, before: { status: 'PLACED' }, after: { status: 'CANCELLED', by: 'MEMBER' },
+      action: 'shop.cancel',
+      entityType: 'shopOrder',
+      entityId: ref.id,
+      branchId: order.branchId,
+      memberId: order.memberId,
+      before: { status: 'PLACED' },
+      after: { status: 'CANCELLED', by: 'MEMBER' },
     });
     return { shopOrderId: ref.id, status: 'CANCELLED' as const, link: order.pay?.gatewayId ?? null, branchId: order.branchId };
   },

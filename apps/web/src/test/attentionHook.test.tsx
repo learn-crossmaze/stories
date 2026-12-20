@@ -97,7 +97,18 @@ function pending<T>() {
   const promise = new Promise<T>((r) => (resolve = r));
   return { promise, resolve };
 }
-const everyday = () => [read.waitingCounts, read.unshelvedCount, read.deliveryCounts, read.renewalsDueCount, read.documentQueueCounts, read.pendingCorrections, read.monthLock, read.pendingLeave, read.submittedRuns, read.siteOverview];
+const everyday = () => [
+  read.waitingCounts,
+  read.unshelvedCount,
+  read.deliveryCounts,
+  read.renewalsDueCount,
+  read.documentQueueCounts,
+  read.pendingCorrections,
+  read.monthLock,
+  read.pendingLeave,
+  read.submittedRuns,
+  read.siteOverview,
+];
 const setupReads = () => [read.hasHolidays, read.listLeaveTypes, read.draftTemplateCount, read.payrollOnBuiltInValues];
 const mount = () => renderHook(() => useAttention());
 /** Moves to another page (the shell renders again with the new address). */
@@ -424,7 +435,15 @@ describe('the Master control counts', () => {
   it('show nothing when all is in order', async () => {
     const view = mount();
     await settle();
-    for (const to of [paths.adminSettingsSchedule, paths.adminSettingsLeave, paths.adminSettingsLetters, paths.adminSettingsPayroll, paths.adminSettingsWhatsApp, paths.adminSettingsDelivery, paths.adminWebsiteConnections]) {
+    for (const to of [
+      paths.adminSettingsSchedule,
+      paths.adminSettingsLeave,
+      paths.adminSettingsLetters,
+      paths.adminSettingsPayroll,
+      paths.adminSettingsWhatsApp,
+      paths.adminSettingsDelivery,
+      paths.adminWebsiteConnections,
+    ]) {
       expect(view.result.current.counts[to]).toBeUndefined();
     }
     expect(view.result.current.setup).not.toBeNull();
@@ -436,7 +455,10 @@ describe('the Master control counts', () => {
     read.hasHolidays.mockImplementation(async (_o: string, year: string) => year === '2026');
     const view = mount();
     await settle();
-    expect(read.hasHolidays.mock.calls).toEqual([['corp', '2026'], ['corp', '2027']]);
+    expect(read.hasHolidays.mock.calls).toEqual([
+      ['corp', '2026'],
+      ['corp', '2027'],
+    ]);
     expect(view.result.current.counts[paths.adminSettingsSchedule]).toBe(1);
     expect(view.result.current.setup?.holidayYears).toEqual(['2027']);
   });

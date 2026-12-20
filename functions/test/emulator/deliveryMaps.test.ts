@@ -42,8 +42,16 @@ async function grant(u: TestUser, roles: string[], branchIds: string[]) {
 }
 const settings = (extra: Record<string, unknown> = {}) =>
   call(dsettings.saveSettings, bm, {
-    orgId: org, branchId: central, enabled: true, feeMinor: 5000, pincodes: [], slots: ['10:00–13:00'], location: BRANCH_AT,
-    methods: { OWN: true, MANUAL: true }, couriers: {}, ...extra,
+    orgId: org,
+    branchId: central,
+    enabled: true,
+    feeMinor: 5000,
+    pincodes: [],
+    slots: ['10:00–13:00'],
+    location: BRANCH_AT,
+    methods: { OWN: true, MANUAL: true },
+    couriers: {},
+    ...extra,
   });
 const saveMaps = (input: Record<string, unknown>, by = sa, requestId?: string) => call(platformMaps.saveSettings, by, input, requestId);
 
@@ -56,13 +64,26 @@ async function member(fullName: string, email?: string) {
 }
 async function copy(title: string) {
   const { bookId } = await call<{ bookId: string }>(catalog.create, sa, {
-    title, isbn: '', authorIds: [authorId], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE',
+    title,
+    isbn: '',
+    authorIds: [authorId],
+    language: 'en',
+    genres: ['FICTION'],
+    ageGroup: 'ADULTS',
+    readingLevel: 'INTERMEDIATE',
   });
   return (await call<{ codes: string[] }>(copies.acquire, lib, { orgId: org, branchId: central, bookId, quantity: 1, acquisitionCostMinor: 30000 })).codes[0];
 }
 const book = (memberId: string, addr: Record<string, unknown> = home, by = lib) =>
   call<{ deliveryId: string; feeMinor: number; feeBasis: unknown; locationChecked: boolean }>(orders.create, by, {
-    orgId: org, branchId: central, memberId, kind: 'DELIVER', date: istDate(1), slot: '10:00–13:00', address: addr, note: 'Two thrillers please',
+    orgId: org,
+    branchId: central,
+    memberId,
+    kind: 'DELIVER',
+    date: istDate(1),
+    slot: '10:00–13:00',
+    address: addr,
+    note: 'Two thrillers please',
   });
 
 /**
@@ -84,14 +105,21 @@ function fakeGoogle(opts: { road?: number; fail?: boolean; order?: number[]; geo
         formattedAddress: '12, MG Road, Shanthala Nagar, Bengaluru, Karnataka 560001, India',
         location: { latitude: 12.9752, longitude: 77.6069 },
         addressComponents: [
-          { longText: '12', types: ['street_number'] }, { longText: 'MG Road', types: ['route'] }, { longText: 'Shanthala Nagar', types: ['sublocality_level_1'] },
-          { longText: 'Bengaluru', types: ['locality'] }, { longText: 'Karnataka', types: ['administrative_area_level_1'] }, { longText: '560001', types: ['postal_code'] },
+          { longText: '12', types: ['street_number'] },
+          { longText: 'MG Road', types: ['route'] },
+          { longText: 'Shanthala Nagar', types: ['sublocality_level_1'] },
+          { longText: 'Bengaluru', types: ['locality'] },
+          { longText: 'Karnataka', types: ['administrative_area_level_1'] },
+          { longText: '560001', types: ['postal_code'] },
         ],
       });
     }
     if (url.includes('geocode')) {
       if (opts.geocodeFinds === false) return json({ status: 'ZERO_RESULTS', results: [] });
-      return json({ status: 'OK', results: [{ place_id: PLACE, formatted_address: '12, MG Road, Bengaluru', geometry: { location: { lat: 12.9752, lng: 77.6069 }, location_type: 'ROOFTOP' }, address_components: [] }] });
+      return json({
+        status: 'OK',
+        results: [{ place_id: PLACE, formatted_address: '12, MG Road, Bengaluru', geometry: { location: { lat: 12.9752, lng: 77.6069 }, location_type: 'ROOFTOP' }, address_components: [] }],
+      });
     }
     if (url.includes('computeRoutes')) {
       const stops = (body.intermediates as unknown[] | undefined)?.length ?? 0;
@@ -116,10 +144,17 @@ beforeEach(async () => {
   await grant(rider, ['DELIVERY_PERSON'], [central]);
   await grant(rider2, ['DELIVERY_PERSON'], [central]);
   authorId = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Ruskin Bond' })).id;
-  plan = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Home Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 0, maxSimultaneousBooks: 2,
-    audiences: ['CHILDREN', 'TEENS', 'ADULTS'], deliveryEligible: true,
-  })).planId;
+  plan = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Home Two',
+      options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+      depositMinor: 0,
+      maxSimultaneousBooks: 2,
+      audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
+      deliveryEligible: true,
+    })
+  ).planId;
 });
 afterEach(() => setMapsTransport(null));
 
@@ -148,7 +183,12 @@ describe('the Maps key', () => {
     const audit = (await db.collection('platformAuditLogs').where('action', '==', 'maps.settings').get()).docs.map((d) => d.data());
     expect(audit).toHaveLength(2);
     expect(JSON.stringify(audit)).not.toContain('AIzaTestKey');
-    expect(audit.map((a) => a.after)).toEqual(expect.arrayContaining([{ enabled: true, keyChanged: true }, { enabled: false, keyChanged: false }]));
+    expect(audit.map((a) => a.after)).toEqual(
+      expect.arrayContaining([
+        { enabled: true, keyChanged: true },
+        { enabled: false, keyChanged: false },
+      ]),
+    );
   });
 
   it('a Super Admin tries the key, and learns in plain words when Google refuses it', async () => {
@@ -208,7 +248,10 @@ describe('address search', () => {
 });
 
 describe('fee by distance and the checked location', () => {
-  const bands = [{ upToKm: 3, feeMinor: 3000 }, { upToKm: 8, feeMinor: 6000 }];
+  const bands = [
+    { upToKm: 3, feeMinor: 3000 },
+    { upToKm: 8, feeMinor: 6000 },
+  ];
 
   it('Maps off: the flat fee, saying why, and the address as typed', async () => {
     await settings({ feeBands: bands });
@@ -271,7 +314,7 @@ describe('fee by distance and the checked location', () => {
     expect(routeTo(calls)).toEqual([]);
   });
 
-  it("a pin from the browser never sets the fee: a pin at the branch with a far address pays the flat fee", async () => {
+  it('a pin from the browser never sets the fee: a pin at the branch with a far address pays the flat fee', async () => {
     await settings({ feeBands: bands });
     await saveMaps({ enabled: true, apiKey: 'AIzaTestKey_0123456789' });
     const calls = fakeGoogle({ road: 1500, geocodeFinds: false });
@@ -300,7 +343,10 @@ describe('fee by distance and the checked location', () => {
     const near = await book(m2, { ...home, geo: gate });
     expect(near).toMatchObject({ locationChecked: true });
     expect((await get(`deliveries/${near.deliveryId}`)).address.geo).toEqual(gate);
-    expect(routeTo(calls)).toEqual([{ latitude: GOOGLE_AT.lat, longitude: GOOGLE_AT.lng }, { latitude: gate.lat, longitude: gate.lng }]);
+    expect(routeTo(calls)).toEqual([
+      { latitude: GOOGLE_AT.lat, longitude: GOOGLE_AT.lng },
+      { latitude: gate.lat, longitude: gate.lng },
+    ]);
   });
 
   it('Google failing: the booking still goes through, with the flat fee and the address unchecked', async () => {
@@ -324,7 +370,14 @@ describe('fee by distance and the checked location', () => {
     const asha = await createUser('asha@stories.test');
     await call(me.overview, asha, {}, null);
     const r = await call<{ feeMinor: number }>(dmember.requestDelivery, asha, {
-      orgId: org, branchId: central, memberId, kind: 'DELIVER', date: istDate(1), slot: '10:00–13:00', address: home, note: 'Two thrillers please',
+      orgId: org,
+      branchId: central,
+      memberId,
+      kind: 'DELIVER',
+      date: istDate(1),
+      slot: '10:00–13:00',
+      address: home,
+      note: 'Two thrillers please',
     });
     expect(r.feeMinor).toBe(3000);
   });
@@ -338,7 +391,14 @@ describe('fee by distance and the checked location', () => {
     await call(me.overview, asha, {}, null);
     const before = calls.length;
     const refused = call(dmember.requestDelivery, asha, {
-      orgId: org, branchId: north, memberId, kind: 'DELIVER', date: istDate(1), slot: '10:00–13:00', address: home, note: '',
+      orgId: org,
+      branchId: north,
+      memberId,
+      kind: 'DELIVER',
+      date: istDate(1),
+      slot: '10:00–13:00',
+      address: home,
+      note: '',
     });
     expect(await failure(refused)).toBe('INVALID_INPUT');
     expect(calls.length).toBe(before);
@@ -365,7 +425,11 @@ describe("the rider's run in route order", () => {
     await out(rider2.uid, { lat: 12.976, lng: 77.6 });
     const run = await call<{ stops: { deliveryId: string; seq: number }[]; source: string }>(dmaps.planRun, rider, { orgId: org }, null);
     expect(run).toMatchObject({ source: 'NEAREST' });
-    expect(run.stops).toEqual([{ deliveryId: near, seq: 1 }, { deliveryId: far, seq: 2 }, { deliveryId: none, seq: 3 }]);
+    expect(run.stops).toEqual([
+      { deliveryId: near, seq: 1 },
+      { deliveryId: far, seq: 2 },
+      { deliveryId: none, seq: 3 },
+    ]);
   });
 
   it("Google's order where Maps is on, and nearest-next again when Google fails", async () => {
@@ -448,7 +512,12 @@ describe('handover code', () => {
     // Wrong state: the visit is no longer out.
     expect(await failure(check(deliveryId, right))).toBe('NOT_OUT');
     const audit = await auditEntries(org, 'delivery.handover');
-    expect(audit.map((a) => a.after)).toEqual(expect.arrayContaining([{ status: 'WAITING', tries: 1, codeRight: false }, { status: 'VERIFIED', tries: 1, codeRight: true }]));
+    expect(audit.map((a) => a.after)).toEqual(
+      expect.arrayContaining([
+        { status: 'WAITING', tries: 1, codeRight: false },
+        { status: 'VERIFIED', tries: 1, codeRight: true },
+      ]),
+    );
     expect(JSON.stringify(audit)).not.toContain(`"${right}"`);
     expect(memberId).toBeTruthy();
   });

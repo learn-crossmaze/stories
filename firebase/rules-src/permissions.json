@@ -36,9 +36,7 @@
     "WEBSITE_EDITOR": {
       "code": "WEB",
       "scope": "org",
-      "orgTypes": [
-        "CORPORATE"
-      ],
+      "orgTypes": ["CORPORATE"],
       "label": "Website Editor",
       "summary": "The website: blog, branch pages, offers, festive cards, settings; publishing."
     },
@@ -63,23 +61,9 @@
   },
   "grantable": {
     "$comment": "Which ready-made roles a holder of each role may give. SUPER_ADMIN may give every one. Branch-scoped givers give only within their own branches, and organization-wide roles only if they cover all branches.",
-    "BRANCH_OWNER": [
-      "SENIOR_LIBRARIAN",
-      "LIBRARIAN",
-      "DELIVERY_PERSON",
-      "EMPLOYEE",
-      "HR_ADMIN",
-      "FINANCE_ADMIN",
-      "WEBSITE_EDITOR"
-    ],
-    "SENIOR_LIBRARIAN": [
-      "LIBRARIAN",
-      "DELIVERY_PERSON",
-      "EMPLOYEE"
-    ],
-    "HR_ADMIN": [
-      "EMPLOYEE"
-    ]
+    "BRANCH_OWNER": ["SENIOR_LIBRARIAN", "LIBRARIAN", "DELIVERY_PERSON", "EMPLOYEE", "HR_ADMIN", "FINANCE_ADMIN", "WEBSITE_EDITOR"],
+    "SENIOR_LIBRARIAN": ["LIBRARIAN", "DELIVERY_PERSON", "EMPLOYEE"],
+    "HR_ADMIN": ["EMPLOYEE"]
   },
   "orgWide": {
     "$comment": "Organization-wide permissions: they count only for someone whose access covers all branches (whatever role gives them).",
@@ -119,17 +103,9 @@
   },
   "corporateOnly": {
     "$comment": "Head office permissions: the shared catalogue and the website belong to the corporate organization, so they count only in it (whatever role gives them).",
-    "list": [
-      "books.edit",
-      "books.delete",
-      "website.manage",
-      "printkit.manage"
-    ]
+    "list": ["books.edit", "books.delete", "website.manage", "printkit.manage"]
   },
-  "superAdminOnly": [
-    "org.manage",
-    "records.delete"
-  ],
+  "superAdminOnly": ["org.manage", "records.delete"],
   "areas": [
     {
       "key": "circulation",
@@ -346,558 +322,122 @@
     }
   ],
   "permissions": {
-    "loans.issue": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "loans.return": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "exchanges.process": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "reservations.manage": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "books.transfer": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "books.view": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "DEL",
-      "WEB",
-      "FIN"
-    ],
-    "books.create": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "books.edit": [
-      "OWN"
-    ],
-    "books.delete": [
-      "OWN"
-    ],
-    "copies.manage": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "copies.writeOff": [
-      "OWN",
-      "SLIB",
-      "FIN"
-    ],
-    "members.view": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "FIN"
-    ],
-    "members.manage": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "FIN"
-    ],
-    "subscriptions.manage": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "FIN"
-    ],
-    "plans.manage": [
-      "OWN"
-    ],
-    "payments.view": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "FIN"
-    ],
-    "payments.recordOffline": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "FIN"
-    ],
-    "payments.refund": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "FIN"
-    ],
-    "payments.approveRefund": [
-      "OWN",
-      "FIN"
-    ],
-    "deposits.view": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "FIN"
-    ],
-    "deposits.adjust": [
-      "OWN",
-      "SLIB",
-      "FIN"
-    ],
-    "deposits.approve": [
-      "OWN",
-      "FIN"
-    ],
-    "deposits.refund": [
-      "OWN",
-      "FIN"
-    ],
-    "feedback.manage": [
-      "OWN",
-      "SLIB"
-    ],
-    "enquiries.view": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "enquiries.manage": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "partners.view": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "FIN"
-    ],
-    "partners.manage": [
-      "OWN",
-      "SLIB"
-    ],
-    "memberLetters.issue": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "memberLetters.manage": [
-      "OWN",
-      "SLIB"
-    ],
-    "albums.view": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "albums.manage": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "albums.publish": [
-      "OWN",
-      "SLIB"
-    ],
-    "stock.view": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "FIN"
-    ],
-    "stock.manage": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "stock.writeOff": [
-      "OWN",
-      "SLIB"
-    ],
-    "stock.items": [
-      "OWN",
-      "FIN"
-    ],
-    "shop.sell": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "shop.cancel": [
-      "OWN",
-      "SLIB",
-      "FIN"
-    ],
-    "cash.view": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "FIN"
-    ],
-    "cash.manage": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "FIN"
-    ],
-    "expenses.submit": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "HR",
-      "FIN"
-    ],
-    "expenses.approve": [
-      "OWN",
-      "SLIB",
-      "HR",
-      "FIN"
-    ],
-    "expenses.pay": [
-      "OWN",
-      "SLIB",
-      "FIN"
-    ],
-    "purchasing.view": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "FIN"
-    ],
-    "purchasing.manage": [
-      "OWN",
-      "SLIB",
-      "FIN"
-    ],
-    "purchasing.approve": [
-      "OWN",
-      "FIN"
-    ],
-    "invoices.view": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "FIN"
-    ],
-    "invoices.configure": [
-      "OWN",
-      "FIN"
-    ],
-    "discounts.manage": [
-      "OWN"
-    ],
-    "discounts.approve": [
-      "OWN",
-      "SLIB",
-      "FIN"
-    ],
-    "delivery.manage": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "delivery.assign": [
-      "OWN",
-      "SLIB",
-      "LIB"
-    ],
-    "delivery.execute": [
-      "DEL"
-    ],
-    "delivery.configure": [
-      "OWN",
-      "SLIB"
-    ],
-    "website.manage": [
-      "OWN",
-      "WEB"
-    ],
-    "website.branch": [
-      "OWN",
-      "SLIB"
-    ],
-    "blog.write": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "WEB"
-    ],
-    "employees.view": [
-      "OWN",
-      "SLIB",
-      "HR"
-    ],
-    "employees.add": [
-      "OWN",
-      "SLIB",
-      "HR"
-    ],
-    "employees.edit": [
-      "OWN",
-      "HR"
-    ],
-    "employees.privateData": [
-      "HR",
-      "FIN"
-    ],
-    "employees.lifecycle": [
-      "OWN",
-      "HR"
-    ],
-    "employees.bank": [
-      "HR",
-      "FIN"
-    ],
-    "documents.verify": [
-      "OWN",
-      "HR"
-    ],
-    "offers.release": [
-      "OWN",
-      "SLIB",
-      "HR"
-    ],
-    "letters.issue": [
-      "OWN",
-      "SLIB",
-      "HR"
-    ],
-    "attendance.view": [
-      "OWN",
-      "SLIB",
-      "HR",
-      "FIN"
-    ],
-    "attendance.manage": [
-      "OWN",
-      "SLIB",
-      "HR"
-    ],
-    "corrections.approve": [
-      "OWN",
-      "SLIB",
-      "HR"
-    ],
-    "attendance.finalize": [
-      "OWN",
-      "HR"
-    ],
-    "kiosks.manage": [
-      "OWN",
-      "SLIB",
-      "HR"
-    ],
-    "leave.approve": [
-      "OWN",
-      "SLIB",
-      "HR"
-    ],
-    "leave.adjust": [
-      "OWN",
-      "HR"
-    ],
-    "hr.config": [
-      "OWN",
-      "HR"
-    ],
-    "hiring.view": [
-      "OWN",
-      "SLIB",
-      "HR"
-    ],
-    "hiring.manage": [
-      "OWN",
-      "SLIB",
-      "HR"
-    ],
-    "upkeep.report": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "DEL",
-      "HR",
-      "FIN",
-      "EMP"
-    ],
-    "upkeep.manage": [
-      "OWN",
-      "SLIB"
-    ],
-    "checklists.fill": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "EMP"
-    ],
-    "checklists.manage": [
-      "OWN",
-      "SLIB"
-    ],
-    "circulars.publish": [
-      "OWN",
-      "HR"
-    ],
-    "assets.view": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "HR",
-      "FIN"
-    ],
-    "assets.manage": [
-      "OWN",
-      "SLIB",
-      "FIN"
-    ],
-    "salary.view": [
-      "OWN",
-      "HR",
-      "FIN"
-    ],
-    "salary.edit": [
-      "OWN",
-      "HR"
-    ],
-    "payslips.viewAll": [
-      "OWN",
-      "HR",
-      "FIN"
-    ],
-    "payroll.run": [
-      "OWN",
-      "HR"
-    ],
-    "payroll.approve": [
-      "OWN",
-      "FIN"
-    ],
-    "tasks.assign": [
-      "OWN",
-      "SLIB"
-    ],
-    "tasks.approve": [
-      "OWN",
-      "SLIB"
-    ],
-    "tasks.skip": [
-      "OWN",
-      "SLIB"
-    ],
-    "tasks.execute": [
-      "SLIB",
-      "LIB",
-      "DEL",
-      "EMP"
-    ],
-    "sops.edit": [
-      "OWN",
-      "SLIB"
-    ],
-    "sops.publish": [
-      "OWN"
-    ],
-    "branches.view": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "DEL",
-      "EMP",
-      "WEB",
-      "HR",
-      "FIN"
-    ],
-    "branches.manage": [
-      "OWN"
-    ],
-    "departments.manage": [
-      "OWN",
-      "HR"
-    ],
-    "staff.view": [
-      "OWN",
-      "SLIB",
-      "HR"
-    ],
-    "staff.manageRoles": [
-      "OWN",
-      "SLIB",
-      "HR"
-    ],
-    "roles.manage": [
-      "OWN"
-    ],
-    "messaging.manage": [
-      "OWN",
-      "SLIB"
-    ],
-    "audit.view": [
-      "OWN",
-      "SLIB",
-      "HR",
-      "FIN"
-    ],
-    "reports.view": [
-      "OWN",
-      "SLIB",
-      "HR",
-      "FIN"
-    ],
-    "config.manage": [
-      "OWN"
-    ],
-    "targets.manage": [
-      "OWN"
-    ],
-    "reviews.manage": [
-      "OWN",
-      "SLIB"
-    ],
+    "loans.issue": ["OWN", "SLIB", "LIB"],
+    "loans.return": ["OWN", "SLIB", "LIB"],
+    "exchanges.process": ["OWN", "SLIB", "LIB"],
+    "reservations.manage": ["OWN", "SLIB", "LIB"],
+    "books.transfer": ["OWN", "SLIB", "LIB"],
+    "books.view": ["OWN", "SLIB", "LIB", "DEL", "WEB", "FIN"],
+    "books.create": ["OWN", "SLIB", "LIB"],
+    "books.edit": ["OWN"],
+    "books.delete": ["OWN"],
+    "copies.manage": ["OWN", "SLIB", "LIB"],
+    "copies.writeOff": ["OWN", "SLIB", "FIN"],
+    "members.view": ["OWN", "SLIB", "LIB", "FIN"],
+    "members.manage": ["OWN", "SLIB", "LIB", "FIN"],
+    "subscriptions.manage": ["OWN", "SLIB", "LIB", "FIN"],
+    "plans.manage": ["OWN"],
+    "payments.view": ["OWN", "SLIB", "LIB", "FIN"],
+    "payments.recordOffline": ["OWN", "SLIB", "LIB", "FIN"],
+    "payments.refund": ["OWN", "SLIB", "LIB", "FIN"],
+    "payments.approveRefund": ["OWN", "FIN"],
+    "deposits.view": ["OWN", "SLIB", "LIB", "FIN"],
+    "deposits.adjust": ["OWN", "SLIB", "FIN"],
+    "deposits.approve": ["OWN", "FIN"],
+    "deposits.refund": ["OWN", "FIN"],
+    "feedback.manage": ["OWN", "SLIB"],
+    "enquiries.view": ["OWN", "SLIB", "LIB"],
+    "enquiries.manage": ["OWN", "SLIB", "LIB"],
+    "partners.view": ["OWN", "SLIB", "LIB", "FIN"],
+    "partners.manage": ["OWN", "SLIB"],
+    "memberLetters.issue": ["OWN", "SLIB", "LIB"],
+    "memberLetters.manage": ["OWN", "SLIB"],
+    "albums.view": ["OWN", "SLIB", "LIB"],
+    "albums.manage": ["OWN", "SLIB", "LIB"],
+    "albums.publish": ["OWN", "SLIB"],
+    "stock.view": ["OWN", "SLIB", "LIB", "FIN"],
+    "stock.manage": ["OWN", "SLIB", "LIB"],
+    "stock.writeOff": ["OWN", "SLIB"],
+    "stock.items": ["OWN", "FIN"],
+    "shop.sell": ["OWN", "SLIB", "LIB"],
+    "shop.cancel": ["OWN", "SLIB", "FIN"],
+    "cash.view": ["OWN", "SLIB", "LIB", "FIN"],
+    "cash.manage": ["OWN", "SLIB", "LIB", "FIN"],
+    "expenses.submit": ["OWN", "SLIB", "LIB", "HR", "FIN"],
+    "expenses.approve": ["OWN", "SLIB", "HR", "FIN"],
+    "expenses.pay": ["OWN", "SLIB", "FIN"],
+    "purchasing.view": ["OWN", "SLIB", "LIB", "FIN"],
+    "purchasing.manage": ["OWN", "SLIB", "FIN"],
+    "purchasing.approve": ["OWN", "FIN"],
+    "invoices.view": ["OWN", "SLIB", "LIB", "FIN"],
+    "invoices.configure": ["OWN", "FIN"],
+    "discounts.manage": ["OWN"],
+    "discounts.approve": ["OWN", "SLIB", "FIN"],
+    "delivery.manage": ["OWN", "SLIB", "LIB"],
+    "delivery.assign": ["OWN", "SLIB", "LIB"],
+    "delivery.execute": ["DEL"],
+    "delivery.configure": ["OWN", "SLIB"],
+    "website.manage": ["OWN", "WEB"],
+    "website.branch": ["OWN", "SLIB"],
+    "blog.write": ["OWN", "SLIB", "LIB", "WEB"],
+    "employees.view": ["OWN", "SLIB", "HR"],
+    "employees.add": ["OWN", "SLIB", "HR"],
+    "employees.edit": ["OWN", "HR"],
+    "employees.privateData": ["HR", "FIN"],
+    "employees.lifecycle": ["OWN", "HR"],
+    "employees.bank": ["HR", "FIN"],
+    "documents.verify": ["OWN", "HR"],
+    "offers.release": ["OWN", "SLIB", "HR"],
+    "letters.issue": ["OWN", "SLIB", "HR"],
+    "attendance.view": ["OWN", "SLIB", "HR", "FIN"],
+    "attendance.manage": ["OWN", "SLIB", "HR"],
+    "corrections.approve": ["OWN", "SLIB", "HR"],
+    "attendance.finalize": ["OWN", "HR"],
+    "kiosks.manage": ["OWN", "SLIB", "HR"],
+    "leave.approve": ["OWN", "SLIB", "HR"],
+    "leave.adjust": ["OWN", "HR"],
+    "hr.config": ["OWN", "HR"],
+    "hiring.view": ["OWN", "SLIB", "HR"],
+    "hiring.manage": ["OWN", "SLIB", "HR"],
+    "upkeep.report": ["OWN", "SLIB", "LIB", "DEL", "HR", "FIN", "EMP"],
+    "upkeep.manage": ["OWN", "SLIB"],
+    "checklists.fill": ["OWN", "SLIB", "LIB", "EMP"],
+    "checklists.manage": ["OWN", "SLIB"],
+    "circulars.publish": ["OWN", "HR"],
+    "assets.view": ["OWN", "SLIB", "LIB", "HR", "FIN"],
+    "assets.manage": ["OWN", "SLIB", "FIN"],
+    "salary.view": ["OWN", "HR", "FIN"],
+    "salary.edit": ["OWN", "HR"],
+    "payslips.viewAll": ["OWN", "HR", "FIN"],
+    "payroll.run": ["OWN", "HR"],
+    "payroll.approve": ["OWN", "FIN"],
+    "tasks.assign": ["OWN", "SLIB"],
+    "tasks.approve": ["OWN", "SLIB"],
+    "tasks.skip": ["OWN", "SLIB"],
+    "tasks.execute": ["SLIB", "LIB", "DEL", "EMP"],
+    "sops.edit": ["OWN", "SLIB"],
+    "sops.publish": ["OWN"],
+    "branches.view": ["OWN", "SLIB", "LIB", "DEL", "EMP", "WEB", "HR", "FIN"],
+    "branches.manage": ["OWN"],
+    "departments.manage": ["OWN", "HR"],
+    "staff.view": ["OWN", "SLIB", "HR"],
+    "staff.manageRoles": ["OWN", "SLIB", "HR"],
+    "roles.manage": ["OWN"],
+    "messaging.manage": ["OWN", "SLIB"],
+    "audit.view": ["OWN", "SLIB", "HR", "FIN"],
+    "reports.view": ["OWN", "SLIB", "HR", "FIN"],
+    "config.manage": ["OWN"],
+    "targets.manage": ["OWN"],
+    "reviews.manage": ["OWN", "SLIB"],
     "org.manage": [],
     "records.delete": [],
-    "records.import": [
-      "OWN"
-    ],
-    "incidents.record": [
-      "OWN",
-      "SLIB",
-      "LIB",
-      "DEL",
-      "HR"
-    ],
-    "incidents.view": [
-      "OWN",
-      "SLIB",
-      "HR"
-    ],
-    "incidents.manage": [
-      "OWN",
-      "SLIB",
-      "HR"
-    ],
-    "incidents.restricted": [
-      "OWN",
-      "HR"
-    ],
-    "vault.manage": [
-      "OWN"
-    ],
-    "printkit.use": [
-      "OWN",
-      "SLIB"
-    ],
-    "printkit.manage": [
-      "OWN",
-      "WEB"
-    ]
+    "records.import": ["OWN"],
+    "incidents.record": ["OWN", "SLIB", "LIB", "DEL", "HR"],
+    "incidents.view": ["OWN", "SLIB", "HR"],
+    "incidents.manage": ["OWN", "SLIB", "HR"],
+    "incidents.restricted": ["OWN", "HR"],
+    "vault.manage": ["OWN"],
+    "printkit.use": ["OWN", "SLIB"],
+    "printkit.manage": ["OWN", "WEB"]
   }
 }

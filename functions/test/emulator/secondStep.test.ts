@@ -38,16 +38,14 @@ const verify = (u: TestUser, code: string, requestId?: string) => call<Verified>
 const skip = (u: TestUser, requestId?: string) => call<{ done: true; recorded: boolean }>(step.skip, u, {}, requestId);
 /** An ordinary action of the owner's organization: refused until the sign-in has passed the step. */
 const work = (u: TestUser) => call(branches.create, u, { orgId: org, code: `B${randomUUID().slice(0, 4).toUpperCase()}`, name: 'Another', address, contact });
-const setUpEmail = (enabled = true) =>
-  call(emailSettings.saveSettings, sa, { enabled, fromName: 'Stories', fromAddress: 'notifications@stories.test', apiKey: 'zm-send-mail-token-123' });
+const setUpEmail = (enabled = true) => call(emailSettings.saveSettings, sa, { enabled, fromName: 'Stories', fromAddress: 'notifications@stories.test', apiKey: 'zm-send-mail-token-123' });
 /** The 6 digits of the last code emailed. */
 const lastCode = () => /\b(\d{6})\b/.exec(logOnlyEmail.sent.at(-1)!.text)![1];
 const otherThan = (code: string) => String((Number(code) + 1) % 1_000_000).padStart(6, '0');
 const claimsOf = async (u: TestUser) => (await auth.getUser(u.uid)).customClaims ?? {};
 const profileOf = async (u: TestUser) => (await db.doc(`users/${u.uid}`).get()).data()!;
 const codeDoc = (u: TestUser) => db.doc(`signinCodes/${u.uid}@${u.authTime ?? TEST_SIGN_IN}`);
-const platformAudits = async (action: string, u: TestUser) =>
-  (await db.collection('platformAuditLogs').where('action', '==', action).where('actorUid', '==', u.uid).get()).docs.map((d) => d.data());
+const platformAudits = async (action: string, u: TestUser) => (await db.collection('platformAuditLogs').where('action', '==', action).where('actorUid', '==', u.uid).get()).docs.map((d) => d.data());
 
 beforeEach(async () => {
   await resetEmulators();
@@ -244,9 +242,7 @@ describe('a code by email', () => {
     expect((await codeDoc(now).get()).exists).toBe(false);
     // The log says no code went, and why; never that one was sent.
     expect(await platformAudits('signin.codeSent', owner)).toHaveLength(0);
-    expect(await platformAudits('signin.codeNotSent', owner)).toEqual([
-      expect.objectContaining({ after: { authTime: now.authTime, sentTo: 'o•••@stories.test', why: 'The email failed (503).' } }),
-    ]);
+    expect(await platformAudits('signin.codeNotSent', owner)).toEqual([expect.objectContaining({ after: { authTime: now.authTime, sentTo: 'o•••@stories.test', why: 'The email failed (503).' } })]);
     expect(await sendCode(now)).toMatchObject({ state: 'sent' });
     expect(await platformAudits('signin.codeSent', owner)).toEqual([expect.objectContaining({ after: { authTime: now.authTime, sentTo: 'o•••@stories.test' } })]);
     expect(await platformAudits('signin.codeNotSent', owner)).toHaveLength(1);

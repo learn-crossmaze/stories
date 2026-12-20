@@ -138,8 +138,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
       email: {
         on: false,
         subject: 'Payment received: {{amount}} (receipt {{receipt_number}})',
-        body:
-          'Hello {{member_name}},\n\nWe have received {{amount}} from you at {{branch_name}} on {{paid_on}} for {{paid_for}} ({{payment_method}}).\n\nYour receipt {{receipt_number}} is attached. Payment reference: {{payment_id}}.',
+        body: 'Hello {{member_name}},\n\nWe have received {{amount}} from you at {{branch_name}} on {{paid_on}} for {{paid_for}} ({{payment_method}}).\n\nYour receipt {{receipt_number}} is attached. Payment reference: {{payment_id}}.',
       },
     },
   },
@@ -213,8 +212,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
       email: {
         on: false,
         subject: 'Your {{plan_name}} plan ends on {{valid_until}}',
-        body:
-          'Hello {{member_name}},\n\nYour {{plan_name}} plan at {{branch_name}} ends on {{valid_until}} ({{days_left}} days left). Renew at the counter or in the member area to keep borrowing.\n\nThank you for reading with us.',
+        body: 'Hello {{member_name}},\n\nYour {{plan_name}} plan at {{branch_name}} ends on {{valid_until}} ({{days_left}} days left). Renew at the counter or in the member area to keep borrowing.\n\nThank you for reading with us.',
       },
     },
   },
@@ -485,7 +483,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     group: 'STAFF',
     label: 'Branch calendar request decided',
     audience: 'STAFF',
-    when: "HR approves or rejects a holiday, working day or half day a branch asked for in its calendar.",
+    when: 'HR approves or rejects a holiday, working day or half day a branch asked for in its calendar.',
     to: { kind: 'chosen', who: 'Whoever asked for the change' },
     variables: STAFF,
     channels: staffNotice,
@@ -613,8 +611,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     group: 'STAFF',
     label: 'Request waiting for the manager',
     audience: 'STAFF',
-    when:
-      "Someone asks for leave, short leave, a comp-off or an attendance correction while reporting lines are on (docs/HRMS.md §15): it goes to their manager first; and a reminder a few hours before it goes to everyone who approves at the branch.",
+    when: 'Someone asks for leave, short leave, a comp-off or an attendance correction while reporting lines are on (docs/HRMS.md §15): it goes to their manager first; and a reminder a few hours before it goes to everyone who approves at the branch.',
     to: { kind: 'chosen', who: "The person's manager" },
     variables: STAFF,
     channels: staffNotice,
@@ -678,8 +675,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
       email: {
         on: false,
         subject: 'Welcome to {{organization_name}}: your joining details',
-        body:
-          'Hello {{name}},\n\nWelcome to {{organization_name}}! We look forward to you joining as {{job_title}} on {{joining_date}}.\n\nPlease open {{link}} with this email address to sign in to Stories, our staff app, and fill in your details and documents there before you join. {{access_note}}\n\nSee you soon,\n{{organization_name}}',
+        body: 'Hello {{name}},\n\nWelcome to {{organization_name}}! We look forward to you joining as {{job_title}} on {{joining_date}}.\n\nPlease open {{link}} with this email address to sign in to Stories, our staff app, and fill in your details and documents there before you join. {{access_note}}\n\nSee you soon,\n{{organization_name}}',
       },
     },
   },
@@ -977,13 +973,16 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     audience: 'STAFF',
     when: 'Someone is invited by email to work in Stories (Staff → Invite by email), or to run a new franchise organization (organization/invites.ts). Sent again with a new link when the invitation is resent.',
     to: person,
-    variables: [v('name', 'Their name', 'Lata Iyer'), v('organization_name', 'Organization', 'Stories for All'), v('link', 'The invitation link (works once, for 7 days)', 'https://app.storiesforall.in/invite')],
+    variables: [
+      v('name', 'Their name', 'Lata Iyer'),
+      v('organization_name', 'Organization', 'Stories for All'),
+      v('link', 'The invitation link (works once, for 7 days)', 'https://app.storiesforall.in/invite'),
+    ],
     channels: {
       email: {
         on: true,
         subject: "You're invited to {{organization_name}} on Stories",
-        body:
-          'Hello {{name}},\n\nYou are invited to {{organization_name}} on Stories, its library staff console. Open the link below and sign in with this email address (with Google, or with a sign-in link we email you) to accept: {{link}}\n\nThe link works once, for 7 days. If you weren\'t expecting this, you can ignore this email.',
+        body: "Hello {{name}},\n\nYou are invited to {{organization_name}} on Stories, its library staff console. Open the link below and sign in with this email address (with Google, or with a sign-in link we email you) to accept: {{link}}\n\nThe link works once, for 7 days. If you weren't expecting this, you can ignore this email.",
       },
     },
   },
@@ -1017,7 +1016,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     label: 'Purchase order to the vendor',
     audience: 'VENDOR',
     when: 'Staff send an approved purchase order to its vendor by email (the order goes with it as a PDF).',
-    to: { kind: 'chosen', who: "The vendor (the email address on the vendor, or one typed when sending)" },
+    to: { kind: 'chosen', who: 'The vendor (the email address on the vendor, or one typed when sending)' },
     variables: [
       v('vendor_name', 'Vendor name', 'Lotus Book Distributors'),
       v('order_number', 'Order number', 'PO-2026-00012'),
@@ -1029,8 +1028,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
       email: {
         on: false,
         subject: 'Purchase order {{order_number}} from {{organization_name}}',
-        body:
-          'Dear {{vendor_name}},\n\nPlease find attached our purchase order {{order_number}} for {{order_total}}. We would like it delivered by {{expected_on}} to:\n{{delivery_address}}\n\nPlease quote the order number on your delivery note and your bill.\n\nThank you,\n{{organization_name}}',
+        body: 'Dear {{vendor_name}},\n\nPlease find attached our purchase order {{order_number}} for {{order_total}}. We would like it delivered by {{expected_on}} to:\n{{delivery_address}}\n\nPlease quote the order number on your delivery note and your bill.\n\nThank you,\n{{organization_name}}',
       },
     },
   },

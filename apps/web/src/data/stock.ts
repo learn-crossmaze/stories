@@ -84,7 +84,8 @@ export const listItems = (orgId: string, includeArchived = false) => call<{ item
 export const saveItem = (orgId: string, itemId: string | null, input: ItemInput) => command<{ itemId: string }>('stock-saveItem', { orgId, ...(itemId ? { itemId } : {}), ...input });
 export const stockLevels = (orgId: string, branchId: string) => call<{ levels: Level[] }>('stock-levels', { orgId, branchId }).then((r) => r.levels);
 export const setLowLevel = (orgId: string, branchId: string, itemId: string, lowLevel: number | null) => command('stock-setLevel', { orgId, branchId, itemId, lowLevel });
-export const stockMoves = (orgId: string, branchId: string, filter: { itemId?: string; kind?: MoveKind } = {}) => call<{ moves: Move[] }>('stock-moves', { orgId, branchId, ...filter }).then((r) => r.moves);
+export const stockMoves = (orgId: string, branchId: string, filter: { itemId?: string; kind?: MoveKind } = {}) =>
+  call<{ moves: Move[] }>('stock-moves', { orgId, branchId, ...filter }).then((r) => r.moves);
 export const receiveStock = (orgId: string, branchId: string, lines: Line[], note: string, purchaseOrderId?: string) =>
   command('stock-receive', { orgId, branchId, lines, note, ...(purchaseOrderId ? { purchaseOrderId } : {}) });
 export const adjustStock = (orgId: string, branchId: string, a: { itemId: string; kind: 'USED' | 'WRITTEN_OFF'; qty: number; note: string; reason?: string; shortReason?: string }) =>

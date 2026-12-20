@@ -63,11 +63,7 @@ export function JoiningLinkDialog({ offer, onClose }: { offer: OfferLetter; onCl
           {t.close}
         </button>
         {url ? (
-          <button
-            type="button"
-            className="btn btn-filled"
-            onClick={() => void navigator.clipboard?.writeText(url).then(() => setCopied(true))}
-          >
+          <button type="button" className="btn btn-filled" onClick={() => void navigator.clipboard?.writeText(url).then(() => setCopied(true))}>
             {ht.joiningLinkCopy}
           </button>
         ) : (

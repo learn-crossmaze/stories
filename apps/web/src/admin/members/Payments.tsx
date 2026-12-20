@@ -123,7 +123,11 @@ export function RefundDialog({ orgId, payment, memberName, onClose, onDone }: { 
   const errors = {
     amount: !Number.isFinite(amountMinor) || amountMinor < 100 ? lt.refundMin : amountMinor > left ? lt.refundMax(money(left)) : undefined,
     deposit:
-      !Number.isFinite(depositMinor) || depositMinor < 0 ? lt.refundMin : depositMinor > Math.min(maxDeposit, amountMinor || 0) ? lt.refundDepositMax(money(Math.min(maxDeposit, amountMinor || 0))) : undefined,
+      !Number.isFinite(depositMinor) || depositMinor < 0
+        ? lt.refundMin
+        : depositMinor > Math.min(maxDeposit, amountMinor || 0)
+          ? lt.refundDepositMax(money(Math.min(maxDeposit, amountMinor || 0)))
+          : undefined,
     reference: needsReference && reference.trim().length < 4 ? lt.refundReferenceNeeded : undefined,
     reason: reason.trim().length < 3 ? t.required : undefined,
   };
@@ -179,7 +183,7 @@ export function RefundDialog({ orgId, payment, memberName, onClose, onDone }: { 
               label={lt.refundFromDeposit}
               value={fromDeposit}
               onChange={setFromDeposit}
-             
+
               hint={account.loading ? t.loading : lt.refundDepositHint(money(maxDeposit))}
               error={e('deposit')}
             />

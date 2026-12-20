@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 describe('Install app', () => {
-  it("knows Safari on an iPhone or iPad from other iOS browsers and from other phones", () => {
+  it('knows Safari on an iPhone or iPad from other iOS browsers and from other phones', () => {
     expect(isIosSafari({ userAgent: IPHONE_SAFARI, platform: 'iPhone', maxTouchPoints: 5 })).toBe(true);
     expect(isIosSafari({ userAgent: IPAD_AS_MAC, platform: 'MacIntel', maxTouchPoints: 5 })).toBe(true);
     expect(isIosSafari({ userAgent: IPAD_AS_MAC, platform: 'MacIntel', maxTouchPoints: 0 })).toBe(false); // A Mac.

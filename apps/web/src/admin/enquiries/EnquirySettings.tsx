@@ -42,11 +42,26 @@ export function rewardOf(d: Draft): { rule: RewardRule } | { error: { at: 'rupee
 function RewardFields({ draft, onChange, error, prefix }: { draft: Draft; onChange: (d: Draft) => void; error?: { at: string; text: string }; prefix: string }) {
   return (
     <>
-      <SelectField name={`${prefix}kind`} label={eq.reward} hint={eq.rewardHint} value={draft.kind} onChange={(kind) => onChange({ ...draft, kind })} options={KINDS.map((k) => ({ value: k, label: eq.rewardKinds[k] }))} />
+      <SelectField
+        name={`${prefix}kind`}
+        label={eq.reward}
+        hint={eq.rewardHint}
+        value={draft.kind}
+        onChange={(kind) => onChange({ ...draft, kind })}
+        options={KINDS.map((k) => ({ value: k, label: eq.rewardKinds[k] }))}
+      />
       {draft.kind === 'DISCOUNT' && (
-        <TextField name={`${prefix}amountMinor`} label={eq.rewardAmount} value={draft.rupees} onChange={(rupees) => onChange({ ...draft, rupees })} error={error?.at === 'rupees' ? error.text : undefined} />
+        <TextField
+          name={`${prefix}amountMinor`}
+          label={eq.rewardAmount}
+          value={draft.rupees}
+          onChange={(rupees) => onChange({ ...draft, rupees })}
+          error={error?.at === 'rupees' ? error.text : undefined}
+        />
       )}
-      {draft.kind === 'DAYS' && <TextField name={`${prefix}days`} label={eq.rewardDays} value={draft.days} onChange={(days) => onChange({ ...draft, days })} error={error?.at === 'days' ? error.text : undefined} />}
+      {draft.kind === 'DAYS' && (
+        <TextField name={`${prefix}days`} label={eq.rewardDays} value={draft.days} onChange={(days) => onChange({ ...draft, days })} error={error?.at === 'days' ? error.text : undefined} />
+      )}
     </>
   );
 }

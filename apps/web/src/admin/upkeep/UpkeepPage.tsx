@@ -139,7 +139,11 @@ function BranchTasks({ orgId, branchId }: { orgId: string; branchId: string }) {
       ) : list.error && !list.data ? (
         <ErrorState message={list.error} onRetry={list.reload} />
       ) : !rows.length ? (
-        view === 'OPEN' || view === 'ALL' ? <EmptyState icon="wrench" title={uk.empty} message={uk.emptyHint} /> : <p className="muted">{uk.emptyView}</p>
+        view === 'OPEN' || view === 'ALL' ? (
+          <EmptyState icon="wrench" title={uk.empty} message={uk.emptyHint} />
+        ) : (
+          <p className="muted">{uk.emptyView}</p>
+        )
       ) : (
         <TaskTable list={rows} />
       )}

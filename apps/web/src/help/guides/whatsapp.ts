@@ -4,8 +4,7 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'whatsapp',
   title: 'WhatsApp messages',
-  summary:
-    'Each branch sends members and staff WhatsApp messages from its own WhatsApp Business number: welcomes, renewals, books issued and returned, reservations ready, payment links and more.',
+  summary: 'Each branch sends members and staff WhatsApp messages from its own WhatsApp Business number: welcomes, renewals, books issued and returned, reservations ready, payment links and more.',
   where: 'Master control → WhatsApp',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
   routes: [paths.adminSettingsWhatsApp],
@@ -25,7 +24,7 @@ export const guide: Guide = {
       title: 'Choose and word the messages',
       steps: [
         'Under Notifications, press "Add notification" and add them all at once with the suggested wording, or pick one to word it your way. They are added switched off.',
-        'Change the wording if you want, keeping the values in braces (such as the member\'s name).',
+        "Change the wording if you want, keeping the values in braces (such as the member's name).",
         'Press "Submit all to Meta". Meta must approve each template before it can be sent (usually within minutes).',
         'Approvals appear by themselves when the webhook is set up; otherwise press "Check approvals".',
         'Switch on the approved notifications the branch should send, one by one or with "Switch on all approved (N)". Until then nothing is sent.',
@@ -36,7 +35,7 @@ export const guide: Guide = {
       steps: [
         'The Message log shows the latest 50 messages: Sent, Delivered, Read, Queued, Failed or Not sent, with the reason.',
         'A message that failed in a way that may pass is tried again by itself, up to five times over about six hours.',
-        'If many messages fail in a day, the branch\'s managers get a notification in the app.',
+        "If many messages fail in a day, the branch's managers get a notification in the app.",
       ],
     },
   ],
@@ -49,7 +48,7 @@ export const guide: Guide = {
       step('Add the notifications and Submit all to Meta', WHO.managers),
       step('Meta approves the templates', WHO.anyone),
       step('Switch on the approved notifications', WHO.managers),
-      end('Members get messages from the branch\'s number'),
+      end("Members get messages from the branch's number"),
     ),
   ],
   tips: [

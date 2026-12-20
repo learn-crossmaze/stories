@@ -70,16 +70,40 @@ export const requestRefund = command(
     const ref = refundRequestsCol(input.orgId).doc();
     const { orgId, ...asked } = input;
     tx.create(ref, {
-      orgId, ...asked, reference: null, branchId, memberId, memberCode: pay.get('memberCode') ?? null, memberName: member.get('fullName') ?? null,
+      orgId,
+      ...asked,
+      reference: null,
+      branchId,
+      memberId,
+      memberCode: pay.get('memberCode') ?? null,
+      memberName: member.get('fullName') ?? null,
       refundedBeforeMinor: (pay.get('refundedMinor') as number | undefined) ?? 0,
-      paymentAmountMinor: pay.get('amountMinor'), limitMinor: limit,
+      paymentAmountMinor: pay.get('amountMinor'),
+      limitMinor: limit,
       status: refundRequestMachine.start('REQUESTED'),
-      requestedBy: actor.uid, requestedByEmail: actor.email, requestedAt: FieldValue.serverTimestamp(),
-      decidedBy: null, decidedByEmail: null, decisionNote: null, refundId: null,
+      requestedBy: actor.uid,
+      requestedByEmail: actor.email,
+      requestedAt: FieldValue.serverTimestamp(),
+      decidedBy: null,
+      decidedByEmail: null,
+      decisionNote: null,
+      refundId: null,
     });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
-      action: 'payment.refundRequest', entityType: 'payment', entityId: pay.id, branchId, memberId, reason: input.reason,
-      after: { refundRequestId: ref.id, amountMinor: input.amountMinor, depositMinor: input.depositMinor, method: input.method, limitMinor: limit, refundedBeforeMinor: (pay.get('refundedMinor') as number | undefined) ?? 0 },
+      action: 'payment.refundRequest',
+      entityType: 'payment',
+      entityId: pay.id,
+      branchId,
+      memberId,
+      reason: input.reason,
+      after: {
+        refundRequestId: ref.id,
+        amountMinor: input.amountMinor,
+        depositMinor: input.depositMinor,
+        method: input.method,
+        limitMinor: limit,
+        refundedBeforeMinor: (pay.get('refundedMinor') as number | undefined) ?? 0,
+      },
     });
     return { refundRequestId: ref.id, branchId, amountMinor: input.amountMinor, memberName: (member.get('fullName') as string | undefined) ?? null };
   },
@@ -87,11 +111,18 @@ export const requestRefund = command(
   async (result: { refundRequestId: string; branchId: string; amountMinor: number; memberName: string | null }, { uid, orgId, requestId }) => {
     const approvers = await holdersAt(orgId, result.branchId, 'payments.approveRefund');
     const notice = {
-      orgId, kind: 'refund.requested' as const, branchId: result.branchId, key: requestId, link: LINKS.payments,
+      orgId,
+      kind: 'refund.requested' as const,
+      branchId: result.branchId,
+      key: requestId,
+      link: LINKS.payments,
       title: `Refund of ${rupeesText(result.amountMinor)} waiting for your approval`,
       body: result.memberName ? `For ${result.memberName}. Payments & refunds → Waiting for approval.` : 'Payments & refunds → Waiting for approval.',
     };
-    await notifyNew(approvers.map((a) => ({ uid: a, notice })), uid);
+    await notifyNew(
+      approvers.map((a) => ({ uid: a, notice })),
+      uid,
+    );
   },
 );
 
@@ -156,17 +187,32 @@ export const decideRefund = command(
     }
     tx.update(req.ref, {
       status: refundRequestMachine.assert(req.get('status') as string, approve ? 'APPROVED' : 'REJECTED'),
-      decidedBy: actor.uid, decidedByEmail: actor.email, decidedAt: FieldValue.serverTimestamp(), decisionNote: input.note || null, refundId,
+      decidedBy: actor.uid,
+      decidedByEmail: actor.email,
+      decidedAt: FieldValue.serverTimestamp(),
+      decisionNote: input.note || null,
+      refundId,
       ...(approve && transfer ? { reference: input.reference } : {}),
     });
     recordAudit(tx, audit, input.orgId, {
-      action: approve ? 'payment.refundApprove' : 'payment.refundReject', entityType: 'payment', entityId: req.get('paymentId') as string, branchId, memberId,
-      before: { status: 'REQUESTED' }, after: { refundRequestId: req.id, status: approve ? 'APPROVED' : 'REJECTED', amountMinor: req.get('amountMinor'), refundId, ...(approve && transfer ? { reference: input.reference } : {}) },
+      action: approve ? 'payment.refundApprove' : 'payment.refundReject',
+      entityType: 'payment',
+      entityId: req.get('paymentId') as string,
+      branchId,
+      memberId,
+      before: { status: 'REQUESTED' },
+      after: { refundRequestId: req.id, status: approve ? 'APPROVED' : 'REJECTED', amountMinor: req.get('amountMinor'), refundId, ...(approve && transfer ? { reference: input.reference } : {}) },
       reason: input.note || null,
     });
     return {
-      refundRequestId: req.id, status: approve ? 'APPROVED' : 'REJECTED', refundId, razorpay,
-      branchId, requestedBy: req.get('requestedBy') as string, amountMinor: req.get('amountMinor') as number, note: input.note || null,
+      refundRequestId: req.id,
+      status: approve ? 'APPROVED' : 'REJECTED',
+      refundId,
+      razorpay,
+      branchId,
+      requestedBy: req.get('requestedBy') as string,
+      amountMinor: req.get('amountMinor') as number,
+      note: input.note || null,
     };
   },
   // The requester hears the decision; an approved Razorpay refund is then asked of Razorpay (once; askApproved).
@@ -180,9 +226,13 @@ export const decideRefund = command(
         {
           uid: result.requestedBy,
           notice: {
-            orgId, kind: approved ? 'refund.approved' : 'refund.rejected', branchId: result.branchId, key: requestId, link: LINKS.payments,
+            orgId,
+            kind: approved ? 'refund.approved' : 'refund.rejected',
+            branchId: result.branchId,
+            key: requestId,
+            link: LINKS.payments,
             title: `Refund of ${rupeesText(result.amountMinor)} ${approved ? 'approved' : 'not approved'}`,
-            body: approved ? (result.razorpay ? 'Razorpay is being asked to make it: see Payments & refunds for its progress.' : 'It is recorded as refunded.') : result.note ?? undefined,
+            body: approved ? (result.razorpay ? 'Razorpay is being asked to make it: see Payments & refunds for its progress.' : 'It is recorded as refunded.') : (result.note ?? undefined),
           },
         },
       ],
@@ -193,23 +243,24 @@ export const decideRefund = command(
 );
 
 /** Whoever asked withdraws a refund request nobody has decided yet. */
-export const withdrawRefundRequest = command(
-  'payments-withdrawRefundRequest',
-  z.strictObject({ orgId: id, refundRequestId: id }),
-  async ({ actor, input, requestId }, tx) => {
-    const req = await loadRequest(tx, input.orgId, input.refundRequestId);
-    const branchId = req.get('branchId') as string;
-    await actor.require('payments.refund', input.orgId, branchId, tx);
-    if (req.get('requestedBy') !== actor.uid) throw errors.forbidden('Only whoever asked for this refund can withdraw it.');
-    if (req.get('status') !== 'REQUESTED') throw decided();
-    tx.update(req.ref, { status: refundRequestMachine.assert(req.get('status') as string, 'CANCELLED'), cancelledAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'payment.refundWithdraw', entityType: 'payment', entityId: req.get('paymentId') as string, branchId, memberId: req.get('memberId') as string,
-      before: { status: 'REQUESTED' }, after: { refundRequestId: req.id, status: 'CANCELLED' },
-    });
-    return { refundRequestId: req.id };
-  },
-);
+export const withdrawRefundRequest = command('payments-withdrawRefundRequest', z.strictObject({ orgId: id, refundRequestId: id }), async ({ actor, input, requestId }, tx) => {
+  const req = await loadRequest(tx, input.orgId, input.refundRequestId);
+  const branchId = req.get('branchId') as string;
+  await actor.require('payments.refund', input.orgId, branchId, tx);
+  if (req.get('requestedBy') !== actor.uid) throw errors.forbidden('Only whoever asked for this refund can withdraw it.');
+  if (req.get('status') !== 'REQUESTED') throw decided();
+  tx.update(req.ref, { status: refundRequestMachine.assert(req.get('status') as string, 'CANCELLED'), cancelledAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'payment.refundWithdraw',
+    entityType: 'payment',
+    entityId: req.get('paymentId') as string,
+    branchId,
+    memberId: req.get('memberId') as string,
+    before: { status: 'REQUESTED' },
+    after: { refundRequestId: req.id, status: 'CANCELLED' },
+  });
+  return { refundRequestId: req.id };
+});
 
 /** At most ₹1,00,000 (in paise) may be set as the limit, at least ₹1. */
 const limitMinor = z.number().int().min(100).max(10_000_000);
@@ -236,8 +287,12 @@ export const setRefundLimit = command(
       { merge: true },
     );
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'config.refundLimit', entityType: 'config', entityId: 'refunds', branchId: input.branchId,
-      before: { approvalAboveMinor: before }, after: { approvalAboveMinor: input.amountMinor },
+      action: 'config.refundLimit',
+      entityType: 'config',
+      entityId: 'refunds',
+      branchId: input.branchId,
+      before: { approvalAboveMinor: before },
+      after: { approvalAboveMinor: input.amountMinor },
     });
     return { branchId: input.branchId, amountMinor: input.amountMinor };
   },

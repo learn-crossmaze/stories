@@ -7,18 +7,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
 import { listPlans, type Plan, planOptions } from '../../data/billing';
 import { DURATION_LABELS } from '../../data/common';
-import {
-  endPartner,
-  getPartner,
-  listPartners,
-  PARTNER_KINDS,
-  type Partner,
-  type PartnerInput,
-  type PartnerKind,
-  type PlanDuration,
-  renewPartner,
-  savePartner,
-} from '../../data/partners';
+import { endPartner, getPartner, listPartners, PARTNER_KINDS, type Partner, type PartnerInput, type PartnerKind, type PlanDuration, renewPartner, savePartner } from '../../data/partners';
 import { day, money, toMinor } from '../../shared/format';
 import { PhoneLink } from '../../shared/PhoneLink';
 import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
@@ -59,7 +48,10 @@ function PartnerDialog({ orgId, existing, plans, onClose, onSaved }: { orgId: st
   const [planIds, setPlanIds] = useState<string[]>(existing?.terms.planIds ?? []);
   const [prices, setPrices] = useState<PriceRow[]>((existing?.terms.specialPrices ?? []).map((s) => ({ planId: s.planId, duration: s.duration, price: String(s.priceMinor / 100) })));
   const [touched, setTouched] = useState(false);
-  const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  const set =
+    <K extends keyof typeof f>(k: K) =>
+    (v: (typeof f)[K]) =>
+      setF((x) => ({ ...x, [k]: v }));
   const live = plans.filter((p) => p.status === 'ACTIVE' || planIds.includes(p.id) || prices.some((r) => r.planId === p.id));
   const problems = {
     name: f.name.trim().length >= 2 ? undefined : pt.nameError,
@@ -137,7 +129,12 @@ function PartnerDialog({ orgId, existing, plans, onClose, onSaved }: { orgId: st
             return (
               <div key={i} className="form-grid">
                 <SelectField label={pt.plan} value={r.planId} onChange={(planId) => put({ planId })} options={[{ value: '', label: '—' }, ...live.map((p) => ({ value: p.id, label: p.name }))]} />
-                <SelectField<PlanDuration> label={pt.billing} value={r.duration} onChange={(duration) => put({ duration })} options={options.map((d) => ({ value: d as PlanDuration, label: DURATION_LABELS[d as PlanDuration] }))} />
+                <SelectField<PlanDuration>
+                  label={pt.billing}
+                  value={r.duration}
+                  onChange={(duration) => put({ duration })}
+                  options={options.map((d) => ({ value: d as PlanDuration, label: DURATION_LABELS[d as PlanDuration] }))}
+                />
                 <TextField label={pt.price} type="number" value={r.price} onChange={(price) => put({ price })} />
                 <button type="button" className="btn btn-text danger" onClick={() => setPrices(prices.filter((_, j) => j !== i))}>
                   {pt.removePrice}

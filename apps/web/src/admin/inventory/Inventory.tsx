@@ -5,7 +5,21 @@ import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { CONDITIONS, type Condition, COPY_STATUSES, type CopyStatus, label } from '../../data/common';
-import { type Copy, copiesReceivedBetween, copyEvents, type CopyWhereabouts, findCopy, getCopies, getCopy, listCopies, listLocations, locateCopy, searchCopiesByTitle, unshelvedCount, RECEIVED_LIMIT } from '../../data/inventory';
+import {
+  type Copy,
+  copiesReceivedBetween,
+  copyEvents,
+  type CopyWhereabouts,
+  findCopy,
+  getCopies,
+  getCopy,
+  listCopies,
+  listLocations,
+  locateCopy,
+  searchCopiesByTitle,
+  unshelvedCount,
+  RECEIVED_LIMIT,
+} from '../../data/inventory';
 import { getBook } from '../../data/catalogue';
 import { BookCover } from '../../shared/BookCover';
 import { QrCode } from '../../shared/QrCode';
@@ -65,7 +79,12 @@ function LocationDialog({ orgId, branchId, onClose, onSaved }: { orgId: string; 
       <form onSubmit={submit} noValidate>
         <TextField label={lt.code} value={f.code} onChange={(code) => setF({ ...f, code })} hint={`e.g. A-03-2. ${lt.locationCodeAuto}`} />
         <TextField label={lt.labelText} value={f.label} onChange={(l) => setF({ ...f, label: l })} hint="e.g. Children · bay 3 · shelf 2" />
-        <SelectField label={lt.kind} value={f.kind} onChange={(kind) => setF({ ...f, kind })} options={['SHELF', 'DISPLAY', 'DESK', 'BACKROOM'].map((k) => ({ value: k as typeof f.kind, label: label(k) }))} />
+        <SelectField
+          label={lt.kind}
+          value={f.kind}
+          onChange={(kind) => setF({ ...f, kind })}
+          options={['SHELF', 'DISPLAY', 'DESK', 'BACKROOM'].map((k) => ({ value: k as typeof f.kind, label: label(k) }))}
+        />
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={t.create} onCancel={onClose} />
       </form>
@@ -162,8 +181,7 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
       {scanMsg && <Notice tone="warn">{scanMsg}</Notice>}
       {elsewhere && (
         <Notice tone="ok">
-          {lt.copyElsewhere(elsewhere.code, elsewhere.bookTitle, elsewhere.currentBranchName, label(elsewhere.status))}{' '}
-          <Link to={paths.adminBook(elsewhere.bookId)}>{lt.viewBook}</Link>
+          {lt.copyElsewhere(elsewhere.code, elsewhere.bookTitle, elsewhere.currentBranchName, label(elsewhere.status))} <Link to={paths.adminBook(elsewhere.bookId)}>{lt.viewBook}</Link>
         </Notice>
       )}
       {list.error && copies.length === 0 ? (
@@ -206,17 +224,17 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
                       <CopyStatusBadge status={c.status} />
                     </td>
                     <td>{label(c.condition)}</td>
-                    {c.locationId || c.status !== 'AVAILABLE' ? (
-                      <td className="mono">{locName(c.locationId)}</td>
-                    ) : (
-                      <td className="muted">{lt.unshelved}</td>
-                    )}
+                    {c.locationId || c.status !== 'AVAILABLE' ? <td className="mono">{locName(c.locationId)}</td> : <td className="muted">{lt.unshelved}</td>}
                   </tr>
                 ))}
               </tbody>
             </table>
           </TableWrap>
-          {list.error && <p className="form-error" role="alert">{list.error}</p>}
+          {list.error && (
+            <p className="form-error" role="alert">
+              {list.error}
+            </p>
+          )}
           {list.hasMore && (
             <button type="button" className="btn btn-outlined load-more" disabled={list.loading} onClick={list.loadMore}>
               {list.loading ? t.loading : t.loadMore}
@@ -298,7 +316,15 @@ interface ConditionValues {
   locationId: string;
 }
 
-function ConditionDialog({ title, onClose, run, showOutcome, locations, initial, unchanged }: {
+function ConditionDialog({
+  title,
+  onClose,
+  run,
+  showOutcome,
+  locations,
+  initial,
+  unchanged,
+}: {
   title: string;
   onClose: () => void;
   run: (v: ConditionValues) => Promise<void>;
@@ -315,7 +341,15 @@ function ConditionDialog({ title, onClose, run, showOutcome, locations, initial,
     <Dialog title={title} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         {showOutcome && (
-          <SelectField label={lt.inspect} value={v.outcome} onChange={(outcome) => setV({ ...v, outcome })} options={[{ value: 'PASS', label: lt.passInspection }, { value: 'DAMAGED', label: lt.failInspection }]} />
+          <SelectField
+            label={lt.inspect}
+            value={v.outcome}
+            onChange={(outcome) => setV({ ...v, outcome })}
+            options={[
+              { value: 'PASS', label: lt.passInspection },
+              { value: 'DAMAGED', label: lt.failInspection },
+            ]}
+          />
         )}
         {locations ? (
           <SelectField label={lt.location} value={v.locationId} onChange={(locationId) => setV({ ...v, locationId })} options={[{ value: '', label: lt.noLocation }, ...locations]} />
@@ -406,12 +440,14 @@ export function CopyDetailPage() {
           </div>
         </div>
         <div className="row">
-          {buttons.filter(([, , show]) => show).map(([a, text]) => (
-            // Held while the copy shown is the one carried here: a form opened then would start from what the copy was.
-            <button key={a} type="button" className={`btn ${a === 'retire' || a === 'lost' ? 'btn-text' : 'btn-outlined'}`} disabled={copy.loading} onClick={() => setAction(a)}>
-              {text}
-            </button>
-          ))}
+          {buttons
+            .filter(([, , show]) => show)
+            .map(([a, text]) => (
+              // Held while the copy shown is the one carried here: a form opened then would start from what the copy was.
+              <button key={a} type="button" className={`btn ${a === 'retire' || a === 'lost' ? 'btn-text' : 'btn-outlined'}`} disabled={copy.loading} onClick={() => setAction(a)}>
+                {text}
+              </button>
+            ))}
           {/* Super Admins: a copy added by mistake that was never lent, held or sent anywhere. */}
           <DeleteRecordButton kind="copy" orgId={orgId} recordId={c.id} branchId={c.owningBranchId} onDeleted={() => void navigate(paths.adminInventory, { replace: true })} />
         </div>
@@ -444,11 +480,22 @@ export function CopyDetailPage() {
       </section>
 
       {action === 'inspect' && (
-        <ConditionDialog title={lt.inspect} showOutcome initial={{ condition: c.condition }} onClose={() => setAction(null)} run={(v) => act('copies-inspect', { outcome: v.outcome, condition: v.condition, note: v.note })} />
+        <ConditionDialog
+          title={lt.inspect}
+          showOutcome
+          initial={{ condition: c.condition }}
+          onClose={() => setAction(null)}
+          run={(v) => act('copies-inspect', { outcome: v.outcome, condition: v.condition, note: v.note })}
+        />
       )}
       {action === 'repair' && <ConditionDialog title={lt.repair} onClose={() => setAction(null)} run={(v) => act('copies-repair', { condition: v.condition, note: v.note })} />}
       {action === 'condition' && (
-        <ConditionDialog title={lt.recordCondition} initial={{ condition: c.condition }} onClose={() => setAction(null)} run={(v) => act('copies-recordCondition', { condition: v.condition, note: v.note })} />
+        <ConditionDialog
+          title={lt.recordCondition}
+          initial={{ condition: c.condition }}
+          onClose={() => setAction(null)}
+          run={(v) => act('copies-recordCondition', { condition: v.condition, note: v.note })}
+        />
       )}
       {/* Opens once the shelves are read, so it starts on the copy's own shelf (one since archived is not in the list). */}
       {action === 'move' && !locations.loading && (
@@ -463,10 +510,22 @@ export function CopyDetailPage() {
       )}
       {action === 'found' && <ConditionDialog title={lt.found} onClose={() => setAction(null)} run={(v) => act('copies-found', { note: v.note })} />}
       {action === 'lost' && (
-        <ConfirmWithReason title={lt.lostTitle(c.code)} body={lt.lostBody} confirmLabel={lt.markLost} onClose={() => setAction(null)} onConfirm={(reason) => act('copies-markLost', { reason }).then(() => setAction(null))} />
+        <ConfirmWithReason
+          title={lt.lostTitle(c.code)}
+          body={lt.lostBody}
+          confirmLabel={lt.markLost}
+          onClose={() => setAction(null)}
+          onConfirm={(reason) => act('copies-markLost', { reason }).then(() => setAction(null))}
+        />
       )}
       {action === 'retire' && (
-        <ConfirmWithReason title={lt.retireTitle(c.code)} body={lt.retireBody} confirmLabel={lt.retire} onClose={() => setAction(null)} onConfirm={(reason) => act('copies-retire', { reason }).then(() => setAction(null))} />
+        <ConfirmWithReason
+          title={lt.retireTitle(c.code)}
+          body={lt.retireBody}
+          confirmLabel={lt.retire}
+          onClose={() => setAction(null)}
+          onConfirm={(reason) => act('copies-retire', { reason }).then(() => setAction(null))}
+        />
       )}
     </>
   );
@@ -536,10 +595,7 @@ export function LabelsPage() {
   const range = !handed && !ids.length && isDay(params.get('from')) && isDay(params.get('to')) ? { from: params.get('from')!, to: params.get('to')! } : null;
   const [from, setFrom] = useState(range?.from ?? todayIST());
   const [to, setTo] = useState(range?.to ?? todayIST());
-  const byDate = useAsync(
-    async () => (org && branch && range ? copiesReceivedBetween(org.id, branch.id, range.from, range.to) : null),
-    [org?.id, branch?.id, range?.from, range?.to],
-  );
+  const byDate = useAsync(async () => (org && branch && range ? copiesReceivedBetween(org.id, branch.id, range.from, range.to) : null), [org?.id, branch?.id, range?.from, range?.to]);
   const showRange = (e: FormEvent) => {
     e.preventDefault();
     const [a, b] = from <= to ? [from, to] : [to, from];
@@ -631,7 +687,9 @@ export function LabelsPage() {
       ) : failed ? (
         <ErrorState message={failed} onRetry={range ? byDate.reload : read.reload} />
       ) : labels.length === 0 ? (
-        range ? <EmptyState icon="print" title={lt.labelsNoneInRange} message="" /> : null
+        range ? (
+          <EmptyState icon="print" title={lt.labelsNoneInRange} message="" />
+        ) : null
       ) : (
         <>
           {!handed && !range && !!read.data?.missing && (

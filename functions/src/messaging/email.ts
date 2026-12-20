@@ -88,7 +88,11 @@ export const emailCol = (orgId: string) => db.collection(`orgs/${orgId}/emailOut
 
 /** Values as text; missing ones are left out (Firestore rejects `undefined`). */
 const textValues = (vars: Record<string, unknown> | undefined) =>
-  Object.fromEntries(Object.entries(vars ?? {}).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, String(v)]));
+  Object.fromEntries(
+    Object.entries(vars ?? {})
+      .filter(([, v]) => v !== undefined && v !== null)
+      .map(([k, v]) => [k, String(v)]),
+  );
 
 /**
  * Queues an email in the caller's transaction or batch (writes only), so it goes out exactly when the change it
@@ -176,7 +180,9 @@ async function attachmentsOf(m: DocumentSnapshot): Promise<EmailAttachment[]> {
   const a = m.get('attachment') as { path?: unknown; fileName?: unknown; contentType?: unknown } | null | undefined;
   if (!a || typeof a.path !== 'string') return [];
   const [bytes] = await bucket().file(a.path).download();
-  return [{ name: typeof a.fileName === 'string' ? a.fileName : 'attachment.pdf', contentType: typeof a.contentType === 'string' ? a.contentType : 'application/pdf', content: bytes.toString('base64') }];
+  return [
+    { name: typeof a.fileName === 'string' ? a.fileName : 'attachment.pdf', contentType: typeof a.contentType === 'string' ? a.contentType : 'application/pdf', content: bytes.toString('base64') },
+  ];
 }
 
 /**
@@ -284,7 +290,11 @@ export const EMAIL_FAILING_AT = 5;
  * is not On for the organization.
  */
 export async function alertEmailFailures(now = Date.now()) {
-  const orgs = await emailOutbox.failuresByGroup(now, (_d, orgId) => ({ orgId }), (g) => g.orgId);
+  const orgs = await emailOutbox.failuresByGroup(
+    now,
+    (_d, orgId) => ({ orgId }),
+    (g) => g.orgId,
+  );
   const day = dateKeyIST(new Date(now));
   const on = jobGate('email');
   let alerts = 0;

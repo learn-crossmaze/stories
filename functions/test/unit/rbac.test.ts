@@ -7,16 +7,23 @@ import type { Membership } from '../../src/core/rbac.js';
 import { PERMISSION_CODES } from '../../src/generated/rbac.js';
 
 const m = (orgId: string, roles: Membership['roles'], branchIds: string[], status: Membership['status'] = 'ACTIVE', customPerms: Membership['customPerms'] = []): Membership => ({
-  orgId, orgName: orgId, orgType: 'CORPORATE', uid: 'u', email: null, displayName: null, roles, branchIds, status, customRoles: customPerms.length ? ['r1'] : [], customPerms,
+  orgId,
+  orgName: orgId,
+  orgType: 'CORPORATE',
+  uid: 'u',
+  email: null,
+  displayName: null,
+  roles,
+  branchIds,
+  status,
+  customRoles: customPerms.length ? ['r1'] : [],
+  customPerms,
 });
 const decode = (p: string) => (p.match(/../g) ?? []).map((c) => Object.entries(PERMISSION_CODES).find(([, v]) => v === c)?.[0]);
 
 describe('buildClaims', () => {
   it('encodes active memberships: role codes, branches, and every permission held as 2-character codes', () => {
-    const c = buildClaims(3, { platformRoles: [], status: 'ACTIVE' }, [
-      m('orgA', ['SENIOR_LIBRARIAN', 'EMPLOYEE'], ['b1']),
-      m('orgB', ['LIBRARIAN'], ['b9'], 'REVOKED'),
-    ]);
+    const c = buildClaims(3, { platformRoles: [], status: 'ACTIVE' }, [m('orgA', ['SENIOR_LIBRARIAN', 'EMPLOYEE'], ['b1']), m('orgB', ['LIBRARIAN'], ['b9'], 'REVOKED')]);
     expect(Object.keys(c.o)).toEqual(['orgA']);
     expect(c.o.orgA.r).toEqual(['SLIB', 'EMP']);
     expect(c.o.orgA.b).toEqual(['b1']);
@@ -35,7 +42,9 @@ describe('buildClaims', () => {
   it('marks super admins and drops everything for disabled users', () => {
     expect(buildClaims(1, { platformRoles: ['SUPER_ADMIN'], status: 'ACTIVE' }, []).sa).toBe(true);
     expect(buildClaims(1, { platformRoles: ['SUPER_ADMIN'], status: 'DISABLED' }, [m('o', ['HR_ADMIN'], ['*'])])).toEqual({
-      v: 1, sa: false, o: {},
+      v: 1,
+      sa: false,
+      o: {},
     });
   });
 });

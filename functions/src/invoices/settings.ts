@@ -13,16 +13,7 @@ import { db } from '../core/firebase.js';
 import { allBranchValues, branchField } from '../core/overrides.js';
 import { ALL_BRANCHES } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
-import {
-  CHARGE_KINDS,
-  chargeSchema,
-  type ChargeKind,
-  type ChargeTax,
-  registrationOf,
-  registrationSchema,
-  settingsOf,
-  settingsRef,
-} from './model.js';
+import { CHARGE_KINDS, chargeSchema, type ChargeKind, type ChargeTax, registrationOf, registrationSchema, settingsOf, settingsRef } from './model.js';
 
 const toPercent = (c: ChargeTax) => ({ sac: c.sac, ratePercent: c.rateBps / 100 });
 
@@ -62,12 +53,13 @@ export const save = command(
     await actor.require('invoices.configure', input.orgId, ALL_BRANCHES, tx);
     const ref = settingsRef(input.orgId);
     const before = settingsOf(await tx.get(ref));
-    const charges = Object.fromEntries(
-      CHARGE_KINDS.map((k) => [k, { sac: input.charges[k].sac, rateBps: Math.round(input.charges[k].ratePercent * 100) }]),
-    ) as Record<ChargeKind, ChargeTax>;
+    const charges = Object.fromEntries(CHARGE_KINDS.map((k) => [k, { sac: input.charges[k].sac, rateBps: Math.round(input.charges[k].ratePercent * 100) }])) as Record<ChargeKind, ChargeTax>;
     tx.set(ref, { registration: input.registration, charges, pricesIncludeTax: input.pricesIncludeTax, updatedBy: actor.uid, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'config.invoices', entityType: 'config', entityId: 'invoices', branchId: null,
+      action: 'config.invoices',
+      entityType: 'config',
+      entityId: 'invoices',
+      branchId: null,
       before: { registration: before.registration, charges: before.charges, pricesIncludeTax: before.pricesIncludeTax },
       after: { registration: input.registration, charges, pricesIncludeTax: input.pricesIncludeTax },
     });
@@ -79,22 +71,22 @@ export const save = command(
  * A branch's own GST registration, where it has a GSTIN of its own (`invoices.configure` at the branch); null goes
  * back to the organization's. Its invoices are numbered in its own series from then on.
  */
-export const saveBranch = command(
-  'invoices-saveBranch',
-  z.strictObject({ orgId: id, branchId: id, registration: registrationSchema.nullable() }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('invoices.configure', input.orgId, input.branchId, tx);
-    const ref = settingsRef(input.orgId);
-    const [doc, branch] = await Promise.all([tx.get(ref), tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`))]);
-    if (!branch.exists) throw errors.notFound('Branch');
-    const before = registrationOf(allBranchValues(doc)[input.branchId]?.registration);
-    const field = branchField(input.branchId, 'registration');
-    if (doc.exists) tx.update(ref, field, input.registration ?? FieldValue.delete(), 'updatedAt', FieldValue.serverTimestamp());
-    else tx.set(ref, { branches: { [input.branchId]: { registration: input.registration } }, updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'config.invoices.branch', entityType: 'config', entityId: 'invoices', branchId: input.branchId,
-      before: { registration: before }, after: { registration: input.registration },
-    });
-    return { own: input.registration !== null };
-  },
-);
+export const saveBranch = command('invoices-saveBranch', z.strictObject({ orgId: id, branchId: id, registration: registrationSchema.nullable() }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('invoices.configure', input.orgId, input.branchId, tx);
+  const ref = settingsRef(input.orgId);
+  const [doc, branch] = await Promise.all([tx.get(ref), tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`))]);
+  if (!branch.exists) throw errors.notFound('Branch');
+  const before = registrationOf(allBranchValues(doc)[input.branchId]?.registration);
+  const field = branchField(input.branchId, 'registration');
+  if (doc.exists) tx.update(ref, field, input.registration ?? FieldValue.delete(), 'updatedAt', FieldValue.serverTimestamp());
+  else tx.set(ref, { branches: { [input.branchId]: { registration: input.registration } }, updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'config.invoices.branch',
+    entityType: 'config',
+    entityId: 'invoices',
+    branchId: input.branchId,
+    before: { registration: before },
+    after: { registration: input.registration },
+  });
+  return { own: input.registration !== null };
+});

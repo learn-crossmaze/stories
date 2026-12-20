@@ -21,8 +21,7 @@ import { useWorkspace } from '../Workspace';
 const TransferStatusBadge = makeStatusBadge<Transfer['status']>({ DRAFT: 'muted', IN_TRANSIT: 'info', RECEIVED: 'ok', CANCELLED: 'muted' }, label);
 
 /** Asked before what was scanned in a transfer dialog is thrown away (in the app's own dialog, starting on "keep"). */
-const discardScanned = () =>
-  confirmAsk({ title: lt.transferDiscardTitle, message: lt.transferDiscard, confirmLabel: lt.transferDiscardYes, cancelLabel: lt.transferKeepScanning, danger: true });
+const discardScanned = () => confirmAsk({ title: lt.transferDiscardTitle, message: lt.transferDiscard, confirmLabel: lt.transferDiscardYes, cancelLabel: lt.transferKeepScanning, danger: true });
 
 /**
  * A scanner types into whatever has the keyboard and ends with Enter. In these dialogs only the scan field may take
@@ -286,17 +285,7 @@ const NOT_ARRIVED: Line = { arrived: false, condition: '', damaged: false };
  * Receives a transfer from its own list of copies: the destination can't read a copy while it travels, so scans
  * are matched against the labels and codes kept on the transfer. A scan that matches nothing is refused at once.
  */
-export function ReceiveDialog({
-  orgId,
-  transfer,
-  onClose,
-  onSaved,
-}: {
-  orgId: string;
-  transfer: Transfer;
-  onClose: () => void;
-  onSaved: (receipt: TransferReceipt, count: number) => void;
-}) {
+export function ReceiveDialog({ orgId, transfer, onClose, onSaved }: { orgId: string; transfer: Transfer; onClose: () => void; onSaved: (receipt: TransferReceipt, count: number) => void }) {
   const { claims } = useAuth();
   const pending = transfer.items.filter((i) => !i.received);
   const [lines, setLines] = useState<Record<string, Line>>({});
@@ -420,7 +409,15 @@ function BranchTransfers({ orgId, branchId }: { orgId: string; branchId: string 
   return (
     <>
       <div className="page-header-row">
-        <Tabs idBase={tabsId} tabs={[{ value: 'in', label: lt.incoming }, { value: 'out', label: lt.outgoing }]} value={dir} onChange={setDir} />
+        <Tabs
+          idBase={tabsId}
+          tabs={[
+            { value: 'in', label: lt.incoming },
+            { value: 'out', label: lt.outgoing },
+          ]}
+          value={dir}
+          onChange={setDir}
+        />
         {manage && (
           <button
             type="button"
@@ -479,9 +476,7 @@ function BranchTransfers({ orgId, branchId }: { orgId: string; branchId: string 
                 {list.data.map((tr) => (
                   <tr key={tr.id}>
                     <td>{branchName(dir === 'in' ? tr.fromBranchId : tr.toBranchId)}</td>
-                    <td className="small">
-                      {tr.items.map((i) => `${i.code}${i.received ? ' ✓' : ''}`).join(', ')}
-                    </td>
+                    <td className="small">{tr.items.map((i) => `${i.code}${i.received ? ' ✓' : ''}`).join(', ')}</td>
                     <td>
                       <TransferStatusBadge status={tr.status} />
                     </td>
@@ -526,7 +521,17 @@ function BranchTransfers({ orgId, branchId }: { orgId: string; branchId: string 
             </table>
           </TableWrap>
         )}
-        {creating && <NewTransferDialog orgId={orgId} fromBranchId={branchId} onClose={() => setCreating(false)} onSaved={() => { setDir('out'); list.reload(); }} />}
+        {creating && (
+          <NewTransferDialog
+            orgId={orgId}
+            fromBranchId={branchId}
+            onClose={() => setCreating(false)}
+            onSaved={() => {
+              setDir('out');
+              list.reload();
+            }}
+          />
+        )}
         {receiving && (
           <ReceiveDialog
             orgId={orgId}
@@ -539,8 +544,17 @@ function BranchTransfers({ orgId, branchId }: { orgId: string; branchId: string 
           />
         )}
         {cancelling && (
-          <ConfirmWithReason title={`${t.cancel}?`} body="" confirmLabel={t.cancel} onClose={() => setCancelling(null)}
-            onConfirm={async (reason) => { await command('transfers-cancel', { orgId, transferId: cancelling.id, reason }); list.reload(); setCancelling(null); }} />
+          <ConfirmWithReason
+            title={`${t.cancel}?`}
+            body=""
+            confirmLabel={t.cancel}
+            onClose={() => setCancelling(null)}
+            onConfirm={async (reason) => {
+              await command('transfers-cancel', { orgId, transferId: cancelling.id, reason });
+              list.reload();
+              setCancelling(null);
+            }}
+          />
         )}
       </TabPanel>
     </>

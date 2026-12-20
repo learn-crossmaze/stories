@@ -2,7 +2,18 @@
 import { useState } from 'react';
 
 import { errorText } from '../../data/api';
-import { archiveTemplate, type LetterTemplate, listTemplates, previewTemplate, publishTemplate, saveTemplate, type TemplateDefaults, templateDefaults, type TemplateText, usedPlaceholders } from '../../data/letterTemplates';
+import {
+  archiveTemplate,
+  type LetterTemplate,
+  listTemplates,
+  previewTemplate,
+  publishTemplate,
+  saveTemplate,
+  type TemplateDefaults,
+  templateDefaults,
+  type TemplateText,
+  usedPlaceholders,
+} from '../../data/letterTemplates';
 import type { LetterKind } from '../../data/offers';
 import { Badge, ErrorState, Icon, makeStatusBadge, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
@@ -17,10 +28,27 @@ const TemplateStatusBadge = makeStatusBadge<string>({ DRAFT: 'info', PUBLISHED: 
 
 type Draft = TemplateText & { templateId?: string; branchId: string | null };
 
-function TemplateDialog({ orgId, draft, defaults, published, onClose, onSaved }: { orgId: string; draft: Draft; defaults: TemplateDefaults; published: boolean; onClose: () => void; onSaved: (msg: string) => void }) {
+function TemplateDialog({
+  orgId,
+  draft,
+  defaults,
+  published,
+  onClose,
+  onSaved,
+}: {
+  orgId: string;
+  draft: Draft;
+  defaults: TemplateDefaults;
+  published: boolean;
+  onClose: () => void;
+  onSaved: (msg: string) => void;
+}) {
   const { branches } = useWorkspace();
   const [f, setF] = useState<Draft>(draft);
-  const set = <K extends keyof Draft>(k: K) => (v: Draft[K]) => setF((x) => ({ ...x, [k]: v }));
+  const set =
+    <K extends keyof Draft>(k: K) =>
+    (v: Draft[K]) =>
+      setF((x) => ({ ...x, [k]: v }));
   const [touched, setTouched] = useState(false);
   const { pending: busy, error, run: act } = useAction();
   const unknown = usedPlaceholders(`${f.subject}\n${f.body}`).filter((p) => !(p in defaults.placeholders));
@@ -142,7 +170,11 @@ export function LetterTemplatesSection({ orgId }: { orgId: string }) {
         <h2 className="sr-only" id="tpl-h">
           {ht.navLetterTemplates}
         </h2>
-        <button type="button" className="btn btn-filled" onClick={() => setEditing({ draft: { name: '', kind: 'CUSTOM', subject: '', body: 'Dear {{firstName}},\n\n', acceptance: false, branchId: null }, published: false })}>
+        <button
+          type="button"
+          className="btn btn-filled"
+          onClick={() => setEditing({ draft: { name: '', kind: 'CUSTOM', subject: '', body: 'Dear {{firstName}},\n\n', acceptance: false, branchId: null }, published: false })}
+        >
           <Icon name="plus" /> {ht.tplNew}
         </button>
       </div>
@@ -200,7 +232,12 @@ export function LetterTemplatesSection({ orgId }: { orgId: string }) {
                   <td className="cell-actions">
                     {x.status !== 'ARCHIVED' && (
                       <>
-                        <button type="button" className="btn btn-text" onClick={() => setEditing({ draft: { ...copy(x, x.branchId), templateId: x.id }, published: x.status === 'PUBLISHED' })} aria-label={`${t.edit} ${x.name}`}>
+                        <button
+                          type="button"
+                          className="btn btn-text"
+                          onClick={() => setEditing({ draft: { ...copy(x, x.branchId), templateId: x.id }, published: x.status === 'PUBLISHED' })}
+                          aria-label={`${t.edit} ${x.name}`}
+                        >
                           {t.edit}
                         </button>
                         {x.status === 'DRAFT' && (
@@ -209,7 +246,12 @@ export function LetterTemplatesSection({ orgId }: { orgId: string }) {
                           </button>
                         )}
                         {!x.branchId && (
-                          <button type="button" className="btn btn-text" onClick={() => setEditing({ draft: copy(x, null, `${x.name} (branch)`), published: false })} aria-label={`${ht.tplCopyForBranch} ${x.name}`}>
+                          <button
+                            type="button"
+                            className="btn btn-text"
+                            onClick={() => setEditing({ draft: copy(x, null, `${x.name} (branch)`), published: false })}
+                            aria-label={`${ht.tplCopyForBranch} ${x.name}`}
+                          >
                             {ht.tplCopyForBranch}
                           </button>
                         )}

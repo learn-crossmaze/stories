@@ -44,9 +44,33 @@ function SettingsForm({ orgId, settings, standard, canEdit, onSaved }: { orgId: 
     <section className="card" aria-labelledby="purchasing-settings">
       <h2 id="purchasing-settings">{pu.navSettings}</h2>
       <Form onSubmit={submit} issues={issues} className="form-grid">
-        <TextField name="selfApproveMinor" label={pu.selfApprove} hint={`${pu.selfApproveHint} ${pu.standard(money(standard.selfApproveMinor))}`} value={self} onChange={setSelf} error={err('self')} disabled={!canEdit} />
-        <TextField name="branchLimitMinor" label={pu.branchLimit} hint={`${pu.branchLimitHint} ${pu.standard(money(standard.branchLimitMinor))}`} value={branch} onChange={setBranch} error={err('branch')} disabled={!canEdit} />
-        <TextField name="billToleranceMinor" label={pu.tolerance} hint={`${pu.toleranceHint} ${pu.standard(money(standard.billToleranceMinor))}`} value={tolerance} onChange={setTolerance} error={err('tolerance')} disabled={!canEdit} />
+        <TextField
+          name="selfApproveMinor"
+          label={pu.selfApprove}
+          hint={`${pu.selfApproveHint} ${pu.standard(money(standard.selfApproveMinor))}`}
+          value={self}
+          onChange={setSelf}
+          error={err('self')}
+          disabled={!canEdit}
+        />
+        <TextField
+          name="branchLimitMinor"
+          label={pu.branchLimit}
+          hint={`${pu.branchLimitHint} ${pu.standard(money(standard.branchLimitMinor))}`}
+          value={branch}
+          onChange={setBranch}
+          error={err('branch')}
+          disabled={!canEdit}
+        />
+        <TextField
+          name="billToleranceMinor"
+          label={pu.tolerance}
+          hint={`${pu.toleranceHint} ${pu.standard(money(standard.billToleranceMinor))}`}
+          value={tolerance}
+          onChange={setTolerance}
+          error={err('tolerance')}
+          disabled={!canEdit}
+        />
         <TextField name="gstin" label={pu.orgGstin} hint={pu.orgGstinHint} value={gstin} onChange={setGstin} disabled={!canEdit} />
         <div className="span-2">
           <TextArea name="terms" label={pu.terms} value={terms} onChange={setTerms} rows={3} />

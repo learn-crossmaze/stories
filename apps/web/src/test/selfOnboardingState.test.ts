@@ -72,7 +72,11 @@ describe('the person’s own record and self-onboarding status', () => {
     expect(s.status).toMatchObject({ total: 4, done: 2 });
     expect(s.status?.items[0]).toMatchObject({ key: 'offer', done: true });
     // A declined offer, or one whose date has passed, is HR's to settle: no item nags about it.
-    for (const other of [{ ...offer, acceptance: { status: 'DECLINED' } }, { ...offer, acceptBy: '2020-01-01' }, { ...offer, status: 'WITHDRAWN' }]) {
+    for (const other of [
+      { ...offer, acceptance: { status: 'DECLINED' } },
+      { ...offer, acceptBy: '2020-01-01' },
+      { ...offer, status: 'WITHDRAWN' },
+    ]) {
       read.myOffers.mockResolvedValue([other]);
       expect((await myOnboardingState('o1', 'u1')).status?.items.map((i) => i.key)).not.toContain('offer');
     }

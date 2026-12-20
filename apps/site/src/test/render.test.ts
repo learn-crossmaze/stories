@@ -1,7 +1,35 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PublicSnapshot } from '../data';
-import { ageShelves, audienceLine, bookCard, bookDialog, branchCard, branchesSection, contactsSection, coverColour, esc, findBook, faqsHtml, formatPhone, genreChips, hoursLines, plansSection, postsStrip, priceNote, promoBar, promotionsFor, reason, ribbon, rupees, shelf, socialLinks, statsLine, time12, whatsappUrl } from '../render';
+import {
+  ageShelves,
+  audienceLine,
+  bookCard,
+  bookDialog,
+  branchCard,
+  branchesSection,
+  contactsSection,
+  coverColour,
+  esc,
+  findBook,
+  faqsHtml,
+  formatPhone,
+  genreChips,
+  hoursLines,
+  plansSection,
+  postsStrip,
+  priceNote,
+  promoBar,
+  promotionsFor,
+  reason,
+  ribbon,
+  rupees,
+  shelf,
+  socialLinks,
+  statsLine,
+  time12,
+  whatsappUrl,
+} from '../render';
 
 const snapshot = (over: Partial<PublicSnapshot> = {}): PublicSnapshot => ({
   generatedAt: '2026-11-10T10:00:00Z',
@@ -10,8 +38,14 @@ const snapshot = (over: Partial<PublicSnapshot> = {}): PublicSnapshot => ({
   branches: [],
   plans: [
     {
-      id: 'p1', orgId: 'corp', name: 'Reader', description: 'For busy readers', booksAtATime: 3, depositMinor: 100000,
-      audiences: ['TEENS', 'ADULTS'], homeDelivery: true,
+      id: 'p1',
+      orgId: 'corp',
+      name: 'Reader',
+      description: 'For busy readers',
+      booksAtATime: 3,
+      depositMinor: 100000,
+      audiences: ['TEENS', 'ADULTS'],
+      homeDelivery: true,
       prices: [
         { duration: 'MONTHLY', months: 1, listPriceMinor: 40000, priceMinor: 36000, discountLabel: '10% off' },
         { duration: 'ANNUAL', months: 12, listPriceMinor: 400000, priceMinor: 400000, discountLabel: null },
@@ -94,7 +128,10 @@ describe('plans', () => {
 
   it('groups plans by organization only when several sell plans', () => {
     const two = snapshot({
-      orgs: [{ id: 'corp', name: 'Stories for All', type: 'CORPORATE' }, { id: 'fr', name: 'Stories Pune', type: 'FRANCHISE' }],
+      orgs: [
+        { id: 'corp', name: 'Stories for All', type: 'CORPORATE' },
+        { id: 'fr', name: 'Stories Pune', type: 'FRANCHISE' },
+      ],
       plans: [snapshot().plans[0], { ...snapshot().plans[0], id: 'p2', orgId: 'fr', name: 'Pune Reader' }],
     });
     expect(plansSection(two, 'x')).toContain('class="group-title">Stories Pune');
@@ -106,9 +143,15 @@ describe('plans', () => {
 describe('branches', () => {
   it('shows address, hours, delivery and a call link', () => {
     const html = branchCard({
-      id: 'b1', orgId: 'corp', name: 'Central', phone: '+91 80 1234 5678', email: 'central@storiesforall.in',
+      id: 'b1',
+      orgId: 'corp',
+      name: 'Central',
+      phone: '+91 80 1234 5678',
+      email: 'central@storiesforall.in',
       address: { line1: '12 MG Road', line2: '', city: 'Bengaluru', state: 'Karnataka', postalCode: '560001' },
-      hours: [{ day: 'MON', open: '10:00', close: '19:00' }], weeklyOffs: ['SUN'], delivery: { offered: true, feeMinor: 5000 },
+      hours: [{ day: 'MON', open: '10:00', close: '19:00' }],
+      weeklyOffs: ['SUN'],
+      delivery: { offered: true, feeMinor: 5000 },
     });
     expect(html).toContain('href="tel:+918012345678"');
     expect(html).toContain('Home delivery: ₹50 a visit');
@@ -117,9 +160,15 @@ describe('branches', () => {
   });
 
   const branch = {
-    id: 'b1', orgId: 'corp', name: 'Central', phone: '7259921508', email: null,
+    id: 'b1',
+    orgId: 'corp',
+    name: 'Central',
+    phone: '7259921508',
+    email: null,
     address: { line1: '12 MG Road', line2: '', city: 'Bengaluru', state: 'Karnataka', postalCode: '560001' },
-    hours: [], weeklyOffs: [], delivery: { offered: false, feeMinor: 0 },
+    hours: [],
+    weeklyOffs: [],
+    delivery: { offered: false, feeMinor: 0 },
   };
 
   it('writes phone numbers the way people read them and offers WhatsApp for mobiles', () => {
@@ -145,7 +194,16 @@ describe('branches', () => {
 });
 
 describe('book shelves', () => {
-  const book = (id: string, over: Record<string, unknown> = {}) => ({ id, title: `Title ${id}`, authors: ['Ruskin Bond'], coverUrl: null, ageGroup: 'CHILDREN', genres: ['FICTION'], count: 3, ...over });
+  const book = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    title: `Title ${id}`,
+    authors: ['Ruskin Bond'],
+    coverUrl: null,
+    ageGroup: 'CHILDREN',
+    genres: ['FICTION'],
+    count: 3,
+    ...over,
+  });
   const withShowcase = (over: Record<string, unknown> = {}) =>
     snapshot({ showcase: { generatedAt: '', trending: [], popular: [], newArrivals: [], mostWanted: [], byAge: { CHILDREN: [], TEENS: [], ADULTS: [] }, genres: [], ...over } as never });
 
@@ -203,10 +261,21 @@ describe('book shelves', () => {
 
 describe('what the Website section published', () => {
   const promo = (over: Record<string, unknown> = {}) => ({
-    id: 'p1', title: 'Diwali <offer>', message: 'One month free', placement: 'BAR', image: null, cta: { label: 'Join', url: 'javascript:alert(1)' },
-    code: 'DIWALI25', branchIds: [], tone: 'SUN', startOn: '2026-11-01', endOn: '2026-11-20', ...over,
+    id: 'p1',
+    title: 'Diwali <offer>',
+    message: 'One month free',
+    placement: 'BAR',
+    image: null,
+    cta: { label: 'Join', url: 'javascript:alert(1)' },
+    code: 'DIWALI25',
+    branchIds: [],
+    tone: 'SUN',
+    startOn: '2026-11-01',
+    endOn: '2026-11-20',
+    ...over,
   });
-  const site = (over: Record<string, unknown> = {}) => ({ social: { instagram: '', facebook: '', youtube: '', x: '' }, faqs: [], greetings: null, promotions: [], branchPages: {}, posts: [], ...over }) as never;
+  const site = (over: Record<string, unknown> = {}) =>
+    ({ social: { instagram: '', facebook: '', youtube: '', x: '' }, faqs: [], greetings: null, promotions: [], branchPages: {}, posts: [], ...over }) as never;
 
   it('shows site-wide offers everywhere and branch offers only on that branch’s page', () => {
     const s = site({ promotions: [promo(), promo({ id: 'p2', branchIds: ['b1'] }), promo({ id: 'p3', placement: 'HOME' })] });
@@ -219,12 +288,25 @@ describe('what the Website section published', () => {
   });
 
   it('links branch cards to their pages, and lists posts, questions and social links', () => {
-    const b = { id: 'b1', orgId: 'corp', name: 'Central', phone: null, email: null, address: { line1: '1 Road', line2: '', city: 'Bengaluru', state: 'KA', postalCode: '560001' }, hours: [], weeklyOffs: [], delivery: { offered: false, feeMinor: 0 } };
+    const b = {
+      id: 'b1',
+      orgId: 'corp',
+      name: 'Central',
+      phone: null,
+      email: null,
+      address: { line1: '1 Road', line2: '', city: 'Bengaluru', state: 'KA', postalCode: '560001' },
+      hours: [],
+      weeklyOffs: [],
+      delivery: { offered: false, feeMinor: 0 },
+    };
     expect(branchCard(b, { slug: 'central', tagline: 'Our first library' })).toContain('<a href="/branches/central">Central</a>');
-    const s = snapshot({ site: site({
-      posts: [{ slug: 'rainy-days', title: 'Rainy days', summary: '', design: 'BOOKLIST', cover: null, date: '2026-11-10', author: '', tags: [] }],
-      faqs: [{ q: 'Can I pause?', a: 'Yes.' }], social: { instagram: 'https://instagram.com/stories', facebook: 'javascript:x', youtube: '', x: '' },
-    }) });
+    const s = snapshot({
+      site: site({
+        posts: [{ slug: 'rainy-days', title: 'Rainy days', summary: '', design: 'BOOKLIST', cover: null, date: '2026-11-10', author: '', tags: [] }],
+        faqs: [{ q: 'Can I pause?', a: 'Yes.' }],
+        social: { instagram: 'https://instagram.com/stories', facebook: 'javascript:x', youtube: '', x: '' },
+      }),
+    });
     expect(postsStrip(s)).toContain('href="/blog/rainy-days"');
     expect(postsStrip(s)).toContain('Book list · 10 Nov');
     expect(postsStrip(snapshot())).toBe('');

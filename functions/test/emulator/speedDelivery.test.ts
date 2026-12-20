@@ -38,7 +38,13 @@ const audits = (action: string) => auditEntries(org, action);
 
 async function acquire(title: string) {
   const { bookId } = await call<{ bookId: string }>(catalog.create, sa, {
-    title, isbn: '', authorIds: [authorId], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE',
+    title,
+    isbn: '',
+    authorIds: [authorId],
+    language: 'en',
+    genres: ['FICTION'],
+    ageGroup: 'ADULTS',
+    readingLevel: 'INTERMEDIATE',
   });
   return (await call<{ codes: string[] }>(copies.acquire, lib, { orgId: org, branchId: central, bookId, quantity: 1, acquisitionCostMinor: 30000 })).codes[0];
 }
@@ -56,11 +62,31 @@ async function subscriber(fullName: string, extra: Record<string, unknown> = {})
 }
 const settings = (branchId = central, extra: Record<string, unknown> = {}) =>
   call(dsettings.saveSettings, sa, {
-    orgId: org, branchId, enabled: true, feeMinor: 0, pincodes: ['560001'], slots: [], location: { lat: 12.975, lng: 77.6 },
-    methods: { OWN: true, MANUAL: true }, couriers: {}, ...extra,
+    orgId: org,
+    branchId,
+    enabled: true,
+    feeMinor: 0,
+    pincodes: ['560001'],
+    slots: [],
+    location: { lat: 12.975, lng: 77.6 },
+    methods: { OWN: true, MANUAL: true },
+    couriers: {},
+    ...extra,
   });
 const request = async (memberId: string, extra: Record<string, unknown> = {}, by = lib) =>
-  (await call<{ deliveryId: string }>(orders.create, by, { orgId: org, branchId: central, memberId, kind: 'DELIVER', date: istDate(1), slot: null, address: home, note: 'Any two adventure books', ...extra })).deliveryId;
+  (
+    await call<{ deliveryId: string }>(orders.create, by, {
+      orgId: org,
+      branchId: central,
+      memberId,
+      kind: 'DELIVER',
+      date: istDate(1),
+      slot: null,
+      address: home,
+      note: 'Any two adventure books',
+      ...extra,
+    })
+  ).deliveryId;
 const send = (deliveryId: string, barcodes: string[], extra: Record<string, unknown> = {}) =>
   call(orders.dispatch, lib, { orgId: org, deliveryId, method: 'OWN', riderUid: rider.uid, barcodes, ...extra });
 
@@ -76,10 +102,17 @@ beforeEach(async () => {
   await call(staff.setRoles, sa, { orgId: org, email: libNorth.email, roles: ['LIBRARIAN'], branchIds: [north] });
   await call(staff.setRoles, sa, { orgId: org, email: rider.email, roles: ['DELIVERY_PERSON'], branchIds: [central] });
   authorId = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Ruskin Bond' })).id;
-  planId = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Home Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 0, maxSimultaneousBooks: 2,
-    audiences: ['CHILDREN', 'TEENS', 'ADULTS'], deliveryEligible: true,
-  })).planId;
+  planId = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Home Two',
+      options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+      depositMinor: 0,
+      maxSimultaneousBooks: 2,
+      audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
+      deliveryEligible: true,
+    })
+  ).planId;
 });
 afterEach(() => setCourierTransport(null));
 
@@ -117,13 +150,21 @@ describe('the board and its counts', () => {
     expect(plain.closed).toEqual([]);
     const full = await call<Board>(lists.list, lib, { ...at, closed: true }, null);
     expect(full.open.map((d) => d.id).sort()).toEqual(plain.open.map((d) => d.id).sort());
-    expect(full.closed.map((d) => [d.id, d.status]).sort()).toEqual([[dDone, 'COMPLETED'], [dDropped, 'CANCELLED']].sort());
+    expect(full.closed.map((d) => [d.id, d.status]).sort()).toEqual(
+      [
+        [dDone, 'COMPLETED'],
+        [dDropped, 'CANCELLED'],
+      ].sort(),
+    );
     expect(full.closed.map((d) => d.id)).not.toContain(dNorth);
     expect(await failure(call(lists.list, libNorth, { ...at, closed: true }, null))).toBe('FORBIDDEN');
 
     // The rider's bags come back together: each is received by its own command, with its own audit entry.
     const received = await Promise.all([dBackA, dBackB].map((deliveryId) => call<{ status: string; returned: number }>(orders.receive, lib, { orgId: org, deliveryId })));
-    expect(received).toEqual([{ status: 'FAILED', returned: 1 }, { status: 'FAILED', returned: 1 }]);
+    expect(received).toEqual([
+      { status: 'FAILED', returned: 1 },
+      { status: 'FAILED', returned: 1 },
+    ]);
     expect((await audits('delivery.receive')).map((a) => a.entityId).sort()).toEqual([dBackA, dBackB].sort());
     for (const m of [backA, backB]) expect(await get(`members/${m}`)).toMatchObject({ activeLoanCount: 0 });
     // A bag someone else has just received is refused, not returned twice.
@@ -186,7 +227,11 @@ describe('courier orders refreshed together', () => {
       return { status: 200, body: JSON.stringify({ order_id: orderId, status: 'accepted' }) };
     });
     const ids: string[] = [];
-    for (const [name, title] of [['Asha Rao', 'Angry River'], ['Ravi Kumar', 'The Night Train'], ['Nita Shah', 'Cherry Tree']]) {
+    for (const [name, title] of [
+      ['Asha Rao', 'Angry River'],
+      ['Ravi Kumar', 'The Night Train'],
+      ['Nita Shah', 'Cherry Tree'],
+    ]) {
       const deliveryId = await request(await subscriber(name));
       await call(orders.dispatch, lib, { orgId: org, deliveryId, method: 'PORTER', barcodes: [await acquire(title)] });
       ids.push(deliveryId);

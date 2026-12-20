@@ -21,7 +21,14 @@ export const incidentMachine = new StateMachine<IncidentStatus>({
   transitions: [
     { from: 'REPORTED', to: 'IN_HAND', note: 'Given to someone to handle.', permission: 'incidents.manage', action: 'incident.assign' },
     { from: 'REPORTED', to: 'CLOSED', note: 'Closed with an outcome, nothing more to follow up.', permission: 'incidents.manage', action: 'incident.close' },
-    { from: 'IN_HAND', to: 'CLOSED', note: 'Closed with an outcome by its handler or a manager, once its actions are done.', permission: 'incidents.manage', by: ['employee'], action: 'incident.close' },
+    {
+      from: 'IN_HAND',
+      to: 'CLOSED',
+      note: 'Closed with an outcome by its handler or a manager, once its actions are done.',
+      permission: 'incidents.manage',
+      by: ['employee'],
+      action: 'incident.close',
+    },
     { from: 'CLOSED', to: 'IN_HAND', note: 'Opened again with a reason.', permission: 'incidents.manage', action: 'incident.reopen' },
   ],
 });

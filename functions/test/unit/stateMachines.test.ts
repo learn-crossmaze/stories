@@ -79,7 +79,11 @@ function checkPairs(m: StateMachine<string>, allowed: string[]) {
       const ok = moves.has(`${from}>${to}`);
       expect(m.canMove(from, to), `${m.name} ${from}>${to}`).toBe(ok);
       if (ok) expect(m.assert(from, to)).toBe(to);
-      else expect(refusal(() => m.assert(from, to)), `${m.name} ${from}>${to}`).toMatchObject(INVALID);
+      else
+        expect(
+          refusal(() => m.assert(from, to)),
+          `${m.name} ${from}>${to}`,
+        ).toMatchObject(INVALID);
     }
   }
   // Every declared move is one of those listed.
@@ -95,7 +99,10 @@ function checkInitial(m: StateMachine<string>, initial: string[]) {
     else expect(refusal(() => m.start(to))).toMatchObject(INVALID);
     for (const missing of [null, undefined, '']) {
       expect(m.canMove(missing as unknown as string, to), `${m.name} ${String(missing)}>${to}`).toBe(false);
-      expect(refusal(() => m.assert(missing as unknown as string, to)), `${m.name} ${String(missing)}>${to}`).toMatchObject(INVALID);
+      expect(
+        refusal(() => m.assert(missing as unknown as string, to)),
+        `${m.name} ${String(missing)}>${to}`,
+      ).toMatchObject(INVALID);
     }
   }
 }
@@ -105,12 +112,29 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     machine: copyMachine,
     initial: ['AVAILABLE'],
     moves: [
-      'AVAILABLE>RESERVED', 'AVAILABLE>ISSUED', 'AVAILABLE>IN_TRANSIT', 'AVAILABLE>UNDER_INSPECTION', 'AVAILABLE>DAMAGED', 'AVAILABLE>LOST', 'AVAILABLE>RETIRED',
-      'RESERVED>AVAILABLE', 'RESERVED>ISSUED', 'ISSUED>UNDER_INSPECTION', 'ISSUED>LOST',
+      'AVAILABLE>RESERVED',
+      'AVAILABLE>ISSUED',
+      'AVAILABLE>IN_TRANSIT',
+      'AVAILABLE>UNDER_INSPECTION',
+      'AVAILABLE>DAMAGED',
+      'AVAILABLE>LOST',
+      'AVAILABLE>RETIRED',
+      'RESERVED>AVAILABLE',
+      'RESERVED>ISSUED',
+      'ISSUED>UNDER_INSPECTION',
+      'ISSUED>LOST',
       // 2026-12-19: a loan brought in by an import, rolled back before anything else happened to it (imports/rollback.ts).
       'ISSUED>AVAILABLE',
-      'IN_TRANSIT>AVAILABLE', 'IN_TRANSIT>DAMAGED', 'IN_TRANSIT>UNDER_INSPECTION', 'UNDER_INSPECTION>AVAILABLE', 'UNDER_INSPECTION>DAMAGED',
-      'DAMAGED>AVAILABLE', 'DAMAGED>RETIRED', 'DAMAGED>LOST', 'LOST>UNDER_INSPECTION', 'LOST>RETIRED',
+      'IN_TRANSIT>AVAILABLE',
+      'IN_TRANSIT>DAMAGED',
+      'IN_TRANSIT>UNDER_INSPECTION',
+      'UNDER_INSPECTION>AVAILABLE',
+      'UNDER_INSPECTION>DAMAGED',
+      'DAMAGED>AVAILABLE',
+      'DAMAGED>RETIRED',
+      'DAMAGED>LOST',
+      'LOST>UNDER_INSPECTION',
+      'LOST>RETIRED',
     ],
   },
   { machine: loanMachine, initial: ['ACTIVE'], moves: ['ACTIVE>RETURNED', 'ACTIVE>LOST'] },
@@ -133,10 +157,7 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
   {
     machine: refundMachine,
     initial: ['PROCESSING', 'SUCCESS'],
-    moves: [
-      'PROCESSING>SUCCESS', 'PROCESSING>PENDING', 'PROCESSING>FAILED', 'PENDING>SUCCESS', 'PENDING>FAILED',
-      'FAILED>NEEDS_ATTENTION', 'NEEDS_ATTENTION>FAILED',
-    ],
+    moves: ['PROCESSING>SUCCESS', 'PROCESSING>PENDING', 'PROCESSING>FAILED', 'PENDING>SUCCESS', 'PENDING>FAILED', 'FAILED>NEEDS_ATTENTION', 'NEEDS_ATTENTION>FAILED'],
   },
   { machine: depositAdjustmentMachine, initial: ['PENDING'], moves: ['PENDING>APPROVED', 'PENDING>REJECTED'] },
   // 2026-12-18: a refund above the limit waits for a second person (docs/DECISIONS.md D40).
@@ -145,28 +166,34 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
   {
     machine: deliveryMachine,
     initial: ['REQUESTED'],
-    moves: [
-      'REQUESTED>OUT', 'REQUESTED>CANCELLED', 'OUT>RETURNING', 'OUT>COMPLETED', 'OUT>FAILED', 'OUT>CANCELLED',
-      'RETURNING>COMPLETED', 'RETURNING>FAILED',
-    ],
+    moves: ['REQUESTED>OUT', 'REQUESTED>CANCELLED', 'OUT>RETURNING', 'OUT>COMPLETED', 'OUT>FAILED', 'OUT>CANCELLED', 'RETURNING>COMPLETED', 'RETURNING>FAILED'],
   },
   {
     machine: courierMachine,
     initial: ['BOOKING'],
     moves: [
-      'BOOKING>BOOKED', 'BOOKING>BOOKING_FAILED', 'BOOKING_FAILED>BOOKED', 'BOOKING_FAILED>BOOKING_FAILED',
-      'BOOKED>ASSIGNED', 'BOOKED>IN_TRANSIT', 'BOOKED>DELIVERED', 'BOOKED>CANCELLED',
-      'ASSIGNED>BOOKED', 'ASSIGNED>IN_TRANSIT', 'ASSIGNED>DELIVERED', 'ASSIGNED>CANCELLED',
-      'IN_TRANSIT>DELIVERED', 'IN_TRANSIT>CANCELLED', 'CANCELLED>BOOKED', 'CANCELLED>BOOKING_FAILED',
+      'BOOKING>BOOKED',
+      'BOOKING>BOOKING_FAILED',
+      'BOOKING_FAILED>BOOKED',
+      'BOOKING_FAILED>BOOKING_FAILED',
+      'BOOKED>ASSIGNED',
+      'BOOKED>IN_TRANSIT',
+      'BOOKED>DELIVERED',
+      'BOOKED>CANCELLED',
+      'ASSIGNED>BOOKED',
+      'ASSIGNED>IN_TRANSIT',
+      'ASSIGNED>DELIVERED',
+      'ASSIGNED>CANCELLED',
+      'IN_TRANSIT>DELIVERED',
+      'IN_TRANSIT>CANCELLED',
+      'CANCELLED>BOOKED',
+      'CANCELLED>BOOKING_FAILED',
     ],
   },
   {
     machine: whatsAppMachine,
     initial: ['QUEUED'],
-    moves: [
-      'QUEUED>SENDING', 'SENDING>SENT', 'SENDING>QUEUED', 'SENDING>SKIPPED', 'SENDING>FAILED',
-      'SENT>DELIVERED', 'SENT>READ', 'DELIVERED>READ', 'SENT>FAILED', 'DELIVERED>FAILED',
-    ],
+    moves: ['QUEUED>SENDING', 'SENDING>SENT', 'SENDING>QUEUED', 'SENDING>SKIPPED', 'SENDING>FAILED', 'SENT>DELIVERED', 'SENT>READ', 'DELIVERED>READ', 'SENT>FAILED', 'DELIVERED>FAILED'],
   },
   {
     machine: emailMachine,
@@ -205,8 +232,14 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     machine: employeeMachine,
     initial: ['DRAFT', 'ACTIVE'],
     moves: [
-      'DRAFT>ONBOARDING', 'ONBOARDING>ACTIVE', 'ACTIVE>NOTICE_PERIOD', 'NOTICE_PERIOD>ACTIVE', 'ACTIVE>OFFBOARDING',
-      'NOTICE_PERIOD>OFFBOARDING', 'OFFBOARDING>OFFBOARDED', 'OFFBOARDED>ONBOARDING',
+      'DRAFT>ONBOARDING',
+      'ONBOARDING>ACTIVE',
+      'ACTIVE>NOTICE_PERIOD',
+      'NOTICE_PERIOD>ACTIVE',
+      'ACTIVE>OFFBOARDING',
+      'NOTICE_PERIOD>OFFBOARDING',
+      'OFFBOARDING>OFFBOARDED',
+      'OFFBOARDED>ONBOARDING',
     ],
   },
   // 2026-12-19: resignations handed in from one's own login (docs/DECISIONS.md D65) and hiring (D66).
@@ -216,9 +249,19 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     machine: jobApplicationMachine,
     initial: ['NEW'],
     moves: [
-      'NEW>SHORTLISTED', 'SHORTLISTED>INTERVIEW_BOOKED', 'INTERVIEWED>INTERVIEW_BOOKED', 'INTERVIEW_BOOKED>SHORTLISTED', 'INTERVIEW_BOOKED>INTERVIEWED',
-      'SHORTLISTED>OFFERED', 'INTERVIEWED>OFFERED', 'OFFERED>JOINED', 'NEW>REJECTED', 'SHORTLISTED>REJECTED', 'INTERVIEW_BOOKED>REJECTED',
-      'INTERVIEWED>REJECTED', 'OFFERED>REJECTED',
+      'NEW>SHORTLISTED',
+      'SHORTLISTED>INTERVIEW_BOOKED',
+      'INTERVIEWED>INTERVIEW_BOOKED',
+      'INTERVIEW_BOOKED>SHORTLISTED',
+      'INTERVIEW_BOOKED>INTERVIEWED',
+      'SHORTLISTED>OFFERED',
+      'INTERVIEWED>OFFERED',
+      'OFFERED>JOINED',
+      'NEW>REJECTED',
+      'SHORTLISTED>REJECTED',
+      'INTERVIEW_BOOKED>REJECTED',
+      'INTERVIEWED>REJECTED',
+      'OFFERED>REJECTED',
     ],
   },
   { machine: interviewMachine, initial: ['BOOKED'], moves: ['BOOKED>DONE', 'BOOKED>CANCELLED'] },
@@ -226,8 +269,16 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     machine: hrDocumentMachine,
     initial: ['PENDING', 'VERIFIED'],
     moves: [
-      'PENDING>VERIFIED', 'PENDING>REJECTED', 'VERIFIED>EXPIRED', 'VERIFIED>SUPERSEDED', 'EXPIRED>SUPERSEDED',
-      'PENDING>REMOVED', 'REJECTED>REMOVED', 'VERIFIED>REMOVED', 'EXPIRED>REMOVED', 'SUPERSEDED>REMOVED',
+      'PENDING>VERIFIED',
+      'PENDING>REJECTED',
+      'VERIFIED>EXPIRED',
+      'VERIFIED>SUPERSEDED',
+      'EXPIRED>SUPERSEDED',
+      'PENDING>REMOVED',
+      'REJECTED>REMOVED',
+      'VERIFIED>REMOVED',
+      'EXPIRED>REMOVED',
+      'SUPERSEDED>REMOVED',
     ],
   },
   { machine: letterMachine, initial: ['RELEASED'], moves: ['RELEASED>SUPERSEDED', 'RELEASED>WITHDRAWN'] },
@@ -270,12 +321,25 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     machine: purchaseOrderMachine,
     initial: ['DRAFT', 'PENDING', 'APPROVED'],
     moves: [
-      'DRAFT>PENDING', 'DRAFT>APPROVED', 'PENDING>APPROVED', 'PENDING>DRAFT', 'APPROVED>SENT',
-      'APPROVED>PARTLY_RECEIVED', 'APPROVED>RECEIVED', 'SENT>PARTLY_RECEIVED', 'SENT>RECEIVED', 'PARTLY_RECEIVED>RECEIVED',
-      'PARTLY_RECEIVED>CLOSED', 'RECEIVED>CLOSED',
+      'DRAFT>PENDING',
+      'DRAFT>APPROVED',
+      'PENDING>APPROVED',
+      'PENDING>DRAFT',
+      'APPROVED>SENT',
+      'APPROVED>PARTLY_RECEIVED',
+      'APPROVED>RECEIVED',
+      'SENT>PARTLY_RECEIVED',
+      'SENT>RECEIVED',
+      'PARTLY_RECEIVED>RECEIVED',
+      'PARTLY_RECEIVED>CLOSED',
+      'RECEIVED>CLOSED',
       // 2026-12-19: an order billed in advance whose vendor never delivers is closed (it can't be cancelled once billed).
-      'APPROVED>CLOSED', 'SENT>CLOSED',
-      'DRAFT>CANCELLED', 'PENDING>CANCELLED', 'APPROVED>CANCELLED', 'SENT>CANCELLED',
+      'APPROVED>CLOSED',
+      'SENT>CLOSED',
+      'DRAFT>CANCELLED',
+      'PENDING>CANCELLED',
+      'APPROVED>CANCELLED',
+      'SENT>CANCELLED',
     ],
   },
   { machine: vendorBillMachine, initial: ['UNPAID'], moves: ['UNPAID>PAID', 'UNPAID>CANCELLED'] },
@@ -299,8 +363,19 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     machine: importBatchMachine,
     initial: ['STAGING'],
     moves: [
-      'STAGING>CHECKING', 'CHECKED>CHECKING', 'CHECKING>CHECKED', 'CHECKED>IMPORTING', 'IMPORTING>DONE', 'DONE>ROLLING_BACK', 'ROLLING_BACK>ROLLED_BACK',
-      'ROLLING_BACK>DONE', 'STAGING>CANCELLED', 'CHECKED>CANCELLED', 'IMPORTING>STOPPED', 'ROLLING_BACK>STOPPED', 'STOPPED>ROLLING_BACK',
+      'STAGING>CHECKING',
+      'CHECKED>CHECKING',
+      'CHECKING>CHECKED',
+      'CHECKED>IMPORTING',
+      'IMPORTING>DONE',
+      'DONE>ROLLING_BACK',
+      'ROLLING_BACK>ROLLED_BACK',
+      'ROLLING_BACK>DONE',
+      'STAGING>CANCELLED',
+      'CHECKED>CANCELLED',
+      'IMPORTING>STOPPED',
+      'ROLLING_BACK>STOPPED',
+      'STOPPED>ROLLING_BACK',
     ],
   },
   { machine: inviteMachine, initial: ['PENDING'], moves: ['PENDING>ACCEPTED', 'PENDING>CANCELLED'] },
@@ -420,7 +495,7 @@ describe('every declared machine', () => {
       it('starts new records only in its initial statuses', () => checkInitial(machine, initial));
       it('can reach every status, and describes each in plain words', () => {
         const seen = new Set<string>(machine.initial);
-        for (let grew = true; grew; ) {
+        for (let grew = true; grew;) {
           grew = false;
           for (const t of machine.transitions) if (seen.has(t.from) && !seen.has(t.to)) grew = !!seen.add(t.to);
         }
@@ -434,8 +509,7 @@ describe('every declared machine', () => {
 });
 
 describe('audit actions named by the machines', () => {
-  const files = (dir: string): string[] =>
-    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []));
+  const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []));
   // What the code (outside the machines) writes as audit actions: quoted names, and templates (`employee.${…}`).
   const source = files(SRC)
     .filter((f) => !f.includes(`${join('src', 'machines')}`))
@@ -520,7 +594,7 @@ describe('specific rules', () => {
     expect(attendanceMonthMachine.canMove('FINALIZED', 'FINALIZING')).toBe(false);
   });
 
-  it("allows each employee step only from the statuses it always could (the old TRANSITIONS table)", () => {
+  it('allows each employee step only from the statuses it always could (the old TRANSITIONS table)', () => {
     const old: Record<EmployeeMove, string[]> = {
       START_ONBOARDING: ['DRAFT'],
       ACTIVATE: ['ONBOARDING'],

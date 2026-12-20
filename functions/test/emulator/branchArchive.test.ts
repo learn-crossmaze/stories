@@ -90,8 +90,18 @@ describe('archiving a branch', () => {
     await seedOpenWork(nth);
     expect(await openWork(owner, nth)).toEqual({
       open: {
-        subscriptions: 2, loans: 1, deposits: 1, copies: 1, deliveries: 1, transfersOut: 1, transfersIn: 1, staff: 1, paymentLinks: 1,
-        cancelledLinks: 1, refundRequests: 1, refunds: 2,
+        subscriptions: 2,
+        loans: 1,
+        deposits: 1,
+        copies: 1,
+        deliveries: 1,
+        transfersOut: 1,
+        transfersIn: 1,
+        staff: 1,
+        paymentLinks: 1,
+        cancelledLinks: 1,
+        refundRequests: 1,
+        refunds: 2,
       },
       clear: false,
     });

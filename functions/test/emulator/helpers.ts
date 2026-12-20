@@ -44,8 +44,12 @@ export const TEST_SIGN_IN = 1_800_000_000;
 export async function createUser(email: string, opts: { verified?: boolean; superAdmin?: boolean } = {}): Promise<TestUser> {
   const u = await auth.createUser({ email, password: 'password123', displayName: email.split('@')[0], emailVerified: opts.verified ?? true });
   await db.doc(`users/${u.uid}`).set({
-    uid: u.uid, email, displayName: u.displayName, status: 'ACTIVE',
-    platformRoles: opts.superAdmin ? ['SUPER_ADMIN'] : [], claimsVersion: 0,
+    uid: u.uid,
+    email,
+    displayName: u.displayName,
+    status: 'ACTIVE',
+    platformRoles: opts.superAdmin ? ['SUPER_ADMIN'] : [],
+    claimsVersion: 0,
     secondStep: { done: [TEST_SIGN_IN] },
   });
   return { uid: u.uid, email, verified: opts.verified ?? true };
@@ -109,8 +113,7 @@ export async function withDetails(orgId: string, lines: QueryDocumentSnapshot[])
 }
 
 /** An organization's audit entries for one action, details included (see `withDetails`). */
-export const auditEntries = async (orgId: string, action: string) =>
-  withDetails(orgId, (await db.collection(`orgs/${orgId}/auditLogs`).where('action', '==', action).get()).docs);
+export const auditEntries = async (orgId: string, action: string) => withDetails(orgId, (await db.collection(`orgs/${orgId}/auditLogs`).where('action', '==', action).get()).docs);
 
 /**
  * Checks that an action's entries keep what changed apart from the line every audit reader sees: no `before` or

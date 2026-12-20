@@ -22,13 +22,27 @@ function stopOf(kind: 'BRANCH' | 'MEMBER', d: Delivery, branch: DocumentSnapshot
   if (kind === 'BRANCH') {
     const a = branch.get('address') as { line1: string; line2?: string; city: string; state: string; postalCode: string };
     return {
-      geo: settingsOf(branch).location!, name: `Stories ${branch.get('name')}`, phone: String(branch.get('contact.phone') ?? '').replace(/\s/g, ''),
-      line1: a.line1, line2: a.line2 ?? '', landmark: '', city: a.city, state: a.state, postalCode: a.postalCode,
+      geo: settingsOf(branch).location!,
+      name: `Stories ${branch.get('name')}`,
+      phone: String(branch.get('contact.phone') ?? '').replace(/\s/g, ''),
+      line1: a.line1,
+      line2: a.line2 ?? '',
+      landmark: '',
+      city: a.city,
+      state: a.state,
+      postalCode: a.postalCode,
     };
   }
   return {
-    geo: d.address.geo!, name: d.memberName, phone: d.phone ?? '', line1: d.address.line1, line2: d.address.line2, landmark: d.address.landmark,
-    city: d.address.city, state: d.address.state, postalCode: d.address.postalCode,
+    geo: d.address.geo!,
+    name: d.memberName,
+    phone: d.phone ?? '',
+    line1: d.address.line1,
+    line2: d.address.line2,
+    landmark: d.address.landmark,
+    city: d.address.city,
+    state: d.address.state,
+    postalCode: d.address.postalCode,
   };
 }
 
@@ -92,8 +106,16 @@ export async function bookCourier(orgId: string, deliveryId: string): Promise<{ 
         return;
       }
       const provider = {
-        ...p, orderId: booking.orderId, status: courierMachine.assert(p?.status ?? '', 'BOOKED'), trackingUrl: booking.trackingUrl, fareMinor: booking.fareMinor, error: null,
-        attempts, requestNo, requestSpent: false, syncedAt: FieldValue.serverTimestamp(),
+        ...p,
+        orderId: booking.orderId,
+        status: courierMachine.assert(p?.status ?? '', 'BOOKED'),
+        trackingUrl: booking.trackingUrl,
+        fareMinor: booking.fareMinor,
+        error: null,
+        attempts,
+        requestNo,
+        requestSpent: false,
+        syncedAt: FieldValue.serverTimestamp(),
       };
       tx.update(ref, { provider, updatedAt: FieldValue.serverTimestamp() });
       queueOut(tx, orgId, deliveryId, { ...now!, provider: { ...p!, trackingUrl: booking.trackingUrl } });
@@ -108,7 +130,9 @@ export async function bookCourier(orgId: string, deliveryId: string): Promise<{ 
       // A booking saved meanwhile by another try stands.
       if (p?.orderId) return;
       tx.update(ref, {
-        'provider.status': courierMachine.assert(p?.status ?? '', 'BOOKING_FAILED'), 'provider.error': error, 'provider.attempts': attempts,
+        'provider.status': courierMachine.assert(p?.status ?? '', 'BOOKING_FAILED'),
+        'provider.error': error,
+        'provider.attempts': attempts,
         // Not sent (e.g. the courier was switched off): the last request id is unchanged.
         ...(sent ? { 'provider.requestNo': requestNo, 'provider.requestSpent': refused(e) } : {}),
         updatedAt: FieldValue.serverTimestamp(),
@@ -190,14 +214,35 @@ export async function applyTracking(orgId: string, deliveryId: string, t: Tracki
     if (d.kind === 'PICKUP') {
       const loans = await Promise.all(d.collectLoanIds.map((l) => tx.get(db.doc(`orgs/${orgId}/loans/${l}`))));
       const collected = loans.filter((l) => l.get('status') === 'ACTIVE').map((l) => ({ loanId: l.id, copyId: l.get('copyId'), copyCode: l.get('copyCode'), bookTitle: l.get('bookTitle') }));
-      tx.update(ref, { provider, outcome: 'DELIVERED', collected, ...shop, status: deliveryMachine.assert(d.status, collected.length ? 'RETURNING' : 'COMPLETED'), reportedAt: FieldValue.serverTimestamp(), ...(collected.length ? {} : { closedAt: FieldValue.serverTimestamp() }), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(ref, {
+        provider,
+        outcome: 'DELIVERED',
+        collected,
+        ...shop,
+        status: deliveryMachine.assert(d.status, collected.length ? 'RETURNING' : 'COMPLETED'),
+        reportedAt: FieldValue.serverTimestamp(),
+        ...(collected.length ? {} : { closedAt: FieldValue.serverTimestamp() }),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
       queueWhatsApp(tx, { orgId, branchId: d.branchId, event: 'delivery_completed', memberId: d.memberId, vars: { delivery_summary: summary(0, collected.length) }, ref: { deliveryId } });
     } else {
-      tx.update(ref, { provider, outcome: 'DELIVERED', ...shop, status: deliveryMachine.assert(d.status, 'COMPLETED'), reportedAt: FieldValue.serverTimestamp(), closedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(ref, {
+        provider,
+        outcome: 'DELIVERED',
+        ...shop,
+        status: deliveryMachine.assert(d.status, 'COMPLETED'),
+        reportedAt: FieldValue.serverTimestamp(),
+        closedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
       queueWhatsApp(tx, { orgId, branchId: d.branchId, event: 'delivery_completed', memberId: d.memberId, vars: { delivery_summary: summary(d.sent.length, 0) }, ref: { deliveryId } });
     }
     recordAudit(tx, { actorUid: 'system' }, orgId, {
-      action: 'delivery.courierDone', entityType: 'delivery', entityId: deliveryId, branchId: d.branchId, memberId: d.memberId,
+      action: 'delivery.courierDone',
+      entityType: 'delivery',
+      entityId: deliveryId,
+      branchId: d.branchId,
+      memberId: d.memberId,
       after: { courier: d.provider.key, orderId: d.provider.orderId },
     });
   });
@@ -208,13 +253,7 @@ export async function applyTracking(orgId: string, deliveryId: string, t: Tracki
  * delivery in hand passes it as `known`; one that refreshes several orders shares `connections`, so the branch's
  * courier settings are read once for all of them.
  */
-export async function syncOne(
-  orgId: string,
-  deliveryId: string,
-  minAgeMs = 60_000,
-  known?: DocumentSnapshot,
-  connections = new Map<string, Promise<Connection>>(),
-): Promise<CourierStatus | null> {
+export async function syncOne(orgId: string, deliveryId: string, minAgeMs = 60_000, known?: DocumentSnapshot, connections = new Map<string, Promise<Connection>>()): Promise<CourierStatus | null> {
   const snap = known ?? (await deliveriesCol(orgId).doc(deliveryId).get());
   const d = snap.data() as (Delivery & { provider: { syncedAt?: Timestamp } }) | undefined;
   if (!d?.provider?.orderId || !['OUT', 'RETURNING'].includes(d.status)) return null;
@@ -274,7 +313,8 @@ export async function cancelAtCourier(orgId: string, deliveryId: string, c: { ke
       if (status !== 'CANCELLED' && !courierMachine.canMove(status, 'CANCELLED')) return;
       tx.update(ref, {
         ...(status === 'CANCELLED' ? {} : { 'provider.status': courierMachine.assert(status, 'CANCELLED') }),
-        'provider.error': null, 'provider.requestSpent': true,
+        'provider.error': null,
+        'provider.requestSpent': true,
       });
     });
     return true;

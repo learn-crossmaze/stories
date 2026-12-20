@@ -36,7 +36,7 @@ export function renderWebModules(modules: Readonly<Record<string, ModuleDef>> = 
     '  orgWide?: true;',
     '}',
     '',
-    '/** Every module Master control → Modules switches, in the staff menu\'s order. */',
+    "/** Every module Master control → Modules switches, in the staff menu's order. */",
     'export const MODULES = {',
     ...lines,
     '} as const satisfies Record<string, ModuleDef>;',

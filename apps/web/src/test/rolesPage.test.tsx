@@ -38,8 +38,16 @@ vi.mock('../admin/Workspace', () => ({
 const { RolesPage } = await import('../admin/control/Roles');
 
 const custom = (over: Partial<CustomRoleView> = {}): CustomRoleView => ({
-  id: 'r1', name: 'Counter helper', description: 'Issues and takes back books', permissions: ['loans.issue', 'loans.return'], everyOrg: false,
-  branchIds: ['*'], wholeOrg: false, holders: 0, canEdit: true, canGive: true,
+  id: 'r1',
+  name: 'Counter helper',
+  description: 'Issues and takes back books',
+  permissions: ['loans.issue', 'loans.return'],
+  everyOrg: false,
+  branchIds: ['*'],
+  wholeOrg: false,
+  holders: 0,
+  canEdit: true,
+  canGive: true,
   ...over,
 });
 const sent = (action: string) => calls.filter((c) => c.action === action);

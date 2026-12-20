@@ -49,7 +49,19 @@ export interface EditorStart {
 }
 
 /** A form's editor. A published or closed form keeps its questions: they show, but only its other parts change. */
-export function FormEditor({ orgId, start, branches, onClose, onSaved }: { orgId: string; start: EditorStart; branches: { id: string; name: string }[]; onClose: () => void; onSaved: (title: string) => void }) {
+export function FormEditor({
+  orgId,
+  start,
+  branches,
+  onClose,
+  onSaved,
+}: {
+  orgId: string;
+  start: EditorStart;
+  branches: { id: string; name: string }[];
+  onClose: () => void;
+  onSaved: (title: string) => void;
+}) {
   const f0 = start.form;
   const editing = !!(f0?.id && !start.copy);
   const locked = editing && f0?.status !== 'DRAFT';
@@ -63,7 +75,10 @@ export function FormEditor({ orgId, start, branches, onClose, onSaved }: { orgId
   });
   const [questions, setQuestions] = useState<DraftQuestion[]>(() => (f0?.questions.length ? f0.questions.map(toDraft) : [blankQuestion()]));
   const [touched, setTouched] = useState(false);
-  const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+  const set =
+    <K extends keyof typeof f>(k: K) =>
+    (v: (typeof f)[K]) =>
+      setF((s) => ({ ...s, [k]: v }));
   const setQ = (i: number, patch: Partial<DraftQuestion>) => setQuestions((qs) => qs.map((q, j) => (j === i ? { ...q, ...patch } : q)));
   const move = (i: number, by: number) =>
     setQuestions((qs) => {
@@ -81,7 +96,11 @@ export function FormEditor({ orgId, start, branches, onClose, onSaved }: { orgId
     closesOn: f.closesOn && f.closesOn !== storedLastDay && f.closesOn < todayIST() ? fb.lastDayPassed : undefined,
   };
   const questionError = (q: DraftQuestion) =>
-    q.label.trim().length < 2 ? { at: 'label', text: t.required } : q.kind === 'CHOICE' && (linesOf(q.options).length < 2 || linesOf(q.options).length > MAX_OPTIONS) ? { at: 'options', text: fb.optionsHint } : null;
+    q.label.trim().length < 2
+      ? { at: 'label', text: t.required }
+      : q.kind === 'CHOICE' && (linesOf(q.options).length < 2 || linesOf(q.options).length > MAX_OPTIONS)
+        ? { at: 'options', text: fb.optionsHint }
+        : null;
   const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
     if (Object.values(errors).some(Boolean) || (!locked && questions.some(questionError))) return;
@@ -121,7 +140,11 @@ export function FormEditor({ orgId, start, branches, onClose, onSaved }: { orgId
               <ol className="feedback-question-list">
                 {f0?.questions.map((q, i) => (
                   <li key={i}>
-                    <strong>{q.label}</strong> <span className="muted small">· {fb.kinds[q.kind]}{q.options.length ? `: ${q.options.join(', ')}` : ''}</span>
+                    <strong>{q.label}</strong>{' '}
+                    <span className="muted small">
+                      · {fb.kinds[q.kind]}
+                      {q.options.length ? `: ${q.options.join(', ')}` : ''}
+                    </span>
                   </li>
                 ))}
               </ol>
@@ -145,11 +168,25 @@ export function FormEditor({ orgId, start, branches, onClose, onSaved }: { orgId
                           <input type="checkbox" checked={q.required} onChange={(e) => setQ(i, { required: e.target.checked })} /> {fb.required}
                         </label>
                         <div className="span-2">
-                          <TextField name={`questions.${i}.label`} label={fb.questionLabel} value={q.label} onChange={(label) => setQ(i, { label })} error={problem?.at === 'label' ? problem.text : undefined} />
+                          <TextField
+                            name={`questions.${i}.label`}
+                            label={fb.questionLabel}
+                            value={q.label}
+                            onChange={(label) => setQ(i, { label })}
+                            error={problem?.at === 'label' ? problem.text : undefined}
+                          />
                         </div>
                         {q.kind === 'CHOICE' && (
                           <div className="span-2">
-                            <TextArea name={`questions.${i}.options`} label={fb.options} hint={fb.optionsHint} rows={4} value={q.options} onChange={(options) => setQ(i, { options })} error={problem?.at === 'options' ? problem.text : undefined} />
+                            <TextArea
+                              name={`questions.${i}.options`}
+                              label={fb.options}
+                              hint={fb.optionsHint}
+                              rows={4}
+                              value={q.options}
+                              onChange={(options) => setQ(i, { options })}
+                              error={problem?.at === 'options' ? problem.text : undefined}
+                            />
                           </div>
                         )}
                       </div>
@@ -160,7 +197,13 @@ export function FormEditor({ orgId, start, branches, onClose, onSaved }: { orgId
                         <button type="button" className="btn btn-text" onClick={() => move(i, 1)} disabled={i === questions.length - 1} aria-label={fb.moveDown(i + 1)}>
                           ↓
                         </button>
-                        <button type="button" className="btn btn-text" onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))} disabled={questions.length === 1} aria-label={fb.remove(i + 1)}>
+                        <button
+                          type="button"
+                          className="btn btn-text"
+                          onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))}
+                          disabled={questions.length === 1}
+                          aria-label={fb.remove(i + 1)}
+                        >
                           <Icon name="close" />
                         </button>
                       </div>
@@ -186,7 +229,19 @@ export function FormEditor({ orgId, start, branches, onClose, onSaved }: { orgId
   );
 }
 
-function FormRow({ form, branchName, onEdit, onCopy, onChanged }: { form: FormSummary; branchName: (id: string) => string; onEdit: () => void; onCopy: () => void; onChanged: (message: string) => void }) {
+function FormRow({
+  form,
+  branchName,
+  onEdit,
+  onCopy,
+  onChanged,
+}: {
+  form: FormSummary;
+  branchName: (id: string) => string;
+  onEdit: () => void;
+  onCopy: () => void;
+  onChanged: (message: string) => void;
+}) {
   const { org } = useWorkspace();
   const act = useAction();
   if (!org) return null;
@@ -208,7 +263,12 @@ function FormRow({ form, branchName, onEdit, onCopy, onChanged }: { form: FormSu
     <tr>
       <td data-label={fb.colTitle}>
         <Link to={paths.adminFeedbackForm(form.id)}>{form.title}</Link>
-        {form.closesOn && <span className="muted small"> · {fb.closesOn}: {day(form.closesOn)}</span>}
+        {form.closesOn && (
+          <span className="muted small">
+            {' '}
+            · {fb.closesOn}: {day(form.closesOn)}
+          </span>
+        )}
       </td>
       <td data-label={fb.colStatus}>
         <FormStatusBadge status={form.status} /> {form.status === 'PUBLISHED' && !form.open && <span className="muted small">{fb.lastDayPassed}</span>}

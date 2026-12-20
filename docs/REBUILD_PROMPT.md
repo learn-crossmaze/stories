@@ -209,10 +209,10 @@ action asks for a reason (audited).
    match; a mobile number is one word however typed, and digits with dashes are also tried as a member code; Enter or a scanned card opens the exact or only match). Members
    are created with `planName`/`renewalDueAt` null and payments keep them current; members from before those fields
    get them filled once per branch by `members-indexList`, asked for behind the list. Registering lands on the new
-   member's page with the plan chooser open; *Subscribe* / *Renew* shows fee, deposit top-up and total and takes the
+   member's page with the plan chooser open; _Subscribe_ / _Renew_ shows fee, deposit top-up and total and takes the
    counter payment in the same step (`subscriptions-create` with `payment`), or saves it unpaid. Register /
    edit (phone unique per org, guardian required under 18, optional **Aadhaar** — Verhoeff-checked, unique per org,
-shown masked with an audited *Show*, and a *Send WhatsApp updates* switch). Member page: overview (plan, subscribe/renew, record
+   shown masked with an audited _Show_, and a _Send WhatsApp updates_ switch). Member page: overview (plan, subscribe/renew, record
    counter payment, **collect online**, cancel unpaid, deposit and ledger, adjustments, settlement/refund,
    reservations, loans), history and audit tabs, **Library ID card** (print/download).
 8. **Plans** (HO): versioned plans with one to four **billing options** (monthly, quarterly, half-yearly, yearly,
@@ -227,7 +227,7 @@ shown masked with an audited *Show*, and a *Send WhatsApp updates* switch). Memb
    links sent by SMS/email, single-use UPI QR (falls back to a link-as-QR), signed webhook (`payment_link.paid`,
    `qr_code.credited`, HMAC-SHA256) or "check status" via the Razorpay API; never trusts the browser; mismatches
    recorded as NEEDS_ATTENTION. **Refunds** (Operations → Members → Payments & refunds, `payments.refund`):
-   Razorpay payments refunded through Razorpay (reserved → SUCCESS/FAILED by webhook or *Check status*), counter
+   Razorpay payments refunded through Razorpay (reserved → SUCCESS/FAILED by webhook or _Check status_), counter
    payments recorded; full or partial; the deposit part leaves the deposit ledger.
 10. **Camera scanning** (`admin/barcode.ts`, `barcode.worker.ts`): ZXing in a Web Worker, 1920 px frames alternating
     quick (inside the framing guide) and thorough (whole frame: bands, sharpened, 90°, ±10°/±18° tilts); local
@@ -248,7 +248,7 @@ shown masked with an audited *Show*, and a *Send WhatsApp updates* switch). Memb
     lost, waiting list, reservation ready/cancelled/not collected, payment link, refund, deposit refunded, home
     delivery booked, books/pickup on the way, delivery completed/not completed, staff notification. Each is
     a Meta template (`{{named}}` values → `{{1}}…`, category UTILITY, ≥ 3 fixed words per value, can't start/end
-    with a value) submitted from Stories; approvals arrive by webhook or *Check approvals*; test sends; message log
+    with a value) submitted from Stories; approvals arrive by webhook or _Check approvals_; test sends; message log
     (sent, delivered, read, failed, not sent with reason); STOP replies opt the member out. Messages are queued
     with `queueWhatsApp(tx, …)` in the same transaction as the change (a cached per-branch switchboard skips
     events that are off) and sent by the `whatsapp-send` trigger.
@@ -264,7 +264,6 @@ shown masked with an audited *Show*, and a *Send WhatsApp updates* switch). Memb
 
 Members use the member area on the public website (the member pages of `apps/web` built on their own at
 `/account`, in the website's look); the staff app is staff-only and sends everyone else there (docs/SITE.md).
-
 
 Members sign in (email/password with verification, or Google). `me-overview` **links** every unclaimed member
 record whose `email`/`emailLower` equals the verified sign-in email (sets `accountHolderUid`, audited) and returns,
@@ -295,7 +294,7 @@ account holder), never staff permissions, and reuse the staff cores via an `auth
 ### 0.8 Features — staff HRMS (docs/HRMS.md)
 
 - **Employees** (Admin → People): status chips, search, branch filter; **Add employee** is the only way in (HR, HO,
-  FO; BM at own branches) with an optional *Give Stories access* step; lifecycle DRAFT → ONBOARDING → ACTIVE →
+  FO; BM at own branches) with an optional _Give Stories access_ step; lifecycle DRAFT → ONBOARDING → ACTIVE →
   NOTICE_PERIOD → OFFBOARDING → OFFBOARDED (rehire) with checklists; completing offboarding revokes all roles.
   Profile tabs: Overview, Personal (incl. Aadhaar, PAN, UAN, ESI), Bank (masked, audited reveal, IFSC lookup),
   Documents, Attendance, Leave, Salary, Letters, Onboarding & exit, History (effective-dated), Access. Profile
@@ -342,22 +341,22 @@ payroll run waiting for Finance to approve).
 
 ## 1. Where the details are
 
-| Topic | Document |
-|---|---|
-| Architecture, risks, decisions | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| Business rules | [BUSINESS_RULES.md](BUSINESS_RULES.md) |
-| Decisions D1–D29 | [DECISIONS.md](DECISIONS.md) |
-| Roles, permissions, claims, grants | [RBAC.md](RBAC.md) |
-| Collections and fields | [DATABASE.md](DATABASE.md) |
-| Callable actions and permissions | [API.md](API.md) |
-| Catalogue, inventory, members, scanning, member app | [LIBRARY.md](LIBRARY.md) |
-| Circulation, reservations, transfers | [CIRCULATION.md](CIRCULATION.md) |
-| Plans, subscriptions, deposits | [SUBSCRIPTIONS.md](SUBSCRIPTIONS.md) |
-| Counter and Razorpay payments | [PAYMENTS.md](PAYMENTS.md) |
-| Numbering patterns | [NUMBERING.md](NUMBERING.md) |
-| Security rules | [FIRESTORE_RULES.md](FIRESTORE_RULES.md) |
-| Environments, deployment, testing | [ENVIRONMENTS.md](ENVIRONMENTS.md), [DEPLOYMENT.md](DEPLOYMENT.md), [TESTING.md](TESTING.md) |
-| Staff HRMS (employees, documents, attendance, leave, payroll, letters, self-onboarding) | [HRMS.md](HRMS.md) |
-| WhatsApp setup, templates, troubleshooting | [WHATSAPP.md](WHATSAPP.md) |
-| Home delivery, courier apps (Porter) | [DELIVERY.md](DELIVERY.md) |
-| Phases and what is still planned (tasks, delivery, reports) | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
+| Topic                                                                                   | Document                                                                                     |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Architecture, risks, decisions                                                          | [ARCHITECTURE.md](ARCHITECTURE.md)                                                           |
+| Business rules                                                                          | [BUSINESS_RULES.md](BUSINESS_RULES.md)                                                       |
+| Decisions D1–D29                                                                        | [DECISIONS.md](DECISIONS.md)                                                                 |
+| Roles, permissions, claims, grants                                                      | [RBAC.md](RBAC.md)                                                                           |
+| Collections and fields                                                                  | [DATABASE.md](DATABASE.md)                                                                   |
+| Callable actions and permissions                                                        | [API.md](API.md)                                                                             |
+| Catalogue, inventory, members, scanning, member app                                     | [LIBRARY.md](LIBRARY.md)                                                                     |
+| Circulation, reservations, transfers                                                    | [CIRCULATION.md](CIRCULATION.md)                                                             |
+| Plans, subscriptions, deposits                                                          | [SUBSCRIPTIONS.md](SUBSCRIPTIONS.md)                                                         |
+| Counter and Razorpay payments                                                           | [PAYMENTS.md](PAYMENTS.md)                                                                   |
+| Numbering patterns                                                                      | [NUMBERING.md](NUMBERING.md)                                                                 |
+| Security rules                                                                          | [FIRESTORE_RULES.md](FIRESTORE_RULES.md)                                                     |
+| Environments, deployment, testing                                                       | [ENVIRONMENTS.md](ENVIRONMENTS.md), [DEPLOYMENT.md](DEPLOYMENT.md), [TESTING.md](TESTING.md) |
+| Staff HRMS (employees, documents, attendance, leave, payroll, letters, self-onboarding) | [HRMS.md](HRMS.md)                                                                           |
+| WhatsApp setup, templates, troubleshooting                                              | [WHATSAPP.md](WHATSAPP.md)                                                                   |
+| Home delivery, courier apps (Porter)                                                    | [DELIVERY.md](DELIVERY.md)                                                                   |
+| Phases and what is still planned (tasks, delivery, reports)                             | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)                                             |

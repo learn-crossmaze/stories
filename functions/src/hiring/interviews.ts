@@ -48,7 +48,11 @@ export const bookInterview = command(
     at: z.iso.datetime({ offset: true }),
     minutes: z.number().int().min(10).max(480).default(30),
     place: z.string().trim().min(2).max(200),
-    interviewerUids: z.array(id).min(1).max(5).refine((v) => new Set(v).size === v.length, 'lists someone twice'),
+    interviewerUids: z
+      .array(id)
+      .min(1)
+      .max(5)
+      .refine((v) => new Set(v).size === v.length, 'lists someone twice'),
   }),
   async ({ actor, input, requestId }, tx) => {
     const app = await loadApplication(tx, input.orgId, input.applicationId);
@@ -165,8 +169,19 @@ export const cancelInterview = command(
   },
   async (result, { orgId, uid, requestId }) => {
     const t = result.tell;
-    const notice: Notice = { orgId, kind: 'interview.cancelled', title: `Interview with ${t.candidate} cancelled`, body: `It was on ${whenText(Timestamp.fromMillis(t.at))}.`, link: LINKS.myInterviews, key: requestId, branchId: t.branchId };
-    await notifyNew(t.uids.map((u) => ({ uid: u, notice })), uid);
+    const notice: Notice = {
+      orgId,
+      kind: 'interview.cancelled',
+      title: `Interview with ${t.candidate} cancelled`,
+      body: `It was on ${whenText(Timestamp.fromMillis(t.at))}.`,
+      link: LINKS.myInterviews,
+      key: requestId,
+      branchId: t.branchId,
+    };
+    await notifyNew(
+      t.uids.map((u) => ({ uid: u, notice })),
+      uid,
+    );
   },
 );
 
@@ -209,7 +224,12 @@ export const interviewFeedback = command(
     if (moves) {
       const ratings = uids.map((u) => (feedback[u] as { rating: number }).rating);
       const average = Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10;
-      tx.update(app.ref, { stage: 'INTERVIEWED', lastRating: average, history: pushHistory(historyEntry(actor, 'INTERVIEWED', `Average rating ${average} of 5`)), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(app.ref, {
+        stage: 'INTERVIEWED',
+        lastRating: average,
+        history: pushHistory(historyEntry(actor, 'INTERVIEWED', `Average rating ${average} of 5`)),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
     }
     recordAudit(tx, audit(actor, requestId), input.orgId, {
       action: 'hiring.interviewFeedback',
@@ -244,7 +264,14 @@ export async function markInterviewers(): Promise<number> {
     const snap = await interviewsCol(org.id).where('status', 'in', ['BOOKED', 'DONE']).select('interviewerUids').get();
     const uids = [...new Set(snap.docs.flatMap((d) => (d.get('interviewerUids') as string[] | undefined) ?? []))];
     for (let i = 0; i < uids.length; i += 50) {
-      await Promise.all(uids.slice(i, i + 50).map((uid) => db.doc(`users/${uid}`).update({ interviewsIn: FieldValue.arrayUnion(org.id) }).catch(missing)));
+      await Promise.all(
+        uids.slice(i, i + 50).map((uid) =>
+          db
+            .doc(`users/${uid}`)
+            .update({ interviewsIn: FieldValue.arrayUnion(org.id) })
+            .catch(missing),
+        ),
+      );
     }
     marked += uids.length;
   }

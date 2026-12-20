@@ -137,7 +137,15 @@ export const saveSettings = command('payrollSettings-save', settingsSchema, asyn
   if (settings.pf.epsRate > settings.pf.employerRate) throw errors.invalid('The pension share cannot be more than the employer PF rate.', 'pf.epsRate');
   const ref = settingsRef(orgId, settings.effectiveFrom);
   const [before, versions] = await Promise.all([tx.get(ref), tx.get(db.collection(`orgs/${orgId}/payrollSettings`))]);
-  const staleRuns = await affectedRuns(tx, orgId, settings.effectiveFrom, nextVersion(versions.docs.map((d) => d.id), settings.effectiveFrom));
+  const staleRuns = await affectedRuns(
+    tx,
+    orgId,
+    settings.effectiveFrom,
+    nextVersion(
+      versions.docs.map((d) => d.id),
+      settings.effectiveFrom,
+    ),
+  );
   staleRuns();
   tx.set(ref, { ...settings, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
   recordAudit(tx, auditCtx(actor, requestId), orgId, {
@@ -169,7 +177,17 @@ export const saveSalary = command(
     employeeId: id,
     effectiveFrom: month,
     earnings: z
-      .array(z.strictObject({ code: z.string().trim().toUpperCase().regex(/^[A-Z][A-Z0-9_]{0,15}$/, 'must be a short code like HRA'), name: z.string().trim().min(2).max(60), amount: rupees }))
+      .array(
+        z.strictObject({
+          code: z
+            .string()
+            .trim()
+            .toUpperCase()
+            .regex(/^[A-Z][A-Z0-9_]{0,15}$/, 'must be a short code like HRA'),
+          name: z.string().trim().min(2).max(60),
+          amount: rupees,
+        }),
+      )
       .min(1)
       .max(12)
       .refine((e) => e.some((c) => c.code === 'BASIC'), 'needs a BASIC component')
@@ -185,7 +203,10 @@ export const saveSalary = command(
     notOwn(actor, employee, 'salary');
     const ref = salaryRef(input.orgId, employee.id, input.effectiveFrom);
     const [before, versions] = await Promise.all([tx.get(ref), tx.get(db.collection(`orgs/${input.orgId}/salaries`).where('employeeId', '==', employee.id))]);
-    const until = nextVersion(versions.docs.map((d) => d.get('effectiveFrom') as string), input.effectiveFrom);
+    const until = nextVersion(
+      versions.docs.map((d) => d.get('effectiveFrom') as string),
+      input.effectiveFrom,
+    );
     const staleRuns = await affectedRuns(tx, input.orgId, input.effectiveFrom, until, (employee.get('branchId') as string | null) ?? null);
     // The first salary puts the person on payroll: from then on a missing bank account is listed (model.ts employeeFacts).
     const joining = employee.get('onPayroll') !== true ? await tx.get(profileRef(input.orgId, employee.id)) : null;
@@ -316,7 +337,8 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
     ]);
     if (summaries.size > MAX_RUN) throw errors.invalid(`A run covers at most ${MAX_RUN} people.`);
     const stale = summaries.docs.filter((s) => s.get('stale'));
-    if (stale.length) throw errors.conflict('ATTENDANCE_STALE', `Attendance for ${m} changed after it was finalized (${stale.length} ${stale.length === 1 ? 'person' : 'people'}). Finalize it again first.`);
+    if (stale.length)
+      throw errors.conflict('ATTENDANCE_STALE', `Attendance for ${m} changed after it was finalized (${stale.length} ${stale.length === 1 ? 'person' : 'people'}). Finalize it again first.`);
     const inForceSettings = inForce(versions, m) ?? DEFAULT_SETTINGS;
     // Professional tax by the branch's state, if the settings have slabs for it (head office: the organization's).
     const { pt, state: ptState } = ptFor(inForceSettings, branchState(branch?.data()));
@@ -363,7 +385,19 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
           published: false,
         };
         if (!structure) {
-          return { ...base, structureFrom: null, missingSalary: true, earnings: [], otherEarnings: [], otherDeductions: [], gross: 0, deductions: 0, net: 0, employerCost: 0, problems: ['No salary structure for this month.'] };
+          return {
+            ...base,
+            structureFrom: null,
+            missingSalary: true,
+            earnings: [],
+            otherEarnings: [],
+            otherDeductions: [],
+            gross: 0,
+            deductions: 0,
+            net: 0,
+            employerCost: 0,
+            problems: ['No salary structure for this month.'],
+          };
         }
         const monthInputs = inputsDoc ? (inputsDoc.data() as MonthInputs) : NO_INPUTS;
         const line = computePay({ structure, settings, month: m, payableDays: base.days.payable, daysInMonth, inputs: monthInputs });
@@ -459,7 +493,14 @@ async function abandonPrepare(ref: DocumentReference, prepareId: string, existed
     await db.runTransaction(async (tx) => {
       const run = await tx.get(ref);
       if (run.get('status') !== 'PREPARING' || run.get('prepareId') !== prepareId) return;
-      if (existed) tx.update(ref, { status: payrollRunMachine.assert(run.get('status'), 'DRAFT'), stale: true, version: FieldValue.increment(1), preparingBy: FieldValue.delete(), preparingAt: FieldValue.delete() });
+      if (existed)
+        tx.update(ref, {
+          status: payrollRunMachine.assert(run.get('status'), 'DRAFT'),
+          stale: true,
+          version: FieldValue.increment(1),
+          preparingBy: FieldValue.delete(),
+          preparingAt: FieldValue.delete(),
+        });
       else tx.delete(ref);
     });
   } catch (e) {
@@ -480,7 +521,13 @@ export const submit = command('payroll-submit', z.strictObject({ orgId: id, mont
   if (run.get('status') !== 'DRAFT') throw errors.conflict('NOT_DRAFT', 'Only a draft run can be submitted.');
   if (run.get('stale')) throw errors.conflict('RUN_STALE', 'Something changed since this run was prepared. Prepare it again first.');
   if (run.get('problemCount')) throw errors.conflict('RUN_PROBLEMS', `Fix the ${run.get('problemCount')} problem${run.get('problemCount') === 1 ? '' : 's'} listed and prepare the run again.`);
-  tx.update(run.ref, { status: payrollRunMachine.assert(run.get('status'), 'SUBMITTED'), submittedBy: actor.uid, submittedByEmail: actor.email, submittedAt: FieldValue.serverTimestamp(), rejectNote: null });
+  tx.update(run.ref, {
+    status: payrollRunMachine.assert(run.get('status'), 'SUBMITTED'),
+    submittedBy: actor.uid,
+    submittedByEmail: actor.email,
+    submittedAt: FieldValue.serverTimestamp(),
+    rejectNote: null,
+  });
   recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
     action: 'payroll.submit',
     entityType: 'payrollRun',
@@ -517,7 +564,15 @@ export const decide = command(
       notify(
         tx,
         uid,
-        { orgId: input.orgId, kind: approve ? 'payroll.approved' : 'payroll.rejected', title: `Payroll for ${when} ${approve ? 'approved' : 'sent back'}`, body: input.note || undefined, link: LINKS.payroll, key: requestId, branchId: input.branchId ?? null },
+        {
+          orgId: input.orgId,
+          kind: approve ? 'payroll.approved' : 'payroll.rejected',
+          title: `Payroll for ${when} ${approve ? 'approved' : 'sent back'}`,
+          body: input.note || undefined,
+          link: LINKS.payroll,
+          key: requestId,
+          branchId: input.branchId ?? null,
+        },
         actor.uid,
       );
     }
@@ -550,7 +605,15 @@ export const decide = command(
     await notifyNew(
       slips.map((s) => ({
         uid: s.get('employeeUid') as string | null,
-        notice: { orgId, kind: 'payslip.published', title: `Your payslip for ${when} is ready`, body: `Net pay Rs. ${Number(s.get('net')).toLocaleString('en-IN')}.`, link: LINKS.myPayslips, key: requestId, branchId: (s.get('branchId') as string | null | undefined) ?? null },
+        notice: {
+          orgId,
+          kind: 'payslip.published',
+          title: `Your payslip for ${when} is ready`,
+          body: `Net pay Rs. ${Number(s.get('net')).toLocaleString('en-IN')}.`,
+          link: LINKS.myPayslips,
+          key: requestId,
+          branchId: (s.get('branchId') as string | null | undefined) ?? null,
+        },
       })),
       uid,
     );
@@ -572,7 +635,10 @@ export const downloadPayslip = query('payslips-download', z.strictObject({ orgId
   if (!slip.exists) throw errors.notFound('Payslip');
   const own = slip.get('employeeUid') === actor.uid;
   const branchId = (slip.get('branchId') as string | null | undefined) ?? null;
-  const [staff, privateData] = await db.runTransaction(async (tx) => [await canFor(actor, 'payslips.viewAll', input.orgId, branchId, tx), own || (await canFor(actor, 'employees.privateData', input.orgId, branchId, tx))]);
+  const [staff, privateData] = await db.runTransaction(async (tx) => [
+    await canFor(actor, 'payslips.viewAll', input.orgId, branchId, tx),
+    own || (await canFor(actor, 'employees.privateData', input.orgId, branchId, tx)),
+  ]);
   if (!(own && slip.get('published')) && !staff) throw errors.notFound('Payslip');
   actor.assertDecided();
   const [run, branch, profile, org] = await Promise.all([
@@ -623,55 +689,51 @@ export const BULK_PAYSLIPS = { pdfBytes: 8_000_000, perPart: 100, zipBytes: 20_0
  * that branch; PAN and UAN in full only for those who may also see private details. Audited, as each payslip opened
  * by someone else is.
  */
-export const downloadAll = query(
-  'payslips-downloadAll',
-  z.strictObject({ orgId: id, month, branchId: id.nullable() }),
-  async ({ actor, input }) => {
-    const { orgId, branchId } = input;
-    const privateData = await db.runTransaction(async (tx) => {
-      await requireFor(actor, 'payslips.viewAll', orgId, branchId, tx);
-      return canFor(actor, 'employees.privateData', orgId, branchId, tx);
-    });
-    actor.assertDecided();
-    const run = await runRef(orgId, input.month, branchId).get();
-    if (!run.exists) throw errors.notFound('Payroll run');
-    if (run.get('status') !== 'APPROVED') throw errors.conflict('RUN_NOT_APPROVED');
-    const [found, branch, org] = await Promise.all([
-      db.collection(`orgs/${orgId}/payslips`).where('runId', '==', run.id).get(),
-      branchId ? db.doc(`orgs/${orgId}/branches/${branchId}`).get() : null,
-      db.doc(`orgs/${orgId}`).get(),
-    ]);
-    const slips = found.docs.filter((d) => d.get('published')).sort((a, b) => String(a.get('employeeName')).localeCompare(String(b.get('employeeName'))));
-    if (!slips.length) throw errors.notFound('Payslip');
-    const profiles = privateData ? await db.getAll(...slips.map((d) => profileRef(orgId, d.get('employeeId') as string)), { fieldMask: ['pan', 'uan'] }) : [];
-    const ctx = { orgName: (run.get('orgName') as string | null) ?? '', branchName: (branch?.get('name') as string | undefined) ?? 'Head office', draft: false };
-    const pages = slips.map((d, n) => {
-      const data = d.data();
-      const pan = (profiles[n]?.get('pan') as string | undefined) || masked(data.panLast4 ?? last4(data.pan), 10);
-      const uan = (profiles[n]?.get('uan') as string | undefined) || masked(data.uanLast4 ?? last4(data.uan), 12);
-      return { slip: { ...data, pan, uan }, ctx };
-    });
-    const brand = await letterheadBrand(brandingOf(org));
-    const name = `payslips-${branchId ?? 'head-office'}-${input.month}`;
-    let file: { fileName: string; contentType: string; bytes: Uint8Array };
-    const whole = await payslipsPdf(`Payslips ${input.month}`, pages, brand);
-    if (whole.length <= BULK_PAYSLIPS.pdfBytes) file = { fileName: `${name}.pdf`, contentType: 'application/pdf', bytes: whole };
-    else {
-      const parts = [];
-      for (let i = 0; i < pages.length; i += BULK_PAYSLIPS.perPart) {
-        const part = pages.slice(i, i + BULK_PAYSLIPS.perPart);
-        parts.push({ name: `${name}-${i + 1}-${i + part.length}.pdf`, data: await payslipsPdf(`Payslips ${input.month} (${i + 1}-${i + part.length})`, part, brand) });
-      }
-      file = { fileName: `${name}.zip`, contentType: 'application/zip', bytes: zipFiles(parts) };
-      if (file.bytes.length > BULK_PAYSLIPS.zipBytes) throw errors.conflict('DOWNLOAD_TOO_LARGE');
+export const downloadAll = query('payslips-downloadAll', z.strictObject({ orgId: id, month, branchId: id.nullable() }), async ({ actor, input }) => {
+  const { orgId, branchId } = input;
+  const privateData = await db.runTransaction(async (tx) => {
+    await requireFor(actor, 'payslips.viewAll', orgId, branchId, tx);
+    return canFor(actor, 'employees.privateData', orgId, branchId, tx);
+  });
+  actor.assertDecided();
+  const run = await runRef(orgId, input.month, branchId).get();
+  if (!run.exists) throw errors.notFound('Payroll run');
+  if (run.get('status') !== 'APPROVED') throw errors.conflict('RUN_NOT_APPROVED');
+  const [found, branch, org] = await Promise.all([
+    db.collection(`orgs/${orgId}/payslips`).where('runId', '==', run.id).get(),
+    branchId ? db.doc(`orgs/${orgId}/branches/${branchId}`).get() : null,
+    db.doc(`orgs/${orgId}`).get(),
+  ]);
+  const slips = found.docs.filter((d) => d.get('published')).sort((a, b) => String(a.get('employeeName')).localeCompare(String(b.get('employeeName'))));
+  if (!slips.length) throw errors.notFound('Payslip');
+  const profiles = privateData ? await db.getAll(...slips.map((d) => profileRef(orgId, d.get('employeeId') as string)), { fieldMask: ['pan', 'uan'] }) : [];
+  const ctx = { orgName: (run.get('orgName') as string | null) ?? '', branchName: (branch?.get('name') as string | undefined) ?? 'Head office', draft: false };
+  const pages = slips.map((d, n) => {
+    const data = d.data();
+    const pan = (profiles[n]?.get('pan') as string | undefined) || masked(data.panLast4 ?? last4(data.pan), 10);
+    const uan = (profiles[n]?.get('uan') as string | undefined) || masked(data.uanLast4 ?? last4(data.uan), 12);
+    return { slip: { ...data, pan, uan }, ctx };
+  });
+  const brand = await letterheadBrand(brandingOf(org));
+  const name = `payslips-${branchId ?? 'head-office'}-${input.month}`;
+  let file: { fileName: string; contentType: string; bytes: Uint8Array };
+  const whole = await payslipsPdf(`Payslips ${input.month}`, pages, brand);
+  if (whole.length <= BULK_PAYSLIPS.pdfBytes) file = { fileName: `${name}.pdf`, contentType: 'application/pdf', bytes: whole };
+  else {
+    const parts = [];
+    for (let i = 0; i < pages.length; i += BULK_PAYSLIPS.perPart) {
+      const part = pages.slice(i, i + BULK_PAYSLIPS.perPart);
+      parts.push({ name: `${name}-${i + 1}-${i + part.length}.pdf`, data: await payslipsPdf(`Payslips ${input.month} (${i + 1}-${i + part.length})`, part, brand) });
     }
-    await recordAuditNow(auditCtx(actor), orgId, {
-      action: 'payslip.downloadAll',
-      entityType: 'payrollRun',
-      entityId: run.id,
-      branchId,
-      after: { month: input.month, payslips: slips.length, file: file.contentType === 'application/zip' ? 'zip' : 'pdf', fullIds: privateData },
-    });
-    return { fileName: file.fileName, contentType: file.contentType, count: slips.length, content: Buffer.from(file.bytes).toString('base64') };
-  },
-);
+    file = { fileName: `${name}.zip`, contentType: 'application/zip', bytes: zipFiles(parts) };
+    if (file.bytes.length > BULK_PAYSLIPS.zipBytes) throw errors.conflict('DOWNLOAD_TOO_LARGE');
+  }
+  await recordAuditNow(auditCtx(actor), orgId, {
+    action: 'payslip.downloadAll',
+    entityType: 'payrollRun',
+    entityId: run.id,
+    branchId,
+    after: { month: input.month, payslips: slips.length, file: file.contentType === 'application/zip' ? 'zip' : 'pdf', fullIds: privateData },
+  });
+  return { fileName: file.fileName, contentType: file.contentType, count: slips.length, content: Buffer.from(file.bytes).toString('base64') };
+});

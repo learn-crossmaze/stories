@@ -45,7 +45,7 @@ const OFFERABLE = ['DRAFT', 'ONBOARDING', 'ACTIVE'];
 const offersCol = (orgId: string) => db.collection(`orgs/${orgId}/offerLetters`);
 /** The document a letter is filed as, on the employee's file. */
 const documentOf = (orgId: string, employeeId: string, letter: DocumentSnapshot) => db.doc(`orgs/${orgId}/employees/${employeeId}/documents/${letter.get('documentId')}`);
-const kindOf = (letter: DocumentSnapshot) => ((letter.get('kind') as LetterKind | undefined) ?? 'OFFER');
+const kindOf = (letter: DocumentSnapshot) => (letter.get('kind') as LetterKind | undefined) ?? 'OFFER';
 const permissionFor = (kind: LetterKind): Permission => (kind === 'OFFER' ? 'offers.release' : 'letters.issue');
 
 const offerTerms = z.strictObject({
@@ -86,8 +86,7 @@ type LetterInput = z.infer<typeof letterInput>;
 
 /** The record is the caller's own: linked to their account, or unlinked but under their email. */
 const isOwnRecord = (actor: Actor, employee: DocumentSnapshot) =>
-  (!!employee.get('uid') && employee.get('uid') === actor.uid) ||
-  (!employee.get('uid') && !!actor.email && employee.get('emailLower') === actor.email.toLowerCase());
+  (!!employee.get('uid') && employee.get('uid') === actor.uid) || (!employee.get('uid') && !!actor.email && employee.get('emailLower') === actor.email.toLowerCase());
 
 /** Checks the caller may issue or withdraw this kind of letter for this employee. */
 async function requireIssuer(actor: Actor, orgId: string, employee: DocumentSnapshot, kind: LetterKind, tx: Transaction) {
@@ -332,7 +331,17 @@ async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: Off
     entityType: 'employee',
     entityId: input.employeeId,
     branchId: copies.branchId,
-    after: { offerId: letterRef.id, kind, template: template.name, templateId: template.id, number, designation: inputs.designation, joiningDate: inputs.joiningDate, annualCtc: inputs.annualCtc ?? null, replaced: replaced.map((d) => d.id) },
+    after: {
+      offerId: letterRef.id,
+      kind,
+      template: template.name,
+      templateId: template.id,
+      number,
+      designation: inputs.designation,
+      joiningDate: inputs.joiningDate,
+      annualCtc: inputs.annualCtc ?? null,
+      replaced: replaced.map((d) => d.id),
+    },
   });
   return { offerId: letterRef.id, documentId: docRef.id, number };
 }
@@ -341,13 +350,23 @@ async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: Off
 export const preview = query('offers-preview', offerTerms, ({ actor, input }) => previewPdf(actor, 'OFFER', input));
 
 /** Releases an offer letter, worded by the offer template in force at the employee's branch. */
-export const release = stagedCommand('offers-release', offerTerms, ({ actor, input }) => stageLetter(actor, 'OFFER', input), ({ actor, input, requestId }, tx, staged) => issue(tx, actor, 'OFFER', input, staged, requestId));
+export const release = stagedCommand(
+  'offers-release',
+  offerTerms,
+  ({ actor, input }) => stageLetter(actor, 'OFFER', input),
+  ({ actor, input, requestId }, tx, staged) => issue(tx, actor, 'OFFER', input, staged, requestId),
+);
 
 /** Another letter (appointment or custom) as it would be issued, marked PREVIEW. */
 export const previewLetter = query('letters-preview', letterInput, ({ actor, input }) => previewPdf(actor, input.kind, input));
 
 /** Issues an appointment letter or a custom letter. */
-export const issueLetter = stagedCommand('letters-issue', letterInput, ({ actor, input }) => stageLetter(actor, input.kind, input), ({ actor, input, requestId }, tx, staged) => issue(tx, actor, input.kind, input, staged, requestId));
+export const issueLetter = stagedCommand(
+  'letters-issue',
+  letterInput,
+  ({ actor, input }) => stageLetter(actor, input.kind, input),
+  ({ actor, input, requestId }, tx, staged) => issue(tx, actor, input.kind, input, staged, requestId),
+);
 
 /** Withdraws a released letter: it leaves the employee's documents (kept for the record). */
 export const withdraw = command('offers-withdraw', z.strictObject({ orgId: id, offerId: id, reason }), async ({ actor, input, requestId }, tx) => {
@@ -360,7 +379,13 @@ export const withdraw = command('offers-withdraw', z.strictObject({ orgId: id, o
   if (letter.get('status') !== 'RELEASED') throw errors.conflict('NOT_RELEASED', 'Only a released letter can be withdrawn.');
   const name = (letter.get('templateName') as string | undefined) ?? 'Offer letter';
   const file = await tx.get(documentOf(input.orgId, employee.id, letter));
-  tx.update(ref, { status: letterMachine.assert(letter.get('status'), 'WITHDRAWN'), withdrawnBy: actor.uid, withdrawnReason: input.reason, withdrawnAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  tx.update(ref, {
+    status: letterMachine.assert(letter.get('status'), 'WITHDRAWN'),
+    withdrawnBy: actor.uid,
+    withdrawnReason: input.reason,
+    withdrawnAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
   // Its document leaves the file, unless HR has removed it already (the first removal and its reason stand).
   if (file.exists && file.get('status') !== 'REMOVED') {
     tx.update(file.ref, {
@@ -370,7 +395,20 @@ export const withdraw = command('offers-withdraw', z.strictObject({ orgId: id, o
       updatedAt: FieldValue.serverTimestamp(),
     });
   }
-  notify(tx, employee.get('uid'), { orgId: input.orgId, kind: kind === 'OFFER' ? 'offer.withdrawn' : 'letter.withdrawn', title: `Your ${name.toLowerCase()} was withdrawn`, body: input.reason, link: LINKS.me, key: requestId, branchId: (employee.get('branchId') as string | null | undefined) ?? null }, actor.uid);
+  notify(
+    tx,
+    employee.get('uid'),
+    {
+      orgId: input.orgId,
+      kind: kind === 'OFFER' ? 'offer.withdrawn' : 'letter.withdrawn',
+      title: `Your ${name.toLowerCase()} was withdrawn`,
+      body: input.reason,
+      link: LINKS.me,
+      key: requestId,
+      branchId: (employee.get('branchId') as string | null | undefined) ?? null,
+    },
+    actor.uid,
+  );
   recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
     action: kind === 'OFFER' ? 'employee.offer.withdraw' : 'employee.letter.withdraw',
     entityType: 'employee',

@@ -52,8 +52,20 @@ function PtFields({ name, pt, onChange, touched, label }: { name: string; pt: Pt
       </label>
       {slabs.map((x, i) => (
         <div key={i} className="line-row">
-          <TextField name={`${name}.slabs.${i}.from`} label={ht.ptSlabFrom} value={x.from} onChange={(v) => setSlabs(slabs.map((y, j) => (j === i ? { ...y, from: v } : y)))} error={err(whole(x.from))} />
-          <TextField name={`${name}.slabs.${i}.amount`} label={ht.ptSlabAmount} value={x.amount} onChange={(v) => setSlabs(slabs.map((y, j) => (j === i ? { ...y, amount: v } : y)))} error={err(whole(x.amount))} />
+          <TextField
+            name={`${name}.slabs.${i}.from`}
+            label={ht.ptSlabFrom}
+            value={x.from}
+            onChange={(v) => setSlabs(slabs.map((y, j) => (j === i ? { ...y, from: v } : y)))}
+            error={err(whole(x.from))}
+          />
+          <TextField
+            name={`${name}.slabs.${i}.amount`}
+            label={ht.ptSlabAmount}
+            value={x.amount}
+            onChange={(v) => setSlabs(slabs.map((y, j) => (j === i ? { ...y, amount: v } : y)))}
+            error={err(whole(x.amount))}
+          />
           <button
             type="button"
             className="btn btn-text"
@@ -71,7 +83,13 @@ function PtFields({ name, pt, onChange, touched, label }: { name: string; pt: Pt
       {/* A changed slab lets the list's problem go by itself (its fields are in the list); a slab added or removed
           moves the others' places, so their problems go too. */}
       <IssueAt name={`${name}.slabs`} value={slabs.length} />
-      <TextField name={`${name}.februaryAmount`} label={ht.februaryAmount} value={pt.feb} onChange={(feb) => onChange({ ...pt, feb })} error={touched && pt.feb !== '' && !whole(pt.feb) ? 'Enter a number.' : undefined} />
+      <TextField
+        name={`${name}.februaryAmount`}
+        label={ht.februaryAmount}
+        value={pt.feb}
+        onChange={(feb) => onChange({ ...pt, feb })}
+        error={touched && pt.feb !== '' && !whole(pt.feb) ? 'Enter a number.' : undefined}
+      />
     </>
   );
 }
@@ -98,7 +116,14 @@ function SettingsDialog({ orgId, current, onClose, onSaved }: { orgId: string; c
     await command('payrollSettings-save', {
       orgId,
       effectiveFrom: from,
-      pf: { enabled: pf.enabled, employeeRate: Number(pf.employeeRate), employerRate: Number(pf.employerRate), epsRate: Number(pf.epsRate), wageCeiling: Number(pf.wageCeiling), capAtCeiling: pf.capAtCeiling },
+      pf: {
+        enabled: pf.enabled,
+        employeeRate: Number(pf.employeeRate),
+        employerRate: Number(pf.employerRate),
+        epsRate: Number(pf.epsRate),
+        wageCeiling: Number(pf.wageCeiling),
+        capAtCeiling: pf.capAtCeiling,
+      },
       esi: { enabled: esi.enabled, employeeRate: Number(esi.employeeRate), employerRate: Number(esi.employerRate), grossLimit: Number(esi.grossLimit) },
       pt: ptOf(pt),
       ptStates: states.map((x) => ({ state: x.state, ...ptOf(x.pt) })),
@@ -189,7 +214,9 @@ export function PayrollSettingsSection({ orgId }: { orgId: string }) {
   return (
     <section className="section" aria-labelledby="payroll-settings">
       <div className="page-header-row">
-        <h2 className="sr-only" id="payroll-settings">{ht.payrollSettings}</h2>
+        <h2 className="sr-only" id="payroll-settings">
+          {ht.payrollSettings}
+        </h2>
         <button type="button" className="btn btn-outlined" onClick={() => setEditing(true)}>
           <Icon name="plus" /> {ht.settingsNew}
         </button>

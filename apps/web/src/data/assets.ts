@@ -116,7 +116,8 @@ export const listAssets = (orgId: string, branchId: string, status: AssetFilter)
 export const getAsset = (orgId: string, assetId: string) => call<AssetDetail>('assets-get', { orgId, assetId });
 export const assetsHeld = (orgId: string, employeeId: string) => call<{ assets: HeldAsset[] }>('assets-held', { orgId, holderId: employeeId }).then((r) => r.assets);
 export const myAssets = (orgId: string) => call<{ assets: HeldAsset[] }>('assets-mine', { orgId }).then((r) => r.assets);
-export const assetEmployees = (orgId: string, branchId: string) => call<{ employees: { employeeId: string; name: string; code: string }[] }>('assets-employees', { orgId, branchId }).then((r) => r.employees);
+export const assetEmployees = (orgId: string, branchId: string) =>
+  call<{ employees: { employeeId: string; name: string; code: string }[] }>('assets-employees', { orgId, branchId }).then((r) => r.employees);
 export const assetVendors = (orgId: string, branchId: string) => call<{ vendors: { vendorId: string; name: string }[] }>('assets-vendors', { orgId, branchId }).then((r) => r.vendors);
 /** One branch, or (null) every branch the caller sees assets at. */
 export const assetReport = (orgId: string, branchId: string | null, disposed: boolean) => call<AssetReport>('assets-report', { orgId, branchId, disposed });

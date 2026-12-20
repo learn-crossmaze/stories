@@ -47,11 +47,13 @@ function fakeRazorpay(routes: Record<string, (body: Record<string, unknown>) => 
 }
 
 const link = { 'POST /payment_links': () => ({ json: { id: 'plink_1', short_url: 'https://rzp.io/i/abc', status: 'created' } }) };
-const gateway = (extra: Record<string, unknown> = {}, by = sa) =>
-  call(online.setGateway, by, { orgId: org, branchId: central, enabled: true, ...KEY, notifySms: true, notifyEmail: true, ...extra });
+const gateway = (extra: Record<string, unknown> = {}, by = sa) => call(online.setGateway, by, { orgId: org, branchId: central, enabled: true, ...KEY, notifySms: true, notifyEmail: true, ...extra });
 const createReq = (channel: 'LINK' | 'QR', requestId: string = randomUUID(), by = lib) =>
   call<{ requestId: string; channel: string; url: string | null; qrImageUrl: string | null; sentTo: { sms: string | null; email: string | null } }>(
-    online.createRequest, by, { orgId: org, subscriptionId, channel, requestId }, null,
+    online.createRequest,
+    by,
+    { orgId: org, subscriptionId, channel, requestId },
+    null,
   );
 
 function webhook(body: unknown, secret = KEY.webhookSecret, branchId = central) {
@@ -59,9 +61,7 @@ function webhook(body: unknown, secret = KEY.webhookSecret, branchId = central) 
   const out = { status: 0, body: '' };
   const res = { status: (n: number) => ({ send: (b: string) => void Object.assign(out, { status: n, body: b }) }) };
   const signature = createHmac('sha256', secret).update(raw).digest('hex');
-  return online
-    .handleWebhook({ method: 'POST', query: { o: org, b: branchId }, headers: { 'x-razorpay-signature': signature }, rawBody: raw } as never, res)
-    .then(() => out);
+  return online.handleWebhook({ method: 'POST', query: { o: org, b: branchId }, headers: { 'x-razorpay-signature': signature }, rawBody: raw } as never, res).then(() => out);
 }
 const paidLink = (amount: number, id = 'plink_1') => ({
   event: 'payment_link.paid',
@@ -75,12 +75,26 @@ beforeEach(async () => {
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
   await call(staff.setRoles, sa, { orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
-  const planId = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 2, audiences: ['ADULTS'],
-  })).planId;
-  memberId = (await call<{ memberId: string }>(members.register, lib, {
-    orgId: org, homeBranchId: central, fullName: 'Asha Rao', dob: '1990-05-01', phone: '9876500001', email: 'asha@example.com',
-  })).memberId;
+  const planId = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Monthly Two',
+      options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+      depositMinor: 100000,
+      maxSimultaneousBooks: 2,
+      audiences: ['ADULTS'],
+    })
+  ).planId;
+  memberId = (
+    await call<{ memberId: string }>(members.register, lib, {
+      orgId: org,
+      homeBranchId: central,
+      fullName: 'Asha Rao',
+      dob: '1990-05-01',
+      phone: '9876500001',
+      email: 'asha@example.com',
+    })
+  ).memberId;
   const s = await call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, lib, { orgId: org, memberId, planId });
   subscriptionId = s.subscriptionId;
   due = s.amountDue.totalMinor;
@@ -144,9 +158,16 @@ describe('collecting a subscription payment online', () => {
     expect(await failure(call(me.pay, stranger, { orgId: org, subscriptionId, requestId: rid }, null))).toBe('FORBIDDEN');
     // Staff who may collect at the branch, sending it for another subscription: refused, not answered with this one.
     const planId = (await db.collection(`orgs/${org}/plans`).limit(1).get()).docs[0].id;
-    const ravi = (await call<{ memberId: string }>(members.register, lib, {
-      orgId: org, homeBranchId: central, fullName: 'Ravi Kumar', dob: '1988-01-01', phone: '9876500002', email: 'ravi@example.com',
-    })).memberId;
+    const ravi = (
+      await call<{ memberId: string }>(members.register, lib, {
+        orgId: org,
+        homeBranchId: central,
+        fullName: 'Ravi Kumar',
+        dob: '1988-01-01',
+        phone: '9876500002',
+        email: 'ravi@example.com',
+      })
+    ).memberId;
     const other = await call<{ subscriptionId: string }>(subs.create, lib, { orgId: org, memberId: ravi, planId });
     expect(await failure(call(online.createRequest, lib, { orgId: org, subscriptionId: other.subscriptionId, channel: 'LINK', requestId: rid }, null))).toBe('REQUEST_ID_REUSED');
     expect(calls).toHaveLength(1);
@@ -184,7 +205,7 @@ describe('collecting a subscription payment online', () => {
     expect((await db.doc(`orgs/${org}/paymentRequests/plink_1`).get()).get('status')).toBe('PAID');
   });
 
-  it("acts only on the payments and refunds of the branch whose secret signed the call", async () => {
+  it('acts only on the payments and refunds of the branch whose secret signed the call', async () => {
     await gateway();
     const north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
     await call(online.setGateway, sa, { orgId: org, branchId: north, enabled: true, ...KEY, webhookSecret: 'whsec-north', notifySms: true, notifyEmail: true });
@@ -196,7 +217,12 @@ describe('collecting a subscription payment online', () => {
     await webhook(paidLink(due));
     const paymentId = (await db.collection(`orgs/${org}/payments`).where('memberId', '==', memberId).get()).docs[0].id;
 
-    const r = await call<{ refundId: string; status: string }>(refunds.refundPayment, lib, { orgId: org, paymentId, method: 'RAZORPAY', amountMinor: 10000, reason: 'Member moved away', requestId: randomUUID() }, null);
+    const r = await call<{ refundId: string; status: string }>(
+      refunds.refundPayment,
+      lib,
+      { orgId: org, paymentId, method: 'RAZORPAY', amountMinor: 10000, reason: 'Member moved away', requestId: randomUUID() },
+      null,
+    );
     expect(r.status).toBe('PENDING');
     const processed = (refundId: string) => ({ event: 'refund.processed', payload: { refund: { entity: { id: 'rfnd_n', amount: 10000, status: 'processed', notes: { refundId } } } } });
     expect((await webhook(processed(r.refundId), 'whsec-north', north)).body).toBe('unknown refund');
@@ -241,9 +267,7 @@ describe('collecting a subscription payment online', () => {
 
 describe('refunds', () => {
   const refundOf = (paymentId: string, extra: Record<string, unknown>, by = lib, requestId: string = randomUUID()) =>
-    call<{ refundId: string; status: string; gatewayRefundId: string | null }>(
-      refunds.refundPayment, by, { orgId: org, paymentId, reason: 'Member moved away', requestId, ...extra }, null,
-    );
+    call<{ refundId: string; status: string; gatewayRefundId: string | null }>(refunds.refundPayment, by, { orgId: org, paymentId, reason: 'Member moved away', requestId, ...extra }, null);
   const onlinePayment = async (routes: Record<string, (body: Record<string, unknown>) => { status?: number; json: unknown }> = {}) => {
     await gateway();
     const calls = fakeRazorpay({ ...link, ...routes });
@@ -273,7 +297,10 @@ describe('refunds', () => {
 
   it('gives the amount back when Razorpay refuses (e.g. low balance), and never refunds twice', async () => {
     const { calls, paymentId } = await onlinePayment({
-      'POST /payments/pay_9/refund': () => ({ status: 400, json: { error: { code: 'BAD_REQUEST_ERROR', description: 'Your account does not have enough balance to carry out the refund operation.' } } }),
+      'POST /payments/pay_9/refund': () => ({
+        status: 400,
+        json: { error: { code: 'BAD_REQUEST_ERROR', description: 'Your account does not have enough balance to carry out the refund operation.' } },
+      }),
     });
     expect(await failure(refundOf(paymentId, { method: 'RAZORPAY', amountMinor: 30000 }))).toBe('GATEWAY_ERROR');
     const original = await db.doc(`orgs/${org}/payments/${paymentId}`).get();
@@ -338,7 +365,12 @@ describe('refunds', () => {
     const requestId = randomUUID();
     expect(await failure(refundOf(paymentId, { method: 'RAZORPAY', amountMinor: 50000, depositMinor: 40000 }, lib, requestId))).toBe('REFUND_UNCONFIRMED');
     const refundId = `rf_${requestId}`;
-    expect(await db.doc(`orgs/${org}/payments/${refundId}`).get().then((d) => d.get('status'))).toBe('PROCESSING');
+    expect(
+      await db
+        .doc(`orgs/${org}/payments/${refundId}`)
+        .get()
+        .then((d) => d.get('status')),
+    ).toBe('PROCESSING');
     // Still counted against the payment, so nobody can refund it again meanwhile.
     expect((await db.doc(`orgs/${org}/payments/${paymentId}`).get()).get('refundedMinor')).toBe(50000);
     expect(await failure(refundOf(paymentId, { method: 'RAZORPAY', amountMinor: due - 50000 + 100 }))).toBe('INVALID_INPUT');
@@ -495,7 +527,7 @@ describe('payment requests and cancelled subscriptions', () => {
     expect((await webhook(paidLink(due))).body).toBe('NEEDS_ATTENTION');
   });
 
-  it('paying one request online closes the subscription\'s other open one', async () => {
+  it("paying one request online closes the subscription's other open one", async () => {
     await gateway();
     const calls = fakeRazorpay({
       ...link,
@@ -592,7 +624,9 @@ describe('after Razorpay misses an answer', () => {
     const [notice] = await stuckNotices();
     // Named, with what to do about it: no button in the app closes a cancelled request.
     expect(notice.data()).toMatchObject({
-      orgId: org, title: 'Payment requests at Central need a look', link: `/ops/members/${memberId}`,
+      orgId: org,
+      title: 'Payment requests at Central need a look',
+      link: `/ops/members/${memberId}`,
       body: expect.stringMatching(/^Razorpay still takes payment on 1 cancelled payment request, so it could still be paid: Asha Rao \(\S+\), plink_1\. Cancel it in the Razorpay Dashboard/),
     });
     expect(await checkPayments(tomorrow)).toMatchObject({ alerts: 0 }); // once a day
@@ -679,8 +713,11 @@ describe('after Razorpay misses an answer', () => {
     expect(await checkPayments(hours(25))).toMatchObject({ requestsChecked: 1, alerts: 1 });
     const [notice] = await stuckNotices();
     expect(notice.data()).toMatchObject({
-      title: 'Payment requests at Central need a look', link: `/ops/members/${memberId}`,
-      body: expect.stringMatching(/^Razorpay couldn't be asked about 1 payment request: Asha Rao \(\S+\), plink_1\. What went wrong: Razorpay rejected the key ID or key secret\. Look it up in the Razorpay Dashboard/),
+      title: 'Payment requests at Central need a look',
+      link: `/ops/members/${memberId}`,
+      body: expect.stringMatching(
+        /^Razorpay couldn't be asked about 1 payment request: Asha Rao \(\S+\), plink_1\. What went wrong: Razorpay rejected the key ID or key secret\. Look it up in the Razorpay Dashboard/,
+      ),
     });
   });
 
@@ -729,7 +766,8 @@ describe('after Razorpay misses an answer', () => {
     expect(await checkPayments(tomorrow)).toMatchObject({ refundsChecked: 1, refundsChanged: 0, alerts: 1 });
     const [notice] = await stuckNotices();
     expect(notice.data()).toMatchObject({
-      title: 'Refunds at Central need a look', link: '/ops/payments',
+      title: 'Refunds at Central need a look',
+      link: '/ops/payments',
       body: "1 refund Razorpay hasn't confirmed for over a day. Open Payments & refunds and use Check status on it.",
     });
 
@@ -749,7 +787,9 @@ describe('online payments and refunds with GST invoices', () => {
   const gstOn = (pricesIncludeTax = true, registered = true) =>
     call(invoiceSettings.save, sa, {
       orgId: org,
-      registration: registered ? { legalName: 'Stories Library Private Limited', gstin: GSTIN, stateCode: 'KA', address: '12 MG Road, Bengaluru', invoiceSeries: 'INV/', creditNoteSeries: 'CN/' } : null,
+      registration: registered
+        ? { legalName: 'Stories Library Private Limited', gstin: GSTIN, stateCode: 'KA', address: '12 MG Road, Bengaluru', invoiceSeries: 'INV/', creditNoteSeries: 'CN/' }
+        : null,
       charges: { SUBSCRIPTION: { sac: '999293', ratePercent: 18 }, DELIVERY_FEE: { sac: '996812', ratePercent: 18 } },
       pricesIncludeTax,
     });
@@ -778,12 +818,21 @@ describe('online payments and refunds with GST invoices', () => {
     expect((await webhook(paidLink(due))).status).toBe(200);
     expect((await webhook(paidLink(due))).body).toBe('ALREADY_PAID');
     const pay = await paymentOf();
-    expect(pay.get('receipt')).toMatchObject({ number: `CEN-R${FY}-00001`, items: [{ label: 'Monthly Two plan (Monthly)', amountMinor: 30000 }, { label: 'Security deposit (refundable)', amountMinor: 100000 }] });
+    expect(pay.get('receipt')).toMatchObject({
+      number: `CEN-R${FY}-00001`,
+      items: [
+        { label: 'Monthly Two plan (Monthly)', amountMinor: 30000 },
+        { label: 'Security deposit (refundable)', amountMinor: 100000 },
+      ],
+    });
     expect(pay.get('invoice')).toMatchObject({ number: `INV/${FY}/00001`, totalMinor: 30000, creditedMinor: 0 });
     // The member's address names no state, so the place of supply is the branch's, and the invoice says so.
     const inv = (await doc(`invoices/inv_${pay.id}`))!;
     expect(inv).toMatchObject({
-      place: 'KA', placeFrom: 'branch', interState: false, receiptNo: `CEN-R${FY}-00001`,
+      place: 'KA',
+      placeFrom: 'branch',
+      interState: false,
+      receiptNo: `CEN-R${FY}-00001`,
       totals: { taxableMinor: 25424, cgstMinor: 2288, sgstMinor: 2288, igstMinor: 0, totalMinor: 30000 },
     });
     expect(inv.lines).toEqual([expect.objectContaining({ kind: 'SUBSCRIPTION', taxAdded: false, deductions: [] })]);
@@ -893,7 +942,9 @@ describe('online payments and refunds with GST invoices', () => {
     await call(modules.set, sa, { orgId: org, branchId: central, states: { invoices: 'OFF' } });
     const counter = () => call(subs.recordOfflinePayment, lib, { orgId: org, subscriptionId: sale.subscriptionId, method: 'OFFLINE_CASH', amountMinor: 135400 });
     expect(await refusal(counter())).toMatchObject({ reason: 'GST_TERMS_CHANGED', message: expect.stringMatching(/Cancel the plan and sell it again/) });
-    expect(await refusal(call(online.createRequest, lib, { orgId: org, subscriptionId: sale.subscriptionId, channel: 'QR', requestId: randomUUID() }, null))).toMatchObject({ reason: 'GST_TERMS_CHANGED' });
+    expect(await refusal(call(online.createRequest, lib, { orgId: org, subscriptionId: sale.subscriptionId, channel: 'QR', requestId: randomUUID() }, null))).toMatchObject({
+      reason: 'GST_TERMS_CHANGED',
+    });
     // Paid through the link made before: held for finance with a receipt and no invoice; the plan still waits.
     expect((await webhook(paidLink(135400))).body).toBe('NEEDS_ATTENTION');
     const held = (await db.collection(`orgs/${org}/payments`).where('memberId', '==', ravi).get()).docs[0];
@@ -906,7 +957,12 @@ describe('online payments and refunds with GST invoices', () => {
     expect(await refusal(counter())).toMatchObject({ reason: 'GST_TERMS_CHANGED' });
     // Set up again: taken, with the tax invoice for the GST added at the sale.
     await gstOn(false);
-    const paid = await call<{ paymentId: string; invoiceNumber: string }>(subs.recordOfflinePayment, lib, { orgId: org, subscriptionId: sale.subscriptionId, method: 'OFFLINE_CASH', amountMinor: 135400 });
+    const paid = await call<{ paymentId: string; invoiceNumber: string }>(subs.recordOfflinePayment, lib, {
+      orgId: org,
+      subscriptionId: sale.subscriptionId,
+      method: 'OFFLINE_CASH',
+      amountMinor: 135400,
+    });
     expect(paid.invoiceNumber).toBe(`INV/${FY}/00001`);
     expect((await doc(`invoices/inv_${paid.paymentId}`))!).toMatchObject({ totals: { taxableMinor: 30000, taxMinor: 5400, totalMinor: 35400 }, lines: [expect.objectContaining({ taxAdded: true })] });
   });

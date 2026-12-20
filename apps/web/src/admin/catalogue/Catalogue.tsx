@@ -44,7 +44,11 @@ export function useCanDeleteBooks() {
   return claims.sa || (!!org && org.type === 'CORPORATE' && can(claims, 'books.delete', org.id));
 }
 
-const csv = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
+const csv = (s: string) =>
+  s
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
 const MAX_AUTHORS = 5;
 /** Stands for "the publisher named in the form" in the publisher list (an id never contains "+"). */
 const NAMED_PUBLISHER = '+named';
@@ -91,7 +95,10 @@ export function BookDialog({ book, onClose, onSaved }: { book?: Book; onClose: (
   });
   const [touched, setTouched] = useState(false);
   const [lookupCover, setLookupCover] = useState<{ url: string; source: string } | null>(null);
-  const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+  const set =
+    <K extends keyof typeof f>(k: K) =>
+    (v: (typeof f)[K]) =>
+      setF((s) => ({ ...s, [k]: v }));
   const errors = {
     title: f.title.trim() ? undefined : t.required,
     authorIds: f.authorIds.length + f.newAuthors.length ? undefined : 'Choose at least one author.',
@@ -134,8 +141,7 @@ export function BookDialog({ book, onClose, onSaved }: { book?: Book; onClose: (
   };
 
   /** The active author or publisher with this name in the loaded list (compared as the server compares names). */
-  const known = (kind: 'authors' | 'publishers', name: string) =>
-    (refs.data?.[kind] ?? []).find((i) => i.status === 'ACTIVE' && normalizeName(i.name) === normalizeName(name));
+  const known = (kind: 'authors' | 'publishers', name: string) => (refs.data?.[kind] ?? []).find((i) => i.status === 'ACTIVE' && normalizeName(i.name) === normalizeName(name));
 
   /** Authors by name, split into the ones in the loaded list (ids) and the rest (names for the server), five in all. */
   const authorsFor = (names: string[], have: { authorIds: string[]; newAuthors: string[] } = { authorIds: [], newAuthors: [] }) => {
@@ -194,7 +200,12 @@ export function BookDialog({ book, onClose, onSaved }: { book?: Book; onClose: (
       ageBeforeGuess: guess ? (s.ageBeforeGuess ?? s.ageGroup) : null,
       year: c.year ? String(c.year) : s.year,
       synopsis: c.synopsis || s.synopsis,
-      keywords: s.keywords || c.subjects.filter((x) => !x.includes(',') && x.length <= 40).slice(0, 5).join(', '),
+      keywords:
+        s.keywords ||
+        c.subjects
+          .filter((x) => !x.includes(',') && x.length <= 40)
+          .slice(0, 5)
+          .join(', '),
     }));
     setLookupCover(c.coverUrl ? { url: c.coverUrl, source: c.source } : null);
   };
@@ -210,10 +221,23 @@ export function BookDialog({ book, onClose, onSaved }: { book?: Book; onClose: (
     setTouched(true);
     if (invalid) return;
     const body = {
-      title: f.title.trim(), subtitle: f.subtitle.trim(), isbn: f.isbn.trim(), authorIds: f.authorIds, publisherId: f.publisherId || null,
-      categoryIds: f.categoryIds, language: f.language, genres: f.genres, ageGroup: f.ageGroup, minAge: f.minAge ? Number(f.minAge) : null,
-      readingLevel: f.readingLevel, synopsis: f.synopsis.trim(), edition: f.edition.trim(), publicationYear: f.year ? Number(f.year) : null,
-      keywords: csv(f.keywords), contentTags: csv(f.contentTags), replacementPriceMinor: toMinor(f.price),
+      title: f.title.trim(),
+      subtitle: f.subtitle.trim(),
+      isbn: f.isbn.trim(),
+      authorIds: f.authorIds,
+      publisherId: f.publisherId || null,
+      categoryIds: f.categoryIds,
+      language: f.language,
+      genres: f.genres,
+      ageGroup: f.ageGroup,
+      minAge: f.minAge ? Number(f.minAge) : null,
+      readingLevel: f.readingLevel,
+      synopsis: f.synopsis.trim(),
+      edition: f.edition.trim(),
+      publicationYear: f.year ? Number(f.year) : null,
+      keywords: csv(f.keywords),
+      contentTags: csv(f.contentTags),
+      replacementPriceMinor: toMinor(f.price),
     };
     if (book) {
       const res = await command<{ bookId: string }>('books-update', { bookId: book.id, ...body });
@@ -308,11 +332,7 @@ export function BookDialog({ book, onClose, onSaved }: { book?: Book; onClose: (
           value={f.newPublisher ? NAMED_PUBLISHER : f.publisherId}
           // Choosing from the list (or None) replaces a publisher named by a lookup match.
           onChange={(v) => v !== NAMED_PUBLISHER && setF((s) => ({ ...s, publisherId: v, newPublisher: '' }))}
-          options={[
-            { value: '', label: lt.noPublisher },
-            ...(f.newPublisher ? [{ value: NAMED_PUBLISHER, label: lt.namedPublisher(f.newPublisher) }] : []),
-            ...opts(refs.data?.publishers),
-          ]}
+          options={[{ value: '', label: lt.noPublisher }, ...(f.newPublisher ? [{ value: NAMED_PUBLISHER, label: lt.namedPublisher(f.newPublisher) }] : []), ...opts(refs.data?.publishers)]}
         />
         <SelectField label={lt.language} value={f.language} onChange={set('language')} options={Object.entries(LANGUAGES).map(([value, l]) => ({ value: value as Book['language'], label: l }))} />
         <div className="span-2">
@@ -609,14 +629,20 @@ export function CataloguePage() {
                   </span>
                   <span className="book-meta small">
                     <span className="mono">{b.code}</span>
-                    <span>{label(b.ageGroup)} · {b.genres.map(label).join(', ')}</span>
+                    <span>
+                      {label(b.ageGroup)} · {b.genres.map(label).join(', ')}
+                    </span>
                   </span>
                   {b.status !== 'ACTIVE' && <StatusBadge status={b.status} />}
                 </Link>
               </li>
             ))}
           </ul>
-          {list.error && <p className="form-error" role="alert">{list.error}</p>}
+          {list.error && (
+            <p className="form-error" role="alert">
+              {list.error}
+            </p>
+          )}
           {list.hasMore && (
             <button type="button" className="btn btn-outlined load-more" disabled={list.loading} onClick={list.loadMore}>
               {list.loading ? t.loading : t.loadMore}

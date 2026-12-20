@@ -117,8 +117,7 @@ const sameLines = (a: DeliveryAddress, b: Partial<DeliveryAddress> | null | unde
 
 const plainText = (s: string | undefined) => (s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 /** The lines the browser sent are Google's place as chosen (the form drops the place once a line is edited). */
-const linesOfPlace = (a: DeliveryAddress, p: PlaceAddress) =>
-  (['line1', 'line2', 'city', 'state', 'postalCode'] as const).every((k) => plainText(a[k]) === plainText(p[k]));
+const linesOfPlace = (a: DeliveryAddress, p: PlaceAddress) => (['line1', 'line2', 'city', 'state', 'postalCode'] as const).every((k) => plainText(a[k]) === plainText(p[k]));
 
 /**
  * How far a pin from the browser may be from Google's location for the typed lines and still be kept (it is often
@@ -188,21 +187,31 @@ export interface RunStop {
  * An order for visits with locations, from the branch: Google's best order where Maps is on (up to 25 stops), else
  * nearest-next. Visits without a location come last, in the order given.
  */
-export async function orderRun(start: LatLng | null, visits: { id: string; geo: LatLng | null }[], maps: GoogleMaps | null): Promise<{ ids: string[]; source: 'GOOGLE' | 'NEAREST'; km: number | null; minutes: number | null }> {
+export async function orderRun(
+  start: LatLng | null,
+  visits: { id: string; geo: LatLng | null }[],
+  maps: GoogleMaps | null,
+): Promise<{ ids: string[]; source: 'GOOGLE' | 'NEAREST'; km: number | null; minutes: number | null }> {
   const placed = visits.filter((v): v is { id: string; geo: LatLng } => !!v.geo);
   const unplaced = visits.filter((v) => !v.geo).map((v) => v.id);
   const from = start ?? placed[0]?.geo ?? null;
   if (!from || !placed.length) return { ids: visits.map((v) => v.id), source: 'NEAREST', km: null, minutes: null };
   if (maps && start && placed.length > 1 && placed.length <= MAX_ROUTE_STOPS) {
     try {
-      const best = await maps.bestOrder(start, placed.map((v) => v.geo));
+      const best = await maps.bestOrder(
+        start,
+        placed.map((v) => v.geo),
+      );
       return { ids: [...best.order.map((i) => placed[i].id), ...unplaced], source: 'GOOGLE', km: Math.round(best.meters / 100) / 10, minutes: Math.round(best.seconds / 60) };
     } catch (e) {
       if (!(e instanceof MapsError)) throw e;
       logger.warn('maps: no route order from Google; nearest-next instead', { error: e.message });
     }
   }
-  const order = nearestNextOrder(from, placed.map((v) => v.geo));
+  const order = nearestNextOrder(
+    from,
+    placed.map((v) => v.geo),
+  );
   return { ids: [...order.map((i) => placed[i].id), ...unplaced], source: 'NEAREST', km: null, minutes: null };
 }
 

@@ -157,7 +157,11 @@ describe('charts', () => {
     // One series: no legend.
     expect(document.querySelector('.chart-legend')).toBeNull();
     const table = screen.getByRole('table', { name: 'Books issued' });
-    expect(within(table).getAllByRole('row').map((r) => r.textContent)).toEqual(['MonthIssued', 'November 20267', 'December 2026—']);
+    expect(
+      within(table)
+        .getAllByRole('row')
+        .map((r) => r.textContent),
+    ).toEqual(['MonthIssued', 'November 20267', 'December 2026—']);
     expect(screen.getByText(rt.showNumbers)).toBeTruthy();
   });
 
@@ -173,7 +177,11 @@ describe('charts', () => {
       />,
     );
     const legend = document.querySelector('.chart-legend') as HTMLElement;
-    expect(within(legend).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Issued · 3 so far', 'Returned · 2 so far']);
+    expect(
+      within(legend)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Issued · 3 so far', 'Returned · 2 so far']);
     expect(screen.getByRole('img').getAttribute('aria-label')).toContain(`${longMonth('2026-12')}: Issued 3, Returned 2`);
   });
 
@@ -215,7 +223,11 @@ describe('charts', () => {
         ]}
       />,
     );
-    expect(within(screen.getByRole('list', { name: 'Most borrowed' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['The River8', 'The River3']);
+    expect(
+      within(screen.getByRole('list', { name: 'Most borrowed' }))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['The River8', 'The River3']);
     expect(warn.mock.calls.flat().join(' ')).not.toMatch(/same key/);
     warn.mockRestore();
   });
@@ -308,7 +320,11 @@ describe('the daily summary window', () => {
     calls.today.mockResolvedValue(answer({ summary: newer }));
     render(shell());
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getAllByRole('listitem').map((li) => li.textContent)).toEqual([rt.waiting.holds(2), rt.happened.issued(9)]);
+    expect(
+      within(dialog)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([rt.waiting.holds(2), rt.happened.issued(9)]);
   });
 
   it('shows the server refusing a put-off in plain words, and stays open', async () => {
@@ -474,21 +490,20 @@ describe('branches side by side', () => {
     );
     const table = await screen.findByRole('table');
     const rows = within(table).getAllByRole('row');
-    expect(within(rows[0]).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
-      rt.colBranch,
-      rt.colIssued,
-      rt.colReturned,
-      rt.colActive,
-      rt.colRenewals,
-      rt.colReservations,
-      rt.colDeliveries,
-      rt.colStaff,
-    ]);
+    expect(
+      within(rows[0])
+        .getAllByRole('columnheader')
+        .map((c) => c.textContent),
+    ).toEqual([rt.colBranch, rt.colIssued, rt.colReturned, rt.colActive, rt.colRenewals, rt.colReservations, rt.colDeliveries, rt.colStaff]);
     const north = rows.find((r) => r.textContent?.startsWith('North')) as HTMLElement;
     expect(within(north).getAllByText(rt.notCounted)).toHaveLength(2);
     const total = rows.find((r) => r.textContent?.startsWith(rt.total)) as HTMLElement;
     // Issued counts Central alone (North not counted); deliveries and staff add both.
-    expect(within(total).getAllByRole('cell').map((c) => c.textContent)).toEqual(['4', '3', '240', '12', '4', '3', rt.staffOf(5, 6)]);
+    expect(
+      within(total)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual(['4', '3', '240', '12', '4', '3', rt.staffOf(5, 6)]);
     // Targets only for branches with this month's figures; the owner may change them.
     const targets = screen.getByRole('region', { name: rt.targetsTitle });
     expect(within(targets).getByRole('heading', { name: 'Central' })).toBeTruthy();
@@ -506,7 +521,11 @@ describe('branches side by side', () => {
       </MemoryRouter>,
     );
     const table = await screen.findByRole('table');
-    expect(within(within(table).getAllByRole('row')[0]).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([rt.colBranch, rt.colStaff]);
+    expect(
+      within(within(table).getAllByRole('row')[0])
+        .getAllByRole('columnheader')
+        .map((c) => c.textContent),
+    ).toEqual([rt.colBranch, rt.colStaff]);
     expect(screen.queryByRole('link', { name: rt.setTargets })).toBeNull();
   });
 
@@ -578,7 +597,11 @@ describe('the monthly branch report', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(within(table).getByRole('columnheader', { name: rt.colChange })).toBeTruthy();
     const joined = within(table).getByRole('row', { name: new RegExp(`^${rt.rowJoined}`) });
-    expect(within(joined).getAllByRole('cell').map((c) => c.textContent)).toEqual(['20', '10', rt.up(10, 100), '25']);
+    expect(
+      within(joined)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual(['20', '10', rt.up(10, 100), '25']);
     // Payments and deliveries are not seen: no sections, and the report says parts are left out.
     expect(within(table).queryByText(rt.sectionPayments)).toBeNull();
     expect(screen.getByText(rt.notShown)).toBeTruthy();
@@ -609,7 +632,11 @@ describe('branch targets', () => {
       </MemoryRouter>,
     );
     const row = await screen.findByRole('row', { name: /^Central/ });
-    expect(within(row).getAllByRole('cell').map((c) => c.textContent)).toEqual(['20', '300', rt.noTarget, rt.change]);
+    expect(
+      within(row)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual(['20', '300', rt.noTarget, rt.change]);
     fireEvent.click(within(row).getByRole('button', { name: `${rt.change}: Central` }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText(rt.targetRenewalRate, { exact: false }), { target: { value: '150' } });

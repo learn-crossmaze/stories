@@ -6,19 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
-import {
-  addPhoto,
-  type AlbumDetail,
-  type AlbumPhoto,
-  consentCheck,
-  deleteAlbum,
-  getAlbum,
-  MAX_PHOTOS,
-  publishAlbum,
-  removePhoto,
-  unpublishAlbum,
-  updatePhoto,
-} from '../../data/albums';
+import { addPhoto, type AlbumDetail, type AlbumPhoto, consentCheck, deleteAlbum, getAlbum, MAX_PHOTOS, publishAlbum, removePhoto, unpublishAlbum, updatePhoto } from '../../data/albums';
 import { errorText } from '../../data/api';
 import { listPlans } from '../../data/billing';
 import { type Member, searchMembers } from '../../data/members';
@@ -43,7 +31,23 @@ interface Tag {
 }
 
 /** A photo's caption and the members in it. Removing the photo is here too. */
-function PhotoDialog({ orgId, branchId, photo, index, known, onClose, onChanged }: { orgId: string; branchId: string; photo: AlbumPhoto; index: number; known: Map<string, Tag>; onClose: () => void; onChanged: () => void }) {
+function PhotoDialog({
+  orgId,
+  branchId,
+  photo,
+  index,
+  known,
+  onClose,
+  onChanged,
+}: {
+  orgId: string;
+  branchId: string;
+  photo: AlbumPhoto;
+  index: number;
+  known: Map<string, Tag>;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
   const [caption, setCaption] = useState(photo.caption);
   const [tags, setTags] = useState<Tag[]>(() => photo.memberIds.map((id) => known.get(id) ?? { memberId: id, name: id, code: '', saidNo: false }));
   const [q, setQ] = useState('');
@@ -52,7 +56,12 @@ function PhotoDialog({ orgId, branchId, photo, index, known, onClose, onChanged 
   const remove = useAction();
   const saidNo = tags.filter((x) => x.saidNo);
   const { busy, error, issues, submit } = useSubmit(async () => {
-    await updatePhoto(orgId, photo.id, caption.trim(), tags.map((x) => x.memberId));
+    await updatePhoto(
+      orgId,
+      photo.id,
+      caption.trim(),
+      tags.map((x) => x.memberId),
+    );
     onChanged();
     onClose();
   });

@@ -16,8 +16,7 @@ function frame(m: Matrix, scale: number, opts: { blur?: number; tilt?: number; w
   const ox = Math.round((w - cw) / 2);
   const oy = Math.round((h - ch) / 2);
   for (let y = oy - 30; y < oy + ch + 30; y++) for (let x = ox - 30; x < ox + cw + 30; x++) g[y * w + x] = 235;
-  for (let y = 0; y < ch; y++)
-    for (let x = 0; x < cw; x++) if (m.get(Math.floor(x / scale), Math.min(m.getHeight() - 1, Math.floor((y / ch) * m.getHeight())))) g[(oy + y) * w + ox + x] = 40;
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) if (m.get(Math.floor(x / scale), Math.min(m.getHeight() - 1, Math.floor((y / ch) * m.getHeight())))) g[(oy + y) * w + ox + x] = 40;
   let out: Uint8ClampedArray = g;
   for (let r = opts.blur ?? 0; r > 0; r--) {
     const b = new Uint8ClampedArray(w * h);

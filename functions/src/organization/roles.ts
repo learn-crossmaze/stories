@@ -31,8 +31,7 @@ export interface CustomRole {
   createdBy: string;
 }
 
-export const within = (inner: BranchScope, outer: BranchScope) =>
-  outer.includes(ALL_BRANCHES) || (!inner.includes(ALL_BRANCHES) && inner.every((b) => outer.includes(b)));
+export const within = (inner: BranchScope, outer: BranchScope) => outer.includes(ALL_BRANCHES) || (!inner.includes(ALL_BRANCHES) && inner.every((b) => outer.includes(b)));
 
 const permission = z.enum(Object.keys(PERMISSIONS) as [Permission, ...Permission[]]);
 
@@ -102,8 +101,7 @@ export const list = query('roles-list', z.strictObject({ orgId: id }), async ({ 
     for (const r of m.roles) standardHolders.set(r, (standardHolders.get(r) ?? 0) + 1);
   }
   const mayAuthorRole = (r: CustomRole) =>
-    actor.isSuperAdmin ||
-    (!!r.orgId && perms.has('roles.manage') && r.permissions.every((p) => perms.has(p)) && within(r.branchIds, branchIds) && (!r.wholeOrg || branchIds.includes(ALL_BRANCHES)));
+    actor.isSuperAdmin || (!!r.orgId && perms.has('roles.manage') && r.permissions.every((p) => perms.has(p)) && within(r.branchIds, branchIds) && (!r.wholeOrg || branchIds.includes(ALL_BRANCHES)));
   const custom = [...own.docs, ...everyOrg.docs]
     .filter((d) => d.get('status') === 'ACTIVE')
     .map((d) => {
@@ -140,8 +138,16 @@ const roleInput = z.strictObject({
   roleId: id.nullish(),
   name: z.string().trim().min(2).max(40),
   description: z.string().trim().max(200).default(''),
-  permissions: z.array(permission).min(1).max(Object.keys(PERMISSIONS).length).refine((p) => new Set(p).size === p.length, 'contains a permission twice'),
-  branchIds: z.array(z.union([z.literal(ALL_BRANCHES), id])).min(1).max(20).default([ALL_BRANCHES]),
+  permissions: z
+    .array(permission)
+    .min(1)
+    .max(Object.keys(PERMISSIONS).length)
+    .refine((p) => new Set(p).size === p.length, 'contains a permission twice'),
+  branchIds: z
+    .array(z.union([z.literal(ALL_BRANCHES), id]))
+    .min(1)
+    .max(20)
+    .default([ALL_BRANCHES]),
   wholeOrg: z.boolean().default(false),
   /** Super Admins: a role for every organization. */
   everyOrg: z.boolean().default(false),
@@ -151,80 +157,85 @@ const roleInput = z.strictObject({
  * Makes a role, or changes one (its holders get the change straight away). Names are unique among the roles an
  * organization can use, ready-made ones included.
  */
-export const save = command('roles-save', roleInput, async ({ actor, input, requestId }, tx) => {
-  if (input.branchIds.includes(ALL_BRANCHES) && input.branchIds.length > 1) throw errors.invalid('Choose either all branches or specific branches.');
-  if (input.wholeOrg && !input.branchIds.includes(ALL_BRANCHES)) throw errors.invalid('A role for the whole organization is given with all branches.');
-  if (input.everyOrg && !input.branchIds.includes(ALL_BRANCHES)) throw errors.invalid('A role for every organization is given with all branches.');
-  const orgSnap = await tx.get(db.doc(`orgs/${input.orgId}`));
-  if (!orgSnap.exists) throw errors.notFound('Organization');
-  const next: Pick<CustomRole, 'orgId' | 'permissions' | 'branchIds' | 'wholeOrg'> = {
-    orgId: input.everyOrg ? null : input.orgId,
-    permissions: [...input.permissions].sort(),
-    branchIds: input.branchIds,
-    wholeOrg: input.wholeOrg,
-  };
-  const ref = input.roleId ? rolesCol().doc(input.roleId) : rolesCol().doc();
-  const [snap, own, everyOrg] = await Promise.all([
-    input.roleId ? tx.get(ref) : Promise.resolve(null),
-    tx.get(rolesCol().where('orgId', '==', input.orgId)),
-    tx.get(rolesCol().where('orgId', '==', null)),
-  ]);
-  const before = snap?.exists ? (snap.data() as CustomRole) : null;
-  if (input.roleId && (!before || before.status !== 'ACTIVE')) throw errors.notFound('Role');
-  if (before && before.orgId && before.orgId !== input.orgId) throw errors.notFound('Role');
-  if (before && !before.orgId !== input.everyOrg) throw errors.invalid("A role's organization can't be changed. Make a new role instead.");
-  // You change a role only if you could have made it as it was, and as it will be.
-  if (before) await mayAuthor(actor, before, tx);
-  await mayAuthor(actor, next, tx);
-  if (input.branchIds.some((b) => b !== ALL_BRANCHES)) {
-    const branches = await tx.getAll(...input.branchIds.map((b) => db.doc(`orgs/${input.orgId}/branches/${b}`)));
-    if (branches.some((b) => !b.exists)) throw errors.notFound('One of the branches');
-  }
-  const lower = input.name.toLowerCase();
-  const taken =
-    (Object.values(ROLES) as { label: string }[]).some((r) => r.label.toLowerCase() === lower) ||
-    [...own.docs, ...everyOrg.docs].some((d) => d.id !== ref.id && d.get('status') === 'ACTIVE' && String(d.get('name')).toLowerCase() === lower);
-  if (taken) throw errors.conflict('ROLE_NAME_TAKEN', 'A role with this name already exists. Choose another name.');
-
-  // Holders: still fit where the role may be given, and get its new permissions and name.
-  const holders = before ? (await tx.get(holdersOf(ref.id))).docs : [];
-  const others = [...new Set(holders.flatMap((h) => ((h.get('customRoles') as string[]) ?? []).filter((r) => r !== ref.id)))];
-  const otherRoles = await loadRoles(tx, others);
-  for (const h of holders) {
-    const m = h.data() as Membership;
-    if (next.orgId && m.orgId !== next.orgId) continue;
-    if ((next.orgId && !within(m.branchIds, next.branchIds)) || (next.wholeOrg && !m.branchIds.includes(ALL_BRANCHES))) {
-      throw errors.conflict('ROLE_HELD_ELSEWHERE', `${m.displayName ?? m.email ?? 'Someone'} holds this role outside the branches you chose. Change their roles first.`);
+export const save = command(
+  'roles-save',
+  roleInput,
+  async ({ actor, input, requestId }, tx) => {
+    if (input.branchIds.includes(ALL_BRANCHES) && input.branchIds.length > 1) throw errors.invalid('Choose either all branches or specific branches.');
+    if (input.wholeOrg && !input.branchIds.includes(ALL_BRANCHES)) throw errors.invalid('A role for the whole organization is given with all branches.');
+    if (input.everyOrg && !input.branchIds.includes(ALL_BRANCHES)) throw errors.invalid('A role for every organization is given with all branches.');
+    const orgSnap = await tx.get(db.doc(`orgs/${input.orgId}`));
+    if (!orgSnap.exists) throw errors.notFound('Organization');
+    const next: Pick<CustomRole, 'orgId' | 'permissions' | 'branchIds' | 'wholeOrg'> = {
+      orgId: input.everyOrg ? null : input.orgId,
+      permissions: [...input.permissions].sort(),
+      branchIds: input.branchIds,
+      wholeOrg: input.wholeOrg,
+    };
+    const ref = input.roleId ? rolesCol().doc(input.roleId) : rolesCol().doc();
+    const [snap, own, everyOrg] = await Promise.all([
+      input.roleId ? tx.get(ref) : Promise.resolve(null),
+      tx.get(rolesCol().where('orgId', '==', input.orgId)),
+      tx.get(rolesCol().where('orgId', '==', null)),
+    ]);
+    const before = snap?.exists ? (snap.data() as CustomRole) : null;
+    if (input.roleId && (!before || before.status !== 'ACTIVE')) throw errors.notFound('Role');
+    if (before && before.orgId && before.orgId !== input.orgId) throw errors.notFound('Role');
+    if (before && !before.orgId !== input.everyOrg) throw errors.invalid("A role's organization can't be changed. Make a new role instead.");
+    // You change a role only if you could have made it as it was, and as it will be.
+    if (before) await mayAuthor(actor, before, tx);
+    await mayAuthor(actor, next, tx);
+    if (input.branchIds.some((b) => b !== ALL_BRANCHES)) {
+      const branches = await tx.getAll(...input.branchIds.map((b) => db.doc(`orgs/${input.orgId}/branches/${b}`)));
+      if (branches.some((b) => !b.exists)) throw errors.notFound('One of the branches');
     }
-  }
-  const role: CustomRole = {
-    name: input.name,
-    description: input.description,
-    ...next,
-    status: 'ACTIVE',
-    version: (before?.version ?? 0) + 1,
-    createdBy: (before as { createdBy?: string } | null)?.createdBy ?? actor.uid,
-  };
-  tx.set(ref, { ...role, updatedBy: actor.uid, updatedAt: FieldValue.serverTimestamp(), ...(before ? {} : { createdAt: FieldValue.serverTimestamp() }) });
-  const all = new Map([...otherRoles, [ref.id, role]]);
-  const uids: string[] = [];
-  for (const h of holders) {
-    const m = h.data() as Membership;
-    tx.update(h.ref, { ...customFields(m.customRoles ?? [], all), updatedAt: FieldValue.serverTimestamp() });
-    markClaimsStale(tx, m.uid);
-    uids.push(m.uid);
-  }
-  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-    action: before ? 'roles.update' : 'roles.create',
-    entityType: 'role',
-    entityId: ref.id,
-    before: before ? { name: before.name, permissions: before.permissions, branchIds: before.branchIds, wholeOrg: before.wholeOrg } : null,
-    after: { name: role.name, permissions: role.permissions, branchIds: role.branchIds, wholeOrg: role.wholeOrg, everyOrg: !role.orgId, holders: uids.length },
-  });
-  return { roleId: ref.id, uids };
-}, async ({ uids }) => {
-  await Promise.all(uids.map((u) => syncClaims(u)));
-});
+    const lower = input.name.toLowerCase();
+    const taken =
+      (Object.values(ROLES) as { label: string }[]).some((r) => r.label.toLowerCase() === lower) ||
+      [...own.docs, ...everyOrg.docs].some((d) => d.id !== ref.id && d.get('status') === 'ACTIVE' && String(d.get('name')).toLowerCase() === lower);
+    if (taken) throw errors.conflict('ROLE_NAME_TAKEN', 'A role with this name already exists. Choose another name.');
+
+    // Holders: still fit where the role may be given, and get its new permissions and name.
+    const holders = before ? (await tx.get(holdersOf(ref.id))).docs : [];
+    const others = [...new Set(holders.flatMap((h) => ((h.get('customRoles') as string[]) ?? []).filter((r) => r !== ref.id)))];
+    const otherRoles = await loadRoles(tx, others);
+    for (const h of holders) {
+      const m = h.data() as Membership;
+      if (next.orgId && m.orgId !== next.orgId) continue;
+      if ((next.orgId && !within(m.branchIds, next.branchIds)) || (next.wholeOrg && !m.branchIds.includes(ALL_BRANCHES))) {
+        throw errors.conflict('ROLE_HELD_ELSEWHERE', `${m.displayName ?? m.email ?? 'Someone'} holds this role outside the branches you chose. Change their roles first.`);
+      }
+    }
+    const role: CustomRole = {
+      name: input.name,
+      description: input.description,
+      ...next,
+      status: 'ACTIVE',
+      version: (before?.version ?? 0) + 1,
+      createdBy: (before as { createdBy?: string } | null)?.createdBy ?? actor.uid,
+    };
+    tx.set(ref, { ...role, updatedBy: actor.uid, updatedAt: FieldValue.serverTimestamp(), ...(before ? {} : { createdAt: FieldValue.serverTimestamp() }) });
+    const all = new Map([...otherRoles, [ref.id, role]]);
+    const uids: string[] = [];
+    for (const h of holders) {
+      const m = h.data() as Membership;
+      tx.update(h.ref, { ...customFields(m.customRoles ?? [], all), updatedAt: FieldValue.serverTimestamp() });
+      markClaimsStale(tx, m.uid);
+      uids.push(m.uid);
+    }
+    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+      action: before ? 'roles.update' : 'roles.create',
+      entityType: 'role',
+      entityId: ref.id,
+      before: before ? { name: before.name, permissions: before.permissions, branchIds: before.branchIds, wholeOrg: before.wholeOrg } : null,
+      after: { name: role.name, permissions: role.permissions, branchIds: role.branchIds, wholeOrg: role.wholeOrg, everyOrg: !role.orgId, holders: uids.length },
+    });
+    return { roleId: ref.id, uids };
+  },
+  async ({ uids }) => {
+    await Promise.all(uids.map((u) => syncClaims(u)));
+  },
+);
 
 // ------------------------------------------------------------------ delete
 

@@ -56,9 +56,7 @@ export function listCopies(orgId: string, branchId: string, status: CopyStatus |
 }
 
 export async function copiesOfBook(orgId: string, branchId: string, bookId: string): Promise<Copy[]> {
-  const snap = await getDocs(
-    query(collection(db(), `orgs/${orgId}/copies`), where('currentBranchId', '==', branchId), where('bookId', '==', bookId), orderBy('code'), limit(200)),
-  );
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/copies`), where('currentBranchId', '==', branchId), where('bookId', '==', bookId), orderBy('code'), limit(200)));
   return snap.docs.map((d) => withId<Copy>(d));
 }
 
@@ -150,9 +148,7 @@ export async function findCopy(orgId: string, branchId: string, scanned: string)
   const value = scanned.trim().toUpperCase();
   // Both are asked together; the rule needs the branch filter on each.
   const [byBarcode, byCode] = await Promise.all(
-    ['barcode', 'code'].map((field) =>
-      getDocs(query(collection(db(), `orgs/${orgId}/copies`), where('currentBranchId', '==', branchId), where(field, '==', value), limit(1))).then(fromServer),
-    ),
+    ['barcode', 'code'].map((field) => getDocs(query(collection(db(), `orgs/${orgId}/copies`), where('currentBranchId', '==', branchId), where(field, '==', value), limit(1))).then(fromServer)),
   );
   const hit = byBarcode.docs[0] ?? byCode.docs[0];
   return hit ? withId<Copy>(hit) : null;
@@ -222,8 +218,7 @@ export const INSPECT_BATCH = 50;
  * Passes the inspection of many returned copies in one call: `passed` are the copies now back in
  * circulation, `skipped` the codes of copies someone else had already decided.
  */
-export const passInspections = (orgId: string, branchId: string, copyIds: string[]) =>
-  command<{ passed: string[]; skipped: string[] }>('copies-inspectMany', { orgId, branchId, copyIds });
+export const passInspections = (orgId: string, branchId: string, copyIds: string[]) => command<{ passed: string[]; skipped: string[] }>('copies-inspectMany', { orgId, branchId, copyIds });
 
 export async function getCopy(orgId: string, copyId: string): Promise<Copy | null> {
   const s = await getDoc(doc(db(), `orgs/${orgId}/copies/${copyId}`));
@@ -239,9 +234,7 @@ export async function getCopy(orgId: string, copyId: string): Promise<Copy | nul
 export async function getCopies(orgId: string, copyIds: string[], branchId?: string): Promise<Map<string, Copy>> {
   const ids = [...new Set(copyIds)];
   const settled = await Promise.allSettled(
-    chunks(ids).map((run) =>
-      getDocs(query(collection(db(), `orgs/${orgId}/copies`), ...(branchId ? [where('currentBranchId', '==', branchId)] : []), anyOf(documentId(), run))),
-    ),
+    chunks(ids).map((run) => getDocs(query(collection(db(), `orgs/${orgId}/copies`), ...(branchId ? [where('currentBranchId', '==', branchId)] : []), anyOf(documentId(), run)))),
   );
   const found = new Map<string, Copy>();
   for (const s of settled) if (s.status === 'fulfilled') for (const d of s.value.docs) found.set(d.id, withId<Copy>(d));

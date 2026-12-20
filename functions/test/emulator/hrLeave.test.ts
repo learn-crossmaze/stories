@@ -110,7 +110,9 @@ describe('leave balances', () => {
     const kinds = (await db.collection(`orgs/${org}/leaveLedger`).where('employeeId', '==', workerId).where('year', '==', prev).get()).docs.map((d) => d.get('kind')).sort();
     expect(kinds).toEqual(['ADJUST', 'CARRY_OUT']);
     // Backdated leave in the old year can't use the carried days again.
-    const lateDecember = datesOfMonth(`${prev}-12`).filter((d) => weekdayOf(d) !== 'SUN').at(-1)!;
+    const lateDecember = datesOfMonth(`${prev}-12`)
+      .filter((d) => weekdayOf(d) !== 'SUN')
+      .at(-1)!;
     expect(await failure(call(leave.apply, worker, { orgId: org, typeId: 'earned', from: lateDecember, to: lateDecember, reason: 'Forgot to apply' }))).toBe('INSUFFICIENT_BALANCE');
     expect(await failure(opening('earned', prev, -1))).toBe('INSUFFICIENT_BALANCE');
     // Running it again carries nothing more.

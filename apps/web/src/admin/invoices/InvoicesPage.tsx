@@ -33,8 +33,20 @@ export function documentsSheet(docs: TaxDocument[], branchName: (id: string) => 
     rows: [
       [iv.colNumber, iv.type, iv.colDate, iv.colGstin, iv.branch, iv.colMember, iv.colPlace, iv.colPlaceFrom, iv.colOf, iv.colTaxable, iv.colCgst, iv.colSgst, iv.colIgst, iv.colTotal],
       ...docs.map((d) => [
-        d.number, iv.typeOne[d.type], d.issuedOn, d.gstin, branchName(d.branchId), `${d.memberName} (${d.memberCode})`, place(d.place), d.placeFrom ? iv.placeFrom[d.placeFrom] : '', d.of?.number ?? '',
-        inRupees(d.totals.taxableMinor), inRupees(d.totals.cgstMinor), inRupees(d.totals.sgstMinor), inRupees(d.totals.igstMinor), inRupees(d.totals.totalMinor),
+        d.number,
+        iv.typeOne[d.type],
+        d.issuedOn,
+        d.gstin,
+        branchName(d.branchId),
+        `${d.memberName} (${d.memberCode})`,
+        place(d.place),
+        d.placeFrom ? iv.placeFrom[d.placeFrom] : '',
+        d.of?.number ?? '',
+        inRupees(d.totals.taxableMinor),
+        inRupees(d.totals.cgstMinor),
+        inRupees(d.totals.sgstMinor),
+        inRupees(d.totals.igstMinor),
+        inRupees(d.totals.totalMinor),
       ]),
     ],
   };
@@ -44,16 +56,40 @@ export function documentsSheet(docs: TaxDocument[], branchName: (id: string) => 
 export function summarySheet(s: GstSummary): Sheet {
   const rows: (string | number)[][] = [[iv.colGstin, iv.colLegalName, iv.colWhat, iv.colRate, iv.colPlace, iv.colCount, iv.colTaxable, iv.colCgst, iv.colSgst, iv.colIgst, iv.colTotal]];
   for (const r of s.registrations) {
-    for (const [what, t] of [[iv.invoicesLine, r.invoices], [iv.creditNotesLine, r.creditNotes]] as const)
+    for (const [what, t] of [
+      [iv.invoicesLine, r.invoices],
+      [iv.creditNotesLine, r.creditNotes],
+    ] as const)
       rows.push([r.gstin, r.legalName, what, '', '', t.count, inRupees(t.taxableMinor), inRupees(t.cgstMinor), inRupees(t.sgstMinor), inRupees(t.igstMinor), inRupees(t.totalMinor)]);
     for (const b of r.b2c)
       rows.push([
-        r.gstin, r.legalName, iv.b2cTitle, iv.ratePercent(b.rateBps), place(b.place), '', inRupees(b.taxableMinor), inRupees(b.cgstMinor), inRupees(b.sgstMinor), inRupees(b.igstMinor),
+        r.gstin,
+        r.legalName,
+        iv.b2cTitle,
+        iv.ratePercent(b.rateBps),
+        place(b.place),
+        '',
+        inRupees(b.taxableMinor),
+        inRupees(b.cgstMinor),
+        inRupees(b.sgstMinor),
+        inRupees(b.igstMinor),
         inRupees(b.taxableMinor + b.cgstMinor + b.sgstMinor + b.igstMinor),
       ]);
   }
   for (const c of s.creditNotes)
-    rows.push([c.gstin, '', `${iv.typeOne.CREDIT_NOTE} ${c.number} (${iv.ofInvoice(c.of?.number ?? '')})`, '', place(c.place), 1, inRupees(c.totals.taxableMinor), inRupees(c.totals.cgstMinor), inRupees(c.totals.sgstMinor), inRupees(c.totals.igstMinor), inRupees(c.totals.totalMinor)]);
+    rows.push([
+      c.gstin,
+      '',
+      `${iv.typeOne.CREDIT_NOTE} ${c.number} (${iv.ofInvoice(c.of?.number ?? '')})`,
+      '',
+      place(c.place),
+      1,
+      inRupees(c.totals.taxableMinor),
+      inRupees(c.totals.cgstMinor),
+      inRupees(c.totals.sgstMinor),
+      inRupees(c.totals.igstMinor),
+      inRupees(c.totals.totalMinor),
+    ]);
   return { name: iv.sheetSummary, rows };
 }
 
@@ -62,10 +98,7 @@ function DocumentList({ orgId, month, seesAll }: { orgId: string; month: string;
   const [where, setWhere] = useState<'ALL' | 'BRANCH'>(seesAll ? 'ALL' : 'BRANCH');
   const [type, setType] = useState<DocumentType | ''>('');
   const branchId = where === 'BRANCH' ? (branch?.id ?? null) : null;
-  const list = useAsync(
-    () => (where === 'ALL' || branchId ? listTaxDocuments(orgId, month, branchId, type || null) : Promise.resolve(null)),
-    [orgId, month, where, branchId, type],
-  );
+  const list = useAsync(() => (where === 'ALL' || branchId ? listTaxDocuments(orgId, month, branchId, type || null) : Promise.resolve(null)), [orgId, month, where, branchId, type]);
   const open = useAction();
   const docs = list.data?.documents ?? [];
   return (
@@ -94,7 +127,10 @@ function DocumentList({ orgId, month, seesAll }: { orgId: string; month: string;
         />
         {docs.length > 0 && (
           <div className="list-actions">
-            <ExportMenu what={iv.invoicesTitle} build={() => ({ baseName: exportName('tax-invoices', where === 'ALL' ? 'all' : branch?.name, month), sheet: documentsSheet(docs, branchName), capped: list.data?.more })} />
+            <ExportMenu
+              what={iv.invoicesTitle}
+              build={() => ({ baseName: exportName('tax-invoices', where === 'ALL' ? 'all' : branch?.name, month), sheet: documentsSheet(docs, branchName), capped: list.data?.more })}
+            />
           </div>
         )}
       </div>

@@ -41,7 +41,19 @@ export const memberDiscountMachine = new StateMachine<MemberDiscountStatus>({
   },
   initial: ['APPROVED', 'AWAITING_APPROVAL'],
   transitions: [
-    { from: 'AWAITING_APPROVAL', to: 'APPROVED', note: 'Approved by someone else who approves discounts at the branch; the payment can be taken.', permission: 'discounts.approve', action: 'subscription.discountApprove' },
-    { from: 'AWAITING_APPROVAL', to: 'REJECTED', note: 'Rejected with a reason; the plan waiting for payment is cancelled with it.', permission: 'discounts.approve', action: 'subscription.discountReject' },
+    {
+      from: 'AWAITING_APPROVAL',
+      to: 'APPROVED',
+      note: 'Approved by someone else who approves discounts at the branch; the payment can be taken.',
+      permission: 'discounts.approve',
+      action: 'subscription.discountApprove',
+    },
+    {
+      from: 'AWAITING_APPROVAL',
+      to: 'REJECTED',
+      note: 'Rejected with a reason; the plan waiting for payment is cancelled with it.',
+      permission: 'discounts.approve',
+      action: 'subscription.discountReject',
+    },
   ],
 });

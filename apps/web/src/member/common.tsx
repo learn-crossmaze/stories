@@ -37,13 +37,7 @@ export function WithMembership({ children }: { children: (m: Membership) => Reac
     const email = overview.data?.email ?? user?.email ?? '';
     // Signed in with a verified email but not a member yet: join a branch here.
     if (overview.data?.emailVerified) return <JoinMembership />;
-    return (
-      <EmptyState
-        icon="card"
-        title={t.noMembershipTitle}
-        message={overview.data && !overview.data.emailVerified ? t.meVerifyEmail(email) : t.meNotLinked(email)}
-      />
-    );
+    return <EmptyState icon="card" title={t.noMembershipTitle} message={overview.data && !overview.data.emailVerified ? t.meVerifyEmail(email) : t.meNotLinked(email)} />;
   }
   return (
     <>
@@ -86,9 +80,7 @@ export function LoanList({ loans }: { loans: Membership['loans'] }) {
           <span>
             <strong>{l.bookTitle}</strong> <span className="muted small mono">{l.copyCode}</span>
           </span>
-          <span className="muted small">
-            {l.status === 'ACTIVE' ? t.meSince(day(l.issuedAt)) : l.status === 'RETURNED' ? t.meReturned(day(l.issuedAt), day(l.returnedAt)) : label(l.status)}
-          </span>
+          <span className="muted small">{l.status === 'ACTIVE' ? t.meSince(day(l.issuedAt)) : l.status === 'RETURNED' ? t.meReturned(day(l.issuedAt), day(l.returnedAt)) : label(l.status)}</span>
         </li>
       ))}
     </ul>
@@ -104,16 +96,7 @@ export function reservationAllowance(m: Membership) {
   const term = currentTerm(m);
   const used = m.member.waitingCount + m.member.allocatedCount;
   const max = term?.planSnapshot.maxSimultaneousBooks ?? 0;
-  const blocked =
-    m.member.status === 'SUSPENDED'
-      ? mt.reserveSuspended
-      : m.member.status !== 'ACTIVE'
-        ? mt.reserveClosed
-        : !term
-          ? mt.reserveNoPlan
-          : used >= max
-            ? mt.reserveLimitReached(max)
-            : null;
+  const blocked = m.member.status === 'SUSPENDED' ? mt.reserveSuspended : m.member.status !== 'ACTIVE' ? mt.reserveClosed : !term ? mt.reserveNoPlan : used >= max ? mt.reserveLimitReached(max) : null;
   return { used, max, hasPlan: !!term, blocked };
 }
 
@@ -139,19 +122,7 @@ export function ReservationCount({ m, explain = true }: { m: Membership; explain
  * Asks before something that can't be undone (cancelling a reservation or a delivery). The dialog stays open while
  * the action runs and shows the server's message if it fails.
  */
-export function ConfirmDialog({
-  title,
-  body,
-  confirmLabel,
-  onConfirm,
-  onClose,
-}: {
-  title: string;
-  body: string;
-  confirmLabel: string;
-  onConfirm: () => Promise<unknown>;
-  onClose: () => void;
-}) {
+export function ConfirmDialog({ title, body, confirmLabel, onConfirm, onClose }: { title: string; body: string; confirmLabel: string; onConfirm: () => Promise<unknown>; onClose: () => void }) {
   const action = useAction();
   const confirmed = async () => {
     if (await action.run(onConfirm)) onClose();

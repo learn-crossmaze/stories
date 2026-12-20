@@ -152,11 +152,23 @@ describe('comp-off', () => {
     const a = { id: 'a', expiresOn: '2026-12-05', days: 1 };
     const b = { id: 'b', expiresOn: '2026-12-20', days: 1 };
     // Leave on the 15th and 16th: A has expired by then, so only B covers one of the two days.
-    const late = allocateCompOff([a, b], [{ date: '2026-12-15', days: 1 }, { date: '2026-12-16', days: 1 }]);
+    const late = allocateCompOff(
+      [a, b],
+      [
+        { date: '2026-12-15', days: 1 },
+        { date: '2026-12-16', days: 1 },
+      ],
+    );
     expect(late.short).toEqual([{ date: '2026-12-16', days: 1 }]);
     expect(late.used.get('a')).toBe(0);
     // Leave on the 3rd and the 15th: A covers the 3rd, B the 15th.
-    const fits = allocateCompOff([b, a], [{ date: '2026-12-15', days: 1 }, { date: '2026-12-03', days: 1 }]);
+    const fits = allocateCompOff(
+      [b, a],
+      [
+        { date: '2026-12-15', days: 1 },
+        { date: '2026-12-03', days: 1 },
+      ],
+    );
     expect(fits.short).toEqual([]);
     expect([fits.used.get('a'), fits.used.get('b')]).toEqual([1, 1]);
     // Days HR added by hand never expire, and are used last.

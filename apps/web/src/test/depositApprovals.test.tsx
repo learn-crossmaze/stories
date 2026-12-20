@@ -49,8 +49,19 @@ const { DepositApprovalsPage } = await import('../admin/members/DepositApprovals
 
 /** Oldest first, as the page reads them. */
 const adj = (n: number, memberId: string, deltaMinor: number, over: Partial<Adjustment> = {}): Adjustment => ({
-  id: `a${n}`, memberId, memberCode: `MEM-${memberId}`, memberName: `Member ${memberId}`, branchId: 'b1', kind: deltaMinor < 0 ? 'DEDUCTION' : 'ADJUSTMENT',
-  deltaMinor, reason: `Reason ${n}`, status: 'PENDING', proposedBy: 'someone', proposedByEmail: 'someone@stories.test', createdAt: null, ...over,
+  id: `a${n}`,
+  memberId,
+  memberCode: `MEM-${memberId}`,
+  memberName: `Member ${memberId}`,
+  branchId: 'b1',
+  kind: deltaMinor < 0 ? 'DEDUCTION' : 'ADJUSTMENT',
+  deltaMinor,
+  reason: `Reason ${n}`,
+  status: 'PENDING',
+  proposedBy: 'someone',
+  proposedByEmail: 'someone@stories.test',
+  createdAt: null,
+  ...over,
 });
 const refused = (reason: string, message: string) => Object.assign(new FirebaseError('functions/failed-precondition', message), { details: { reason } });
 const box = (a: Adjustment) => screen.getByRole('checkbox', { name: lt.selectAdjustment(money(a.deltaMinor), a.memberName) });

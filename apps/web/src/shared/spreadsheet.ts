@@ -79,8 +79,7 @@ async function readXlsx(bytes: Uint8Array): Promise<string[][]> {
       next = col + 1;
       const type = c.getAttribute('t');
       const v = c.getElementsByTagName('v')[0]?.textContent ?? '';
-      cells[col] =
-        type === 's' ? (shared[Number(v)] ?? '') : type === 'inlineStr' ? [...c.getElementsByTagName('t')].map((t) => t.textContent ?? '').join('') : v;
+      cells[col] = type === 's' ? (shared[Number(v)] ?? '') : type === 'inlineStr' ? [...c.getElementsByTagName('t')].map((t) => t.textContent ?? '').join('') : v;
     }
     rows.push(Array.from(cells, (x) => (x ?? '').trim()));
   }
@@ -99,11 +98,11 @@ export function parseCsv(src: string): string[][] {
   for (let i = 0; i < body.length; i++) {
     const ch = body[i];
     if (quoted) {
-      if (ch === '"' && body[i + 1] === '"') (cell += '"'), i++;
+      if (ch === '"' && body[i + 1] === '"') ((cell += '"'), i++);
       else if (ch === '"') quoted = false;
       else cell += ch;
     } else if (ch === '"') quoted = true;
-    else if (ch === sep) row.push(cell.trim()), (cell = '');
+    else if (ch === sep) (row.push(cell.trim()), (cell = ''));
     else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && body[i + 1] === '\n') i++;
       row.push(cell.trim());
@@ -112,7 +111,7 @@ export function parseCsv(src: string): string[][] {
       cell = '';
     } else cell += ch;
   }
-  if (cell || row.length) row.push(cell.trim()), rows.push(row);
+  if (cell || row.length) (row.push(cell.trim()), rows.push(row));
   return rows.filter((r) => r.some(Boolean));
 }
 

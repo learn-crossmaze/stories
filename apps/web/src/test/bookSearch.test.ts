@@ -3,11 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Title search: which questions are put to the database, how further words narrow what comes back, where a
 // search of several words stops reading, and how an ISBN in any form finds its title.
-type Constraint =
-  | { kind: 'where'; field: string; op: string; value: unknown }
-  | { kind: 'orderBy'; field: string }
-  | { kind: 'limit'; n: number }
-  | { kind: 'startAfter'; snap: { id: string } };
+type Constraint = { kind: 'where'; field: string; op: string; value: unknown } | { kind: 'orderBy'; field: string } | { kind: 'limit'; n: number } | { kind: 'startAfter'; snap: { id: string } };
 interface Stored {
   id: string;
   title: string;
@@ -57,7 +53,11 @@ const { BOOK_PAGE, findBooks, searchBooks } = await import('../data/catalogue');
 function tokens(...fields: string[]) {
   const out = new Set<string>();
   for (const field of fields) {
-    for (const word of field.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ')) {
+    for (const word of field
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+      .split(' ')) {
       if (word.length < 2) continue;
       out.add(word);
       for (let n = 2; n < Math.min(word.length, 13); n++) out.add(word.slice(0, n));
@@ -66,7 +66,14 @@ function tokens(...fields: string[]) {
   return [...out];
 }
 const book = (id: string, title: string, more: Partial<Stored> = {}): Stored => ({
-  id, title, titleNormalized: title.toLowerCase(), isbn: null, status: 'ACTIVE', ageGroup: 'CHILDREN', searchTokens: tokens(title, more.isbn ?? ''), ...more,
+  id,
+  title,
+  titleNormalized: title.toLowerCase(),
+  isbn: null,
+  status: 'ACTIVE',
+  ageGroup: 'CHILDREN',
+  searchTokens: tokens(title, more.isbn ?? ''),
+  ...more,
 });
 const pad = (n: number) => String(n).padStart(3, '0');
 /** The word the database was asked for in a question, and the id it was asked to start after. */
@@ -84,7 +91,11 @@ describe('title search: one word', () => {
     world.books = Array.from({ length: 30 }, (_, n) => book(`s${pad(n)}`, `Secret ${pad(n)}`));
     const first = await searchBooks('secret', '');
     expect(asked).toHaveLength(1);
-    expect(asked[0]).toEqual([{ kind: 'where', field: 'searchTokens', op: 'array-contains', value: 'secret' }, { kind: 'orderBy', field: 'titleNormalized' }, { kind: 'limit', n: BOOK_PAGE }]);
+    expect(asked[0]).toEqual([
+      { kind: 'where', field: 'searchTokens', op: 'array-contains', value: 'secret' },
+      { kind: 'orderBy', field: 'titleNormalized' },
+      { kind: 'limit', n: BOOK_PAGE },
+    ]);
     expect(first.items).toHaveLength(25);
     expect(first.cursor?.id).toBe('s024');
 
@@ -195,7 +206,12 @@ describe('title search: ISBN', () => {
     expect(ids(found.items)).toEqual(['x']);
     expect(found.cursor).toBeUndefined();
     // Equality on isbn alone (no ordering, no other filter), so no extra index is needed.
-    expect(asked).toEqual([[{ kind: 'where', field: 'isbn', op: '==', value: isbn13 }, { kind: 'limit', n: 1 }]]);
+    expect(asked).toEqual([
+      [
+        { kind: 'where', field: 'isbn', op: '==', value: isbn13 },
+        { kind: 'limit', n: 1 },
+      ],
+    ]);
   });
 
   it('applies status and age group to the title it found', async () => {

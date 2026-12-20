@@ -11,7 +11,8 @@ export const cc = {
   status: { DRAFT: 'Draft', PUBLISHED: 'Published', WITHDRAWN: 'Withdrawn' } satisfies Record<CircularStatus, string>,
 
   // ---- the list (HR and owners)
-  intro: 'Policies and notices for staff. Choose who each circular is for and by when they should acknowledge it. Staff see it when they sign in and acknowledge it; those who haven’t are reminded each morning near the date.',
+  intro:
+    'Policies and notices for staff. Choose who each circular is for and by when they should acknowledge it. Staff see it when they sign in and acknowledge it; those who haven’t are reminded each morning near the date.',
   newCircular: 'New circular',
   listLabel: 'Circulars',
   empty: 'No circulars yet',

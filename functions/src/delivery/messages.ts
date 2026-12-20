@@ -22,9 +22,12 @@ function deliveredBy(d: Pick<Delivery, 'method' | 'rider' | 'courier' | 'provide
 /** "Your books are on the way" (or "we're coming to collect"). */
 export function queueOut(tx: Transaction | WriteBatch, orgId: string, deliveryId: string, d: Delivery) {
   const sent = d.sent.map((s) => s.bookTitle);
-  queueWhatsApp(tx, sent.length
-    ? { orgId, branchId: d.branchId, event: 'delivery_out', memberId: d.memberId, vars: { book_titles: titles(sent), delivery_by: deliveredBy(d) }, ref: { deliveryId } }
-    : { orgId, branchId: d.branchId, event: 'pickup_out', memberId: d.memberId, vars: { delivery_by: deliveredBy(d) }, ref: { deliveryId } });
+  queueWhatsApp(
+    tx,
+    sent.length
+      ? { orgId, branchId: d.branchId, event: 'delivery_out', memberId: d.memberId, vars: { book_titles: titles(sent), delivery_by: deliveredBy(d) }, ref: { deliveryId } }
+      : { orgId, branchId: d.branchId, event: 'pickup_out', memberId: d.memberId, vars: { delivery_by: deliveredBy(d) }, ref: { deliveryId } },
+  );
 }
 
 /** "2 books delivered, 1 collected". */

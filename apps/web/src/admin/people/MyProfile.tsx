@@ -81,10 +81,10 @@ export function MyProfilePage() {
         <div className="profile-head">
           <EmployeePhoto orgId={org.id} employee={e} canEdit={e.status !== 'OFFBOARDED'} onChanged={changed} />
           <div>
-          <h1>{e.fullName}</h1>
-          <p className="muted">
-            {e.code} · {e.designationName ?? ht.navMyProfile} <Badge tone="info">{ht.status[e.status] ?? e.status}</Badge>
-          </p>
+            <h1>{e.fullName}</h1>
+            <p className="muted">
+              {e.code} · {e.designationName ?? ht.navMyProfile} <Badge tone="info">{ht.status[e.status] ?? e.status}</Badge>
+            </p>
           </div>
         </div>
       </header>

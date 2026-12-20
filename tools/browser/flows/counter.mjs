@@ -122,31 +122,50 @@ export const flows = [
     async run({ open, s, step }) {
       const ravi = await member(s, 'Ravi Kumar');
       const loans = await findDocs(s, CORP, 'loans', { memberId: ravi.id, status: 'ACTIVE' });
-      const copy = await shelfCopy(s, loans.map((l) => l.bookId));
+      const copy = await shelfCopy(
+        s,
+        loans.map((l) => l.bookId),
+      );
       step('open Reservations');
       const page = await open('librarian', '/ops/reservations');
       step('reserve a title');
       await page.getByRole('button', { name: 'Reserve a title' }).click();
       const form = dialog(page);
       await form.getByLabel('Member').fill('Ravi');
-      await form.getByRole('button', { name: /Ravi Kumar/ }).first().click();
+      await form
+        .getByRole('button', { name: /Ravi Kumar/ })
+        .first()
+        .click();
       await form.getByLabel('Book').fill(copy.bookTitle);
-      await form.getByRole('button', { name: new RegExp(copy.bookTitle.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click();
-      await form.getByRole('button', { name: /^Reserve/ }).last().click();
+      await form
+        .getByRole('button', { name: new RegExp(copy.bookTitle.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) })
+        .first()
+        .click();
+      await form
+        .getByRole('button', { name: /^Reserve/ })
+        .last()
+        .click();
       const kept = async () => (await findDocs(s, CORP, 'reservations', { memberId: ravi.id, bookId: copy.bookId })).find((r) => ['WAITING', 'ALLOCATED'].includes(r.status));
       await until(async () => !!(await kept()), 'the reservation kept');
       const reservation = await kept();
       // The window stays open for another title until Done.
       await form.getByRole('button', { name: 'Done' }).click();
       step('cancel it');
-      const row = page.getByRole('row').filter({ hasText: copy.bookTitle }).or(page.locator('li, .card').filter({ hasText: copy.bookTitle })).first();
+      const row = page
+        .getByRole('row')
+        .filter({ hasText: copy.bookTitle })
+        .or(page.locator('li, .card').filter({ hasText: copy.bookTitle }))
+        .first();
       await row.getByRole('button', { name: 'Cancel reservation' }).click();
       const sure = dialog(page);
       await sure.getByRole('heading', { name: 'Cancel reservation?' }).waitFor();
       // The reason goes into the audit log, so the window asks for one.
       await sure.getByLabel('Reason').fill('The member asked to cancel.');
       await sure.getByRole('button', { name: 'Cancel reservation' }).click();
-      await until(async () => (await findDocs(s, CORP, 'reservations', { memberId: ravi.id, bookId: copy.bookId })).find((r) => r.id === reservation.id)?.status === 'CANCELLED', 'the reservation cancelled');
+      await until(
+        async () => (await findDocs(s, CORP, 'reservations', { memberId: ravi.id, bookId: copy.bookId })).find((r) => r.id === reservation.id)?.status === 'CANCELLED',
+        'the reservation cancelled',
+      );
     },
   },
   {
@@ -158,13 +177,20 @@ export const flows = [
       const page = await open('librarian', '/ops/deliveries');
       // A member has one visit booked at a time: the demo data books one for Asha, so it is cancelled first.
       step("cancel Asha's booked visit");
-      const card = page.locator('.card, li, tr').filter({ hasText: asha.code }).filter({ has: page.getByRole('button', { name: 'Cancel delivery' }) }).first();
+      const card = page
+        .locator('.card, li, tr')
+        .filter({ hasText: asha.code })
+        .filter({ has: page.getByRole('button', { name: 'Cancel delivery' }) })
+        .first();
       if (await card.count()) {
         await card.getByRole('button', { name: 'Cancel delivery' }).click();
         const sure = dialog(page);
         const reason = sure.getByRole('textbox').first();
         if (await reason.count()) await reason.fill('Booked again by the browser check');
-        await sure.getByRole('button', { name: /Cancel delivery|Yes|OK/ }).last().click();
+        await sure
+          .getByRole('button', { name: /Cancel delivery|Yes|OK/ })
+          .last()
+          .click();
         await until(async () => !(await findDocs(s, CORP, 'deliveries', { memberId: asha.id, status: 'BOOKED' })).length, 'the visit cancelled');
       }
       step('book a new delivery');

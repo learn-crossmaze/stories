@@ -39,7 +39,17 @@ const { shelvedElsewhere, stockByBranchAll } = await import('../data/inventory')
 const { ReservationsPage } = await import('../admin/circulation/Reservations');
 
 const waiting = (n: number, bookId = `b${n}`): Reservation =>
-  ({ id: `r${n}`, bookId, bookTitle: `Book ${bookId}`, memberId: `m${n}`, memberName: `Member ${n}`, memberCode: `M-${n}`, branchId: 'nth', status: 'WAITING', queuedAt: null }) as unknown as Reservation;
+  ({
+    id: `r${n}`,
+    bookId,
+    bookTitle: `Book ${bookId}`,
+    memberId: `m${n}`,
+    memberName: `Member ${n}`,
+    memberCode: `M-${n}`,
+    branchId: 'nth',
+    status: 'WAITING',
+    queuedAt: null,
+  }) as unknown as Reservation;
 const held = (n: number): Reservation => ({ ...waiting(n), status: 'ALLOCATED', allocatedCopyCode: `COPY-${n}`, holdUntil: null }) as unknown as Reservation;
 const at = (branchId: string, branchName: string, available: number, total = available): BranchStock => ({ branchId, branchName, available, total });
 const open = () =>

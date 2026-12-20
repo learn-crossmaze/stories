@@ -75,8 +75,7 @@ const where = (orgId: string, branchId: string, week: string) => ({ orgId, branc
 export const listReviews = (orgId: string, branchId: string) => call<ReviewList>('reviews-list', { orgId, branchId });
 export const getReview = (orgId: string, branchId: string, week: string) => call<ReviewWeek>('reviews-get', where(orgId, branchId, week));
 export const startReview = (orgId: string, branchId: string, week: string) => command<{ week: string; version: number }>('reviews-start', where(orgId, branchId, week));
-export const refreshFigures = (orgId: string, branchId: string, week: string, version: number) =>
-  command<{ version: number }>('reviews-refreshFigures', { ...where(orgId, branchId, week), version });
+export const refreshFigures = (orgId: string, branchId: string, week: string, version: number) => command<{ version: number }>('reviews-refreshFigures', { ...where(orgId, branchId, week), version });
 export const saveReview = (orgId: string, branchId: string, week: string, v: { version: number; agenda: AgendaItem[]; minutes: string; attendees: string }) =>
   command<{ version: number }>('reviews-save', { ...where(orgId, branchId, week), ...v });
 export const closeReview = (orgId: string, branchId: string, week: string, version: number) => command<{ version: number }>('reviews-close', { ...where(orgId, branchId, week), version });

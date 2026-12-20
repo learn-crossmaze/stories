@@ -7,8 +7,7 @@ import { t } from '../strings';
 /** A fetch whose answers the test hands out, in any order. */
 function controlled() {
   const requests: { q: string; after: number | undefined; resolve: (p: PageOf<string, number>) => void; reject: (e: unknown) => void }[] = [];
-  const fetchFor = (q: string) => (after: number | undefined) =>
-    new Promise<PageOf<string, number>>((resolve, reject) => requests.push({ q, after, resolve, reject }));
+  const fetchFor = (q: string) => (after: number | undefined) => new Promise<PageOf<string, number>>((resolve, reject) => requests.push({ q, after, resolve, reject }));
   return { requests, fetchFor };
 }
 

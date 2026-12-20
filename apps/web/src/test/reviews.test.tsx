@@ -29,7 +29,15 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: fa
 const branch = { id: 'cen', name: 'Central', status: 'ACTIVE' };
 const north = { id: 'nor', name: 'North', status: 'ACTIVE' };
 vi.mock('../admin/Workspace', () => ({
-  useWorkspace: () => ({ org: { id: 'corp', name: 'Corp' }, branch, branches: [branch, north], myBranches: [branch, north], branchesLoading: false, setBranchId: calls.setBranch, branchName: () => 'Central' }),
+  useWorkspace: () => ({
+    org: { id: 'corp', name: 'Corp' },
+    branch,
+    branches: [branch, north],
+    myBranches: [branch, north],
+    branchesLoading: false,
+    setBranchId: calls.setBranch,
+    branchName: () => 'Central',
+  }),
 }));
 vi.mock('../shared/askHost', () => ({ confirmAsk: async () => world.ask }));
 vi.mock('../data/reviews', async (importOriginal) => ({
@@ -105,7 +113,14 @@ beforeEach(() => {
 
 describe('weeks and the agenda', () => {
   it('lists the latest twelve weeks and any older one with a review, newest first, saying which is this week and which are closed', () => {
-    const choices = weekChoices(list({ reviews: [{ week: '2026-06-01', status: 'OPEN', closedAt: null }, { week: '2026-12-07', status: 'CLOSED', closedAt: 1 }] }));
+    const choices = weekChoices(
+      list({
+        reviews: [
+          { week: '2026-06-01', status: 'OPEN', closedAt: null },
+          { week: '2026-12-07', status: 'CLOSED', closedAt: 1 },
+        ],
+      }),
+    );
     expect(choices).toHaveLength(13);
     expect(choices[0]).toEqual({ value: '2026-12-14', label: expect.stringContaining(rv.thisWeek) });
     expect(choices[1].label).toContain(rv.closedMark);

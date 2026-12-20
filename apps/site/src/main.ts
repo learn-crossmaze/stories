@@ -12,8 +12,26 @@ import { wireForms } from './forms';
 import { wireTaps } from './taps';
 import { branchesJsonLd, plansJsonLd, setJsonLd } from './structured';
 import {
-  ageShelves, contactLine, testimonialsHtml, bookDialog, branchesSection, contactsSection, esc, faqsHtml, findBook, genreChips, plansSection, postsStrip, promoBar, promoHome,
-  promoPopup, promotionsFor, shelf, type ShelfKind, socialLinks, statsLine,
+  ageShelves,
+  contactLine,
+  testimonialsHtml,
+  bookDialog,
+  branchesSection,
+  contactsSection,
+  esc,
+  faqsHtml,
+  findBook,
+  genreChips,
+  plansSection,
+  postsStrip,
+  promoBar,
+  promoHome,
+  promoPopup,
+  promotionsFor,
+  shelf,
+  type ShelfKind,
+  socialLinks,
+  statsLine,
 } from './render';
 
 // Links to the app and the enquiry address (set in apps/site/.env).
@@ -305,7 +323,10 @@ async function fill() {
     if (!extrasShown) {
       extrasShown = true;
       applyWebsiteSettings(snapshot);
-      void showGreetings(snapshot).then((greeting) => showPromotions(snapshot, greeting), () => showPromotions(snapshot, false));
+      void showGreetings(snapshot).then(
+        (greeting) => showPromotions(snapshot, greeting),
+        () => showPromotions(snapshot, false),
+      );
     }
   } catch {
     for (const el of live) {

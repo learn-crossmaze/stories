@@ -4,16 +4,7 @@ import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
-import {
-  askCalendarChange,
-  branchCalendar,
-  type CalendarKind,
-  type CalendarRequest,
-  calendarRequests,
-  decideCalendarChange,
-  listHolidays,
-  withdrawCalendarChange,
-} from '../../data/attendance';
+import { askCalendarChange, branchCalendar, type CalendarKind, type CalendarRequest, calendarRequests, decideCalendarChange, listHolidays, withdrawCalendarChange } from '../../data/attendance';
 import { todayIST } from '../../shared/dates';
 import { EmptyState, ErrorState, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';

@@ -62,7 +62,14 @@ describe('branch settings (docs/DECISIONS.md D31)', () => {
   });
 
   it('professional tax: the slabs of the branch’s state, else the organization’s', () => {
-    const maharashtra = { enabled: true, slabs: [{ from: 0, amount: 0 }, { from: 10000, amount: 200 }], februaryAmount: 300 };
+    const maharashtra = {
+      enabled: true,
+      slabs: [
+        { from: 0, amount: 0 },
+        { from: 10000, amount: 200 },
+      ],
+      februaryAmount: 300,
+    };
     const settings = { ...DEFAULT_SETTINGS, ptStates: { MH: maharashtra } };
     expect(ptFor(settings, 'MH')).toEqual({ pt: maharashtra, state: 'MH' });
     expect(ptFor(settings, 'KA')).toEqual({ pt: DEFAULT_SETTINGS.pt, state: null });
@@ -129,7 +136,17 @@ describe('organization branding (docs/DECISIONS.md D30)', () => {
     expect(images(plain)).toBe(0);
     expect(images(branded)).toBeGreaterThan(0);
 
-    const letter = { number: 'OFF/1', issuedOn: '2026-12-18', recipientName: 'Asha', recipientCode: 'CEN-E0001', subject: 'Offer', body: 'Welcome.', acceptance: false, signatoryName: 'Hema', signatoryTitle: 'HR' };
+    const letter = {
+      number: 'OFF/1',
+      issuedOn: '2026-12-18',
+      recipientName: 'Asha',
+      recipientCode: 'CEN-E0001',
+      subject: 'Offer',
+      body: 'Welcome.',
+      acceptance: false,
+      signatoryName: 'Hema',
+      signatoryTitle: 'HR',
+    };
     expect(images(await letterPdf(letter, { orgName: 'Readers', branchLines: ['Central'], preview: false, brand }))).toBeGreaterThan(0);
     expect(images(await letterPdf(letter, { orgName: 'Readers', branchLines: ['Central'], preview: false }))).toBe(0);
   });

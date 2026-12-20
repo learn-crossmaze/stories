@@ -19,7 +19,7 @@ export const guide: Guide = {
       ],
     },
     {
-      title: 'See what\'s new',
+      title: "See what's new",
       steps: [
         '"What\'s new" on the Help page lists the latest changes for the roles shown, newest first.',
         'Only the latest show at first: the "Show … older changes" button below them shows the rest.',

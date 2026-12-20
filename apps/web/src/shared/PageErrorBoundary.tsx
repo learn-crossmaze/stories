@@ -24,7 +24,11 @@ export class PageErrorBoundary extends Component<{ children: ReactNode; resetKey
   componentDidCatch(error: unknown, info: ErrorInfo) {
     const update = isChunkLoadError(error);
     // The innermost component named in React's stack: which part of the page broke.
-    const component = info.componentStack?.split('\n').find((line) => line.trim())?.trim() ?? '';
+    const component =
+      info.componentStack
+        ?.split('\n')
+        .find((line) => line.trim())
+        ?.trim() ?? '';
     reportError(error, 'page', { where: this.props.where, update, ...(component && { component }) });
     if (update) reloadForUpdate();
   }

@@ -16,9 +16,7 @@ export const requestRef = (orgId: string, gatewayId: string) => db.doc(`orgs/${o
 /** Read phase: the OPEN requests of some subscriptions. */
 export async function readOpenRequests(tx: Transaction, orgId: string, subscriptionIds: string[]): Promise<QueryDocumentSnapshot[]> {
   if (!subscriptionIds.length) return [];
-  const snaps = await Promise.all(
-    subscriptionIds.map((s) => tx.get(db.collection(`orgs/${orgId}/paymentRequests`).where('subscriptionId', '==', s).where('status', '==', 'OPEN'))),
-  );
+  const snaps = await Promise.all(subscriptionIds.map((s) => tx.get(db.collection(`orgs/${orgId}/paymentRequests`).where('subscriptionId', '==', s).where('status', '==', 'OPEN'))));
   return snaps.flatMap((s) => s.docs);
 }
 
@@ -34,8 +32,7 @@ export function markRequestsCancelled(tx: Transaction, requests: QueryDocumentSn
 }
 
 /** Razorpay's answer when a link or QR code is already closed: nothing left to cancel. */
-export const alreadyClosed = (e: unknown) =>
-  e instanceof RazorpayError && e.status >= 400 && e.status < 500 && /already|cancell?ed|closed|expired/i.test(e.message) && !/paid/i.test(e.message);
+export const alreadyClosed = (e: unknown) => e instanceof RazorpayError && e.status >= 400 && e.status < 500 && /already|cancell?ed|closed|expired/i.test(e.message) && !/paid/i.test(e.message);
 
 /** Cancels a link / closes a QR code at Razorpay ("already cancelled" counts as done). */
 export async function closeAtRazorpay(creds: Awaited<ReturnType<typeof loadCredentials>>, channel: string, gatewayId: string) {
