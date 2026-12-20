@@ -43,6 +43,19 @@ service cloud.firestore {
         'feedback.manage': '16',
         'enquiries.view': '1b',
         'enquiries.manage': '1c',
+        'partners.view': '1y',
+        'partners.manage': '1z',
+        'memberLetters.issue': '1A',
+        'memberLetters.manage': '1B',
+        'albums.view': '1C',
+        'albums.manage': '1D',
+        'albums.publish': '1E',
+        'stock.view': '1F',
+        'stock.manage': '1G',
+        'stock.writeOff': '1H',
+        'stock.items': '1I',
+        'shop.sell': '1J',
+        'shop.cancel': '1K',
         'cash.view': '1d',
         'cash.manage': '1e',
         'expenses.submit': '1f',
@@ -112,7 +125,15 @@ service cloud.firestore {
         'targets.manage': '17',
         'reviews.manage': '18',
         'org.manage': '14',
-        'records.delete': '15'
+        'records.delete': '15',
+        'records.import': '1L',
+        'incidents.record': '1M',
+        'incidents.view': '1N',
+        'incidents.manage': '1O',
+        'incidents.restricted': '1P',
+        'vault.manage': '1Q',
+        'printkit.use': '1R',
+        'printkit.manage': '1S'
       };
     }
 

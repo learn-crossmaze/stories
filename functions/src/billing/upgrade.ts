@@ -5,6 +5,7 @@ import { recordAudit } from '../core/audit.js';
 import { type CallContext } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { activePartner, rateFor } from '../core/partners.js';
 import { taxOnTop } from '../core/gst.js';
 import { prorate as share } from '../core/money.js';
 import { id } from '../core/schemas.js';
@@ -26,7 +27,7 @@ const DAY = 86_400_000;
  * credited against its price.
  *
  *   credit   = current term's price × unused days ÷ days in the term (whole rupees, rounded down)
- *   plan fee = new plan's price today − credit
+ *   plan fee = new plan's price today − the member's partner's terms − credit
  *   deposit  = new plan's deposit − deposit already held (never negative)
  *
  * An upgrade must give more books at a time, or as many for a longer billing
@@ -34,6 +35,10 @@ const DAY = 86_400_000;
  * make at renewal). The price holds until the end of the
  * next day in India; after that the unpaid upgrade lapses and a fresh quote is
  * needed, so the credit always reflects the days actually left.
+ *
+ * The member's partner's terms (core/partners.ts, docs/PARTNERS.md) apply to the new plan as to any plan sold while
+ * the tie-up is active: taken off its price, and kept on the new subscription. A plan the partner pays for is
+ * upgraded at the counter, never by the member online (`PARTNER_PAYS`).
  */
 export interface CurrentTermInfo {
   subscriptionId: string;
@@ -60,6 +65,10 @@ export interface UpgradeOption {
   discountMinor: number;
   discountLabel: string | null;
   priceMinor: number;
+  /** What the member's partner's terms take off `priceMinor` (0: none). */
+  partnerMinor: number;
+  /** The partner whose terms apply, and who pays (null: none). */
+  partner: { name: string; billTo: 'MEMBER' | 'PARTNER' } | null;
   creditMinor: number;
   /** GST added on top of the price less the credit, where prices leave it out (0 and null otherwise); in subscriptionMinor. */
   taxMinor: number;
@@ -103,13 +112,14 @@ const direct = { get: ((ref: FirebaseFirestore.DocumentReference | FirebaseFires
 async function readUpgrade(tx: Pick<Transaction, 'get'>, orgId: string, memberId: string) {
   const { snap: memberSnap, member } = await loadMember(tx, orgId, memberId);
   const term = await currentTerm(tx, orgId, member);
-  const [plans, pending, deposit, terms] = await Promise.all([
+  const [plans, pending, deposit, terms, partner] = await Promise.all([
     tx.get(db.collection(`orgs/${orgId}/plans`).where('status', '==', 'ACTIVE')),
     tx.get(db.collection(`orgs/${orgId}/subscriptions`).where('memberId', '==', memberId).where('status', '==', 'PENDING_PAYMENT').limit(1)),
     tx.get(depositRef(orgId, memberId)),
     readTaxTerms(tx, orgId, member.homeBranchId),
+    activePartner(tx, orgId, member),
   ]);
-  return { memberSnap, member, term, plans, pending: pending.docs[0] ?? null, deposit, taxRate: rateOnTop(terms, 'SUBSCRIPTION') };
+  return { memberSnap, member, term, plans, pending: pending.docs[0] ?? null, deposit, taxRate: rateOnTop(terms, 'SUBSCRIPTION'), partner };
 }
 
 type UpgradeReads = Awaited<ReturnType<typeof readUpgrade>>;
@@ -118,7 +128,12 @@ type UpgradeReads = Awaited<ReturnType<typeof readUpgrade>>;
 const lapsedUpgrade = (pending: UpgradeReads['pending'], now: Date) =>
   !!pending && pending.get('kind') === 'UPGRADE' && (pending.get('upgrade.validUntil') as Timestamp).toMillis() < now.getTime();
 
-function quote(r: UpgradeReads, now: Date): UpgradeQuote {
+/** Who is asking: staff at the counter, or the member online (who can't take a plan the partner pays for). */
+export type UpgradeBy = 'STAFF' | 'MEMBER';
+
+const PARTNER_PAYS_UPGRADE = 'Your plan is paid by your school, company or housing society: please ask at your branch to upgrade it.';
+
+function quote(r: UpgradeReads, now: Date, by: UpgradeBy): UpgradeQuote {
   const validUntil = quoteValidUntil(now).toISOString();
   const none = (blocked: string, current: CurrentTermInfo | null = null): UpgradeQuote => ({ blocked, current, options: [], validUntil });
   const { member, term } = r;
@@ -144,6 +159,7 @@ function quote(r: UpgradeReads, now: Date): UpgradeQuote {
   if (r.pending && !lapsedUpgrade(r.pending, now)) return none('A plan is waiting for payment. Take the payment or cancel it first.', current);
   if (r.deposit.exists && r.deposit.get('status') === 'SETTLING') return none('The deposit is being settled.', current);
   if (p.unusedDays < 1) return none('The current term ends today. Renew instead.', current);
+  if (by === 'MEMBER' && r.partner?.terms.billTo === 'PARTNER') return none(PARTNER_PAYS_UPGRADE, current);
 
   const held = balanceOf(r.deposit);
   const currentMonths = (snap.get('planSnapshot.months') as number | undefined) ?? 1;
@@ -155,10 +171,14 @@ function quote(r: UpgradeReads, now: Date): UpgradeQuote {
       if (doc.id === current.planId && price.duration === current.duration) continue;
       // Same number of books: only a longer billing period is an upgrade.
       if (plan.maxSimultaneousBooks === term.max && DURATIONS[price.duration] <= currentMonths) continue;
-      if (price.priceMinor <= p.creditMinor) continue;
+      // The partner's terms first, as on any sale (billing/subscriptions.ts); the credit comes off what is left.
+      const partner = rateFor(r.partner, doc.id, price.duration, price.priceMinor);
+      const partnerMinor = partner?.offMinor ?? 0;
+      if (price.priceMinor - partnerMinor <= p.creditMinor) continue;
       // GST is added on top of what is charged (the price less the credit) where prices leave it out (invoices/model.ts).
-      const taxMinor = r.taxRate === null ? 0 : taxOnTop(price.priceMinor - p.creditMinor, r.taxRate).taxMinor;
-      const subscriptionMinor = price.priceMinor - p.creditMinor + taxMinor;
+      const charged = price.priceMinor - partnerMinor - p.creditMinor;
+      const taxMinor = r.taxRate === null ? 0 : taxOnTop(charged, r.taxRate).taxMinor;
+      const subscriptionMinor = charged + taxMinor;
       const depositMinor = Math.max(0, plan.depositMinor - held);
       options.push({
         planId: doc.id,
@@ -171,6 +191,8 @@ function quote(r: UpgradeReads, now: Date): UpgradeQuote {
         discountMinor: price.discountMinor,
         discountLabel: price.discountLabel,
         priceMinor: price.priceMinor,
+        partnerMinor,
+        partner: partner ? { name: partner.name, billTo: partner.billTo } : null,
         creditMinor: p.creditMinor,
         taxMinor,
         taxRateBps: r.taxRate,
@@ -192,10 +214,11 @@ export const quoteSchema = z.strictObject({ orgId: id, memberId: id });
 export async function upgradeQuote(
   { input }: CallContext<z.infer<typeof quoteSchema>>,
   authorize: (member: Member) => Promise<void>,
+  by: UpgradeBy,
 ): Promise<UpgradeQuote> {
   const r = await readUpgrade(direct, input.orgId, input.memberId);
   await authorize(r.member);
-  return quote(r, new Date());
+  return quote(r, new Date(), by);
 }
 
 export const upgradeSchema = z.strictObject({
@@ -214,16 +237,19 @@ export async function startUpgrade(
   { actor, input, requestId }: CallContext<z.infer<typeof upgradeSchema>>,
   tx: Transaction,
   authorize: (member: Member) => Promise<void>,
+  by: UpgradeBy,
 ) {
   const now = new Date();
   const r = await readUpgrade(tx, input.orgId, input.memberId);
   await authorize(r.member);
-  const q = quote(r, now);
+  if (by === 'MEMBER' && r.partner?.terms.billTo === 'PARTNER') throw errors.conflict('PARTNER_PAYS', PARTNER_PAYS_UPGRADE);
+  const q = quote(r, now, by);
   if (q.blocked) throw errors.conflict('UPGRADE_NOT_POSSIBLE', q.blocked);
   const o = q.options.find((x) => x.planId === input.planId && x.duration === input.duration);
   if (!o) throw errors.conflict('NOT_AN_UPGRADE', 'That plan is not an upgrade for this member (it must allow at least as many books and cost more than the credit for the days left).');
   const plan = r.plans.docs.find((d) => d.id === input.planId)!.data() as Plan;
   const cur = q.current!;
+  const partner = rateFor(r.partner, input.planId, o.duration, o.priceMinor);
   // (Its links and QR codes closed at Razorpay when the price lapsed; their records are closed here.)
   const lapsedRequests = await readOpenRequests(tx, input.orgId, r.pending ? [r.pending.id] : []);
 
@@ -249,6 +275,7 @@ export async function startUpgrade(
     unusedDays: cur.unusedDays,
     creditMinor: cur.creditMinor,
     newPriceMinor: o.priceMinor,
+    partnerMinor: o.partnerMinor,
     quotedAt: Timestamp.fromDate(now),
     validUntil: Timestamp.fromDate(new Date(q.validUntil)),
   };
@@ -263,10 +290,12 @@ export async function startUpgrade(
       name: plan.name,
       duration: o.duration,
       months: o.months,
-      priceMinor: o.priceMinor,
+      // What the plan comes to for this member (a later upgrade credits only this): less the partner's terms.
+      priceMinor: o.priceMinor - o.partnerMinor,
       listPriceMinor: o.listPriceMinor,
       discountMinor: o.discountMinor,
       discountLabel: o.discountLabel,
+      partnerMinor: o.partnerMinor,
       depositMinor: plan.depositMinor,
       maxSimultaneousBooks: plan.maxSimultaneousBooks,
       deliveryEligible: plan.deliveryEligible,
@@ -280,6 +309,8 @@ export async function startUpgrade(
     endAt: null,
     paymentId: null,
     exchangesThisTerm: 0,
+    // The partner whose terms the new plan was sold on, as on any sale (its page lists it; docs/PARTNERS.md).
+    ...(partner ? { partner } : {}),
     createdBy: actor.uid,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
@@ -291,6 +322,7 @@ export async function startUpgrade(
       from: { subscriptionId: cur.subscriptionId, planName: cur.planName, unusedDays: cur.unusedDays, termDays: cur.termDays, creditMinor: cur.creditMinor },
       to: { planId: input.planId, planVersion: plan.version, duration: o.duration, priceMinor: o.priceMinor },
       amountDue,
+      ...(partner ? { partner: { partnerId: partner.partnerId, offMinor: partner.offMinor, billTo: partner.billTo } } : {}),
     },
   });
   return { subscriptionId: ref.id, amountDue, upgrade: { ...upgrade, fromEndAt: cur.endAt, quotedAt: now.toISOString(), validUntil: q.validUntil } };

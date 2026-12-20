@@ -3,6 +3,7 @@
 import type { Guide } from '../kit';
 import { guide as activityLog } from './activity-log';
 import { guide as assets } from './assets';
+import { guide as albums } from './albums';
 import { guide as attendance } from './attendance';
 import { guide as birthdays } from './birthdays';
 import { guide as branchChecklists } from './branch-checklists';
@@ -22,27 +23,35 @@ import { guide as feedback } from './feedback';
 import { guide as help } from './help';
 import { guide as hiring } from './hiring';
 import { guide as hrDocuments } from './hr-documents';
+import { guide as importFromOld } from './import';
+import { guide as incidents } from './incidents';
 import { guide as inventory } from './inventory';
 import { guide as kiosks } from './kiosks';
 import { guide as leave } from './leave';
 import { guide as masterControl } from './master-control';
 import { guide as memberDiscounts } from './member-discounts';
+import { guide as memberLetters } from './member-letters';
 import { guide as members } from './members';
 import { guide as missingDetails } from './missing-details';
 import { guide as myEmployment } from './my-employment';
+import { guide as partners } from './partners';
 import { guide as payroll } from './payroll';
 import { guide as plansPayments } from './plans-payments';
+import { guide as printKit } from './print-kit';
 import { guide as purchasing } from './purchasing';
 import { guide as reports } from './reports';
 import { guide as reservations } from './reservations';
 import { guide as resignations } from './resignations';
 import { guide as reviews } from './reviews';
+import { guide as shop } from './shop';
 import { guide as signingIn } from './signing-in';
 import { guide as speedFiles } from './speed-files';
+import { guide as stock } from './stock';
 import { guide as taxInvoices } from './tax-invoices';
 import { guide as training } from './training';
 import { guide as transfers } from './transfers';
 import { guide as upkeep } from './upkeep';
+import { guide as vault } from './vault';
 import { guide as website } from './website';
 import { guide as whatsapp } from './whatsapp';
 
@@ -56,9 +65,14 @@ export const GUIDES: readonly Guide[] = [
   deliveries,
   catalogue,
   inventory,
+  stock,
   members,
   plansPayments,
   memberDiscounts,
+  partners,
+  memberLetters,
+  albums,
+  shop,
   birthdays,
   missingDetails,
   feedback,
@@ -82,8 +96,12 @@ export const GUIDES: readonly Guide[] = [
   hrDocuments,
   circulars,
   reviews,
+  incidents,
+  vault,
+  printKit,
   myEmployment,
   masterControl,
+  importFromOld,
   emailNotifications,
   speedFiles,
   activityLog,

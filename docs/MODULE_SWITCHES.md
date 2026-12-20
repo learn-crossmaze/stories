@@ -46,6 +46,16 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `checklists` | Branch checklists *(new: Off until switched on)* | Checklists (opening, closing, monthly safety, the organization's own), each branch's schedules, filling them in on duty with ticks, notes and photos, late and missed ones on a list and the Dashboard, the history (`checklists-*`; docs/BRANCH_OPS.md §2). | — |
 | `circulars` | Policy circulars *(new: Off until switched on)* | Circulars published to chosen branches, roles and departments with an acknowledge-by date, staff acknowledging them after signing in (My circulars), reminders and the report, new versions acknowledged again (`circulars-*`; docs/BRANCH_OPS.md §3). One switch for the whole organization (`orgWide`, below): no branch has its own state. | — |
 | `assets` | Asset register *(new: Off until switched on)* | Each branch's assets with their tag, purchase, warranty and AMC and documents, handing out and taking back, moves, repairs and disposal, the reminder before a warranty or AMC ends, the report, My assets, and the exit check (`assets-*`; docs/BRANCH_OPS.md §4). While it is off at the employee's branch, completing an exit does not ask about assets. | — |
+| `imports` | Import from an old system *(new: Off until switched on)* | Members (with their family members), active plans, deposits held and books on loan brought in from Excel or CSV files: a template for each kind, a check of every row that changes nothing, the import in batches by a job, rolling an import back (`imports-*`; docs/IMPORT.md). While it is off, its job leaves the organization's imports where they are. | — |
+| `deliveryMaps` | Delivery maps *(new: Off until switched on)* | Google Maps in home delivery, once a Super Admin has saved a key (Master control → Maps): address search in the booking forms, a checked location for each booking, the fee by road distance from the branch, and the rider's run in route order (`deliveries-searchAddress`, `deliveries-placeAddress`, `deliveries-planRun`, `me-searchAddress`, `me-placeAddress`; docs/DELIVERY.md §8). Where it is off, addresses are typed as before, the branch's flat fee applies and the run is put in nearest-next order. The handover code is part of Home delivery, not this module. | yes |
+| `partners` | Partner tie-ups *(new: Off until switched on)* | Schools, companies and housing societies with terms for their members, members linked by code or by staff, renewal reminders and lapses (`partners-*`; docs/PARTNERS.md). Where it is off at a branch, joining asks for no code and a sale there gets no partner terms; its morning job skips the partners there. | — |
+| `memberLetters` | Member letters and certificates *(new: Off until switched on)* | Templates, issuing letters and certificates to members one at a time or in bulk, the numbered register, withdrawing one, the member app's download (`memberLetters-*`, `me-letters`, `me-letterPdf`; docs/MEMBER_LETTERS.md). The website's check of a document already issued keeps answering. | yes |
+| `albums` | Event photo albums *(new: Off until switched on)* | Albums of a branch's events: photos made smaller in the browser, members tagged, the check of who said no to photos, publishing to the branch's members or chosen plans, taking back, deleting, members' answers about photos, and archiving old albums by the nightly job, which skips a branch where it is not On (`albums-*`, `me-albums`, `me-album`, `me-photoConsent`; docs/ALBUMS.md, D76, D77). | yes |
+| `stock` | Stock *(new: Off until switched on)* | Items besides books with SKU, price and GST rate; each branch's stock and every move (received, sent to a branch, used, sold, written off, counted), low levels and the hourly low-stock notice, which skips a branch where it is not On (`stock-*`; docs/STOCK.md, D78). The shop uses its items and stock. | — |
+| `shop` | Members' shop *(new: Off until switched on)* | Members ordering and paying online, selling at the counter, getting orders ready, adding them to a home delivery, handing over, cancelling and refunds, and its 15-minute job, which finishes open orders even where the shop is Off (lapsed holds given back, deliveries followed, refunds marked; D81) (`shop-*`, `me-shopItems`, `me-shopOrders`, `me-shopOrder`, `me-shopPay`, `me-shopCheck`, `me-shopCancel`; docs/SHOP.md, D79, D80, D81). Needs Stock On too. | yes |
+| `incidents` | Incident register *(new: Off until switched on)* | Incidents at a branch, the people involved, follow-up actions, photos and files, restricted incidents, closing with an outcome, the report per branch and kind (`incidents-*`; docs/INCIDENTS.md). | — |
+| `vault` | Password vault *(new: Off until switched on)* | A branch's passwords, sealed, each shown to the roles and people chosen for it and every showing recorded (`vault-*`; docs/VAULT.md). While it is off nobody can have a password shown. | — |
+| `printkit` | Print and brand kit *(new: Off until switched on)* | Head office's print-ready files for the branches, downloads and items filled in with a branch's details (`printkit-*`; docs/PRINT_KIT.md). Head office's alone (`headOffice`), like the website (§2). | — |
 | `training` | Training hub | Slide decks built from the Help guides, each person's progress through them, and a branch's progress for those who see its staff (`training-*`; docs/HELP.md). On from the start (D38). Help itself is core. | — |
 
 Everything else is **core** and always on: the organization and its branches, staff access and roles, Master control,
@@ -71,8 +81,10 @@ Planned next: tasks.
 
 **Defaults:** with nothing stored, every module that was there when the switches came in is **On**. A module marked
 `isNew` (today `email`, `insights`, `dailySummary`, `enquiries`, `feedback`, `reviews`, `birthdays`, `missingDetails`,
-`kiosk`, `cashbook`, `expenses`, `purchasing`, `invoices`, `discounts`, `hiring`, `upkeep`, `checklists`, `circulars` and
-`assets`, docs/DECISIONS.md D32, D37, D39, D45, D50, D51, D52, D53, D55, D57, D66, D67) is
+`kiosk`, `cashbook`, `expenses`, `purchasing`, `invoices`, `discounts`, `hiring`, `upkeep`, `checklists`, `circulars`,
+`assets`, `imports`, `deliveryMaps`, `partners`, `memberLetters`, `albums`, `stock`, `shop`, `incidents`, `vault` and
+`printkit`, docs/DECISIONS.md D32, D37, D39, D45, D50, D51, D52, D53, D55, D57, D66, D67, D70, D72, D73, D74, D76–D80,
+D82–D84) is
 **Off on the live project** until a Super Admin switches it on, and On in the emulators so it can be tried out. A
 later module that changes nothing anyone relies on may leave `isNew` out and be On from the start (`training`, D38).
 Removing `isNew` later does not change an organization that has a state stored for it.
@@ -92,7 +104,8 @@ state **for the organization** (a call about no branch) is the organization's, e
 states (written by a newer build) are ignored. The organization's staff and Super Admins read the document through
 the rules (`orgs/{o}/config/{k}`: `inOrg`); only `modules-set` writes it.
 
-**Head office's modules** (`headOffice` in the list: the Website, which belongs to the corporate organization) have one
+**Head office's modules** (`headOffice` in the list: the Website and the Print kit, which belong to the corporate
+organization) have one
 switch: head office's own state for the whole organization, whatever organization a call names. They have no branch
 overrides and other organizations have no switch for them. `modules-set` copies head office's state of them to
 **`config/modules`** (`{ website: 'OFF', updatedAt }`, a module left out has its standard state), which every signed-in

@@ -14,6 +14,8 @@ export function fakeAuth(initial: AppUser | null = null, claims: StoriesClaims =
     kept: boolean[];
     /** When the session began (ms): set at each sign-in (and at the start, for `initial`), like a real auth_time. */
     signedInAtMs: number | null;
+    /** Where the last sign-in link was sent. */
+    linkSentTo?: string;
   } = {
     claims,
     kept: [],
@@ -46,6 +48,17 @@ export function fakeAuth(initial: AppUser | null = null, claims: StoriesClaims =
     },
     async sendPasswordReset() {
       if (repo.fail) throw repo.fail;
+    },
+    async sendSignInLink(email) {
+      if (repo.fail) throw repo.fail;
+      repo.linkSentTo = email;
+    },
+    isSignInLink: (url) => url.includes('oobCode='),
+    async finishSignInLink(email) {
+      if (repo.fail) throw repo.fail;
+      user = { uid: 'u1', email, displayName: null, emailVerified: true };
+      repo.signedInAtMs = Date.now();
+      emit();
     },
     async keepSignedIn(keep) {
       repo.kept.push(keep);

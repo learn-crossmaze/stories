@@ -127,7 +127,9 @@ replay or a webhook delivered twice never issues a second.
 - **Lines:** one per taxable charge of the payment (the plan, a delivery fee), with its SAC, rate, taxable value and
   tax. The taxable value is after what came off; the line names each (`deductions`: the plan offer, the member
   discount, a referral reward — the discounts, summed in `discountMinor` — and an upgrade's credit for the days left,
-  shown as a credit, not a discount). Where the price included tax, the tax is
+  shown as a credit, not a discount). A shop order's payment (docs/SHOP.md) has one line per item, kind `GOODS`, with
+  the item's own HSN code (printed as *HSN*, not *SAC*) and GST rate from the item list rather than the settings'
+  charges (2026-12-19). Where the price included tax, the tax is
   worked out inside it (`core/gst.ts`, rounded through `core/money.ts`, D25); where it was added on top, the tax
   charged at the sale is the tax on the invoice.
 - **CGST and SGST, or IGST:** the place of supply is the member's state (from their address), else the branch's, else

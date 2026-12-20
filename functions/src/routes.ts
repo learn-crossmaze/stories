@@ -39,7 +39,19 @@ export type TableName =
   | 'upkeep'
   | 'checklists'
   | 'circulars'
-  | 'assets';
+  | 'assets'
+  | 'imports'
+  | 'partners'
+  | 'memberLetters'
+  | 'memberLetterSelf'
+  | 'albums'
+  | 'memberAlbums'
+  | 'stock'
+  | 'shop'
+  | 'memberShop'
+  | 'incidents'
+  | 'vault'
+  | 'printkit';
 
 /**
  * Every table of actions, by name, in the order `api` has always joined them: each loads its domain when first asked
@@ -76,6 +88,18 @@ const TABLES: Record<TableName, () => Promise<Routes>> = {
   checklists: async () => (await import('./checklists/index.js')).routes,
   circulars: async () => (await import('./circulars/index.js')).routes,
   assets: async () => (await import('./assets/index.js')).routes,
+  imports: async () => (await import('./imports/index.js')).routes,
+  partners: async () => (await import('./partners/index.js')).routes,
+  memberLetters: async () => (await import('./memberLetters/index.js')).routes,
+  memberLetterSelf: async () => (await import('./memberLetters/index.js')).memberRoutes,
+  albums: async () => (await import('./albums/index.js')).routes,
+  memberAlbums: async () => (await import('./albums/index.js')).memberRoutes,
+  stock: async () => (await import('./stock/index.js')).routes,
+  shop: async () => (await import('./shop/index.js')).routes,
+  memberShop: async () => (await import('./shop/index.js')).memberRoutes,
+  incidents: async () => (await import('./incidents/index.js')).routes,
+  vault: async () => (await import('./vault/index.js')).routes,
+  printkit: async () => (await import('./printkit/index.js')).routes,
 };
 
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
@@ -83,7 +107,8 @@ export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 /**
  * The tables holding the actions of each prefix. A new prefix goes here (and in the web's ROUTERS,
  * apps/web/src/data/api.ts); a unit test fails for an action its prefix doesn't lead to, and for a prefix that leads
- * nowhere. `me` (member self-service) is in four: the members' own, home delivery's, feedback's and enquiries'.
+ * nowhere. `me` (member self-service) is in seven: the members' own, home delivery's, feedback's, enquiries', member
+ * letters', event albums' and the members' shop's.
  */
 export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   users: ['platform'],
@@ -96,6 +121,7 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   staff: ['organization'],
   config: ['organization'],
   modules: ['organization'],
+  invites: ['organization'],
   whatsapp: ['messaging'],
   email: ['messaging'],
   notifications: ['messaging'],
@@ -107,7 +133,7 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   copies: ['inventory'],
   locations: ['inventory'],
   members: ['members'],
-  me: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries'],
+  me: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries', 'memberLetterSelf', 'memberAlbums', 'memberShop'],
   plans: ['billing'],
   subscriptions: ['billing'],
   payments: ['billing'],
@@ -154,22 +180,31 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   checklists: ['checklists'],
   circulars: ['circulars'],
   assets: ['assets'],
+  imports: ['imports'],
+  partners: ['partners'],
+  memberLetters: ['memberLetters'],
+  albums: ['albums'],
+  stock: ['stock'],
+  shop: ['shop'],
+  incidents: ['incidents'],
+  vault: ['vault'],
+  printkit: ['printkit'],
 };
 
 /**
  * The seven routers from before `api`, each with the tables it always served. Kept for one release so open tabs and a
  * web build older or newer than the backend keep working (apps/web/src/data/api.ts falls back to them); then remove.
  * Domains added since (the overviews and the daily summary, the Training hub, feedback, weekly reviews, enquiries, the cash
- * book and expenses, purchasing, GST invoices, records missing details, hiring, branch upkeep, checklists, circulars and
- * assets) are listed
- * in them too, so `api` and the routers serve the same actions (test/unit/routers.test.ts checks it), although only a
+ * book and expenses, purchasing, GST invoices, records missing details, hiring, branch upkeep, checklists, circulars,
+ * assets, imports from an old system, albums, stock, the shop, the incident register, the password vault and the print
+ * kit) are listed in them too, so `api` and the routers serve the same actions (test/unit/routers.test.ts checks it), although only a
  * backend that has `api` ever had them.
  */
 export const ROUTERS = {
-  admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews', 'records', 'enquiries', 'cashbook', 'expenses', 'purchasing', 'invoices', 'hiring', 'upkeep', 'checklists', 'circulars', 'assets'],
+  admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews', 'records', 'enquiries', 'cashbook', 'expenses', 'purchasing', 'invoices', 'hiring', 'upkeep', 'checklists', 'circulars', 'assets', 'imports', 'stock', 'incidents', 'vault', 'printkit'],
   catalogue: ['catalogue'],
   inventory: ['inventory'],
-  members: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries'],
+  members: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries', 'memberLetterSelf', 'partners', 'memberLetters', 'memberAlbums', 'memberShop', 'albums', 'shop'],
   billing: ['billing'],
   circulation: ['circulation', 'delivery'],
   hr: ['hr'],

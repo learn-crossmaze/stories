@@ -1,5 +1,5 @@
 // What selling a plan comes to (docs/SUBSCRIPTIONS.md, docs/INVOICES.md): the plan's price today (its own promotion,
-// billing/plans.ts), less a member discount staff chose (billing/discounts.ts), less the member's refer-a-friend rewards
+// billing/plans.ts), less the member's partner terms (core/partners.ts; docs/PARTNERS.md), less a member discount staff chose (billing/discounts.ts), less the member's refer-a-friend rewards
 // (billing/referrals.ts), plus GST where prices leave it out (invoices/model.ts), plus the deposit top-up. Shared by the
 // sale itself (`startSubscription`) and its quote for the counter's dialog (`subscriptions-quote`), so the dialog shows
 // exactly what the server will charge.
@@ -18,6 +18,8 @@ export interface SaleFigures {
   listPriceMinor: number;
   promoMinor: number;
   promoLabel: string | null;
+  /** What the member's partner's terms take off (a school, company or housing society; 0: none). */
+  partnerMinor: number;
   /** A member discount staff chose (null: none). */
   memberDiscountMinor: number;
   /** Refer-a-friend rewards: an amount off (the plan keeps which), extra days. */
@@ -36,15 +38,18 @@ export interface SaleFigures {
 /** The figures of a sale from its parts (pure: the caller has read and checked them). */
 export function saleFigures(p: {
   price: Price;
+  /** The member's partner's terms (taken first: a member discount and rewards come off what is left). */
+  partner?: { offMinor: number } | null;
   discount: Pick<MemberDiscount, 'offMinor'> | null;
   rewards: Pick<PlanRewards, 'discountMinor'> | null;
   /** The rate GST is added on top at (null: prices include tax, or the branch issues no invoices). */
   rateOnTop: number | null;
   depositDueMinor: number;
 }): SaleFigures {
+  const partnerMinor = p.partner?.offMinor ?? 0;
   const memberDiscountMinor = p.discount?.offMinor ?? 0;
   const referralMinor = p.rewards?.discountMinor ?? 0;
-  const priceMinor = p.price.priceMinor - memberDiscountMinor - referralMinor;
+  const priceMinor = p.price.priceMinor - partnerMinor - memberDiscountMinor - referralMinor;
   const taxMinor = p.rateOnTop === null ? 0 : taxOnTop(priceMinor, p.rateOnTop).taxMinor;
   const subscriptionMinor = priceMinor + taxMinor;
   return {
@@ -53,6 +58,7 @@ export function saleFigures(p: {
     listPriceMinor: p.price.listPriceMinor,
     promoMinor: p.price.discountMinor,
     promoLabel: p.price.discountLabel,
+    partnerMinor,
     memberDiscountMinor,
     referralMinor,
     priceMinor,

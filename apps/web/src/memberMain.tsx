@@ -40,8 +40,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 const root = createRoot(document.getElementById('root')!);
 
 try {
-  const { auth, db, fns } = initFirebase();
-  setServices({ db, fns });
+  const { app, auth, db, fns } = initFirebase();
+  setServices({ db, fns, app });
   const repo = firebaseAuthRepository(auth, db, fns);
   const router = createBrowserRouter(memberRoutes, { basename: MEMBER_BASE });
   root.render(

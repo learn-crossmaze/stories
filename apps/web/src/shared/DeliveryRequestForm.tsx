@@ -2,11 +2,11 @@ import { useRef, useState } from 'react';
 
 import { DialogActions, FormError, useBusyReport, useSubmit } from './Dialog';
 import { SelectField, TextArea, TextField } from './fields';
-import type { DeliveryAddress, DeliveryKind, RequestInput } from '../data/delivery';
+import type { DeliveryAddress, DeliveryKind, RequestInput, SearchScope } from '../data/delivery';
 import { istDate } from '../data/delivery';
 import { money } from './format';
 import { dt } from '../strings/delivery';
-import { addressProblem, DeliveryAddressFields, emptyAddress } from './DeliveryAddressFields';
+import { addressProblem, addressToSend, DeliveryAddressFields, emptyAddress } from './DeliveryAddressFields';
 
 // Booking a home visit (staff at the branch, or members in the app): the
 // type, date and time, address, ready holds to bring and books to take back.
@@ -20,6 +20,10 @@ export interface RequestChoices {
   address: Partial<DeliveryAddress> | null;
   /** PIN codes the branch delivers to (empty: any). A PIN outside them is only warned about; the server decides. */
   pincodes: string[];
+  /** The branch charges by road distance: the fee is worked out on booking. */
+  feeByDistance?: boolean;
+  /** Address search with Google Maps, where it is on at the branch. */
+  search?: SearchScope | null;
 }
 
 /** The server takes at most this many books to collect in one visit. */
@@ -102,7 +106,7 @@ export function DeliveryRequestForm({
       kind,
       date,
       slot: choices.slots.length ? slot : null,
-      address: { ...address, postalCode: address.postalCode.trim() },
+      address: addressToSend(address),
       note: note.trim(),
       holdIds: sends ? holdIds : [],
       collectLoanIds: collects ? collect : [],
@@ -125,8 +129,8 @@ export function DeliveryRequestForm({
       {collects && <Checklist legend={dt.collect} empty={dt.noLoans} items={choices.loans} chosen={collect} onChange={choose} />}
       <TextArea label={dt.note} value={note} onChange={setNote} rows={2} hint={dt.noteHint} />
       <h3 className="form-section">{dt.where}</h3>
-      <DeliveryAddressFields value={address} onChange={setAddress} showErrors={touched} pinWarning={pinWarning} />
-      {choices.feeMinor > 0 && <p className="muted small">{dt.feeToCollect(money(choices.feeMinor))}</p>}
+      <DeliveryAddressFields value={address} onChange={setAddress} showErrors={touched} pinWarning={pinWarning} search={choices.search} />
+      {choices.feeByDistance ? <p className="muted small">{dt.feeByDistance}</p> : choices.feeMinor > 0 && <p className="muted small">{dt.feeToCollect(money(choices.feeMinor))}</p>}
       <FormError error={error} />
       <DialogActions busy={busy} submitLabel={submitLabel} onCancel={onCancel} />
     </form>

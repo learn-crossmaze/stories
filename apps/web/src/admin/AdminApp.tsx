@@ -45,6 +45,7 @@ const NotificationsPage = lazyPage(() => import('./control/Notifications'), 'Not
 const EmailPage = lazyPage(() => import('./control/Email'), 'EmailPage');
 const HelpPage = lazyPage(() => import('./help/HelpPage'), 'HelpPage');
 const TrainingPage = lazyPage(() => import('./help/TrainingPage'), 'TrainingPage');
+const ImportPage = lazyPage(() => import('./organization/Import'), 'ImportPage');
 const BranchesPage = lazyPage(() => import('./organization/Branches'), 'BranchesPage');
 const DashboardPage = lazyPage(() => import('./dashboard/Dashboard'), 'DashboardPage');
 const DepartmentsPage = lazyPage(() => import('./organization/Departments'), 'DepartmentsPage');
@@ -100,6 +101,14 @@ const PromotionEditorPage = lazyPage(() => import('./website/Promotions'), 'Prom
 const CardsPage = lazyPage(() => import('./website/Cards'), 'CardsPage');
 const SiteSettingsPage = lazyPage(() => import('./website/Settings'), 'SiteSettingsPage');
 const FeedbackPage = lazyPage(() => import('./feedback/FeedbackPage'), 'FeedbackPage');
+const AlbumsPage = lazyPage(() => import('./albums/AlbumsPage'), 'AlbumsPage');
+const AlbumPage = lazyPage(() => import('./albums/AlbumPage'), 'AlbumPage');
+const StockPage = lazyPage(() => import('./stock/StockPage'), 'StockPage');
+const IncidentsPage = lazyPage(() => import('./incidents/IncidentsPage'), 'IncidentsPage');
+const IncidentPage = lazyPage(() => import('./incidents/IncidentPage'), 'IncidentPage');
+const VaultPage = lazyPage(() => import('./vault/VaultPage'), 'VaultPage');
+const PrintKitPage = lazyPage(() => import('./printkit/PrintKitPage'), 'PrintKitPage');
+const ShopPage = lazyPage(() => import('./shop/ShopPage'), 'ShopPage');
 const FeedbackResultsPage = lazyPage(() => import('./feedback/FeedbackResults'), 'FeedbackResultsPage');
 const PostersPage = lazyPage(() => import('./feedback/Posters'), 'PostersPage');
 const ReviewsPage = lazyPage(() => import('./reviews/ReviewsPage'), 'ReviewsPage');
@@ -118,6 +127,11 @@ const ExpenseSettingsPage = lazyPage(() => import('./expenses/ExpenseSettings'),
 const PurchaseOrdersPage = lazyPage(() => import('./purchasing/PurchaseOrdersPage'), 'PurchaseOrdersPage');
 const PurchaseOrderPage = lazyPage(() => import('./purchasing/PurchaseOrderPage'), 'PurchaseOrderPage');
 const VendorsPage = lazyPage(() => import('./purchasing/VendorsPage'), 'VendorsPage');
+const PartnersPage = lazyPage(() => import('./members/Partners'), 'PartnersPage');
+const PartnerPage = lazyPage(() => import('./members/Partners'), 'PartnerPage');
+const MemberLettersPage = lazyPage(() => import('./members/MemberLetters'), 'MemberLettersPage');
+const LetterTemplatesPage = lazyPage(() => import('./members/MemberLetters'), 'LetterTemplatesPage');
+const MapsPage = lazyPage(() => import('./control/Maps'), 'MapsPage');
 const VendorBillsPage = lazyPage(() => import('./purchasing/VendorBillsPage'), 'VendorBillsPage');
 const PurchasingReportsPage = lazyPage(() => import('./purchasing/PurchasingReports'), 'PurchasingReportsPage');
 const PurchasingSettingsPage = lazyPage(() => import('./purchasing/PurchasingSettings'), 'PurchasingSettingsPage');
@@ -179,6 +193,9 @@ function allRoutes(): [string, ReactNode][] {
         [paths.opsDeliveries, guard(paths.opsDeliveries, <DeliveriesPage />)],
         [paths.adminMembers, guard(paths.adminMembers, <MembersPage />)],
         [paths.adminMember(':memberId'), guard(paths.adminMembers, <MemberDetailPage />)],
+        [paths.adminPartners, guard(paths.adminPartners, <PartnersPage />)],
+        [paths.adminPartner(':partnerId'), guard(paths.adminPartners, <PartnerPage />)],
+        [paths.adminMemberLetters, guard(paths.adminMemberLetters, <MemberLettersPage />)],
         [paths.adminPlans, guard(paths.adminPlans, <PlansPage />)],
         [paths.adminPayments, guard(paths.adminPayments, <PaymentsPage />)],
         [paths.adminDeposits, guard(paths.adminDeposits, <DepositApprovalsPage />)],
@@ -188,6 +205,16 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminLendingOverview, guard(paths.adminLendingOverview, <LendingOverviewPage />)],
         [paths.adminCatalogueOverview, guard(paths.adminCatalogueOverview, <CatalogueOverviewPage />)],
         [paths.adminFeedback, guard(paths.adminFeedback, <FeedbackPage />)],
+        [paths.adminAlbums, guard(paths.adminAlbums, <AlbumsPage />)],
+        [paths.adminAlbum(':albumId'), guard(paths.adminAlbums, <AlbumPage />)],
+        [paths.adminStock, guard(paths.adminStock, <StockPage />)],
+        // Anyone on staff may be given an incident to handle, whatever their permissions: they open it from its notice,
+        // and see the ones they handle under Mine (the server decides what each person sees).
+        [paths.adminIncidents, inModule(paths.adminIncidents, <IncidentsPage />)],
+        [paths.adminIncident(':incidentId'), inModule(paths.adminIncidents, <IncidentPage />)],
+        [paths.adminVault, guard(paths.adminVault, <VaultPage />)],
+        [paths.adminPrintKit, guard(paths.adminPrintKit, <PrintKitPage />)],
+        [paths.adminShop, guard(paths.adminShop, <ShopPage />)],
         [paths.adminFeedbackForm(':formId'), guard(paths.adminFeedback, <FeedbackResultsPage />)],
         [paths.adminPosters, guard(paths.adminPosters, <PostersPage />)],
         [paths.adminEnquiries, guard(paths.adminEnquiries, <EnquiriesPage />)],
@@ -245,6 +272,7 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminBranches, guard(paths.adminBranches, <BranchesPage />)],
         [paths.adminDepartments, guard(paths.adminDepartments, <DepartmentsPage />)],
         [paths.adminStaff, guard(paths.adminStaff, <StaffPage />)],
+        [paths.adminImport, guard(paths.adminImport, <ImportPage />)],
         [paths.adminPeopleOverview, guard(paths.adminPeopleOverview, <PeopleOverviewPage />)],
         [paths.adminPeople, guard(paths.adminPeople, <PeoplePage />)],
         [paths.adminEmployee(':employeeId'), guard(paths.adminPeople, <EmployeeProfilePage />)],
@@ -284,6 +312,8 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminModules, guard(paths.adminModules, <ModulesPage />)],
         [paths.adminNotifications, guard(paths.adminNotifications, <NotificationsPage />)],
         [paths.adminEmail, guard(paths.adminEmail, <EmailPage />)],
+        [paths.adminMaps, guard(paths.adminMaps, <MapsPage />)],
+        [paths.adminSettingsMemberLetters, guard(paths.adminSettingsMemberLetters, <LetterTemplatesPage />)],
         [paths.adminTargets, guard(paths.adminTargets, <TargetsPage />)],
         [paths.adminBranchReport, guard(paths.adminBranchReport, <BranchReportPage />)],
         [paths.adminReviews, guard(paths.adminReviews, <ReviewsPage />)],

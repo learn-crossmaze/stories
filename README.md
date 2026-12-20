@@ -54,6 +54,9 @@ Docs:
 - [docs/BRANCH_OPS.md](docs/BRANCH_OPS.md): branch upkeep — problems reported and fixed with photos, scheduled branch checklists, policy circulars staff acknowledge, and the asset register
 - [docs/HIRING.md](docs/HIRING.md): hiring — job openings per branch, applications from the website or staff with private CVs, interviews with each interviewer's notes and rating, the offer letter and joining
 - [docs/INVOICES.md](docs/INVOICES.md): receipts for every payment, GST tax invoices and credit notes numbered without gaps, the GST settings and monthly summary, and member discounts with their approval
+- [docs/PARTNERS.md](docs/PARTNERS.md): partner tie-ups with schools, companies and housing societies — their terms, members linked by code, renewal reminders and lapses
+- [docs/MEMBER_LETTERS.md](docs/MEMBER_LETTERS.md): member letters and certificates — templates, issuing one or in bulk, the numbered register, the website's check page, the member app
+- [docs/IMPORT.md](docs/IMPORT.md): bringing members, plans, deposits and books on loan in from an old system's Excel or CSV files — templates, the check, the import in batches, rolling one back
 - [docs/HELP.md](docs/HELP.md): the Help guides, Help for this page, What's new, and the Training hub (`npm run gen:help` writes the help index)
 - [docs/RBAC_TABLE.md](docs/RBAC_TABLE.md): which role holds which permission (generated)
 - [docs/UI.md](docs/UI.md): the staff console's UI standard

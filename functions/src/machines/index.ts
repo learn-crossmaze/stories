@@ -4,6 +4,7 @@
  * machine in this folder and a place here, and its writes go through `start` and `assert`. Statuses not declared yet
  * are listed in `UNDECLARED` (shown in the docs), so a reader knows which ones no machine guards.
  */
+import { albumMachine } from './albums.js';
 import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, refundRequestMachine, subscriptionMachine } from './billing.js';
 import { assetMachine, checklistRunMachine, circularMachine, upkeepTaskMachine } from './branchOps.js';
 import { cashHandoverMachine } from './cashbook.js';
@@ -31,10 +32,17 @@ import {
   resignationMachine,
   shortLeaveMachine,
 } from './hr.js';
+import { importBatchMachine, inviteMachine } from './imports.js';
+import { incidentMachine } from './incidents.js';
 import { memberMachine } from './members.js';
+import { partnerMachine } from './partners.js';
+import { printItemMachine } from './printkit.js';
 import { emailMachine, whatsAppMachine } from './messaging.js';
 import { purchaseOrderMachine, vendorBillMachine, vendorMachine } from './purchasing.js';
 import { reviewActionMachine, reviewMachine } from './reviews.js';
+import { shopOrderMachine } from './shop.js';
+import { stockTransferMachine } from './stock.js';
+import { vaultEntryMachine } from './vault.js';
 
 export const ALL_MACHINES = [
   copyMachine,
@@ -87,6 +95,15 @@ export const ALL_MACHINES = [
   checklistRunMachine,
   circularMachine,
   assetMachine,
+  importBatchMachine,
+  inviteMachine,
+  partnerMachine,
+  albumMachine,
+  stockTransferMachine,
+  shopOrderMachine,
+  incidentMachine,
+  vaultEntryMachine,
+  printItemMachine,
 ] as const;
 
 /** A status field no machine declares yet: its writes are checked by their commands alone. */

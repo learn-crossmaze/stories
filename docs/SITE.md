@@ -82,6 +82,11 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   everyone together; reading the invitation: 60 an hour per visitor, 3,000 for everyone together; docs/ENQUIRIES.md
   §5).
 
+  The document check (`/verify?code=…`, `noindex`, not in the menu or the sitemap: the code printed on a member's
+  letter or certificate opens it) reads `/api/verify`, also served by `sitePublic`, and shows only whether the document
+  is valid, its title, number and date, the member's first name and last initial, and the library and branch (30 checks
+  an hour per visitor, 3,000 for everyone together; docs/MEMBER_LETTERS.md §5).
+
   A visitor is their address as the first `X-Forwarded-For` entry, hashed with the day (nothing that identifies them
   is kept). Anyone can claim any address there, so only the whole-website caps bound a flood; they sit far above real
   traffic. A tap is counted and saved in one transaction, so it is kept exactly when it was counted; a tap that can't
@@ -144,6 +149,12 @@ password or Google; Zoho sign-in is for staff only). The backend is unchanged: t
   Screen; `src/shared/InstallApp.tsx`).
 - **Reservations** are placed at the member's home branch only (business rule D11); Explore shows other branches'
   shelves for information and *Reservations: n of max* (waiting + held, against the plan's books at a time).
+- **Event photos and the shop** (2026-12-19, where the *Event photo albums* and *Members' shop* modules are on):
+  *Photos* (`/account/photos`) lists the albums published to the member, opens one (the photos are read from
+  Storage with the member's sign-in and a pass the server gives for a few hours, never by a public address,
+  docs/ALBUMS.md §4) and takes the member's (or parent's) answer about photos; *Shop* (`/account/shop`) shows what
+  the home branch sells, takes an order (collect at the branch or with the next home delivery) and its online
+  payment, and lists the member's orders (docs/SHOP.md). Both are linked from the account's home page.
 - **Sign-in needs the website's address authorized:** Firebase → Authentication → Settings → Authorized domains →
   add `storiesforall-website.web.app` (and `storiesforall.in` once connected).
 

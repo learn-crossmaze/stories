@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 
-import { cancelMyDelivery, type Delivery, OPEN, requestDelivery } from '../data/delivery';
+import { errorText } from '../data/api';
+import { cancelMyDelivery, type Delivery, myHandoverCode, OPEN, requestDelivery } from '../data/delivery';
 import type { Membership } from '../data/me';
 import { paths } from '../paths';
 import { DeliveryRequestForm } from '../shared/DeliveryRequestForm';
@@ -19,6 +20,48 @@ import { useMemberData } from './memberData';
 const now = () => Date.now();
 const live = (s: Membership['subscriptions'][number]) =>
   s.status === 'ACTIVE' && !!s.startAt && Date.parse(s.startAt) <= now() && !!s.endAt && Date.parse(s.endAt) > now();
+
+/** The 4-digit code the rider asks for at the door: read only when the member asks to see it. */
+function HandoverCode({ m, d }: { m: Membership; d: Delivery }) {
+  const [code, setCode] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (d.status !== 'OUT' || d.handover?.status !== 'WAITING') return null;
+  return (
+    <div className="handover-code">
+      {code ? (
+        <p>
+          {dt.memberCode}: <strong className="mono handover-digits">{code}</strong>
+        </p>
+      ) : (
+        <button
+          type="button"
+          className="btn btn-tonal"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              setCode((await myHandoverCode(m.orgId, d.id)).code);
+            } catch (e) {
+              setError(errorText(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {dt.showCode}
+        </button>
+      )}
+      <p className="muted small">{dt.memberCodeHint}</p>
+      {error && (
+        <p className="field-error small" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function Current({ m, d }: { m: Membership; d: Delivery }) {
   const { overview } = useMemberData();
@@ -46,6 +89,7 @@ function Current({ m, d }: { m: Membership; d: Delivery }) {
           {dt.partner(d.provider.partner.name, d.provider.partner.vehicleNumber)} <PhoneLink number={d.provider.partner.phone} name={d.provider.partner.name} />
         </p>
       )}
+      <HandoverCode m={m} d={d} />
       {track && (
         <p>
           <a href={track} target="_blank" rel="noreferrer">
@@ -107,6 +151,8 @@ export function HomeDelivery({ m }: { m: Membership }) {
               loans: m.loans.filter((l) => l.status === 'ACTIVE').map((l) => ({ id: l.id, title: l.bookTitle })),
               address: m.member.deliveryAddress ?? m.member.address,
               pincodes: s.pincodes,
+              feeByDistance: (s.feeBands?.length ?? 0) > 0,
+              search: m.branch.modules?.addressSearch ? { kind: 'MEMBER', orgId: m.orgId, memberId: m.memberId } : null,
             }}
             submitLabel={dt.memberBook}
             onCancel={() => setBooking(false)}

@@ -181,6 +181,71 @@ export const MODULES = {
       "Each branch's assets (scanners, computers, printers, bikes and others) with their tag, purchase, warranty and AMC dates and documents, handing them to staff and taking them back, moving, repairing and disposing of them, the reminders before a warranty or AMC ends, the assets someone leaving still holds, and the reports.",
     isNew: true,
   },
+  imports: {
+    label: 'Import from an old system',
+    about:
+      'Bringing members (with their family members), active subscriptions, deposits held and books on loan in from Excel or CSV files of an old system: a template for each, a check of every row that changes nothing, the import in batches, and rolling an import back while nothing has happened to what it brought in.',
+    isNew: true,
+  },
+  deliveryMaps: {
+    label: 'Delivery maps',
+    about:
+      "Google Maps for home delivery, once a Super Admin has saved a Maps key: address search with a checked location, the delivery fee by road distance from the branch, and the rider's run in route order. While it is off, addresses are typed as before, the branch's flat fee applies and the run is put in nearest-next order.",
+    member: true,
+    isNew: true,
+  },
+  partners: {
+    label: 'Partner tie-ups',
+    about:
+      'Schools, companies and housing societies the library has a tie-up with: their terms (a discount or special prices for their people, who pays), start and renewal dates and reminders, members linked to them by code or by staff, and the figures for each partner.',
+    isNew: true,
+  },
+  memberLetters: {
+    label: 'Member letters and certificates',
+    about:
+      "Letters and certificates for members (welcome letter, reading challenge and membership certificates, custom ones) from templates with the organization's branding, issued one at a time or in bulk, a numbered register with a verification page on the website, and members downloading theirs in the member app.",
+    member: true,
+    isNew: true,
+  },
+  albums: {
+    label: 'Event photo albums',
+    about:
+      "Photo albums of the branch's events: staff add photos (made smaller before they are stored) and tag members, check who said no to photos, publish them to the branch's members (or members of chosen plans) in the member app, take them back or delete them, and old albums archived to save space. Members (or parents) say whether photos of them may be shared.",
+    member: true,
+    isNew: true,
+  },
+  stock: {
+    label: 'Stock of items',
+    about:
+      "Items the branches keep besides books (bookmarks, bags, stationery, branch supplies) with their SKU, price and GST rate; each branch's stock with every move (received, from a purchase order too, sent to another branch, used, sold, written off), low-stock levels and alerts, and stock counts with their differences.",
+    isNew: true,
+  },
+  shop: {
+    label: "Members' shop",
+    about:
+      'Items for sale to members: ordered and paid online in the member app, or sold at the counter, collected at the branch or sent with the next home delivery, with a receipt (and a GST invoice where the branch issues them). Stock is held once payment starts and given back when an order is cancelled.',
+    member: true,
+    isNew: true,
+  },
+  incidents: {
+    label: 'Incident register',
+    about:
+      "Incidents at each branch (an injury, damage, theft, complaint or safety problem): who was involved, what happened and what was done, photos and files, follow-up actions with owners and due dates, closing with an outcome, sensitive ones restricted to owners and HR, and the reports per branch and kind.",
+    isNew: true,
+  },
+  vault: {
+    label: 'Password vault',
+    about:
+      "Each branch's passwords for its devices, Wi-Fi and website accounts, kept sealed; each shown one at a time to the people or roles chosen for it, every showing recorded, and a report for owners of who looked at what. While it is off, nobody can see a password.",
+    isNew: true,
+  },
+  printkit: {
+    label: 'Print and brand kit',
+    about:
+      "Head office's library of print-ready files (posters, standees, visiting and ID card templates, social media templates, logos) with their sizes and versions, for branch managers to browse and download, some filled in with the branch's name, address, phone and a QR code, with the organization's logo and colour.",
+    isNew: true,
+    headOffice: true,
+  },
   // Came after the switches but On from the start (docs/DECISIONS.md D38): it shows each person only the slide decks
   // of the Help guides, which are there for everyone anyway, and their own progress.
   training: {
@@ -369,6 +434,8 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['kioskId', 'kiosks', ['branchId']],
   ['offerId', 'offerLetters', ['branchId']],
   ['templateId', 'letterTemplates', ['branchId']],
+  // Before actionId: an incident's follow-up action is named by both, and the incident is what has the branch.
+  ['incidentId', 'incidents', ['branchId']],
   ['actionId', 'reviewActions', ['branchId']],
   ['enquiryId', 'enquiries', ['branchId']],
   ['followUpId', 'enquiryFollowUps', ['branchId']],
@@ -387,6 +454,13 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['scheduleId', 'checklistSchedules', ['branchId']],
   ['runId', 'checklistRuns', ['branchId']],
   ['assetId', 'assets', ['branchId']],
+  ['partnerId', 'partners', ['branchId']],
+  ['letterId', 'memberLetters', ['branchId']],
+  ['albumId', 'albums', ['branchId']],
+  ['photoId', 'albumPhotos', ['branchId']],
+  ['stockTransferId', 'stockTransfers', ['fromBranchId', 'toBranchId']],
+  ['shopOrderId', 'shopOrders', ['branchId']],
+  ['vaultEntryId', 'vaultEntries', ['branchId']],
 ];
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);

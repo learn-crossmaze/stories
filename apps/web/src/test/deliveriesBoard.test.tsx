@@ -50,7 +50,8 @@ const bag = (id: string, memberName: string, rider = ravi, books = 1) =>
     collected: Array.from({ length: books }, (_, i) => ({ loanId: `ln-${id}-${i}`, copyId: `cp-${id}-${i}`, copyCode: `C-${id}-${i}`, bookTitle: `Book of ${memberName}` })),
   });
 const view = {
-  settings: { enabled: true, feeMinor: 0, pincodes: ['560001'], slots: [], location: null, methods: { OWN: true, MANUAL: true }, couriers: {} },
+  // 2026-12-19: fee bands and the handover code are part of the settings the server sends.
+  settings: { enabled: true, feeMinor: 0, feeBands: [], handoverCode: false, pincodes: ['560001'], slots: [], location: null, methods: { OWN: true, MANUAL: true }, couriers: {} },
   couriers: [],
   riders: [{ uid: 'asha', name: 'Asha', delivery: true }, { uid: 'ravi', name: 'Ravi', delivery: true }],
   webhook: null,

@@ -121,6 +121,17 @@ const IDS: Record<string, string> = {
   itemKey: 'i1',
   circularId: 'circ_1',
   assetId: 'asset_1',
+  // 2026-12-19: an event album and one of its photos (the photo's id is `photoId` above, shared with the upkeep task's
+  // photo: they are kept at different paths), an item, a transfer of stock and a shop order (Phase 7).
+  albumId: 'alb_1',
+  itemId: 'item_1',
+  stockTransferId: 'st_1',
+  shopOrderId: 'so_1',
+  // 2026-12-20: an incident and one of its files, a vault entry and an item of the print kit.
+  incidentId: 'inc_1',
+  fileId: 'incf_1',
+  vaultEntryId: 'vault_1',
+  printItemId: 'pki_1',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -162,6 +173,18 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'assets-repair': { note: 'Probe repair' },
   // 2026-12-20: the employee whose assets are listed is `holderId` (so the router judges the module anywhere it is On).
   'assets-held': { holderId: IDS.employeeId },
+  // 2026-12-18: an invitation's link carries a token of hex digits.
+  'invites-accept': { token: 'ab'.repeat(16) },
+  // 2026-12-18: a tie-up renews after it starts; the register is listed for a branch or for a member, not both.
+  'partners-save': { startDate: '2099-01-01', renewalDate: '2099-12-31' },
+  'memberLetters-list': { branchId: A },
+  // 2026-12-19: a new album names its branch; stock goes from one branch to another.
+  'albums-save': { branchId: A },
+  'stock-transfer': { fromBranchId: A, toBranchId: B },
+  // 2026-12-20: a new vault entry needs its password; an incident happened in the past.
+  'vault-save': { vaultEntryId: null, value: 'probe-value' },
+  'incidents-record': { occurredOn: '2026-11-20' },
+  'incidents-update': { occurredOn: '2026-11-20' },
   // A week is named by its Monday.
   ...Object.fromEntries(
     ['reviews-get', 'reviews-start', 'reviews-refreshFigures', 'reviews-save', 'reviews-close', 'reviews-reopen', 'reviews-addAction'].map((a) => [a, { week: '2026-11-16' }]),
@@ -263,6 +286,31 @@ async function seed() {
     org(`assets/${IDS.assetId}`, {
       tag: 'AST-00001', category: 'PC', make: '', model: '', serial: '', status: 'IN_STORE', holder: null, condition: 'GOOD', notes: '', disposal: null, documentCount: 0,
       purchase: { date: null, priceMinor: null, vendorId: null, vendorName: '', invoiceNumber: '' }, warrantyUntil: null, amcUntil: null,
+    }),
+    org(`albums/${IDS.albumId}`, { title: 'Probe album', eventDate: '2026-11-20', description: '', status: 'DRAFT', planIds: [], photoCount: 1, coverPhotoId: null, coverThumbPath: null }),
+    org(`albumPhotos/${IDS.photoId}`, { albumId: IDS.albumId, path: null, thumbPath: 'album-thumbs/probe.jpg', width: 1, height: 1, bytes: 1, caption: '', memberIds: [] }),
+    org(`stockItems/${IDS.itemId}`, { sku: 'PRB-1', name: 'Probe item', category: 'OTHER', unit: 'piece', priceMinor: 100, gstRateBps: 0, hsn: '', forSale: true, lowLevel: 0, description: '' }),
+    org(`stockTransfers/${IDS.stockTransferId}`, { status: 'SENT', lines: [{ itemId: IDS.itemId, sku: 'PRB-1', name: 'Probe item', qty: 1 }] }),
+    org(`shopOrders/${IDS.shopOrderId}`, {
+      number: 'PRB-SO2627-00001', status: 'PLACED', channel: 'ONLINE', fulfilment: 'COLLECT', memberCode: 'PRB-1', memberName: 'Probe Person',
+      lines: [{ itemId: IDS.itemId, sku: 'PRB-1', name: 'Probe item', unit: 'piece', qty: 1, unitPriceMinor: 100, gstRateBps: 0, hsn: '', amountMinor: 100 }],
+      totalMinor: 100, held: false, holdUntil: null, pay: null, paymentId: null, deliveryId: null, refund: null, cancelReason: null, placedBy: 'someone-else',
+    }),
+    org(`incidents/${IDS.incidentId}`, {
+      number: 'INC-PRB-00001', occurredOn: '2026-11-20', occurredAt: '', place: 'Reading room', kind: 'OTHER', severity: 'LOW', people: [], memberIds: [], employeeIds: [],
+      description: 'Probe incident', actionTaken: '', restricted: false, status: 'REPORTED', reportedBy: { uid: 'someone-else', name: 'Someone' }, handler: null,
+      actions: [{ id: IDS.actionId, text: 'Probe action', owner: { uid: 'someone-else', name: 'Someone' }, dueOn: '2026-11-20', done: false, doneAt: null, doneBy: null }],
+      involved: ['someone-else'], outcome: '', closedAt: null, closedBy: null, fileCount: 1,
+    }),
+    org(`incidentFiles/${IDS.fileId}`, { incidentId: IDS.incidentId, path: 'incidents/probe/probe.png', bucket: 'probe', contentType: 'image/png', size: 1, fileName: 'probe.png', addedBy: { uid: 'someone-else', name: 'Someone' } }),
+    org(`vaultEntries/${IDS.vaultEntryId}`, {
+      kind: 'WIFI', username: '', url: '', notes: '', roles: ['LIBRARIAN'], people: [], peopleUids: [], shown: 0, lastShownBy: null,
+      valueChangedBy: { uid: 'someone-else', name: 'Someone' }, createdBy: { uid: 'someone-else', name: 'Someone' },
+    }),
+    at(`printKitItems/${IDS.printItemId}`, {
+      title: 'Probe poster', category: 'POSTER', size: 'A3', description: '', version: 1, fill: { place: 'BOTTOM', qr: 'JOIN' }, downloads: 0, fills: 0,
+      current: { versionId: 'v1', number: 1, path: 'printkit/probe/v1.pdf', bucket: 'probe', contentType: 'application/pdf', size: 1, fileName: 'probe.pdf', note: '', by: { uid: 'someone-else', name: 'Someone' }, at: new Date() },
+      createdBy: { uid: 'someone-else', name: 'Someone' },
     }),
     org(`vendorBills/${IDS.billId}`, {
       orderId: IDS.orderId, orderNumber: 'PO-2026-00001', vendor: { id: IDS.vendorId, name: 'Probe vendor' }, billNumber: 'INV-1', billDate: '2026-11-20', month: '2026-11', dueOn: '2026-12-20',

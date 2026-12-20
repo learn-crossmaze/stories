@@ -201,7 +201,7 @@ function MembershipBody({ m }: { m: Membership }) {
           <h2>{t.meCompletePayment}</h2>
           <p>{t.mePendingFor(planWithOption(pending.planSnapshot))}</p>
           {pending.kind === 'UPGRADE' && pending.upgrade ? (
-            <PendingUpgrade upgrade={pending.upgrade} planName={planWithOption(pending.planSnapshot)} amountDue={pending.amountDue} />
+            <PendingUpgrade upgrade={pending.upgrade} planName={planWithOption(pending.planSnapshot)} amountDue={pending.amountDue} partnerName={pending.partner?.name} />
           ) : (
             <dl className="facts">
               <dt>{t.meFee}</dt>

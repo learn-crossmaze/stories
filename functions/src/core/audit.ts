@@ -142,6 +142,37 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // The asset register (assets/): prices, who holds what, repairs and disposals, for those who see the branch's assets.
   'asset.': 'assets.view',
   'org.': null,
+  // Invitations by email (organization/invites.ts): who was invited with which roles, for those who see staff roles.
+  'invite.': 'staff.view',
+  // Imports from an old system (imports/): the file's name, its counts and the reason for a rollback, for those who
+  // import. Each record an import brings in or removes has its own entry ('member.import', 'loan.importUndone', …).
+  'import.': 'records.import',
+  // Partner tie-ups (partners/): the partner's contact, terms and dates, for those who see the branch's partners. A
+  // member linked or unlinked ('partner.link', 'partner.unlink') is filed on the member, at their home branch.
+  'partner.': 'partners.view',
+  // Member letters and certificates (memberLetters/): who got which document, for those who issue them; templates are
+  // settings, read by every audit reader.
+  'memberLetter.': 'memberLetters.issue',
+  'memberLetterTemplate.': null,
+  // Event photo albums (albums/): titles, photos added and removed, members tagged, publishing; for those who see the
+  // branch's albums. When old albums are archived is a setting. A member's answer about photos is filed on the member
+  // ('member.photoConsent', members.view).
+  'album.': 'albums.view',
+  'album.settings': null,
+  // Stock (stock/): the branch's moves, transfers and counts, for those who see its stock. The list of items and their
+  // prices is a setting ('stock.item').
+  'stock.': 'stock.view',
+  'stock.item': null,
+  // Incidents (incidents/): what happened, who was involved, the actions and outcome, for those who see the branch's
+  // incidents; those of an incident marked restricted are recorded as 'incident.restricted.*', for those who see
+  // restricted incidents.
+  'incident.': 'incidents.view',
+  'incident.restricted.': 'incidents.restricted',
+  // The password vault (vault/): an entry's name, kind and who may see it, never a password (a change says only that
+  // it changed; a showing has no details at all: its line says who and when).
+  'vault.': 'vault.manage',
+  // The members' shop (shop/): who ordered or bought what, for those who sell at the branch ('shop.sell', 'shop.paid', …).
+  'shop.': 'shop.sell',
   'roles.': null,
   'site.': null,
 };

@@ -34,6 +34,11 @@ export const dt = {
   books: 'Books',
   booksOut: 'Going out',
   booksBack: 'Coming back',
+  shopOrders: 'Shop orders to take',
+  shopOutcome: { DELIVERED: 'handed over', NOT_DELIVERED: 'not handed over' } as Record<string, string>,
+  shopPack: 'Pack these shop orders in the bag too',
+  shopHanded: 'Shop orders handed over',
+  shopHandedHint: 'Untick an order that wasn’t in the bag or the member didn’t take: it goes back to the branch’s list.',
   note: 'Note',
   noteHint: 'Which books, or anything the rider should know.',
   date: 'Date',
@@ -178,4 +183,64 @@ export const dt = {
   guide: 'Setup guide',
   todoDispatch: (n: number) => `${n} home deliver${n === 1 ? 'y' : 'ies'} to dispatch`,
   todoReceive: (n: number) => `${n} delivery bag${n === 1 ? '' : 's'} to receive back`,
+  // Google Maps (docs/DELIVERY.md §8)
+  search: {
+    label: 'Find the address',
+    hint: 'Type a few words of the address and choose it from the list. Or type it in the fields below.',
+    searching: 'Searching…',
+    none: 'Nothing found. Type the address in the fields below.',
+    failed: 'Address search isn’t working right now. Type the address in the fields below.',
+    chosen: 'Address filled in from Google Maps. Check the house or flat number.',
+    choose: (main: string, secondary: string) => (secondary ? `${main}, ${secondary}` : main),
+  },
+  checked: 'Location checked',
+  checkedHint: 'Its location was checked with Google Maps.',
+  feeByDistance: 'The fee depends on the road distance from the branch and is worked out when the visit is booked.',
+  feeBasis: (basis: { kind: string; km?: number; upToKm?: number; why?: string } | undefined) =>
+    !basis
+      ? ''
+      : basis.kind === 'DISTANCE'
+        ? `By distance: ${basis.km} km (band up to ${basis.upToKm} km)`
+        : basis.why === 'NO_BANDS'
+          ? 'Flat fee'
+          : basis.why === 'NO_LOCATION'
+            ? 'Flat fee: the address or the branch has no map location'
+            : basis.why === 'UNCHECKED'
+              ? 'Flat fee: Google Maps could not confirm the map pin for this address'
+              : basis.why === 'MAPS_FAILED'
+                ? 'Flat fee: Google Maps could not measure the distance'
+                : 'Flat fee: Google Maps is off',
+  bands: 'Fee by road distance',
+  bandsHint: 'Charge by the road distance from the branch, measured with Google Maps. Without bands, or when Maps is off or can’t measure, the flat fee above applies.',
+  bandUpTo: 'Up to (km)',
+  bandFee: 'Fee (₹)',
+  addBand: 'Add a band',
+  removeBand: (km: number) => `Remove the band up to ${km} km`,
+  bandsNeedLocation: 'Set the branch map location to charge by distance.',
+  bandsMapsOff: 'Google Maps is off for this branch, so the flat fee applies until it is on (a Super Admin saves the key; Delivery maps is switched on under Modules).',
+  handoverCode: 'Ask the member for a handover code at the door',
+  handoverCodeHint: 'For visits with your own staff: the member sees a 4-digit code in the app, and the rider enters it before marking the visit delivered.',
+  // The rider's run
+  planRun: 'Put in route order',
+  planning: 'Working out the order…',
+  planGoogle: (km: number | null, minutes: number | null) => `In route order with Google Maps${km !== null ? `: about ${km} km` : ''}${minutes !== null ? `, ${minutes} min` : ''}.`,
+  planNearest: 'In order of the nearest next stop (straight-line distance). Visits without a map location come last.',
+  stop: (n: number) => `Stop ${n}`,
+  // The handover code
+  codeLabel: 'Handover code from the member',
+  codeHint: 'Ask the member for the 4-digit code in their app.',
+  codeCheck: 'Check code',
+  codeRight: 'Code is right. You can mark the visit delivered.',
+  codeWrong: (left: number) => `That code is wrong. ${left} ${left === 1 ? 'try' : 'tries'} left.`,
+  codeLocked: 'Too many wrong codes. Ask the branch to confirm the handover.',
+  codeWaiting: 'Handover code needed',
+  codeDone: 'Handover code given',
+  codeConfirmed: 'Handover confirmed by the branch',
+  confirmHandover: 'Confirm handover',
+  confirmHandoverTitle: 'Confirm the handover without the code',
+  confirmHandoverIntro: 'Only when you are sure the member has the books (they called the branch, say). The reason is kept with the visit.',
+  handoverStatus: { WAITING: 'Waiting for the code', VERIFIED: 'Code given', LOCKED: 'Locked after wrong codes', CONFIRMED: 'Confirmed by the branch' } as Record<string, string>,
+  memberCode: 'Your handover code',
+  memberCodeHint: 'Tell this code to the rider at the door when you get your books.',
+  showCode: 'Show my code',
 };

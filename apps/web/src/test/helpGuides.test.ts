@@ -157,7 +157,8 @@ describe('finding guides', () => {
     // Whatever their roles, everyone on staff gets the guides for the pages every menu has and those for everyone.
     // 2026-12-18: and Reporting lines and resignations (anyone may resign) and Hiring (anyone may interview), and
     // Policy circulars (everyone acknowledges them, D67).
-    const forAll = ['dashboard', 'daily-summary', 'my-employment', 'exports-files', 'help', 'training', 'resignations', 'hiring', 'circulars'];
+    // 2026-12-20: and the password vault, in every menu: anyone at a branch can be named on an entry.
+    const forAll = ['dashboard', 'daily-summary', 'my-employment', 'exports-files', 'help', 'training', 'resignations', 'hiring', 'circulars', 'vault'];
     for (const g of forAll) expect(entry(g).roles, g).toEqual(EVERYONE);
     expect(shelver).toEqual(expect.arrayContaining(forAll));
     const nothing = keys({ roles: [], perms: new Set() });

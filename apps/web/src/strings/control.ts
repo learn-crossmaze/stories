@@ -206,12 +206,30 @@ export const ct = {
         ['ZeptoMail API key', 'The send-mail token, kept sealed; send a test email.'],
       ],
     },
+    maps: {
+      title: 'Google Maps',
+      summary: 'The Google Maps key for address search, fees by road distance and the riders’ route order.',
+      settings: [
+        ['Google Maps API key', 'The key from Google Cloud, kept sealed; try it with an address.'],
+        ['Use Google Maps', 'Switches Maps on or off for every branch where Delivery maps is on.'],
+      ],
+    },
+    memberLetters: {
+      title: 'Letter templates',
+      summary: 'The wording of welcome letters and certificates issued to members.',
+      settings: [
+        ['Templates', 'Welcome letter, reading challenge and membership certificates, and your own.'],
+        ['Placeholders', 'Member name, number, plan, dates, branch and books read, filled in when issued.'],
+      ],
+    },
     delivery: {
       title: 'Delivery',
       summary: 'Home delivery: fees, areas, time slots and couriers.',
       settings: [
         ['Ways to deliver', 'Own riders, couriers, or arranged by hand.'],
         ['Delivery fee, PIN codes and time slots', 'What members pay, where you deliver and when.'],
+        ['Fee by road distance', 'Fees by distance bands from the branch, measured with Google Maps.'],
+        ['Handover code', 'Riders ask the member for a 4-digit code at the door.'],
       ],
     },
     connections: {
@@ -432,7 +450,10 @@ export const ct = {
   modulesNote:
     'Scheduled work (documents expiring, leave credits, WhatsApp messages) waits where a module is not on, and carries on once it is switched on again. Books already held for members still go back on the shelf when the hold runs out, and payments already made are still checked every night.',
   modulesWholeOrgOnly: (modules: string) => `${modules} has one switch for the whole organization: it is on or off at every branch together, so switch it on the organization’s list.`,
-  modulesHeadOffice: (modules: string) => `${modules} belongs to head office: it is switched on or off for everyone on head office’s list for the whole organization.`,
+  modulesHeadOffice: (modules: readonly string[]) =>
+    modules.length === 1
+      ? `${modules[0]} belongs to head office: it is switched on or off for everyone on head office’s list for the whole organization.`
+      : `${modules.slice(0, -1).join(', ')} and ${modules.at(-1)} belong to head office: they are switched on or off for everyone on head office’s list for the whole organization.`,
   moduleState: { ON: 'On', COMING_SOON: 'Coming soon', OFF: 'Off' } as Record<string, string>,
   stateFor: (module: string) => `${module}: state`,
 
@@ -556,6 +577,8 @@ export const ct = {
     messages: 'Messages queued for them',
     notes: 'Notes on their record',
     referralCode: 'Their refer-a-friend code, which stops working',
+    photoTags: 'Their tags on event album photos (the photos stay)',
+    importKey: 'The note that they were imported from the old system, so their row can be imported again',
     employee: 'The employee record',
     history: 'Their job history',
     privateDetails: 'Private details (address, bank, Aadhaar)',
@@ -603,6 +626,11 @@ export const ct = {
     checklistPhoto: 'Photos taken on branch checklists',
     circularPdf: 'PDFs of policy circulars',
     assetFile: 'Asset invoices and documents',
+    memberLetterPdf: 'Letters and certificates emailed to members',
+    albumPhoto: 'Event photos',
+    albumThumb: 'Small copies of event photos',
+    incidentFile: 'Photos and files kept with incidents',
+    printKitFile: 'Print kit files',
     logo: 'Organization logos',
   } as Record<string, string>,
   leftoverWhy: {

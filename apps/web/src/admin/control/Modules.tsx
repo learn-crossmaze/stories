@@ -139,7 +139,7 @@ function Switches({ orgId, headOffice, cfg, editable, onSaved }: { orgId: string
           </>
         )}
       </section>
-      {elsewhere.length > 0 && <p className="muted small">{ct.modulesHeadOffice(elsewhere.map((k) => MODULES[k].label).join(', '))}</p>}
+      {elsewhere.length > 0 && <p className="muted small">{ct.modulesHeadOffice(elsewhere.map((k) => MODULES[k].label))}</p>}
       {wholeOrgOnly.length > 0 && <p className="muted small">{ct.modulesWholeOrgOnly(wholeOrgOnly.map((k) => MODULES[k].label).join(', '))}</p>}
       <p className="muted small">{ct.modulesNote}</p>
     </form>

@@ -53,6 +53,7 @@ describe('navigation', () => {
   const UPKEEP = 'Branch upkeep: Upkeep tasks, Branch checklists, Assets, Asset report';
   // Everyone on staff has Help and the Training hub, last in the menu (docs/HELP.md).
   const HELP = 'Help and training: Help, Training hub';
+  const VAULT = 'Organization: Password vault';
 
   it('starts people who only use their own pages on My profile, everyone else on the Dashboard', () => {
     expect(staffHome(claims({}, true))).toBe('/admin');
@@ -78,14 +79,23 @@ describe('navigation', () => {
     // 103: and Org chart, Resignations, Reporting lines and notice, Resignation (docs/HRMS.md §15–16), Job openings,
     // Website applications and My interviews (docs/HIRING.md), 2026-12-18; 110: and Upkeep tasks, Branch checklists,
     // Assets, Asset report, Circulars, My circulars and My assets (docs/BRANCH_OPS.md; D67), 2026-12-18.
-    expect(labels(claims({}, true))).toHaveLength(110);
+    // The other lane, the same days: 95: and Import from old system (docs/IMPORT.md), 2026-12-18.
+    // 99: and Partners (docs/PARTNERS.md), Letters and certificates and Letter templates (docs/MEMBER_LETTERS.md) and
+    // Maps (docs/DELIVERY.md §8, Super Admins), 2026-12-19. 102: and Stock (docs/STOCK.md), Event photos (docs/ALBUMS.md)
+    // and Shop orders (docs/SHOP.md), 2026-12-19. 105: and Incidents (docs/INCIDENTS.md), Password vault (docs/VAULT.md)
+    // and Print kit (docs/PRINT_KIT.md), 2026-12-20.
+    // 121: both lanes met again on 2026-12-20 (110 + the other lane's 11 since 94).
+    expect(labels(claims({}, true))).toHaveLength(121);
     // Employees report problems at their branch and fill in its checklists, and still start on My profile (2026-12-18).
-    expect(menu(emp)).toEqual(['Dashboard', 'Branch upkeep: Upkeep tasks, Branch checklists', MY, HELP]);
+    // The password vault is in every menu: anyone at a branch can be named on an entry (docs/VAULT.md, 2026-12-20).
+    expect(menu(emp)).toEqual(['Dashboard', 'Branch upkeep: Upkeep tasks, Branch checklists', VAULT, MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
       'Circulation: Circulation desk, Reservations, Transfers, Deliveries, Lending overview',
-      'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview',
-      'Members: Members, Payments & refunds, Members overview, Birthdays, Missing details',
+      'Collection: Catalogue, Receive books, Inventory, Shelve books, Stock, Catalogue overview',
+      // The counter sees the branch's partners and issues letters and certificates to members (2026-12-19).
+      // It keeps the branch's stock, its event photos and its shop orders (2026-12-19).
+      'Members: Members, Payments & refunds, Members overview, Birthdays, Missing details, Partners, Letters and certificates, Event photos, Shop orders',
       'Website: Website overview, Blog',
       // The counter staff follow up enquiries too (docs/ENQUIRIES.md, 2026-12-18).
       'Enquiries: Enquiries, Enquiries overview',
@@ -95,6 +105,8 @@ describe('navigation', () => {
       // The counter sees the branch's purchase orders and receives books against them (2026-12-19).
       'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
       UPKEEP,
+      // The counter records the branch's incidents (docs/INCIDENTS.md, 2026-12-20).
+      'Organization: Incidents, Password vault',
       'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile, My interviews, My circulars, My assets, Resignation',
       HELP,
     ]);
@@ -103,7 +115,8 @@ describe('navigation', () => {
       'Collection: Catalogue, Inventory, Catalogue overview',
       'Website: Website overview, Site settings, Page sections, Branch pages, Offers, Jobs, Blog, Festival greetings, Testimonials',
       'Enquiries: Submissions, Calls',
-      'Organization: Website admins',
+      // Website editors keep head office's print and brand kit (docs/PRINT_KIT.md, 2026-12-20).
+      'Organization: Website admins, Password vault, Print kit',
       'Master control: All settings, Connections',
       MY,
       HELP,
@@ -121,7 +134,8 @@ describe('navigation', () => {
       // and the circulars HR publishes (docs/BRANCH_OPS.md §3).
       'Staff: Overview, Employees, Org chart, Resignations, Circulars, Documents, Letters, Attendance, Holiday calendar, Kiosks, Leave, Payroll',
       'Hiring: Job openings, Website applications',
-      'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
+      // HR handles incidents, sensitive ones too (docs/INCIDENTS.md, 2026-12-20).
+      'Organization: Branches, Departments, Staff access, Monthly report, Incidents, Password vault, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Leave policies, Reporting lines and notice, Document types, Letter templates, Payroll settings',
       MY,
       HELP,
@@ -130,9 +144,12 @@ describe('navigation', () => {
     expect(menu(fin)).toEqual([
       'Dashboard',
       'Circulation: Lending overview',
-      'Collection: Catalogue, Inventory, Catalogue overview',
+      // Finance sees the branches' stock and keeps the list of items (docs/STOCK.md, 2026-12-19).
+      'Collection: Catalogue, Inventory, Stock, Catalogue overview',
       // Finance approves member discounts above the limit and sees the list and its reports (docs/INVOICES.md, 2026-12-19).
-      'Members: Members, Payments & refunds, Deposit approvals, Member discounts, Discount approvals, Members overview, Birthdays, Missing details',
+      // and the partner tie-ups with their figures and statements (docs/PARTNERS.md, 2026-12-19), and the shop orders,
+      // to cancel paid ones and see them refunded (docs/SHOP.md, 2026-12-19).
+      'Members: Members, Payments & refunds, Deposit approvals, Member discounts, Discount approvals, Members overview, Birthdays, Missing details, Partners, Shop orders',
       // Finance receives the branches' cash and approves and pays expenses (2026-12-18), and finds the tax invoices (2026-12-19).
       'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports, Tax invoices',
       // Finance approves purchase orders for all branches and keeps the vendors (2026-12-19).
@@ -140,7 +157,7 @@ describe('navigation', () => {
       // Finance reports problems and keeps the asset register with the branches (2026-12-18, D67).
       'Branch upkeep: Upkeep tasks, Assets, Asset report',
       'Staff: Payroll',
-      'Organization: Monthly report, Audit log',
+      'Organization: Monthly report, Password vault, Audit log',
       // Finance keeps the GST registration members' invoices are issued under (2026-12-19).
       'Master control: All settings, GST invoices',
       MY,
@@ -168,7 +185,7 @@ describe('navigation', () => {
     // Riders see their deliveries among their own pages.
     expect(labels(del)).toContain('My deliveries');
     // Roles in another organization don't show here (the menu follows the chosen organization).
-    expect(menu(claims({ fran: { r: ['OWN'], b: ['*'] } }))).toEqual(['Dashboard', MY, HELP]);
+    expect(menu(claims({ fran: { r: ['OWN'], b: ['*'] } }))).toEqual(['Dashboard', VAULT, MY, HELP]);
     // Members (no staff role) get no console menu at all: they use the member area.
     expect(visibleMenu(claims({}), 'corp')).toEqual([]);
   });
@@ -198,7 +215,7 @@ describe('navigation', () => {
   it('follows a role of the organization’s own exactly (permissions in the token, no ready-made role)', () => {
     const p = (perms: Permission[]) => perms.map((x) => PERMISSION_CODES[x]).join('');
     const shelver = claims({ corp: { r: [], b: ['cen'], p: p(['books.view', 'copies.manage']) } });
-    expect(menu(shelver)).toEqual(['Dashboard', 'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview', MY, HELP]);
+    expect(menu(shelver)).toEqual(['Dashboard', 'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview', VAULT, MY, HELP]);
     expect(staffHome(shelver)).toBe('/admin');
     expect(can(shelver, 'copies.manage', 'corp', 'cen')).toBe(true);
     expect(can(shelver, 'loans.issue', 'corp')).toBe(false);
@@ -208,8 +225,9 @@ describe('navigation', () => {
   it('drops a group when nothing in it is visible', () => {
     // 'enquiries' since the counter staff follow up enquiries, 'money' since they keep the cash book (both 2026-12-18);
     // 'purchasing' since they see the branch's purchase orders (2026-12-19); 'branchOps' since they report problems, fill
-    // in checklists and see the branch's assets (2026-12-18, D67). Staff, Organization and Master control stay dropped.
-    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'money', 'purchasing', 'branchOps', 'me', 'help']);
+    // in checklists and see the branch's assets (2026-12-18, D67); 'organization' since they record incidents and anyone
+    // may be shown a password (2026-12-20). Staff and Master control stay dropped.
+    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'money', 'purchasing', 'branchOps', 'organization', 'me', 'help']);
   });
 });
 

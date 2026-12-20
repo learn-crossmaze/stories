@@ -6,6 +6,8 @@ import { day, money, relativeDays, when } from '../shared/format';
 import { paths } from '../paths';
 import { t } from '../strings';
 import { mt } from '../strings/member';
+import { alm } from '../strings/albums';
+import { sh } from '../strings/shop';
 import { Icon } from '../shared/ui';
 import { days, Page, WithMembership, PlanBadge, LoanList, reservationAllowance, reservationsOn } from './common';
 import { FeedbackForms, feedbackOn } from './Feedback';
@@ -97,6 +99,8 @@ function HomeBody({ m }: { m: Membership }) {
         <p className="row">
           <Link to={paths.explore}>{t.meFindBooks}</Link>
           <Link to={`${paths.profile}#id-card`}>{t.idCardShow}</Link>
+          {m.branch.modules?.albums && <Link to={paths.photos}>{alm.title}</Link>}
+          {m.branch.modules?.shop && <Link to={paths.shop}>{sh.memberTitle}</Link>}
         </p>
       </section>
     </>

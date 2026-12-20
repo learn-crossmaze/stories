@@ -65,7 +65,7 @@ Two rules apply whatever role gives a permission:
 
 - **Organization-wide permissions** (`orgWide`: branches.manage, departments, plans, HR records and settings,
   attendance finalizing, leave adjustments, salaries and payroll, deposit approval and refunds, the catalogue's edits,
-  the website, branding and Library rules (`config.manage`), publishing procedures) count only for someone whose access covers **all branches**. So a
+  the website, branding and Library rules (`config.manage`), publishing procedures, member letter templates and withdrawing a letter (`memberLetters.manage`)) count only for someone whose access covers **all branches**. So a
   Branch Owner of one corporate branch runs that branch, and the head office (Super Admin, or a Branch Owner with all
   branches) runs the organization.
 - **Head office permissions** (`corporateOnly`: books.edit, books.delete, website.manage) count only in the corporate
@@ -89,6 +89,23 @@ docs/PURCHASING.md §2, §4).
 Member discounts above the organization's amount (`discounts.approve`) are decided at the plan's branch and never by
 the person who gave them; the discount list (`discounts.manage`) and the GST registration (`invoices.configure`) count
 only for those with all branches (D54, D55, docs/INVOICES.md §1, §6).
+Partner tie-ups (`partners.view`, `partners.manage`) are checked at the partner's branch; one for all branches is seen
+and changed only with all branches (docs/PARTNERS.md §1). Member letters are issued with `memberLetters.issue` at the
+member's home branch; the templates and withdrawing a document (`memberLetters.manage`) count only with all branches
+(docs/MEMBER_LETTERS.md §1). The Google Maps key is the Super Admin's (Master control → Maps, docs/DELIVERY.md §8).
+Event photo albums (`albums.view`, `albums.manage`, `albums.publish`) are checked at the album's branch; the archive
+setting counts only with `albums.publish` for all branches. Stock (`stock.view`, `stock.manage`, `stock.writeOff`) is
+checked at the branch whose stock moves (both branches of a transfer: the sender's to send, the receiver's to take
+it in); the list of items (`stock.items`) belongs to no branch and is changed only with all branches. Shop orders are
+checked at the order's branch: `shop.sell` sells at the counter, gets orders ready and hands them over; `shop.cancel`
+cancels a paid order so it can be refunded; either lists the branch's orders and marks one refunded (2026-12-19;
+docs/ALBUMS.md §1, docs/STOCK.md §1, docs/SHOP.md §1). Incidents (`incidents.record`, `incidents.view`,
+`incidents.manage`, `incidents.restricted`) are checked at the incident's branch, and the people handling one (who
+recorded it, its handler, the owners of its actions) see it whatever their permissions while still staff there; a restricted one needs
+`incidents.restricted` (D83, docs/INCIDENTS.md §1). The password vault (`vault.manage`) is checked at the entry's
+branch; an entry is shown to the roles and people chosen for it there, after the second sign-in step where asked
+(D82, docs/VAULT.md §3). The print kit is taken with `printkit.use` at the branch and kept by head office with
+`printkit.manage` for all branches (`orgWide`, `corporateOnly`; D84, docs/PRINT_KIT.md §1).
 
 Reporting lines (D64, docs/HRMS.md §15) never give a permission: a request waits for the person's manager first only
 when that manager already holds the approving permission (`leave.approve`, `corrections.approve`) at the person's
@@ -231,6 +248,37 @@ everyone it may concern for a claims sync once (`markForSecondStep`: Super Admin
 old list asked it of; `platform/secondStep` records the list it marked for). Until their claims carry `s2` the actions
 already ask for the step, from the token's roles; the rules ask from the sync on, within 15 minutes of the deploy.
 
+### 4.3 Invitations by email
+
+Someone who has never signed in can be given access by email (D71; `functions/src/organization/invites.ts`):
+
+- **Staff:** under Organization → Staff access, anyone with `staff.manageRoles` presses "Invite by email" and gives a
+  name, an email address, roles and branches. What they may offer is exactly what they may give (§4.1): their
+  grantable roles, roles of the organization's own they may give, their own branches. Nobody already working there is
+  invited (`ALREADY_STAFF`), and one invitation per organization and address waits at a time (`INVITE_PENDING`). The
+  list of invitations (`invites-list`) shows someone who gives roles at some branches only the invitations to their
+  branches, as they see and manage only those branches' staff.
+- **Franchise owners:** a Super Admin invites a new owner (Organizations → "Invite a franchise owner") with the
+  franchise's name. Accepting makes a FRANCHISE organization (as `orgs-create` would: a name, its type and Stories'
+  defaults for everything else, with no branches, plans or settings of its own yet), with them as Branch Owner at
+  every branch and their employee record in People, numbered by the organization's employee series, as for everyone
+  given roles.
+- **The link** (`/invite?i=…&t=…` on the staff app) works once, for 7 days from when it was last sent. The token is a
+  keyed digest of the invitation and the link's number, worked out again when needed and never stored; the
+  invitation keeps only a keyed digest of it. "Send again" makes a new link (the old stops working); "Cancel" stops
+  it. A wrong, old or made-up link is `INVITE_NOT_FOUND`, a used one `INVITE_USED`, an expired one `INVITE_EXPIRED`,
+  a cancelled one `INVITE_CANCELLED`.
+- **Accepting** (`invites-accept`) needs the address it was sent to, signed in and confirmed (`INVITE_OTHER_EMAIL`
+  otherwise): with Google, or with a sign-in link Firebase emails (Authentication's Email link sign-in). The roles
+  are given as `staff-setRoles` gives them (`planGrant` in `organization/staff.ts`) and the claims synced before the
+  answer; the audit has `invite.accept` with who invited them. Whoever sent it must still be able to give what it
+  gives, checked again as if they were inviting now (a Super Admin, for an owner's invitation): if their roles were
+  taken away or narrowed, or a role of the organization's own widened past what they may give, in the meantime, the
+  link is refused (`INVITE_LAPSED`) and someone who may give those roles invites the person again.
+- **Email must be on:** set up by a Super Admin, the Email module On where they will work, and the organization's
+  "Invitation to Stories" email on (Master control → Notifications). Otherwise invitations are refused in plain words
+  (`INVITE_EMAIL_OFF`). Giving roles to someone who has signed in once (`staff-setRoles`) works as before.
+
 ## 5. Isolation model
 
 ```text
@@ -293,6 +341,16 @@ opens that kind of record in the rules:
 | `cash.*` (cash book entries, petty cash, handovers, closes; docs/CASHBOOK.md) | `cash.view` |
 | `expense.*` (amounts, vendors, how they were paid; docs/EXPENSES.md) | `expenses.approve` |
 | `vendor.*`, `purchase.*` (vendors with their account's last digits only, purchase orders, deliveries, vendor bills; docs/PURCHASING.md) | `purchasing.view` |
+| `partner.*` (partner tie-ups, their contact and terms, members linked and unlinked; docs/PARTNERS.md) | `partners.view` |
+| `memberLetter.*` (letters and certificates issued, sent and withdrawn; docs/MEMBER_LETTERS.md) | `memberLetters.issue` |
+| `memberLetterTemplate.*` (member letter templates) | none: `audit.view` alone |
+| `album.*` (albums, photos added and removed, members tagged, publishing; docs/ALBUMS.md) | `albums.view` |
+| `stock.*` (moves, transfers, counts, low-stock levels; docs/STOCK.md) | `stock.view` |
+| `shop.*` (shop orders: who bought what, paid, handed over, cancelled; docs/SHOP.md) | `shop.sell` |
+| `incident.*` (incidents: number, kind, severity, day and status, never the account or names; each opening; docs/INCIDENTS.md) | `incidents.view` |
+| `incident.restricted.*` (the same for restricted incidents, and marking one restricted or lifting it) | `incidents.restricted` |
+| `vault.*` (vault entries: name, kind, who may see them, whether the password changed, never the password; each showing has no details; docs/VAULT.md) | `vault.manage` |
+| `album.settings`, `stock.item*` (when old albums are archived; the list of items and their prices) | none: `audit.view` alone |
 | `discount.*`, `config.discounts`, `config.invoices*` (the discount list and the GST registration, printed on every invoice anyway; docs/INVOICES.md) | none: `audit.view` alone |
 | settings: `branch.*` (incl. gateway, delivery, WhatsApp, numbering), `whatsapp.*`, `plan.*`, `department.*`, `designation.*`, `documentType.*`, `leaveType.*`, `letterTemplate.*`, `shift.*`, `holiday.*`, `hr.*`, `payroll.settings`, `config.*`, `org.*`, `roles.*`, `site.*` | none: `audit.view` alone |
 
@@ -353,10 +411,12 @@ repositories enforce.
 ## 7. Storage rules
 
 `firebase/storage.rules` denies every client read and write except reading book covers, which are public catalogue
-artwork:
+artwork, and event photos for those holding a pass:
 
 ```text
 covers/{bookId}/{file}                                 anyone may read; written only by books-setCover
+albums/{orgId}/{albumId}/{file}                        read by someone signed in with an unexpired album pass
+album-thumbs/{orgId}/{albumId}/{file}                  the same
 everything else                                        closed to every client
 ```
 
@@ -370,6 +430,11 @@ and the record that owns each file there, is in the file register (`functions/sr
 docs/ARCHITECTURE.md §5, Stored files). `functions/test/unit/files.test.ts` fails when the rules name a folder the
 register doesn't, or open one to the public that the register keeps closed. Leftover files (no record owns them) are
 listed and deleted only by Super Admins (Master control → Leftover files).
+
+Event photos (2026-12-19, D76) are read in the browser through the Firebase Storage API, never by a download address:
+the rule reads `orgs/{orgId}/albumPasses/{uid}_{albumId}` and lets the person signed in read the album's photos
+while its `expiresAt` is ahead. `albums-get` gives the pass to staff who see the album; `me-album` gives it to a member
+it is published to. No pass (or an ended one) and the read is refused; a photo's address alone opens nothing.
 
 ## 8. Cloud Function authorization checklist (every callable)
 

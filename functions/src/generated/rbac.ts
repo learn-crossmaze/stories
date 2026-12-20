@@ -195,6 +195,68 @@ export const PERMISSIONS = {
     "SLIB",
     "LIB"
   ],
+  "partners.view": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "partners.manage": [
+    "OWN",
+    "SLIB"
+  ],
+  "memberLetters.issue": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "memberLetters.manage": [
+    "OWN",
+    "SLIB"
+  ],
+  "albums.view": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "albums.manage": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "albums.publish": [
+    "OWN",
+    "SLIB"
+  ],
+  "stock.view": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "stock.manage": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "stock.writeOff": [
+    "OWN",
+    "SLIB"
+  ],
+  "stock.items": [
+    "OWN",
+    "FIN"
+  ],
+  "shop.sell": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "shop.cancel": [
+    "OWN",
+    "SLIB",
+    "FIN"
+  ],
   "cash.view": [
     "OWN",
     "SLIB",
@@ -520,7 +582,42 @@ export const PERMISSIONS = {
     "SLIB"
   ],
   "org.manage": [],
-  "records.delete": []
+  "records.delete": [],
+  "records.import": [
+    "OWN"
+  ],
+  "incidents.record": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "DEL",
+    "HR"
+  ],
+  "incidents.view": [
+    "OWN",
+    "SLIB",
+    "HR"
+  ],
+  "incidents.manage": [
+    "OWN",
+    "SLIB",
+    "HR"
+  ],
+  "incidents.restricted": [
+    "OWN",
+    "HR"
+  ],
+  "vault.manage": [
+    "OWN"
+  ],
+  "printkit.use": [
+    "OWN",
+    "SLIB"
+  ],
+  "printkit.manage": [
+    "OWN",
+    "WEB"
+  ]
 } as const satisfies Record<string, readonly string[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -553,6 +650,19 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "feedback.manage": "16",
   "enquiries.view": "1b",
   "enquiries.manage": "1c",
+  "partners.view": "1y",
+  "partners.manage": "1z",
+  "memberLetters.issue": "1A",
+  "memberLetters.manage": "1B",
+  "albums.view": "1C",
+  "albums.manage": "1D",
+  "albums.publish": "1E",
+  "stock.view": "1F",
+  "stock.manage": "1G",
+  "stock.writeOff": "1H",
+  "stock.items": "1I",
+  "shop.sell": "1J",
+  "shop.cancel": "1K",
   "cash.view": "1d",
   "cash.manage": "1e",
   "expenses.submit": "1f",
@@ -622,14 +732,22 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "targets.manage": "17",
   "reviews.manage": "18",
   "org.manage": "14",
-  "records.delete": "15"
+  "records.delete": "15",
+  "records.import": "1L",
+  "incidents.record": "1M",
+  "incidents.view": "1N",
+  "incidents.manage": "1O",
+  "incidents.restricted": "1P",
+  "vault.manage": "1Q",
+  "printkit.use": "1R",
+  "printkit.manage": "1S"
 };
 
 /** Count only for someone whose access covers all branches. */
-export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage","invoices.configure","discounts.manage","circulars.publish"];
+export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage","invoices.configure","memberLetters.manage","discounts.manage","circulars.publish","records.import","stock.items","printkit.manage"];
 
 /** Count only in the corporate organization (head office: the shared catalogue, the website). */
-export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete","website.manage"];
+export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete","website.manage","printkit.manage"];
 
 /** Never in a role of one's own. */
 export const SUPER_ADMIN_ONLY: readonly Permission[] = ["org.manage","records.delete"];
@@ -677,7 +795,11 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "deposits.refund": "Refund deposits",
       "feedback.manage": "Feedback forms for the branch (making, publishing, closing, results) and its QR posters",
       "enquiries.view": "See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview",
-      "enquiries.manage": "Add and follow up enquiries, and turn them into members"
+      "enquiries.manage": "Add and follow up enquiries, and turn them into members",
+      "partners.view": "See the partner tie-ups (schools, companies, housing societies), the members linked to each and their figures",
+      "partners.manage": "Add and change partner tie-ups at the branch (contact, terms, dates), renew or end them",
+      "memberLetters.issue": "Issue letters and certificates to members, one or in bulk, and see the register of those issued",
+      "memberLetters.manage": "Write the member letter and certificate templates, and withdraw a document issued by mistake"
     }
   },
   {
@@ -813,7 +935,36 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "reviews.manage": "Weekly branch reviews: the week's figures, minutes and action points",
       "config.manage": "Master control: branding, library rules, and seeing the module switches",
       "org.manage": "Organizations",
-      "records.delete": "Delete a member, employee or copy added by mistake, before anything was done with it"
+      "records.delete": "Delete a member, employee or copy added by mistake, before anything was done with it",
+      "records.import": "Import members, subscriptions, deposits and books on loan from an old system, and roll an import back"
+    }
+  },
+  {
+    "key": "extras",
+    "name": "Albums, stock and shop",
+    "permissions": {
+      "albums.view": "See the branch's event photo albums and their photos",
+      "albums.manage": "Make photo albums for events at the branch, add and remove photos, tag members, and record a member's answer about photos",
+      "albums.publish": "Publish photo albums to members (after the photo consent check), take them back, delete them, and set when old albums are archived",
+      "stock.view": "See the branch's stock of items (bookmarks, bags, stationery, supplies), its moves, transfers and counts",
+      "stock.manage": "Receive stock, send it to another branch, record what the branch used, count it and set low-stock levels",
+      "stock.writeOff": "Write stock off with a reason, and let stock go below zero with a reason",
+      "stock.items": "Keep the list of items: SKU, category, unit, price and GST rate (for every branch)",
+      "shop.sell": "Sell items at the counter and look after members' shop orders: get them ready and hand them over",
+      "shop.cancel": "Cancel a paid shop order (its stock goes back) so its payment can be refunded"
+    }
+  },
+  {
+    "key": "safety",
+    "name": "Incidents, passwords and print kit",
+    "permissions": {
+      "incidents.record": "Record an incident at the branch (an injury, damage, theft, complaint or safety problem), with photos and files, and follow the ones they recorded",
+      "incidents.view": "See the branch's incidents (not those marked restricted), and the reports per branch and kind",
+      "incidents.manage": "Handle the branch's incidents: give them to someone to handle, add follow-up actions with owners and due dates, close them with an outcome and open them again",
+      "incidents.restricted": "See and handle incidents marked restricted (sensitive ones), and mark an incident restricted or not",
+      "vault.manage": "Keep the branch's password vault: add devices, Wi-Fi and accounts with their passwords, say who may see each, and see who looked at them",
+      "printkit.use": "Browse and download head office's print and brand kit, and make the branch's own copy of items that take its details",
+      "printkit.manage": "Keep head office's print and brand kit: add items and new versions of their files, archive them (head office only)"
     }
   }
 ];

@@ -60,14 +60,14 @@ export async function invoicePdf(doc: Invoice, brand?: Parameters<typeof Sheet.c
     : ([['Taxable value', 300], ['Rate', 340], ['CGST', 405], ['SGST', 470], ['Total', RIGHT]] as const);
   sheet.need(40);
   sheet.line(sheet.rule, 0.7, sheet.y + 12);
-  sheet.text('Description (SAC)', LEFT, { bold: true, size: 8.5 });
+  sheet.text('Description (SAC / HSN)', LEFT, { bold: true, size: 8.5 });
   for (const [label, x] of cols) sheet.text(label, x, { bold: true, size: 8.5, right: true });
   sheet.down(6);
   sheet.line();
   sheet.down(14);
   for (const l of doc.lines) {
     sheet.need(30);
-    sheet.text(`${l.description}${l.sac ? ` (SAC ${l.sac})` : ''}`, LEFT, { max: doc.interState ? 230 : 200 });
+    sheet.text(`${l.description}${l.sac ? ` (${l.kind === 'GOODS' ? 'HSN' : 'SAC'} ${l.sac})` : ''}`, LEFT, { max: doc.interState ? 230 : 200 });
     const values = doc.interState
       ? [pdfAmount(l.taxableMinor), rate(l.rateBps), pdfAmount(l.igstMinor), pdfAmount(l.totalMinor)]
       : [pdfAmount(l.taxableMinor), rate(l.rateBps), pdfAmount(l.cgstMinor), pdfAmount(l.sgstMinor), pdfAmount(l.totalMinor)];

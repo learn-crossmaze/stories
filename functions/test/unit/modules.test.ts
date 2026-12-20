@@ -49,9 +49,15 @@ describe('the module list', () => {
     // 2026-12-19: and Check-in kiosks (docs/DECISIONS.md D57), purchasing, GST invoices and member discounts.
     // 2026-12-19: and Hiring (docs/DECISIONS.md D66).
     // 2026-12-19: and upkeep tasks, branch checklists, policy circulars and the asset register (docs/DECISIONS.md D67).
+    // 2026-12-19: and Import from an old system (docs/DECISIONS.md D70).
+    // 2026-12-19: and Delivery maps, Partner tie-ups and Member letters and certificates (docs/DECISIONS.md D72-D74).
+    // 2026-12-19: and Event photo albums, Stock of items and the Members' shop (docs/DECISIONS.md D76-D80).
+    // 2026-12-20: and the Incident register, the Password vault and the Print and brand kit (docs/DECISIONS.md D82-D84).
+    // 2026-12-20: both lanes merged; the keys of each lane follow in the order of core/modules.ts.
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual([
       'email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews', 'birthdays', 'missingDetails', 'kiosk', 'cashbook', 'expenses', 'purchasing', 'invoices', 'discounts', 'hiring',
       'upkeep', 'checklists', 'circulars', 'assets',
+      'imports', 'deliveryMaps', 'partners', 'memberLetters', 'albums', 'stock', 'shop', 'incidents', 'vault', 'printkit',
     ]);
     expect(standardState('email', true)).toBe('OFF');
     expect(standardState('email', false)).toBe('ON');
@@ -90,6 +96,13 @@ describe('the module list', () => {
     }
   });
 
+  it('delivery maps, partner tie-ups and member letters came later: Off on the live project until switched on, On in the emulators', () => {
+    for (const key of ['deliveryMaps', 'partners', 'memberLetters'] as const) {
+      expect(standardState(key, true), key).toBe('OFF');
+      expect(standardState(key, false), key).toBe('ON');
+    }
+  });
+
   it('purchasing came later: Off on the live project until switched on, On in the emulators', () => {
     expect(standardState('purchasing', true)).toBe('OFF');
     expect(standardState('purchasing', false)).toBe('ON');
@@ -109,8 +122,9 @@ describe('the module list', () => {
     expect(stateAt(configOf({ states: {} }), 'desk', null, true)).toBe('ON');
   });
 
-  it('only the website is head office’s alone (one switch, theirs)', () => {
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { headOffice?: true }).headOffice)).toEqual(['website']);
+  it('only the website and the print kit are head office’s alone (one switch, theirs)', () => {
+    // 2026-12-20: the print and brand kit is head office's library, kept by them for every organization (D84).
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { headOffice?: true }).headOffice)).toEqual(['website', 'printkit']);
   });
 
   // 2026-12-20: policy circulars reach staff across branches, so they have one switch for the whole organization (D68).
@@ -121,7 +135,11 @@ describe('the module list', () => {
   it('the member features are reservations, home delivery, online payments, refer-a-friend (enquiries) and feedback', () => {
     // 2026-12-18: Enquiries is one too (members' refer-a-friend link and its rewards in the member app).
     // 2026-12-19: and GST invoices (the member area's Tax invoice buttons beside their payments).
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual(['reservations', 'deliveries', 'onlinePayments', 'enquiries', 'feedback', 'invoices']);
+    // 2026-12-19: and Delivery maps (address search when booking) and member letters (downloading their documents).
+    // 2026-12-19: and Event photo albums (the member's albums and their answer about photos) and the Members' shop.
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual([
+      'reservations', 'deliveries', 'onlinePayments', 'enquiries', 'feedback', 'invoices', 'deliveryMaps', 'memberLetters', 'albums', 'shop',
+    ]);
   });
 
   it("the web's copy is up to date (npm run gen:switches)", () => {
@@ -216,7 +234,8 @@ describe('which module each action belongs to', () => {
     for (const [action, fn] of Object.entries(API_ROUTES)) (prefixes[moduleOfRoute(fn)!] ??= new Set()).add(action.split('-')[0]);
     expect(Object.fromEntries(Object.entries(prefixes).map(([m, p]) => [m, [...p].sort()]))).toEqual({
       // records: filling in a branch's older records serves both Birthdays and Missing details (2026-12-18).
-      core: ['authors', 'books', 'branches', 'categories', 'config', 'copies', 'departments', 'deposits', 'email', 'locations', 'me', 'members', 'modules', 'notifications', 'orgs', 'payments', 'plans', 'platform', 'publishers', 'records', 'roles', 'signin', 'staff', 'subscriptions', 'users'],
+      // 2026-12-19: invitations by email (staff and franchise owners) are part of giving roles: the core.
+      core: ['authors', 'books', 'branches', 'categories', 'config', 'copies', 'departments', 'deposits', 'email', 'invites', 'locations', 'me', 'members', 'modules', 'notifications', 'orgs', 'payments', 'plans', 'platform', 'publishers', 'records', 'roles', 'signin', 'staff', 'subscriptions', 'users'],
       desk: ['circulation'],
       reservations: ['me', 'reservations'],
       transfers: ['transfers'],
@@ -256,6 +275,20 @@ describe('which module each action belongs to', () => {
       checklists: ['checklists'],
       circulars: ['circulars'],
       assets: ['assets'],
+      // 2026-12-19: importing from an old system (batches, their check, import and rollback).
+      imports: ['imports'],
+      // 2026-12-19: Google Maps for delivery (address search, staff and members), partner tie-ups, member letters.
+      deliveryMaps: ['deliveries', 'me'],
+      partners: ['partners'],
+      memberLetters: ['me', 'memberLetters'],
+      // 2026-12-19: event albums, stock of items and the members' shop (docs/ALBUMS.md, STOCK.md, SHOP.md).
+      albums: ['albums', 'me'],
+      stock: ['stock'],
+      shop: ['me', 'shop'],
+      // 2026-12-20: the incident register, the password vault and the print kit (docs/INCIDENTS.md, VAULT.md, PRINT_KIT.md).
+      incidents: ['incidents'],
+      vault: ['vault'],
+      printkit: ['printkit'],
       training: ['training'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);

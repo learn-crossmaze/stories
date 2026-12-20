@@ -12,7 +12,6 @@ import { reserveSeriesNumber } from '../core/numbering.js';
 import type { StateCode } from '../core/states.js';
 import { dateKeyIST } from '../core/time.js';
 import {
-  type ChargeKind,
   creditNoteIdOf,
   type Deduction,
   type Invoice,
@@ -20,6 +19,7 @@ import {
   type InvoiceLine,
   type InvoiceRef,
   invoicesCol,
+  type LineKind,
   monthOf,
   type PlaceSource,
   readTaxTerms,
@@ -34,7 +34,9 @@ import {
 
 /** A charge on a payment, as the payment knows it. */
 export interface ChargeLine {
-  kind: ChargeKind;
+  kind: LineKind;
+  /** Goods (kind GOODS): the item's HSN code and GST rate, which a kind of charge takes from the settings instead. */
+  goods?: { hsn: string; rateBps: number };
   description: string;
   /** What the member paid for it, tax included. */
   amountMinor: number;
@@ -65,16 +67,22 @@ function addToStats(tx: Transaction, orgId: string, doc: Pick<Invoice, 'type' | 
   const sign = doc.type === 'INVOICE' ? 'invoices' : 'creditNotes';
   const key = doc.type === 'INVOICE' ? 'I' : 'C';
   const inc = (n: number) => FieldValue.increment(n);
-  const rows: Record<string, Record<string, unknown>> = {};
+  // A shop order's invoice can have several lines at one rate: they are added up per row first.
+  const sums = new Map<string, { rateBps: number; taxableMinor: number; cgstMinor: number; sgstMinor: number; igstMinor: number }>();
   for (const l of doc.lines) {
     const k = `${key}_${l.rateBps}_${doc.place}`;
+    const s = sums.get(k) ?? { rateBps: l.rateBps, taxableMinor: 0, cgstMinor: 0, sgstMinor: 0, igstMinor: 0 };
+    sums.set(k, { ...s, taxableMinor: s.taxableMinor + l.taxableMinor, cgstMinor: s.cgstMinor + l.cgstMinor, sgstMinor: s.sgstMinor + l.sgstMinor, igstMinor: s.igstMinor + l.igstMinor });
+  }
+  const rows: Record<string, Record<string, unknown>> = {};
+  for (const [k, s] of sums) {
     rows[k] = {
-      type: doc.type, rateBps: l.rateBps, place: doc.place,
-      taxableMinor: inc(l.taxableMinor), cgstMinor: inc(l.cgstMinor), sgstMinor: inc(l.sgstMinor), igstMinor: inc(l.igstMinor),
+      type: doc.type, rateBps: s.rateBps, place: doc.place,
+      taxableMinor: inc(s.taxableMinor), cgstMinor: inc(s.cgstMinor), sgstMinor: inc(s.sgstMinor), igstMinor: inc(s.igstMinor),
+      // One document counted once per row it touches.
+      count: inc(1),
     };
   }
-  // One document counted once per row it touches (a document has at most one line per rate here).
-  for (const k of Object.keys(rows)) rows[k].count = inc(1);
   const t: Totals = doc.totals;
   tx.set(
     statsRef(orgId, doc.supplier.gstin, month),
@@ -90,11 +98,13 @@ function addToStats(tx: Transaction, orgId: string, doc: Pick<Invoice, 'type' | 
 
 /** A charge line's figures: the tax inside what was paid (or the tax added on top), split by where the supply is. */
 export function lineFigures(terms: Pick<TaxTerms, 'charges'>, l: ChargeLine, interState: boolean): InvoiceLine {
-  const rateBps = l.taxOnTop ? l.taxOnTop.rateBps : terms.charges[l.kind].rateBps;
+  const own = l.kind === 'GOODS' ? (l.goods ?? { hsn: '', rateBps: 0 }) : null;
+  const charge = l.kind === 'GOODS' ? null : terms.charges[l.kind];
+  const rateBps = l.taxOnTop ? l.taxOnTop.rateBps : (own?.rateBps ?? charge!.rateBps);
   const { taxableMinor, taxMinor } = l.taxOnTop ? { taxableMinor: l.amountMinor - l.taxOnTop.taxMinor, taxMinor: l.taxOnTop.taxMinor } : taxIncluded(l.amountMinor, rateBps);
   const deductions = (l.deductions ?? []).filter((d) => d.amountMinor > 0);
   return {
-    kind: l.kind, description: l.description, sac: terms.charges[l.kind].sac, rateBps,
+    kind: l.kind, description: l.description, sac: own ? own.hsn : charge!.sac, rateBps,
     discountMinor: deductions.filter((d) => d.kind === 'DISCOUNT').reduce((n, d) => n + d.amountMinor, 0), deductions,
     // Whether the tax was added on top is the line's own (a delivery fee is charged with GST inside it whatever the
     // organization's setting), so the invoice says it per line.

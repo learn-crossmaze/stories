@@ -15,6 +15,7 @@ export const guide: Guide = {
     paths.adminLibraryRules,
     paths.adminModules,
     paths.adminVersions,
+    paths.adminMaps,
     paths.adminBranches,
     paths.adminDepartments,
     paths.adminStaff,
@@ -40,6 +41,15 @@ export const guide: Guide = {
       ],
     },
     {
+      title: 'Set up Google Maps (Super Admin)',
+      steps: [
+        'In Google Cloud, enable Places API (New), Geocoding API and Routes API, and create an API key restricted to those three. Set a daily quota and a budget alert.',
+        'Open Master control → Maps, paste the key, tick "Use Google Maps" and save. The key is kept sealed: the page only shows that one is saved.',
+        'Under "Try the key", type an address and press "Try it": it says whether the key works or which API is still to be enabled.',
+        'Then switch on Delivery maps under Modules for the branches that should use it. Without Maps, deliveries carry on as before.',
+      ],
+    },
+    {
       title: 'Set the branding',
       steps: [
         'Open Master control → Branding (Branch Owners with all branches).',
@@ -61,6 +71,17 @@ export const guide: Guide = {
         'Ready-made roles (Branch Owner, Librarian, HR Admin and the others) are given on an employee\'s Access tab.',
         'Master control → Roles: press "New role" to make one of your own from the permissions you hold, for your branches.',
         'Organization → Staff access lists everyone who can sign in, with their roles and branches: "Manage" opens their Access tab, "Revoke" removes it.',
+      ],
+    },
+    {
+      title: 'Invite someone by email',
+      steps: [
+        'Organization → Staff access: press "Invite by email", enter their name and email address, and choose their roles and branches.',
+        'They get an email with a link that works once, for 7 days. They open it, sign in with that address (Google, or a sign-in link Stories emails them) and accept: their roles are given at once.',
+        'Invitations are listed under the staff (yours to see for the branches you look after): "Send again" sends a new link (the old one stops working) and "Cancel" stops it.',
+        'An invitation works only while whoever sent it can still give those roles at those branches. If their own roles were taken away or narrowed, the link says so: invite the person again.',
+        'Invitations need email to be set up (a Super Admin, Master control → Email) and the Email module on. Without them Stories says so; you can still give roles to someone who has signed in once.',
+        'A Super Admin invites a new franchise owner from Organizations → "Invite a franchise owner": their organization is made when they accept, with them as its owner and their record in People.',
       ],
     },
     {

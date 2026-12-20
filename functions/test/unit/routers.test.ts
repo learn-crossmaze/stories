@@ -116,15 +116,56 @@ describe('routers', () => {
       // 2026-12-19: a receipt, tax invoice or credit note as a PDF (members/me.ts).
       'me-receipt': { perUser: 60 },
       'me-invoice': { perUser: 60 },
+      // 2026-12-19: Google Maps address search when booking a delivery (delivery/maps.ts), the member's handover code
+      // (delivery/handover.ts), and their letters and certificates (memberLetters/letters.ts).
+      'me-searchAddress': { perUser: 120 },
+      'me-placeAddress': { perUser: 40 },
+      'me-handoverCode': { perUser: 60 },
+      'me-letters': { perUser: 120 },
+      'me-letterPdf': { perUser: 60 },
+      // 2026-12-19: the member's event albums and their answer about photos (albums/member.ts), and the members' shop
+      // (shop/member.ts): each payment opens a Razorpay link and holds the order's items.
+      'me-albums': { perUser: 120 },
+      'me-album': { perUser: 120 },
+      'me-photoConsent': { perUser: 20 },
+      'me-shopItems': { perUser: 120 },
+      'me-shopOrders': { perUser: 120 },
+      'me-shopOrder': { perUser: 20 },
+      'me-shopPay': { perUser: 20 },
+      'me-shopCheck': { perUser: 60 },
+      'me-shopCancel': { perUser: 20 },
       // The second sign-in step (platform/secondStep.ts): what bounds guessing a code.
       'signin-sendCode': { perUser: 10 },
       'signin-verifyCode': { perUser: 20 },
       'signin-skip': { perUser: 20 },
       // 2026-12-19: a staff member setting their own kiosk PIN (hr/kiosk.ts); the kiosk's own calls have limits of their own (hr/kioskPublic.ts).
       'kiosk-setPin': { perUser: 10 },
+      // 2026-12-19: importing from an old system (imports/batches.ts), and invitations by email (organization/invites.ts).
+      'imports-create': { perUser: 30 },
+      'imports-addRows': { perUser: 1000 },
+      'imports-check': { perUser: 60 },
+      'imports-run': { perUser: 60 },
+      'imports-rollback': { perUser: 30 },
+      'imports-cancel': { perUser: 60 },
+      'invites-create': { perUser: 60 },
+      'invites-createOwner': { perUser: 30 },
+      'invites-resend': { perUser: 60 },
+      'invites-accept': { perUser: 20 },
+      // 2026-12-19: staff address search and the rider's route order reach Google, so each is bounded per caller.
+      'deliveries-searchAddress': { perUser: 300 },
+      'deliveries-placeAddress': { perUser: 120 },
+      'deliveries-planRun': { perUser: 30 },
+      // 2026-12-20: showing a password from the vault is bounded per person (docs/VAULT.md, D82).
+      'vault-show': { perUser: 30 },
     });
     const selfService = Object.keys(API_ROUTES).filter((action) => action.startsWith('me-'));
-    expect(Object.keys(limits).sort()).toEqual([...selfService, 'kiosk-setPin', 'signin-sendCode', 'signin-skip', 'signin-verifyCode'].sort());
+    expect(Object.keys(limits).sort()).toEqual([
+      ...selfService, 'kiosk-setPin', 'signin-sendCode', 'signin-skip', 'signin-verifyCode',
+      ...['create', 'addRows', 'check', 'run', 'rollback', 'cancel'].map((a) => `imports-${a}`),
+      ...['create', 'createOwner', 'resend', 'accept'].map((a) => `invites-${a}`),
+      ...['searchAddress', 'placeAddress', 'planRun'].map((a) => `deliveries-${a}`),
+      'vault-show',
+    ].sort());
   });
 
   it('`ping` is the router\'s own and no action of that name exists', () => {

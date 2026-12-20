@@ -69,6 +69,10 @@ Stories answers them ([RBAC.md](RBAC.md) §4.2).
 | `feedback.manage` | Feedback forms for the branch (making, publishing, closing, results) and its QR posters | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `enquiries.view` | See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `enquiries.manage` | Add and follow up enquiries, and turn them into members | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `partners.view` | See the partner tie-ups (schools, companies, housing societies), the members linked to each and their figures | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
+| `partners.manage` | Add and change partner tie-ups at the branch (contact, terms, dates), renew or end them | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `memberLetters.issue` | Issue letters and certificates to members, one or in bulk, and see the register of those issued | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `memberLetters.manage` ¹ | Write the member letter and certificate templates, and withdraw a document issued by mistake | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 
 ### Cash and bills
 
@@ -194,3 +198,30 @@ Stories answers them ([RBAC.md](RBAC.md) §4.2).
 | `config.manage` ¹ | Master control: branding, library rules, and seeing the module switches | ✓ | ✓ |  |  |  |  |  |  |  |
 | `org.manage` ³ | Organizations | ✓ |  |  |  |  |  |  |  |  |
 | `records.delete` ³ | Delete a member, employee or copy added by mistake, before anything was done with it | ✓ |  |  |  |  |  |  |  |  |
+| `records.import` ¹ | Import members, subscriptions, deposits and books on loan from an old system, and roll an import back | ✓ | ✓ |  |  |  |  |  |  |  |
+
+### Albums, stock and shop
+
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `albums.view` | See the branch's event photo albums and their photos | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `albums.manage` | Make photo albums for events at the branch, add and remove photos, tag members, and record a member's answer about photos | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `albums.publish` | Publish photo albums to members (after the photo consent check), take them back, delete them, and set when old albums are archived | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `stock.view` | See the branch's stock of items (bookmarks, bags, stationery, supplies), its moves, transfers and counts | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
+| `stock.manage` | Receive stock, send it to another branch, record what the branch used, count it and set low-stock levels | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `stock.writeOff` | Write stock off with a reason, and let stock go below zero with a reason | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `stock.items` ¹ | Keep the list of items: SKU, category, unit, price and GST rate (for every branch) | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+| `shop.sell` | Sell items at the counter and look after members' shop orders: get them ready and hand them over | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `shop.cancel` | Cancel a paid shop order (its stock goes back) so its payment can be refunded | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
+
+### Incidents, passwords and print kit
+
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `incidents.record` | Record an incident at the branch (an injury, damage, theft, complaint or safety problem), with photos and files, and follow the ones they recorded | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |
+| `incidents.view` | See the branch's incidents (not those marked restricted), and the reports per branch and kind | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
+| `incidents.manage` | Handle the branch's incidents: give them to someone to handle, add follow-up actions with owners and due dates, close them with an outcome and open them again | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
+| `incidents.restricted` | See and handle incidents marked restricted (sensitive ones), and mark an incident restricted or not | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `vault.manage` | Keep the branch's password vault: add devices, Wi-Fi and accounts with their passwords, say who may see each, and see who looked at them | ✓ | ✓ |  |  |  |  |  |  |  |
+| `printkit.use` | Browse and download head office's print and brand kit, and make the branch's own copy of items that take its details | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `printkit.manage` ¹ ² | Keep head office's print and brand kit: add items and new versions of their files, archive them (head office only) | ✓ | ✓ |  |  |  | ✓ |  |  |  |

@@ -19,7 +19,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 
 | Machine | Kept in | Statuses | Transitions |
 |---|---|--:|--:|
-| Copy (`copy`) | `orgs/{orgId}/copies` | 8 | 21 |
+| Copy (`copy`) | `orgs/{orgId}/copies` | 8 | 22 |
 | Loan (`loan`) | `orgs/{orgId}/loans` | 3 | 2 |
 | Reservation (`reservation`) | `orgs/{orgId}/reservations` | 5 | 5 |
 | Transfer (`transfer`) | `orgs/{orgId}/transfers` | 4 | 3 |
@@ -69,6 +69,15 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Checklist run (`checklistRun`) | `orgs/{orgId}/checklistRuns` | 3 | 2 |
 | Policy circular (`circular`) | `orgs/{orgId}/circulars` | 3 | 3 |
 | Asset (`asset`) | `orgs/{orgId}/assets` | 4 | 6 |
+| Import (`importBatch`) | `orgs/{orgId}/imports` | 8 | 10 |
+| Invitation (`invite`) | `invites` | 3 | 2 |
+| Partner tie-up (`partner`) | `orgs/{orgId}/partners` | 3 | 4 |
+| Photo album (`album`) | `orgs/{orgId}/albums` | 3 | 4 |
+| Stock transfer (`stockTransfer`) | `orgs/{orgId}/stockTransfers` | 3 | 2 |
+| Shop order (`shopOrder`) | `orgs/{orgId}/shopOrders` | 6 | 9 |
+| Incident (`incident`) | `orgs/{orgId}/incidents` | 3 | 4 |
+| Vault entry (`vaultEntry`) | `orgs/{orgId}/vaultEntries` | 2 | 2 |
+| Print kit item (`printItem`) | `printKitItems` | 2 | 2 |
 
 ## Copy (`copy`)
 
@@ -92,6 +101,7 @@ stateDiagram-v2
   RESERVED --> ISSUED
   ISSUED --> UNDER_INSPECTION
   ISSUED --> LOST: loan.declareLost
+  ISSUED --> AVAILABLE: loan.importUndone
   IN_TRANSIT --> AVAILABLE: transfer.receive
   IN_TRANSIT --> DAMAGED: transfer.receive
   IN_TRANSIT --> UNDER_INSPECTION
@@ -119,7 +129,7 @@ stateDiagram-v2
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
 | `AVAILABLE` | `RESERVED` | — | — | Set aside for a member's reservation: placed while a copy is on the shelf, or the copy came back to the shelf (inspection passed, repaired, received from a transfer, another hold released) or was added while a member waited for its title at the branch. |
-| `AVAILABLE` | `ISSUED` | `loans.issue`, `exchanges.process`, `delivery.assign` | `circulation.issue`, `circulation.exchange`, `delivery.dispatch` | Issued at the desk, in an exchange, or sent out on a home delivery. |
+| `AVAILABLE` | `ISSUED` | `loans.issue`, `exchanges.process`, `delivery.assign`, `records.import` | `circulation.issue`, `circulation.exchange`, `delivery.dispatch`, `loan.import` | Issued at the desk, in an exchange, or sent out on a home delivery; or a book on loan in an old system brought in by an import. |
 | `AVAILABLE` | `IN_TRANSIT` | `books.transfer` | `transfer.dispatch` | Sent to another branch on a transfer. |
 | `AVAILABLE` | `UNDER_INSPECTION` | — | — | Allowed for a copy on the shelf that needs checking; no screen offers it yet. |
 | `AVAILABLE` | `DAMAGED` | — | — | Allowed for a copy found damaged on the shelf; no screen offers it yet (damage is recorded at inspection). |
@@ -129,6 +139,7 @@ stateDiagram-v2
 | `RESERVED` | `ISSUED` | `loans.issue`, `exchanges.process`, `delivery.assign` | `circulation.issue`, `circulation.exchange`, `delivery.dispatch` | Collected by the member it was held for: at the desk, in an exchange, or on a home delivery. |
 | `ISSUED` | `UNDER_INSPECTION` | `loans.return`, `exchanges.process`, `delivery.manage` | `circulation.return`, `circulation.exchange`, `delivery.receive` | Returned, at any branch (which then holds it): at the desk, in an exchange, or in a delivery bag received. |
 | `ISSUED` | `LOST` | `copies.writeOff` | `loan.declareLost` | The borrower lost it: its loan is declared lost. |
+| `ISSUED` | `AVAILABLE` | `records.import` | `loan.importUndone` | Its loan was brought in by an import that is rolled back before anything else happened to it: the copy is as it was before the import. |
 | `IN_TRANSIT` | `AVAILABLE` | `books.transfer` | `transfer.receive` | Received at the destination in good order: on its shelf there, or straight to a member waiting there. |
 | `IN_TRANSIT` | `DAMAGED` | `books.transfer` | `transfer.receive` | Received at the destination damaged. |
 | `IN_TRANSIT` | `UNDER_INSPECTION` | — | — | Allowed for a copy received to be checked first; the receive screen shelves it or sets it aside instead. |
@@ -1811,6 +1822,300 @@ stateDiagram-v2
 | `IN_REPAIR` | `IN_STORE` | `assets.manage` | `asset.repairBack` | Back from repair, with what it cost and its condition. |
 | `IN_STORE` | `DISPOSED` | `assets.manage` | `asset.dispose` | Disposed of, with the date and the reason. |
 | `IN_REPAIR` | `DISPOSED` | `assets.manage` | `asset.dispose` | Disposed of from repair (not worth repairing), with the date and the reason. |
+
+## Import (`importBatch`)
+
+One file of members, subscriptions, deposits or books on loan brought in from an old system. Its rows arrive first; the check reads every row and changes nothing; the import brings in the rows that passed, each once; while nothing has happened to what it brought in, it can be rolled back. The checking, importing and rolling back run as a job, a part at a time, so a big file never times out.
+
+- Kept in: `orgs/{orgId}/imports`, field `status`
+- A new import starts as: `STAGING`
+- Final (nothing leaves it): `ROLLED_BACK`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> STAGING
+  STAGING --> CHECKING: import.check
+  CHECKED --> CHECKING: import.check
+  CHECKING --> CHECKED
+  CHECKED --> IMPORTING: import.run
+  IMPORTING --> DONE
+  DONE --> ROLLING_BACK: import.rollback
+  ROLLING_BACK --> ROLLED_BACK
+  ROLLING_BACK --> DONE
+  STAGING --> CANCELLED: import.cancel
+  CHECKED --> CANCELLED: import.cancel
+  ROLLED_BACK --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the import is |
+|---|---|
+| `STAGING` | receiving its rows |
+| `CHECKING` | being checked |
+| `CHECKED` | checked, ready to import |
+| `IMPORTING` | being imported |
+| `DONE` | imported |
+| `ROLLING_BACK` | being rolled back |
+| `ROLLED_BACK` | rolled back |
+| `CANCELLED` | left without importing |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `STAGING` | `CHECKING` | `records.import` | `import.check` | Every row has arrived: the check starts. |
+| `CHECKED` | `CHECKING` | `records.import` | `import.check` | Checked again (the records it is checked against may have changed). |
+| `CHECKING` | `CHECKED` | Stories (automatic) | — | Every row checked: the report says which rows can be imported and what to fix in the others. |
+| `CHECKED` | `IMPORTING` | `records.import` | `import.run` | The import starts, with the rows that passed the check. |
+| `IMPORTING` | `DONE` | Stories (automatic) | — | Every row imported, left out or failed, with its reason. |
+| `DONE` | `ROLLING_BACK` | `records.import` | `import.rollback` | Rolling back starts, with a reason. |
+| `ROLLING_BACK` | `ROLLED_BACK` | Stories (automatic) | — | What it brought in is removed (a record changed meanwhile is kept and listed). |
+| `ROLLING_BACK` | `DONE` | Stories (automatic) | — | (Refused: something it brought in had been used or changed, so nothing was removed.) |
+| `STAGING` | `CANCELLED` | `records.import` | `import.cancel` | Left without importing. |
+| `CHECKED` | `CANCELLED` | `records.import` | `import.cancel` | Left without importing. |
+
+## Invitation (`invite`)
+
+An invitation by email to join an organization as staff with the roles and branches given, or (from a Super Admin) to run a new franchise organization. Its link works once and for 7 days from when it was last sent; sending it again makes a new link and the old one stops working.
+
+- Kept in: `invites`, field `status`
+- A new invitation starts as: `PENDING`
+- Final (nothing leaves it): `ACCEPTED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDING
+  PENDING --> ACCEPTED: invite.accept
+  PENDING --> CANCELLED: invite.cancel
+  ACCEPTED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the invitation is |
+|---|---|
+| `PENDING` | waiting to be accepted |
+| `ACCEPTED` | accepted |
+| `CANCELLED` | cancelled |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `PENDING` | `ACCEPTED` | — | `invite.accept` | The person it was sent to signs in with that email address and accepts it: their roles are given (or their organization made). |
+| `PENDING` | `CANCELLED` | `staff.manageRoles` | `invite.cancel` | Cancelled by someone who gives roles there (a Super Admin for a franchise owner): the link stops working. |
+
+## Partner tie-up (`partner`)
+
+A school, company or housing society with its terms for its people (a discount or set prices, and who pays). Members are linked to it by its code when they join, or by staff. While it is active, plans sold to its members take its terms; once it lapses or ends, its members pay normal prices from their next plan (the plan they have keeps the price it was sold at). Reminders go to those who manage it before the renewal date.
+
+- Kept in: `orgs/{orgId}/partners`, field `status`
+- A new partner tie-up starts as: `ACTIVE`
+- Final (nothing leaves it): `ENDED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> LAPSED: partner.lapse
+  LAPSED --> ACTIVE: partner.renew
+  ACTIVE --> ENDED: partner.end
+  LAPSED --> ENDED: partner.end
+  ENDED --> [*]
+```
+
+| Status | Means the partner tie-up is |
+|---|---|
+| `ACTIVE` | active |
+| `LAPSED` | lapsed |
+| `ENDED` | ended |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `LAPSED` | Stories (automatic) | `partner.lapse` | Its renewal date passed without a renewal (the daily job). |
+| `LAPSED` | `ACTIVE` | `partners.manage` | `partner.renew` | Renewed after it lapsed: its terms apply again to plans sold from now on. |
+| `ACTIVE` | `ENDED` | `partners.manage` | `partner.end` | Ended for good. |
+| `LAPSED` | `ENDED` | `partners.manage` | `partner.end` | Ended for good. |
+
+## Photo album (`album`)
+
+An event's photos at a branch. Staff add photos and tag members while it is a draft; publishing shows it to the branch's members in the member app (all of them, or those on chosen plans), after a check of tagged members who said no to photos. Unpublishing takes it back to a draft. Albums older than the organization keeps them for are archived by a job: their full-size photos are deleted to save space, and members no longer see them.
+
+- Kept in: `orgs/{orgId}/albums`, field `status`
+- A new photo album starts as: `DRAFT`
+- Final (nothing leaves it): `ARCHIVED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> DRAFT
+  DRAFT --> PUBLISHED: album.publish
+  PUBLISHED --> DRAFT: album.unpublish
+  DRAFT --> ARCHIVED: album.archive
+  PUBLISHED --> ARCHIVED: album.archive
+  ARCHIVED --> [*]
+```
+
+| Status | Means the photo album is |
+|---|---|
+| `DRAFT` | a draft (staff only) |
+| `PUBLISHED` | published to members |
+| `ARCHIVED` | archived (small copies only, staff only) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `DRAFT` | `PUBLISHED` | `albums.publish` | `album.publish` | Published to members, after the consent check. |
+| `PUBLISHED` | `DRAFT` | `albums.publish` | `album.unpublish` | Taken back from members (to change it, or for good). |
+| `DRAFT` | `ARCHIVED` | Stories (automatic) | `album.archive` | Older than the organization keeps albums for (the albums job). |
+| `PUBLISHED` | `ARCHIVED` | Stories (automatic) | `album.archive` | Older than the organization keeps albums for (the albums job). |
+
+## Stock transfer (`stockTransfer`)
+
+Items (not books) sent from one branch to another. Sending takes them out of the sending branch’s stock at once; the receiving branch adds them when they arrive. A transfer not received yet can be cancelled by the sender, and the items go back.
+
+- Kept in: `orgs/{orgId}/stockTransfers`, field `status`
+- A new stock transfer starts as: `SENT`
+- Final (nothing leaves it): `RECEIVED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> SENT
+  SENT --> RECEIVED: stock.transferReceive
+  SENT --> CANCELLED: stock.transferCancel
+  RECEIVED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the stock transfer is |
+|---|---|
+| `SENT` | on its way |
+| `RECEIVED` | received |
+| `CANCELLED` | cancelled (back with the sender) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `SENT` | `RECEIVED` | `stock.manage` | `stock.transferReceive` | The receiving branch took the items in. |
+| `SENT` | `CANCELLED` | `stock.manage` | `stock.transferCancel` | Cancelled by the sending branch: the items go back into its stock. |
+
+## Shop order (`shopOrder`)
+
+Items a member buys: ordered in the member app and paid online, or sold at the counter. Stock is held for the order from when its payment starts (online) or is taken (counter), and leaves the stock when it is handed over. Collected at the branch, or sent with the member’s next home delivery. A cancelled order gives its stock back; one that was paid is then refunded.
+
+- Kept in: `orgs/{orgId}/shopOrders`, field `status`
+- A new shop order starts as: `PLACED` or `PAID` or `HANDED_OVER`
+- Final (nothing leaves it): `HANDED_OVER`, `REFUNDED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> PLACED
+  [*] --> PAID
+  [*] --> HANDED_OVER
+  PLACED --> PAID: shop.paid
+  PLACED --> CANCELLED: shop.cancel
+  PAID --> READY: shop.ready
+  PAID --> HANDED_OVER: shop.handOver
+  READY --> HANDED_OVER: shop.handOver
+  READY --> PAID: shop.offDelivery
+  PAID --> CANCELLED: shop.cancel
+  READY --> CANCELLED: shop.cancel
+  CANCELLED --> REFUNDED: shop.refunded
+  HANDED_OVER --> [*]
+  REFUNDED --> [*]
+```
+
+| Status | Means the shop order is |
+|---|---|
+| `PLACED` | waiting for payment |
+| `PAID` | paid |
+| `READY` | ready to collect (or on a delivery) |
+| `HANDED_OVER` | handed over |
+| `CANCELLED` | cancelled |
+| `REFUNDED` | refunded |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `PLACED` | `PAID` | `shop.sell`, the member (their own), Stories (automatic) | `shop.paid` | Paid online (Razorpay confirms it) or at the counter. |
+| `PLACED` | `CANCELLED` | `shop.sell`, the member (their own) | `shop.cancel` | Cancelled before it was paid, by the member or staff. |
+| `PAID` | `READY` | `shop.sell` | `shop.ready` | Got ready at the branch, or put on the member’s next home delivery. |
+| `PAID` | `HANDED_OVER` | `shop.sell` | `shop.handOver` | Handed over at once (at the counter). |
+| `READY` | `HANDED_OVER` | `shop.sell`, Stories (automatic) | `shop.handOver` | Collected, or delivered with the home delivery. |
+| `READY` | `PAID` | Stories (automatic) | `shop.offDelivery` | Taken off a home delivery that did not reach the member. |
+| `PAID` | `CANCELLED` | `shop.cancel` | `shop.cancel` | Cancelled after payment: the stock goes back and the payment is to be refunded. |
+| `READY` | `CANCELLED` | `shop.cancel` | `shop.cancel` | Cancelled after payment: the stock goes back and the payment is to be refunded. |
+| `CANCELLED` | `REFUNDED` | `shop.sell`, Stories (automatic) | `shop.refunded` | The payment was refunded in full on Payments. |
+
+## Incident (`incident`)
+
+Something that happened at a branch: an injury, damage, theft, complaint or safety problem. Recorded by staff, given to someone to handle, followed up with actions that have owners and due dates, and closed with an outcome once those are done. A closed incident can be opened again with a reason. Sensitive ones can be restricted to owners and HR at any status.
+
+- Kept in: `orgs/{orgId}/incidents`, field `status`
+- A new incident starts as: `REPORTED`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> REPORTED
+  REPORTED --> IN_HAND: incident.assign
+  REPORTED --> CLOSED: incident.close
+  IN_HAND --> CLOSED: incident.close
+  CLOSED --> IN_HAND: incident.reopen
+```
+
+| Status | Means the incident is |
+|---|---|
+| `REPORTED` | recorded, waiting for someone to handle it |
+| `IN_HAND` | being handled |
+| `CLOSED` | closed with an outcome |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `REPORTED` | `IN_HAND` | `incidents.manage` | `incident.assign` | Given to someone to handle. |
+| `REPORTED` | `CLOSED` | `incidents.manage` | `incident.close` | Closed with an outcome, nothing more to follow up. |
+| `IN_HAND` | `CLOSED` | `incidents.manage`, the employee (their own) | `incident.close` | Closed with an outcome by its handler or a manager, once its actions are done. |
+| `CLOSED` | `IN_HAND` | `incidents.manage` | `incident.reopen` | Opened again with a reason. |
+
+## Vault entry (`vaultEntry`)
+
+A device, Wi-Fi network or account of a branch with its password, kept sealed. In use while active; archived (with a reason) once the device or account is gone, when nobody can see its password; brought back if it was archived by mistake.
+
+- Kept in: `orgs/{orgId}/vaultEntries`, field `status`
+- A new vault entry starts as: `ACTIVE`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> ARCHIVED: vault.archive
+  ARCHIVED --> ACTIVE: vault.restore
+```
+
+| Status | Means the vault entry is |
+|---|---|
+| `ACTIVE` | in use |
+| `ARCHIVED` | archived (its password is not shown) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `ARCHIVED` | `vault.manage` | `vault.archive` | No longer in use (with a reason). |
+| `ARCHIVED` | `ACTIVE` | `vault.manage` | `vault.restore` | Brought back. |
+
+## Print kit item (`printItem`)
+
+One thing branches print (a poster, a standee, a card template, a logo), with its versions. Shown to branch managers while active; archived by head office (with a reason) once it is out of date, and brought back if needed. Its files are kept either way; each move is in the platform audit log.
+
+- Kept in: `printKitItems`, field `status`
+- A new print kit item starts as: `ACTIVE`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> ARCHIVED
+  ARCHIVED --> ACTIVE
+```
+
+| Status | Means the print kit item is |
+|---|---|
+| `ACTIVE` | in the kit |
+| `ARCHIVED` | archived (not shown to branches) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `ARCHIVED` | `printkit.manage` | — | Taken out of the kit (with a reason). |
+| `ARCHIVED` | `ACTIVE` | `printkit.manage` | — | Brought back. |
 
 ## Statuses without a machine
 

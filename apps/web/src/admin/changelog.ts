@@ -24,6 +24,81 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-20',
+    title: 'Incident register',
+    for: ['ALL_STAFF'],
+    lines: [
+      'Organization → Incidents: record anything that went wrong at a branch (an injury, damage, a theft, a complaint, a safety problem) with when and where, how serious it is, the people involved, what happened and what was done at once.',
+      'Give an incident to someone to handle, add follow-up actions with an owner and a due date, add photos or a PDF, and close it with the outcome once every action is done. Those involved are told.',
+      'Owners and HR can mark a sensitive incident restricted: then only they and the people handling it see it. Each opening of an incident or its files is recorded in the activity log.',
+      'The Report tab counts incidents by branch and kind over the months you choose.',
+      'A member or employee named on an incident is kept: close the membership or offboard them instead of deleting the record.',
+      'A Super Admin switches it on (Master control → Modules).',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    title: 'Password vault',
+    for: ['ALL_STAFF'],
+    lines: [
+      'Organization → Password vault: Branch Owners keep the branch’s passwords for its devices, Wi-Fi and website accounts, and choose the roles and people who may see each.',
+      'Those it is shared with press Show to see one password at a time (after the second sign-in step, where their role asks for it) and can copy it. Every showing is recorded, and owners see who looked under "Who looked".',
+      'Passwords are kept sealed: lists, exports and the activity log never show them, and a changed password leaves no copy of the old one.',
+      'A Super Admin switches it on (Master control → Modules); while it is off, nobody can have a password shown.',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    title: 'Print and brand kit',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'WEBSITE_EDITOR'],
+    lines: [
+      'Organization → Print kit: posters, standees, visiting and ID card templates, social media templates and logos from head office, by category, ready to download.',
+      'Some items can be filled in for your branch: you get a PDF with its name, address, phone and a QR code to the page where people join, in your organization’s colour with its logo.',
+      'Head office adds items and new versions of their files (branch managers are told), archives what is out of date and sees how often each organization took each item.',
+      'Head office switches it on for every organization (Master control → Modules).',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    title: 'Event photo albums',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'MEMBERS'],
+    lines: [
+      'Members → Event photos: make an album for an event at your branch (title, date, a few words), add its photos (they are made smaller before they upload), write captions and tag the members in them.',
+      'Publish an album to the members of the branch, or only to members on chosen plans. Take it back or delete it whenever you need to.',
+      'Members and parents can say no to photos in their account, and you can record what they tell you on the member’s page. Tagging such a member shows a warning, and publishing an album that has them asks you to confirm you have permission for it.',
+      'Photos open only for someone signed in who may see the album: a photo’s address alone shows nothing.',
+      'To save space, albums are archived 12 months after their event (a Branch Owner can change this): the full-size photos are removed and the small copies stay.',
+      'Members: published albums are under Photos in your account.',
+      'A Super Admin switches it on (Master control → Modules).',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    title: 'Stock of bookmarks, bags and supplies',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
+    lines: [
+      'Collection → Stock keeps count of what each branch has that isn’t a book: bookmarks, bags, stationery, merchandise and supplies.',
+      'Keep the list of items (SKU, category, unit, price and GST rate) once for every branch. At each branch, record stock received (from a purchase order too), sent to another branch, used, and written off with a reason.',
+      'Count the stock now and then: Stories records each difference with the reason you give.',
+      'Stock never goes below zero unless a senior librarian or owner gives a reason.',
+      'Set a low level for an item and the branch’s staff get a notice when the stock falls to it.',
+      'A Super Admin switches it on (Master control → Modules).',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    title: 'The members’ shop',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'FINANCE_ADMIN', 'MEMBERS'],
+    lines: [
+      'Members can buy the branch’s items in their account (Shop) and pay online, then collect them at the branch or have them come with their next home delivery.',
+      'Members → Shop orders: sell at the counter, get online orders ready, put them on a home delivery and hand them over. The member gets a message when their order is ready.',
+      'An order put on a home delivery shows on the Deliveries board and in the dispatch window, so it goes in the bag; the rider ticks it as handed over when reporting the visit. It counts as handed over only then, and comes back to Shop orders if the visit fails or the rider leaves it unticked.',
+      'Paid items are kept aside for the order, so two members can’t buy the last one; cancelling an order puts its items back. A paid order cancelled is marked for a refund, made on Payments as usual.',
+      'Every sale has its receipt, and a tax invoice where your branch issues them.',
+      'A Super Admin switches it on (Master control → Modules).',
+    ],
+  },
+  {
     date: '2026-12-19',
     title: 'Leave policies per job title',
     for: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
@@ -58,6 +133,37 @@ export const RELEASES: Release[] = [
       'Short leave excuses only the time it covers: short leave from the start of the day lets you come in later, short leave to the end of the day lets you leave earlier.',
       'With the sandwich rule on, weekly offs and holidays between two days of leave count as leave too; the request says which days.',
       'Leave approvers find short leave and comp-offs on their own tabs under Staff → Leave.',
+    ],
+  },
+  {
+    date: '2026-12-19',
+    title: 'Import from your old system',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER'],
+    lines: [
+      'Moving to Stories from another system? Organization → Import from old system brings in your members (with their family members), their current plans, the deposits you hold and the books they have out, from Excel or CSV files.',
+      'Download the template for each, fill it in (or use your old system’s export: common headings are understood), and Stories checks every row first without changing anything. The report lists each row to fix by its row number in your file, with how to fix it.',
+      'Import when it is right. Large files are worked through in the background, with progress shown; importing the same file again never brings anyone in twice. Each member keeps their old number for searching, and can keep it as their member number.',
+      'Brought in the wrong file? Roll the import back, as long as nothing has happened to what it brought in since.',
+      'For an owner with every branch; a Super Admin switches it on (Master control → Modules).',
+    ],
+  },
+  {
+    date: '2026-12-19',
+    title: 'Invite staff by email',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN'],
+    lines: [
+      'Staff → Invite by email: enter the person’s name, email address, roles and branches. They get an email with a link that works once, for 7 days, and sign in with Google or a sign-in link sent to that address to start.',
+      'Staff lists invitations waiting to be accepted (for the branches you look after): send one again (with a new link) or cancel it. Email must be set up for Stories for invitations to go out; if it isn’t, the page says so.',
+      'An invitation only works while whoever sent it can still give those roles: if their own roles change first, send a new one.',
+      'Giving roles to someone who already has a Stories account works as before.',
+    ],
+  },
+  {
+    date: '2026-12-19',
+    title: 'Invite a franchise owner',
+    for: ['SUPER_ADMIN'],
+    lines: [
+      'Organization → Organizations → Invite a franchise owner: when they accept, their franchise organization is made with Stories’ standard settings and them as its owner (with their record in People), ready for their branches and plans.',
     ],
   },
   {
@@ -603,6 +709,49 @@ export const RELEASES: Release[] = [
       'A shift can have different timings at a branch (Shifts & holidays → At branches): attendance there is timed by them, and adjusting a missed day there fills in those hours. A branch can offer only some of the leave types (Leave types → Branch by branch); people at that branch can apply only for those types.',
       'Each value says where it comes from: “Comes from: organisation” or “Comes from: this branch”. “Use organisation setting” drops the branch’s own value.',
       'Every branch now has a state (Organization → Branches); a branch saved before is in the state its address names until you choose one. Payroll settings can hold professional tax slabs for each state, and a branch’s staff pay their state’s slabs; branches in other states keep the organization’s slabs. Changing a branch’s state marks its draft payroll to prepare again; while its payroll waits for approval, approve it or send it back first.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Google Maps for home delivery',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'MEMBERS'],
+    lines: [
+      'Google Maps can now help with home delivery. It stays off until a Super Admin saves a Google Maps key (Master control → Maps, with a button to try it) and Delivery maps is switched on under Modules. Without it, deliveries work exactly as before.',
+      'When booking a delivery, start typing the address and pick it from the suggestions: the address is saved with its place on the map, so riders find it and it is not looked up again.',
+      'Delivery fees can go by road distance: in Delivery settings, add bands such as “up to 3 km ₹40, up to 8 km ₹70”. The distance is measured only to a place Google Maps has confirmed for the address: when Maps is off, can’t measure the distance, or can’t confirm a map pin for the address typed, the flat fee applies. The booking shows how the fee was worked out.',
+      'On the Deliveries board, “Put in route order” arranges a rider’s visits for the day in the order to drive them (with Google’s road route, or nearest stop first when Google can’t help).',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Handover code at the door',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'MEMBERS'],
+    lines: [
+      'A branch can ask for a 4-digit handover code at the door (Delivery settings). The member sees the code in the app while the books are on the way, and the rider types it in before marking the visit delivered.',
+      'After five wrong codes the visit is locked; the branch can then confirm the handover with a reason (for example, the member phoned to say they have the books). Each visit shows whether the code was given or confirmed.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Partner tie-ups',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN', 'MEMBERS'],
+    lines: [
+      'Members → Partners: record tie-ups with schools, companies and housing societies, with their contact, branch, terms (a discount or special plan prices, paid by the member or by the partner) and start and renewal dates.',
+      'Each partner has a code. People can type it when they join online, or staff link a member from their page. The partner’s terms apply from the member’s next plan, and to an upgrade in the middle of a plan. Where the partner pays, members renew or upgrade at the branch.',
+      'Each partner’s page lists its members with figures for the last 12 months. You get a reminder before a tie-up’s renewal date; one not renewed in time lapses, and its members pay normal prices from their next renewal, never in the middle of a plan.',
+      'A Super Admin switches it on (Master control → Modules → Partner tie-ups).',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Letters and certificates for members',
+    for: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'MEMBERS'],
+    lines: [
+      'Issue members a welcome letter, a reading challenge certificate, a membership certificate or a letter of your own, on your organisation’s letterhead. Templates are under Master control → Letter templates, with values such as the member’s name and plan filled in for you.',
+      'Issue one from a member’s page, or up to 50 at once from the member list’s Bulk actions → Letters and certificates. Each gets a number in the register (Members → Letters and certificates) and can be sent by email (with the PDF) or WhatsApp where those are switched on.',
+      'Every letter carries a code anyone can check on the website (storiesforall.in/verify): it shows only that the document is genuine, what it is and the member’s first name and initial. A letter issued by mistake can be withdrawn, and the check then says it is no longer valid.',
+      'Members download theirs in the member app, under Profile → My letters and certificates.',
+      'A Super Admin switches it on (Master control → Modules → Member letters and certificates).',
     ],
   },
   {

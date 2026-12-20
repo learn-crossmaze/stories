@@ -1,0 +1,33 @@
+// Master control → Maps (docs/DELIVERY.md §8).
+export const mp = {
+  nav: 'Maps',
+  title: 'Google Maps',
+  intro:
+    'One Google Maps key for every organization: address search when booking a delivery, fees by road distance and the riders’ route order. Each branch uses it only where Delivery maps is switched on under Modules.',
+  keyUnreadable: 'The saved API key can’t be read any more (the server’s key changed). Paste it again.',
+  heading: 'Key and switch',
+  statusNotSetUp: 'Not set up: no key is saved.',
+  statusOn: 'On: branches with Delivery maps switched on use Google Maps.',
+  statusOff: 'Off: nothing is sent to Google; deliveries use typed addresses, the flat fee and nearest-next order.',
+  enabled: 'Use Google Maps',
+  enabledHint: 'Switch off at any time: deliveries carry on without Maps.',
+  apiKey: 'Google Maps API key',
+  apiKeyHint: 'From Google Cloud → APIs & Services → Credentials. Kept sealed; it is never shown again.',
+  apiKeySaved: 'A key is saved. Leave blank to keep it, or paste a new one to replace it.',
+  apiKeyRequired: 'Paste the API key before switching Maps on.',
+  save: 'Save',
+  saved: (on: boolean) => (on ? 'Saved. Google Maps is on.' : 'Saved. Google Maps is off.'),
+  testHeading: 'Try the key',
+  testIntro: 'Looks up an address with the saved key, so you know at once whether it works and which Google APIs are still to be enabled.',
+  saveFirst: 'Save a key first.',
+  testText: 'Address to look up',
+  testSend: 'Try it',
+  testFound: (place: string) => `It works: found ${place}.`,
+  testNothing: 'The key works, but Google found nothing for that address.',
+  steps: 'What to set up in Google Cloud',
+  stepList: [
+    'Enable Places API (New), Geocoding API and Routes API in the Google Cloud project.',
+    'Create an API key and restrict it to those three APIs.',
+    'Set a daily quota and a budget alert: the key is used from the server, so a website restriction does not apply.',
+  ],
+};

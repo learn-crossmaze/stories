@@ -194,6 +194,14 @@ stories/
 │  │  ├─ circulars/                 # policy circulars by audience and version, acknowledgements, reminders, report (docs/BRANCH_OPS.md §3)
 │  │  ├─ assets/                    # the asset register: tags, hand-outs, moves, repairs, disposal, documents, report (docs/BRANCH_OPS.md §4)
 │  │  ├─ invoices/                  # GST settings, tax invoices and credit notes issued with payments and refunds, their PDF, the monthly summary (docs/INVOICES.md)
+│  │  ├─ partners/                  # partner tie-ups, members linked by code, renewals and lapses (docs/PARTNERS.md)
+│  │  ├─ memberLetters/             # member letter templates, issuing, the PDF, the website's /api/verify (docs/MEMBER_LETTERS.md)
+│  │  ├─ albums/                    # event photo albums, photos and tags, members' answers about photos, passes to the photos, archiving (docs/ALBUMS.md)
+│  │  ├─ stock/                     # stock items, each branch's ledger of moves, transfers, counts, low stock (docs/STOCK.md)
+│  │  ├─ shop/                      # the members' shop: orders, paying online, counter sales, ready, delivery, handover, cancelling (docs/SHOP.md)
+│  │  ├─ incidents/                 # the incident register: recording, handling, follow-up actions, files, closing, reports (docs/INCIDENTS.md)
+│  │  ├─ vault/                     # the password vault: entries sealed at rest, who may see each, Show, the access report (docs/VAULT.md)
+│  │  ├─ printkit/                  # the print and brand kit: items and versions, downloads, filled PDFs with branch details (docs/PRINT_KIT.md)
 │  │  ├─ training/                  # Training hub progress (training-mine, -seen, -team; docs/HELP.md)
 │  │  ├─ records/                   # birthdays and records missing details across members and staff, birthday wishes (docs/LIBRARY.md §Members)
 │  │  └─ tools/                     # seed.ts (emulator demo data), stateMachineDocs.ts, errorReasons.ts, helpIndex.ts, one-off migrations
@@ -506,11 +514,12 @@ so it undoes nothing the handler already did (see Fail closed below).
   webhooks, each verified (HMAC signature or per-branch token, compared in constant time via `core/crypto.ts`).
 - **Scheduled jobs** (`core/sweep.ts`: paged, one failing document never blocks the rest, 540 s timeout, one summary
   log line): subscription expiry and renewal reminders (hourly), reservation holds (15 min), maintenance (15 min:
-  stale claims, commands' steps after the commit that failed, stuck WhatsApp messages and emails and their retries, the
+  stale claims, commands' steps after the commit that failed, imports whose job stopped half way, stuck WhatsApp messages and emails and their retries, the
   website's shelves, the sealing check value), document expiry, leave accrual and the nightly payment check against
   Razorpay (daily). All idempotent.
-- **Triggers:** two Firestore triggers, `whatsapp-send` (each queued WhatsApp message) and `email-send` (each queued
-  email, docs/EMAIL.md). Custom claims are synced by the
+- **Triggers:** Firestore triggers: `whatsapp-send` (each queued WhatsApp message), `email-send` (each queued
+  email, docs/EMAIL.md), `enquiries-fromWebsite` (docs/ENQUIRIES.md) and `imports-work` (each slice of an import's
+  check, import or rollback, docs/IMPORT.md §6). Custom claims are synced by the
   role-changing commands after commit; users stay `claimsStale` until the token is updated, and the maintenance job
   finishes any sync that failed.
 - **Secrets:** per-branch payment, WhatsApp and courier keys live in `branches/{b}/private/*` documents (the email
@@ -536,7 +545,9 @@ so it undoes nothing the handler already did (see Fail closed below).
   expenses are under `expenses/{orgId}/{expenseId}/` and owned by the expense's `attachment.path` (docs/EXPENSES.md);
   a purchase order's PDF, as last emailed to its vendor, is under `purchasing/{orgId}/{orderId}/` and owned by the
   order's `pdf.path` (docs/PURCHASING.md); a payment's receipt, as emailed to the member, is under
-  `receipts/{orgId}/{paymentId}/` and owned by the payment's `receiptPdfPath` (docs/INVOICES.md). Logos are under `branding/{orgId}/`
+  `receipts/{orgId}/{paymentId}/` and owned by the payment's `receiptPdfPath` (docs/INVOICES.md); a member letter's PDF, as
+  emailed to the member, is under `member-letters/{orgId}/{letterId}/` and owned by the letter's `pdfPath`
+  (docs/MEMBER_LETTERS.md). Logos are under `branding/{orgId}/`
   and owned by the organization's `branding.logoPath`. Paths are made with `filePath(area, parts)`, which refuses a
   part that could leave its folder, and saved with `saveFile` (`core/storage.ts`), which refuses a path the register
   doesn't know. `functions/test/unit/files.test.ts` fails in three cases: `storage.rules` names a folder the register

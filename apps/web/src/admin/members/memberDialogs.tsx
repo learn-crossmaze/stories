@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, call, command } from '../../data/api';
 import { depositAccount, listPlans, type Plan, pricesFor, rewardOff, saleRewards, startUpgrade, type Subscription, upgradeQuote } from '../../data/billing';
 import { listDiscounts, saleQuote, usableOn } from '../../data/invoices';
+import { pt } from '../../strings/partners';
 import { iv } from '../../strings/invoices';
 import { useWorkspace } from '../Workspace';
 import { PendingUpgrade, UpgradeChooser } from '../../shared/Upgrade';
@@ -41,7 +42,7 @@ export function PaymentDialog({ orgId, sub, onClose, onDone }: { orgId: string; 
     <Dialog title={lt.recordPayment} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         {sub.kind === 'UPGRADE' && sub.upgrade ? (
-          <PendingUpgrade upgrade={sub.upgrade} planName={planWithOption(sub.planSnapshot)} amountDue={sub.amountDue} />
+          <PendingUpgrade upgrade={sub.upgrade} planName={planWithOption(sub.planSnapshot)} amountDue={sub.amountDue} partnerName={sub.partner?.name} />
         ) : (
           <dl className="facts">
             <dt>{lt.planFee}</dt>
@@ -308,12 +309,19 @@ export function SubscribeDialog({
           </Notice>
         )}
         {!loading && needsApproval && <Notice tone="warn">{iv.needsApproval}</Notice>}
+        {!loading && q?.partner?.billTo === 'PARTNER' && <Notice tone="ok">{pt.salePartnerPays(q.partner.name)}</Notice>}
         {!loading && option && (off > 0 || (rewards.data?.bonusDays ?? 0) > 0) && <Notice tone="ok">{lt.rewardsWithPlan(off > 0 ? money(off) : null, rewards.data?.bonusDays ?? 0)}</Notice>}
         {!loading && paying && option && (
           <>
             <dl className="facts">
               <dt>{lt.planFee}</dt>
               <dd>{money(option.priceMinor)}</dd>
+              {q?.partner && q.partner.offMinor > 0 && (
+                <>
+                  <dt>{pt.saleLine(q.partner.name)}</dt>
+                  <dd>− {money(q.partner.offMinor)}</dd>
+                </>
+              )}
               {q && q.memberDiscountMinor > 0 && q.discount && (
                 <>
                   <dt>{iv.discountLine(q.discount.name)}</dt>

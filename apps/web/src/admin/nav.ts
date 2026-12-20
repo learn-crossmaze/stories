@@ -28,6 +28,16 @@ import { uk } from '../strings/upkeep';
 import { ck } from '../strings/checklists';
 import { cc } from '../strings/circulars';
 import { ar } from '../strings/assets';
+import { im } from '../strings/imports';
+import { mp } from '../strings/maps';
+import { ml } from '../strings/memberLetters';
+import { pt } from '../strings/partners';
+import { al } from '../strings/albums';
+import { sh } from '../strings/shop';
+import { sk } from '../strings/stock';
+import { inc } from '../strings/incidents';
+import { vt } from '../strings/vault';
+import { pk } from '../strings/printkit';
 import type { IconName } from '../shared/ui';
 import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
 
@@ -96,6 +106,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminBooksBulk, label: lt.bulkNav, icon: 'plus', requires: ['copies.manage', 'books.create'] },
       { to: paths.adminInventory, label: t.navInventory, icon: 'shelves', requires: 'books.view' },
       { to: paths.adminShelve, label: lt.shelveNav, icon: 'shelves', requires: 'copies.manage' },
+      // Bookmarks, bags, stationery and branch supplies: stock, moves, transfers and counts (docs/STOCK.md).
+      { to: paths.adminStock, label: sk.nav, icon: 'parcel', requires: 'stock.view', module: 'stock' },
       { to: paths.adminCatalogueOverview, label: rt.navCatalogue, icon: 'insights', requires: 'books.view', module: 'insights' },
     ],
   },
@@ -118,6 +130,14 @@ export const MENU: NavEntry[] = [
       { to: paths.adminMissingDetails, label: rc.missingNav, icon: 'alert', requires: ['members.view', 'employees.view'], module: 'missingDetails' },
       { to: paths.adminFeedback, label: fb.nav, icon: 'chat', requires: 'feedback.manage', module: 'feedback' },
       { to: paths.adminPosters, label: fb.navPosters, icon: 'print', requires: 'feedback.manage', module: 'feedback' },
+      // Schools, companies and housing societies with a tie-up, their terms, members and figures (docs/PARTNERS.md).
+      { to: paths.adminPartners, label: pt.nav, icon: 'store', requires: 'partners.view', module: 'partners' },
+      // The numbered register of letters and certificates issued to members (docs/MEMBER_LETTERS.md).
+      { to: paths.adminMemberLetters, label: ml.nav, icon: 'folder', requires: 'memberLetters.issue', module: 'memberLetters' },
+      // Photo albums of the branch's events, published to its members (docs/ALBUMS.md).
+      { to: paths.adminAlbums, label: al.nav, icon: 'camera', requires: 'albums.view', module: 'albums' },
+      // What members order in their account and sales at the counter (docs/SHOP.md).
+      { to: paths.adminShop, label: sh.nav, icon: 'store', requires: ['shop.sell', 'shop.cancel'], module: 'shop' },
     ],
   },
   // The website, in the order of the crossmaze.in admin panel.
@@ -254,11 +274,20 @@ export const MENU: NavEntry[] = [
       { to: paths.adminBranches, label: t.navBranches, icon: 'store', requires: ['branches.manage', 'staff.view'], page: 'branches.view' },
       { to: paths.adminDepartments, label: t.navDepartments, icon: 'tree', requires: ['departments.manage', 'staff.view'], page: 'branches.view' },
       { to: paths.adminStaff, label: t.navStaff, icon: 'key', requires: 'staff.view' },
+      // Bringing records in from an old system: owners with every branch (docs/IMPORT.md).
+      { to: paths.adminImport, label: im.nav, icon: 'upload', requires: 'records.import', module: 'imports' },
       { to: paths.adminWebsiteAdmins, label: st.navWebsiteAdmins, icon: 'people', requires: 'website.manage', module: 'website' },
       // One branch's month beside the month before, printable (docs/INSIGHTS.md).
       { to: paths.adminBranchReport, label: rt.navReport, icon: 'print', requires: 'reports.view', module: 'insights' },
       // A branch's week: its figures, the meeting's agenda and minutes, and action points until done (docs/REVIEWS.md).
       { to: paths.adminReviews, label: rv.nav, icon: 'calendar', requires: 'reviews.manage', module: 'reviews' },
+      // Incidents at the branches: those who record or handle them; anyone given one to handle opens it from its notice
+      // (the page is open to all staff, AdminApp.tsx; docs/INCIDENTS.md).
+      { to: paths.adminIncidents, label: inc.nav, icon: 'alert', requires: ['incidents.record', 'incidents.view', 'incidents.manage', 'incidents.restricted'], module: 'incidents' },
+      // The branch's passwords: everyone on staff, who sees only those shared with them (docs/VAULT.md).
+      { to: paths.adminVault, label: vt.nav, icon: 'key', requires: null, module: 'vault' },
+      // Head office's print-ready files for the branches (docs/PRINT_KIT.md).
+      { to: paths.adminPrintKit, label: pk.nav, icon: 'print', requires: ['printkit.use', 'printkit.manage'], module: 'printkit' },
       { to: paths.adminAudit, label: t.navAudit, icon: 'history', requires: 'audit.view' },
     ],
   },
@@ -289,6 +318,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminSettingsPayroll, label: ht.navPayrollSettings, icon: 'payments', requires: 'salary.edit', module: 'payroll' },
       { to: paths.adminSettingsWhatsApp, label: wt.nav, icon: 'chat', requires: 'messaging.manage', module: 'whatsapp' },
       { to: paths.adminSettingsDelivery, label: dt.navSettings, icon: 'parcel', requires: 'delivery.configure', module: 'deliveries' },
+      { to: paths.adminSettingsMemberLetters, label: ml.navTemplates, icon: 'folder', requires: 'memberLetters.manage', module: 'memberLetters' },
       { to: paths.adminSettingsEnquiries, label: eq.navSettings, icon: 'chat', requires: 'config.manage', module: 'enquiries' },
       { to: paths.adminSettingsExpenses, label: ex.navSettings, icon: 'payments', requires: 'config.manage', module: 'expenses' },
       { to: paths.adminSettingsPurchasing, label: pu.navSettings, icon: 'parcel', requires: 'config.manage', module: 'purchasing' },
@@ -298,6 +328,8 @@ export const MENU: NavEntry[] = [
       // The one sender of every organization's email and its ZeptoMail key (docs/EMAIL.md).
       { to: paths.adminEmail, label: et.navEmail, icon: 'mail', requires: 'superAdmin' },
       // The Facebook page whose lead ads come in as enquiries, and its sealed keys (docs/ENQUIRIES.md §7).
+      // The platform's one Google Maps key for address search, fees by distance and route order (docs/DELIVERY.md §8).
+      { to: paths.adminMaps, label: mp.nav, icon: 'parcel', requires: 'superAdmin' },
       { to: paths.adminFacebookLeads, label: eq.navFacebook, icon: 'chat', requires: 'superAdmin', module: 'enquiries' },
       { to: paths.adminVersions, label: ct.navVersions, icon: 'versions', requires: 'superAdmin' },
       // How long each action takes on the live site and how much it reads (core/perf.ts).

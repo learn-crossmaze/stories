@@ -54,6 +54,19 @@ export const FILE_AREAS = {
   circularPdf: { pattern: 'circulars/{orgId}/{circularId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/circulars/{circularId}', field: 'pdf.path' } },
   /** An asset's documents: its invoice, warranty card and others (assets/documents.ts), one record each under the asset. */
   assetFile: { pattern: 'assets/{orgId}/{assetId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/assets/{assetId}/attachments/{fileId}', field: 'path' } },
+  /** A member letter or certificate as the PDF emailed to the member (memberLetters/letters.ts `finishLetter`), made once when the email is queued. */
+  memberLetterPdf: { pattern: 'member-letters/{orgId}/{letterId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/memberLetters/{letterId}', field: 'pdfPath' } },
+  /**
+   * Event photos, made smaller in the browser before upload (albums/photos.ts). Read through the Firebase Storage API by
+   * someone signed in with a pass the server gave them for the album (albums/passes.ts, storage.rules): never public.
+   */
+  albumPhoto: { pattern: 'albums/{orgId}/{albumId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/albumPhotos/{fileId}', field: 'path' } },
+  /** The small copy of each event photo, for the album's grid; kept when an old album is archived (albums/photos.ts). */
+  albumThumb: { pattern: 'album-thumbs/{orgId}/{albumId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/albumPhotos/{fileId}', field: 'thumbPath' } },
+  /** Photos and files kept with an incident, each its own record beside the incident (incidents/files.ts). */
+  incidentFile: { pattern: 'incidents/{orgId}/{incidentId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/incidentFiles/{fileId}', field: 'path' } },
+  /** Head office's print and brand kit: each version of an item's print-ready file (printkit/items.ts). */
+  printKitFile: { pattern: 'printkit/{itemId}/{file}', public: false, owner: { doc: 'printKitItems/{itemId}/versions/{fileId}', field: 'path' } },
   /** Organization logos (organization/branding.ts). */
   logo: { pattern: 'branding/{orgId}/{file}', public: false, owner: { doc: 'orgs/{orgId}', field: 'branding.logoPath' } },
 } as const satisfies Record<string, FileArea>;

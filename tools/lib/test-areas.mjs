@@ -19,14 +19,16 @@ export const SUITES = {
 export const AREAS = {
   core: ['core', 'router', 'routesClosed', 'limits', 'audit', 'secrets', 'sealing', 'reads', 'money', 'rbac', 'apiBackend', 'commandRetry', 'useAsync', 'usePagedQuery', 'sharedLoad', 'perf', 'readCache', 'dispatch', 'lazyEntry', 'queryIndexes'],
   platform: ['m03', 'sealing', 'core', 'secondStep', 'files$', 'leftover'],
-  // 2026-12-18: branchArchive (open work before a branch is archived).
-  organization: ['m03', 'roles', 'accessPanel', 'staffData', 'numbering', 'auditPage', 'setupCounts', 'workspace', 'rbac', 'branchArchive'],
+  // 2026-12-18: branchArchive (open work before a branch is archived), invite (staff and franchise owners invited by
+  // email, docs/RBAC.md §4.3).
+  organization: ['m03', 'roles', 'accessPanel', 'staffData', 'numbering', 'auditPage', 'setupCounts', 'workspace', 'rbac', 'branchArchive', 'invite'],
   catalogue: ['catalogue', 'book', 'isbn', 'covers', 'lookup', 'library', 'searchWords', 'orderSheet', 'phase1'],
   inventory: ['inventory', 'copy', 'shelve', 'receive', 'labels', 'barcode', 'scanInput', 'camera', 'library', 'phase1', 'recordDelete', 'deleteRecord'],
   members: ['member', 'idcard', 'exportLists', 'library', 'phase1', 'recordDelete', 'deleteRecord'],
   billing: ['payment', 'plans', 'sellPlan', 'deposit', 'collectOnline', 'phase1'],
   circulation: ['desk', 'reserv', 'transfer', 'phase1'],
-  delivery: ['deliver'],
+  // 2026-12-18: phase7 (the Maps fallbacks, the handover code, partner terms and member letters without the emulator).
+  delivery: ['deliver', 'phase7'],
   // 2026-12-18: offer (offer letters answered online, offerAnswers). 2026-12-19: kiosk and register (check-in kiosks, the
   // attendance register, docs/HRMS.md §8); reportingLine, resignation and orgChart (docs/HRMS.md §15–16).
   hr: [
@@ -56,6 +58,22 @@ export const AREAS = {
   hiring: ['hiring', 'interview', 'offer'],
   // 2026-12-19: branch upkeep tasks, scheduled checklists, policy circulars and the asset register (docs/BRANCH_OPS.md).
   branchOps: ['upkeep', 'branchChecklist', 'circular', 'assetRegister', 'branchOps'],
+  // 2026-12-18: bringing members, plans, deposits and books on loan in from an old system (docs/IMPORT.md).
+  imports: ['import'],
+  // 2026-12-18: partner tie-ups with schools, companies and housing societies (docs/PARTNERS.md), and member letters and
+  // certificates with the website's check of them (docs/MEMBER_LETTERS.md).
+  partners: ['partner', 'phase7'],
+  memberLetters: ['memberLetters', 'verify', 'phase7'],
+  // 2026-12-19: event photo albums with members' answers about photos (docs/ALBUMS.md), consumables and merchandise
+  // stock (docs/STOCK.md) and the members' shop, which takes from that stock (docs/SHOP.md).
+  albums: ['album', 'photo'],
+  stock: ['stock', 'shop'],
+  shop: ['shop', 'stock'],
+  // 2026-12-20: the incident register (docs/INCIDENTS.md), the password vault (docs/VAULT.md) and head office's print and
+  // brand kit with its filled PDFs and QR codes (docs/PRINT_KIT.md).
+  incidents: ['incident'],
+  vault: ['vault'],
+  printkit: ['print', 'qr'],
   site: { match: ['site', 'website', 'blog'], site: true },
   console: [
     'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',

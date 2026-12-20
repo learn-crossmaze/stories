@@ -229,4 +229,12 @@ export const LINKS = {
   assets: '/ops/assets',
   /** The assets the person holds. */
   myAssets: '/me/assets',
+  /** A partner's page is this, then `/` and its id. */
+  partners: '/ops/partners',
+  /** The branch's stock of items (docs/STOCK.md). */
+  stock: '/ops/stock',
+  /** An incident's page is this, then `/` and its id (docs/INCIDENTS.md). */
+  incidents: '/ops/incidents',
+  /** Head office's print and brand kit (docs/PRINT_KIT.md). */
+  printKit: '/ops/print-kit',
 };

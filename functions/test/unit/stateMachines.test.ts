@@ -35,6 +35,14 @@ import {
 import { assetMachine, checklistRunMachine, circularMachine, upkeepTaskMachine } from '../../src/machines/branchOps.js';
 import { interviewMachine, jobApplicationMachine, jobOpeningMachine } from '../../src/machines/hiring.js';
 import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
+import { importBatchMachine, inviteMachine } from '../../src/machines/imports.js';
+import { partnerMachine } from '../../src/machines/partners.js';
+import { albumMachine } from '../../src/machines/albums.js';
+import { shopOrderMachine } from '../../src/machines/shop.js';
+import { stockTransferMachine } from '../../src/machines/stock.js';
+import { incidentMachine } from '../../src/machines/incidents.js';
+import { printItemMachine } from '../../src/machines/printkit.js';
+import { vaultEntryMachine } from '../../src/machines/vault.js';
 import { memberMachine } from '../../src/machines/members.js';
 import { emailMachine, whatsAppMachine } from '../../src/machines/messaging.js';
 import { discountMachine, memberDiscountMachine } from '../../src/machines/discounts.js';
@@ -99,6 +107,8 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     moves: [
       'AVAILABLE>RESERVED', 'AVAILABLE>ISSUED', 'AVAILABLE>IN_TRANSIT', 'AVAILABLE>UNDER_INSPECTION', 'AVAILABLE>DAMAGED', 'AVAILABLE>LOST', 'AVAILABLE>RETIRED',
       'RESERVED>AVAILABLE', 'RESERVED>ISSUED', 'ISSUED>UNDER_INSPECTION', 'ISSUED>LOST',
+      // 2026-12-19: a loan brought in by an import, rolled back before anything else happened to it (imports/rollback.ts).
+      'ISSUED>AVAILABLE',
       'IN_TRANSIT>AVAILABLE', 'IN_TRANSIT>DAMAGED', 'IN_TRANSIT>UNDER_INSPECTION', 'UNDER_INSPECTION>AVAILABLE', 'UNDER_INSPECTION>DAMAGED',
       'DAMAGED>AVAILABLE', 'DAMAGED>RETIRED', 'DAMAGED>LOST', 'LOST>UNDER_INSPECTION', 'LOST>RETIRED',
     ],
@@ -282,6 +292,30 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     initial: ['IN_STORE'],
     moves: ['IN_STORE>ASSIGNED', 'ASSIGNED>IN_STORE', 'IN_STORE>IN_REPAIR', 'IN_REPAIR>IN_STORE', 'IN_STORE>DISPOSED', 'IN_REPAIR>DISPOSED'],
   },
+  // 2026-12-19: importing from an old system (imports/) and invitations by email (organization/invites.ts).
+  {
+    machine: importBatchMachine,
+    initial: ['STAGING'],
+    moves: [
+      'STAGING>CHECKING', 'CHECKED>CHECKING', 'CHECKING>CHECKED', 'CHECKED>IMPORTING', 'IMPORTING>DONE', 'DONE>ROLLING_BACK', 'ROLLING_BACK>ROLLED_BACK',
+      'ROLLING_BACK>DONE', 'STAGING>CANCELLED', 'CHECKED>CANCELLED',
+    ],
+  },
+  { machine: inviteMachine, initial: ['PENDING'], moves: ['PENDING>ACCEPTED', 'PENDING>CANCELLED'] },
+  // 2026-12-19: partner tie-ups (partners/): lapsing on their renewal date, renewed, ended.
+  { machine: partnerMachine, initial: ['ACTIVE'], moves: ['ACTIVE>LAPSED', 'LAPSED>ACTIVE', 'ACTIVE>ENDED', 'LAPSED>ENDED'] },
+  // 2026-12-19: event albums, stock transfers between branches and shop orders (docs/ALBUMS.md, STOCK.md, SHOP.md).
+  { machine: albumMachine, initial: ['DRAFT'], moves: ['DRAFT>PUBLISHED', 'PUBLISHED>DRAFT', 'DRAFT>ARCHIVED', 'PUBLISHED>ARCHIVED'] },
+  { machine: stockTransferMachine, initial: ['SENT'], moves: ['SENT>RECEIVED', 'SENT>CANCELLED'] },
+  {
+    machine: shopOrderMachine,
+    initial: ['PLACED', 'PAID', 'HANDED_OVER'],
+    moves: ['PLACED>PAID', 'PLACED>CANCELLED', 'PAID>READY', 'PAID>HANDED_OVER', 'READY>HANDED_OVER', 'READY>PAID', 'PAID>CANCELLED', 'READY>CANCELLED', 'CANCELLED>REFUNDED'],
+  },
+  // Added 2026-12-20: the incident register, the password vault and the print kit.
+  { machine: incidentMachine, initial: ['REPORTED'], moves: ['REPORTED>IN_HAND', 'REPORTED>CLOSED', 'IN_HAND>CLOSED', 'CLOSED>IN_HAND'] },
+  { machine: vaultEntryMachine, initial: ['ACTIVE'], moves: ['ACTIVE>ARCHIVED', 'ARCHIVED>ACTIVE'] },
+  { machine: printItemMachine, initial: ['ACTIVE'], moves: ['ACTIVE>ARCHIVED', 'ARCHIVED>ACTIVE'] },
 ];
 
 describe('the state machine helper', () => {

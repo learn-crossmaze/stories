@@ -41,6 +41,8 @@ describe('copy state machine', () => {
       'RESERVED>AVAILABLE', 'RESERVED>ISSUED', 'ISSUED>UNDER_INSPECTION', 'ISSUED>LOST',
       'IN_TRANSIT>AVAILABLE', 'IN_TRANSIT>DAMAGED', 'IN_TRANSIT>UNDER_INSPECTION', 'UNDER_INSPECTION>AVAILABLE', 'UNDER_INSPECTION>DAMAGED',
       'DAMAGED>AVAILABLE', 'DAMAGED>RETIRED', 'DAMAGED>LOST', 'LOST>UNDER_INSPECTION', 'LOST>RETIRED',
+      // 2026-12-19: a loan brought in by an import and rolled back before anything else happened to it (imports/rollback.ts).
+      'ISSUED>AVAILABLE',
     ]);
     for (const from of COPY_STATUSES) for (const to of COPY_STATUSES) {
       expect(copyMachine.canMove(from, to), `${from}>${to}`).toBe(allowed.has(`${from}>${to}`));

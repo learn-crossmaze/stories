@@ -16,7 +16,9 @@ import { ADULT_AGE, ageOn, type Member } from './model.js';
 import { createMember, profile } from './members.js';
 import { requestOnlinePayment, settleOpenRequests } from '../billing/online.js';
 import { type Plan, pricesFor } from '../billing/plans.js';
-import { publicSettings, settingsOf } from '../delivery/model.js';
+import { publicSettings, row as deliveryRow, settingsOf } from '../delivery/model.js';
+import { mapsFor } from '../core/maps.js';
+import { partnerCode } from '../core/partners.js';
 import { hasReceipt, renderReceipt } from '../billing/receipts.js';
 import { afterCancel } from '../billing/requests.js';
 import { type Invoice, invoicesCol } from '../invoices/model.js';
@@ -93,7 +95,7 @@ export async function requireOwner(actor: Actor, member: Pick<Member, 'accountHo
   throw errors.forbidden('This membership is not linked to your account.');
 }
 
-async function requireOwnerOf(actor: Actor, orgId: string, memberId: string, tx?: Transaction) {
+export async function requireOwnerOf(actor: Actor, orgId: string, memberId: string, tx?: Transaction) {
   const ref = db.doc(`orgs/${orgId}/members/${memberId}`);
   const snap = tx ? await tx.get(ref) : await ref.get();
   if (!snap.exists) throw errors.notFound('Member');
@@ -145,8 +147,10 @@ export const overview = query('me-overview', z.strictObject({}), async ({ actor 
         o('deliveries').where('memberId', '==', m.id).orderBy('requestedAt', 'desc').limit(5).get(),
         once(`modules/${orgId}`, () => cachedModules(orgId)),
       ]);
-      const on = (key: 'reservations' | 'deliveries' | 'onlinePayments' | 'feedback' | 'enquiries') => stateAt(switches, key, member.homeBranchId) === 'ON';
-      const features = { reservations: on('reservations'), deliveries: on('deliveries'), onlinePayments: on('onlinePayments'), feedback: on('feedback'), enquiries: on('enquiries') };
+      const on = (key: 'reservations' | 'deliveries' | 'onlinePayments' | 'feedback' | 'enquiries' | 'memberLetters' | 'partners' | 'albums' | 'shop') => stateAt(switches, key, member.homeBranchId) === 'ON';
+      const features = { reservations: on('reservations'), deliveries: on('deliveries'), onlinePayments: on('onlinePayments'), feedback: on('feedback'), enquiries: on('enquiries'), memberLetters: on('memberLetters'), albums: on('albums'), shop: on('shop') };
+      // Address search in the booking form: Delivery maps on at the home branch and a Maps key saved (core/maps.ts).
+      const addressSearch = features.deliveries && (await once(`maps/${orgId}/${member.homeBranchId}`, () => mapsFor(orgId, member.homeBranchId))) !== null;
       const pending = subs.docs.find((s) => s.get('status') === 'PENDING_PAYMENT');
       const requests = pending
         ? await o('paymentRequests').where('subscriptionId', '==', pending.id).where('status', '==', 'OPEN').get()
@@ -167,6 +171,9 @@ export const overview = query('me-overview', z.strictObject({}), async ({ actor 
           subscriptionEndsAt: member.subscriptionEndsAt, renewalDueAt: member.renewalDueAt ?? null, planName: member.planName ?? null,
           activeLoanCount: member.activeLoanCount, allocatedCount: member.allocatedCount, waitingCount: member.waitingCount,
           lifetimeLoans: member.lifetimeLoans, lifetimeExchanges: member.lifetimeExchanges,
+          partnerName: member.partner?.name ?? null,
+          // Said no to photos (D76): absent is yes.
+          photosAllowed: (m.get('photosAllowed') as boolean | undefined) !== false,
         }),
         branch: {
           id: branch.id, name: (branch.get('name') as string) ?? '', phone: (branch.get('contact.phone') as string) ?? '',
@@ -174,9 +181,10 @@ export const overview = query('me-overview', z.strictObject({}), async ({ actor 
           operatingHours: plain(branch.get('operatingHours') ?? []), onlinePayments: !!razorpay?.enabled && features.onlinePayments,
           // Off as a module reads as not offered, so a member app from before the switches hides it too.
           delivery: { ...publicSettings(settingsOf(branch)), ...(features.deliveries ? {} : { enabled: false }) },
-          modules: features,
+          modules: { ...features, addressSearch },
         },
-        deliveries: rows(deliveries),
+        // Through delivery's own view: a handover code's nonce and digest stay on the server.
+        deliveries: deliveries.docs.map(deliveryRow),
         subscriptions: rows(subs),
         payments: rows(payments),
         paymentRequests: requests ? rows(requests) : [],
@@ -209,12 +217,16 @@ export const joinOptions = query('me-joinOptions', z.strictObject({}), async () 
   const orgs = await db.collection('orgs').where('status', '==', 'ACTIVE').limit(50).get();
   const result = await Promise.all(
     orgs.docs.map(async (o) => {
-      const branches = await db.collection(`orgs/${o.id}/branches`).where('status', '==', 'ACTIVE').get();
+      const [branches, switches] = await Promise.all([db.collection(`orgs/${o.id}/branches`).where('status', '==', 'ACTIVE').get(), cachedModules(o.id)]);
       return {
         orgId: o.id,
         orgName: (o.get('name') as string) ?? '',
         branches: branches.docs
-          .map((b) => ({ id: b.id, name: (b.get('name') as string) ?? '', code: (b.get('code') as string) ?? '', city: (b.get('address.city') as string | undefined) ?? '' }))
+          .map((b) => ({
+            id: b.id, name: (b.get('name') as string) ?? '', code: (b.get('code') as string) ?? '', city: (b.get('address.city') as string | undefined) ?? '',
+            // The form asks for a partner's code only where tie-ups are in use (docs/PARTNERS.md).
+            partners: stateAt(switches, 'partners', b.id) === 'ON',
+          }))
           .sort((x, y) => x.name.localeCompare(y.name)),
       };
     }),
@@ -230,8 +242,12 @@ export const joinOptions = query('me-joinOptions', z.strictObject({}), async () 
  */
 export const join = command(
   'me-join',
-  z.strictObject({ orgId: id, branchId: id, fullName: profile.fullName, dob: profile.dob, phone: z.string().trim().min(8).max(20), address: profile.address, aadhaar: profile.aadhaar }),
-  async ({ actor, input, requestId }, tx) => {
+  z.strictObject({
+    orgId: id, branchId: id, fullName: profile.fullName, dob: profile.dob, phone: z.string().trim().min(8).max(20), address: profile.address, aadhaar: profile.aadhaar,
+    // The code of the member's school, company or housing society, where it has a tie-up with the library (docs/PARTNERS.md).
+    partnerCode: partnerCode.optional(),
+  }),
+  async ({ actor, input: { partnerCode: code, ...input }, requestId }, tx) => {
     // The same test decides whether this try counted toward the library-wide cap (ME_LIMITS.join.orgCounts).
     if (!hasVerifiedEmail(actor)) throw errors.conflict('EMAIL_NOT_VERIFIED', 'Verify your email address first (check your inbox for the link), then sign up.');
     const org = await tx.get(db.doc(`orgs/${input.orgId}`));
@@ -253,7 +269,7 @@ export const join = command(
     return createMember(
       tx,
       { ...input, homeBranchId: input.branchId, email: actor.email, guardianMemberId: null, guardianRelationship: '' },
-      { actorUid: actor.uid, actorEmail: actor.email, requestId, accountHolderUid: actor.uid, source: 'SELF' },
+      { actorUid: actor.uid, actorEmail: actor.email, requestId, accountHolderUid: actor.uid, source: 'SELF', partnerCode: code },
     );
   },
   null,
@@ -323,7 +339,7 @@ export const addChild = command(
 export const subscribe = command(
   'me-subscribe',
   createSchema,
-  (ctx, tx) => startSubscription(ctx, tx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId, tx)),
+  (ctx, tx) => startSubscription(ctx, tx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId, tx), undefined, undefined, 'MEMBER'),
   null,
   { limit: ME_LIMITS.subscribe },
 );
@@ -332,7 +348,7 @@ export const subscribe = command(
 export const upgradeQuoteForMember = query(
   'me-upgradeQuote',
   quoteSchema,
-  (ctx) => upgradeQuote(ctx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId)),
+  (ctx) => upgradeQuote(ctx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId), 'MEMBER'),
   { limit: ME_LIMITS.upgradeQuote },
 );
 
@@ -340,7 +356,7 @@ export const upgradeQuoteForMember = query(
 export const upgrade = command(
   'me-upgrade',
   upgradeSchema,
-  (ctx, tx) => startUpgrade(ctx, tx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId, tx)),
+  (ctx, tx) => startUpgrade(ctx, tx, (member) => requireOwner(ctx.actor, member, ctx.input.orgId, tx), 'MEMBER'),
   null,
   { limit: ME_LIMITS.upgrade },
 );

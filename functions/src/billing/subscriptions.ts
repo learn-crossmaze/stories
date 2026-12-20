@@ -18,6 +18,7 @@ import { askApprovers, countDiscount, discountHold, memberDiscountOf, type Membe
 import { balanceOf, depositRef, postLedger } from './ledger.js';
 import { afterReceipts, PAID_BY, paperMember, type PaymentPapers, readPaymentPapers, type ReceiptItem } from './receipts.js';
 import { DURATION_WORDS, saleFigures } from './sale.js';
+import { partnerRate } from '../core/partners.js';
 import { availableRewards, availableRewardsQuery, grantReferralReward, planRewardsOf, type PlanRewards, type ReferralTerms, rewardsFor, rewardTotals, useRewards } from './referrals.js';
 import { afterCancel, markRequestsCancelled, readOpenRequests } from './requests.js';
 import { DURATIONS, type Duration, planOptions, type Plan, priceFor } from './plans.js';
@@ -84,6 +85,7 @@ export async function startSubscription(
   authorize: (member: Member) => Promise<void>,
   payment?: CounterPayment,
   discountId?: string,
+  by: 'STAFF' | 'MEMBER' = 'STAFF',
 ) {
     const { snap: memberSnap, member } = await loadMember(tx, input.orgId, input.memberId);
     await authorize(member);
@@ -124,14 +126,19 @@ export async function startSubscription(
     const duration = input.duration ?? (options.length === 1 ? options[0].duration : undefined);
     if (!duration) throw errors.invalid('Choose how often to pay: this plan has several billing options.');
     const quote = priceFor(plan, duration);
+    // The member's partner's terms (core/partners.ts), while the tie-up is active: taken first. A plan the partner pays
+    // for is sold at the counter, never by the member online.
+    const partner = await partnerRate(tx, input.orgId, member, input.planId, duration, quote.priceMinor);
+    if (partner?.billTo === 'PARTNER' && by === 'MEMBER') throw errors.conflict('PARTNER_PAYS');
+    const afterPartner = quote.priceMinor - (partner?.offMinor ?? 0);
     // A member discount staff chose from the list (billing/discounts.ts), off the price today; above the organization's
     // limit it waits for a second person, so it can't be paid for in the same step.
-    const discount = discountId ? await readSaleDiscount(tx, input.orgId, member.homeBranchId, discountId, input.planId, quote.priceMinor, actor) : null;
+    const discount = discountId ? await readSaleDiscount(tx, input.orgId, member.homeBranchId, discountId, input.planId, afterPartner, actor) : null;
     if (payment && discountHold(discount)) throw errors.conflict('DISCOUNT_NEEDS_APPROVAL', undefined, 'discountId');
     // Refer-a-friend rewards waiting for this member's next plan (billing/referrals.ts): an amount off, extra days.
-    const rewards = rewardsFor(quote.priceMinor - (discount?.offMinor ?? 0), rewardSnaps.docs.map((d) => ({ id: d.id, terms: d.get('terms') as ReferralTerms })));
+    const rewards = rewardsFor(afterPartner - (discount?.offMinor ?? 0), rewardSnaps.docs.map((d) => ({ id: d.id, terms: d.get('terms') as ReferralTerms })));
     const depositDue = Math.max(0, plan.depositMinor - balanceOf(deposit));
-    const f = saleFigures({ price: quote, discount, rewards, rateOnTop: rateOnTop(terms, 'SUBSCRIPTION'), depositDueMinor: depositDue });
+    const f = saleFigures({ price: quote, partner, discount, rewards, rateOnTop: rateOnTop(terms, 'SUBSCRIPTION'), depositDueMinor: depositDue });
     const price = f.priceMinor;
     if (payment && payment.amountMinor !== f.totalMinor) throw exactly(f.totalMinor);
     // Cash at the counter is entered in the branch's cash book, and the receipt (and tax invoice) numbered: read now,
@@ -158,6 +165,8 @@ export async function startSubscription(
         referralDiscountMinor: rewards?.discountMinor ?? 0,
         // What a member discount from the list took off (memberDiscount says which).
         memberDiscountMinor: discount?.offMinor ?? 0,
+        // What the partner's terms took off (partner says which partner, and who pays).
+        partnerMinor: partner?.offMinor ?? 0,
         depositMinor: plan.depositMinor,
         maxSimultaneousBooks: plan.maxSimultaneousBooks,
         deliveryEligible: plan.deliveryEligible,
@@ -176,6 +185,9 @@ export async function startSubscription(
       exchangesThisTerm: 0,
       referral: rewards,
       memberDiscount: discount,
+      // The partner whose terms this plan was sold on (docs/PARTNERS.md): kept for the plan's whole term, whatever
+      // becomes of the tie-up; its page lists the plans sold to its members.
+      ...(partner ? { partner } : {}),
     };
     const created = { ...sub, createdBy: actor.uid, createdAt: FieldValue.serverTimestamp() };
     if (!payment) {
@@ -187,6 +199,7 @@ export async function startSubscription(
       after: {
         memberId: input.memberId, planId: input.planId, planVersion: plan.version, duration, kind, discountMinor: quote.discountMinor, amountDue: sub.amountDue,
         ...(rewards ? { referralRewards: rewards } : {}),
+        ...(partner ? { partner: { partnerId: partner.partnerId, offMinor: partner.offMinor, billTo: partner.billTo } } : {}),
         ...(discount ? { discount: { discountId: discount.discountId, name: discount.name, offMinor: discount.offMinor, status: discount.status } } : {}),
       },
     });
@@ -291,12 +304,15 @@ export const saleQuote = query(
     const duration = input.duration ?? (options.length === 1 ? options[0].duration : undefined);
     if (!duration) throw errors.invalid('Choose how often to pay: this plan has several billing options.');
     const price = priceFor(plan, duration);
-    const discount = input.discountId ? await readSaleDiscount(direct, input.orgId, member.homeBranchId, input.discountId, input.planId, price.priceMinor, actor) : null;
-    const rewards = rewardsFor(price.priceMinor - (discount?.offMinor ?? 0), rewardSnaps.docs.map((d) => ({ id: d.id, terms: d.get('terms') as ReferralTerms })));
+    const partner = await partnerRate(direct, input.orgId, member, input.planId, duration, price.priceMinor);
+    const afterPartner = price.priceMinor - (partner?.offMinor ?? 0);
+    const discount = input.discountId ? await readSaleDiscount(direct, input.orgId, member.homeBranchId, input.discountId, input.planId, afterPartner, actor) : null;
+    const rewards = rewardsFor(afterPartner - (discount?.offMinor ?? 0), rewardSnaps.docs.map((d) => ({ id: d.id, terms: d.get('terms') as ReferralTerms })));
     const depositDueMinor = Math.max(0, plan.depositMinor - balanceOf(deposit));
-    const figures = saleFigures({ price, discount, rewards, rateOnTop: rateOnTop(terms, 'SUBSCRIPTION'), depositDueMinor });
+    const figures = saleFigures({ price, partner, discount, rewards, rateOnTop: rateOnTop(terms, 'SUBSCRIPTION'), depositDueMinor });
     return {
       ...figures,
+      partner: partner ? { name: partner.name, offMinor: partner.offMinor, billTo: partner.billTo } : null,
       bonusDays: rewards?.bonusDays ?? 0,
       discount: discount ? { discountId: discount.discountId, name: discount.name, offMinor: discount.offMinor, needsApproval: discount.needsApproval } : null,
     };
@@ -305,12 +321,12 @@ export const saleQuote = query(
 
 /** What upgrading the member's current plan would cost today, for every eligible plan (D7). */
 export const upgradeQuoteForStaff = query('subscriptions-upgradeQuote', quoteSchema, (ctx) =>
-  upgradeQuote(ctx, (member) => ctx.actor.require('subscriptions.manage', ctx.input.orgId, member.homeBranchId)),
+  upgradeQuote(ctx, (member) => ctx.actor.require('subscriptions.manage', ctx.input.orgId, member.homeBranchId), 'STAFF'),
 );
 
 /** Starts a pro-rated upgrade, waiting for payment like any new plan. */
 export const upgrade = command('subscriptions-upgrade', upgradeSchema, (ctx, tx) =>
-  startUpgrade(ctx, tx, (member) => ctx.actor.require('subscriptions.manage', ctx.input.orgId, member.homeBranchId, tx)),
+  startUpgrade(ctx, tx, (member) => ctx.actor.require('subscriptions.manage', ctx.input.orgId, member.homeBranchId, tx), 'STAFF'),
 );
 
 export const cancelSchema = z.strictObject({ orgId: id, subscriptionId: id, reason });

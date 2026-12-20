@@ -31,6 +31,9 @@ import { toDate } from '../../data/common';
 import type { IdCardInfo } from '../../shared/IdCard';
 import { MAX_CARDS } from '../../shared/cardSheet';
 import { rc } from '../../strings/records';
+import { ml } from '../../strings/memberLetters';
+import { MAX_BULK } from '../../data/memberLetters';
+import { IssueLettersDialog } from './MemberLetters';
 
 const age = (dob: string) => {
   const d = new Date(dob);
@@ -223,7 +226,9 @@ function RenewalCell({ m }: { m: Member }) {
 function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string }) {
   const { claims } = useAuth();
   const navigate = useNavigate();
-  const { org, branch, branches, branchName } = useWorkspace();
+  const { org, branch, branches, branchName, moduleState } = useWorkspace();
+  const [issuing, setIssuing] = useState<string[] | null>(null);
+  const [issuedNote, setIssuedNote] = useState<string | null>(null);
   // The search and the filters are kept in the address (?q=&status=&audience=&renewal=), so Back from a member
   // finds the list as it was left; the dashboard links here with ?renewal=DUE (etc.).
   const [params, setParams] = useSearchParams();
@@ -330,6 +335,18 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
         cards.make(list, skipped, cardsName);
       },
     },
+    // A letter or certificate to each member chosen (docs/MEMBER_LETTERS.md), up to MAX_BULK at a time.
+    ...(moduleState('memberLetters') !== 'OFF' && can(claims, 'memberLetters.issue', orgId, branchId)
+      ? [
+          {
+            key: 'letters',
+            label: ml.issue,
+            icon: 'folder' as const,
+            disabledReason: choice.rows.length > MAX_BULK ? ml.tooMany(MAX_BULK) : null,
+            onSelect: () => setIssuing(choice.rows.map((m) => m.id)),
+          },
+        ]
+      : []),
   ];
   const cardsListed = () =>
     cards.makeFrom(async () => {
@@ -446,6 +463,11 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
                 listActions={[{ key: 'cardsListed', label: rc.idCardsListed, icon: 'badge', onSelect: cardsListed }]}
               />
               <BulkIdCardsNote state={cards} />
+              {issuedNote && (
+                <p className="small" role="status">
+                  {issuedNote}
+                </p>
+              )}
             </div>
             <ExportMenu what={lt.membersTitle} build={exportMembers} />
           </div>
@@ -514,6 +536,7 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
         </>
       )}
       {registering && <MemberDialog orgId={orgId} branchId={branchId} onClose={() => setRegistering(false)} onSaved={(id) => navigate(paths.adminMember(id), { state: { subscribe: true } })} />}
+      {issuing && <IssueLettersDialog orgId={orgId} memberIds={issuing} onClose={() => setIssuing(null)} onIssued={setIssuedNote} />}
     </>
   );
 }

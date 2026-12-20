@@ -85,4 +85,11 @@ export const mt = {
 
   // The library ID card when the account can't be loaded (offline): the last copy saved on this device.
   idCardOffline: (date: string) => `You're offline or your account couldn't load, so this is the card saved on this device on ${date}.`,
+  // Letters and certificates the library issued (docs/MEMBER_LETTERS.md).
+  documentsTitle: 'My letters and certificates',
+  documentsIntro: 'Each has a code anyone can check on the library’s website.',
+  documentsDownload: 'Download',
+  documentsDownloading: 'Downloading…',
+  // The partner tie-up the membership is on (docs/PARTNERS.md).
+  partner: 'Partner',
 } as const;

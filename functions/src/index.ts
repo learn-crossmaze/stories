@@ -4,7 +4,7 @@
 // Code is organized by domain, one folder each: platform, organization,
 // catalogue, inventory, members, billing, circulation, delivery, hr, insights,
 // training, feedback, reviews, records, enquiries, cashbook, expenses, purchasing, invoices, hiring, upkeep, checklists,
-// circulars, assets (and messaging, site).
+// circulars, assets, imports (and messaging, site).
 // Each domain's index.ts lists its actions, and routes.ts says where each action is, for the
 // one deployed function `api` (core/router.ts): one Cloud Run service that any
 // call from any screen keeps warm, instead of several that each go cold on their own.
@@ -86,7 +86,11 @@ export const hr = router(lookupLegacy('hr'));
 /** Razorpay webhook (payment_link.paid, qr_code.credited); URL per branch: …/razorpayWebhook?o=<orgId>&b=<branchId>. */
 export const razorpayWebhook = onRequest(
   WEBHOOK,
-  answering('webhook:razorpay', async (req, res) => (await import('./billing/index.js')).handleRazorpayWebhook(req, res)),
+  // The shop's payments come through the same webhook (core/gateways.ts): its module is loaded to apply them.
+  answering('webhook:razorpay', async (req, res) => {
+    const [billing] = await Promise.all([import('./billing/index.js'), import('./shop/index.js')]);
+    return billing.handleRazorpayWebhook(req, res);
+  }),
 );
 
 /** WhatsApp (Meta) webhook: delivery updates and STOP replies; URL per branch: …/whatsappWebhook?o=<orgId>&b=<branchId>. */
@@ -112,18 +116,21 @@ const siteData = answering('site:public', async (req, res) => (await import('./s
 const feedbackPage = answering('site:feedback', async (req, res) => (await import('./feedback/public.js')).handleFeedbackPublic(req, res));
 const offerPage = answering('site:offer', async (req, res) => (await import('./hr/offerPublic.js')).handleOfferPublic(req, res));
 const referPage = answering('site:refer', async (req, res) => (await import('./enquiries/index.js')).handleReferPublic(req, res));
+const verifyPage = answering('site:verify', async (req, res) => (await import('./memberLetters/index.js')).handleVerifyPublic(req, res));
 
 /**
  * Public website data (apps/site): branches, plans and prices; served as /api/public on the website through a Hosting
  * rewrite. Also the website's forms and taps, both apps' browser error reports (/api/client-error, on both sites), the
- * feedback page's forms and answers (/api/feedback), the offer page's letter and answer (/api/offer) and the referral
- * page's (/api/refer), joined here so the site module needn't import feedback, HR or enquiries.
+ * feedback page's forms and answers (/api/feedback), the offer page's letter and answer (/api/offer), the referral
+ * page's (/api/refer) and the check of a member letter or certificate (/api/verify), joined here so the site module
+ * needn't import feedback, HR, enquiries or member letters.
  */
 export const sitePublic = onRequest(SITE, (req, res) => {
   const path = (req.path || req.url || '').split('?')[0];
   if (path.endsWith('/api/feedback')) return feedbackPage(req, res);
   if (path.endsWith('/api/offer')) return offerPage(req, res);
   if (path.endsWith('/api/refer')) return referPage(req, res);
+  if (path.endsWith('/api/verify')) return verifyPage(req, res);
   return siteData(req, res);
 });
 
@@ -153,6 +160,17 @@ export const enquiries = {
   fromWebsite: onDocumentCreated(
     { document: 'siteSubmissions/{id}', region: REGION, retry: false },
     lazily('trigger:enquiriesFromWebsite', async (e) => (await import('./enquiries/index.js')).takeInSubmission(e.params.id)),
+  ),
+};
+
+/**
+ * Imports from an old system (docs/IMPORT.md §6): each task document runs one slice of a batch's check, import or
+ * rollback, and queues the next; the maintenance job queues a batch again whose slice stopped half way.
+ */
+export const imports = {
+  work: onDocumentCreated(
+    { document: 'orgs/{orgId}/importTasks/{id}', region: REGION, retry: false, timeoutSeconds: 120, memory: '512MiB' },
+    lazily('trigger:imports', async (e) => (await import('./imports/index.js')).runImportTask(e.params.orgId, e.params.id), 'now'),
   ),
 };
 
@@ -229,9 +247,20 @@ export const scheduled = {
     { schedule: 'every day 11:00', ...JOB },
     lazily('job:summaryEmails', async () => (await import('./insights/index.js')).emailDailySummaries(), 'now'),
   ),
+  /** 09:25 India time: partner tie-ups due for renewal, and those whose date passed unrenewed (docs/PARTNERS.md §4). */
+  partners: onSchedule({ schedule: 'every day 09:25', ...JOB }, lazily('job:partners', async () => (await import('./partners/index.js')).runPartnersJob(), 'now')),
   /** 09:15 India time: the day's birthday wishes, where an organization switched them on (records/birthdays.ts). */
   birthdayWishes: onSchedule(
     { schedule: 'every day 09:15', ...JOB },
     lazily('job:birthdayWishes', async () => (await import('./records/index.js')).sendBirthdayWishes(), 'now'),
+  ),
+  /** 03:20 India time: event albums past the organization's keeping time archived, lapsed photo passes cleared (docs/ALBUMS.md §5). */
+  albums: onSchedule({ schedule: 'every day 03:20', ...JOB }, lazily('job:albums', async () => (await import('./albums/index.js')).runAlbumsJob(), 'now')),
+  /** Every hour: items that fell to their low-stock level, to those who look after the branch's stock (docs/STOCK.md §5). */
+  stock: onSchedule({ schedule: 'every 60 minutes', ...JOB }, lazily('job:stock', async () => (await import('./stock/index.js')).runStockJob(), 'now')),
+  /** Every 15 minutes: shop payments the webhook missed, lapsed holds, orders on deliveries and refunds (docs/SHOP.md §5); asks Razorpay. */
+  shop: onSchedule(
+    { schedule: 'every 15 minutes', ...JOB, secrets: [SEALING_KEY] },
+    lazily('job:shop', async () => (await import('./shop/index.js')).runShopJob(), 'now'),
   ),
 };

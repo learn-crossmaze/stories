@@ -6,6 +6,10 @@ export const paths = {
   myBooks: '/my-books',
   membership: '/membership',
   profile: '/profile',
+  // The member area's event photos and shop (docs/ALBUMS.md, docs/SHOP.md).
+  photos: '/photos',
+  photoAlbum: (id: string) => `/photos/${id}`,
+  shop: '/shop',
   // Staff console views: Admin (setup, back office), Operations (daily running), Staff (self-service).
   admin: '/admin',
   ops: '/ops',
@@ -17,6 +21,10 @@ export const paths = {
   adminBranches: '/admin/branches',
   adminDepartments: '/admin/departments',
   adminStaff: '/admin/staff',
+  // Bringing members, plans, deposits and loans in from an old system (docs/IMPORT.md).
+  adminImport: '/admin/import',
+  // Accepting an invitation by email (docs/RBAC.md §4.3): opened before the person has any role, so outside the console.
+  invite: '/invite',
   adminAudit: '/admin/audit',
   adminDesk: '/ops/desk',
   /** The desk with a member already chosen (their home branch must be the one the desk is working at). */
@@ -49,6 +57,12 @@ export const paths = {
   adminFeedback: '/ops/feedback',
   adminFeedbackForm: (id: string) => `/ops/feedback/${id}`,
   adminPosters: '/ops/posters',
+  // Event photo albums (docs/ALBUMS.md), branch stock (docs/STOCK.md; notices link here with `?branch=`) and the
+  // members' shop orders (docs/SHOP.md).
+  adminAlbums: '/ops/albums',
+  adminAlbum: (id: string) => `/ops/albums/${id}`,
+  adminStock: '/ops/stock',
+  adminShop: '/ops/shop',
   // Enquiries from people who may join, and how they turn out (docs/ENQUIRIES.md); `?view=DUE` opens the follow-ups due.
   adminEnquiries: '/ops/enquiries',
   adminEnquiry: (id: string) => `/ops/enquiries/${id}`,
@@ -66,6 +80,10 @@ export const paths = {
   adminPurchaseOrders: '/ops/purchase-orders',
   adminPurchaseOrder: (id: string) => `/ops/purchase-orders/${id}`,
   adminVendors: '/ops/vendors',
+  // Partner tie-ups (docs/PARTNERS.md) and the register of member letters and certificates (docs/MEMBER_LETTERS.md).
+  adminPartners: '/ops/partners',
+  adminPartner: (id: string) => `/ops/partners/${id}`,
+  adminMemberLetters: '/ops/member-letters',
   adminVendorBills: '/ops/vendor-bills',
   adminPurchasingReports: '/ops/purchasing-reports',
   // Branch upkeep (docs/BRANCH_OPS.md; D67): problems to fix, scheduled checklists and the asset register;
@@ -82,6 +100,12 @@ export const paths = {
   adminInvoices: '/ops/invoices',
   adminDiscounts: '/ops/discounts',
   adminDiscountApprovals: '/ops/discount-approvals',
+  // The incident register (docs/INCIDENTS.md; notices link to an incident, functions/src/core/notify.ts LINKS.incidents),
+  // the password vault (docs/VAULT.md) and head office's print and brand kit (docs/PRINT_KIT.md; LINKS.printKit).
+  adminIncidents: '/ops/incidents',
+  adminIncident: (id: string) => `/ops/incidents/${id}`,
+  adminVault: '/ops/vault',
+  adminPrintKit: '/ops/print-kit',
   // Weekly branch reviews (docs/REVIEWS.md); functions/src/reviews/model.ts links notices here.
   adminReviews: '/admin/reviews',
   adminAppearance: '/me/appearance',
@@ -112,6 +136,8 @@ export const paths = {
   adminModules: '/admin/settings/modules',
   adminNotifications: '/admin/settings/notifications',
   adminEmail: '/admin/settings/email',
+  adminMaps: '/admin/settings/maps',
+  adminSettingsMemberLetters: '/admin/settings/member-letters',
   adminVersions: '/admin/settings/versions',
   adminSpeed: '/admin/settings/speed',
   adminLeftoverFiles: '/admin/settings/leftover-files',

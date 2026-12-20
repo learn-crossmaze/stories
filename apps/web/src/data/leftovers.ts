@@ -5,7 +5,7 @@
 import { call, command } from './api';
 
 /** The places in the file register, in its order. */
-export const FILE_AREAS = ['cover', 'siteImage', 'cv', 'applicationCv', 'hrFile', 'employeePhoto', 'cashReceipt', 'expenseFile', 'purchaseOrderPdf', 'receiptPdf', 'upkeepPhoto', 'checklistPhoto', 'circularPdf', 'assetFile', 'logo'] as const;
+export const FILE_AREAS = ['cover', 'siteImage', 'cv', 'applicationCv', 'hrFile', 'employeePhoto', 'cashReceipt', 'expenseFile', 'purchaseOrderPdf', 'receiptPdf', 'upkeepPhoto', 'checklistPhoto', 'circularPdf', 'assetFile', 'memberLetterPdf', 'albumPhoto', 'albumThumb', 'incidentFile', 'printKitFile', 'logo'] as const;
 export type FileArea = (typeof FILE_AREAS)[number];
 
 /** Why a file is a leftover: its record is gone, its record no longer uses it, or it has a name Stories never gives. */

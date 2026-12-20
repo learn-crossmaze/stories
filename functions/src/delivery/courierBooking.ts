@@ -13,6 +13,7 @@ import { queueWhatsApp } from '../messaging/whatsapp.js';
 import { type Connection, type CourierStatus, CourierError, courierFor, type Stop, type Tracking } from './couriers.js';
 import { queueOut, summary } from './messages.js';
 import { branchRef, courierConnection, type Delivery, deliveriesCol, isCourier, loadDelivery, settingsOf } from './model.js';
+import { courierShopOrders } from './shopOrders.js';
 
 // Courier apps booked through their API (docs/DELIVERY.md §4): booking after
 // dispatch, quotes, tracking (webhook or a refresh) and cancelling.
@@ -183,13 +184,16 @@ export async function applyTracking(orgId: string, deliveryId: string, t: Tracki
       tx.update(ref, { provider, updatedAt: FieldValue.serverTimestamp() });
       return;
     }
+    // Shop orders on the visit: a delivery's bag reached the member, a pickup's went to the branch.
+    const shopOrders = courierShopOrders(d);
+    const shop = shopOrders ? { shopOrders } : {};
     if (d.kind === 'PICKUP') {
       const loans = await Promise.all(d.collectLoanIds.map((l) => tx.get(db.doc(`orgs/${orgId}/loans/${l}`))));
       const collected = loans.filter((l) => l.get('status') === 'ACTIVE').map((l) => ({ loanId: l.id, copyId: l.get('copyId'), copyCode: l.get('copyCode'), bookTitle: l.get('bookTitle') }));
-      tx.update(ref, { provider, outcome: 'DELIVERED', collected, status: deliveryMachine.assert(d.status, collected.length ? 'RETURNING' : 'COMPLETED'), reportedAt: FieldValue.serverTimestamp(), ...(collected.length ? {} : { closedAt: FieldValue.serverTimestamp() }), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(ref, { provider, outcome: 'DELIVERED', collected, ...shop, status: deliveryMachine.assert(d.status, collected.length ? 'RETURNING' : 'COMPLETED'), reportedAt: FieldValue.serverTimestamp(), ...(collected.length ? {} : { closedAt: FieldValue.serverTimestamp() }), updatedAt: FieldValue.serverTimestamp() });
       queueWhatsApp(tx, { orgId, branchId: d.branchId, event: 'delivery_completed', memberId: d.memberId, vars: { delivery_summary: summary(0, collected.length) }, ref: { deliveryId } });
     } else {
-      tx.update(ref, { provider, outcome: 'DELIVERED', status: deliveryMachine.assert(d.status, 'COMPLETED'), reportedAt: FieldValue.serverTimestamp(), closedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(ref, { provider, outcome: 'DELIVERED', ...shop, status: deliveryMachine.assert(d.status, 'COMPLETED'), reportedAt: FieldValue.serverTimestamp(), closedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
       queueWhatsApp(tx, { orgId, branchId: d.branchId, event: 'delivery_completed', memberId: d.memberId, vars: { delivery_summary: summary(d.sent.length, 0) }, ref: { deliveryId } });
     }
     recordAudit(tx, { actorUid: 'system' }, orgId, {

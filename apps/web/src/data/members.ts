@@ -21,6 +21,8 @@ import type { DeliveryAddress } from './delivery';
 export interface Member {
   id: string;
   code: string;
+  /** The partner tie-up the member is linked to (docs/PARTNERS.md). */
+  partner?: { partnerId: string; name: string; via: 'CODE' | 'STAFF' } | null;
   fullName: string;
   dob: string;
   audience: AgeGroup;
@@ -32,6 +34,8 @@ export interface Member {
   deliveryAddress?: DeliveryAddress | null;
   homeBranchId: string;
   status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+  /** False when the member (or a parent) said no to appearing in event photos (docs/ALBUMS.md); absent means yes. */
+  photosAllowed?: boolean;
   guardian: { memberId: string; name: string; relationship: string } | null;
   /** Last four digits; the full Aadhaar number is only on the server (members-revealAadhaar). */
   aadhaarLast4?: string | null;

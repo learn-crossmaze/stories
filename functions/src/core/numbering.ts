@@ -23,9 +23,12 @@ import { dateKeyIST } from './time.js';
  * counter starts again each year, as the {YYYY} in it says. Receipts for members' payments are numbered per branch
  * and financial year with a fixed pattern too (`receipt`, docs/INVOICES.md §2). GST invoices and credit notes have
  * series of their own, which an organization names (`reserveSeriesNumber`). Assets are tagged per organization with a
- * fixed pattern (`asset`, docs/BRANCH_OPS.md §4): the tag stays on the asset when it moves to another branch.
+ * fixed pattern (`asset`, docs/BRANCH_OPS.md §4): the tag stays on the asset when it moves to another branch. Member
+ * letters and certificates are numbered per organization and year like purchase orders (`memberLetter`,
+ * docs/MEMBER_LETTERS.md): one register for every branch. Shop orders are numbered per branch and financial year like
+ * receipts (`shopOrder`, docs/SHOP.md).
  */
-export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee' | 'purchaseOrder' | 'receipt' | 'asset';
+export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee' | 'purchaseOrder' | 'receipt' | 'asset' | 'memberLetter' | 'shopOrder';
 export const BRANCH_KINDS = ['copy', 'member', 'location', 'employee'] as const;
 export type BranchKind = (typeof BRANCH_KINDS)[number];
 
@@ -38,6 +41,8 @@ export const DEFAULT_PATTERNS: Record<CodeKind, string> = {
   purchaseOrder: 'PO-{YYYY}-{SEQ:5}',
   receipt: '{BRANCH}-R{FY}-{SEQ:5}',
   asset: 'AST-{SEQ:5}',
+  memberLetter: 'DOC-{YYYY}-{SEQ:5}',
+  shopOrder: '{BRANCH}-SO{FY}-{SEQ:5}',
 };
 
 /** The defaults before September 2026, still in use where a branch chose them explicitly. */
@@ -56,10 +61,23 @@ export const TOKENS: Record<CodeKind, string[]> = {
   purchaseOrder: [...DATE_TOKENS],
   receipt: ['BRANCH', 'FY'],
   asset: [...DATE_TOKENS],
+  memberLetter: [...DATE_TOKENS],
+  shopOrder: ['BRANCH', 'FY'],
 };
 
 /** Longest code each kind may produce (copy codes double as barcodes). */
-export const MAX_LENGTH: Record<CodeKind, number> = { book: 24, copy: 32, member: 24, location: 16, employee: 24, purchaseOrder: 24, receipt: 24, asset: 24 };
+export const MAX_LENGTH: Record<CodeKind, number> = {
+  book: 24,
+  copy: 32,
+  member: 24,
+  location: 16,
+  employee: 24,
+  purchaseOrder: 24,
+  receipt: 24,
+  asset: 24,
+  memberLetter: 24,
+  shopOrder: 24,
+};
 
 export const LOCATION_KIND_CODES: Record<string, string> = { SHELF: 'SH', DISPLAY: 'DS', DESK: 'DK', BACKROOM: 'BR' };
 
@@ -195,6 +213,52 @@ export async function reserveCodes(
     );
   }
   return { codes, number: counter.value, commit: () => counter.commit(count) };
+}
+
+/**
+ * The running number of `code` when it reads as a code of this pattern today ({BRANCH} and the other tokens filled with
+ * `values` and today's date): what comes before and after {SEQ} matches, and in between are digits, at least as many
+ * as {SEQ:n} pads to (more only without a leading zero, as the counter would write them). Null: it isn't one.
+ */
+export function seriesNumberOf(pattern: string, values: TokenValues, code: string, now = new Date()): number | null {
+  const marker = '\u0000';
+  const filled = fill(pattern, values, now, () => marker);
+  const at = filled.indexOf(marker);
+  if (at < 0) return null;
+  const head = filled.slice(0, at);
+  const tail = filled.slice(at + 1);
+  const width = Number(/\{SEQ(?::(\d))?\}/.exec(pattern)?.[1] ?? 1);
+  if (code.length <= head.length + tail.length || !code.startsWith(head) || !code.endsWith(tail)) return null;
+  const digits = code.slice(head.length, code.length - tail.length);
+  if (![...digits].every((c) => c >= '0' && c <= '9') || digits.length < width) return null;
+  if (digits.length > width && digits.startsWith('0')) return null;
+  const n = Number(digits);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+/**
+ * Keeps a number a record already had elsewhere (a member's number in an old system, imports/), where it reads as a
+ * number of the series the record would be numbered from (`seriesNumberOf`) and no record has it: the counter then
+ * moves past it, so the series never hands it out again. Reads only; `commit()` in the write phase. `kept` false:
+ * the series doesn't allow it, and the record is numbered as any new one (`reserveCodes`).
+ */
+export async function keepCode(
+  tx: Transaction,
+  opts: { kind: CodeKind; pattern: string; values: TokenValues; base: string; code: string; taken: (codes: string[]) => Promise<string[]> },
+) {
+  const now = new Date();
+  const seq = seriesNumberOf(opts.pattern, opts.values, opts.code, now);
+  if (seq === null) return { kept: false as const, why: 'SERIES' as const };
+  const [counter, clash] = await Promise.all([reserveCounter(tx, counterPath(opts.kind, opts.pattern, opts.values, opts.base, now)), opts.taken([opts.code])]);
+  if (clash.length) return { kept: false as const, why: 'TAKEN' as const };
+  return {
+    kept: true as const,
+    code: opts.code,
+    commit() {
+      // Only forward: a number below the counter's next one was never handed out (or was given back), so it stays as it is.
+      if (seq >= counter.value) counter.commit(seq - counter.value + 1);
+    },
+  };
 }
 
 /**

@@ -213,7 +213,8 @@ describe('own rider', () => {
     const loans = (await db.collection(`orgs/${org}/loans`).where('memberId', '==', memberId).get()).docs;
     const giveBack = loans.find((l) => l.get('copyCode') === a)!.id;
     const { deliveryId } = await request(memberId, { kind: 'EXCHANGE', collectLoanIds: [giveBack] });
-    expect((await delivery(deliveryId)).fee).toEqual({ amountMinor: 0, status: 'FREE' });
+    // Since 2026-12-18 the fee says how it was set (docs/DELIVERY.md §6): no distance bands here, so the flat rule.
+    expect((await delivery(deliveryId)).fee).toEqual({ amountMinor: 0, status: 'FREE', basis: { kind: 'FLAT', why: 'NO_BANDS' } });
 
     await call(orders.dispatch, lib, { orgId: org, deliveryId, method: 'OWN', riderUid: rider.uid, barcodes: [c] });
     const mine = await call<{ deliveries: { id: string; memberLoans: { loanId: string }[] }[] }>(lists.mine, rider, { orgId: org }, null);

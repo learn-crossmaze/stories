@@ -37,6 +37,14 @@ export const ME_LIMITS = {
   cancelReservation: { perUser: 30 },
   requestDelivery: { perUser: 20 },
   cancelDelivery: { perUser: 20 },
+  /** Address search in the delivery form (delivery/maps.ts): each try is a call to Google, which bills it. */
+  searchAddress: { perUser: 120 },
+  placeAddress: { perUser: 40 },
+  /** The handover code of the member's visit on its way (delivery/handover.ts). */
+  handoverCode: { perUser: 60 },
+  /** The member's letters and certificates, and each one's PDF (memberLetters/). */
+  letters: { perUser: 120 },
+  letterPdf: { perUser: 60 },
   /** The member area asks once each time the home page opens (feedback/member.ts). */
   feedback: { perUser: 120 },
   /** One answer per form and member; the rest are refused (ALREADY_ANSWERED), so a few tries an hour is plenty. */
@@ -45,6 +53,21 @@ export const ME_LIMITS = {
   referral: { perUser: 60 },
   /** A receipt, tax invoice or credit note as a PDF (members/me.ts `me-receipt`, `me-invoice`): each call draws one. */
   paper: { perUser: 60 },
+  /** The member's published albums, and each one opened (albums/member.ts): opening one gives a pass to its photos. */
+  albums: { perUser: 120 },
+  album: { perUser: 120 },
+  /** Yes or no to photos (albums/member.ts); a few changes an hour is plenty. */
+  photoConsent: { perUser: 20 },
+  /** What the branch's shop sells, and the member's orders (shop/member.ts). */
+  shopItems: { perUser: 120 },
+  shopOrders: { perUser: 120 },
+  /** Placing or cancelling an order. */
+  shopOrder: { perUser: 20 },
+  shopCancel: { perUser: 20 },
+  /** Each call opens (or reuses) a payment page at Razorpay and holds the order's items. */
+  shopPay: { perUser: 20 },
+  /** Each call asks Razorpay; the member area also calls it each time the member comes back from paying. */
+  shopCheck: { perUser: 60 },
 } as const satisfies Record<string, RouteLimit>;
 
 /**

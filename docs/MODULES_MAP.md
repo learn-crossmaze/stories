@@ -10,34 +10,43 @@ composition root) and are left out too.
 
 | Module | Depends on (besides the core) | Used by |
 |---|---|---|
+| `albums` | `machines`, `members` | - |
 | `assets` | `cashbook`, `hr`, `machines`, `purchasing` | - |
-| `billing` | `cashbook`, `catalogue`, `invoices`, `machines`, `members`, `messaging` | `circulation`, `delivery`, `members`, `organization`, `site`, `tools` |
-| `cashbook` | `machines` | `assets`, `billing`, `checklists`, `circulars`, `delivery`, `expenses`, `hiring`, `upkeep` |
-| `catalogue` | `organization` | `billing`, `hr`, `inventory`, `members`, `site`, `tools` |
+| `billing` | `cashbook`, `catalogue`, `invoices`, `machines`, `members`, `messaging` | `circulation`, `delivery`, `imports`, `members`, `organization`, `shop`, `site`, `tools` |
+| `cashbook` | `machines` | `assets`, `billing`, `checklists`, `circulars`, `delivery`, `expenses`, `hiring`, `shop`, `upkeep` |
+| `catalogue` | `organization` | `billing`, `hr`, `imports`, `inventory`, `members`, `site`, `tools` |
 | `checklists` | `cashbook`, `machines` | - |
 | `circulars` | `cashbook`, `machines` | - |
 | `circulation` | `billing`, `inventory`, `machines`, `members`, `messaging` | `delivery`, `inventory`, `members`, `organization`, `tools` |
-| `delivery` | `billing`, `cashbook`, `circulation`, `inventory`, `machines`, `members`, `messaging` | `insights`, `members`, `tools` |
+| `delivery` | `billing`, `cashbook`, `circulation`, `inventory`, `machines`, `members`, `messaging` | `insights`, `members`, `shop`, `tools` |
 | `enquiries` | `machines`, `members` | - |
 | `expenses` | `cashbook`, `hr`, `machines` | - |
 | `feedback` | `machines`, `members` | - |
 | `hiring` | `cashbook`, `hr`, `machines` | - |
 | `hr` | `catalogue`, `machines` | `assets`, `expenses`, `hiring`, `organization`, `records`, `tools` |
+| `imports` | `billing`, `catalogue`, `inventory`, `machines`, `members` | `platform` |
+| `incidents` | `machines` | - |
 | `insights` | `delivery`, `messaging` | `reviews` |
-| `inventory` | `catalogue`, `circulation`, `machines`, `purchasing` | `circulation`, `delivery`, `tools` |
+| `inventory` | `catalogue`, `circulation`, `machines`, `purchasing` | `circulation`, `delivery`, `imports`, `tools` |
 | `invoices` | - | `billing`, `members` |
-| `machines` | - | `assets`, `billing`, `cashbook`, `checklists`, `circulars`, `circulation`, `delivery`, `enquiries`, `expenses`, `feedback`, `hiring`, `hr`, `inventory`, `members`, `messaging`, `purchasing`, `reviews`, `tools`, `upkeep` |
-| `members` | `billing`, `catalogue`, `circulation`, `delivery`, `invoices`, `machines`, `messaging` | `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `records`, `tools` |
-| `messaging` | `machines` | `billing`, `circulation`, `delivery`, `insights`, `members`, `platform`, `purchasing` |
-| `organization` | `billing`, `circulation`, `hr` | `catalogue` |
-| `platform` | `messaging`, `site` | `tools` |
+| `machines` | - | `albums`, `assets`, `billing`, `cashbook`, `checklists`, `circulars`, `circulation`, `delivery`, `enquiries`, `expenses`, `feedback`, `hiring`, `hr`, `imports`, `incidents`, `inventory`, `members`, `messaging`, `organization`, `partners`, `printkit`, `purchasing`, `reviews`, `shop`, `stock`, `tools`, `upkeep`, `vault` |
+| `memberLetters` | `members`, `messaging` | `platform` |
+| `members` | `billing`, `catalogue`, `circulation`, `delivery`, `invoices`, `machines`, `messaging` | `albums`, `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `imports`, `memberLetters`, `partners`, `records`, `shop`, `tools` |
+| `messaging` | `machines` | `billing`, `circulation`, `delivery`, `insights`, `memberLetters`, `members`, `organization`, `platform`, `purchasing`, `shop` |
+| `organization` | `billing`, `circulation`, `hr`, `machines`, `messaging` | `catalogue` |
+| `partners` | `machines`, `members` | - |
+| `platform` | `imports`, `memberLetters`, `messaging`, `site` | `tools` |
+| `printkit` | `machines` | - |
 | `purchasing` | `machines`, `messaging` | `assets`, `inventory` |
 | `records` | `hr`, `members` | - |
 | `reviews` | `insights`, `machines` | - |
+| `shop` | `billing`, `cashbook`, `delivery`, `machines`, `members`, `messaging`, `stock` | - |
 | `site` | `billing`, `catalogue` | `platform` |
+| `stock` | `machines` | `shop` |
 | `tools` | `billing`, `catalogue`, `circulation`, `delivery`, `hr`, `inventory`, `machines`, `members`, `platform` | - |
 | `training` | - | - |
 | `upkeep` | `cashbook`, `machines` | - |
+| `vault` | `machines` | - |
 
 ## Loops still to undo
 
@@ -56,6 +65,8 @@ Dotted arrows are the known loop edges.
 
 ```mermaid
 flowchart LR
+  albums --> machines
+  albums --> members
   assets --> cashbook
   assets --> hr
   assets --> machines
@@ -96,12 +107,20 @@ flowchart LR
   hiring --> machines
   hr -.-> catalogue
   hr --> machines
+  imports --> billing
+  imports --> catalogue
+  imports --> inventory
+  imports --> machines
+  imports --> members
+  incidents --> machines
   insights --> delivery
   insights --> messaging
   inventory -.-> catalogue
   inventory -.-> circulation
   inventory --> machines
   inventory --> purchasing
+  memberLetters --> members
+  memberLetters --> messaging
   members -.-> billing
   members -.-> catalogue
   members -.-> circulation
@@ -113,16 +132,31 @@ flowchart LR
   organization -.-> billing
   organization -.-> circulation
   organization -.-> hr
+  organization --> machines
+  organization --> messaging
+  partners --> machines
+  partners --> members
+  platform --> imports
+  platform --> memberLetters
   platform --> messaging
   platform --> site
+  printkit --> machines
   purchasing --> machines
   purchasing --> messaging
   records --> hr
   records --> members
   reviews --> insights
   reviews --> machines
+  shop --> billing
+  shop --> cashbook
+  shop --> delivery
+  shop --> machines
+  shop --> members
+  shop --> messaging
+  shop --> stock
   site --> billing
   site --> catalogue
+  stock --> machines
   tools --> billing
   tools --> catalogue
   tools --> circulation
@@ -134,4 +168,5 @@ flowchart LR
   tools --> platform
   upkeep --> cashbook
   upkeep --> machines
+  vault --> machines
 ```
